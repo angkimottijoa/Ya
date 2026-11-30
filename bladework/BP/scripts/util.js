@@ -1,4 +1,4 @@
-import { system } from "@minecraft/server";
+import { system, MolangVariableMap } from "@minecraft/server";
 
 export const now = () => system.currentTick;
 export const alive = e => { try { return !!e && e.isValid; } catch { return false; } };
@@ -10,6 +10,8 @@ export function flat(v) {
 export function facing(player) {
   return flat(player.getViewDirection()) ?? { x: 0, z: 1 };
 }
+/** The player's right-hand direction for a given facing. */
+export const rightOf = f => ({ x: -f.z, z: f.x });
 export function knock(entity, dir, force, up = 0) {
   try { entity.applyKnockback({ x: dir.x * force, z: dir.z * force }, up); }
   catch {
@@ -19,15 +21,11 @@ export function knock(entity, dir, force, up = 0) {
 export function sfx(entity, id, volume = 1, pitch = 1) {
   try { entity.dimension.playSound(id, entity.location, { volume, pitch }); } catch { /* unknown sound */ }
 }
-export function fx(dimension, id, loc) {
-  try { dimension.spawnParticle(id, loc); } catch { /* unloaded chunk or unknown particle */ }
+export function fx(dimension, id, loc, vars) {
+  try { dimension.spawnParticle(id, loc, vars); } catch { /* unloaded chunk or unknown particle */ }
 }
 export function effect(entity, id, ticks, amplifier = 0) {
   try { entity.addEffect(id, Math.max(1, Math.round(ticks)), { amplifier, showParticles: false }); } catch { /* immune */ }
-}
-export function play(player, name, opts = {}) {
-  try { player.playAnimation("animation.bw." + name, { blendOutTime: 0.12, controller: "bw.main", ...opts }); }
-  catch { /* animation missing */ }
 }
 export function shake(player, intensity, seconds) {
   try { player.runCommand(`camerashake add @s ${intensity} ${seconds} positional`); } catch { /* no permission */ }
@@ -36,3 +34,43 @@ export function health(entity) {
   try { return entity.getComponent("minecraft:health"); } catch { return undefined; }
 }
 export const after = (ticks, fn) => system.runTimeout(fn, Math.max(1, ticks));
+
+/** One glowing dot of a blade trail. */
+export function trailDot(dimension, loc, size, life, color) {
+  try {
+    const vars = new MolangVariableMap();
+    vars.setFloat("variable.size", size);
+    vars.setFloat("variable.life", life);
+    vars.setColorRGBA("variable.color", { red: color[0], green: color[1], blue: color[2], alpha: 1 });
+    dimension.spawnParticle("bw:trail", loc, vars);
+  } catch { /* particle unavailable */ }
+}
+function colored(size, color) {
+  const vars = new MolangVariableMap();
+  vars.setFloat("variable.size", size);
+  vars.setColorRGBA("variable.color", { red: color[0], green: color[1], blue: color[2], alpha: 1 });
+  return vars;
+}
+/** Spiky burst of light. */
+export function starburst(dimension, loc, size, color = [1, 1, 1]) {
+  try { dimension.spawnParticle("bw:star", loc, colored(size, color)); } catch { /* particle unavailable */ }
+}
+/** A long thin line of light through `loc` along `dir`. */
+export function streak(dimension, loc, dir, length, color = [1, 1, 1]) {
+  try {
+    const vars = colored(length, color);
+    vars.setFloat("variable.dx", dir.x); vars.setFloat("variable.dy", dir.y); vars.setFloat("variable.dz", dir.z);
+    dimension.spawnParticle("bw:streak", loc, vars);
+  } catch { /* particle unavailable */ }
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+/** Crossing light streaks, a star flash and sparks where two weapons meet. */
+export function clash(dimension, loc, color = [1, 0.9, 0.7]) {
+  starburst(dimension, loc, 2.2);
+  starburst(dimension, loc, 1.3, color);
+  const a = rnd(0.3, 1.2);
+  for (const s of [1, -1]) streak(dimension, loc, { x: Math.cos(a) * s * rnd(0.6, 1), y: Math.sin(a), z: rnd(-0.5, 0.5) }, rnd(2.4, 3.6), color);
+  fx(dimension, "bw:flash", loc);
+  fx(dimension, "bw:spark", loc);
+  fx(dimension, "bw:spark", loc);
+}

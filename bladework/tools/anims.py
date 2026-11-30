@@ -1,0 +1,357 @@
+"""Original player animations for Bladework, written as key poses on the jointed rig (see rig.py).
+Every pose is absolute (all limbs), feet are grounded automatically and two-handed grips are solved
+numerically so the off hand actually reaches the hilt. `ANIMS` maps name -> dict(length, keys, loop, dist)."""
+import math
+import numpy as np
+from rig import fk, point, ground, _rot
+
+SHORT = dict(w="waist", ra="rightArm", rf="rightForearm", la="leftArm", lf="leftForearm", rl="rightLeg",
+             rs="rightShin", ll="leftLeg", ls="leftShin", it="rightItem", root="root")
+REST = {k: [0.0, 0.0, 0.0] for k in SHORT}
+REST.update(rp=[0.0, 0.0, 0.0], hd=None, grip=False)
+
+def P(base=None, **kw):
+    p = {k: (list(v) if isinstance(v, list) else v) for k, v in (base or REST).items()}
+    for k, v in kw.items():
+        p[k] = [float(v), 0.0, 0.0] if isinstance(v, (int, float)) and k not in ("grip",) else (list(v) if isinstance(v, (list, tuple)) else v)
+    return p
+
+def to_rig(p, lift=True):
+    q = {SHORT[k]: p[k] for k in SHORT}
+    y = ground(q) if lift else 0.0
+    q["root_pos"] = (p["rp"][0], y + p["rp"][1], p["rp"][2])
+    return q
+
+_last = {}
+def solve_grip(p, key="g"):
+    """Left arm pose that brings the left hand onto the hilt just below the right hand."""
+    q = to_rig(p, lift=False); m = fk(q)
+    hand = point(m, "rightItem", (-6, 15, 1)); tip = point(m, "rightItem", (-6, 15, -9))
+    target = hand - (tip - hand) / 10.0 * 2.2
+    def err(v):
+        q["leftArm"] = [v[0], v[1], v[2]]; q["leftForearm"] = [v[3], 0, 0]
+        return float(np.linalg.norm(point(fk(q), "leftForearm", (6, 13, 0)) - target))
+    lo, hi = np.array([-200, -40, -60, -150.0]), np.array([70, 110, 30, 0.0])
+    rng = np.random.default_rng(7)
+    best = np.array(_last.get(key, [-50, 40, 0, -60.0])); be = err(best)
+    for v in rng.uniform(lo, hi, (60, 4)):
+        e = err(v)
+        if e + 2.0 < be: best, be = v, e        # prefer staying near the previous solution
+    step = 20.0
+    while step > 0.8:
+        moved = False
+        for i in range(4):
+            for s in (step, -step):
+                v = best.copy(); v[i] = np.clip(v[i] + s, lo[i], hi[i]); e = err(v)
+                if e < be - 1e-3: best, be, moved = v, e, True
+        if not moved: step /= 2
+    _last[key] = best.tolist()
+    return P(p, la=[round(x, 1) for x in best[:3]], lf=round(float(best[3]), 1))
+
+def fin(p):
+    return solve_grip(p) if p.get("grip") else p
+
+ANIMS = {}
+def anim(name, keys, loop=False, dist=None):
+    keys = [(round(t, 3), fin(p)) for t, p in keys]
+    ANIMS[name] = dict(length=keys[-1][0], keys=keys, loop=loop, dist=dist)
+
+def sample(name, t):
+    keys = ANIMS[name]["keys"]
+    if t <= keys[0][0]: return keys[0][1]
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t <= t1:
+            f = (t - t0) / (t1 - t0) if t1 > t0 else 1
+            out = P(a)
+            for k in list(SHORT) + ["rp"]:
+                out[k] = [a[k][i] + (b[k][i] - a[k][i]) * f for i in range(3)]
+            if a["hd"] is not None and b["hd"] is not None:
+                out["hd"] = [a["hd"][i] + (b["hd"][i] - a["hd"][i]) * f for i in range(3)]
+            out["grip"] = False
+            return out
+    return keys[-1][1]
+
+# ------------------------------------------------------------------ building blocks
+def legs(step=0.0, crouch=0.0, yaw=16):
+    """Left foot leads. step 0..1 lengthens the stride, crouch 0..1 sinks the hips."""
+    return dict(ll=[-20 - 26 * step - 14 * crouch, -6, -3], ls=24 + 22 * step + 34 * crouch,
+                rl=[16 + 16 * step - 8 * crouch, yaw, 5], rs=10 + 6 * step + 40 * crouch)
+def torso(yaw, lean=6):
+    return dict(w=[lean, yaw, 0])
+HS = lambda x, tilt=0: [x, 0, 90 - tilt]           # right arm in a horizontal slashing plane
+
+STANCE = {
+    "onehand": P(ra=[-28, 0, 16], rf=-68, la=[-30, 0, -14], lf=-78, **torso(24), **legs()),
+    "twohand": P(ra=[-38, -22, 10], rf=-58, it=[12, 0, 0], grip=True, **torso(20), **legs(0.1)),
+    "heavy":   P(ra=[-22, 0, 14], rf=-128, it=[-6, 0, 0], la=[-12, 0, -10], lf=-30, **torso(26, 4), **legs(0.15)),
+    "spear":   P(ra=[22, 0, 18], rf=-52, it=[32, 0, 0], grip=True, **torso(36, 8), **legs(0.25, 0.1)),
+    "dagger":  P(ra=[-45, 0, 22], rf=-88, it=[0, 180, 0], la=[-40, 0, -22], lf=-95, **torso(14, 14), **legs(0.1, 0.3)),
+    "saber":   P(ra=[-12, -38, 8], rf=-62, it=[70, 0, 0], la=[-8, 0, -10], lf=-48, **torso(-26, 10), **legs(0.3, 0.2)),
+    "fist":    P(ra=[-48, 0, 14], rf=-112, la=[-58, 0, -10], lf=-102, **torso(22, 8), **legs(0.05, 0.1)),
+}
+GUARD = {
+    "onehand": P(ra=[-82, 0, 72], rf=-42, la=[-62, 26, 0], lf=-58, **torso(8, 12), **legs(0.2, 0.55)),
+    "twohand": P(ra=[-96, 0, 66], rf=-36, it=[0, 0, 0], grip=False, la=[-92, 34, 0], lf=-30, **torso(6, 12), **legs(0.25, 0.5)),
+    "heavy":   P(ra=[-70, 0, 80], rf=-30, it=[-25, 0, 0], la=[-84, 30, 0], lf=-40, **torso(10, 16), **legs(0.3, 0.6)),
+    "spear":   P(ra=[-92, 0, 84], rf=-20, it=[0, 0, 0], la=[-96, 44, 0], lf=-24, **torso(4, 12), **legs(0.3, 0.5)),
+    "dagger":  P(ra=[-88, 0, 62], rf=-70, it=[0, 180, 0], la=[-70, 30, 0], lf=-80, **torso(10, 16), **legs(0.1, 0.6)),
+    "saber":   P(ra=[-104, 0, 58], rf=-34, la=[-80, 30, 0], lf=-46, **torso(4, 10), **legs(0.25, 0.5)),
+    "fist":    P(ra=[-72, -18, 0], rf=-124, la=[-72, 18, 0], lf=-124, **torso(0, 14), **legs(0.1, 0.5)),
+}
+RUN_ARM = {
+    "onehand": dict(ra=[38, 0, 16], rf=-34, it=[-18, 0, 0]),
+    "twohand": dict(ra=[30, 0, 14], rf=-40, it=[-25, 0, 0]),
+    "heavy":   dict(ra=[42, 0, 18], rf=-18, it=[-40, 0, 0]),
+    "spear":   dict(ra=[30, 0, 18], rf=-48, it=[26, 0, 0]),
+    "dagger":  dict(ra=[30, 0, 22], rf=-80, it=[0, 180, 0]),
+    "saber":   dict(ra=[-6, -40, 8], rf=-66, it=[72, 0, 0]),
+    "fist":    dict(ra=[-30, 0, 12], rf=-100),
+}
+STYLES = list(STANCE)
+
+def living(style):
+    S = STANCE[style]
+    # idle: slow breathing around the stance
+    def breathe(a):
+        return P(S, w=[S["w"][0] + a, S["w"][1], 0], ra=[S["ra"][0] - a * 1.5, S["ra"][1], S["ra"][2] + a * 0.6],
+                 rf=S["rf"][0] - a * 1.2, la=[S["la"][0] - a, S["la"][1], S["la"][2]])
+    anim(f"{style}.idle", [(0, breathe(0)), (0.7, breathe(1.6)), (1.35, breathe(0.4)), (2.0, breathe(-1.4)), (2.7, breathe(0))], loop=True)
+    # walk / run cycles, driven by distance travelled
+    def cycle(name, hip, knee, lean, sway, arms, n=8):
+        keys = []
+        for i in range(n + 1):
+            ph = 2 * math.pi * i / n
+            def leg(p):  # hip swing plus a knee lift while the leg travels forward
+                return [-hip * math.sin(p)], knee * max(0.0, math.cos(p)) ** 1.5 + 8
+            (lh,), lk = leg(ph); (rh,), rk = leg(ph + math.pi)
+            pose = P(S, w=[S["w"][0] * 0.6 + lean, S["w"][1] * (0.5 if lean > 10 else 1) + sway * math.sin(ph), 0],
+                     ll=[lh, -4, -2], ls=lk, rl=[rh, 6, 2], rs=rk, **arms)
+            if "la" not in arms and not S["grip"]:
+                pose = P(pose, la=[S["la"][0] + hip * 0.45 * math.sin(ph + math.pi), S["la"][1], S["la"][2]])
+            keys.append((i / n, pose))
+        anim(name, keys, loop=True, dist=True)
+    cycle(f"{style}.walk", 26, 42, 2, 5, {})
+    run = dict(RUN_ARM[style]); run["grip"] = False
+    if style != "fist": run.update(la=None)
+    cycle_arms = {k: v for k, v in run.items() if v is not None}
+    def run_cycle():
+        keys = []
+        for i in range(9):
+            ph = 2 * math.pi * i / 8
+            hip, knee = 46, 78
+            lh, lk = -hip * math.sin(ph), knee * max(0.0, math.cos(ph)) ** 1.3 + 12
+            rh, rk = -hip * math.sin(ph + math.pi), knee * max(0.0, math.cos(ph + math.pi)) ** 1.3 + 12
+            arms = dict(cycle_arms)
+            arms["la"] = [-10 + 40 * math.sin(ph + math.pi), 0, -10]; arms["lf"] = -70
+            if style == "fist": arms["ra"] = [-10 + 40 * math.sin(ph), 0, 10]; arms["rf"] = -70
+            keys.append((i / 8, P(S, w=[18, 6 * math.sin(ph), 0], ll=[lh, -3, -2], ls=lk, rl=[rh, 3, 2], rs=rk, **arms)))
+        anim(f"{style}.run", keys, loop=True, dist=True)
+    run_cycle()
+    G = GUARD[style]
+    anim(f"{style}.guard", [(0, G), (0.8, P(G, w=[G["w"][0] + 1.5, G["w"][1], 0])), (1.6, G)], loop=True)
+    recoil = P(G, w=[G["w"][0] - 14, G["w"][1] + 6, 0], ra=[G["ra"][0] + 16, G["ra"][1], G["ra"][2] - 8], rp=[0, 0, 1.5])
+    anim(f"{style}.guard_hit", [(0, G), (0.06, recoil), (0.3, G)])
+    # parry: the weapon snaps outward, opening the attacker up
+    anim(f"{style}.parry", [(0, G), (0.07, P(G, ra=HS(-60, 20), rf=-20, **torso(-18, 6))),
+                            (0.16, P(G, ra=HS(10, 30), rf=-10, **torso(34, 2), **legs(0.5, 0.2))),
+                            (0.32, P(G, ra=HS(16, 30), rf=-12, **torso(36, 2), **legs(0.5, 0.2))), (0.5, S)])
+    # reactions
+    flinch = P(S, w=[-16, S["w"][1] - 10, 0], ra=[S["ra"][0] + 20, 0, 30], la=[-10, 0, -30], grip=False, **legs(-0.2, 0.15))
+    anim(f"{style}.hit", [(0, S), (0.06, flinch), (0.3, S)])
+    reel = P(S, w=[-26, 8, 0], ra=[-30, 0, 62], rf=-25, la=[-30, 0, -62], lf=-25, grip=False, hd=[-14, 0, 0], ll=[14, 0, -4], ls=20, rl=[-24, 10, 4], rs=30)
+    anim(f"{style}.stagger", [(0, S), (0.12, reel), (0.55, P(reel, w=[-18, 4, 0], rp=[0, 0, 1])), (0.9, S)])
+    # dodges
+    tuck = dict(w=[52, 0, 0], ra=[-70, 0, 10], rf=-110, la=[-70, 0, -10], lf=-110, ll=[-112, 0, 0], ls=122, rl=[-104, 0, 0], rs=122, grip=False, hd=[30, 0, 0])
+    keys = [(0, S), (0.06, P(S, w=[40, 0, 0], grip=False, **legs(0.4, 0.8)))]
+    for i in range(1, 9):
+        a = 45 * i
+        R = _rot(a, 0, 0); c = np.array([0, 10.0, 0]); pos = np.array([0, 5.0, 0]) - R @ c   # spin about the hips
+        keys.append((0.06 + 0.42 * i / 8, ("raw", P(S, root=[a, 0, 0], rp=[0, float(pos[1]), float(pos[2])], **tuck))))
+    keys += [(0.56, ("raw", P(S, root=[360, 0, 0], w=[30, 0, 0], grip=False, **legs(0.3, 0.7)))), (0.68, ("raw", P(S, root=[360, 0, 0])))]
+    ANIMS[f"{style}.roll"] = dict(length=0.68, keys=[(t, p[1] if isinstance(p, tuple) else p) for t, p in keys], loop=False, dist=None,
+                                  raw={round(t, 3) for t, p in keys if isinstance(p, tuple)})
+    back = P(S, w=[-16, S["w"][1], 0], ll=[30, 0, -4], ls=18, rl=[-38, 12, 4], rs=48, rp=[0, 2, 0])
+    anim(f"{style}.backstep", [(0, S), (0.07, back), (0.22, P(back, rp=[0, 0.5, 0])), (0.4, S)])
+    for side, sgn in (("left", -1), ("right", 1)):
+        lean = P(S, root=[0, 0, 14 * sgn], w=[10, S["w"][1], -8 * sgn], rp=[0, 1.5, 0],
+                 ll=[-10, 0, -26 if sgn < 0 else 10], ls=30, rl=[-10, 12, 26 if sgn > 0 else -10], rs=30)
+        anim(f"{style}.step_{side}", [(0, S), (0.07, lean), (0.22, P(lean, rp=[0, 0.3, 0])), (0.4, S)])
+
+for s in STYLES: living(s)
+
+# ------------------------------------------------------------------ attacks
+def chain(prev, dur_ticks, S):
+    return sample(prev, dur_ticks / 20) if prev else S
+
+def cut_r2l(name, S, ti, end, start=None, tilt=8, power=1.0, two=False, low=0.0):
+    """Horizontal cut from the right shoulder across to the left hip. ti = impact time."""
+    g = dict(grip=two)
+    if two: g.update(it=[0, 0, 0])
+    w = ti * 0.5
+    anim(name, [(0, start or S),
+        (w, P(S, ra=HS(28, tilt), rf=-78, **torso(46 * power, -2), **legs(0.0, low), **g)),
+        (ti, P(S, ra=HS(-92, tilt * 0.5), rf=-8, **torso(-12 * power, 10), **legs(0.6 * power, low + 0.1), **g)),
+        (ti + 0.07, P(S, ra=HS(-150, 0), rf=-38, **torso(-48 * power, 12), **legs(0.75 * power, low + 0.15), **g)),
+        (ti + 0.07 + (end - ti) * 0.35, P(S, ra=HS(-156, 0), rf=-46, **torso(-50 * power, 12), **legs(0.7 * power, low + 0.15), **g)),
+        (end, S)])
+
+def cut_l2r(name, S, ti, end, start=None, tilt=8, power=1.0, two=False, low=0.0):
+    """Backhand cut returning from the left hip out to the right."""
+    g = dict(grip=two, it=[0, 180, 0])
+    w = ti * 0.45
+    anim(name, [(0, start or S),
+        (w, P(S, ra=HS(-158, tilt), rf=-62, **torso(-52 * power, 8), **legs(0.3, low), **g)),
+        (ti, P(S, ra=HS(-78, tilt * 0.5), rf=-6, **torso(14 * power, 8), **legs(0.6 * power, low + 0.1), **g)),
+        (ti + 0.07, P(S, ra=HS(-8, 0), rf=-30, **torso(48 * power, 4), **legs(0.7 * power, low + 0.1), **g)),
+        (ti + 0.07 + (end - ti) * 0.35, P(S, ra=HS(2, 0), rf=-36, **torso(50 * power, 4), **legs(0.65 * power, low + 0.1), **g)),
+        (end, S)])
+
+def chop(name, S, ti, end, start=None, power=1.0, two=False, air=False, hop=0.0):
+    """Overhead cut ending low in front."""
+    g = dict(grip=two, it=[0, 0, 0])
+    lg0 = dict(ll=[-70, 0, 0], ls=95, rl=[-30, 8, 0], rs=85) if air else legs(-0.1, 0.0)
+    lg1 = dict(ll=[-40, 0, 0], ls=30, rl=[20, 8, 0], rs=50) if air else legs(0.9 * power, 0.35)
+    anim(name, [(0, start or S),
+        (ti * 0.6, P(S, ra=[-205, 0, 10], rf=-72, **torso(14, -16 * power), rp=[0, hop, 0], **lg0, **g)),
+        (ti, P(S, ra=[-62, 0, 2], rf=-10, **torso(-6, 24 * power), rp=[0, hop * 0.3, 0], **lg1, **g)),
+        (ti + 0.06, P(S, ra=[-22, 0, 2], rf=-6, **torso(-10, 34 * power), **lg1, **g)),
+        (ti + 0.06 + (end - ti) * 0.4, P(S, ra=[-18, 0, 2], rf=-8, **torso(-10, 34 * power), **lg1, **g)),
+        (end, S)])
+
+def thrust(name, S, ti, end, start=None, power=1.0, two=False, high=0):
+    """Straight thrust with the blade in line with the forearm."""
+    g = dict(grip=two)
+    anim(name, [(0, start or S),
+        (ti * 0.5, P(S, ra=[52, 0, 18], rf=-96, it=[44, 0, 0], **torso(48 * power, 2), **legs(-0.1, 0.1), **g)),
+        (ti, P(S, ra=[-74 - high, 0, 0], rf=-8, it=[82 + high, 0, 0], **torso(-38 * power, 20), **legs(1.0 * power, 0.3), **g)),
+        (ti + (end - ti) * 0.4, P(S, ra=[-78 - high, 0, 0], rf=-4, it=[82 + high, 0, 0], **torso(-40 * power, 22), **legs(1.0 * power, 0.3), **g)),
+        (end, S)])
+
+def rising(name, S, ti, end, start=None, power=1.0, two=False):
+    """Upward cut from low on the left to high on the right."""
+    g = dict(grip=two, it=[0, 180, 0])
+    anim(name, [(0, start or S),
+        (ti * 0.55, P(S, ra=HS(-150, 55), rf=-40, **torso(-40 * power, 26), **legs(0.5, 0.5), **g)),
+        (ti, P(S, ra=HS(-80, 20), rf=-10, **torso(10, 6), **legs(0.7, 0.2), **g)),
+        (ti + 0.08, P(S, ra=HS(-20, -40), rf=-24, **torso(40 * power, -10), **legs(0.5, 0.0), **g)),
+        (ti + 0.08 + (end - ti) * 0.35, P(S, ra=HS(-14, -46), rf=-30, **torso(42 * power, -10), **legs(0.5, 0.0), **g)),
+        (end, S)])
+
+def whirl(S, t0, t1, turns, two=False, low=0.2):
+    """Key poses for whole-body spins (root yaw) with the blade held out."""
+    g = dict(grip=two, it=[0, 0, 0]); keys = []
+    n = 4 * turns
+    for i in range(n + 1):
+        t = t0 + (t1 - t0) * i / n
+        keys.append((t, P(S, root=[0, -90 * i, 0], ra=HS(-70 - 12 * (i % 2), 4), rf=-12, hd=[0, 0, 0],
+                          **torso(-20, 10), **legs(0.5 if i % 2 else 0.2, low), **g)))
+    return keys
+def turned(p, turns):
+    return P(p, root=[0, -360 * turns, 0])
+
+DUR = {}    # filled by build.py from moves.js: animation -> lock-out ticks
+def build_attacks(DUR):
+    c = lambda prev, S: chain(prev, DUR[prev], S)
+    # ---- sword (one hand)
+    S = STANCE["onehand"]
+    cut_r2l("sword.c1", S, 0.20, 0.60)
+    cut_l2r("sword.c2", S, 0.20, 0.60, start=c("sword.c1", S))
+    chop("sword.c3", S, 0.30, 0.78, start=c("sword.c2", S))
+    thrust("sword.dash", S, 0.25, 0.75)
+    chop("sword.air", S, 0.20, 0.70, air=True)
+    k = [(0, S), (0.12, P(S, ra=HS(20, 4), rf=-70, **torso(44, 4), **legs(0.2, 0.3)))] + whirl(S, 0.16, 0.44, 1)
+    k += [(0.58, turned(P(S, ra=[-205, 0, 10], rf=-72, **torso(14, -16), **legs(-0.1, 0)), 1)),
+          (0.75, turned(P(S, ra=[-60, 0, 2], rf=-10, **torso(-6, 26), **legs(0.9, 0.4)), 1)),
+          (0.81, turned(P(S, ra=[-20, 0, 2], rf=-6, **torso(-10, 36), **legs(0.9, 0.4)), 1)),
+          (1.02, turned(P(S, ra=[-18, 0, 2], rf=-8, **torso(-10, 36), **legs(0.9, 0.4)), 1)), (1.3, turned(S, 1))]
+    anim("sword.skill", k)
+    # ---- axe / mace (one hand, heavy head)
+    chop("axe.c1", S, 0.30, 0.85, power=1.15)
+    cut_r2l("axe.c2", S, 0.35, 0.95, start=c("axe.c1", S), tilt=25, power=1.2, low=0.2)
+    chop("axe.dash", S, 0.35, 0.95, power=1.3, hop=3)
+    chop("axe.air", S, 0.25, 0.85, power=1.2, air=True)
+    anim("axe.skill", [(0, S),
+        (0.10, P(S, ra=[-40, 0, 10], rf=-60, **torso(10, 26), **legs(0.2, 0.9))),
+        (0.34, P(S, ra=[-208, 0, 8], rf=-70, **torso(8, -20), ll=[-78, 0, 0], ls=100, rl=[-36, 8, 0], rs=92, rp=[0, 7, 0])),
+        (0.58, P(S, ra=[-212, 0, 8], rf=-76, **torso(8, -24), ll=[-70, 0, 0], ls=96, rl=[-30, 8, 0], rs=88, rp=[0, 4, 0])),
+        (0.65, P(S, ra=[-30, 0, 2], rf=-6, **torso(-8, 44), **legs(1.0, 0.75))),
+        (1.05, P(S, ra=[-26, 0, 2], rf=-8, **torso(-8, 44), **legs(1.0, 0.75))), (1.4, S)])
+    # ---- longsword (two hands)
+    S = STANCE["twohand"]
+    cut_r2l("longsword.c1", S, 0.20, 0.65, two=True, tilt=15)
+    cut_l2r("longsword.c2", S, 0.20, 0.65, start=c("longsword.c1", S), two=True, tilt=15)
+    thrust("longsword.c3", S, 0.25, 0.75, start=c("longsword.c2", S), two=True)
+    chop("longsword.c4", S, 0.35, 0.95, start=c("longsword.c3", S), two=True, power=1.1)
+    rising("longsword.dash", S, 0.25, 0.80, two=True)
+    chop("longsword.air", S, 0.20, 0.72, two=True, air=True)
+    anim("longsword.skill", [(0, S),
+        (0.14, P(S, ra=HS(-150, 60), rf=-40, it=[0, 180, 0], grip=True, **torso(-42, 30), **legs(0.5, 0.7))),
+        (0.25, P(S, ra=HS(-70, 10), rf=-8, it=[0, 180, 0], grip=True, **torso(16, 0), **legs(0.6, 0.1), rp=[0, 2, 0])),
+        (0.33, P(S, ra=HS(-10, -50), rf=-20, it=[0, 180, 0], grip=True, **torso(40, -14), **legs(0.3, 0), rp=[0, 3, 0])),
+        (0.55, P(S, ra=[-205, 0, 10], rf=-70, it=[0, 0, 0], grip=True, **torso(10, -18), **legs(0, 0), rp=[0, 1, 0])),
+        (0.70, P(S, ra=[-58, 0, 2], rf=-10, it=[0, 0, 0], grip=True, **torso(-6, 28), **legs(0.9, 0.5))),
+        (0.76, P(S, ra=[-20, 0, 2], rf=-6, it=[0, 0, 0], grip=True, **torso(-10, 36), **legs(0.9, 0.5))),
+        (1.0, P(S, ra=[-18, 0, 2], rf=-8, it=[0, 0, 0], grip=True, **torso(-10, 36), **legs(0.9, 0.5))), (1.3, S)])
+    # ---- greatsword (two hands, slow and wide)
+    S = STANCE["heavy"]
+    cut_r2l("greatsword.c1", S, 0.40, 1.15, two=True, tilt=12, power=1.25, low=0.25)
+    chop("greatsword.c2", S, 0.50, 1.35, start=c("greatsword.c1", S), two=True, power=1.3)
+    rising("greatsword.dash", S, 0.40, 1.2, two=True, power=1.2)
+    chop("greatsword.air", S, 0.30, 1.1, two=True, power=1.3, air=True)
+    k = [(0, S), (0.2, P(S, ra=HS(24, 6), rf=-60, it=[0, 0, 0], grip=True, **torso(50, 4), **legs(0.2, 0.4)))] + whirl(S, 0.26, 0.80, 2, two=True, low=0.3)
+    k += [(0.96, turned(P(S, ra=[-208, 0, 10], rf=-70, it=[0, 0, 0], grip=True, **torso(12, -20), **legs(-0.1, 0), rp=[0, 2, 0]), 2)),
+          (1.10, turned(P(S, ra=[-56, 0, 2], rf=-8, it=[0, 0, 0], grip=True, **torso(-6, 30), **legs(1.0, 0.6)), 2)),
+          (1.17, turned(P(S, ra=[-20, 0, 2], rf=-4, it=[0, 0, 0], grip=True, **torso(-10, 42), **legs(1.0, 0.7)), 2)),
+          (1.50, turned(P(S, ra=[-18, 0, 2], rf=-6, it=[0, 0, 0], grip=True, **torso(-10, 42), **legs(1.0, 0.7)), 2)), (1.9, turned(S, 2))]
+    anim("greatsword.skill", k)
+    # ---- spear (two hands)
+    S = STANCE["spear"]
+    thrust("spear.c1", S, 0.20, 0.62, two=True)
+    thrust("spear.c2", S, 0.20, 0.62, start=c("spear.c1", S), two=True, high=14)
+    cut_r2l("spear.c3", S, 0.30, 0.85, start=c("spear.c2", S), two=True, tilt=4, power=1.1, low=0.2)
+    thrust("spear.dash", S, 0.20, 0.80, two=True, power=1.2)
+    chop("spear.air", S, 0.20, 0.72, two=True, air=True)
+    back = P(S, ra=[58, 0, 18], rf=-100, it=[44, 0, 0], grip=True, **torso(52, 4), **legs(-0.1, 0.3))
+    out = P(S, ra=[-76, 0, 0], rf=-6, it=[82, 0, 0], grip=True, **torso(-40, 24), **legs(1.0, 0.45))
+    anim("spear.skill", [(0, S), (0.14, back), (0.20, out), (0.42, out), (0.48, P(back, **torso(30, 8))), (0.55, P(out, ra=[-88, 0, 0], it=[92, 0, 0])),
+                         (0.85, P(out, ra=[-88, 0, 0], it=[92, 0, 0])), (1.15, S)])
+    # ---- dagger (reverse grip, fast)
+    S = STANCE["dagger"]
+    cut_r2l("dagger.c1", S, 0.10, 0.38, tilt=20, power=0.7, low=0.3)
+    cut_l2r("dagger.c2", S, 0.10, 0.38, start=c("dagger.c1", S), tilt=20, power=0.7, low=0.3)
+    thrust("dagger.c3", S, 0.10, 0.38, start=c("dagger.c2", S), power=0.7)
+    chop("dagger.c4", S, 0.20, 0.60, start=c("dagger.c3", S), power=0.9)
+    cut_l2r("dagger.dash", S, 0.15, 0.60, tilt=10, power=1.1, low=0.5)
+    chop("dagger.air", S, 0.15, 0.58, air=True)
+    k = [(0, S)]
+    for i in range(6):
+        t = 0.05 + i * 0.1
+        k += [(t, P(S, ra=[40, 0, 18], rf=-100, it=[40, 0, 0], **torso(30, 8), **legs(0.3, 0.3))),
+              (t + 0.05, P(S, ra=[-70 - 10 * (i % 3), 6 * (i % 2) - 3, 0], rf=-8, it=[80, 0, 0], **torso(-26, 16), **legs(0.6, 0.3)))]
+    k += [(0.70, P(S, ra=[58, 0, 18], rf=-104, it=[44, 0, 0], **torso(54, 4), **legs(0, 0.4))),
+          (0.80, P(S, ra=[-78, 0, 0], rf=-4, it=[84, 0, 0], **torso(-42, 24), **legs(1.0, 0.4))),
+          (0.98, P(S, ra=[-78, 0, 0], rf=-4, it=[84, 0, 0], **torso(-42, 24), **legs(1.0, 0.4))), (1.2, S)]
+    anim("dagger.skill", k)
+    # ---- saber (draw-cut style)
+    S = STANCE["saber"]
+    cut_l2r("saber.c1", S, 0.15, 0.52, tilt=-10, power=1.0, low=0.15)
+    cut_r2l("saber.c2", S, 0.15, 0.52, start=c("saber.c1", S), tilt=14, power=1.0, low=0.15)
+    cut_l2r("saber.c3", S, 0.25, 0.75, start=c("saber.c2", S), tilt=0, power=1.3, low=0.35)
+    cut_l2r("saber.dash", S, 0.20, 0.72, tilt=0, power=1.3, low=0.5)
+    chop("saber.air", S, 0.20, 0.70, air=True)
+    low = P(S, ra=[-6, -46, 8], rf=-70, it=[74, 0, 0], **torso(-44, 26), **legs(0.6, 0.8))
+    cutp = P(S, ra=HS(-10, 0), rf=-14, it=[0, 180, 0], **torso(50, 16), **legs(1.0, 0.6))
+    anim("saber.skill", [(0, S), (0.18, low), (0.25, cutp), (0.68, P(cutp, ra=HS(-4, 0))), (0.82, P(S, **torso(-10, 6))), (1.15, S)])
+    # ---- bare hands
+    S = STANCE["fist"]
+    jab = lambda arm, fore, yaw: P(S, **{arm: [-86, 0, 0], fore: -6}, **torso(yaw, 10), **legs(0.4, 0.15))
+    anim("fist.c1", [(0, S), (0.05, P(S, **torso(34, 8))), (0.10, jab("ra", "rf", -24)), (0.17, jab("ra", "rf", -26)), (0.34, S)])
+    anim("fist.c2", [(0, c("fist.c1", S)), (0.05, P(S, **torso(-10, 8))), (0.10, jab("la", "lf", 40)), (0.17, jab("la", "lf", 42)), (0.34, S)])
+    kick = P(S, w=[-18, 30, 0], rl=[-92, 0, 0], rs=8, ll=[6, -20, 0], ls=14, ra=[-30, 0, 40], la=[-50, 0, -30])
+    anim("fist.c3", [(0, c("fist.c2", S)), (0.10, P(S, w=[4, 44, 0], rl=[-70, 0, 0], rs=110, ll=[4, -20, 0], ls=16)), (0.20, kick), (0.30, kick), (0.55, S)])
+    fly = P(S, w=[-24, 20, 0], rl=[-88, 0, 0], rs=6, ll=[-30, 0, 0], ls=120, ra=[20, 0, 40], la=[20, 0, -40], rp=[0, 3, 0])
+    anim("fist.dash", [(0, S), (0.10, P(S, w=[16, 20, 0], rl=[-60, 0, 0], rs=110, **{k: v for k, v in legs(0.2, 0.6).items() if k in ("ll", "ls")})), (0.20, fly), (0.42, fly), (0.65, S)])
+    slam = P(S, ra=[-50, -20, 0], rf=-20, la=[-50, 20, 0], lf=-20, **torso(0, 40), ll=[-40, 0, 0], ls=30, rl=[20, 8, 0], rs=50)
+    anim("fist.air", [(0, S), (0.08, P(S, ra=[-200, -10, 0], rf=-40, la=[-200, 10, 0], lf=-40, **torso(0, -16), ll=[-70, 0, 0], ls=95, rl=[-30, 8, 0], rs=85)), (0.15, slam), (0.32, slam), (0.55, S)])
+    palm = P(S, ra=[-84, 0, 0], rf=-4, la=[30, 0, -24], lf=-60, **torso(-44, 20), **legs(1.0, 0.5))
+    anim("fist.skill", [(0, S), (0.20, P(S, ra=[46, 0, 20], rf=-112, la=[-80, 30, 0], lf=-30, **torso(54, 6), **legs(0, 0.7))), (0.26, palm), (0.60, palm), (0.95, S)])

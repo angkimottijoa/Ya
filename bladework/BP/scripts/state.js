@@ -10,7 +10,9 @@ export function getState(player) {
       combo: 0, comboUntil: 0, busyUntil: 0, attackTick: -1, buffered: false, cur: null,
       sneaking: false, lastTap: -999, guarding: false, guardStart: 0, brokenUntil: 0, iframeUntil: 0,
       lastHp: undefined, flash: null, flashUntil: 0, hudWasShown: false,
-      mode: readProp(player, "bw:mode", true), hud: readProp(player, "bw:hud", 1), dodge: readProp(player, "bw:dodge", true),
+      mode: readProp(player, "bw:mode", true), hud: readProp(player, "bw:hud", 1),
+      dodge: Number(readProp(player, "bw:dodgeInput", 1)), cam: readProp(player, "bw:cam", false),
+      living: null, animUntil: 0, livingAt: 0, camOn: false, lastJump: -999, jumping: false,
     };
     states.set(player.id, st);
   }
@@ -23,7 +25,7 @@ function readProp(player, key, fallback) {
 }
 export function saveSetting(player, st, key, value) {
   st[key] = value;
-  try { player.setDynamicProperty("bw:" + key, value); } catch { /* property storage unavailable */ }
+  try { player.setDynamicProperty("bw:" + (key === "dodge" ? "dodgeInput" : key), value); } catch { /* property storage unavailable */ }
 }
 export function spend(st, amount, tick) {
   st.stamina = Math.max(0, st.stamina - amount);

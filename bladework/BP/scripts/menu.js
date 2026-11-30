@@ -3,6 +3,7 @@ import { CLASSES } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, saveSetting } from "./state.js";
 import { sfx } from "./util.js";
+import { release } from "./living.js";
 
 const onOff = v => ({ translate: v ? "bw.ui.on" : "bw.ui.off" });
 const tr = (key, ...withParts) => withParts.length ? { translate: key, with: { rawtext: withParts } } : { translate: key };
@@ -11,6 +12,7 @@ export function toggleMode(player) {
   const st = getState(player);
   saveSetting(player, st, "mode", !st.mode);
   st.cur = null; st.guarding = false;
+  if (!st.mode) release(player, st);
   try { player.sendMessage({ translate: st.mode ? "bw.msg.mode_on" : "bw.msg.mode_off" }); } catch { /* ignore */ }
   sfx(player, "random.orb", 0.6, st.mode ? 1.4 : 0.8);
 }
@@ -24,14 +26,16 @@ export function openMenu(player) {
   const form = new ActionFormData().title(tr("bw.ui.title")).body(tr("bw.ui.body"))
     .button(tr("bw.ui.mode", onOff(st.mode)))
     .button(tr("bw.ui.hud", tr("bw.ui.hud" + st.hud)))
-    .button(tr("bw.ui.dodge", onOff(st.dodge)))
+    .button(tr("bw.ui.dodge", tr("bw.ui.dodge" + st.dodge)))
+    .button(tr("bw.ui.cam", onOff(st.cam)))
     .button(tr("bw.ui.moves"))
     .button(tr("bw.ui.guide"));
   show(form, player, i => {
     if (i === 0) { toggleMode(player); openMenu(player); }
     else if (i === 1) { saveSetting(player, st, "hud", (st.hud + 1) % 3); openMenu(player); }
-    else if (i === 2) { saveSetting(player, st, "dodge", !st.dodge); openMenu(player); }
-    else if (i === 3) openMoves(player);
+    else if (i === 2) { saveSetting(player, st, "dodge", (st.dodge + 1) % 3); openMenu(player); }
+    else if (i === 3) { saveSetting(player, st, "cam", !st.cam); openMenu(player); }
+    else if (i === 4) openMoves(player);
     else openGuide(player);
   });
 }

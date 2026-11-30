@@ -3,33 +3,34 @@ import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
 import { CLASSES } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
-import { now, alive, flat, facing, knock, sfx, fx, effect, play, shake, health, after } from "./util.js";
+import { action } from "./living.js";
+import { TRAILS } from "./generated_anims.js";
+import { now, alive, flat, facing, rightOf, knock, sfx, fx, effect, shake, health, after, trailDot, starburst, streak } from "./util.js";
 
-// Damage dealt by this script is remembered so the hurt event it causes is not mistaken for a normal hit.
+/** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
+export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
+
+// Damage dealt by this script must not be mistaken for a normal hit.
+let dealing = false;
 const internal = new Map();
-function markInternal(id) {
-  if (internal.size > 256) internal.clear();
-  internal.set(id, now());
-}
-export const isInternal = id => (internal.get(id) ?? -99) >= now() - 1;
+export const isInternal = id => dealing || (internal.get(id) ?? -99) >= now() - 1;
 
 function scriptDamage(player, target, amount) {
-  markInternal(target.id);
+  if (internal.size > 256) internal.clear();
+  internal.set(target.id, now());
+  dealing = true;
   try { return target.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: player }); }
   catch { return false; }
+  finally { dealing = false; }
 }
 
-/** Extra damage on top of a normal hit that has already landed this tick. */
+/** Extra damage on top of a normal hit (only used on engines without cancellable damage). */
 function bonusDamage(player, target, bonus) {
   const hc = health(target);
   if (!hc || bonus <= 0) return;
   const left = hc.currentValue - bonus;
-  if (left > 0.01) {
-    markInternal(target.id);
-    try { hc.setCurrentValue(left); } catch { /* not settable */ }
-    return;
-  }
-  scriptDamage(player, target, 10000);          // lethal: try to keep kill credit
+  if (left > 0.01) { internal.set(target.id, now()); try { hc.setCurrentValue(left); } catch { /* not settable */ } return; }
+  scriptDamage(player, target, 10000);
   after(1, () => {
     const h2 = alive(target) ? health(target) : undefined;
     if (h2 && h2.currentValue > 0) { try { target.kill(); } catch { /* already gone */ } }
@@ -49,21 +50,22 @@ function findTargets(player, hit) {
   const cos = Math.cos((hit.arc / 2) * Math.PI / 180);
   let found;
   try { found = player.dimension.getEntities({ location: loc, maxDistance: hit.range + 2 }); } catch { return []; }
-  const pvp = pvpAllowed();
-  return found.filter(e => {
-    if (e.id === player.id || !alive(e) || !health(e)) return false;
-    if (e.typeId === "minecraft:player" && !pvp) return false;
-    if (SWEEP_SAFE.has(e.typeId) || isTamed(e)) return false;
+  const pvp = pvpAllowed(), out = [];
+  for (const e of found) {
+    if (e.id === player.id || !alive(e) || !health(e)) continue;
+    if (e.typeId === "minecraft:player" && !pvp) continue;
+    if (SWEEP_SAFE.has(e.typeId) || isTamed(e)) continue;
     const dx = e.location.x - loc.x, dz = e.location.z - loc.z, dy = e.location.y - loc.y;
-    if (dy > 3 || dy < -2.5) return false;
+    if (dy > 3 || dy < -2.5) continue;
     const d = Math.hypot(dx, dz);
-    if (d - 0.5 > hit.range) return false;
-    if (hit.arc < 360 && d > 1 && (dx * dir.x + dz * dir.z) / d < cos) return false;
-    return true;
-  });
+    if (d - 0.5 > hit.range) continue;
+    if (hit.arc < 360 && d > 1 && (dx * dir.x + dz * dir.z) / d < cos) continue;
+    out.push({ e, d });
+  }
+  return out.sort((a, b) => a.d - b.d).map(o => o.e);
 }
 
-function hitEffects(player, hit, target) {
+function hitEffects(player, cur, hit, target) {
   const to = flat({ x: target.location.x - player.location.x, z: target.location.z - player.location.z }) ?? facing(player);
   if (!UNSTOPPABLE.has(target.typeId)) {
     if (hit.kb > 0 || hit.lift > 0) knock(target, to, hit.kb, hit.lift);
@@ -72,8 +74,15 @@ function hitEffects(player, hit, target) {
       if (target.typeId !== "minecraft:player") effect(target, "weakness", hit.stun, 20);
     }
   }
-  const l = target.location;
-  fx(target.dimension, "minecraft:critical_hit_emitter", { x: l.x, y: l.y + 1, z: l.z });
+  if (cur.w.fire) { try { target.setOnFire(4 * cur.w.fire, true); } catch { /* fire immune */ } }
+  const l = target.location, at = { x: l.x, y: l.y + 1, z: l.z }, dim = target.dimension;
+  fx(dim, "minecraft:critical_hit_emitter", at);
+  const color = cur.isSkill ? SKILL_COLOR[cur.w.cls] : [1, 1, 1];
+  if (cur.move.heavy || cur.isSkill) starburst(dim, at, cur.isSkill ? 2.4 : 1.6, color);
+  if (cur.isSkill) {      // a cut line through the target, tilted at random across the player's view
+    const r = rightOf(facing(player)), tilt = (Math.random() - 0.5) * 1.6;
+    streak(dim, at, { x: r.x, y: tilt, z: r.z }, 4.5, color);
+  }
 }
 
 function addGauge(st, cur, count) {
@@ -94,6 +103,7 @@ function quake(player, range) {
 
 function resolve(player, st, cur, hit, index) {
   if (!alive(player) || st.cur !== cur) return;
+  const cls = CLASSES[cur.w.cls];
   let targets;
   if (hit.detonate) {
     targets = [...cur.marked.values()].filter(alive);
@@ -103,11 +113,11 @@ function resolve(player, st, cur, hit, index) {
     if (hit.mark) {
       targets = targets.filter(e => !cur.marked.has(e.id));
       for (const e of targets) cur.marked.set(e.id, e);
-    }
+    } else if (!cur.isSkill && hit.arc < 360) targets = targets.slice(0, cls.strikes ?? 2);   // weapons cleave a limited number of foes
   }
   for (const e of targets) {
     scriptDamage(player, e, cur.w.dmg * hit.mult);
-    if (alive(e)) hitEffects(player, hit, e);
+    if (alive(e)) hitEffects(player, cur, hit, e);
   }
   if (hit.quake) quake(player, hit.range);
   if (targets.length) {
@@ -116,6 +126,37 @@ function resolve(player, st, cur, hit, index) {
     if (hit.detonate) sfx(player, "item.trident.return", 1, 1.6);
     addGauge(st, cur, targets.length);
     st.lastCombat = now();
+    if (!cur.worn && cur.w.item && (HAS_BEFORE || cur.w.item.typeId.startsWith("bw:"))) { cur.worn = true; wear(player, cur.w.item, !HAS_BEFORE); }
+  }
+}
+
+const WHITE = [1, 1, 1];
+const TIER_COLOR = { golden: [1, 0.9, 0.35], diamond: [0.45, 1, 0.95], netherite: [0.85, 0.4, 1], stone: [0.8, 0.8, 0.8], copper: [1, 0.65, 0.4] };
+const SKILL_COLOR = { sword: [0.5, 0.85, 1], axe: [1, 0.55, 0.2], mace: [1, 0.55, 0.2], longsword: [0.7, 0.8, 1], greatsword: [1, 0.35, 0.25],
+  spear: [0.5, 1, 0.7], dagger: [0.8, 0.5, 1], saber: [1, 0.35, 0.6], fist: [1, 0.9, 0.5] };
+
+/** Draws the blade's real path (pre-computed from the animation) as a ribbon of glowing dots. */
+function scheduleTrail(player, st, cur) {
+  const pts = TRAILS[cur.move.anim];
+  if (!pts?.length) return;
+  const tier = /:(\w+?)_/.exec(cur.w.item?.typeId ?? "")?.[1];
+  const color = cur.isSkill ? SKILL_COLOR[cur.w.cls] : (TIER_COLOR[tier] ?? [0.75, 0.9, 1]);
+  const scale = cur.isSkill ? 1.35 : 1;
+  const byTick = new Map();
+  for (const p of pts) { const k = Math.floor(p[0]); if (!byTick.has(k)) byTick.set(k, []); byTick.get(k).push(p); }
+  for (const [tick, list] of byTick) {
+    after(tick, () => {
+      if (!alive(player) || st.cur !== cur) return;
+      const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
+      const at = (x, y, z) => ({ x: o.x + r.x * x + f.x * z, y: o.y + y, z: o.z + r.z * x + f.z * z });
+      for (const p of list) {
+        const mix = k => at(p[4] + (p[1] - p[4]) * k, p[5] + (p[2] - p[5]) * k, p[6] + (p[3] - p[6]) * k);
+        trailDot(dim, mix(1), 0.2 * scale, 0.3, WHITE);            // sharp bright outer edge
+        trailDot(dim, mix(0.86), 0.5 * scale, 0.28, color);        // thick coloured body
+        trailDot(dim, mix(0.55), 0.42 * scale, 0.22, color);
+        trailDot(dim, mix(0.2), 0.3 * scale, 0.16, color);         // soft inner fade
+      }
+    });
   }
 }
 
@@ -156,15 +197,16 @@ export function startAttack(player, st, w) {
     return null;
   }
   const { move, isSkill } = pickMove(player, st, w, t);
-  const cur = { move, w, start: t, isSkill: !!isSkill, vanilla: new Set(), marked: new Map() };
+  const cur = { move, w, start: t, isSkill: !!isSkill, vanilla: new Set(), marked: new Map(), worn: false };
   st.cur = cur; st.attackTick = t; st.lastCombat = t;
   st.busyUntil = t + move.dur;
   st.comboUntil = t + move.dur + CFG.COMBO_WINDOW;
-  play(player, move.anim);
+  action(player, st, move.anim, t);
+  scheduleTrail(player, st, cur);
   sfx(player, isSkill ? "item.trident.riptide_1" : "item.trident.throw", isSkill ? 0.8 : 0.5, move.heavy ? 0.7 : 1.3);
   if (move.iframes) {
     st.iframeUntil = Math.max(st.iframeUntil, t + move.iframes);
-    effect(player, "resistance", move.iframes, 4);
+    if (!HAS_BEFORE) effect(player, "resistance", move.iframes, 4);
   }
   if (move.lunge) {
     const l = move.lunge;
@@ -183,7 +225,7 @@ export function onSwing(player) {
   if (w) startAttack(player, st, w);
 }
 
-/** A normal melee hit landed: fold it into the current move (bonus damage, stagger, gauge). */
+/** Engines without cancellable damage: fold the normal hit into the current move. */
 export function onVanillaHit(player, target, damage) {
   const st = getState(player);
   if (!st.mode) return;
@@ -191,18 +233,18 @@ export function onVanillaHit(player, target, damage) {
   if (!w) return;
   startAttack(player, st, w);
   const cur = st.cur, t = now();
-  if (w.item?.typeId.startsWith("bw:")) wear(player, w.item);
+  if (w.item?.typeId.startsWith("bw:")) wear(player, w.item, true);
   if (!cur || t - cur.start > 1 || cur.vanilla.has(target.id)) return;
   cur.vanilla.add(target.id);
   const hit = cur.move.hits[0];
   if (hit.mark) cur.marked.set(target.id, target);
   if (hit.mult > 1 && alive(target)) bonusDamage(player, target, damage * (hit.mult - 1));
-  if (alive(target)) hitEffects(player, hit, target);
+  if (alive(target)) hitEffects(player, cur, hit, target);
   addGauge(st, cur, 1);
 }
 
-/** Custom weapons lose durability on hit; applied here only if the game did not already do it. */
-function wear(player, item) {
+/** Weapon wear. With `onlyIfUnchanged` it is applied a tick later, and only if the game did not do it itself. */
+function wear(player, item, onlyIfUnchanged) {
   let before, slot, creative = false;
   try {
     before = item.getComponent("minecraft:durability")?.damage;
@@ -216,7 +258,7 @@ function wear(player, item) {
       const box = player.getComponent("minecraft:inventory").container;
       const it = box.getItem(slot);
       const dc = it?.typeId === item.typeId ? it.getComponent("minecraft:durability") : undefined;
-      if (!dc || dc.damage !== before) return;
+      if (!dc || (onlyIfUnchanged && dc.damage !== before)) return;
       const unbreaking = it.getComponent("minecraft:enchantable")?.getEnchantment("unbreaking")?.level ?? 0;
       if (Math.random() >= 1 / (unbreaking + 1)) return;
       if (dc.damage + 1 > dc.maxDurability) { box.setItem(slot, undefined); sfx(player, "random.break"); }

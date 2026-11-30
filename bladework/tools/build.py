@@ -8,7 +8,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [1, 0, 0]
+VERSION = [2, 0, 0]
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -222,7 +222,9 @@ LANG.update({
  "bw.ui.title": ("Combat Codex", "전투 교본"),
  "bw.ui.body": ("Bladework combat system settings.", "Bladework 전투 시스템 설정."),
  "bw.ui.mode": ("Battle mode: %s", "전투 모드: %s"), "bw.ui.hud": ("HUD: %s", "HUD: %s"),
- "bw.ui.dodge": ("Double-sneak dodge: %s", "웅크리기 2연타 회피: %s"),
+ "bw.ui.dodge": ("Dodge input: %s", "회피 입력: %s"),
+ "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Sneak x2", "웅크리기 2연타"),
+ "bw.ui.cam": ("Third-person camera in combat: %s", "전투 중 3인칭 카메라: %s"),
  "bw.ui.moves": ("Current weapon moves", "현재 무기 기술표"), "bw.ui.guide": ("Controls guide", "조작법 안내"),
  "bw.ui.back": ("Back", "뒤로"), "bw.ui.on": ("§2ON", "§2켜짐"), "bw.ui.off": ("§4OFF", "§4꺼짐"),
  "bw.ui.hud0": ("Hidden", "숨김"), "bw.ui.hud1": ("Full", "전체"), "bw.ui.hud2": ("Compact", "간략"),
@@ -235,8 +237,8 @@ LANG.update({
               "§l§6공격§r\n연속으로 공격하면 콤보가 이어집니다. 무기 종류마다 연계, 타이밍, 사거리, 범위가 다릅니다. 조준점이 빗나가도 범위 안의 모든 적이 맞습니다."),
  "bw.ui.g2": ("§l§6Guard & Parry§r\nHold sneak with a weapon to guard attacks from the front (costs stamina when hit). Start guarding just before the hit lands to parry: no damage, and the attacker is staggered.",
               "§l§6가드 & 패링§r\n무기를 든 채 웅크리면 정면 공격을 막습니다(피격 시 기력 소모). 공격이 닿기 직전에 가드를 시작하면 패링: 피해 없음 + 공격자 경직."),
- "bw.ui.g3": ("§l§6Dodge§r\nDouble-tap sneak to roll in your movement direction (backstep when standing still). You are invulnerable for a moment.",
-              "§l§6회피§r\n웅크리기를 빠르게 두 번 누르면 이동 방향으로 구릅니다(정지 시 백스텝). 잠깐 동안 무적입니다."),
+ "bw.ui.g3": ("§l§6Dodge§r\nDouble-tap jump to dodge: roll forward, step sideways or hop back depending on where you are moving. You are invulnerable for a moment.",
+              "§l§6회피§r\n점프를 빠르게 두 번 누르면 회피합니다. 이동 방향에 따라 앞구르기, 좌우 스텝, 백스텝이 나갑니다. 잠깐 동안 무적입니다."),
  "bw.ui.g4": ("§l§6Weapon Arts§r\nLanding hits and parries fills the blue gauge. When it is full, sneak + attack to unleash the weapon's art.",
               "§l§6무기 기술§r\n공격을 맞히거나 패링하면 파란 게이지가 찹니다. 가득 차면 웅크리기 + 공격으로 무기 기술을 사용합니다."),
  "bw.ui.g5": ("§l§6Stamina§r\nThe yellow bar. Used by dodging and guarding; refills after a short rest. If it runs out while guarding, your guard breaks.",
@@ -261,223 +263,197 @@ for pack in (BP, RP):
     write(os.path.join(pack, "texts", "languages.json"), ["en_US", "ko_KR"])
 
 # ---------------------------------------------------------------- animations
+import re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import anims as A
+from rig import fk, point, geometry
+
+moves_src = open(os.path.join(BP, "scripts", "moves.js"), encoding="utf-8").read()
+DUR = {m.group(1): int(m.group(2)) for m in re.finditer(r'm\("([\w.]+)",\s*(\d+)', moves_src)}
+A.build_attacks(DUR)
+
+num = lambda v: round(float(v), 1) + 0.0
+tkey = lambda t: f"{t:.3f}".rstrip("0").rstrip(".") or "0"
 ANIMS = {}
-HEAD = lambda tw=0: ["query.target_x_rotation", -tw, 0]
-def anim(name, length, frames, loop=False, override=True):
-    """frames: [(time, {bone: [rx,ry,rz] | {"r": [...], "p": [...]}})]"""
-    bones = {}
-    for t, pose in frames:
-        for bone, val in pose.items():
-            r, p = (val.get("r"), val.get("p")) if isinstance(val, dict) else (val, None)
-            b = bones.setdefault(bone, {})
-            if r is not None: b.setdefault("rotation", {})[f"{t:.3f}".rstrip("0").rstrip(".") or "0"] = r
-            if p is not None: b.setdefault("position", {})[f"{t:.3f}".rstrip("0").rstrip(".") or "0"] = p
-    a = {"animation_length": length, "bones": bones}
-    if loop: a["loop"] = True
-    if override: a["override_previous_animation"] = True
-    ANIMS[f"animation.bw.{name}"] = a
-
-Z = [0, 0, 0]
-def rest(extra=None):
-    p = {"rightArm": Z, "leftArm": Z, "waist": Z, "rightLeg": Z, "leftLeg": Z, "head": HEAD(), "root": {"r": Z, "p": Z}}
-    if extra: p.update(extra)
-    return p
-def off_hand(ra, two):
-    return [ra[0] + 12, ra[1] + 38, 0] if two else [18, 0, -10]
-def swing(name, L, wind, hit, ra0, ra1, tw0, tw1, lean0=-4, lean1=8, two=False, legs=(-22, 18), dip=0, hold=0.07):
-    """Generic arm swing: rest -> wind-up pose -> strike pose -> hold -> rest."""
-    a, b = legs
-    anim(name, L, [
-        (0, rest()),
-        (wind, {"rightArm": ra0, "leftArm": off_hand(ra0, two), "waist": [lean0, tw0, 0], "head": HEAD(tw0),
-                "rightLeg": [a * -0.5, 0, 0], "leftLeg": [b * -0.5, 0, 0], "root": {"p": [0, 0, 0]}}),
-        (hit, {"rightArm": ra1, "leftArm": off_hand(ra1, two), "waist": [lean1, tw1, 0], "head": HEAD(tw1),
-               "rightLeg": [a, 0, 0], "leftLeg": [b, 0, 0], "root": {"p": [0, -dip, 0]}}),
-        (hit + hold, {"rightArm": [ra1[0] + 6, ra1[1] * 1.08, ra1[2]], "leftArm": off_hand(ra1, two),
-                      "waist": [lean1 + 2, tw1 * 1.05, 0], "head": HEAD(tw1),
-                      "rightLeg": [a, 0, 0], "leftLeg": [b, 0, 0], "root": {"p": [0, -dip, 0]}}),
-        (L, rest()),
-    ])
-def spin(name, L, t0, t1, turns, ra, two=False, tail=None, dip=1.5):
-    """Whole-body spin about the vertical axis between t0 and t1, optional finishing frames."""
-    n = 4 * turns; fr = [(0, rest()), (t0, {"rightArm": ra, "leftArm": off_hand(ra, two), "waist": [6, 20, 0],
-                                             "root": {"r": Z, "p": [0, -dip, 0]}, "rightLeg": [-15, 0, 0], "leftLeg": [15, 0, 0]})]
-    for i in range(1, n + 1):
-        t = t0 + (t1 - t0) * i / n
-        fr.append((t, {"root": {"r": [0, -90 * i, 0], "p": [0, -dip, 0]}, "rightArm": ra,
-                       "leftArm": off_hand(ra, two), "rightLeg": [-15 if i % 2 else 12, 0, 0], "leftLeg": [15 if i % 2 else -12, 0, 0]}))
-    end = {"root": {"r": [0, -360 * turns, 0], "p": Z}}
-    for t, pose in (tail or []):
-        pose = dict(pose); pose["root"] = {"r": [0, -360 * turns, 0], "p": pose.get("root", {}).get("p", Z)}
-        fr.append((t, pose))
-    last = rest(); last["root"] = {"r": [0, -360 * turns, 0], "p": Z}
-    fr.append((L, last)); anim(name, L, fr)
-
-SL_R = ([-95, 55, 0], [-75, -65, 0], 25, -30)      # right-to-left slash
-SL_L = ([-90, -70, 0], [-85, 60, 0], -25, 30)      # backhand
-OVER = ([-195, 0, 8], [-35, -8, 0], 0, 0)          # overhead
-THR = ([35, 10, 12], [-92, -8, 0], 35, -22)        # thrust
-UP = ([-20, -40, 0], [-170, 20, 0], -20, 20)       # rising cut
-
-# sword
-swing("sword.c1", 0.45, 0.10, 0.20, *SL_R)
-swing("sword.c2", 0.45, 0.10, 0.20, *SL_L)
-swing("sword.c3", 0.65, 0.17, 0.30, *OVER, lean0=-12, lean1=22, dip=1)
-swing("sword.dash", 0.70, 0.10, 0.25, *THR, lean1=18, legs=(-40, 30), dip=2, hold=0.15)
-swing("sword.air", 0.65, 0.10, 0.20, *OVER, lean0=-15, lean1=30, legs=(25, 35))
-spin("sword.skill", 1.2, 0.15, 0.50, 1, [-90, 60, 0], tail=[
-    (0.62, {"rightArm": [-195, 0, 8], "waist": [-12, 0, 0]}),
-    (0.75, {"rightArm": [-30, -8, 0], "waist": [24, 0, 0], "rightLeg": [-30, 0, 0], "leftLeg": [20, 0, 0], "root": {"p": [0, -2, 0]}}),
-    (0.95, {"rightArm": [-25, -8, 0], "waist": [24, 0, 0], "root": {"p": [0, -2, 0]}})])
-# axe / mace
-swing("axe.c1", 0.65, 0.18, 0.30, *OVER, lean0=-14, lean1=26, dip=1.5)
-swing("axe.c2", 0.75, 0.22, 0.35, [-100, 80, 0], [-70, -80, 0], 40, -45, lean1=14, dip=1, hold=0.12)
-swing("axe.dash", 0.80, 0.18, 0.35, *OVER, lean0=-20, lean1=34, legs=(-45, 30), dip=3, hold=0.15)
-swing("axe.air", 0.75, 0.12, 0.25, *OVER, lean0=-20, lean1=36, two=True, legs=(30, 40), hold=0.15)
-anim("axe.skill", 1.3, [
-    (0, rest()),
-    (0.10, {"rightArm": [-60, 0, 0], "leftArm": [-48, 38, 0], "waist": [18, 0, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-30, 0, 0], "leftLeg": [-30, 0, 0]}),
-    (0.35, {"rightArm": [-200, 0, 6], "leftArm": [-188, 38, 0], "waist": [-22, 0, 0], "root": {"p": [0, 0, 0]}, "rightLeg": [35, 0, 0], "leftLeg": [50, 0, 0]}),
-    (0.60, {"rightArm": [-205, 0, 6], "leftArm": [-193, 38, 0], "waist": [-25, 0, 0], "rightLeg": [40, 0, 0], "leftLeg": [55, 0, 0]}),
-    (0.67, {"rightArm": [-25, -5, 0], "leftArm": [-13, 33, 0], "waist": [40, 0, 0], "root": {"p": [0, -4, 0]}, "rightLeg": [-50, 0, 0], "leftLeg": [25, 0, 0]}),
-    (1.00, {"rightArm": [-22, -5, 0], "leftArm": [-10, 33, 0], "waist": [40, 0, 0], "root": {"p": [0, -4, 0]}, "rightLeg": [-50, 0, 0], "leftLeg": [25, 0, 0]}),
-    (1.3, rest())])
-# longsword (two-handed)
-swing("longsword.c1", 0.50, 0.11, 0.21, *SL_R, two=True)
-swing("longsword.c2", 0.50, 0.11, 0.21, *SL_L, two=True)
-swing("longsword.c3", 0.60, 0.12, 0.25, *THR, two=True, lean1=14, legs=(-35, 25), dip=1.5, hold=0.12)
-swing("longsword.c4", 0.75, 0.20, 0.35, *OVER, two=True, lean0=-14, lean1=26, dip=2, hold=0.12)
-swing("longsword.dash", 0.70, 0.10, 0.25, *UP, two=True, lean0=20, lean1=-10, legs=(-40, 30), dip=1)
-swing("longsword.air", 0.65, 0.10, 0.20, *OVER, two=True, lean0=-15, lean1=30, legs=(25, 35))
-anim("longsword.skill", 1.2, [
-    (0, rest()),
-    (0.12, {"rightArm": [-15, -45, 0], "leftArm": [-3, -7, 0], "waist": [22, -25, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-35, 0, 0], "leftLeg": [20, 0, 0]}),
-    (0.25, {"rightArm": [-185, 25, 0], "leftArm": [-173, 63, 0], "waist": [-14, 25, 0], "root": {"p": [0, 1, 0]}, "rightLeg": [10, 0, 0], "leftLeg": [-10, 0, 0]}),
-    (0.55, {"rightArm": [-200, 0, 6], "leftArm": [-188, 38, 0], "waist": [-18, 0, 0], "root": {"p": [0, 0, 0]}}),
-    (0.70, {"rightArm": [-28, -6, 0], "leftArm": [-16, 32, 0], "waist": [30, 0, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-40, 0, 0], "leftLeg": [22, 0, 0]}),
-    (0.95, {"rightArm": [-25, -6, 0], "leftArm": [-13, 32, 0], "waist": [30, 0, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-40, 0, 0], "leftLeg": [22, 0, 0]}),
-    (1.2, rest())])
-# greatsword
-swing("greatsword.c1", 0.80, 0.25, 0.40, [-95, 85, 0], [-70, -85, 0], 45, -50, two=True, lean1=12, dip=1.5, hold=0.15)
-swing("greatsword.c2", 0.95, 0.32, 0.50, *OVER, two=True, lean0=-18, lean1=32, dip=2.5, hold=0.2)
-swing("greatsword.dash", 0.90, 0.20, 0.40, *UP, two=True, lean0=26, lean1=-14, legs=(-45, 30), dip=1.5, hold=0.2)
-swing("greatsword.air", 0.90, 0.15, 0.30, *OVER, two=True, lean0=-22, lean1=38, legs=(30, 45), hold=0.25)
-spin("greatsword.skill", 1.7, 0.20, 0.80, 2, [-88, 70, 0], two=True, dip=2, tail=[
-    (0.95, {"rightArm": [-205, 0, 6], "leftArm": [-193, 38, 0], "waist": [-22, 0, 0], "root": {"p": [0, 1, 0]}}),
-    (1.10, {"rightArm": [-25, -5, 0], "leftArm": [-13, 33, 0], "waist": [38, 0, 0], "root": {"p": [0, -4, 0]}, "rightLeg": [-45, 0, 0], "leftLeg": [25, 0, 0]}),
-    (1.45, {"rightArm": [-22, -5, 0], "leftArm": [-10, 33, 0], "waist": [38, 0, 0], "root": {"p": [0, -4, 0]}, "rightLeg": [-45, 0, 0], "leftLeg": [25, 0, 0]})])
-# spear
-swing("spear.c1", 0.50, 0.10, 0.20, *THR, two=True, lean1=12, legs=(-30, 22))
-swing("spear.c2", 0.50, 0.10, 0.20, [30, 15, 10], [-110, -5, 0], 30, -18, two=True, lean1=6, legs=(-30, 22))
-swing("spear.c3", 0.70, 0.15, 0.30, [-80, 85, 0], [-80, -85, 0], 40, -45, two=True, lean1=10, dip=1, hold=0.12)
-swing("spear.dash", 0.70, 0.08, 0.20, *THR, two=True, lean1=24, legs=(-48, 34), dip=3, hold=0.25)
-swing("spear.air", 0.65, 0.10, 0.20, [-170, 0, 0], [-40, 0, 0], 0, 0, two=True, lean0=-10, lean1=35, legs=(25, 35))
-anim("spear.skill", 1.1, [
-    (0, rest()),
-    (0.12, {"rightArm": [40, 12, 12], "leftArm": [-70, 40, 0], "waist": [10, 40, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [25, 0, 0], "leftLeg": [-30, 0, 0]}),
-    (0.18, {"rightArm": [-92, -8, 0], "leftArm": [-80, 30, 0], "waist": [28, -20, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-50, 0, 0], "leftLeg": [35, 0, 0]}),
-    (0.45, {"rightArm": [-92, -8, 0], "leftArm": [-80, 30, 0], "waist": [28, -20, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-50, 0, 0], "leftLeg": [35, 0, 0]}),
-    (0.50, {"rightArm": [10, 10, 10], "leftArm": [-60, 40, 0], "waist": [10, 25, 0]}),
-    (0.56, {"rightArm": [-100, -8, 0], "leftArm": [-88, 30, 0], "waist": [22, -25, 0], "root": {"p": [0, -2, 0]}}),
-    (0.85, {"rightArm": [-100, -8, 0], "leftArm": [-88, 30, 0], "waist": [22, -25, 0], "root": {"p": [0, -2, 0]}}),
-    (1.1, rest())])
-# dagger
-swing("dagger.c1", 0.30, 0.05, 0.11, [-80, 40, 0], [-80, -50, 0], 15, -20, hold=0.04)
-swing("dagger.c2", 0.30, 0.05, 0.11, [-85, -50, 0], [-85, 45, 0], -15, 20, hold=0.04)
-swing("dagger.c3", 0.30, 0.05, 0.11, [20, 5, 8], [-95, -10, 0], 20, -15, hold=0.04)
-swing("dagger.c4", 0.50, 0.10, 0.20, [-170, 20, 0], [-40, -30, 0], 20, -30, lean1=20, dip=1.5)
-swing("dagger.dash", 0.50, 0.06, 0.16, [-85, -60, 0], [-85, 60, 0], -30, 35, lean1=22, legs=(-45, 30), dip=3, hold=0.12)
-swing("dagger.air", 0.50, 0.06, 0.16, [-180, 0, 0], [-50, 0, 0], 0, 0, lean1=30, legs=(25, 35))
-fr = [(0, rest())]
-for i in range(6):
-    t = 0.05 + i * 0.1
-    fr += [(t, {"rightArm": [15, 8, 8], "waist": [10, 18, 0], "leftArm": [-40, 20, 0], "root": {"p": [0, -1.5, 0]}}),
-           (t + 0.05, {"rightArm": [-95 + (i % 3) * 12 - 12, -10 + (i % 2) * 14, 0], "waist": [12, -14, 0]})]
-fr += [(0.70, {"rightArm": [40, 12, 12], "waist": [6, 40, 0], "root": {"p": [0, -2, 0]}}),
-       (0.80, {"rightArm": [-95, -10, 0], "waist": [22, -30, 0], "rightLeg": [-40, 0, 0], "leftLeg": [28, 0, 0], "root": {"p": [0, -2.5, 0]}}),
-       (0.95, {"rightArm": [-95, -10, 0], "waist": [22, -30, 0], "rightLeg": [-40, 0, 0], "leftLeg": [28, 0, 0], "root": {"p": [0, -2.5, 0]}}),
-       (1.1, rest())]
-anim("dagger.skill", 1.1, fr)
-# saber
-swing("saber.c1", 0.40, 0.07, 0.15, [-60, 60, 0], [-110, -60, 0], 22, -28)
-swing("saber.c2", 0.40, 0.07, 0.15, [-115, -60, 0], [-55, 60, 0], -22, 28)
-swing("saber.c3", 0.60, 0.13, 0.25, [-90, 90, 0], [-80, -90, 0], 50, -55, two=True, lean1=14, dip=2, hold=0.12)
-swing("saber.dash", 0.60, 0.08, 0.20, [-70, -85, 0], [-90, 75, 0], -45, 40, lean1=20, legs=(-45, 30), dip=3, hold=0.15)
-swing("saber.air", 0.60, 0.08, 0.20, *OVER, two=True, lean0=-15, lean1=32, legs=(25, 35))
-anim("saber.skill", 1.1, [
-    (0, rest()),
-    (0.18, {"rightArm": [-50, -80, 0], "leftArm": [-30, 30, 0], "waist": [26, -50, 0], "root": {"p": [0, -4, 0]}, "rightLeg": [-40, 0, 0], "leftLeg": [30, 0, 0], "head": HEAD(-50)}),
-    (0.26, {"rightArm": [-95, 80, 0], "leftArm": [20, 0, -25], "waist": [18, 45, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-50, 0, 0], "leftLeg": [35, 0, 0], "head": HEAD(45)}),
-    (0.65, {"rightArm": [-95, 85, 0], "leftArm": [20, 0, -25], "waist": [18, 45, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-50, 0, 0], "leftLeg": [35, 0, 0], "head": HEAD(45)}),
-    (0.80, {"rightArm": [-20, -30, 0], "leftArm": [-25, 30, 0], "waist": [4, 0, 0], "root": {"p": [0, -1, 0]}}),
-    (1.1, rest())])
-# fist
-swing("fist.c1", 0.30, 0.05, 0.11, [20, 0, 10], [-92, -12, 0], 18, -22, hold=0.05)
-anim("fist.c2", 0.30, [(0, rest()), (0.05, {"leftArm": [20, 0, -10], "rightArm": [-50, -20, 0], "waist": [0, -18, 0]}),
-                       (0.11, {"leftArm": [-92, 12, 0], "rightArm": [-50, -20, 0], "waist": [6, 26, 0], "leftLeg": [-20, 0, 0], "rightLeg": [15, 0, 0]}),
-                       (0.17, {"leftArm": [-92, 12, 0], "waist": [6, 26, 0]}), (0.30, rest())])
-anim("fist.c3", 0.50, [(0, rest()), (0.10, {"rightLeg": [30, 0, 0], "waist": [-6, 20, 0], "rightArm": [-40, 0, 20], "leftArm": [-40, 0, -20]}),
-                       (0.20, {"rightLeg": [-95, 0, 0], "waist": [-16, -10, 0], "rightArm": [30, 0, 25], "leftArm": [-50, 0, -25]}),
-                       (0.30, {"rightLeg": [-95, 0, 0], "waist": [-16, -10, 0]}), (0.50, rest())])
-anim("fist.dash", 0.60, [(0, rest()), (0.10, {"rightLeg": [40, 0, 0], "leftLeg": [-30, 0, 0], "waist": [10, 0, 0], "root": {"p": [0, 1, 0]}}),
-                         (0.20, {"rightLeg": [-100, 0, 0], "leftLeg": [40, 0, 0], "waist": [-25, 0, 0], "rightArm": [30, 0, 30], "leftArm": [30, 0, -30], "root": {"p": [0, 2, 0]}}),
-                         (0.40, {"rightLeg": [-100, 0, 0], "leftLeg": [40, 0, 0], "waist": [-25, 0, 0], "root": {"p": [0, 1, 0]}}), (0.60, rest())])
-swing("fist.air", 0.50, 0.08, 0.18, [-190, 0, 0], [-40, 0, 0], 0, 0, two=True, lean0=-12, lean1=30, legs=(25, 35))
-anim("fist.skill", 0.90, [(0, rest()),
-    (0.20, {"rightArm": [30, 20, 15], "leftArm": [-80, 30, 0], "waist": [8, 45, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [25, 0, 0], "leftLeg": [-30, 0, 0], "head": HEAD(45)}),
-    (0.27, {"rightArm": [-90, -15, 0], "leftArm": [30, 0, -20], "waist": [20, -35, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-45, 0, 0], "leftLeg": [30, 0, 0], "head": HEAD(-35)}),
-    (0.60, {"rightArm": [-90, -15, 0], "leftArm": [30, 0, -20], "waist": [20, -35, 0], "root": {"p": [0, -3, 0]}, "rightLeg": [-45, 0, 0], "leftLeg": [30, 0, 0], "head": HEAD(-35)}),
-    (0.90, rest())])
-# defence / movement
-roll = [(0, {"waist": Z, "rightLeg": Z, "leftLeg": Z, "rightArm": Z, "leftArm": Z, "head": Z, "root": {"p": Z}})]
-for i in range(1, 9):
-    a = 45 * i; t = 0.05 + 0.40 * i / 8; tuck = 70 * math.sin(math.pi * i / 8)
-    roll.append((t, {"waist": [a, 0, 0], "rightLeg": [a - tuck, 0, 0], "leftLeg": [a - tuck * 0.8, 0, 0],
-                     "rightArm": [-tuck, 0, 0], "leftArm": [-tuck, 0, 0], "head": [tuck * 0.5, 0, 0],
-                     "root": {"p": [0, -5 * math.sin(math.pi * i / 8), 0]}}))
-roll.append((0.55, {"waist": [360, 0, 0], "rightLeg": [360, 0, 0], "leftLeg": [360, 0, 0], "rightArm": Z, "leftArm": Z, "head": Z, "root": {"p": Z}}))
-anim("roll", 0.55, roll)
-anim("backstep", 0.45, [(0, rest()),
-    (0.08, {"waist": [-14, 0, 0], "rightArm": [-35, 0, 25], "leftArm": [-35, 0, -25], "rightLeg": [-35, 0, 0], "leftLeg": [25, 0, 0], "root": {"p": [0, 1.5, 0]}}),
-    (0.28, {"waist": [10, 0, 0], "rightArm": [-20, 0, 15], "leftArm": [-20, 0, -15], "rightLeg": [20, 0, 0], "leftLeg": [-30, 0, 0], "root": {"p": [0, -2, 0]}}),
-    (0.45, rest())])
-anim("guard", 0.5, [(0, {"rightArm": [-78, -38, 0], "leftArm": [-62, 32, 0]}), (0.5, {"rightArm": [-78, -38, 0], "leftArm": [-62, 32, 0]})],
-     loop=True, override=False)
-anim("guard_hit", 0.3, [(0, {"waist": Z, "root": {"p": Z}}), (0.06, {"waist": [-12, 0, 0], "root": {"p": [0, -1, 0]}}),
-                        (0.3, {"waist": Z, "root": {"p": Z}})], override=False)
-anim("parry", 0.45, [(0, rest()),
-    (0.05, {"rightArm": [-100, -55, 0], "leftArm": [-40, 20, 0], "waist": [0, -18, 0], "head": HEAD(-18)}),
-    (0.13, {"rightArm": [-115, 65, 0], "leftArm": [10, 0, -20], "waist": [-4, 28, 0], "head": HEAD(28)}),
-    (0.28, {"rightArm": [-115, 70, 0], "leftArm": [10, 0, -20], "waist": [-4, 28, 0], "head": HEAD(28)}),
-    (0.45, rest())])
-anim("stagger", 0.9, [(0, rest()),
-    (0.10, {"waist": [-24, 0, 0], "rightArm": [-40, 0, 55], "leftArm": [-40, 0, -55], "rightLeg": [-20, 0, 0], "leftLeg": [15, 0, 0], "head": [-20, 0, 0], "root": {"p": [0, -1, 0]}}),
-    (0.60, {"waist": [-18, 0, 0], "rightArm": [-25, 0, 40], "leftArm": [-25, 0, -40], "rightLeg": [-15, 0, 0], "leftLeg": [10, 0, 0], "head": [-10, 0, 0], "root": {"p": [0, -1, 0]}}),
-    (0.9, rest())])
+for name, a in A.ANIMS.items():
+    raw = a.get("raw", set())
+    bones = {b: {"rotation": {}} for b in A.SHORT.values()}
+    bones["root"]["position"] = {}; bones["head"] = {"rotation": {}}
+    for t, pose in a["keys"]:
+        rig = A.to_rig(pose, lift=t not in raw)
+        k = tkey(t)
+        for b in A.SHORT.values(): bones[b]["rotation"][k] = [num(v) for v in rig[b]]
+        bones["root"]["position"][k] = [num(v) for v in rig["root_pos"]]
+        hd = pose["hd"] if pose["hd"] is not None else [-pose["w"][0] * 0.8, -pose["w"][1], 0]
+        # the look direction is re-applied because these animations replace the vanilla pose
+        bones["head"]["rotation"][k] = [f"query.target_x_rotation+({num(hd[0])})", f"query.target_y_rotation+({num(hd[1])})", num(hd[2])]
+    # the timeline flag lets the optional joints pack know when to draw the first-person body
+    out = {"animation_length": a["length"], "override_previous_animation": True, "bones": bones,
+           "timeline": {"0.0": "variable.bw_combat = 1.0;"}}
+    if a["loop"]: out["loop"] = True
+    if a["dist"]: out["anim_time_update"] = "math.mod(q.modified_distance_moved*0.106,1)"
+    ANIMS[f"animation.bw.{name}"] = out
+ANIMS["animation.bw.none"] = {"animation_length": 0.05, "bones": {}, "timeline": {"0.0": "variable.bw_combat = 0.0;"}}
 write(os.path.join(RP, "animations", "bladework.animation.json"), {"format_version": "1.8.0", "animations": ANIMS})
+
+# Blade path of every attack, in player-local blocks (x right, y up, z forward), for the trail effect.
+BLADE = {"sword": 14, "axe": 12, "longsword": 18, "greatsword": 22, "spear": 26, "dagger": 8, "saber": 16, "fist": 2}
+U = 0.9375 / 16
+trails = {}
+for name, a in A.ANIMS.items():
+    cls = name.split(".")[0]
+    if cls not in BLADE or name not in DUR: continue
+    L = BLADE[cls]; raw = a.get("raw", set()); n = int(a["length"] * 120) + 1
+    pts = []
+    for i in range(n):
+        m = fk(A.to_rig(A.sample(name, i / 120)))
+        tip, mid = point(m, "rightItem", (-6, 15, 1 - L)), point(m, "rightItem", (-6, 15, 1 - L * 0.45))
+        pts.append((tip, mid))
+    speed = [0] + [float(((pts[i][0] - pts[i - 1][0]) ** 2).sum() ** 0.5) for i in range(1, n)]
+    top = max(speed) or 1
+    seg = [[round(i / 6, 2)] + [round(float(v) * U, 2) for v in (pts[i][0][0], pts[i][0][1], -pts[i][0][2], pts[i][1][0], pts[i][1][1], -pts[i][1][2])]
+           for i in range(n) if speed[i] > top * 0.3]
+    trails[name] = seg
+write(os.path.join(BP, "scripts", "generated_anims.js"),
+      "// Generated by tools/build.py - do not edit.\nexport const ANIM_TICKS = "
+      + json.dumps({n: math.ceil(a["length"] * 20) for n, a in A.ANIMS.items()})
+      + ";\n// [tick, tipX, tipY, tipZ, midX, midY, midZ] in player-local blocks (x right, y up, z forward)\nexport const TRAILS = "
+      + json.dumps(trails, separators=(",", ":")) + ";\n")
+
+# ---------------------------------------------------------------- particles
+def glow(path, power):
+    img = Image.new("RGBA", (32, 32))
+    for y in range(32):
+        for x in range(32):
+            d = min(1.0, math.hypot(x - 15.5, y - 15.5) / 15.5)
+            v = int(255 * (1 - d) ** power); img.putpixel((x, y), (255, 255, 255, v))
+    os.makedirs(os.path.dirname(path), exist_ok=True); img.save(path)
+glow(os.path.join(RP, "textures", "particle", "bw_glow.png"), 1.6)
+def star(path):
+    """Four long spikes plus four short ones: the flash of two blades meeting."""
+    N = 64; img = Image.new("RGBA", (N, N)); c = (N - 1) / 2
+    for y in range(N):
+        for x in range(N):
+            dx, dy = (x - c) / c, (y - c) / c
+            r = math.hypot(dx, dy)
+            spike = max(0.0, 1 - abs(dx) * 14) * max(0.0, 1 - abs(dy)) ** 1.5 + max(0.0, 1 - abs(dy) * 14) * max(0.0, 1 - abs(dx)) ** 1.5
+            u, v = (dx + dy) / 1.414, (dx - dy) / 1.414
+            diag = (max(0.0, 1 - abs(u) * 16) * max(0.0, 1 - abs(v) * 1.6) ** 2 + max(0.0, 1 - abs(v) * 16) * max(0.0, 1 - abs(u) * 1.6) ** 2) * 0.8
+            core = max(0.0, 1 - r * 3.2) ** 1.2
+            img.putpixel((x, y), (255, 255, 255, int(255 * min(1.0, spike + diag + core))))
+    img.save(path)
+star(os.path.join(RP, "textures", "particle", "bw_star.png"))
+def line(path):
+    img = Image.new("RGBA", (8, 64))
+    for y in range(64):
+        for x in range(8):
+            a = max(0.0, 1 - abs(x - 3.5) / 3.5) ** 1.5 * math.sin(math.pi * y / 63) ** 0.6
+            img.putpixel((x, y), (255, 255, 255, int(255 * a)))
+    img.save(path)
+line(os.path.join(RP, "textures", "particle", "bw_line.png"))
+UV = {"texture_width": 32, "texture_height": 32, "uv": [0, 0], "uv_size": [32, 32]}
+FADE = "1-variable.particle_age/variable.particle_lifetime"
+def particle(pid, comps, tex="bw_glow"):
+    write(os.path.join(RP, "particles", pid.split(":")[1] + ".particle.json"), {"format_version": "1.10.0", "particle_effect": {
+        "description": {"identifier": pid, "basic_render_parameters": {"material": "particles_add", "texture": "textures/particle/" + tex}},
+        "components": comps}})
+particle("bw:trail", {   # one soft dot of a blade trail; the script lays many of these along the blade path
+    "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+    "minecraft:emitter_shape_point": {}, "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+    "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {},
+    "minecraft:particle_appearance_billboard": {"size": [f"variable.size*({FADE})", f"variable.size*({FADE})"], "facing_camera_mode": "lookat_xyz", "uv": UV},
+    "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", FADE]}})
+particle("bw:spark", {   # burst of streaks thrown out when blades clash
+    "minecraft:emitter_rate_instant": {"num_particles": 18}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+    "minecraft:emitter_shape_sphere": {"radius": 0.08, "direction": "outwards"},
+    "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.18,0.45)"},
+    "minecraft:particle_initial_speed": "math.random(3,9)",
+    "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -14, 0], "linear_drag_coefficient": 2.5},
+    "minecraft:particle_appearance_billboard": {"size": [0.03, 0.2], "facing_camera_mode": "lookat_direction",
+                                                "direction": {"mode": "derive_from_velocity"}, "uv": UV},
+    "minecraft:particle_appearance_tinting": {"color": {"interpolant": "variable.particle_age/variable.particle_lifetime",
+        "gradient": {"0.0": "#FFFFFFFF", "0.4": "#FFFFC850", "1.0": "#00FF5010"}}}})
+particle("bw:flash", {   # single bright flash at the point of contact
+    "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+    "minecraft:emitter_shape_point": {}, "minecraft:particle_lifetime_expression": {"max_lifetime": 0.14},
+    "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {},
+    "minecraft:particle_appearance_billboard": {"size": [f"0.3+1.1*variable.particle_age/variable.particle_lifetime"] * 2, "facing_camera_mode": "lookat_xyz", "uv": UV},
+    "minecraft:particle_appearance_tinting": {"color": [1, 0.85, 0.55, FADE]}})
+
+ONE = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+       "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {}}
+TINT = {"minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", FADE]}}
+particle("bw:star", dict(ONE, **TINT, **{   # spiky burst: parries and heavy impacts
+    "minecraft:particle_lifetime_expression": {"max_lifetime": 0.16},
+    "minecraft:particle_initial_spin": {"rotation": "math.random(0,90)", "rotation_rate": 140},
+    "minecraft:particle_appearance_billboard": {"size": [f"variable.size*(0.45+0.75*variable.particle_age/variable.particle_lifetime)"] * 2,
+        "facing_camera_mode": "lookat_xyz", "uv": {"texture_width": 64, "texture_height": 64, "uv": [0, 0], "uv_size": [64, 64]}}}), tex="bw_star")
+particle("bw:streak", dict(ONE, **TINT, **{  # long thin cut line along a given direction
+    "minecraft:particle_lifetime_expression": {"max_lifetime": 0.2},
+    "minecraft:particle_appearance_billboard": {"size": [f"0.05*({FADE})+0.015", "variable.size"],
+        "facing_camera_mode": "lookat_direction",
+        "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
+        "uv": {"texture_width": 8, "texture_height": 64, "uv": [0, 0], "uv_size": [8, 64]}}}), tex="bw_line")
+
+# ---------------------------------------------------------------- optional jointed-limbs pack
+JP = os.path.join(ROOT, "RP_joints")
+write(os.path.join(JP, "models", "entity", "bw_player.geo.json"), geometry("geometry.bw.player"))
+src = open(os.path.join(ROOT, "tools", "vendor", "player.entity.json"), encoding="utf-8-sig").read()
+k1, k2 = '"cape": "geometry.cape"', '"controller.render.player.third_person": "!variable.is_first_person'
+assert src.count(k1) == 1 and src.count(k2) == 1, "vanilla player.entity.json layout changed"
+src = src.replace(k1, k1 + ',\n        "bw": "geometry.bw.player"').replace(k2, k2.replace("player.third_person", "bw.third_person"))
+k3 = '"variable.hand_bob = 0.0;"'
+k4 = '"controller.render.player.first_person": "variable.is_first_person && !query.is_spectator"'
+assert src.count(k3) == 1 and src.count(k4) == 1, "vanilla player.entity.json layout changed"
+src = src.replace(k3, k3 + ',\n          "variable.bw_combat = 0.0;"')
+# in a combat stance the first-person view shows the whole (headless, see-through) body instead of the lone arm
+src = src.replace(k4, k4[:-1] + ' && !variable.bw_combat"\n        },\n        {\n          '
+                  '"controller.render.bw.first_person_body": "variable.is_first_person && !query.is_spectator && variable.bw_combat"')
+write(os.path.join(JP, "entity", "player.entity.json"), src)
+vis = [{"*": True}, {"helmet": "variable.helmet_layer_visible"}, {"leftLegging": "variable.leg_layer_visible"},
+       {"rightLegging": "variable.leg_layer_visible"}, {"leftBoot": "variable.boot_layer_visible"}, {"rightBoot": "variable.boot_layer_visible"},
+       {"leftSock": "variable.boot_layer_visible && variable.leg_layer_visible"}, {"rightSock": "variable.boot_layer_visible && variable.leg_layer_visible"},
+       {"bodyArmor": "variable.chest_layer_visible"}, {"leftArmArmor": "variable.chest_layer_visible"}, {"rightArmArmor": "variable.chest_layer_visible"},
+       {"belt": "variable.chest_layer_visible && variable.leg_layer_visible"}]
+write(os.path.join(JP, "render_controllers", "bw_player.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
+    "controller.render.bw.third_person": {"geometry": "Geometry.bw", "materials": [{"*": "Material.default"}],
+                                          "textures": ["Texture.default"], "part_visibility": vis},
+    # same translucent material the spectator view uses, so the body never hides what is in front of you
+    "controller.render.bw.first_person_body": {"geometry": "Geometry.bw", "materials": [{"*": "Material.spectator"}],
+        "textures": ["Texture.default"], "part_visibility": [{"*": True}, {"head": False}, {"hat": False}],
+        "color": {"r": "1.0f", "g": "1.0f", "b": "1.0f", "a": "0.35f"}}}})
+for lang in ("en_US", "ko_KR"):
+    write(os.path.join(JP, "texts", f"{lang}.lang"), "pack.name=Bladework Joints (optional)\npack.description=" +
+          ("Elbows and knees for classic skins. Disable if your skin looks wrong." if lang == "en_US" else "클래식 스킨용 팔꿈치/무릎 관절. 스킨이 이상하면 끄세요.") + "\n")
+write(os.path.join(JP, "texts", "languages.json"), ["en_US", "ko_KR"])
+import shutil; shutil.copy(os.path.join(RP, "pack_icon.png"), os.path.join(JP, "pack_icon.png"))
 
 # ---------------------------------------------------------------- manifests + package
 rp_uuid, bp_uuid = uid("rp"), uid("bp")
 write(os.path.join(RP, "manifest.json"), {"format_version": 2, "header": {
     "name": "pack.name", "description": "pack.description", "uuid": rp_uuid, "version": VERSION,
-    "min_engine_version": [1, 21, 100]},
+    "min_engine_version": [1, 26, 10]},
     "modules": [{"type": "resources", "uuid": uid("rp-mod"), "version": VERSION}],
     "dependencies": [{"uuid": bp_uuid, "version": VERSION}]})
+write(os.path.join(JP, "manifest.json"), {"format_version": 2, "header": {
+    "name": "pack.name", "description": "pack.description", "uuid": uid("jp"), "version": VERSION,
+    "min_engine_version": [1, 26, 10]},
+    "modules": [{"type": "resources", "uuid": uid("jp-mod"), "version": VERSION}]})
 write(os.path.join(BP, "manifest.json"), {"format_version": 2, "header": {
     "name": "pack.name", "description": "pack.description", "uuid": bp_uuid, "version": VERSION,
-    "min_engine_version": [1, 21, 100]},
+    "min_engine_version": [1, 26, 10]},
     "modules": [{"type": "data", "uuid": uid("bp-data"), "version": VERSION},
                 {"type": "script", "language": "javascript", "uuid": uid("bp-script"),
                  "entry": "scripts/main.js", "version": VERSION}],
-    "dependencies": [{"module_name": "@minecraft/server", "version": "2.6.0"},
+    "dependencies": [{"module_name": "@minecraft/server", "version": "2.7.0"},
                      {"module_name": "@minecraft/server-ui", "version": "2.0.0"},
                      {"uuid": rp_uuid, "version": VERSION}]})
 os.makedirs(DIST, exist_ok=True)
 out = os.path.join(DIST, "Bladework.mcaddon")
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-    for pack, name in ((BP, "Bladework_BP"), (RP, "Bladework_RP")):
+    for pack, name in ((BP, "Bladework_BP"), (RP, "Bladework_RP"), (JP, "Bladework_Joints_RP")):
         for d, _, files in sorted(os.walk(pack)):
             for f in sorted(files):
                 full = os.path.join(d, f)
                 z.write(full, os.path.join(name, os.path.relpath(full, pack)))
-print(f"{len(sprites)} textures, {len(ANIMS)} animations, {len(weapon_table)} weapons -> {out}")
+print(f"{len(sprites)} textures, {len(ANIMS)} animations, {len(trails)} trails, {len(weapon_table)} weapons -> {out}")

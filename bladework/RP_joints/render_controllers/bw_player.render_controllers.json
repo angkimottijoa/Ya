@@ -1,0 +1,82 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.bw.third_person": {
+   "geometry": "Geometry.bw",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Texture.default"
+   ],
+   "part_visibility": [
+    {
+     "*": true
+    },
+    {
+     "helmet": "variable.helmet_layer_visible"
+    },
+    {
+     "leftLegging": "variable.leg_layer_visible"
+    },
+    {
+     "rightLegging": "variable.leg_layer_visible"
+    },
+    {
+     "leftBoot": "variable.boot_layer_visible"
+    },
+    {
+     "rightBoot": "variable.boot_layer_visible"
+    },
+    {
+     "leftSock": "variable.boot_layer_visible && variable.leg_layer_visible"
+    },
+    {
+     "rightSock": "variable.boot_layer_visible && variable.leg_layer_visible"
+    },
+    {
+     "bodyArmor": "variable.chest_layer_visible"
+    },
+    {
+     "leftArmArmor": "variable.chest_layer_visible"
+    },
+    {
+     "rightArmArmor": "variable.chest_layer_visible"
+    },
+    {
+     "belt": "variable.chest_layer_visible && variable.leg_layer_visible"
+    }
+   ]
+  },
+  "controller.render.bw.first_person_body": {
+   "geometry": "Geometry.bw",
+   "materials": [
+    {
+     "*": "Material.spectator"
+    }
+   ],
+   "textures": [
+    "Texture.default"
+   ],
+   "part_visibility": [
+    {
+     "*": true
+    },
+    {
+     "head": false
+    },
+    {
+     "hat": false
+    }
+   ],
+   "color": {
+    "r": "1.0f",
+    "g": "1.0f",
+    "b": "1.0f",
+    "a": "0.35f"
+   }
+  }
+ }
+}

@@ -26,10 +26,12 @@ export function classify(player) {
   if (!item) return { cls: "fist", dmg: 1, item: undefined };
   const base = CUSTOM_WEAPONS[item.typeId] ?? vanilla(item.typeId);
   if (!base) return null;
-  let dmg = base.dmg;
+  let dmg = base.dmg, fire = 0;
   try {
-    const sharp = item.getComponent("minecraft:enchantable")?.getEnchantment("sharpness");
+    const ench = item.getComponent("minecraft:enchantable");
+    const sharp = ench?.getEnchantment("sharpness");
     if (sharp) dmg += 1.25 * sharp.level;
+    fire = ench?.getEnchantment("fire_aspect")?.level ?? 0;
   } catch { /* enchantments unavailable */ }
-  return { cls: base.cls, dmg, item };
+  return { cls: base.cls, dmg, fire, item };
 }

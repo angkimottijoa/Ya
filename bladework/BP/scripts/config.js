@@ -8,7 +8,9 @@ export const CFG = {
   DODGE_LOCK: 11,
   DODGE_FORCE: 1.7,
   BACKSTEP_FORCE: 1.25,
-  DOUBLE_TAP: 7,              // max ticks between two sneak presses
+  DOUBLE_TAP: 8,              // max ticks between the two presses of a dodge input
+  SIDESTEP_FORCE: 1.5,
+  BLOCK_COST: 0.5,            // stamina per point of damage stopped by a guard
   PARRY_WINDOW: 5,            // ticks after guard start that count as a parry
   GUARD_RESIST: 3,            // resistance amplifier while guarding (3 = 80% reduction)
   GUARD_FACTOR: 0.2,          // share of damage that still gets through that amplifier

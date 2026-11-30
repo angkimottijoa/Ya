@@ -1,0 +1,55 @@
+// Decides which body animation a player shows: one-shot actions (attacks, dodges, reactions) or the
+// looping stance / walk / run / guard of the weapon style they hold. Everything plays in one controller
+// so a new animation always replaces the previous one.
+import { ANIM_TICKS } from "./generated_anims.js";
+
+export const STYLE = {
+  sword: "onehand", axe: "onehand", mace: "onehand", longsword: "twohand", greatsword: "heavy",
+  spear: "spear", dagger: "dagger", saber: "saber", fist: "fist",
+};
+const STOP = "query.is_swimming || query.is_gliding || query.is_riding || query.is_sleeping || !query.is_alive";
+
+function run(player, name, opts) {
+  try { player.playAnimation("animation.bw." + name, { blendOutTime: 0.15, controller: "bw.main", ...opts }); }
+  catch { /* animation missing */ }
+}
+
+/** Plays a one-shot animation and keeps the stance loop away until it is over. */
+export function action(player, st, name, t) {
+  run(player, name);
+  st.living = null;
+  st.animUntil = t + (ANIM_TICKS[name] ?? 10);
+}
+
+function setCamera(player, st, on) {
+  if (!!st.camOn === on) return;
+  st.camOn = on;
+  try { if (on) player.camera.setCamera("minecraft:third_person"); else player.camera.clear(); } catch { /* camera API unavailable */ }
+}
+
+export function release(player, st) {
+  if (st.living || st.animUntil) run(player, "none");
+  st.living = null; st.animUntil = 0;
+  setCamera(player, st, false);
+}
+
+export function tickLiving(player, st, w, t) {
+  let busy = false;
+  try { busy = player.isSwimming || player.isGliding || player.isSleeping || !!player.getComponent("minecraft:riding"); } catch { /* keep false */ }
+  const idleFist = w?.cls === "fist" && t - (st.lastCombat ?? -999) > 200;
+  if (!w || busy || idleFist) { if (st.living || st.camOn) release(player, st); return; }
+  setCamera(player, st, !!st.cam);
+  if (t < st.animUntil) return;
+  let state = "idle";
+  if (st.guarding) state = "guard";
+  else {
+    let v = { x: 0, z: 0 };
+    try { v = player.getVelocity(); } catch { /* keep zero */ }
+    if (Math.hypot(v.x, v.z) > 0.04) state = player.isSprinting ? "run" : "walk";
+  }
+  const name = STYLE[w.cls] + "." + state;
+  if (name !== st.living || (state === "idle" && t - st.livingAt > 216)) {   // idle is re-sent so late joiners see it
+    run(player, name, { stopExpression: STOP });
+    st.living = name; st.livingAt = t;
+  }
+}

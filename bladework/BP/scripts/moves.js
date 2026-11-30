@@ -6,7 +6,7 @@ const m = (anim, dur, hits, extra = {}) => ({ anim, dur, hits, ...extra });
 
 export const CLASSES = {
   sword: {
-    gain: 9, cost: 100, guard: true,
+    gain: 9, cost: 100, guard: true, strikes: 2,
     combo: [
       m("sword.c1", 9, [h(4, 1.0, 3.2, 110, 4)]),
       m("sword.c2", 9, [h(4, 1.1, 3.2, 110, 4)]),
@@ -18,7 +18,7 @@ export const CLASSES = {
       { iframes: 6, heavy: true }),
   },
   axe: {
-    gain: 13, cost: 100, guard: true,
+    gain: 13, cost: 100, guard: true, strikes: 2,
     combo: [
       m("axe.c1", 13, [h(6, 1.15, 3.0, 60, 10, 0.5)], { heavy: true }),
       m("axe.c2", 15, [h(7, 1.45, 3.2, 120, 14, 0.9)], { heavy: true }),
@@ -29,7 +29,7 @@ export const CLASSES = {
       { lunge: { t: 2, f: 0.9, up: 0.55 }, iframes: 10, heavy: true }),
   },
   longsword: {
-    gain: 10, cost: 100, guard: true,
+    gain: 10, cost: 100, guard: true, strikes: 3,
     combo: [
       m("longsword.c1", 10, [h(4, 1.0, 3.6, 120, 5)]),
       m("longsword.c2", 10, [h(4, 1.1, 3.6, 120, 5)]),
@@ -42,7 +42,7 @@ export const CLASSES = {
       { lunge: { t: 3, f: 0.7 }, iframes: 5, heavy: true }),
   },
   greatsword: {
-    gain: 16, cost: 100, guard: true,
+    gain: 16, cost: 100, guard: true, strikes: 5,
     combo: [
       m("greatsword.c1", 16, [h(8, 1.2, 4.0, 150, 12, 0.9)], { heavy: true }),
       m("greatsword.c2", 19, [h(10, 1.6, 4.0, 70, 16, 1.0)], { heavy: true }),
@@ -54,7 +54,7 @@ export const CLASSES = {
       { iframes: 8, heavy: true }),
   },
   spear: {
-    gain: 9, cost: 100, guard: true,
+    gain: 9, cost: 100, guard: true, strikes: 4,
     combo: [
       m("spear.c1", 10, [h(4, 1.0, 4.6, 30, 5, 0.5)]),
       m("spear.c2", 10, [h(4, 1.1, 4.6, 30, 5, 0.5)]),
@@ -67,7 +67,7 @@ export const CLASSES = {
       { lunge: { t: 3, f: 2.4 }, iframes: 9, heavy: true }),
   },
   dagger: {
-    gain: 6, cost: 80, guard: true,
+    gain: 6, cost: 80, guard: true, strikes: 1,
     combo: [
       m("dagger.c1", 6, [h(2, 1.0, 2.6, 90, 3, 0.1)]),
       m("dagger.c2", 6, [h(2, 1.0, 2.6, 90, 3, 0.1)]),
@@ -81,7 +81,7 @@ export const CLASSES = {
       { iframes: 6 }),
   },
   saber: {
-    gain: 8, cost: 100, guard: true,
+    gain: 8, cost: 100, guard: true, strikes: 3,
     combo: [
       m("saber.c1", 8, [h(3, 1.0, 3.4, 110, 4)]),
       m("saber.c2", 8, [h(3, 1.05, 3.4, 110, 4)]),
@@ -97,7 +97,7 @@ export const CLASSES = {
       { lunge: { t: 4, f: 3.0 }, iframes: 12, heavy: true }),
   },
   mace: {
-    gain: 14, cost: 100, guard: true,
+    gain: 14, cost: 100, guard: true, strikes: 2,
     combo: [
       m("axe.c1", 14, [h(6, 1.2, 3.0, 60, 12, 0.7)], { heavy: true }),
       m("axe.c2", 16, [h(7, 1.5, 3.2, 120, 16, 1.1)], { heavy: true }),
@@ -108,7 +108,7 @@ export const CLASSES = {
       { lunge: { t: 2, f: 0.7, up: 0.7 }, iframes: 10, heavy: true }),
   },
   fist: {
-    gain: 5, cost: 60, guard: false,
+    gain: 5, cost: 60, guard: false, strikes: 1,
     combo: [
       m("fist.c1", 6, [h(2, 1.0, 2.4, 50, 3, 0.2)]),
       m("fist.c2", 6, [h(2, 1.0, 2.4, 50, 3, 0.2)]),

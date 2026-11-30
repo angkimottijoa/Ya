@@ -4,81 +4,104 @@ import { CFG } from "./config.js";
 import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
 import { now, alive } from "./util.js";
-import { onSwing, onVanillaHit, isInternal } from "./attack.js";
-import { tickDefense, onPlayerHurt } from "./defense.js";
+import { onSwing, onVanillaHit, isInternal, HAS_BEFORE } from "./attack.js";
+import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
+import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
 import { openMenu, toggleMode } from "./menu.js";
 
 const CODEX = "bw:combat_codex";
 const isPlayer = e => e?.typeId === "minecraft:player";
+const HAS_BUTTONS = !!world.afterEvents.playerButtonInput;
+const guarded = (label, fn) => (...args) => { try { fn(...args); } catch (err) { console.warn(`[Bladework] ${label}: ${err}`); } };
 
 system.runInterval(() => {
   const t = now();
   for (const player of world.getAllPlayers()) {
-    try {
-      if (!alive(player)) continue;
+    guarded("tick", () => {
+      if (!alive(player)) return;
       const st = getState(player);
-      if (!st.mode) continue;
+      if (!st.mode) { if (st.living || st.camOn) release(player, st); return; }
       const w = classify(player);
-      tickDefense(player, st, w, t);
+      tickDefense(player, st, w, t, !HAS_BUTTONS);
+      tickLiving(player, st, w, t);
       if (t % CFG.HUD_INTERVAL === 0) drawHud(player, st, w, t);
-    } catch (err) {
-      console.warn(`[Bladework] tick error: ${err}`);
-    }
+    })();
   }
 }, 1);
 
-world.afterEvents.entityHurt.subscribe(ev => {
-  try {
-    const hurt = ev.hurtEntity, src = ev.damageSource;
-    if (!alive(hurt)) return;
-    if (isPlayer(hurt)) onPlayerHurt(hurt, getState(hurt), ev, now());
-    const by = src.damagingEntity;
-    if (isPlayer(by) && alive(by) && src.cause === EntityDamageCause.entityAttack && !src.damagingProjectile
-        && !isInternal(hurt.id)) {
-      onVanillaHit(by, hurt, ev.damage);
+// Before damage lands: dodges, guards and parries stop it, and normal melee clicks become combat moves.
+world.beforeEvents?.entityHurt?.subscribe(guarded("before-hurt", ev => {
+  const hurt = ev.hurtEntity, src = ev.damageSource, t = now();
+  if (isPlayer(hurt)) {
+    const st = getState(hurt), w = classify(hurt);
+    const verdict = judge(hurt, st, w, src, ev.damage, t);
+    if (verdict && verdict !== "break") ev.cancel = true;
+    if (verdict && verdict !== "evade") {
+      const damage = ev.damage;
+      system.run(guarded("guard", () => applyVerdict(hurt, st, w, verdict, src, damage, t)));
     }
-  } catch (err) {
-    console.warn(`[Bladework] hurt error: ${err}`);
+    if (ev.cancel) return;
   }
-});
-
-// Arm swings let combos advance even when nothing is hit. Older engines lack the event; hits still work there.
-world.afterEvents.playerSwingStart?.subscribe(ev => {
-  try {
-    const source = ev.swingSource;
-    if (source !== undefined && String(source).toLowerCase() !== "attack") return;
-    if (alive(ev.player)) onSwing(ev.player);
-  } catch (err) {
-    console.warn(`[Bladework] swing error: ${err}`);
+  const by = src.damagingEntity;
+  if (isPlayer(by) && src.cause === EntityDamageCause.entityAttack && !src.damagingProjectile && !isInternal(hurt.id)) {
+    const st = getState(by);
+    if (st.mode && classify(by)) {
+      ev.cancel = true;                                  // the move's own timed hits deal the damage instead
+      system.run(guarded("attack", () => { if (alive(by)) onSwing(by); }));
+    }
   }
-});
+}));
 
-world.afterEvents.itemUse.subscribe(ev => {
+world.afterEvents.entityHurt.subscribe(guarded("hurt", ev => {
+  const hurt = ev.hurtEntity, src = ev.damageSource, t = now();
+  if (!alive(hurt)) return;
+  if (isPlayer(hurt)) {
+    const st = getState(hurt), w = classify(hurt);
+    if (HAS_BEFORE) hitReaction(hurt, st, w, ev.damage, t); else onPlayerHurtLegacy(hurt, st, w, ev, t);
+  }
+  const by = src.damagingEntity;
+  if (!HAS_BEFORE && isPlayer(by) && alive(by) && src.cause === EntityDamageCause.entityAttack && !src.damagingProjectile
+      && !isInternal(hurt.id)) {
+    onVanillaHit(by, hurt, ev.damage);
+  }
+}));
+
+// Arm swings start moves even when nothing is hit. Older engines lack the event; hits still start moves there.
+world.afterEvents.playerSwingStart?.subscribe(guarded("swing", ev => {
+  const source = ev.swingSource === undefined ? "attack" : String(ev.swingSource).toLowerCase();
+  if (source !== "attack" && source !== "mine") return;
+  if (alive(ev.player)) onSwing(ev.player);
+}));
+
+world.afterEvents.playerButtonInput?.subscribe(guarded("button", ev => {
+  if (String(ev.button).toLowerCase() !== "jump" || String(ev.newButtonState).toLowerCase() !== "pressed") return;
+  const player = ev.player;
+  if (!alive(player)) return;
+  const st = getState(player);
+  if (st.mode) onJumpPress(player, st, classify(player), now());
+}));
+
+world.afterEvents.itemUse.subscribe(guarded("use", ev => {
   if (ev.itemStack?.typeId !== CODEX) return;
   if (ev.source.isSneaking) toggleMode(ev.source); else openMenu(ev.source);
-});
+}));
 
-world.afterEvents.playerSpawn.subscribe(ev => {
+world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   const player = ev.player;
   dropState(player.id);                    // fresh combat state on (re)spawn
-  if (!ev.initialSpawn) return;
-  try {
-    if (player.getDynamicProperty("bw:init")) return;
-    player.setDynamicProperty("bw:init", true);
-    player.getComponent("minecraft:inventory")?.container?.addItem(new ItemStack(CODEX, 1));
-    player.sendMessage({ translate: "bw.msg.welcome" });
-  } catch (err) {
-    console.warn(`[Bladework] welcome error: ${err}`);
-  }
-});
+  if (!ev.initialSpawn || player.getDynamicProperty("bw:init")) return;
+  player.setDynamicProperty("bw:init", true);
+  player.getComponent("minecraft:inventory")?.container?.addItem(new ItemStack(CODEX, 1));
+  player.sendMessage({ translate: "bw.msg.welcome" });
+}));
 
 world.afterEvents.playerLeave.subscribe(ev => dropState(ev.playerId));
 
-system.afterEvents.scriptEventReceive.subscribe(ev => {
+system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   const player = ev.sourceEntity;
   if (!isPlayer(player)) return;
   if (ev.id === "bw:menu") openMenu(player);
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
-});
+}));
