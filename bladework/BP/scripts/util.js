@@ -35,18 +35,36 @@ export function health(entity) {
 }
 export const after = (ticks, fn) => system.runTimeout(fn, Math.max(1, ticks));
 
-/** A crescent of light lying in the plane of a cut (normal `n`), sweeping round its centre. */
-export function crescent(dimension, centre, n, radius, life, rate, color) {
-  for (const [id, c] of [["bw:crescent", color], ["bw:crescent_edge", [1, 1, 1]]]) {
-    try {
-      const vars = new MolangVariableMap();
-      vars.setFloat("variable.size", radius); vars.setFloat("variable.life", life);
-      vars.setFloat("variable.rot", 0); vars.setFloat("variable.rate", rate);
-      vars.setFloat("variable.nx", n.x); vars.setFloat("variable.ny", n.y); vars.setFloat("variable.nz", n.z);
-      vars.setColorRGBA("variable.color", { red: c[0], green: c[1], blue: c[2], alpha: 1 });
-      dimension.spawnParticle(id, centre, vars);
-    } catch { /* particle unavailable */ }
-  }
+function quad(dimension, id, loc, n, size, life, rate, color, rot = 0) {
+  try {
+    const vars = new MolangVariableMap();
+    vars.setFloat("variable.size", size); vars.setFloat("variable.life", life);
+    vars.setFloat("variable.rot", rot); vars.setFloat("variable.rate", rate);
+    vars.setFloat("variable.nx", n.x); vars.setFloat("variable.ny", n.y); vars.setFloat("variable.nz", n.z);
+    vars.setColorRGBA("variable.color", { red: color[0], green: color[1], blue: color[2], alpha: 1 });
+    dimension.spawnParticle(id, loc, vars);
+  } catch { /* particle unavailable */ }
+}
+/**
+ * A blade stroke: thick arc of light in the plane of the cut (normal `n`), with a razor rim, a halo and a
+ * slower after-image in a second colour, all turning about the centre with the blade.
+ */
+export function slashArc(dimension, centre, n, radius, life, rate, theme) {
+  quad(dimension, "bw:slash_glow", centre, n, radius * 1.12, life * 1.2, rate * 0.9, theme.main);
+  quad(dimension, "bw:slash_body", centre, n, radius * 0.94, life * 1.6, rate * 0.6, theme.alt, -18);   // after-image trails behind
+  quad(dimension, "bw:slash_body", centre, n, radius, life, rate, theme.main);
+  quad(dimension, "bw:slash_rim", centre, n, radius * 1.01, life * 0.8, rate, [1, 1, 1]);
+}
+/** An expanding ring of light facing along `n` (shockwaves, thrust rings). */
+export function ring(dimension, centre, n, radius, life, color) {
+  quad(dimension, "bw:slash_ring", centre, n, radius, life, 0, color);
+}
+export function embers(dimension, loc, color) {
+  try {
+    const vars = new MolangVariableMap();
+    vars.setColorRGBA("variable.color", { red: color[0], green: color[1], blue: color[2], alpha: 1 });
+    dimension.spawnParticle("bw:ember", loc, vars);
+  } catch { /* particle unavailable */ }
 }
 function colored(size, color) {
   const vars = new MolangVariableMap();

@@ -9,7 +9,7 @@ crescent slash effects and a 3D held model. All code, art and animation here is 
 > files in the layout a working Bedrock add-on uses. That fix, the 3D model, the crescent effects and
 > the first-person body have not been seen in the game yet.
 
-## Packs in `dist/Bladework.mcaddon`
+## Packs in `dist/Bladework_v1.0.mcaddon`
 
 | Pack | Needed | What it does |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Requires a Bedrock version that provides `@minecraft/server` **2.7.0** (1.26.10 
 
 | Action | Input |
 | --- | --- |
-| Combo (3 cuts) | Attack repeatedly |
+| Combo (5 hits) | Attack repeatedly: right cut, left cut, spinning cut, thrust, downward finisher (each steps forward) |
 | Dash attack / aerial attack | Attack while sprinting / while falling |
 | Guard | Hold sneak: hits from the front are stopped |
 | Parry | Start guarding just before a hit lands: staggers the attacker, fills the gauge |
@@ -49,6 +49,6 @@ camera roll, so this is a short rotational shake). Vanilla weapons are left alon
 
 ```
 pip install pillow numpy
-python3 bladework/tools/build.py                       # regenerates data + dist/Bladework.mcaddon
+python3 bladework/tools/build.py                       # regenerates data + dist/Bladework_<label>.mcaddon
 python3 bladework/tools/sheets.py out/ sword. onehand. # contact sheets of animations by name prefix
 ```

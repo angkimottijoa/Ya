@@ -3,19 +3,25 @@
 const h = (t, mult, range, arc, stun = 0, kb = 0.3, lift = 0, extra = {}) =>
   ({ t, mult, range, arc, stun, kb, lift, ...extra });
 const m = (anim, dur, hits, extra = {}) => ({ anim, dur, hits, ...extra });
+// Visual strokes, in player-local blocks (x right, y up, z forward):
+//   arc(tick, planeNormal, centre, radius, sweepDegrees)   line(tick, from, to)
+const arc = (t, n, c, r, s = 230) => ({ t, n, c, r, s });
+const line = (t, a, b) => ({ t, a, b });
 
 export const CLASSES = {
   sword: {
-    gain: 9, cost: 100, guard: true, strikes: 2,
+    gain: 7, cost: 100, guard: true, strikes: 3,
     combo: [
-      m("sword.c1", 9, [h(4, 1.0, 3.2, 110, 4)]),
-      m("sword.c2", 9, [h(4, 1.1, 3.2, 110, 4)]),
-      m("sword.c3", 13, [h(6, 1.5, 3.4, 70, 10, 0.8)], { lunge: { t: 2, f: 0.5 }, heavy: true }),
+      m("sword.c1", 9, [h(4, 1.0, 3.6, 130, 4)], { lunge: { t: 2, f: 0.45 }, fx: 0, vfx: [arc(3, [0.14, 1, 0.05], [0, 1.25, 0.5], 2.8)] }),                     // cut from the right
+      m("sword.c2", 9, [h(4, 1.0, 3.6, 130, 4)], { lunge: { t: 2, f: 0.45 }, fx: 0, vfx: [arc(3, [0.14, -1, -0.05], [0, 1.3, 0.5], 2.8)] }),                     // cut from the left
+      m("sword.c3", 12, [h(4, 0.7, 3.8, 360, 6, 0.2), h(7, 0.8, 3.8, 360, 8, 0.6)], { lunge: { t: 2, f: 0.8 }, fx: 1, vfx: [arc(3, [0, 1, 0], [0, 1.2, 0], 3.2, 430), arc(6, [0.12, -1, 0], [0, 1.4, 0], 3.5, 430)] }),   // spinning cut
+      m("sword.c4", 11, [h(4, 1.4, 5.0, 36, 10, 1.2)], { lunge: { t: 2, f: 1.25 }, fx: 1, vfx: [line(3, [0.25, 1.25, 0.6], [0.25, 1.25, 5.2])] }),               // thrust
+      m("sword.c5", 17, [h(7, 2.2, 4.2, 110, 22, 0.6, 0.4, { quake: true })], { lunge: { t: 3, f: 0.55 }, heavy: true, fx: 2, vfx: [arc(6, [1, 0.06, 0], [0.2, 1.5, 0.8], 3.3, 210)] }),   // downward finisher
     ],
-    dash: m("sword.dash", 14, [h(5, 1.6, 3.8, 50, 10, 0.9)], { lunge: { t: 1, f: 1.1 } }),
-    air: m("sword.air", 13, [h(4, 1.7, 3.2, 90, 12, 0.4)], { heavy: true }),
+    dash: m("sword.dash", 14, [h(5, 1.6, 4.6, 50, 10, 0.9)], { lunge: { t: 1, f: 1.3 }, fx: 1, vfx: [line(4, [0.25, 1.2, 0.6], [0.25, 1.2, 5.4])] }),
+    air: m("sword.air", 13, [h(4, 1.7, 3.4, 90, 12, 0.4)], { heavy: true, fx: 2, vfx: [arc(3, [1, 0.06, 0], [0.2, 1.2, 0.7], 3.0, 210)] }),
     skill: m("sword.skill", 24, [h(6, 1.6, 3.8, 360, 12, 0.9), h(15, 2.2, 4.0, 360, 20, 1.2, 0.35)],
-      { iframes: 6, heavy: true }),
+      { iframes: 6, heavy: true, vfx: [arc(5, [0, 1, 0], [0, 1.2, 0], 3.6, 460), arc(8, [0.1, -1, 0.1], [0, 1.5, 0], 3.9, 460), arc(14, [1, 0.06, 0], [0.2, 1.5, 0.9], 3.8, 220)] }),
   },
   axe: {
     gain: 13, cost: 100, guard: true, strikes: 2,

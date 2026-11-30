@@ -4,8 +4,7 @@ import { CLASSES } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
-import { TRAILS } from "./generated_anims.js";
-import { now, alive, flat, facing, rightOf, knock, sfx, fx, effect, shake, health, after, crescent, starburst, streak } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, sfx, fx, effect, shake, health, after, slashArc, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -77,12 +76,13 @@ function hitEffects(player, cur, hit, target) {
   if (cur.w.fire) { try { target.setOnFire(4 * cur.w.fire, true); } catch { /* fire immune */ } }
   const l = target.location, at = { x: l.x, y: l.y + 1, z: l.z }, dim = target.dimension;
   fx(dim, "minecraft:critical_hit_emitter", at);
-  const color = cur.isSkill ? SKILL_COLOR[cur.w.cls] : [1, 1, 1];
-  if (cur.move.heavy || cur.isSkill) starburst(dim, at, cur.isSkill ? 2.4 : 1.6, color);
-  if (cur.isSkill) {      // a cut line through the target, tilted at random across the player's view
-    const r = rightOf(facing(player)), tilt = (Math.random() - 0.5) * 1.6;
-    streak(dim, at, { x: r.x, y: tilt, z: r.z }, 4.5, color);
-  }
+  const theme = themeOf(cur), big = cur.move.heavy || cur.isSkill;
+  starburst(dim, at, big ? 3 : 1.9, [1, 1, 1]);
+  starburst(dim, at, big ? 2.2 : 1.4, theme.main);
+  const r = rightOf(facing(player));
+  streak(dim, at, { x: r.x, y: (Math.random() - 0.5) * 1.6, z: r.z }, big ? 6 : 4, theme.main);       // cut line through the target
+  if (big) streak(dim, at, { x: r.x, y: (Math.random() - 0.5) * 1.6, z: r.z }, 5, theme.alt);
+  embers(dim, at, theme.alt);
 }
 
 function addGauge(st, cur, count) {
@@ -90,15 +90,21 @@ function addGauge(st, cur, count) {
   st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + CLASSES[cur.w.cls].gain * Math.min(count, 3));
 }
 
-function quake(player, range) {
-  const l = player.location, dim = player.dimension;
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2, r = range * 0.6;
-    fx(dim, "minecraft:large_explosion", { x: l.x + Math.cos(a) * r, y: l.y + 0.2, z: l.z + Math.sin(a) * r });
+function quake(player, range, theme) {
+  const l = player.location, f = facing(player), dim = player.dimension;
+  const at = { x: l.x + f.x * 1.6, y: l.y + 0.15, z: l.z + f.z * 1.6 };       // where the blade lands
+  ring(dim, at, UP, range * 1.1, 0.45, theme.main);
+  ring(dim, at, UP, range * 1.7, 0.6, theme.alt);
+  starburst(dim, { x: at.x, y: at.y + 0.6, z: at.z }, 4, [1, 1, 1]);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2, r = range * 0.5;
+    const p = { x: at.x + Math.cos(a) * r, y: at.y + 0.2, z: at.z + Math.sin(a) * r };
+    embers(dim, p, i % 2 ? theme.main : theme.alt);
+    streak(dim, p, { x: Math.cos(a) * 0.35, y: 1, z: Math.sin(a) * 0.35 }, 2.6, theme.main);   // spikes of light shooting up
   }
-  fx(dim, "minecraft:knockback_roar_particle", { x: l.x, y: l.y + 0.3, z: l.z });
+  fx(dim, "minecraft:large_explosion", at);
   sfx(player, "random.explode", 0.7, 0.8);
-  shake(player, 0.35, 0.25);
+  shake(player, 0.5, 0.3);
 }
 
 function resolve(player, st, cur, hit, index) {
@@ -119,7 +125,7 @@ function resolve(player, st, cur, hit, index) {
     scriptDamage(player, e, cur.w.dmg * hit.mult);
     if (alive(e)) hitEffects(player, cur, hit, e);
   }
-  if (hit.quake) quake(player, hit.range);
+  if (hit.quake) quake(player, hit.range, themeOf(cur));
   if (targets.length) {
     sfx(player, "game.player.attack.strong", 0.9, cur.move.heavy ? 0.8 : 1.15);
     shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");   // the view kicks with every hit that lands
@@ -130,27 +136,52 @@ function resolve(player, st, cur, hit, index) {
   }
 }
 
-const SKILL_COLOR = { sword: [0.5, 0.85, 1], axe: [1, 0.55, 0.2], mace: [1, 0.55, 0.2], longsword: [0.7, 0.8, 1], greatsword: [1, 0.35, 0.25],
-  spear: [0.5, 1, 0.7], dagger: [0.8, 0.5, 1], saber: [1, 0.35, 0.6], fist: [1, 0.9, 0.5] };
+// Colour themes: [0] opening cuts, [1] spin / thrust, [2] finisher, plus the weapon art.
+const THEMES = [
+  { main: [0.35, 0.8, 1], alt: [0.55, 0.45, 1] },
+  { main: [0.45, 0.6, 1], alt: [0.9, 0.4, 1] },
+  { main: [1, 0.45, 0.15], alt: [1, 0.2, 0.45] },
+];
+const ART_THEME = { main: [1, 0.2, 0.35], alt: [1, 0.55, 0.15] };
+const themeOf = cur => cur.isSkill ? ART_THEME : THEMES[cur.move.fx ?? 0];
+const UP = { x: 0, y: 1, z: 0 };
 
-/** Draws each stroke of the move as a crescent fitted to the blade's real path (pre-computed from the animation). */
+/** Draws the move's authored strokes (see `vfx` in moves.js): big layered arcs for cuts, lines and rings for thrusts. */
 function scheduleTrail(player, st, cur) {
-  const strokes = TRAILS[cur.move.anim];
+  const strokes = cur.move.vfx;
   if (!strokes?.length) return;
-  const color = cur.isSkill ? SKILL_COLOR[cur.w.cls] : [0.55, 0.85, 1];
-  const scale = cur.isSkill ? 1.5 : 1.25;                 // drawn a little beyond the blade so it reads clearly
+  const theme = themeOf(cur);
   for (const s of strokes) {
-    after(Math.floor(s.t), () => {
+    after(s.t, () => {
       if (!alive(player) || st.cur !== cur) return;
       const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
       const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
-      const dir = p => ({ x: r.x * p[0] + f.x * p[2], y: p[1], z: r.z * p[0] + f.z * p[2] });
-      if (s.c) {
-        const life = Math.max(0.2, s.d / 20 + 0.14);
-        crescent(dim, at(s.c), dir(s.n), s.r * scale, life, s.s / life, color);
-      } else {
-        const d = [s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]], len = Math.hypot(...d) || 1;
-        streak(dim, at(s.b), dir(d.map(v => v / len)), len * 1.6 + 1.5, color);
+      const dir = p => { const l = Math.hypot(...p) || 1; return { x: (r.x * p[0] + f.x * p[2]) / l, y: p[1] / l, z: (r.z * p[0] + f.z * p[2]) / l }; };
+      if (s.n) {
+        const life = s.s > 300 ? 0.42 : 0.3, n = dir(s.n), c = at(s.c);
+        slashArc(dim, c, n, s.r, life, s.s / life, theme);
+        if (s.s > 300) ring(dim, c, n, s.r * 1.3, 0.4, theme.alt);       // full turns throw out a ring as well
+        // motes thrown off along the arc: two directions in the cut's plane, built from the normal
+        const u = Math.abs(n.y) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: -n.z, y: 0, z: n.x };
+        const ul = Math.hypot(u.x, u.y, u.z) || 1, ux = u.x / ul, uy = u.y / ul, uz = u.z / ul;
+        const v = { x: n.y * uz - n.z * uy, y: n.z * ux - n.x * uz, z: n.x * uy - n.y * ux };
+        for (let i = 0; i < 6; i++) {
+          const a = Math.random() * Math.PI * 2, R = s.r * 0.9;
+          embers(dim, { x: c.x + (ux * Math.cos(a) + v.x * Math.sin(a)) * R, y: c.y + (uy * Math.cos(a) + v.y * Math.sin(a)) * R,
+            z: c.z + (uz * Math.cos(a) + v.z * Math.sin(a)) * R }, i % 2 ? theme.main : theme.alt);
+        }
+      } else {                                                           // thrust: piercing lines and rings along the lunge
+        const d = [s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]];
+        const n = dir(d), tip = at(s.b), mid = at(s.a.map((v, i) => (v + s.b[i]) / 2)), len = Math.hypot(...d);
+        const off = (p, k) => ({ x: p.x + n.x * k, y: p.y + n.y * k, z: p.z + n.z * k });
+        streak(dim, mid, n, len * 2.2, [1, 1, 1]);
+        streak(dim, off(mid, 0.4), { x: n.x, y: n.y + 0.05, z: n.z }, len * 1.8, theme.main);
+        streak(dim, off(mid, -0.2), { x: n.x, y: n.y - 0.05, z: n.z }, len * 1.6, theme.alt);
+        ring(dim, off(mid, -len * 0.25), n, 1.3, 0.3, theme.main);
+        ring(dim, mid, n, 1.9, 0.38, theme.alt);
+        ring(dim, tip, n, 2.6, 0.46, theme.main);
+        starburst(dim, tip, 2.6, theme.main);
+        embers(dim, mid, theme.main); embers(dim, tip, theme.alt);
       }
     });
   }

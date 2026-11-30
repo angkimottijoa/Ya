@@ -204,7 +204,10 @@ for s in STYLES: living(s)
 
 # ------------------------------------------------------------------ attacks
 def chain(prev, dur_ticks, S):
-    return sample(prev, dur_ticks / 20) if prev else S
+    if not prev: return S
+    p = sample(prev, dur_ticks / 20)
+    if abs(p["root"][1]) % 360 < 1 or abs(p["root"][1]) % 360 > 359: p = P(p, root=[p["root"][0], 0, p["root"][2]])   # a finished spin is a fresh start
+    return p
 
 def cut_r2l(name, S, ti, end, start=None, tilt=8, power=1.0, two=False, low=0.0):
     """Horizontal cut from the right shoulder across to the left hip. ti = impact time."""
@@ -279,7 +282,11 @@ def build_attacks(DUR):
     S = STANCE["onehand"]
     cut_r2l("sword.c1", S, 0.20, 0.60)
     cut_l2r("sword.c2", S, 0.20, 0.60, start=c("sword.c1", S))
-    chop("sword.c3", S, 0.30, 0.78, start=c("sword.c2", S))
+    k = [(0, c("sword.c2", S)), (0.08, P(S, ra=HS(24, 6), rf=-66, **torso(46, 4), **legs(0.2, 0.35)))] + whirl(S, 0.10, 0.38, 1)
+    k += [(0.48, turned(P(S, ra=HS(-128, 22), rf=-18, **torso(-44, 12), **legs(0.7, 0.3)), 1)), (0.75, turned(S, 1))]
+    anim("sword.c3", k)
+    thrust("sword.c4", S, 0.20, 0.70, start=c("sword.c3", S), power=1.1)
+    chop("sword.c5", S, 0.35, 1.0, start=c("sword.c4", S), power=1.25, hop=4)
     thrust("sword.dash", S, 0.25, 0.75)
     chop("sword.air", S, 0.20, 0.70, air=True)
     k = [(0, S), (0.12, P(S, ra=HS(20, 4), rf=-70, **torso(44, 4), **legs(0.2, 0.3)))] + whirl(S, 0.16, 0.44, 1)
