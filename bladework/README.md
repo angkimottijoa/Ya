@@ -9,17 +9,16 @@ crescent slash effects and a 3D held model. All code, art and animation here is 
 > files in the layout a working Bedrock add-on uses. That fix, the 3D model, the crescent effects and
 > the first-person body have not been seen in the game yet.
 
-## Packs in `dist/Bladework_v1.0.mcaddon`
+## Packs in `dist/Bladework_<label>.mcaddon`
 
-| Pack | Needed | What it does |
-| --- | --- | --- |
-| `Bladework_BP` | yes | Combat scripts, the Steel Blade, recipes |
-| `Bladework_RP` | yes | Animations, particles, 3D blade model, text |
-| `Bladework_Joints_RP` ("Bladework Player Model") | for first person | Elbows and knees, and a see-through first-person body |
+| Pack | What it does |
+| --- | --- |
+| `Bladework_BP` | Combat scripts, the Steel Blade, recipes |
+| `Bladework_RP` | Animations, slash effects, 3D blade model, jointed player model (elbows / knees), see-through first-person body, text |
 
-The player-model pack replaces the player's client definition and animation controllers (vanilla 1.26
+The resource pack replaces the player's client definition and animation controllers (vanilla 1.26
 files, patched). It is meant for classic 64x64 skins and conflicts with other packs that change the
-player model. Put it above `Bladework_RP`; turn it off if anything looks broken.
+player model.
 
 Requires a Bedrock version that provides `@minecraft/server` **2.7.0** (1.26.10 or newer).
 

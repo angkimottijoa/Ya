@@ -4,7 +4,7 @@
   "description": {
    "identifier": "bw:slash_body",
    "basic_render_parameters": {
-    "material": "particles_add",
+    "material": "particles_blend",
     "texture": "textures/particle/bw_slash_body"
    }
   },
@@ -27,8 +27,8 @@
    },
    "minecraft:particle_appearance_billboard": {
     "size": [
-     "variable.size*(0.75+0.25*variable.particle_age/variable.particle_lifetime)",
-     "variable.size*(0.75+0.25*variable.particle_age/variable.particle_lifetime)"
+     "variable.size*(0.78+0.22*variable.particle_age/variable.particle_lifetime)",
+     "variable.size*(0.78+0.22*variable.particle_age/variable.particle_lifetime)"
     ],
     "facing_camera_mode": "direction_z",
     "direction": {
@@ -54,9 +54,9 @@
    },
    "minecraft:particle_appearance_tinting": {
     "color": [
-     "math.lerp(1.0, variable.color.r, math.clamp(variable.particle_age/variable.particle_lifetime*2.5, 0, 1))",
-     "math.lerp(1.0, variable.color.g, math.clamp(variable.particle_age/variable.particle_lifetime*2.5, 0, 1))",
-     "math.lerp(1.0, variable.color.b, math.clamp(variable.particle_age/variable.particle_lifetime*2.5, 0, 1))",
+     "math.lerp(1.0, variable.color.r, math.clamp(variable.particle_age/variable.particle_lifetime*6, 0, 1))",
+     "math.lerp(1.0, variable.color.g, math.clamp(variable.particle_age/variable.particle_lifetime*6, 0, 1))",
+     "math.lerp(1.0, variable.color.b, math.clamp(variable.particle_age/variable.particle_lifetime*6, 0, 1))",
      "math.pow(1-variable.particle_age/variable.particle_lifetime, 0.7)"
     ]
    }

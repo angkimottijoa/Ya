@@ -138,11 +138,11 @@ function resolve(player, st, cur, hit, index) {
 
 // Colour themes: [0] opening cuts, [1] spin / thrust, [2] finisher, plus the weapon art.
 const THEMES = [
-  { main: [0.35, 0.8, 1], alt: [0.55, 0.45, 1] },
-  { main: [0.45, 0.6, 1], alt: [0.9, 0.4, 1] },
-  { main: [1, 0.45, 0.15], alt: [1, 0.2, 0.45] },
+  { main: [0.2, 0.75, 1], alt: [0.5, 0.35, 1], deep: [0.05, 0.2, 0.75] },
+  { main: [0.4, 0.5, 1], alt: [0.95, 0.35, 1], deep: [0.25, 0.1, 0.7] },
+  { main: [1, 0.4, 0.1], alt: [1, 0.15, 0.4], deep: [0.6, 0.04, 0.08] },
 ];
-const ART_THEME = { main: [1, 0.2, 0.35], alt: [1, 0.55, 0.15] };
+const ART_THEME = { main: [1, 0.1, 0.22], alt: [1, 0.3, 0.75], deep: [0.5, 0, 0.1] };
 const themeOf = cur => cur.isSkill ? ART_THEME : THEMES[cur.move.fx ?? 0];
 const UP = { x: 0, y: 1, z: 0 };
 
@@ -165,8 +165,9 @@ function scheduleTrail(player, st, cur) {
         const u = Math.abs(n.y) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: -n.z, y: 0, z: n.x };
         const ul = Math.hypot(u.x, u.y, u.z) || 1, ux = u.x / ul, uy = u.y / ul, uz = u.z / ul;
         const v = { x: n.y * uz - n.z * uy, y: n.z * ux - n.x * uz, z: n.x * uy - n.y * ux };
-        for (let i = 0; i < 6; i++) {
-          const a = Math.random() * Math.PI * 2, R = s.r * 0.9;
+        starburst(dim, c, s.r * 0.9, theme.main);                         // flash at the heart of the stroke
+        for (let i = 0; i < 10; i++) {
+          const a = Math.random() * Math.PI * 2, R = s.r * (0.75 + Math.random() * 0.35);
           embers(dim, { x: c.x + (ux * Math.cos(a) + v.x * Math.sin(a)) * R, y: c.y + (uy * Math.cos(a) + v.y * Math.sin(a)) * R,
             z: c.z + (uz * Math.cos(a) + v.z * Math.sin(a)) * R }, i % 2 ? theme.main : theme.alt);
         }

@@ -3,7 +3,7 @@ import { world, system, ItemStack, EntityDamageCause } from "@minecraft/server";
 import { CFG } from "./config.js";
 import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
-import { now, alive } from "./util.js";
+import { now, alive, shake } from "./util.js";
 import { onSwing, onVanillaHit, isInternal, HAS_BEFORE } from "./attack.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
@@ -70,8 +70,9 @@ world.afterEvents.entityHurt.subscribe(guarded("hurt", ev => {
 // Arm swings start moves even when nothing is hit. Older engines lack the event; hits still start moves there.
 world.afterEvents.playerSwingStart?.subscribe(guarded("swing", ev => {
   const source = ev.swingSource === undefined ? "attack" : String(ev.swingSource).toLowerCase();
-  if (source !== "attack" && source !== "mine") return;
-  if (alive(ev.player)) onSwing(ev.player);
+  if (!alive(ev.player)) return;
+  if (source === "attack" || source === "mine") onSwing(ev.player);
+  else lightKick(ev.player);
 }));
 
 world.afterEvents.playerButtonInput?.subscribe(guarded("button", ev => {
@@ -82,8 +83,17 @@ world.afterEvents.playerButtonInput?.subscribe(guarded("button", ev => {
   if (st.mode) onJumpPress(player, st, classify(player), now());
 }));
 
+// Using / interacting while holding the blade gives the view a small kick (weaker than a landed hit).
+const lastKick = new Map();
+function lightKick(player) {
+  const st = getState(player), t = now();
+  if (!st.mode || !classify(player) || t - (lastKick.get(player.id) ?? -99) < 4) return;
+  lastKick.set(player.id, t);
+  shake(player, 0.22, 0.1, "rotational");
+}
+
 world.afterEvents.itemUse.subscribe(guarded("use", ev => {
-  if (ev.itemStack?.typeId !== CODEX) return;
+  if (ev.itemStack?.typeId !== CODEX) { lightKick(ev.source); return; }
   if (ev.source.isSneaking) toggleMode(ev.source); else openMenu(ev.source);
 }));
 
@@ -99,7 +109,7 @@ world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   player.sendMessage({ translate: "bw.msg.welcome" });
 }));
 
-world.afterEvents.playerLeave.subscribe(ev => dropState(ev.playerId));
+world.afterEvents.playerLeave.subscribe(ev => { dropState(ev.playerId); lastKick.delete(ev.playerId); });
 
 system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   const player = ev.sourceEntity;

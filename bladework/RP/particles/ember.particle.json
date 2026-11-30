@@ -10,13 +10,13 @@
   },
   "components": {
    "minecraft:emitter_rate_instant": {
-    "num_particles": 4
+    "num_particles": 7
    },
    "minecraft:emitter_lifetime_once": {
     "active_time": 0.05
    },
    "minecraft:emitter_shape_sphere": {
-    "radius": 0.25,
+    "radius": 0.3,
     "direction": "outwards"
    },
    "minecraft:particle_lifetime_expression": {
@@ -33,8 +33,8 @@
    },
    "minecraft:particle_appearance_billboard": {
     "size": [
-     "0.09*(1-variable.particle_age/variable.particle_lifetime)",
-     "0.09*(1-variable.particle_age/variable.particle_lifetime)"
+     "0.14*(1-variable.particle_age/variable.particle_lifetime)",
+     "0.14*(1-variable.particle_age/variable.particle_lifetime)"
     ],
     "facing_camera_mode": "lookat_xyz",
     "uv": {
@@ -52,9 +52,9 @@
    },
    "minecraft:particle_appearance_tinting": {
     "color": [
-     "math.lerp(1.0, variable.color.r, math.clamp(variable.particle_age/variable.particle_lifetime*2.5, 0, 1))",
-     "math.lerp(1.0, variable.color.g, math.clamp(variable.particle_age/variable.particle_lifetime*2.5, 0, 1))",
-     "math.lerp(1.0, variable.color.b, math.clamp(variable.particle_age/variable.particle_lifetime*2.5, 0, 1))",
+     "math.lerp(1.0, variable.color.r, math.clamp(variable.particle_age/variable.particle_lifetime*6, 0, 1))",
+     "math.lerp(1.0, variable.color.g, math.clamp(variable.particle_age/variable.particle_lifetime*6, 0, 1))",
+     "math.lerp(1.0, variable.color.b, math.clamp(variable.particle_age/variable.particle_lifetime*6, 0, 1))",
      "1-variable.particle_age/variable.particle_lifetime"
     ]
    }
