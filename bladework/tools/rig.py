@@ -15,7 +15,8 @@ def limb(name, parent, pivot, x0, uv, sleeve_uv, sleeve, lower, lower_pivot, mir
     }
 
 BONES = {
-    "root": (None, (0, 0, 0), [], {}),
+    "bw_fp": (None, (0, 24, 0), [], {}),          # only moved in first person, to bring the body under the camera
+    "root": ("bw_fp", (0, 0, 0), [], {}),
     "waist": ("root", (0, 12, 0), [], {}),
     "body": ("waist", (0, 24, 0), [((-4, 12, -2), (8, 12, 4), (16, 16), 0)], {}),
     "jacket": ("body", (0, 24, 0), [((-4, 12, -2), (8, 12, 4), (16, 32), 0.25)], {}),

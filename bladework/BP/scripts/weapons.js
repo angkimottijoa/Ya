@@ -1,6 +1,8 @@
 import { EquipmentSlot } from "@minecraft/server";
 import { CUSTOM_WEAPONS } from "./generated_weapons.js";
 
+// Only the Steel Blade uses the combat system for now; set true to include vanilla swords, axes and so on.
+const ALL_WEAPONS = false;
 const TIER = ["wooden", "stone", "iron", "golden", "diamond", "netherite", "copper"];
 const SWORD = { wooden: 5, stone: 6, iron: 7, golden: 5, diamond: 8, netherite: 9, copper: 6 };
 const AXE = { wooden: 4, stone: 5, iron: 6, golden: 4, diamond: 7, netherite: 8, copper: 5 };
@@ -23,8 +25,8 @@ export function heldItem(player) {
 /** Weapon info for whatever the player holds, or null when it is not a combat item. */
 export function classify(player) {
   const item = heldItem(player);
-  if (!item) return { cls: "fist", dmg: 1, item: undefined };
-  const base = CUSTOM_WEAPONS[item.typeId] ?? vanilla(item.typeId);
+  if (!item) return null;
+  const base = CUSTOM_WEAPONS[item.typeId] ?? (ALL_WEAPONS ? vanilla(item.typeId) : null);
   if (!base) return null;
   let dmg = base.dmg, fire = 0;
   try {

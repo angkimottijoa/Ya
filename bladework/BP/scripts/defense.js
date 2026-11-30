@@ -1,7 +1,7 @@
 import { EntityDamageCause as C } from "@minecraft/server";
 import { CFG, UNSTOPPABLE } from "./config.js";
 import { CLASSES } from "./moves.js";
-import { spend, flash } from "./state.js";
+import { flash } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { HAS_BEFORE } from "./attack.js";
 import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash } from "./util.js";
@@ -30,10 +30,8 @@ function steer(player) {
 
 export function dodge(player, st, w, t) {
   if (!w || t < st.brokenUntil || t < st.dodgeUntil) return;
-  if (st.stamina < CFG.DODGE_COST) { flash(st, "bw.msg.nostamina", t, 16); return; }
-  spend(st, CFG.DODGE_COST, t);
   st.cur = null; st.combo = 0; st.guarding = false; st.lastCombat = t;
-  st.busyUntil = t + CFG.DODGE_LOCK; st.dodgeUntil = t + CFG.DODGE_LOCK;
+  st.busyUntil = t + CFG.DODGE_LOCK; st.dodgeUntil = t + CFG.DODGE_COOLDOWN;
   st.iframeUntil = t + CFG.DODGE_IFRAMES;
   if (!HAS_BEFORE) effect(player, "resistance", CFG.DODGE_IFRAMES, 4);
   const look = facing(player), right = rightOf(look), style = STYLE[w.cls];
@@ -68,13 +66,10 @@ export function tickDefense(player, st, w, t, pollJump) {
     if (jumping && !st.jumping) onJumpPress(player, st, w, t);
     st.jumping = jumping;
   }
-  const guarding = sneaking && !!w && CLASSES[w.cls].guard && t >= st.brokenUntil && t >= st.iframeUntil && st.stamina > 0;
+  const guarding = sneaking && !!w && CLASSES[w.cls].guard && t >= st.iframeUntil;
   if (guarding && !st.guarding) st.guardStart = t;
   st.guarding = guarding;
-  if (guarding) { if (!HAS_BEFORE) effect(player, "resistance", 3, CFG.GUARD_RESIST); }
-  else if (st.stamina < CFG.STAMINA_MAX && t - st.lastUse > CFG.STAMINA_REGEN_DELAY && t >= st.brokenUntil) {
-    st.stamina = Math.min(CFG.STAMINA_MAX, st.stamina + CFG.STAMINA_REGEN * (t < st.busyUntil ? 0.5 : 1));
-  }
+  if (guarding && !HAS_BEFORE) effect(player, "resistance", 3, CFG.GUARD_RESIST);
   const hc = health(player);
   if (hc) st.lastHp = hc.currentValue;
 }
@@ -93,7 +88,6 @@ function contactPoint(player, look) {
 
 function parried(player, st, w, src, to, look, t) {
   st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + CFG.GAUGE_PARRY);
-  st.stamina = Math.min(CFG.STAMINA_MAX, st.stamina + 2);
   st.guardStart = t - CFG.PARRY_WINDOW + 3;       // a short grace so a flurry can be deflected in rhythm
   flash(st, "bw.msg.parry", t);
   sfx(player, "random.anvil_land", 0.5, 1.7);
@@ -106,15 +100,6 @@ function parried(player, st, w, src, to, look, t) {
     if (foe.typeId !== "minecraft:player") effect(foe, "weakness", 30, 20);
     knock(foe, to ?? look, 0.9, 0.2);
   }
-}
-function guardBroken(player, st, w, t) {
-  st.brokenUntil = t + CFG.GUARD_BREAK_TICKS; st.guarding = false; st.cur = null;
-  if (!HAS_BEFORE) { try { player.removeEffect("resistance"); } catch { /* none */ } }
-  effect(player, "slowness", CFG.GUARD_BREAK_TICKS, 3);
-  flash(st, "bw.msg.break", t, 40);
-  sfx(player, "random.break", 1, 0.7);
-  action(player, st, STYLE[w.cls] + ".stagger", t);
-  shake(player, 0.3, 0.2);
 }
 function blocked(player, st, w, look, t) {
   sfx(player, "item.shield.block", 0.9, 1);
@@ -132,15 +117,14 @@ export function judge(player, st, w, src, damage, t) {
   if (!st.guarding || !w) return null;
   if (!BLOCKABLE.has(src.cause) || !frontal(player, src).front) return null;
   if (t - st.guardStart <= CFG.PARRY_WINDOW) return "parry";
-  return st.stamina - (Math.min(damage, 20) * CFG.BLOCK_COST + CFG.GUARD_COST_FLAT) > 0 ? "block" : "break";
+  return "block";
 }
 export function applyVerdict(player, st, w, verdict, src, damage, t) {
   if (!alive(player) || !w) return;
   const { to, look } = frontal(player, src);
   st.lastCombat = t;
   if (verdict === "parry") parried(player, st, w, src, to, look, t);
-  else if (verdict === "block") { spend(st, Math.min(damage, 20) * CFG.BLOCK_COST + CFG.GUARD_COST_FLAT, t); blocked(player, st, w, look, t); }
-  else if (verdict === "break") { st.stamina = 0; st.lastUse = t; guardBroken(player, st, w, t); }
+  else if (verdict === "block") blocked(player, st, w, look, t);
 }
 
 /** Flinch or stagger when a hit actually lands. */
@@ -168,9 +152,7 @@ export function onPlayerHurtLegacy(player, st, w, ev, t) {
       parried(player, st, w, src, to, look, t);
       return;
     }
-    const raw = loss > 0 ? loss / CFG.GUARD_FACTOR : ev.damage;
-    spend(st, raw * CFG.GUARD_COST + CFG.GUARD_COST_FLAT, t);
-    if (st.stamina <= 0) guardBroken(player, st, w, t); else blocked(player, st, w, look, t);
+    blocked(player, st, w, look, t);
     return;
   }
   if (!RESTORE.has(src.cause) || loss <= 0) return;

@@ -8,9 +8,14 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [2, 0, 0]
+VERSION = [3, 0, 0]
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
+
+import shutil
+for d in (os.path.join(BP, "items"), os.path.join(BP, "recipes"), os.path.join(RP, "textures"), os.path.join(RP, "particles"),
+          os.path.join(RP, "attachables"), os.path.join(RP, "models"), os.path.join(ROOT, "RP_joints")):
+    shutil.rmtree(d, ignore_errors=True)
 
 def write(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -103,14 +108,11 @@ def codex():
             if ch in pal: img.putpixel((x, y), rgb(pal[ch]))
     return img
 
-KINDS = ["dagger", "longsword", "greatsword", "spear", "saber"]
-sprites = {}
-for k in KINDS:
-    for t in TIERS:
-        sprites[f"{t}_{k}"] = sprite(k, t)
+sprites = {"iron_blade": sprite("longsword", "iron"), "netherite_greatsword": sprite("greatsword", "netherite"), "diamond_saber": sprite("saber", "diamond")}
 sprites["combat_codex"] = codex()
 tex = {}
 for name, img in sprites.items():
+    if name not in ("iron_blade", "combat_codex"): continue
     p = os.path.join(RP, "textures", "items", f"bw_{name}.png")
     os.makedirs(os.path.dirname(p), exist_ok=True); img.save(p)
     tex[f"bw_{name}"] = {"textures": f"textures/items/bw_{name}"}
@@ -137,22 +139,19 @@ DUR = {"stone": 131, "iron": 250, "golden": 32, "diamond": 1561, "netherite": 20
 ENCH = {"stone": 5, "iron": 14, "golden": 22, "diamond": 10, "netherite": 15}
 MAT = {"stone": "minecraft:cobblestone", "iron": "minecraft:iron_ingot", "golden": "minecraft:gold_ingot",
        "diamond": "minecraft:diamond", "netherite": "minecraft:netherite_ingot"}
-KIND = {  # dmg offset, durability scale, pattern, en, ko
-    "dagger":     (-2, 0.8, [" M", "S "], "Dagger", "단검"),
-    "longsword":  (1, 1.1, [" M ", " M ", "MSM"], "Longsword", "장검"),
-    "greatsword": (3, 1.3, ["MMM", "MMM", " S "], "Greatsword", "대검"),
-    "spear":      (0, 1.0, ["  M", " S ", "S  "], "Spear", "창"),
-    "saber":      (0, 0.9, [" M", "M ", "S "], "Saber", "곡도"),
+KIND = {  # dmg offset, durability scale, pattern, en, ko  (one weapon for now; it uses the "sword" move set)
+    "blade": (1, 1.2, [" M ", " M ", "MSM"], "Blade", "장검"),
 }
+TIERS = {"iron": TIERS["iron"]}
 TNAME = {"stone": ("Stone", "돌"), "iron": ("Iron", "철"), "golden": ("Golden", "황금"),
          "diamond": ("Diamond", "다이아몬드"), "netherite": ("Netherite", "네더라이트")}
 weapon_table = {}
 for k, (off, ds, pat, en, ko) in KIND.items():
     for t in TIERS:
         iid = f"bw:{t}_{k}"; dmg = SWORD_DMG[t] + off
-        weapon_table[iid] = {"cls": k, "dmg": dmg}
+        weapon_table[iid] = {"cls": "sword", "dmg": dmg}
         key = f"item.bw.{t}_{k}.name"
-        LANG[key] = (f"{TNAME[t][0]} {en}", f"{TNAME[t][1]} {ko}")
+        LANG[key] = ("Steel Blade", "강철 장검")
         comp = {
             "minecraft:icon": f"bw_{t}_{k}",
             "minecraft:display_name": {"value": key},
@@ -235,14 +234,14 @@ LANG.update({
  "bw.ui.m.skill": ("§lWeapon art§r (sneak + attack, gauge %s):", "§l무기 기술§r (웅크리기 + 공격, 게이지 %s):"),
  "bw.ui.g1": ("§l§6Attacks§r\nKeep attacking to chain a combo. Each weapon class has its own chain, timing, reach and arc. Swings hit every enemy inside the arc, even if you miss the crosshair.",
               "§l§6공격§r\n연속으로 공격하면 콤보가 이어집니다. 무기 종류마다 연계, 타이밍, 사거리, 범위가 다릅니다. 조준점이 빗나가도 범위 안의 모든 적이 맞습니다."),
- "bw.ui.g2": ("§l§6Guard & Parry§r\nHold sneak with a weapon to guard attacks from the front (costs stamina when hit). Start guarding just before the hit lands to parry: no damage, and the attacker is staggered.",
-              "§l§6가드 & 패링§r\n무기를 든 채 웅크리면 정면 공격을 막습니다(피격 시 기력 소모). 공격이 닿기 직전에 가드를 시작하면 패링: 피해 없음 + 공격자 경직."),
+ "bw.ui.g2": ("§l§6Guard & Parry§r\nHold sneak with the blade to stop attacks from the front. Start guarding just before the hit lands to parry: the attacker is staggered and your gauge fills.",
+              "§l§6가드 & 패링§r\n검을 든 채 웅크리면 정면 공격을 막습니다. 공격이 닿기 직전에 가드를 시작하면 패링: 공격자가 경직되고 게이지가 찹니다."),
  "bw.ui.g3": ("§l§6Dodge§r\nDouble-tap jump to dodge: roll forward, step sideways or hop back depending on where you are moving. You are invulnerable for a moment.",
               "§l§6회피§r\n점프를 빠르게 두 번 누르면 회피합니다. 이동 방향에 따라 앞구르기, 좌우 스텝, 백스텝이 나갑니다. 잠깐 동안 무적입니다."),
  "bw.ui.g4": ("§l§6Weapon Arts§r\nLanding hits and parries fills the blue gauge. When it is full, sneak + attack to unleash the weapon's art.",
               "§l§6무기 기술§r\n공격을 맞히거나 패링하면 파란 게이지가 찹니다. 가득 차면 웅크리기 + 공격으로 무기 기술을 사용합니다."),
- "bw.ui.g5": ("§l§6Stamina§r\nThe yellow bar. Used by dodging and guarding; refills after a short rest. If it runs out while guarding, your guard breaks.",
-              "§l§6기력§r\n노란색 막대. 회피와 가드에 소모되며 잠시 쉬면 회복됩니다. 가드 중 바닥나면 가드가 깨집니다."),
+ "bw.ui.g5": ("§l§6The Blade§r\nThe Steel Blade is the weapon this system is built around (4 iron ingots + a stick; one is given on first join).",
+              "§l§6강철 장검§r\n이 전투 시스템의 전용 무기입니다(철 주괴 4개 + 막대기, 첫 접속 시 1개 지급)."),
  "bw.ui.g6": ("§7Sneak + use the Codex to quickly toggle battle mode. Commands: /scriptevent bw:menu, /scriptevent bw:toggle",
               "§7웅크린 채 교본을 사용하면 전투 모드를 바로 전환합니다. 명령어: /scriptevent bw:menu, /scriptevent bw:toggle"),
 })
@@ -272,52 +271,93 @@ moves_src = open(os.path.join(BP, "scripts", "moves.js"), encoding="utf-8").read
 DUR = {m.group(1): int(m.group(2)) for m in re.finditer(r'm\("([\w.]+)",\s*(\d+)', moves_src)}
 A.build_attacks(DUR)
 
+from rig import _rot, ground
 num = lambda v: round(float(v), 1) + 0.0
-tkey = lambda t: f"{t:.3f}".rstrip("0").rstrip(".") or "0"
-ANIMS = {}
-for name, a in A.ANIMS.items():
-    raw = a.get("raw", set())
-    bones = {b: {"rotation": {}} for b in A.SHORT.values()}
-    bones["root"]["position"] = {}; bones["head"] = {"rotation": {}}
-    for t, pose in a["keys"]:
-        rig = A.to_rig(pose, lift=t not in raw)
-        k = tkey(t)
-        for b in A.SHORT.values(): bones[b]["rotation"][k] = [num(v) for v in rig[b]]
-        bones["root"]["position"][k] = [num(v) for v in rig["root_pos"]]
-        hd = pose["hd"] if pose["hd"] is not None else [-pose["w"][0] * 0.8, -pose["w"][1], 0]
-        # the look direction is re-applied because these animations replace the vanilla pose
-        bones["head"]["rotation"][k] = [f"query.target_x_rotation+({num(hd[0])})", f"query.target_y_rotation+({num(hd[1])})", num(hd[2])]
-    # the timeline flag lets the optional joints pack know when to draw the first-person body
-    out = {"animation_length": a["length"], "override_previous_animation": True, "bones": bones,
-           "timeline": {"0.0": "variable.bw_combat = 1.0;"}}
-    if a["loop"]: out["loop"] = True
-    if a["dist"]: out["anim_time_update"] = "math.mod(q.modified_distance_moved*0.106,1)"
-    ANIMS[f"animation.bw.{name}"] = out
-ANIMS["animation.bw.none"] = {"animation_length": 0.05, "bones": {}, "timeline": {"0.0": "variable.bw_combat = 0.0;"}}
-write(os.path.join(RP, "animations", "bladework.animation.json"), {"format_version": "1.8.0", "animations": ANIMS})
+tkey = lambda t: (f"{t:.4f}".rstrip("0") + "0") if f"{t:.4f}".rstrip("0").endswith(".") else f"{t:.4f}".rstrip("0")
+LIVING = ("idle", "walk", "run", "guard")
 
+def emit(jointed):
+    """Bedrock animation JSON. Only vanilla bone names unless `jointed` (the optional elbows/knees pack)."""
+    out_all = {}
+    for name, a in A.ANIMS.items():
+        kind = name.split(".")[-1]; raw = a.get("raw", set())
+        living = kind in LIVING; upper_only = kind in ("walk", "run")
+        names = ["body", "rightArm", "leftArm", "rightItem"] + ([] if upper_only else ["rightLeg", "leftLeg"])
+        if jointed: names += ["rightForearm", "leftForearm"] + ([] if upper_only else ["rightShin", "leftShin"])
+        bones = {b: {"rotation": {}} for b in names}
+        bones["body"]["position"] = {}
+        root_rot, root_pos = {}, {}
+        for t, pose in a["keys"]:
+            k = tkey(t); p = pose
+            if not jointed:       # fold the elbow / knee bend into the single-piece limb
+                p = A.P(pose, ra=[pose["ra"][0] + 0.55 * pose["rf"][0], pose["ra"][1], pose["ra"][2]], rf=0,
+                        la=[pose["la"][0] + 0.55 * pose["lf"][0], pose["la"][1], pose["la"][2]], lf=0,
+                        rl=[pose["rl"][0] + 0.5 * pose["rs"][0], pose["rl"][1], pose["rl"][2]], rs=0,
+                        ll=[pose["ll"][0] + 0.5 * pose["ls"][0], pose["ll"][1], pose["ll"][2]], ls=0)
+            rig = A.to_rig(p, lift=t not in raw)
+            # torso: the pose turns about the hips, the game's "body" bone pivots at the neck
+            R = _rot(*rig["waist"]); off = R @ [0, 12.0, 0] - [0, 12.0, 0]
+            bones["body"]["rotation"][k] = [num(v) for v in rig["waist"]]
+            bones["body"]["position"][k] = [num(-off[0]), num(off[1]), num(off[2])]
+            for b in names[1:]: bones[b]["rotation"][k] = [num(v) for v in rig[b]]
+            root_rot[k] = [num(v) for v in rig["root"]]; root_pos[k] = [num(v) for v in rig["root_pos"]]
+        out = {"loop": True, "animation_length": a["length"], "bones": bones}
+        if not living: out["override_previous_animation"] = True
+        if not upper_only:
+            root = {"position": root_pos}
+            if not living:        # these replace the vanilla pose, so the body is turned to where the player looks
+                if any(any(abs(v) > 0.05 for v in r) for r in root_rot.values()):
+                    root["rotation"] = {k: [r[0], f"query.target_y_rotation+({r[1]})", r[2]] for k, r in root_rot.items()}
+                else:
+                    root["rotation"] = [0, "query.target_y_rotation", 0]
+            bones["root"] = root
+        out_all[f"animation.bw.{name}"] = out
+    out_all["animation.bw.none"] = {"loop": True, "animation_length": 1, "bones": {"rightItem": {"rotation": [0, 0, 0]}}}
+    return {"format_version": "1.8.0", "animations": out_all}
+ANIMS = emit(False)["animations"]
+write(os.path.join(RP, "animations", "bladework.animation.json"), emit(False))
 # Blade path of every attack, in player-local blocks (x right, y up, z forward), for the trail effect.
-BLADE = {"sword": 14, "axe": 12, "longsword": 18, "greatsword": 22, "spear": 26, "dagger": 8, "saber": 16, "fist": 2}
+BLADE = {"sword": 22, "axe": 12, "longsword": 18, "greatsword": 22, "spear": 26, "dagger": 8, "saber": 16, "fist": 2}
 U = 0.9375 / 16
-trails = {}
-for name, a in A.ANIMS.items():
-    cls = name.split(".")[0]
-    if cls not in BLADE or name not in DUR: continue
-    L = BLADE[cls]; raw = a.get("raw", set()); n = int(a["length"] * 120) + 1
-    pts = []
+import numpy as np
+def fit_arcs(name, L):
+    """Splits the fast part of the blade-tip path into strokes and fits a circle (or a line) to each."""
+    a = A.ANIMS[name]; n = int(a["length"] * 120) + 1
+    tips = []
     for i in range(n):
         m = fk(A.to_rig(A.sample(name, i / 120)))
-        tip, mid = point(m, "rightItem", (-6, 15, 1 - L)), point(m, "rightItem", (-6, 15, 1 - L * 0.45))
-        pts.append((tip, mid))
-    speed = [0] + [float(((pts[i][0] - pts[i - 1][0]) ** 2).sum() ** 0.5) for i in range(1, n)]
-    top = max(speed) or 1
-    seg = [[round(i / 6, 2)] + [round(float(v) * U, 2) for v in (pts[i][0][0], pts[i][0][1], -pts[i][0][2], pts[i][1][0], pts[i][1][1], -pts[i][1][2])]
-           for i in range(n) if speed[i] > top * 0.3]
-    trails[name] = seg
+        p = point(m, "rightItem", (-6, 15, 1 - L)); tips.append(np.array([p[0], p[1], -p[2]]) * U)   # x right, y up, z forward
+    speed = [0.0] + [float(np.linalg.norm(tips[i] - tips[i - 1])) for i in range(1, n)]
+    top = max(speed) or 1; fast = [i for i in range(n) if speed[i] > top * 0.3]
+    strokes, cur = [], []
+    for i in fast:
+        if cur and i - cur[-1] > 6: strokes.append(cur); cur = []
+        cur.append(i)
+    if cur: strokes.append(cur)
+    out = []
+    for idx in strokes:
+        if len(idx) < 4: continue
+        P3 = np.array([tips[i] for i in idx]); t0, dur = idx[0] / 6, (idx[-1] - idx[0]) / 6
+        mean = P3.mean(0); _, sv, vt = np.linalg.svd(P3 - mean); u, v, nrm = vt[0], vt[1], vt[2]
+        x, y = (P3 - mean) @ u, (P3 - mean) @ v
+        Amat = np.c_[2 * x, 2 * y, np.ones(len(x))]; sol = np.linalg.lstsq(Amat, x * x + y * y, rcond=None)[0]
+        cx, cy = sol[0], sol[1]; r = float(np.sqrt(max(1e-6, sol[2] + cx * cx + cy * cy)))
+        ang = np.unwrap(np.arctan2(y - cy, x - cx)); sweep = float(np.degrees(ang[-1] - ang[0]))
+        chord = P3[-1] - P3[0]
+        if r > 4.5 or abs(sweep) < 40 or sv[1] < 0.08:      # a thrust: straight line of light instead of an arc
+            out.append({"t": round(t0, 2), "d": round(dur, 2), "a": [round(float(q), 2) for q in P3[0]], "b": [round(float(q), 2) for q in P3[-1]]})
+            continue
+        if sweep < 0: nrm, sweep = -nrm, -sweep            # normal chosen so the stroke always turns the same way about it
+        c = mean + cx * u + cy * v
+        out.append({"t": round(t0, 2), "d": round(dur, 2), "c": [round(float(q), 2) for q in c], "n": [round(float(q), 3) for q in nrm],
+                    "r": round(r, 2), "s": round(sweep)})
+    return out
+trails = {name: fit_arcs(name, BLADE[name.split(".")[0]]) for name in A.ANIMS if name.split(".")[0] in BLADE and name in DUR}
 write(os.path.join(BP, "scripts", "generated_anims.js"),
       "// Generated by tools/build.py - do not edit.\nexport const ANIM_TICKS = "
-      + json.dumps({n: math.ceil(a["length"] * 20) for n, a in A.ANIMS.items()})
-      + ";\n// [tick, tipX, tipY, tipZ, midX, midY, midZ] in player-local blocks (x right, y up, z forward)\nexport const TRAILS = "
+      + json.dumps({n: math.floor(a["length"] * 20) for n, a in A.ANIMS.items()})
+      + ";\n// Blade strokes per attack, in player-local blocks (x right, y up, z forward).\n"
+        "// arc: {t,d,c:centre,n:plane normal,r:radius,s:sweep degrees}   thrust: {t,d,a:start,b:end}\nexport const TRAILS = "
       + json.dumps(trails, separators=(",", ":")) + ";\n")
 
 # ---------------------------------------------------------------- particles
@@ -343,6 +383,23 @@ def star(path):
             img.putpixel((x, y), (255, 255, 255, int(255 * min(1.0, spike + diag + core))))
     img.save(path)
 star(os.path.join(RP, "textures", "particle", "bw_star.png"))
+def crescent(path, edge):
+    """A blade-shaped arc: razor-bright outer rim fading inward, tapering to points at both ends."""
+    N = 128; img = Image.new("RGBA", (N, N)); c = (N - 1) / 2; span = math.radians(165)
+    for y in range(N):
+        for x in range(N):
+            dx, dy = (x - c) / c, (c - y) / c
+            r = math.hypot(dx, dy); a = math.atan2(dy, dx)
+            if abs(a) > span / 2: continue
+            k = 1 - abs(a) / (span / 2)                       # 1 at the middle of the arc, 0 at the tips
+            width = (0.07 if edge else 0.55) * k ** 0.6
+            if r > 0.97 or r < 0.97 - width: continue
+            depth = (0.97 - r) / max(width, 1e-6)             # 0 at the rim, 1 at the inner edge
+            alpha = (1 - depth) ** (0.6 if edge else 1.15) * min(1.0, k * 3) * min(1.0, (0.97 - r) * 60 + 0.2)
+            img.putpixel((x, y), (255, 255, 255, int(255 * min(1.0, alpha))))
+    img.save(path)
+crescent(os.path.join(RP, "textures", "particle", "bw_crescent.png"), False)
+crescent(os.path.join(RP, "textures", "particle", "bw_crescent_edge.png"), True)
 def line(path):
     img = Image.new("RGBA", (8, 64))
     for y in range(64):
@@ -395,6 +452,45 @@ particle("bw:streak", dict(ONE, **TINT, **{  # long thin cut line along a given 
         "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
         "uv": {"texture_width": 8, "texture_height": 64, "uv": [0, 0], "uv_size": [8, 64]}}}), tex="bw_line")
 
+for pid, tex in (("bw:crescent", "bw_crescent"), ("bw:crescent_edge", "bw_crescent_edge")):
+    particle(pid, dict(ONE, **TINT, **{  # flat arc lying in the plane of the cut, sweeping round with the blade
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_initial_spin": {"rotation": "variable.rot", "rotation_rate": "variable.rate"},
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "direction_z",
+            "direction": {"mode": "custom", "custom_direction": ["variable.nx", "variable.ny", "variable.nz"]},
+            "uv": {"texture_width": 128, "texture_height": 128, "uv": [0, 0], "uv_size": [128, 128]}}}), tex=tex)
+
+# ---------------------------------------------------------------- 3D held model for the weapon
+def blade_texture(path):
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    def fill(x0, y0, x1, y1, f):
+        for y in range(y0, y1):
+            for x in range(x0, x1): img.putpixel((x, y), f(x - x0, y - y0))
+    fill(0, 0, 44, 24, lambda x, y: (232 - (y % 4) * 9, 236 - (y % 4) * 9, 244 - (y % 4) * 6, 255))   # blade steel
+    fill(0, 24, 20, 34, lambda x, y: (150 - y * 4, 112 - y * 3, 40, 255))                                # guard / pommel brass
+    fill(24, 24, 44, 34, lambda x, y: (92 if x % 2 else 70, 60 if x % 2 else 44, 26, 255))               # grip leather
+    os.makedirs(os.path.dirname(path), exist_ok=True); img.save(path)
+blade_texture(os.path.join(RP, "textures", "entity", "bw_blade.png"))
+SKEL = [("root", None, [0, 0, 0]), ("waist", "root", [0, 12, 0]), ("body", "waist", [0, 24, 0]),
+        ("rightArm", "body", [-5, 22, 0]), ("rightItem", "rightArm", [-6, 15, 1])]
+blade_bones = [dict({"name": n, "pivot": pv}, **({"parent": par} if par else {})) for n, par, pv in SKEL]
+blade_bones.append({"name": "bw_blade", "parent": "rightItem", "pivot": [-6, 13, 0], "cubes": [   # points forward from the fist
+    {"origin": [-6.3, 12.0, -20], "size": [0.6, 2, 18], "uv": [0, 0]},      # blade
+    {"origin": [-6.3, 12.5, -22], "size": [0.6, 1, 2], "uv": [0, 0]},       # tip
+    {"origin": [-6.75, 10.5, -2], "size": [1.5, 5, 1], "uv": [0, 24]},      # cross-guard
+    {"origin": [-6.5, 12.5, -1], "size": [1, 1, 4.5], "uv": [24, 24]},      # grip
+    {"origin": [-7, 12, 3.5], "size": [2, 2, 1], "uv": [0, 24]}]})          # pommel
+write(os.path.join(RP, "models", "entity", "bw_blade.geo.json"), {"format_version": "1.12.0", "minecraft:geometry": [{
+    "description": {"identifier": "geometry.bw.blade", "texture_width": 64, "texture_height": 64,
+                    "visible_bounds_width": 4, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]},
+    "bones": blade_bones}]})
+write(os.path.join(RP, "attachables", "iron_blade.json"), {"format_version": "1.10.0", "minecraft:attachable": {"description": {
+    "identifier": "bw:iron_blade",
+    "materials": {"default": "entity_alphatest", "enchanted": "entity_alphatest_glint"},
+    "textures": {"default": "textures/entity/bw_blade", "enchanted": "textures/misc/enchanted_item_glint"},
+    "geometry": {"default": "geometry.bw.blade"},
+    "render_controllers": ["controller.render.item_default"]}}})
+
 # ---------------------------------------------------------------- optional jointed-limbs pack
 JP = os.path.join(ROOT, "RP_joints")
 write(os.path.join(JP, "models", "entity", "bw_player.geo.json"), geometry("geometry.bw.player"))
@@ -402,13 +498,14 @@ src = open(os.path.join(ROOT, "tools", "vendor", "player.entity.json"), encoding
 k1, k2 = '"cape": "geometry.cape"', '"controller.render.player.third_person": "!variable.is_first_person'
 assert src.count(k1) == 1 and src.count(k2) == 1, "vanilla player.entity.json layout changed"
 src = src.replace(k1, k1 + ',\n        "bw": "geometry.bw.player"').replace(k2, k2.replace("player.third_person", "bw.third_person"))
-k3 = '"variable.hand_bob = 0.0;"'
+# first person: the whole body (no head, see-through) is drawn instead of the lone arm
+k3 = '"variable.map_angle = math.clamp(1 - variable.player_x_rotation / 45.1, 0.0, 1.0);"'
 k4 = '"controller.render.player.first_person": "variable.is_first_person && !query.is_spectator"'
-assert src.count(k3) == 1 and src.count(k4) == 1, "vanilla player.entity.json layout changed"
-src = src.replace(k3, k3 + ',\n          "variable.bw_combat = 0.0;"')
-# in a combat stance the first-person view shows the whole (headless, see-through) body instead of the lone arm
-src = src.replace(k4, k4[:-1] + ' && !variable.bw_combat"\n        },\n        {\n          '
-                  '"controller.render.bw.first_person_body": "variable.is_first_person && !query.is_spectator && variable.bw_combat"')
+k5 = '"cape": "animation.player.cape",'
+assert all(src.count(k) == 1 for k in (k3, k4, k5)), "vanilla player.entity.json layout changed"
+src = src.replace(k3, k3 + ',\n          "variable.bw_fp = math.clamp(1 - variable.player_x_rotation / 105, 0.0, 1.0);"')
+src = src.replace(k4, k4.replace("player.first_person", "bw.first_person_body"))
+src = src.replace(k5, k5 + '\n        "bw_fp_body": "animation.bw.fp_body",')
 write(os.path.join(JP, "entity", "player.entity.json"), src)
 vis = [{"*": True}, {"helmet": "variable.helmet_layer_visible"}, {"leftLegging": "variable.leg_layer_visible"},
        {"rightLegging": "variable.leg_layer_visible"}, {"leftBoot": "variable.boot_layer_visible"}, {"rightBoot": "variable.boot_layer_visible"},
@@ -418,15 +515,29 @@ vis = [{"*": True}, {"helmet": "variable.helmet_layer_visible"}, {"leftLegging":
 write(os.path.join(JP, "render_controllers", "bw_player.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
     "controller.render.bw.third_person": {"geometry": "Geometry.bw", "materials": [{"*": "Material.default"}],
                                           "textures": ["Texture.default"], "part_visibility": vis},
-    # same translucent material the spectator view uses, so the body never hides what is in front of you
+    # the translucent material of the spectator view, so the body never hides what is in front of you
     "controller.render.bw.first_person_body": {"geometry": "Geometry.bw", "materials": [{"*": "Material.spectator"}],
         "textures": ["Texture.default"], "part_visibility": [{"*": True}, {"head": False}, {"hat": False}],
-        "color": {"r": "1.0f", "g": "1.0f", "b": "1.0f", "a": "0.35f"}}}})
+        "color": {"r": "1.0f", "g": "1.0f", "b": "1.0f", "a": "0.4f"}}}})
+write(os.path.join(JP, "animations", "bladework.animation.json"), emit(True))
+# In first person the model lives in view space; this puts it upright under the camera, following the look pitch.
+write(os.path.join(JP, "animations", "bw_fp.animation.json"), {"format_version": "1.8.0", "animations": {
+    "animation.bw.fp_body": {"loop": True, "bones": {"bw_fp": {"rotation": ["85+variable.bw_fp*128", 0, 180], "position": [0, -1.4, 4]}}}}})
+# The first-person animation state plays the same body animations as third person instead of the hand-only ones.
+ctl = open(os.path.join(ROOT, "tools", "vendor", "player.animation_controllers.json"), encoding="utf-8-sig").read()
+i = ctl.index('"controller.animation.player.root"'); i = ctl.index('"first_person": {', i); i = ctl.index('"animations": [', i)
+j, depth = i + len('"animations": ['), 1
+while depth:
+    depth += {"[": 1, "]": -1}.get(ctl[j], 0); j += 1
+fp_state = ['"bw_fp_body"', '"humanoid_base_pose"', '"move.arms"', '"move.legs"', '"holding"',
+            '{ "sneaking": "query.is_sneaking && !query.is_sleeping" }', '"bob"']
+ctl = ctl[:i] + '"animations": [ ' + ", ".join(fp_state) + " ]" + ctl[j:]
+write(os.path.join(JP, "animation_controllers", "player.animation_controllers.json"), ctl)
 for lang in ("en_US", "ko_KR"):
-    write(os.path.join(JP, "texts", f"{lang}.lang"), "pack.name=Bladework Joints (optional)\npack.description=" +
-          ("Elbows and knees for classic skins. Disable if your skin looks wrong." if lang == "en_US" else "클래식 스킨용 팔꿈치/무릎 관절. 스킨이 이상하면 끄세요.") + "\n")
+    write(os.path.join(JP, "texts", f"{lang}.lang"), "pack.name=Bladework Player Model\npack.description=" +
+          ("Elbows, knees and a see-through first-person body. Classic skins only." if lang == "en_US" else "팔꿈치/무릎 관절 + 반투명 1인칭 몸. 클래식 스킨 전용.") + "\n")
 write(os.path.join(JP, "texts", "languages.json"), ["en_US", "ko_KR"])
-import shutil; shutil.copy(os.path.join(RP, "pack_icon.png"), os.path.join(JP, "pack_icon.png"))
+shutil.copy(os.path.join(RP, "pack_icon.png"), os.path.join(JP, "pack_icon.png"))
 
 # ---------------------------------------------------------------- manifests + package
 rp_uuid, bp_uuid = uid("rp"), uid("bp")
@@ -456,4 +567,4 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted(files):
                 full = os.path.join(d, f)
                 z.write(full, os.path.join(name, os.path.relpath(full, pack)))
-print(f"{len(sprites)} textures, {len(ANIMS)} animations, {len(trails)} trails, {len(weapon_table)} weapons -> {out}")
+print(f"{len(ANIMS)} animations, {len(trails)} trails, {len(weapon_table)} weapons -> {out}")

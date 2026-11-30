@@ -7,10 +7,9 @@ export const STYLE = {
   sword: "onehand", axe: "onehand", mace: "onehand", longsword: "twohand", greatsword: "heavy",
   spear: "spear", dagger: "dagger", saber: "saber", fist: "fist",
 };
-const STOP = "query.is_swimming || query.is_gliding || query.is_riding || query.is_sleeping || !query.is_alive";
 
 function run(player, name, opts) {
-  try { player.playAnimation("animation.bw." + name, { blendOutTime: 0.15, controller: "bw.main", ...opts }); }
+  try { player.playAnimation("animation.bw." + name, { blendOutTime: 0.15, ...opts }); }
   catch { /* animation missing */ }
 }
 
@@ -49,7 +48,7 @@ export function tickLiving(player, st, w, t) {
   }
   const name = STYLE[w.cls] + "." + state;
   if (name !== st.living || (state === "idle" && t - st.livingAt > 216)) {   // idle is re-sent so late joiners see it
-    run(player, name, { stopExpression: STOP });
+    run(player, name);
     st.living = name; st.livingAt = t;
   }
 }

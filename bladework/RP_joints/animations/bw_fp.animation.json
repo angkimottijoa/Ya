@@ -1,0 +1,22 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.fp_body": {
+   "loop": true,
+   "bones": {
+    "bw_fp": {
+     "rotation": [
+      "85+variable.bw_fp*128",
+      0,
+      180
+     ],
+     "position": [
+      0,
+      -1.4,
+      4
+     ]
+    }
+   }
+  }
+ }
+}

@@ -48,8 +48,8 @@ def solve_grip(p, key="g"):
     _last[key] = best.tolist()
     return P(p, la=[round(x, 1) for x in best[:3]], lf=round(float(best[3]), 1))
 
-BLADE_LEN = {"onehand": 14, "twohand": 18, "heavy": 22, "spear": 26, "dagger": 8, "saber": 16,
-             "sword": 14, "axe": 12, "longsword": 18, "greatsword": 22}
+BLADE_LEN = {"onehand": 22, "twohand": 18, "heavy": 22, "spear": 26, "dagger": 8, "saber": 16,
+             "sword": 22, "axe": 12, "longsword": 18, "greatsword": 22}
 _NUDGE = np.random.default_rng(11).normal(0, 1, (260, 5))
 def declip(p, length):
     """Smallest change to the sword arm / wrist that takes the blade out of the head, torso, off arm and legs."""

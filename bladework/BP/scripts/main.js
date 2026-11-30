@@ -90,9 +90,12 @@ world.afterEvents.itemUse.subscribe(guarded("use", ev => {
 world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   const player = ev.player;
   dropState(player.id);                    // fresh combat state on (re)spawn
-  if (!ev.initialSpawn || player.getDynamicProperty("bw:init")) return;
+  if (!ev.initialSpawn || player.getDynamicProperty("bw:init3")) return;
+  player.setDynamicProperty("bw:init3", true);
+  const box = player.getComponent("minecraft:inventory")?.container;
+  if (!player.getDynamicProperty("bw:init")) box?.addItem(new ItemStack(CODEX, 1));
+  box?.addItem(new ItemStack("bw:iron_blade", 1));
   player.setDynamicProperty("bw:init", true);
-  player.getComponent("minecraft:inventory")?.container?.addItem(new ItemStack(CODEX, 1));
   player.sendMessage({ translate: "bw.msg.welcome" });
 }));
 

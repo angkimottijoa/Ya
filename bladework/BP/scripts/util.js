@@ -27,23 +27,26 @@ export function fx(dimension, id, loc, vars) {
 export function effect(entity, id, ticks, amplifier = 0) {
   try { entity.addEffect(id, Math.max(1, Math.round(ticks)), { amplifier, showParticles: false }); } catch { /* immune */ }
 }
-export function shake(player, intensity, seconds) {
-  try { player.runCommand(`camerashake add @s ${intensity} ${seconds} positional`); } catch { /* no permission */ }
+export function shake(player, intensity, seconds, kind = "positional") {
+  try { player.runCommand(`camerashake add @s ${intensity} ${seconds} ${kind}`); } catch { /* no permission */ }
 }
 export function health(entity) {
   try { return entity.getComponent("minecraft:health"); } catch { return undefined; }
 }
 export const after = (ticks, fn) => system.runTimeout(fn, Math.max(1, ticks));
 
-/** One glowing dot of a blade trail. */
-export function trailDot(dimension, loc, size, life, color) {
-  try {
-    const vars = new MolangVariableMap();
-    vars.setFloat("variable.size", size);
-    vars.setFloat("variable.life", life);
-    vars.setColorRGBA("variable.color", { red: color[0], green: color[1], blue: color[2], alpha: 1 });
-    dimension.spawnParticle("bw:trail", loc, vars);
-  } catch { /* particle unavailable */ }
+/** A crescent of light lying in the plane of a cut (normal `n`), sweeping round its centre. */
+export function crescent(dimension, centre, n, radius, life, rate, color) {
+  for (const [id, c] of [["bw:crescent", color], ["bw:crescent_edge", [1, 1, 1]]]) {
+    try {
+      const vars = new MolangVariableMap();
+      vars.setFloat("variable.size", radius); vars.setFloat("variable.life", life);
+      vars.setFloat("variable.rot", 0); vars.setFloat("variable.rate", rate);
+      vars.setFloat("variable.nx", n.x); vars.setFloat("variable.ny", n.y); vars.setFloat("variable.nz", n.z);
+      vars.setColorRGBA("variable.color", { red: c[0], green: c[1], blue: c[2], alpha: 1 });
+      dimension.spawnParticle(id, centre, vars);
+    } catch { /* particle unavailable */ }
+  }
 }
 function colored(size, color) {
   const vars = new MolangVariableMap();

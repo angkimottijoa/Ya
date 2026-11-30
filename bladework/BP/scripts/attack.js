@@ -5,7 +5,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { TRAILS } from "./generated_anims.js";
-import { now, alive, flat, facing, rightOf, knock, sfx, fx, effect, shake, health, after, trailDot, starburst, streak } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, sfx, fx, effect, shake, health, after, crescent, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -122,7 +122,7 @@ function resolve(player, st, cur, hit, index) {
   if (hit.quake) quake(player, hit.range);
   if (targets.length) {
     sfx(player, "game.player.attack.strong", 0.9, cur.move.heavy ? 0.8 : 1.15);
-    if (cur.move.heavy || hit.detonate) shake(player, 0.12, 0.1);
+    shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");   // the view kicks with every hit that lands
     if (hit.detonate) sfx(player, "item.trident.return", 1, 1.6);
     addGauge(st, cur, targets.length);
     st.lastCombat = now();
@@ -130,31 +130,27 @@ function resolve(player, st, cur, hit, index) {
   }
 }
 
-const WHITE = [1, 1, 1];
-const TIER_COLOR = { golden: [1, 0.9, 0.35], diamond: [0.45, 1, 0.95], netherite: [0.85, 0.4, 1], stone: [0.8, 0.8, 0.8], copper: [1, 0.65, 0.4] };
 const SKILL_COLOR = { sword: [0.5, 0.85, 1], axe: [1, 0.55, 0.2], mace: [1, 0.55, 0.2], longsword: [0.7, 0.8, 1], greatsword: [1, 0.35, 0.25],
   spear: [0.5, 1, 0.7], dagger: [0.8, 0.5, 1], saber: [1, 0.35, 0.6], fist: [1, 0.9, 0.5] };
 
-/** Draws the blade's real path (pre-computed from the animation) as a ribbon of glowing dots. */
+/** Draws each stroke of the move as a crescent fitted to the blade's real path (pre-computed from the animation). */
 function scheduleTrail(player, st, cur) {
-  const pts = TRAILS[cur.move.anim];
-  if (!pts?.length) return;
-  const tier = /:(\w+?)_/.exec(cur.w.item?.typeId ?? "")?.[1];
-  const color = cur.isSkill ? SKILL_COLOR[cur.w.cls] : (TIER_COLOR[tier] ?? [0.75, 0.9, 1]);
-  const scale = cur.isSkill ? 1.35 : 1;
-  const byTick = new Map();
-  for (const p of pts) { const k = Math.floor(p[0]); if (!byTick.has(k)) byTick.set(k, []); byTick.get(k).push(p); }
-  for (const [tick, list] of byTick) {
-    after(tick, () => {
+  const strokes = TRAILS[cur.move.anim];
+  if (!strokes?.length) return;
+  const color = cur.isSkill ? SKILL_COLOR[cur.w.cls] : [0.55, 0.85, 1];
+  const scale = cur.isSkill ? 1.5 : 1.25;                 // drawn a little beyond the blade so it reads clearly
+  for (const s of strokes) {
+    after(Math.floor(s.t), () => {
       if (!alive(player) || st.cur !== cur) return;
       const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
-      const at = (x, y, z) => ({ x: o.x + r.x * x + f.x * z, y: o.y + y, z: o.z + r.z * x + f.z * z });
-      for (const p of list) {
-        const mix = k => at(p[4] + (p[1] - p[4]) * k, p[5] + (p[2] - p[5]) * k, p[6] + (p[3] - p[6]) * k);
-        trailDot(dim, mix(1), 0.2 * scale, 0.3, WHITE);            // sharp bright outer edge
-        trailDot(dim, mix(0.86), 0.5 * scale, 0.28, color);        // thick coloured body
-        trailDot(dim, mix(0.55), 0.42 * scale, 0.22, color);
-        trailDot(dim, mix(0.2), 0.3 * scale, 0.16, color);         // soft inner fade
+      const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
+      const dir = p => ({ x: r.x * p[0] + f.x * p[2], y: p[1], z: r.z * p[0] + f.z * p[2] });
+      if (s.c) {
+        const life = Math.max(0.2, s.d / 20 + 0.14);
+        crescent(dim, at(s.c), dir(s.n), s.r * scale, life, s.s / life, color);
+      } else {
+        const d = [s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]], len = Math.hypot(...d) || 1;
+        streak(dim, at(s.b), dir(d.map(v => v / len)), len * 1.6 + 1.5, color);
       }
     });
   }
@@ -211,8 +207,6 @@ export function startAttack(player, st, w) {
   if (move.lunge) {
     const l = move.lunge;
     after(l.t, () => { if (alive(player) && st.cur === cur) knock(player, facing(player), l.f, l.up ?? 0); });
-  } else {
-    effect(player, "slowness", move.dur, 1);
   }
   move.hits.forEach((hit, i) => after(hit.t, () => resolve(player, st, cur, hit, i)));
   return cur;

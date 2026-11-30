@@ -6,6 +6,7 @@ export const CFG = {
   DODGE_COST: 4,
   DODGE_IFRAMES: 8,
   DODGE_LOCK: 11,
+  DODGE_COOLDOWN: 16,         // ticks before another dodge is possible
   DODGE_FORCE: 1.7,
   BACKSTEP_FORCE: 1.25,
   DOUBLE_TAP: 8,              // max ticks between the two presses of a dodge input

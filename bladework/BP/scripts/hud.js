@@ -1,4 +1,3 @@
-import { CFG } from "./config.js";
 import { CLASSES } from "./moves.js";
 
 const SEG = 10;
@@ -16,9 +15,8 @@ export function drawHud(player, st, w, t) {
   }
   st.hudShown = true;
   const cls = CLASSES[w.cls];
-  const low = st.stamina < CFG.DODGE_COST || t < st.brokenUntil;
   const ready = st.gauge >= cls.cost;
-  const parts = [{ text: `${low ? "§c" : "§e"}⚡ ${bar(st.stamina / CFG.STAMINA_MAX, low ? "§c" : "§e")}  ${ready ? "§b§l" : "§3"}✦§r ${bar(st.gauge / cls.cost, "§b")}` }];
+  const parts = [{ text: `${ready ? "§b§l" : "§3"}✦§r ${bar(st.gauge / cls.cost, "§b")}` }];
   if (st.hud === 1) {
     if (t < st.flashUntil && st.flash) parts.push({ text: "\n§f§l" }, { translate: st.flash });
     else if (ready) parts.push({ text: "\n§b" }, { translate: "bw.skill." + w.cls }, { text: " §f- " }, { translate: "bw.hud.ready" });

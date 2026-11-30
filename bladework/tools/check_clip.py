@@ -6,8 +6,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import anims as A
 from rig import BONES, fk, flip
 
-LEN = {"onehand": 14, "twohand": 18, "heavy": 22, "spear": 26, "dagger": 8, "saber": 16,
-       "sword": 14, "axe": 12, "longsword": 18, "greatsword": 22}
+LEN = {"onehand": 22, "twohand": 18, "heavy": 22, "spear": 26, "dagger": 8, "saber": 16,
+       "sword": 22, "axe": 12, "longsword": 18, "greatsword": 22}
 PARTS = ["head", "body", "leftArm", "leftForearm", "rightLeg", "rightShin", "leftLeg", "leftShin"]
 
 def hits(m, bone, p0, p1, margin=0.4):
