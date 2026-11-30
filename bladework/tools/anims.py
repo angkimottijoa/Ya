@@ -48,11 +48,34 @@ def solve_grip(p, key="g"):
     _last[key] = best.tolist()
     return P(p, la=[round(x, 1) for x in best[:3]], lf=round(float(best[3]), 1))
 
+BLADE_LEN = {"onehand": 14, "twohand": 18, "heavy": 22, "spear": 26, "dagger": 8, "saber": 16,
+             "sword": 14, "axe": 12, "longsword": 18, "greatsword": 22}
+_NUDGE = np.random.default_rng(11).normal(0, 1, (260, 5))
+def declip(p, length):
+    """Smallest change to the sword arm / wrist that takes the blade out of the head, torso, off arm and legs."""
+    from check_clip import hits, PARTS
+    from rig import flip
+    def clear(q):
+        m = fk(to_rig(q, lift=False))
+        a = (m["rightItem"] @ np.append(flip((-6, 15, -2.5)), 1))[:3]; b = (m["rightItem"] @ np.append(flip((-6, 15, 1 - length)), 1))[:3]
+        return not any(hits(m, part, a, b, margin=-0.9) for part in PARTS if not (p.get("grip") and part.startswith("leftF")))
+    if clear(p): return p
+    for i, n in enumerate(_NUDGE):
+        d = n * (6 + i * 0.22)
+        q = P(p, ra=[p["ra"][0] + d[0], p["ra"][1], p["ra"][2] + abs(d[1])], rf=min(0.0, p["rf"][0] + d[2]),
+              it=[p["it"][0] + d[3], p["it"][1] + d[4] * 0.5, p["it"][2]])
+        if clear(q): return q
+    return p
+
+_current = [None]
 def fin(p):
+    length = BLADE_LEN.get((_current[0] or "").split(".")[0])
+    if length and not any(abs(v) > 1 for v in p["root"]): p = declip(p, length)
     return solve_grip(p) if p.get("grip") else p
 
 ANIMS = {}
 def anim(name, keys, loop=False, dist=None):
+    _current[0] = name
     keys = [(round(t, 3), fin(p)) for t, p in keys]
     ANIMS[name] = dict(length=keys[-1][0], keys=keys, loop=loop, dist=dist)
 
@@ -81,21 +104,21 @@ def torso(yaw, lean=6):
 HS = lambda x, tilt=0: [x, 0, 90 - tilt]           # right arm in a horizontal slashing plane
 
 STANCE = {
-    "onehand": P(ra=[-28, 0, 16], rf=-68, la=[-30, 0, -14], lf=-78, **torso(24), **legs()),
+    "onehand": P(ra=[-30, 0, 30], rf=-62, it=[22, 0, 0], la=[-30, 0, -14], lf=-78, **torso(24), **legs()),
     "twohand": P(ra=[-38, -22, 10], rf=-58, it=[12, 0, 0], grip=True, **torso(20), **legs(0.1)),
-    "heavy":   P(ra=[-22, 0, 14], rf=-128, it=[-6, 0, 0], la=[-12, 0, -10], lf=-30, **torso(26, 4), **legs(0.15)),
+    "heavy":   P(ra=[-24, 0, 34], rf=-124, it=[-6, 0, 0], la=[-12, 0, -10], lf=-30, **torso(26, 4), **legs(0.15)),
     "spear":   P(ra=[22, 0, 18], rf=-52, it=[32, 0, 0], grip=True, **torso(36, 8), **legs(0.25, 0.1)),
     "dagger":  P(ra=[-45, 0, 22], rf=-88, it=[0, 180, 0], la=[-40, 0, -22], lf=-95, **torso(14, 14), **legs(0.1, 0.3)),
     "saber":   P(ra=[-12, -38, 8], rf=-62, it=[70, 0, 0], la=[-8, 0, -10], lf=-48, **torso(-26, 10), **legs(0.3, 0.2)),
     "fist":    P(ra=[-48, 0, 14], rf=-112, la=[-58, 0, -10], lf=-102, **torso(22, 8), **legs(0.05, 0.1)),
 }
 GUARD = {
-    "onehand": P(ra=[-82, 0, 72], rf=-42, la=[-62, 26, 0], lf=-58, **torso(8, 12), **legs(0.2, 0.55)),
-    "twohand": P(ra=[-96, 0, 66], rf=-36, it=[0, 0, 0], grip=False, la=[-92, 34, 0], lf=-30, **torso(6, 12), **legs(0.25, 0.5)),
-    "heavy":   P(ra=[-70, 0, 80], rf=-30, it=[-25, 0, 0], la=[-84, 30, 0], lf=-40, **torso(10, 16), **legs(0.3, 0.6)),
+    "onehand": P(ra=[-72, 0, 72], rf=-14, la=[-62, 26, 0], lf=-58, **torso(8, 12), **legs(0.2, 0.55)),
+    "twohand": P(ra=[-80, 0, 66], rf=-12, it=[0, 0, 0], grip=False, la=[-92, 34, 0], lf=-30, **torso(6, 12), **legs(0.25, 0.5)),
+    "heavy":   P(ra=[-66, 0, 80], rf=-10, it=[-25, 0, 0], la=[-84, 30, 0], lf=-40, **torso(10, 16), **legs(0.3, 0.6)),
     "spear":   P(ra=[-92, 0, 84], rf=-20, it=[0, 0, 0], la=[-96, 44, 0], lf=-24, **torso(4, 12), **legs(0.3, 0.5)),
     "dagger":  P(ra=[-88, 0, 62], rf=-70, it=[0, 180, 0], la=[-70, 30, 0], lf=-80, **torso(10, 16), **legs(0.1, 0.6)),
-    "saber":   P(ra=[-104, 0, 58], rf=-34, la=[-80, 30, 0], lf=-46, **torso(4, 10), **legs(0.25, 0.5)),
+    "saber":   P(ra=[-84, 0, 58], rf=-12, la=[-80, 30, 0], lf=-46, **torso(4, 10), **legs(0.25, 0.5)),
     "fist":    P(ra=[-72, -18, 0], rf=-124, la=[-72, 18, 0], lf=-124, **torso(0, 14), **legs(0.1, 0.5)),
 }
 RUN_ARM = {
@@ -191,8 +214,8 @@ def cut_r2l(name, S, ti, end, start=None, tilt=8, power=1.0, two=False, low=0.0)
     anim(name, [(0, start or S),
         (w, P(S, ra=HS(28, tilt), rf=-78, **torso(46 * power, -2), **legs(0.0, low), **g)),
         (ti, P(S, ra=HS(-92, tilt * 0.5), rf=-8, **torso(-12 * power, 10), **legs(0.6 * power, low + 0.1), **g)),
-        (ti + 0.07, P(S, ra=HS(-150, 0), rf=-38, **torso(-48 * power, 12), **legs(0.75 * power, low + 0.15), **g)),
-        (ti + 0.07 + (end - ti) * 0.35, P(S, ra=HS(-156, 0), rf=-46, **torso(-50 * power, 12), **legs(0.7 * power, low + 0.15), **g)),
+        (ti + 0.07, P(S, ra=HS(-128, 24), rf=-16, **torso(-48 * power, 12), **legs(0.75 * power, low + 0.15), **g)),
+        (ti + 0.07 + (end - ti) * 0.35, P(S, ra=HS(-132, 26), rf=-20, **torso(-50 * power, 12), **legs(0.7 * power, low + 0.15), **g)),
         (end, S)])
 
 def cut_l2r(name, S, ti, end, start=None, tilt=8, power=1.0, two=False, low=0.0):
@@ -200,7 +223,7 @@ def cut_l2r(name, S, ti, end, start=None, tilt=8, power=1.0, two=False, low=0.0)
     g = dict(grip=two, it=[0, 180, 0])
     w = ti * 0.45
     anim(name, [(0, start or S),
-        (w, P(S, ra=HS(-158, tilt), rf=-62, **torso(-52 * power, 8), **legs(0.3, low), **g)),
+        (w, P(S, ra=HS(-130, tilt + 22), rf=-22, **torso(-52 * power, 8), **legs(0.3, low), **g)),
         (ti, P(S, ra=HS(-78, tilt * 0.5), rf=-6, **torso(14 * power, 8), **legs(0.6 * power, low + 0.1), **g)),
         (ti + 0.07, P(S, ra=HS(-8, 0), rf=-30, **torso(48 * power, 4), **legs(0.7 * power, low + 0.1), **g)),
         (ti + 0.07 + (end - ti) * 0.35, P(S, ra=HS(2, 0), rf=-36, **torso(50 * power, 4), **legs(0.65 * power, low + 0.1), **g)),
