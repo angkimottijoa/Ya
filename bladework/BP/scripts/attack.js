@@ -193,7 +193,7 @@ function resolve(player, st, cur, hit, index) {
   if (!cur.isSkill) st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + cls.gain * Math.min(targets.length, 3));
   st.lastCombat = t;
   if (boost > 1) st.buffUntil = 0;
-  if (!cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
+  if (CFG.WEAR && !cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
 }
 
 const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };

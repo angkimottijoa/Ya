@@ -96,7 +96,7 @@ The dodge and the blows it answers are tuned to each other:
   of the shape in those last ticks and it misses; dodge too early and it re-aims.
 - **Size.** Every mob blow is a touch smaller than it looks (`HIT_SCALE` 0.9; players' own blows 0.95), and bosses'
   sword-light and claw marks are drawn smaller (`FX_SCALE`) and never past what they can hit.
-- **Which dodge matters.** For the whole dodge - also after its invulnerable frames - a backstep shortens a blow's
+- **Which dodge matters.** For 0.75 s from the start of a dodge (`EVADE_TICKS`) - well past its 0.5 s of invulnerability - a backstep shortens a blow's
   reach (`EVADE_BACK`), a sidestep narrows thrust lanes and cones (`EVADE_SIDE`), and a forward roll goes under
   horizontal cuts. A blow that misses only because of that counts as evaded.
 - **Guard-breakers.** The red-flash blows go through a held guard, but a timed parry still turns them aside.
@@ -179,7 +179,9 @@ It flinches, staggers and can be stunned like anything else; just-dodge a blow a
 - The Ravener's model and motions were only checked in the offline renderer (`python3 tools/beast.py out.png`).
 
 - Knockback / Sweeping-style enchantment effects do not apply to scripted hits (Sharpness, Fire Aspect,
-  Unbreaking and durability are handled).
+  Unbreaking are handled).
+- Weapons do not wear out: the add-on's own weapons have no durability, and combat costs vanilla weapons none
+  (`WEAR` in `config.js` turns wear back on for vanilla weapons).
 
 ## Rebuild and preview
 

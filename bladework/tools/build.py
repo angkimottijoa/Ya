@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 32, 0]
-LABEL = "v3.10"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 33, 0]
+LABEL = "v3.11"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -162,9 +162,7 @@ for k, (off, ds, pat, en, ko, move_cls) in KIND.items():
             "minecraft:max_stack_size": 1,
             "minecraft:hand_equipped": True,
             "minecraft:damage": dmg,
-            "minecraft:durability": {"max_durability": int(DUR[t] * ds)},
             "minecraft:enchantable": {"slot": "sword", "value": ENCH[t]},
-            "minecraft:repairable": {"repair_items": [{"items": [MAT[t]], "repair_amount": "query.max_durability * 0.25"}]},
             "minecraft:can_destroy_in_creative": False,
             "minecraft:tags": {"tags": ["minecraft:is_sword", "bw:weapon", f"bw:{k}"]},
         }

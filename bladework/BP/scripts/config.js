@@ -4,7 +4,8 @@ export const CFG = {
   STAMINA_REGEN: 0.14,        // per tick, once resting
   STAMINA_REGEN_DELAY: 24,    // ticks after last use before regen starts
   DODGE_COST: 4,
-  DODGE_IFRAMES: 8,
+  DODGE_IFRAMES: 10,          // ticks of invulnerability to blows at the start of a dodge
+  EVADE_TICKS: 15,            // for this long after a dodge starts, the kind of dodge still makes blows harder to land
   DODGE_BUFFER: 5,            // a dodge pressed this close to the end of its cooldown is queued, not lost
   DODGE_REFUND: 5,            // after a blow is actually evaded, the next dodge is ready this soon
   AIR_DODGE: 0.82,            // share of the dodge force when the feet are off the ground (so its length stays the same)
@@ -24,7 +25,7 @@ export const CFG = {
   COMBO_WINDOW: 14,           // ticks after a move ends in which the chain continues
   INPUT_BUFFER: 5,            // an attack pressed this close to the end of a move is queued
   AIM_ASSIST: 0.3,            // how far lunges bend towards the nearest foe ahead (0 = none, 1 = fully)
-  JUST_DODGE_WINDOW: 4,       // ticks after a dodge starts in which an evaded hit counts as a "just dodge"
+  JUST_DODGE_WINDOW: 5,       // ticks after a dodge starts in which an evaded hit counts as a "just dodge"
   PARRY_SPAM: 12,             // a guard raised again this soon after the last one only parries for 2 ticks
   STUCK_TICKS: 36,            // how long a dodged heavy blow leaves the weapon in the ground
   STUCK_JUST: 46,             // the same after a just dodge
@@ -38,8 +39,8 @@ export const CFG = {
   HIT_SCALE: 0.9,             // every mob blow's reach, lane width and cone are this share of their nominal size
   PLAYER_HIT_SCALE: 0.95,     // the same for the players' own blows
   FX_SCALE: 0.78,             // bosses' sword-light and claw marks are drawn at this share of their old size
-  EVADE_BACK: 0.8,            // while backstepping, blows reach only this share of their range
-  EVADE_SIDE: 0.55,           // while sidestepping, thrust lanes are this narrow and cones much tighter
+  EVADE_BACK: 0.7,            // while backstepping, blows reach only this share of their range
+  EVADE_SIDE: 0.45,           // while sidestepping, thrust lanes are this narrow and cones much tighter
   MOB_WINDUP: 5,              // ticks of visible preparation before every mob move (heavy moves get 2 more)
   MOB_HIT_LOCK: 30,           // a mob or boss that was just hit cannot start an attack (or parry, or dodge) for 1.5 s
   BOSS_LOCK_GAP: 20,          // ...but a boss cannot be locked again for this long afterwards, or a combo would hold it forever
@@ -47,6 +48,7 @@ export const CFG = {
   AIM_LOCK: 3,                // ticks before a blow lands at which its direction is fixed: a late sidestep makes it miss
   BOSS_ULT: true,             // the Blademaster and the Ravener charge up an ultimate below 70% health
   ULT_COOLDOWN: 600,
+  WEAR: false,                // weapons do not lose durability in combat (true: one point per move that hits)
   MOB_MOVES: true,            // humanoid mobs attack with wind-up animations instead of instant hits
   GAUGE_MAX: 100,
   GAUGE_PARRY: 25,

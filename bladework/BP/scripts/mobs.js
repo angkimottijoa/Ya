@@ -166,11 +166,11 @@ export function startMobMove(mob, target, damage, move = null) {
         (move.line ? along > -0.3 && along <= run + reach && off <= lane : d <= reach && (round || d < 0.9 || ahead / d >= cone));
       const baseCone = 1 - (1 - (move.cone ?? 0.3)) * K;
       const plain = shape(move.range * K, (move.line ?? 0) * K, baseCone, false);
-      const kind = st && now() - st.dodgeAt < CFG.DODGE_LOCK ? st.dodgeKind : null;
+      const kind = st && now() - st.dodgeAt < CFG.EVADE_TICKS ? st.dodgeKind : null;
       const reached = !kind ? plain : shape(
         move.range * K * (kind === "back" ? CFG.EVADE_BACK : 1),
         (move.line ?? 0) * K * (kind === "left" || kind === "right" ? CFG.EVADE_SIDE : 1),
-        kind === "left" || kind === "right" ? baseCone + (1 - baseCone) * 0.45 : baseCone,
+        kind === "left" || kind === "right" ? baseCone + (1 - baseCone) * 0.55 : baseCone,
         kind === "forward" && !!move.high);
       if (plain && !reached && st) st.grazed = true;                  // it missed only because of the dodge
       const last = i === hits.length - 1;
