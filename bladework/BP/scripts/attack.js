@@ -6,6 +6,7 @@ import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, isStunned } from "./status.js";
 import { mobHit } from "./mobs.js";
+import { focusLines, armAura, execCamera } from "./cinema.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
@@ -307,6 +308,11 @@ export function startAttack(player, st, w) {
   action(player, st, move.anim, t);
   scheduleTrail(player, st, cur);
   swingSound(player, cur);
+  if (cur.exec) {                                        // the showpiece: shoulder camera, power gathering on the sword arm
+    const hitAt = move.hits[0].t;
+    execCamera(player, st, cur.exec, hitAt, move.dur - 3);
+    armAura(player, hitAt - 1);
+  }
   if (move.iframes) st.iframeUntil = Math.max(st.iframeUntil, t + move.iframes);
   if (frenzy) {                                    // stay glued to the victim, and let every blow be felt
     const e = picked.frenzy;
@@ -314,6 +320,7 @@ export function startAttack(player, st, w) {
     const gap = alive(e) ? Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z) : 0;
     if (to && gap > 1.6) knock(player, to, Math.min(0.9, gap * 0.3), 0);
     shake(player, 0.35, 0.1, "rotational");
+    focusLines(player, CFG.FRENZY_TICKS + 1);            // white focus lines flickering round the screen: ta-da-da-da
   } else if (move.lunge) {
     const l = move.lunge;
     after(l.t, () => {

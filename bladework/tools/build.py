@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 16, 1]
-LABEL = "v2.5.1"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 17, 0]
+LABEL = "v2.6"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -599,6 +599,13 @@ particle("bw:mark", dict(ONE, **TINT, **{     # hangs over the chest, always fac
     "minecraft:particle_initial_spin": {"rotation": 0, "rotation_rate": 50},
     "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "lookat_xyz",
         "uv": {"texture_width": 21, "texture_height": 21, "uv": [0, 0], "uv_size": [21, 21]}}}), tex="bw_mark")
+particle("bw:focus", dict(ONE, **{   # one focus line: a thin white stroke along a given direction, gone in a blink
+    "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+    "minecraft:particle_appearance_billboard": {"size": [0.012, "variable.size*0.5"],
+        "facing_camera_mode": "lookat_direction",
+        "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
+        "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+    "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, 1]}}), tex="bw_px")
 particle("bw:ember", {    # glowing motes thrown off a blade stroke
     "minecraft:emitter_rate_instant": {"num_particles": 7}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
     "minecraft:emitter_shape_sphere": {"radius": 0.3, "direction": "outwards"},
