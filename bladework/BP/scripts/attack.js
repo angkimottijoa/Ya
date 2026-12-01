@@ -35,7 +35,12 @@ function isTamed(e) {
   catch { return false; }
 }
 
-function findTargets(player, hit) {
+/**
+ * Foes a blow reaches. `far` (the spear) is the generous version for long weapons: full nominal reach with a wider
+ * allowance for the target's body, more height difference, and thrusts that hit along a lane as well as inside their
+ * cone - so a foe at the very end of the spear is hit even when the aim is a little off.
+ */
+function findTargets(player, hit, far = false) {
   const loc = player.location, dir = facing(player);
   const cos = Math.cos((hit.arc / 2) * Math.PI / 180);
   let found;
@@ -46,19 +51,23 @@ function findTargets(player, hit) {
     if (e.typeId === "minecraft:player" && !pvp) continue;
     if (SWEEP_SAFE.has(e.typeId) || isTamed(e)) continue;
     const dx = e.location.x - loc.x, dz = e.location.z - loc.z, dy = e.location.y - loc.y;
-    if (dy > 4 || dy < -3) continue;
+    if (far ? dy > 5 || dy < -4 : dy > 4 || dy < -3) continue;
     const d = Math.hypot(dx, dz);
-    if (d - 0.5 > hit.range * CFG.PLAYER_HIT_SCALE) continue;
-    if (hit.arc < 360 && d > 1 && (dx * dir.x + dz * dir.z) / d < cos) continue;
+    if (d - (far ? 0.9 : 0.5) > hit.range * (far ? 1 : CFG.PLAYER_HIT_SCALE)) continue;
+    if (hit.arc < 360 && d > 1) {
+      const ahead = dx * dir.x + dz * dir.z;
+      const inLane = far && hit.arc < 90 && ahead > 0 && Math.abs(dx * dir.z - dz * dir.x) <= 1.2;
+      if (ahead / d < cos && !inLane) continue;
+    }
     out.push({ e, d });
   }
   return out.sort((a, b) => a.d - b.d).map(o => o.e);
 }
 
 /** Where a lunge should go: the way the player faces, bent a little towards the nearest foe ahead. */
-function aimDir(player) {
+function aimDir(player, far = false) {
   const f = facing(player);
-  const near = findTargets(player, { range: 6, arc: 110 })[0];
+  const near = findTargets(player, { range: far ? 9 : 6, arc: 110 }, far)[0];
   if (!near) return f;
   const to = flat({ x: near.location.x - player.location.x, z: near.location.z - player.location.z });
   if (!to) return f;
@@ -152,7 +161,7 @@ function resolve(player, st, cur, hit, index) {
   } else if (hit.detonate) {
     targets = [...cur.marked.values()].filter(alive);
   } else {
-    targets = findTargets(player, hit);
+    targets = findTargets(player, hit, !!cls.far);
     if (hit.mark) {
       targets = targets.filter(e => !cur.marked.has(e.id));
       for (const e of targets) cur.marked.set(e.id, e);
@@ -414,10 +423,10 @@ export function startAttack(player, st, w) {
     showLines(st, t, CFG.FRENZY_TICKS + 3);              // white focus lines flickering over the screen: ta-da-da-da
   } else if (move.lunge) {
     const l = move.lunge;
-    if (move.lunge2) after(move.lunge2.t, () => { if (alive(player) && st.cur === cur) knock(player, aimDir(player), move.lunge2.f, 0); });
+    if (move.lunge2) after(move.lunge2.t, () => { if (alive(player) && st.cur === cur) knock(player, aimDir(player, !!CLASSES[w.cls].far), move.lunge2.f, 0); });
     after(l.t, () => {
       if (!alive(player) || st.cur !== cur) return;
-      let dir = aimDir(player);
+      let dir = aimDir(player, !!CLASSES[w.cls].far);
       if (cur.exec && alive(cur.exec)) dir = flat({ x: cur.exec.location.x - player.location.x, z: cur.exec.location.z - player.location.z }) ?? dir;
       knock(player, dir, l.f, l.up ?? 0);
     });
