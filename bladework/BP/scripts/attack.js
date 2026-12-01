@@ -200,8 +200,8 @@ function drawArc(player, st, cur, s, theme) {
 /** The chest thrust lands: an impact frame. Both freeze for a beat, the screen blinks dark, light bursts from the wound. */
 function execImpact(player, target) {
   const l = target.location, at = { x: l.x, y: l.y + 1.1, z: l.z }, dim = target.dimension, f = facing(player), r = rightOf(f);
+  effect(player, "slowness", 6, 255);          // the attacker freezes for a beat (the target is already held by its stun)
   for (const who of [player, target]) {
-    effect(who, "slowness", 6, 255);
     if (who.typeId === "minecraft:player") {
       try { who.camera.fade({ fadeColor: { red: 0.08, green: 0, blue: 0 }, fadeTime: { fadeInTime: 0, holdTime: 0.03, fadeOutTime: 0.3 } }); } catch { /* camera API unavailable */ }
     }
