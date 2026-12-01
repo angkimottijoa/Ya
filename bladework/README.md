@@ -111,6 +111,8 @@ The dodge and the blows it answers are tuned to each other:
 - **What the invulnerable frames stop.** Blows, projectiles and blasts - not falls, fire, lava or the void.
 - **Parrying lunges.** A blow counts from where it was launched, so a rushing thrust or a dashing skill can be parried
   or guarded even when the attacker ends up past you; thrust lanes are swept from the launch point for the same reason.
+- **Parry rate.** A correctly timed parry comes off 80% of the time with a blade, 55% with a spear and 35% with a
+  dagger (`PARRY_RATE`); when it does not, the blow is still guarded (a guard-breaker lands).
 - **No guard mashing.** A guard raised again within `PARRY_SPAM` ticks of the last one parries for only 2 ticks.
 - **Being hit.** A player who is struck cannot attack for 1.1 s (dodging and guarding still work). A mob or boss that is
   struck cannot start an attack for 1.5 s (`MOB_HIT_LOCK`; bosses 1.3 s, `BOSS_HIT_LOCK` - they can still parry and dodge); a heavy move already under way is not

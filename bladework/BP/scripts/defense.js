@@ -1,5 +1,5 @@
 import { EntityDamageCause as C } from "@minecraft/server";
-import { CFG, UNSTOPPABLE } from "./config.js";
+import { CFG, UNSTOPPABLE, PARRY_RATE } from "./config.js";
 import { CLASSES } from "./moves.js";
 import { flash } from "./state.js";
 import { action, STYLE } from "./living.js";
@@ -178,7 +178,8 @@ export function judge(player, st, w, src, damage, t) {
     return st.just && !st.justDone && t - st.dodgeAt <= CFG.JUST_DODGE_WINDOW && BLOCKABLE.has(src.cause) ? "just" : "evade";
   if (!st.guarding || !w) return null;
   if (!BLOCKABLE.has(src.cause) || !frontal(player, src, w.shield).front) return null;
-  if (t - st.guardStart <= (st.guardSpam ? 2 : CFG.PARRY_WINDOW) + (w.shield ? 3 : 0)) return "parry";       // (a shield makes the parry easier to time)
+  if (t - st.guardStart <= (st.guardSpam ? 2 : CFG.PARRY_WINDOW) + (w.shield ? 3 : 0)          // (a shield makes the parry easier to time)
+      && Math.random() < (PARRY_RATE[w.cls] ?? PARRY_RATE.default)) return "parry";             // heavier blades turn blows aside more surely
   return isUnblockable() ? null : "block";        // a guard-breaker goes through a held guard - only the timed parry turns it
 }
 export function applyVerdict(player, st, w, verdict, src, damage, t) {

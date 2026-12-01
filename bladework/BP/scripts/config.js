@@ -58,6 +58,10 @@ export const CFG = {
   HUD_INTERVAL: 2,
 };
 
+// How often a correctly timed parry actually comes off, by weapon class. A parry that does not come off is still a
+// guard (the blow is blocked, not turned aside) - except against a guard-breaker, which then lands.
+export const PARRY_RATE = { default: 0.8, spear: 0.55, dagger: 0.35 };
+
 // Mobs that ignore stagger and launch effects.
 export const UNSTOPPABLE = new Set([
   "minecraft:ender_dragon", "minecraft:wither", "minecraft:warden", "minecraft:elder_guardian",
