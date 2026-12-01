@@ -213,23 +213,40 @@ def wave(folder):
     _save(sheet(frames), folder, "bw_el_wave")
 
 def geyser(folder):
-    """6 frames, 48x128: a column of water driven upward, streaked with light, breaking into a head of foam."""
+    """6 frames, 48x128: a column of water driven upward, in the same style as the water's cut - a striped stream on
+    end (deep blue, blue, sky blue, white, hard-edged), swaying as it climbs, frayed into separate streaks at its
+    foot, with curls of foam peeling off its sides and a crown of them where it breaks at the top; spray all round."""
     W, H, N = 48, 128, 6; frames = []
-    y, x = np.mgrid[0:H, 0:W].astype(float)
-    u, v = (x - 23.5) / 24, 1 - y / (H - 1)
+    NAVY, DEEP, BLUE, SKY, PALE, WHITE = (10, 26, 90), (18, 58, 168), (34, 108, 224), (92, 190, 248), (186, 232, 253), (255, 255, 255)
+    stripes = np.array([DEEP, BLUE, WHITE, SKY, BLUE, NAVY, DEEP, SKY, WHITE, PALE, BLUE])
+    yy, xx = np.mgrid[0:H, 0:W].astype(float); v = 1 - yy / (H - 1)             # 0 at the foot .. 1 at the top
     for f in range(N):
-        t = f / N
-        head = np.clip((v - 0.68) / 0.3, 0, 1)
-        width = 0.26 + 0.07 * np.sin(v * 22 - t * math.tau * 2) + 0.5 * head ** 0.7 * (1 - 0.9 * np.clip((v - 0.93) / 0.07, 0, 1)) + 0.2 * np.exp(-v * 10)
-        shape = 1 - np.abs(u) / width
-        streaks = noise(x * 0.5, y * 0.06 + t * 10, 13)
-        field = shape * 0.55 + 0.4 * streaks + 0.5 * head * noise(x * 0.25, y * 0.25 - t * 4, 15)
-        img = bands(np.where(shape > 0, np.clip(field, 0.09, 1), 0), WATER)
-        rnd = random.Random(50 + f)
-        for _ in range(22):
-            sx, sy = rnd.randrange(1, W - 1), rnd.randrange(0, 46)
-            if img[sy, sx, 3] == 0: img[sy, sx] = (214, 246, 255, 255)
-        frames.append(outline(img, (12, 40, 112)))
+        ph = f * math.tau / N; img = np.zeros((H, W, 4)); rnd = random.Random(50 + f)
+        mid = 23.5 + 4.5 * np.sin(v * 8 - ph) * (0.3 + 0.7 * v)                  # it sways more the higher it goes
+        half = 8.5 * np.clip(v / 0.3, 0.45, 1) ** 0.6 * np.clip((0.9 - v) / 0.08, 0, 1) ** 0.6 + 1e-6
+        d = (xx - mid) / half
+        inside = (np.abs(d) <= 1) & (v < 0.9)
+        k = (np.clip((d + 0.86) / 1.72, 0, 0.9999) * len(stripes)).astype(int)
+        rgb = stripes[k]; rgb[np.abs(d) > 0.86] = NAVY
+        gap = (v < 0.26 * (0.55 + 0.45 * ((k * 7) % 5) / 4)) & (k % 2 == 1)      # the foot comes apart into streaks
+        m = inside & ~gap; img[m, :3] = rgb[m]; img[m, 3] = 255
+        def curl(cx, cy, rad, turn=1):
+            dd = np.hypot(xx - cx, yy - cy)
+            img[dd <= rad + 1.3] = NAVY + (255,); img[dd <= rad] = WHITE + (255,)
+            for j in range(int(rad * 20)):
+                w = j / (rad * 20); rr = rad * 0.8 * (1 - w) ** 0.9; ang = turn * w * 1.8 * math.tau + ph
+                qx, qy = int(round(cx + math.cos(ang) * rr)), int(round(cy + math.sin(ang) * rr))
+                if 0 <= qx < W and 0 <= qy < H: img[qy, qx] = (NAVY if w < 0.75 else BLUE) + (255,)
+        def edge(vv, side):
+            return 23.5 + 4.5 * math.sin(vv * 8 - ph) * (0.3 + 0.7 * vv) + side * 8.5, (1 - vv) * (H - 1)
+        for vv, side, rad in ((0.36, -1, 3.4), (0.52, 1, 3.8), (0.68, -1, 4.0), (0.78, 1, 3.4)):      # crests peeling off the sides
+            x, y = edge(vv, side); curl(x, y, rad, side); curl(x + side * rad * 0.5, y - rad * 1.2, rad * 0.6, -side)
+        x, y = edge(0.9, 0)                                                      # the crown where it breaks
+        for ox, oy, rad in ((0, -2, 6.0), (-8, 3, 4.8), (8, 2, 5.0), (-4, -9, 4.2), (6, -8, 3.8), (-12, -3, 3.2), (13, -5, 3.0), (1, -14, 3.0)): curl(x + ox, y + oy, rad, 1 if ox >= 0 else -1)
+        for _ in range(30):                                                      # spray, most of it near the top
+            sx, sy = rnd.randrange(1, W - 1), int(rnd.random() ** 1.6 * (H - 2))
+            if img[sy, sx, 3] == 0: img[sy, sx] = WHITE + (255,)
+        frames.append(outline(img, NAVY))
     _save(sheet(frames), folder, "bw_el_geyser")
 
 def _bolt(W, H, seed, core, forks):
@@ -326,12 +343,21 @@ def small(folder):
     """16x16 sprites: droplet, bubble, snowflake, chip of ice, rising spark, static."""
     N = 16; y, x = np.mgrid[0:N, 0:N].astype(float); c = 7.5
     r = np.hypot(x - c, y - c)
-    # droplet: a teardrop, pointed at the top
-    w = np.where(y < 9, (y - 1) * 0.42, np.sqrt(np.clip(16 - (y - 9.5) ** 2, 0, None)))
-    drop = bands(np.where((np.abs(x - c) <= w) & (y >= 1) & (y <= 13.5), 0.5 + 0.4 * ((x < c - 0.5) & (y > 7) & (y < 11)), 0), [(0.3, (60, 160, 240)), (0.8, (236, 252, 255))])
-    _save(outline(drop, (14, 50, 130)), folder, "bw_el_drop")
-    bubble = bands(np.where((r > 5.2) & (r < 6.6), 1.0, np.where((np.hypot(x - 5.5, y - 5) < 1.4), 0.9, 0)), [(0.5, (170, 232, 255)), (0.95, (120, 200, 250))])
-    _save(bubble, folder, "bw_el_bubble")
+    NAVY, BLUE, SKY, WHITE = (10, 26, 90), (34, 108, 224), (92, 190, 248), (255, 255, 255)
+    # droplet: in the style of the water's cut - a white drop with a dark line round it and a touch of sky blue,
+    # pointed at the top where it was torn off
+    w = np.where(y < 9, np.clip(y - 2, 0, None) * 0.5, np.sqrt(np.clip(12.5 - (y - 9.2) ** 2, 0, None)))
+    body = (np.abs(x - c) <= w) & (y >= 2) & (y <= 12.7)
+    drop = np.zeros((N, N, 4)); drop[body] = WHITE + (255,); drop[body & (x > c + 0.4) & (y > 7.5)] = SKY + (255,)
+    _save(outline(drop, NAVY), folder, "bw_el_drop")
+    # "bubble": not a ring any more but a little curl of foam, like the ones along the cut - a white disc, a dark line
+    # round it, a spiral wound inside
+    foam = np.zeros((N, N, 4)); foam[r <= 5.2] = WHITE + (255,)
+    for k in range(110):
+        u = k / 110; rr = 4.1 * (1 - u) ** 0.9; an = u * 1.8 * math.tau
+        qx, qy = int(round(c + math.cos(an) * rr)), int(round(c + math.sin(an) * rr))
+        foam[qy, qx] = (NAVY if u < 0.75 else BLUE) + (255,)
+    _save(outline(foam, NAVY), folder, "bw_el_bubble")
     ang = np.arctan2(y - c, x - c)
     arm = np.minimum.reduce([np.abs(np.sin(ang - k * math.pi / 3)) * r for k in range(3)])
     barb = (np.abs(r - 4.5) < 0.8) & (arm < 2.2)

@@ -135,6 +135,9 @@ Thrusts have pictures of their own as well, in place of the ordinary streaks and
 stream of its cut driven straight - a wave on its side with foam breaking at the point; the ice's is a spear of ice
 with crystals on its flanks that shoots out, stands a moment and breaks up; the fire's is a lance of flame.
 
+Everything of the water's is drawn in that one style: the breaking wave, the geyser (a striped stream on end, with a
+crown of foam), the droplets (white, dark-lined) and the bubbles (little curls of foam).
+
 Fire behaves like fire: tongues of flame stream off the edge of every Ember Dagger cut the way the blade travels, and
 the cut goes on burning for most of a second - flames flaring up again along it, smaller each time, then only sparks.
 A dash blows fire back off the runner and leaves a burning track on the ground.
