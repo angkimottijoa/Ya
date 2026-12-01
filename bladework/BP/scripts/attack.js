@@ -36,8 +36,7 @@ function isTamed(e) {
 }
 
 /**
- * Foes a blow reaches. `far` (the spear) is the generous version for long weapons: full nominal reach with a wider
- * allowance for the target's body, more height difference, and thrusts that hit along a lane as well as inside their
+ * Foes a blow reaches. `far` (the spear) is the generous version for long weapons: full nominal reach, more height difference, and thrusts that hit along a lane as well as inside their
  * cone - so a foe at the very end of the spear is hit even when the aim is a little off.
  */
 function findTargets(player, hit, far = false) {
@@ -53,7 +52,7 @@ function findTargets(player, hit, far = false) {
     const dx = e.location.x - loc.x, dz = e.location.z - loc.z, dy = e.location.y - loc.y;
     if (far ? dy > 5 || dy < -4 : dy > 4 || dy < -3) continue;
     const d = Math.hypot(dx, dz);
-    if (d - (far ? 0.9 : 0.5) > hit.range * (far ? 1 : CFG.PLAYER_HIT_SCALE)) continue;
+    if (d - 0.5 > hit.range * (far ? 1 : CFG.PLAYER_HIT_SCALE)) continue;
     if (hit.arc < 360 && d > 1) {
       const ahead = dx * dir.x + dz * dir.z;
       const inLane = far && hit.arc < 90 && ahead > 0 && Math.abs(dx * dir.z - dz * dir.x) <= 1.2;

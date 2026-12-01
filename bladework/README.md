@@ -27,8 +27,8 @@ Requires a Bedrock version that provides `@minecraft/server` **2.7.0** (1.26.10 
 | Weapon | Chain | Trait | Art (sneak + attack, full gauge) |
 | --- | --- | --- | --- |
 | **Steel Blade** (4 iron + stick) | 5: right cut, left cut, spin, thrust, finisher | Balance - the blow after a parry hits 1.5x | Tempest Wheel: two spins and a cleave |
-| **Steel Spear** (1 iron + 2 sticks, diagonal) | 4: thrust, high thrust, wide sweep, lunging thrust | Reach - very long, wide thrusts (8-9.4 blocks, with generous hit detection at the tip) that throw foes back; hits near the tip (3.4+ blocks) deal 1.3x; a struck foe cannot attack for 1.7 s, when a move connects you surge forward after it, and foes parry it only 40% as often | Skewer Rush: a piercing charge |
-| **Steel Dagger** (1 iron + stick, diagonal) | 6 fast cuts | Speed - short reach (about 2.5 blocks) and low damage, but hits from behind deal 1.6x and dodges recover sooner | Hundred Fangs: six stabs and a thrust |
+| **Steel Spear** (1 iron + 2 sticks, diagonal) | 4: thrust, high thrust, wide sweep, lunging thrust | Reach - long, wide thrusts (6 blocks) that throw foes back; hits near the tip (3.4+ blocks) deal 1.3x; a struck foe cannot attack for 1.7 s, when a move connects you surge forward after it, and foes parry it only 40% as often | Skewer Rush: a piercing charge |
+| **Steel Dagger** (1 iron + stick, diagonal) | 6 fast cuts | Speed - very short reach (about 2.2 blocks) and low damage, but hits from behind deal 1.6x and dodges recover sooner | Hundred Fangs: six stabs and a thrust |
 | **Shield** (vanilla, off hand, with any of the above) | - | Guard covers the flanks, parry is easier to time | Shield Bash (40 gauge): little damage, heavy stagger |
 | **Bow** (vanilla) | no melee | Arrows fill the gauge and stagger; a shot after a just dodge hits harder | Arrow Storm (sneak + full draw, 60 gauge): four more arrows |
 
