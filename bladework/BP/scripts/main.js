@@ -10,6 +10,7 @@ import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
 import { tickDynamicCamera } from "./cinema.js";
 import { tickOverlay, showLines, setStunVeil } from "./overlay.js";
 import "./bow.js";
+import { CLASSES } from "./moves.js";
 import { tickMasters } from "./master.js";
 import { tickBeasts } from "./beast.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
@@ -90,7 +91,7 @@ world.afterEvents.playerSwingStart?.subscribe(guarded("swing", ev => {
   const source = ev.swingSource === undefined ? "attack" : String(ev.swingSource).toLowerCase();
   if (!alive(ev.player)) return;
   if (source === "attack" || source === "mine") onSwing(ev.player);
-  else lightKick(ev.player);
+  else if (!farAttack(ev.player)) lightKick(ev.player);
 }));
 
 world.afterEvents.playerButtonInput?.subscribe(guarded("button", ev => {
@@ -103,6 +104,18 @@ world.afterEvents.playerButtonInput?.subscribe(guarded("button", ev => {
 
 // Using / interacting while holding the blade gives the view a small kick (weaker than a landed hit).
 const lastKick = new Map();
+/**
+ * A long weapon (the spear) also attacks on "use": on touch screens a tap only swings the arm when it lands on something
+ * within the game's own short reach, so a foe six blocks away could never be struck - the tap arrives as a "use" instead.
+ * Returns true when it started (or queued) an attack.
+ */
+function farAttack(player) {
+  const st = getState(player), w = classify(player);
+  if (!st.mode || !w || !CLASSES[w.cls]?.far) return false;
+  onSwing(player);
+  return true;
+}
+
 function lightKick(player) {
   const st = getState(player), t = now();
   if (!st.mode || !classify(player) || t - (lastKick.get(player.id) ?? -99) < 4) return;
@@ -111,7 +124,7 @@ function lightKick(player) {
 }
 
 world.afterEvents.itemUse.subscribe(guarded("use", ev => {
-  if (ev.itemStack?.typeId !== CODEX) { lightKick(ev.source); return; }
+  if (ev.itemStack?.typeId !== CODEX) { if (!farAttack(ev.source)) lightKick(ev.source); return; }
   if (ev.source.isSneaking) toggleMode(ev.source); else openMenu(ev.source);
 }));
 

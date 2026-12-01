@@ -178,6 +178,12 @@ It overwhelms rather than fences - though now and then it swats a blow aside on 
 
 It flinches, staggers and can be stunned like anything else; just-dodge a blow and its claws stick in the ground.
 
+## Attacking at range (spear)
+
+On touch screens a tap only swings the arm when it lands on something within the game's own reach (about 3 blocks), so
+a distant foe could not be attacked at all, whatever the spear's range. With a spear in hand a plain tap / "use"
+(right-click on a computer) therefore starts the attack as well.
+
 ## Known limits
 
 - The Ravener's model and motions were only checked in the offline renderer (`python3 tools/beast.py out.png`).
