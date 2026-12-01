@@ -23,8 +23,8 @@
    },
    "minecraft:particle_appearance_billboard": {
     "size": [
-     0.012,
-     "variable.size*0.5"
+     "variable.size*0.5",
+     0.012
     ],
     "facing_camera_mode": "lookat_direction",
     "direction": {

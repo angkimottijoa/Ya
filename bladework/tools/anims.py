@@ -320,7 +320,8 @@ def build_attacks(DUR):
     stab = P(S, ra=[-84, 0, -2], rf=-2, it=[86, 0, 0], la=[44, 0, -34], lf=-46, **torso(-54, 30), **legs(1.0, 0.6), rp=[0, 0, -6])
     deep = P(stab, ra=[-88, 0, -2], it=[86, 0, 34], **torso(-58, 34), rp=[0, 0, -7])
     rip = P(S, ra=HS(-18, 10), rf=-12, it=[10, 0, 0], la=[-30, 0, -30], lf=-60, **torso(38, 8), **legs(0.5, 0.3), rp=[0, 0, -2])
-    anim("sword.exec", [(0, S), (0.34, load), (0.6, tense), (0.70, stab), (0.78, deep), (1.08, deep), (1.2, rip), (1.34, rip), (1.55, S)])
+    coil = P(load, ra=[50, 0, 29], rf=-118, **torso(70, 3), rp=[0, 0, 2.9])
+    anim("sword.exec", [(0, S), (0.40, load), (0.65, coil), (0.90, tense), (1.00, stab), (1.08, deep), (1.42, deep), (1.56, rip), (1.70, rip), (1.92, S)])
     # the flurry: short, violent cuts with the whole body behind them
     cut_r2l("sword.f1", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35)
     cut_l2r("sword.f2", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35)

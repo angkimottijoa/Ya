@@ -88,6 +88,16 @@ export function stunnedTargetFor(player, pierced = false) {
   return best;
 }
 
+/** Keeps a stunned target stunned for at least `ticks` more (used while a thrust is on its way). */
+export function holdStun(target, ticks) {
+  const s = stunned.get(target.id), t = now();
+  if (!s || s.until >= t + ticks) return;
+  s.until = t + ticks;
+  hold(target, ticks);
+  if (isPlayer(target)) getState(target).stunUntil = s.until;
+  else onMobStun?.(target, ticks);
+}
+
 /** The chest thrust landed: the stun lasts longer, once. */
 export function pierce(target) {
   const s = stunned.get(target.id), t = now();

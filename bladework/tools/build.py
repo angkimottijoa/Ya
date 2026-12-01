@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 17, 0]
-LABEL = "v2.6"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 18, 0]
+LABEL = "v2.7"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -433,7 +433,7 @@ particle("bw:spark", {   # burst of streaks thrown out when blades clash
     "minecraft:particle_lifetime_expression": {"max_lifetime": "math.random(0.18,0.45)"},
     "minecraft:particle_initial_speed": "math.random(3,9)",
     "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -14, 0], "linear_drag_coefficient": 2.5},
-    "minecraft:particle_appearance_billboard": {"size": [0.03, 0.2], "facing_camera_mode": "lookat_direction",
+    "minecraft:particle_appearance_billboard": {"size": [0.2, 0.03], "facing_camera_mode": "lookat_direction",
                                                 "direction": {"mode": "derive_from_velocity"}, "uv": UV},
     "minecraft:particle_appearance_tinting": {"color": {"interpolant": "variable.particle_age/variable.particle_lifetime",
         "gradient": {"0.0": "#FFFFFFFF", "0.4": "#FFFFC850", "1.0": "#00FF5010"}}}})
@@ -498,7 +498,7 @@ particle("bw:star", dict(ONE, **TINT, **{   # spiky burst: parries and heavy imp
         "facing_camera_mode": "lookat_xyz", "uv": {"texture_width": 64, "texture_height": 64, "uv": [0, 0], "uv_size": [64, 64]}}}), tex="bw_star")
 particle("bw:streak", dict(ONE, **TINT, **{  # long thin cut line along a given direction
     "minecraft:particle_lifetime_expression": {"max_lifetime": 0.2},
-    "minecraft:particle_appearance_billboard": {"size": [f"0.05*({FADE})+0.015", "variable.size"],
+    "minecraft:particle_appearance_billboard": {"size": ["variable.size", f"0.05*({FADE})+0.015"],
         "facing_camera_mode": "lookat_direction",
         "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
         "uv": {"texture_width": 8, "texture_height": 64, "uv": [0, 0], "uv_size": [8, 64]}}}), tex="bw_line")
@@ -601,7 +601,7 @@ particle("bw:mark", dict(ONE, **TINT, **{     # hangs over the chest, always fac
         "uv": {"texture_width": 21, "texture_height": 21, "uv": [0, 0], "uv_size": [21, 21]}}}), tex="bw_mark")
 particle("bw:focus", dict(ONE, **{   # one focus line: a thin white stroke along a given direction, gone in a blink
     "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
-    "minecraft:particle_appearance_billboard": {"size": [0.012, "variable.size*0.5"],
+    "minecraft:particle_appearance_billboard": {"size": ["variable.size*0.5", 0.012],     # x runs along the direction
         "facing_camera_mode": "lookat_direction",
         "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
         "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},

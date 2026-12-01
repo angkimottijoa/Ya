@@ -68,28 +68,53 @@ export function armAura(player, ticks) {
   }
 }
 
+/** Points the player's camera from behind their shoulder at the target's chest. Returns the camera pose, or null. */
+function shot(player, target, back, side, up, ease, type) {
+  if (!alive(player) || !alive(target)) return null;
+  const f = facing(player), r = rightOf(f), o = player.location, tl = target.location;
+  const eye = { x: o.x - f.x * back + r.x * side, y: o.y + up, z: o.z - f.z * back + r.z * side };
+  const look = { x: tl.x, y: tl.y + 1.1, z: tl.z };
+  try { player.camera.setCamera("minecraft:free", { location: eye, facingLocation: look, easeOptions: { easeTime: ease, easeType: type } }); }
+  catch { return null; }
+  return { eye, view: { x: look.x - eye.x, y: look.y - eye.y, z: look.z - eye.z } };
+}
+
 /**
- * The thrust is shown from over the attacker's shoulder: the camera swings in behind the sword arm looking at the
- * victim's chest, pushes in as the blade goes home, and is handed back afterwards.
+ * The thrust is shown from over the attacker's shoulder, from the first moment of the wind-up: the camera snaps in
+ * behind the sword arm looking at the victim's chest, creeps closer while the blade is drawn back, pushes in as it
+ * goes home, and is handed back afterwards.
  */
 export function execCamera(player, st, target, hitTick, endTick) {
-  const shot = (back, side, up, ease, type) => {
-    if (!alive(player) || !alive(target)) return null;
-    const f = facing(player), r = rightOf(f), o = player.location, tl = target.location;
-    const eye = { x: o.x - f.x * back + r.x * side, y: o.y + up, z: o.z - f.z * back + r.z * side };
-    const look = { x: tl.x, y: tl.y + 1.1, z: tl.z };
-    try { player.camera.setCamera("minecraft:free", { location: eye, facingLocation: look, easeOptions: { easeTime: ease, easeType: type } }); }
-    catch { return null; }
-    return { eye, view: { x: look.x - eye.x, y: look.y - eye.y, z: look.z - eye.z } };
-  };
-  if (!shot(2.3, 1.0, 1.75, 0.3, "OutCubic")) return;            // swing in behind the right shoulder
+  if (!shot(player, target, 2.6, 1.05, 1.8, 0.15, "OutCubic")) return;
   st.camOn = true;
-  after(Math.max(1, hitTick - 2), () => {                         // push in with the thrust
-    const cam = shot(0.9, 0.75, 1.5, 0.14, "InCubic");
+  after(4, () => shot(player, target, 2.0, 0.95, 1.7, (hitTick - 6) / 20, "Linear"));     // slow creep through the wind-up
+  after(Math.max(1, hitTick - 2), () => {                                                 // push in with the thrust
+    const cam = shot(player, target, 0.9, 0.75, 1.5, 0.14, "InCubic");
     if (cam) after(2, () => focusLines(player, 6, 22, cam));
   });
   after(endTick, () => {
+    if (st.fcam) return;                                          // the flurry has taken the camera over
     try { if (alive(player)) player.camera.clear(); } catch { /* camera API unavailable */ }
     st.camOn = false;                                             // the stance camera option re-applies itself if it is on
   });
+}
+
+/**
+ * While a stunned target is being hammered the camera stays over the shoulder, so the focus lines can be drawn
+ * exactly in front of it - on the screen, whatever view the player normally uses.
+ */
+export function flurryCamera(st, target, until) {
+  st.fcam = { target, until };
+  st.camOn = true;
+}
+export function tickCinema(player, st, t) {
+  const c = st.fcam;
+  if (!c) return;
+  if (t >= c.until || !alive(c.target)) {
+    st.fcam = null; st.camOn = false;
+    try { player.camera.clear(); } catch { /* camera API unavailable */ }
+    return;
+  }
+  const cam = shot(player, c.target, 2.5, 1.1, 1.8, 0.12, "Linear");       // re-aimed every tick: it follows the fight
+  if (cam) ringOfLines(player, cam.eye, cam.view, 18);                      // a fresh set every tick: ta-da-da-da
 }
