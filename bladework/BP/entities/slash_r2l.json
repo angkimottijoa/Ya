@@ -1,0 +1,58 @@
+{
+ "format_version": "1.21.0",
+ "minecraft:entity": {
+  "description": {
+   "identifier": "bw:slash_r2l",
+   "is_spawnable": false,
+   "is_summonable": true,
+   "is_experimental": false
+  },
+  "component_groups": {
+   "bw:gone": {
+    "minecraft:instant_despawn": {}
+   }
+  },
+  "components": {
+   "minecraft:type_family": {
+    "family": [
+     "inanimate",
+     "bw_fx"
+    ]
+   },
+   "minecraft:collision_box": {
+    "width": 0.01,
+    "height": 0.01
+   },
+   "minecraft:physics": {
+    "has_gravity": false,
+    "has_collision": false
+   },
+   "minecraft:pushable": {
+    "is_pushable": false,
+    "is_pushable_by_piston": false
+   },
+   "minecraft:damage_sensor": {
+    "triggers": {
+     "cause": "all",
+     "deals_damage": false
+    }
+   },
+   "minecraft:timer": {
+    "time": 0.6,
+    "looping": false,
+    "time_down_event": {
+     "event": "bw:gone"
+    }
+   }
+  },
+  "events": {
+   "bw:gone": {
+    "add": {
+     "component_groups": [
+      "bw:gone"
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:slash_r2l",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_ribbon"
+   },
+   "geometry": {
+    "default": "geometry.bw.ribbon.r2l"
+   },
+   "animations": {
+    "draw": "animation.bw.ribbon.r2l"
+   },
+   "scripts": {
+    "animate": [
+     "draw"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.ribbon"
+   ]
+  }
+ }
+}

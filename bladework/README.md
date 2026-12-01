@@ -50,6 +50,13 @@ blade gives a smaller kick. Vanilla weapons are left alone for now (`ALL_WEAPONS
   lands the stun lasts 1 s longer and blows on that target have no recovery until it ends. A stun cannot
   follow a stun (5 s immunity). Sturdy mobs (30+ health) can be stunned the same way.
 
+## Slash effects
+
+Cuts are drawn with real meshes, not particles: `tools/ribbon.py` models each stroke as a flat pixel-art strip in the
+player's own model space, split into sectors that an animation shows from tail to head and hides from the tail. A dummy
+entity (`bw:slash_*`) carrying the mesh is summoned on the player with the same yaw. Thrusts, rings, sparks and hit
+flashes are still particles.
+
 ## Known limits
 
 - Mobs get no new animations or AI; they can be staggered and launched.

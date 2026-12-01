@@ -7,8 +7,8 @@ const m = (anim, dur, hits, extra = {}) => ({ anim, dur, hits, ...extra });
 //   arc(tick, axis, from, centre, radius, sweepDegrees): the blade tip starts in direction `from` (seen from the
 //   centre) and turns about `axis` by the right-hand rule, so the trail is drawn the way the blade really travels.
 //   line(tick, from, to)
-const arc = (t, n, from, c, r, s = 200) => ({ t, n, from, c, r, s });
 const RIGHT_TO_LEFT = [0.12, -1, 0], LEFT_TO_RIGHT = [0.12, 1, 0], OVERHEAD = [1, 0, 0];
+const arc = (t, n, from, c, r, s = 200) => ({ t, n, from, c, r, s, mesh: s > 300 ? "spin" : n === OVERHEAD ? "down" : n === LEFT_TO_RIGHT ? "l2r" : "r2l" });
 const line = (t, a, b) => ({ t, a, b });
 
 export const CLASSES = {

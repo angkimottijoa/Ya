@@ -5,7 +5,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, isStunned } from "./status.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, px, strokeArc, ring, embers, starburst, streak } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, slashMesh, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -163,54 +163,16 @@ function resolve(player, st, cur, hit, index) {
   if (!cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
 }
 
-const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-/**
- * A cut is drawn as it happens: tick by tick the ribbon grows along the blade's path (head first), and because every
- * piece lives equally long, the tail fades away behind it. It follows the player, so it stays attached during lunges.
- */
+/** A cut: the ribbon mesh of the stroke, plus a few motes and (for full turns) a ring. */
 function drawArc(player, st, cur, s, theme) {
-  const axis = unit(s.n);
-  const f0 = unit(s.from), k0 = dot(f0, axis);
-  const start = unit([f0[0] - axis[0] * k0, f0[1] - axis[1] * k0, f0[2] - axis[2] * k0]);      // start direction, in the cut's plane
-  const side = cross(axis, start);                                                               // a quarter turn further on
-  const ticks = s.s > 300 ? 6 : 3, count = Math.ceil(s.s / 6), per = Math.ceil(count / ticks);
-  const big = cur.isSkill || cur.move.heavy ? 1.2 : 1;
-  {   // the painted body of the stroke: one arc in the cut's plane, turning with the blade while it is drawn and wiped
-    const f = facing(player), r = rightOf(f), o = player.location;
-    const n = { x: r.x * axis[0] + f.x * axis[2], y: axis[1], z: r.z * axis[0] + f.z * axis[2] };
-    const centre = { x: o.x + r.x * s.c[0] + f.x * s.c[2], y: o.y + s.c[1], z: o.z + r.z * s.c[0] + f.z * s.c[2] };
-    const life = ticks / 20 + 0.2;
-    strokeArc(player.dimension, centre, n, s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
+  slashMesh(player, s.mesh);
+  const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
+  const centre = { x: o.x + r.x * s.c[0] + f.x * s.c[2], y: o.y + s.c[1], z: o.z + r.z * s.c[0] + f.z * s.c[2] };
+  for (let i = 0; i < 6; i++) {
+    const a = Math.random() * Math.PI * 2;
+    embers(dim, { x: centre.x + Math.cos(a) * s.r * 0.9, y: centre.y + (Math.random() - 0.5) * 0.6, z: centre.z + Math.sin(a) * s.r * 0.9 }, i % 2 ? theme.main : theme.alt);
   }
-  for (let k = 0; k < ticks; k++) {
-    const draw = () => {
-      if (!alive(player) || st.cur !== cur) return;
-      const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
-      const life = 0.24 + (ticks - k) * 0.012;
-      for (let i = k * per; i < Math.min(count, (k + 1) * per); i++) {
-        const u = i / (count - 1), a = (s.s * u) * Math.PI / 180;
-        const d = [start[0] * Math.cos(a) + side[0] * Math.sin(a), start[1] * Math.cos(a) + side[1] * Math.sin(a), start[2] * Math.cos(a) + side[2] * Math.sin(a)];
-        const width = Math.max(0.2, Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.6) * big;   // thin tail, thick middle, pointed head
-        const at = radius => {
-          const x = s.c[0] + d[0] * radius, y = s.c[1] + d[1] * radius, z = s.c[2] + d[2] * radius;
-          return { x: o.x + r.x * x + f.x * z, y: o.y + y, z: o.z + r.z * x + f.z * z };
-        };
-        px(dim, at(s.r + 0.14), 0.1 * width, life, [1, 1, 1], true);            // white-hot edge: the blade itself
-        px(dim, at(s.r - 0.08 * width), 0.17 * width, life * 0.9, theme.main);  // bright rim under it
-        if (i % 3 === 0) px(dim, at(s.r + 0.42), 0.05, life * 0.8, theme.alt, true);                         // thin outer line
-        if (i % 4 === 0) px(dim, at(s.r - (0.5 + Math.random() * 0.8) * width), 0.09, life * 0.7, theme.alt);   // loose pixels flaking off inside
-        if (i % 9 === 0) embers(dim, at(s.r), theme.main);
-      }
-      if (k === ticks - 1 && s.s > 300) {
-        const n = { x: r.x * axis[0] + f.x * axis[2], y: axis[1], z: r.z * axis[0] + f.z * axis[2] };
-        ring(dim, { x: o.x, y: o.y + s.c[1], z: o.z }, n, s.r * 1.3, 0.4, theme.alt);          // full turns end in a ring
-      }
-    };
-    if (k === 0) draw(); else after(k, draw);
-  }
+  if (s.mesh === "spin") ring(dim, centre, UP, s.r * 1.3, 0.4, theme.alt);
 }
 
 /** Draws the move's authored strokes (see `vfx` in moves.js): big layered arcs for cuts, lines and rings for thrusts. */

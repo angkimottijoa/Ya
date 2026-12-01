@@ -1,0 +1,28 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:slash_spin",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_ribbon"
+   },
+   "geometry": {
+    "default": "geometry.bw.ribbon.spin"
+   },
+   "animations": {
+    "draw": "animation.bw.ribbon.spin"
+   },
+   "scripts": {
+    "animate": [
+     "draw"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.ribbon"
+   ]
+  }
+ }
+}

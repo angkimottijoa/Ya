@@ -56,24 +56,19 @@ function quad(dimension, id, loc, n, size, life, rate, color, rot = 0) {
     dimension.spawnParticle(id, loc, vars);
   } catch { /* particle unavailable */ }
 }
-/** One square "pixel" of a blade trail. Solid by default; `hot` ones glow on top. */
-export function px(dimension, loc, size, life, color, hot = false) {
-  try {
-    const vars = colored(size, color);
-    vars.setFloat("variable.life", life);
-    dimension.spawnParticle(hot ? "bw:px_hot" : "bw:px", loc, vars);
-  } catch { /* particle unavailable */ }
-}
 /**
- * The painted mass of a cut: a solid banded arc in the plane of the cut (normal `n`), drawn from tail to head and then
- * wiped from the tail, with white wisps, a halo and darker after-images turning a little behind it.
+ * Summons the ribbon mesh of a stroke ("r2l", "l2r", "spin", "down") on the player, facing the way the player faces.
+ * The mesh is modelled in the player's own model space and animates itself (drawn head-first, wiped from the tail).
  */
-export function strokeArc(dimension, centre, n, radius, life, rate, theme) {
-  quad(dimension, "bw:stroke_glow", centre, n, radius * 1.14, life * 1.1, rate, theme.main);
-  quad(dimension, "bw:stroke_body", centre, n, radius * 0.9, life * 1.5, rate * 0.6, theme.deep, -26);
-  quad(dimension, "bw:stroke_body", centre, n, radius * 1.05, life * 1.25, rate * 0.8, theme.alt, -12);
-  quad(dimension, "bw:stroke_body", centre, n, radius, life, rate, theme.main);
-  quad(dimension, "bw:stroke_hi", centre, n, radius, life * 0.9, rate, [1, 1, 1]);
+export function slashMesh(player, kind) {
+  try {
+    const yaw = player.getRotation().y, id = "bw:slash_" + kind;
+    let e;
+    try { e = player.dimension.spawnEntity(id, player.location, { initialRotation: yaw }); }
+    catch { e = player.dimension.spawnEntity(id, player.location); }
+    try { e.setRotation({ x: 0, y: yaw }); } catch { /* rotation not settable */ }
+    system.runTimeout(() => { try { if (e.isValid) e.remove(); } catch { /* already gone */ } }, 16);
+  } catch { /* entity unavailable */ }
 }
 /** An expanding ring of light facing along `n` (shockwaves, thrust rings). */
 export function ring(dimension, centre, n, radius, life, color) {

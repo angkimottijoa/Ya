@@ -1,0 +1,71 @@
+{
+ "format_version": "1.10.0",
+ "particle_effect": {
+  "description": {
+   "identifier": "bw:ribbon_hot",
+   "basic_render_parameters": {
+    "material": "particles_add",
+    "texture": "textures/particle/bw_px"
+   }
+  },
+  "components": {
+   "minecraft:emitter_initialization": {
+    "creation_expression": "variable.u = 0; variable.a = 0; variable.rad = variable.radius;",
+    "per_update_expression": "variable.u = math.clamp(variable.emitter_age / variable.time, 0, 1); variable.a = variable.sweep * variable.u; variable.w = math.pow(math.sin(180 * math.clamp(variable.u * 1.06, 0, 1)), 0.6); variable.rad = variable.radius - variable.lane * variable.width * variable.w + variable.wave * math.sin(variable.a * 5 + variable.lane * 400);"
+   },
+   "minecraft:emitter_rate_steady": {
+    "spawn_rate": "variable.u >= variable.gate ? variable.rate : 0",
+    "max_particles": 500
+   },
+   "minecraft:emitter_lifetime_once": {
+    "active_time": "variable.time"
+   },
+   "minecraft:emitter_shape_point": {
+    "offset": [
+     "(variable.sx*math.cos(variable.a)+variable.tx*math.sin(variable.a))*variable.rad",
+     "(variable.sy*math.cos(variable.a)+variable.ty*math.sin(variable.a))*variable.rad",
+     "(variable.sz*math.cos(variable.a)+variable.tz*math.sin(variable.a))*variable.rad"
+    ],
+    "direction": [
+     "math.random(-1,1)",
+     "math.random(-0.3,1)",
+     "math.random(-1,1)"
+    ]
+   },
+   "minecraft:particle_initial_speed": "variable.drift",
+   "minecraft:particle_motion_dynamic": {
+    "linear_drag_coefficient": 4
+   },
+   "minecraft:particle_lifetime_expression": {
+    "max_lifetime": "variable.life"
+   },
+   "minecraft:particle_appearance_billboard": {
+    "size": [
+     "variable.size*(variable.particle_age/variable.particle_lifetime < 0.55 ? 1.0 : (variable.particle_age/variable.particle_lifetime < 0.8 ? 0.66 : 0.33))",
+     "variable.size*(variable.particle_age/variable.particle_lifetime < 0.55 ? 1.0 : (variable.particle_age/variable.particle_lifetime < 0.8 ? 0.66 : 0.33))"
+    ],
+    "facing_camera_mode": "lookat_xyz",
+    "uv": {
+     "texture_width": 4,
+     "texture_height": 4,
+     "uv": [
+      0,
+      0
+     ],
+     "uv_size": [
+      4,
+      4
+     ]
+    }
+   },
+   "minecraft:particle_appearance_tinting": {
+    "color": [
+     "variable.color.r",
+     "variable.color.g",
+     "variable.color.b",
+     1
+    ]
+   }
+  }
+ }
+}
