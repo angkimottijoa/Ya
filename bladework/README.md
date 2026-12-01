@@ -88,7 +88,8 @@ left their reach or got behind them, and which can be dodged, guarded and parrie
 
 The dodge and the blows it answers are tuned to each other:
 
-- **Preparation.** Every mob move opens with a short, visible ready pose (`MOB_WINDUP`, 5 ticks; heavy moves 2 more)
+- **Preparation.** Every mob move opens with a short, visible ready pose (`MOB_WINDUP`, 5 ticks; heavy moves 2 more;
+  bosses `BOSS_WINDUP`, 4 more on top)
   before its wind-up, so there is time to read it.
 - **Aim lock.** A blow's direction is fixed `AIM_LOCK` (3) ticks before it lands and it then hits a shape in that
   direction: a cone for cuts, a narrower cone for overhead blows, a lane for thrusts, a full circle for slams. Step out

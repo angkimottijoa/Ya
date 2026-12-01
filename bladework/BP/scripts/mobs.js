@@ -120,7 +120,9 @@ export function startMobMove(mob, target, damage, move = null) {
   const t = now(), set = MOVES[mob.typeId === DUELIST ? "duelist" : ARMED.has(mob.typeId) ? "armed" : "unarmed"];
   move = move ?? set[Math.floor(Math.random() * set.length)];
   const hits = move.hits ?? [move.hit];
-  const pre = move.pre ?? (CFG.MOB_WINDUP > 0 ? CFG.MOB_WINDUP + (move.heavy ? 2 : 0) : 0);
+  const boss = CFG.MOB_WINDUP > 0 && (!!DUEL[mob.typeId] || BRAINED.has(mob.typeId)) ? CFG.BOSS_WINDUP : 0;
+  const pre = move.pre !== undefined ? (move.pre > 0 ? move.pre + Math.round(boss / 2) : 0)
+    : CFG.MOB_WINDUP > 0 ? CFG.MOB_WINDUP + (move.heavy ? 2 : 0) + boss : 0;
   const first = pre + (hits[0] ?? move.total);
   const cur = { start: t, until: t + pre + move.total + (move.rest ?? 6), cancelled: false, move, landed: false };
   active.set(mob.id, cur);
