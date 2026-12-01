@@ -111,6 +111,11 @@ sparks, static, snow and chips of ice. Every art has three beats: the element ga
 wind-up, the climax as the last blow lands, and an aftermath - geysers where the wave breaks, ground that burns on,
 a second echoing strike of lightning, ice that shatters all at once.
 
+Every cut and thrust of an elemental weapon leaves its element along the blade's real path, on top of the coloured
+stroke: a ribbon of spray and small crests (tide), a row of flames that stands for a moment (ember), a broken, jagged
+arc of short bolts and threads of light (storm), rime, snow and chips of ice (frost). The greatsword - and with it
+the Frost Greatsword - now has the chest thrust on a stunned foe and the flurry after it, like the other weapons.
+
 The elements have sounds of their own too - splashes, a blade drawn through water, bubbling, a rolling wave and a
 geyser; gusts of flame, a fire blast and crackling; zaps and thunder; ice forming, a cold breath and a great
 shattering. They are synthesised from scratch by `tools/synth.py` (shaped noise, chirps and decaying partials; no

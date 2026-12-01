@@ -183,6 +183,16 @@ export const CLASSES = {
 export const SHIELD_BASH = m("shield.bash", 14, [h(4, 0.6, 3.2, 80, 22, 1.5, 0, { stagger: 55 })], { lunge: { t: 2, f: 1.1 }, heavy: true, fx: 1, cost: 40,
   vfx: [line(3, [-0.3, 1.2, 0.4], [-0.3, 1.2, 2.6])] });
 
+// The greatsword's own chest thrust on a stunned target, and the flurry that follows (slower and heavier than a sword's).
+CLASSES.greatsword.exec = m("greatsword.exec", 38, [h(20, 2.2, 5.5, 360, 0, 0.3)], { lunge: { t: 18, f: 1.5 }, fx: 2, thrust: true, vfx: [line(19, [0.25, 1.25, 0.6], [0.25, 1.25, 5.0])] });
+CLASSES.greatsword.flurry = [
+  m("greatsword.f1", 6, [h(2, 0.9, 4.4, 150, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(1, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 3.4)] }),
+  m("greatsword.f2", 6, [h(2, 0.9, 4.4, 150, 0, 0.05, 0, { side: 1 })], { fx: 0, vfx: [arc(1, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.3, 0.3], 3.4)] }),
+  m("greatsword.f3", 6, [h(2, 1.0, 4.4, 140, 0, 0.05)], { fx: 1, vfx: [arc(1, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.5, 0.6], 3.6, 150)] }),
+  m("greatsword.f4", 6, [h(2, 0.9, 4.4, 150, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(1, RIGHT_TO_LEFT, [0.85, 0.6, -0.5], [0, 1.1, 0.3], 3.5)] }),
+  m("greatsword.f5", 6, [h(2, 1.1, 4.8, 40, 0, 0.1)], { fx: 1, thrust: true, vfx: [line(1, [0.25, 1.25, 0.6], [0.25, 1.25, 4.8])] }),
+];
+
 // ---- Elemental weapons: move sets of their own, built on a base class (`kind`) whose traits, stance, parry rate and
 //      finishing moves they keep. Their weapon art is the base art; the element adds its spectacle to it (elements.js).
 const RISING = [0.75, 0.66, 0];           // the plane of an upward cut, low on the left to high on the right

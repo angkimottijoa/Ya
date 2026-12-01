@@ -410,6 +410,7 @@ def build_attacks(DUR):
     chop("greatsword.c2", S, 0.50, 1.35, start=c("greatsword.c1", S), two=True, power=1.3)
     rising("greatsword.dash", S, 0.40, 1.2, two=True, power=1.2)
     chop("greatsword.air", S, 0.30, 1.1, two=True, power=1.3, air=True)
+    finishers("greatsword", S, two=True)
     k = [(0, S), (0.2, P(S, ra=HS(24, 6), rf=-60, it=[0, 0, 0], grip=True, **torso(50, 4), **legs(0.2, 0.4)))] + whirl(S, 0.26, 0.80, 2, two=True, low=0.3)
     k += [(0.96, turned(P(S, ra=[-208, 0, 10], rf=-70, it=[0, 0, 0], grip=True, **torso(12, -20), **legs(-0.1, 0), rp=[0, 2, 0]), 2)),
           (1.10, turned(P(S, ra=[-56, 0, 2], rf=-8, it=[0, 0, 0], grip=True, **torso(-6, 30), **legs(1.0, 0.6)), 2)),

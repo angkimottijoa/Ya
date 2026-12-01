@@ -1,6 +1,6 @@
 import { world, EntityDamageCause } from "@minecraft/server";
 import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
-import { ELEMENTS, SWING, elementHit, elementSkill } from "./elements.js";
+import { ELEMENTS, SWING, elementHit, elementSkill, elementArc, elementLine } from "./elements.js";
 import { CLASSES, SHIELD_BASH, kindOf } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
@@ -235,6 +235,10 @@ function drawArc(player, st, cur, s, theme) {
   const world = v => ({ x: r.x * v[0] + f.x * v[2], y: v[1], z: r.z * v[0] + f.z * v[2] });
   const centre = { x: o.x + r.x * s.c[0] + f.x * s.c[2], y: o.y + s.c[1], z: o.z + r.z * s.c[0] + f.z * s.c[2] };
   const axis = unit(s.n), big = cur.isSkill || cur.move.heavy ? 1.2 : 1;
+  if (cur.w.el) {                                 // an elemental blade leaves more than a coloured stroke
+    const f0 = unit(s.from), k0 = dot(f0, axis), start = unit([f0[0] - axis[0] * k0, f0[1] - axis[1] * k0, f0[2] - axis[2] * k0]);
+    elementArc(dim, cur.w.el, centre, world(start), world(cross(axis, start)), s.r * big, s.s, big > 1);
+  }
   if (mode !== 1) {
     const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;
     strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
@@ -287,6 +291,7 @@ function thrustFx(player, st, cur, s, theme, at, dir) {
   const n = dir(d), from = at(s.a), tip = at(s.b), mid = at(s.a.map((v, i) => (v + s.b[i]) / 2));
   const along = k => ({ x: from.x + n.x * len * k, y: from.y + n.y * len * k, z: from.z + n.z * len * k });
   const off = (p, k) => ({ x: p.x + n.x * k, y: p.y + n.y * k, z: p.z + n.z * k });
+  if (cur.w.el) elementLine(dim, cur.w.el, from, n, len, cur.move.heavy || cur.isSkill);
   if (kindOf(cur.w.cls) === "spear") {
     const side = { x: -n.z, y: 0, z: n.x }, up = { x: 0, y: 1, z: 0 }, big = cur.move.heavy || cur.isSkill ? 1.3 : 1;
     const shift = (p, a, b) => ({ x: p.x + side.x * a, y: p.y + b, z: p.z + side.z * a });

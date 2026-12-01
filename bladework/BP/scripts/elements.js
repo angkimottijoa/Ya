@@ -195,3 +195,62 @@ export function elementSkill(player, st, cur, h) {
     });
   });
 }
+
+/**
+ * What an elemental blade leaves along a cut, besides its coloured stroke. The cut is an arc about `centre` in the plane
+ * spanned by the unit vectors S (where the blade starts) and T (a quarter turn on), `sweep` degrees long.
+ *   tide  - a ribbon of water: spray thrown off the edge, little crests riding the arc, bubbles where it ends
+ *   ember - the cut burns: a row of flames that stands for a moment along the whole arc, sparks rising off it
+ *   storm - a broken, jagged arc: short bolts and threads of light jumping from point to point, static at both ends
+ *   frost - the air freezes behind the blade: chips of ice and snow along the arc, crystals at its end
+ */
+export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
+  const th = ELEMENTS[el].palette[1], turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * 1.1));
+  const pt = (a, r = radius) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
+  const tan = a => ({ x: -S.x * Math.sin(a) + T.x * Math.cos(a), y: -S.y * Math.sin(a) + T.y * Math.cos(a), z: -S.z * Math.sin(a) + T.z * Math.cos(a) });
+  const size = big ? 1.3 : 1;
+  for (let k = 0; k <= n; k++) {
+    const a = turn * k / n, p = pt(a, radius * 0.95);
+    after(Math.floor(k * 3 / (n + 1)), () => {                // laid down as the blade passes, not all at once
+      if (el === "tide") {
+        if (k % 2 === 0) sprite(dim, "bw:el_drop", p);
+        if (k % 3 === 1) sprite(dim, "bw:el_wave", { x: p.x, y: p.y - 0.15, z: p.z }, 1.3 * size);
+        streak(dim, p, tan(a), 1.3, k % 2 ? th.alt : [1, 1, 1]);
+        if (k === n) sprite(dim, "bw:el_bubble", p);
+      } else if (el === "ember") {
+        sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.25, z: p.z }, (0.9 + (k % 3) * 0.25) * size, 0.3 + (k % 2) * 0.15);
+        if (k % 4 === 2) sprite(dim, "bw:el_ash", p);
+      } else if (el === "storm") {
+        const q = pt(turn * Math.min(n, k + 1) / n, radius * (0.82 + Math.random() * 0.3)), d = { x: q.x - p.x, y: q.y - p.y + (Math.random() - 0.5) * 0.5, z: q.z - p.z }, len = Math.hypot(d.x, d.y, d.z) || 1;
+        streak(dim, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2 }, { x: d.x / len, y: d.y / len, z: d.z / len }, len * 1.3, k % 2 ? th.main : [1, 1, 1]);   // a jagged thread
+        if (k % 3 === 0) sprite(dim, "bw:el_bolt", p, 1.5 * size);
+        if (k === 0 || k === n) sprite(dim, "bw:el_static", p);
+      } else if (el === "frost") {
+        if (k % 2 === 0) sprite(dim, "bw:el_snow", p);
+        if (k % 3 === 0) sprite(dim, "bw:el_chip", p);
+        streak(dim, pt(a, radius * 0.8), tan(a), 1.2, [1, 1, 1]);                                 // a pale inner edge: rime
+        if (k === n) sprite(dim, "bw:el_shard", { x: p.x, y: p.y - 0.6, z: p.z }, 1.2 * size, 0.6);
+      }
+    });
+  }
+}
+
+/** The same for a thrust: from `from` to `tip` (unit direction n, `len` blocks). */
+export function elementLine(dim, el, from, n, len, big) {
+  const th = ELEMENTS[el].palette[1], steps = Math.max(3, Math.round(len * 1.2)), size = big ? 1.3 : 1;
+  const pt = k => ({ x: from.x + n.x * len * k, y: from.y + n.y * len * k, z: from.z + n.z * len * k });
+  for (let i = 0; i <= steps; i++) {
+    const k = i / steps, p = pt(k);
+    if (el === "tide") { if (i % 2) sprite(dim, "bw:el_drop", p); else sprite(dim, "bw:el_wave", { x: p.x, y: p.y - 0.1, z: p.z }, 0.9 * size); }   // a jet of water
+    else if (el === "ember") sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.2, z: p.z }, (0.7 + k * 0.6) * size, 0.3 + k * 0.2);                    // a lance of fire, hottest at the point
+    else if (el === "storm") { const j = { x: (Math.random() - 0.5) * 0.5, y: (Math.random() - 0.5) * 0.5, z: (Math.random() - 0.5) * 0.5 };
+      streak(dim, { x: p.x + j.x, y: p.y + j.y, z: p.z + j.z }, { x: n.x + j.x, y: n.y + j.y * 2, z: n.z + j.z }, len / steps * 1.8, i % 2 ? th.main : [1, 1, 1]);
+      if (i % 2 === 0) sprite(dim, "bw:el_static", p); }
+    else if (el === "frost") { sprite(dim, i % 2 ? "bw:el_snow" : "bw:el_chip", p); }
+  }
+  const tip = pt(1);
+  if (el === "tide") sprite(dim, "bw:el_geyser", tip, 2.2 * size, 0.4);
+  else if (el === "ember") { sprite(dim, "bw:el_flame", { x: tip.x, y: tip.y + 0.3, z: tip.z }, 1.8 * size, 0.5); sprite(dim, "bw:el_ash", tip); }
+  else if (el === "storm") sprite(dim, "bw:el_bolt", tip, 2.4 * size);
+  else if (el === "frost") sprite(dim, "bw:el_shard", { x: tip.x, y: tip.y - 0.8, z: tip.z }, 1.6 * size, 0.7);
+}
