@@ -114,7 +114,8 @@ The dodge and the blows it answers are tuned to each other:
 - **Parry rate.** A correctly timed parry comes off 80% of the time with a blade, 55% with a spear and 35% with a
   dagger (`PARRY_RATE`); when it does not, the blow is still guarded (a guard-breaker lands).
 - **No guard mashing.** A guard raised again within `PARRY_SPAM` ticks of the last one parries for only 2 ticks.
-- **Being hit.** A player who is struck cannot attack for 1.1 s (dodging and guarding still work). A mob or boss that is
+- **Being hit.** A player who is struck cannot attack for 1.1 s (dodging and guarding still work) - except that the
+  flurry on a pierced, stunned target is never held up by it. A mob or boss that is
   struck cannot start an attack for 1.5 s (`MOB_HIT_LOCK`; bosses 1.3 s, `BOSS_HIT_LOCK` - they can still parry and dodge); a heavy move already under way is not
   stopped by light hits, and a boss cannot be locked again for 1 s afterwards (`BOSS_LOCK_GAP`). Stuns last 4 s.
 

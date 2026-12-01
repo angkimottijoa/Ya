@@ -198,6 +198,7 @@ export function hitReaction(player, st, w, damage, t) {
   if (t < st.stunUntil) return;
   st.cur = null;
   if (!st.mode || !w) return;
+  if (t < (st.flurryUntil ?? 0)) return;                    // mid-flurry: the blows keep coming, no stagger
   if (damage >= 7) { st.cur = null; st.busyUntil = Math.max(st.busyUntil, t + 12); action(player, st, STYLE[w.cls] + ".stagger", t); }
   else if (!st.cur || t >= st.busyUntil) action(player, st, STYLE[w.cls] + ".hit", t);
 }

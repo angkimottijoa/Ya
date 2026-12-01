@@ -362,7 +362,9 @@ function swingSound(player, cur) {
 export function startAttack(player, st, w) {
   const t = now();
   if (st.attackTick === t) return st.cur;
-  if (t < st.stunUntil || t < st.hitLockUntil) return null;       // stunned or just hit: no attacking
+  if (t < st.stunUntil) return null;                                // stunned: no attacking
+  // just hit: no attacking either - except to keep hammering a pierced, stunned target, which nothing interrupts
+  if (t < st.hitLockUntil && !(CLASSES[w.cls].flurry && stunnedTargetFor(player, true))) return null;
   if (t < st.busyUntil) {
     const wait = st.busyUntil - t;
     if (wait <= CFG.INPUT_BUFFER && !st.buffered) {
@@ -379,6 +381,7 @@ export function startAttack(player, st, w) {
   const picked = pickMove(player, st, w, t), move = picked.move;
   // a target opened up by the chest thrust can be hammered: no recovery between blows while its stun lasts
   const frenzy = !!picked.frenzy;
+  if (frenzy) st.flurryUntil = t + 12;
   const cur = { ...picked, w, start: t, isSkill: !!picked.isSkill, marked: new Map(), worn: false, frenzy, from: { ...player.location } };
   st.cur = cur; st.attackTick = t; st.lastCombat = t;
   st.busyUntil = t + (frenzy ? CFG.FRENZY_TICKS : move.dur);
