@@ -22,18 +22,21 @@ const chill = new Map();        // target id -> { n, until }: Frost Greatsword h
  * Called for every foe an elemental weapon's blow lands on. `h` gives what only attack.js can do:
  * h.deal(entity, amount) deals extra damage as the player, h.near(location, radius) lists the foes around a point.
  */
+/** The sound each element adds to a swing of its weapon. */
+export const SWING = { tide: "bw.el_swish", ember: "bw.el_flame", storm: "bw.el_zap", frost: "bw.el_chill" };
+
 export function elementHit(player, cur, target, dmg, h) {
   const el = cur.w.el, th = ELEMENTS[el].palette[2], dim = target.dimension, l = target.location, t = h.t;
   if (el === "tide") {
     effect(target, "slowness", 40, 1);
     try { target.extinguishFire?.(true); } catch { /* not burning */ }
     ring(dim, at(l, 0.15), UP, 1.3, 0.35, th.main); sprite(dim, "bw:el_drop", at(l, 1)); sprite(dim, "bw:el_bubble", at(l, 0.6));
-    sfx(target, "random.splash", 0.35, 1.3);
+    sfx(target, "bw.el_splash", 0.55, 1 + Math.random() * 0.3);
   } else if (el === "ember") {
     try { target.setOnFire(4, true); } catch { /* fire immune */ }
     for (let i = 0; i < 3; i++) sprite(dim, "bw:el_flame", { x: l.x + (Math.random() - 0.5) * 0.7, y: l.y + 0.5 + i * 0.35, z: l.z + (Math.random() - 0.5) * 0.7 }, 0.9, 0.45);
     embers(dim, at(l, 1.1), th.main);
-    sfx(target, "fire.ignite", 0.4, 1.2);
+    sfx(target, "bw.el_flame", 0.55, 1.1 + Math.random() * 0.3);
   } else if (el === "storm") {
     if (cur.arced) return;                                        // one jump per blow, however many it hit
     cur.arced = true; after(1, () => { cur.arced = false; });
@@ -45,17 +48,17 @@ export function elementHit(player, cur, target, dmg, h) {
       starburst(dim, to, 1.6, th.alt); sprite(dim, "bw:el_bolt", at(e.location, 1.2), 2.4);
       h.deal(e, dmg * 0.35); n++; from = to;                      // the spark runs on from foe to foe
     }
-    if (n) sfx(target, "random.orb", 0.3, 0.5);
+    if (n) sfx(target, "bw.el_zap", 0.6, 0.9 + Math.random() * 0.3);
   } else if (el === "frost") {
     const c = chill.get(target.id), k = c && c.until > t ? c.n + 1 : 1;
     effect(target, "slowness", 50, 2);
-    sprite(dim, "bw:el_snow", at(l, 1.2));
+    sprite(dim, "bw:el_snow", at(l, 1.2)); sfx(target, "bw.el_chill", 0.5, 1 + Math.random() * 0.2);
     if (k >= 3) {                                                 // the third hit in a row: frozen solid for a moment
       chill.delete(target.id);
       effect(target, "slowness", 26, 255); effect(target, "weakness", 26, 255);
       starburst(dim, at(l, 1), 3, th.main); ring(dim, at(l, 0.15), UP, 1.6, 0.5, th.alt);
       for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4; sprite(dim, "bw:el_shard", { x: l.x + Math.cos(a) * 0.55, y: l.y, z: l.z + Math.sin(a) * 0.55 }, 1.5 + (i % 2) * 0.5, 1.3); }   // encased
-      sfx(target, "random.glass", 0.7, 1.4);
+      sfx(target, "bw.el_ice", 0.9, 1);
     } else chill.set(target.id, { n: k, until: t + 80 });
     if (chill.size > 200) for (const [id, v] of chill) if (v.until < t) chill.delete(id);
   }
@@ -71,6 +74,7 @@ export function elementSkill(player, st, cur, h) {
   const live = () => alive(player) && st.cur === cur;
   const climax = { tide: 12, ember: 16, storm: 15, frost: 22 }[el];
   const mote = { tide: "bw:el_bubble", ember: "bw:el_ash", storm: "bw:el_static", frost: "bw:el_snow" }[el];
+  sfx(player, { tide: "bw.el_bubble", ember: "bw.el_burning", storm: "bw.el_zap", frost: "bw.el_chill" }[el], 0.8, 0.9);
   // 1. gathering: the element rises round the wielder, closer and thicker as the climax nears
   for (let k = 0; k * 3 < climax; k++) after(k * 3, () => {
     if (!live()) return;
@@ -83,7 +87,7 @@ export function elementSkill(player, st, cur, h) {
   if (el === "tide") after(climax, () => {         // as the last thrust lands, a wave rolls on ahead
     if (!live()) return;
     const f = facing(player), side = rightOf(f), o = at(player.location), swept = new Set();
-    sfx(player, "random.splash", 1, 0.7); sfx(player, "bw.swing_heavy", 0.8, 0.7); shake(player, 0.6, 0.3);
+    sfx(player, "bw.el_wave", 1, 1); sfx(player, "bw.el_splash", 0.8, 0.8); shake(player, 0.6, 0.3);
     for (let i = 1; i <= 9; i++) after(i, () => {
       const c = { x: o.x + f.x * (1.5 + i), y: o.y, z: o.z + f.z * (1.5 + i) }, w = 2.2 + i * 0.12, tall = 2.8 + i * 0.25;
       // a wall of curling crests across the whole width, a second rank behind it, spray at both ends, bubbles in its wake
@@ -94,14 +98,14 @@ export function elementSkill(player, st, cur, h) {
       streak(dim, at(c, 0.25), side, w * 2, th.alt); ring(dim, at(c, 0.12), UP, w, 0.3, th.main);
       if (i === 9) {                                           // where the wave breaks, three geysers go up
         for (const k of [-1, 0, 1]) after(1 + Math.abs(k) * 2, () => { const g = { x: c.x + side.x * k * 2, y: c.y, z: c.z + side.z * k * 2 }; sprite(dim, "bw:el_geyser", at(g, 3.4), 6.8 - Math.abs(k) * 1.5, 0.8); sprite(dim, "bw:el_drop", at(g, 4)); });
-        sfx(player, "random.splash", 1, 0.5);
+        sfx(player, "bw.el_geyser", 1, 0.9); sfx(player, "bw.el_splash", 0.9, 0.7);
       }
       if (!alive(player)) return;
       for (const e of h.near(c, w)) {
         if (swept.has(e.id)) continue;
         swept.add(e.id);
         h.deal(e, base * 0.8); effect(e, "slowness", 60, 2);
-        sprite(dim, "bw:el_geyser", at(e.location, 2.4), 4.8, 0.6); sprite(dim, "bw:el_drop", at(e.location, 1.5));      // the water bursts up under it
+        sprite(dim, "bw:el_geyser", at(e.location, 2.4), 4.8, 0.6); sprite(dim, "bw:el_drop", at(e.location, 1.5)); sfx(e, "bw.el_geyser", 0.7, 1.25);      // the water bursts up under it
         after(1, () => { if (alive(e)) hurl(e, f, 1.3, 0.55); });                                                        // lifted and carried along
       }
     });
@@ -109,7 +113,7 @@ export function elementSkill(player, st, cur, h) {
   else if (el === "ember") after(climax, () => {   // the last stab bursts into flame all around
     if (!live()) return;
     const l = at(player.location);
-    sfx(player, "mob.blaze.shoot", 0.9, 0.8); sfx(player, "fire.ignite", 1, 0.7); shake(player, 0.7, 0.3);
+    sfx(player, "bw.el_fireblast", 1, 1); sfx(player, "bw.el_flame", 0.8, 0.8); shake(player, 0.7, 0.3);
     starburst(dim, at(l, 1), 5, th.main);
     sprite(dim, "bw:el_firepillar", at(l, 4), 8, 0.9); sprite(dim, "bw:el_ash", at(l, 1.5));                 // a pillar of fire where the wielder stands
     after(3, () => { for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.5; sprite(dim, "bw:el_firepillar", { x: l.x + Math.cos(a) * 2.7, y: l.y + 2.4, z: l.z + Math.sin(a) * 2.7 }, 4.8, 0.7); } });   // and six round it
@@ -125,14 +129,14 @@ export function elementSkill(player, st, cur, h) {
     // the ground burns on: for a second and a half flames flicker over it, and what stands in them keeps burning
     for (let k = 1; k <= 5; k++) after(4 + k * 6, () => {
       for (let j = 0; j < 5; j++) { const a = Math.random() * 6.283, r = Math.random() * 3.2; sprite(dim, "bw:el_flame", { x: l.x + Math.cos(a) * r, y: l.y + 0.6, z: l.z + Math.sin(a) * r }, 1.2 + Math.random() * 0.8, 0.5); }
-      if (k % 2) sprite(dim, "bw:el_ash", at(l, 0.8));
+      if (k % 2) { sprite(dim, "bw:el_ash", at(l, 0.8)); sfx(player, "bw.el_burning", 0.6, 0.9 + Math.random() * 0.3); }
       if (alive(player)) for (const e of h.near(l, 3.2)) { h.deal(e, base * 0.12); try { e.setOnFire(3, true); } catch { /* fire immune */ } }
     });
   });
   else if (el === "storm") after(climax, () => {   // the second turn calls lightning down on everything in reach
     if (!live()) return;
     const l0 = at(player.location);
-    sfx(player, "ambient.weather.thunder", 0.7, 1.5); shake(player, 0.8, 0.3);
+    sfx(player, "bw.el_thunder", 1, 1); sfx(player, "bw.el_zap", 0.8, 0.8); shake(player, 0.8, 0.3);
     sprite(dim, "bw:el_greatbolt", at(l0, 5), 10); sprite(dim, "bw:el_static", at(l0, 1.4)); starburst(dim, at(l0, 1.2), 4.5, th.main);      // the first bolt takes the blade itself
     for (let k = 0; k < 5; k++) { const a = k * 1.257; after(k, () => sprite(dim, "bw:el_bolt", { x: l0.x + Math.cos(a) * 3, y: l0.y + 1.6, z: l0.z + Math.sin(a) * 3 }, 3.2)); }   // the air around crackles
     let n = 0, prev = null;
@@ -147,12 +151,14 @@ export function elementSkill(player, st, cur, h) {
         starburst(dim, at(l, 1), 3.4, th.main); ring(dim, at(l, 0.15), UP, 1.6, 0.3, th.alt); sprite(dim, "bw:el_static", at(l, 1.1));
         if (alive(before)) { const b = at(before.location, 1.1), d = { x: l.x - b.x, y: l.y + 1.1 - b.y, z: l.z - b.z }, len = Math.hypot(d.x, d.y, d.z) || 1;
           streak(dim, { x: (l.x + b.x) / 2, y: (l.y + 1.1 + b.y) / 2, z: (l.z + b.z) / 2 }, { x: d.x / len, y: d.y / len, z: d.z / len }, len, th.main); }
+        sfx(e, "bw.el_thunder", 0.6, 1.25 + Math.random() * 0.2); sfx(e, "bw.el_zap", 0.7, 1);
         if (alive(player)) h.deal(e, base * 1.2);
         effect(e, "slowness", 14, 255);                                                                    // jolted
         after(7, () => {                                                                                   // and the echo: a second, thinner strike
           if (!alive(e) || !alive(player)) return;
           const l2 = at(e.location);
           sprite(dim, "bw:el_bolt", { x: l2.x + 0.3, y: l2.y + 3.4, z: l2.z - 0.2 }, 6.8); sprite(dim, "bw:el_static", at(l2, 1)); starburst(dim, at(l2, 1), 2.2, th.alt);
+          sfx(e, "bw.el_zap", 0.8, 1.3);
           h.deal(e, base * 0.4);
         });
       });
@@ -161,11 +167,12 @@ export function elementSkill(player, st, cur, h) {
   else if (el === "frost") after(climax, () => {   // the final blow freezes a wide ring of ground
     if (!live()) return;
     const l = at(player.location), f = facing(player), heart = { x: l.x + f.x * 2.2, y: l.y, z: l.z + f.z * 2.2 };
-    sfx(player, "random.glass", 1, 0.6); sfx(player, "bw.thud", 0.8, 0.6); shake(player, 0.7, 0.3);
+    sfx(player, "bw.el_ice", 1, 0.75); sfx(player, "bw.thud", 0.8, 0.6); shake(player, 0.7, 0.3);
     sprite(dim, "bw:el_glacier", heart, 5.6, 2.3); sprite(dim, "bw:el_snow", at(heart, 3));                  // a glacier bursts up where the blade came down
     for (let i = 0; i < 3; i++) after(1 + i * 2, () => ring(dim, at(l, 0.12), UP, 2.4 + i * 1.6, 0.6, i % 2 ? th.alt : th.main));
     for (let j = 0; j < 2; j++) after(1 + j * 3, () => {                                                     // two rings of spikes, the outer ones taller
       const r = 2.4 + j * 2.4, n = 8 + j * 6;
+      sfx(player, "bw.el_ice", 0.8, 1.1 - j * 0.2);
       for (let i = 0; i < n; i++) {
         const a = i * 6.283 / n + j * 0.3, p = { x: l.x + Math.cos(a) * r, y: l.y, z: l.z + Math.sin(a) * r };
         sprite(dim, "bw:el_shard", p, 1.6 + j * 1.1 + (i % 3) * 0.4, 1.9 + j * 0.3);
@@ -182,7 +189,7 @@ export function elementSkill(player, st, cur, h) {
     }
     after(38, () => {                                                                                        // then it all shatters at once
       if (!alive(player)) return;
-      sfx(player, "random.glass", 1, 1.1);
+      sfx(player, "bw.el_shatter", 1, 1);
       sprite(dim, "bw:el_chip", at(heart, 1.5)); sprite(dim, "bw:el_chip", at(heart, 3)); starburst(dim, at(heart, 2), 4, th.main);
       for (const e of frozen) { if (!alive(e)) continue; sprite(dim, "bw:el_chip", at(e.location, 1)); starburst(dim, at(e.location, 1), 2.6, th.alt); h.deal(e, base * 0.35); }
     });

@@ -1,6 +1,6 @@
 import { world, EntityDamageCause } from "@minecraft/server";
 import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
-import { ELEMENTS, elementHit, elementSkill } from "./elements.js";
+import { ELEMENTS, SWING, elementHit, elementSkill } from "./elements.js";
 import { CLASSES, SHIELD_BASH, kindOf } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
@@ -379,6 +379,7 @@ function pickMove(player, st, w, t) {
 // One recorded whoosh per kind of move, pitched so a chain has a rhythm you can hear.
 function swingSound(player, cur) {
   const m = cur.move;
+  if (cur.w.el && !cur.exec) sfx(player, SWING[cur.w.el], cur.frenzy ? 0.3 : 0.5, (cur.w.el === "ember" ? 1.5 : 1.05) + Math.random() * 0.25);     // water, flame, static or frost under the steel
   if (cur.isSkill) { sfx(player, "bw.draw", 0.9, 1); sfx(player, "bw.swing_heavy", 1, 0.9); return; }
   if (cur.exec) { sfx(player, "bw.draw", 0.9, 0.85); return; }                 // steel drawn back before the thrust
   const heavy = m.heavy || (m.vfx?.[0]?.s ?? 0) > 300;
