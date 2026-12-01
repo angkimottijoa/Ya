@@ -76,6 +76,12 @@ export function strokeArc(dimension, centre, n, radius, life, rate, theme) {
  */
 export function elementStroke(dimension, el, centre, n, radius, life, rate) {
   const id = "bw:el_stroke_" + el;
+  if (el === "storm") {             // the storm's cut is two pictures: a toothed crescent of solid light, and the jagged lines riding on it
+    quad(dimension, "bw:el_stroke_storm_body", centre, n, radius * 1.0, life * 1.55, rate * 0.72, [0.5, 0.55, 0.8], -18);
+    quad(dimension, "bw:el_stroke_storm_body", centre, n, radius * 1.12, life * 1.2, rate, [1, 1, 1]);
+    quad(dimension, id, centre, n, radius * 1.1, life * 1.1, rate, [1, 1, 1]);
+    return;
+  }
   quad(dimension, id, centre, n, radius * 0.98, life * 1.5, rate * 0.7, [0.55, 0.55, 0.6], -18);
   quad(dimension, id, centre, n, radius * 1.1, life * 1.2, rate, [1, 1, 1]);
 }

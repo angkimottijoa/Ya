@@ -173,29 +173,43 @@ def firepillar(folder):
     _save(sheet(frames), folder, "bw_el_firepillar")
 
 def wave(folder):
-    """6 frames, 64x40: a wave from the side, its lip curling further over each frame, foam along the crest, spray above."""
+    """6 frames, 64x40: a breaking wave from the side, in the same style as the water's cut - no smooth dome, but a
+    crest that rears up and hooks forward, its body striped along the line of the swell (deep blue, blue, sky blue,
+    white, hard-edged), curls of foam along the top and hanging from the lip, spray thrown ahead."""
     W, H, N = 64, 40, 6; frames = []
-    y, x = np.mgrid[0:H, 0:W].astype(float)
-    u, yn = x / (W - 1), 1 - y / (H - 1)                               # yn: 0 at the foot, 1 at the top
+    NAVY, DEEP, BLUE, SKY, PALE, WHITE = (10, 26, 90), (18, 58, 168), (34, 108, 224), (92, 190, 248), (186, 232, 253), (255, 255, 255)
+    stripes = np.array([WHITE, SKY, BLUE, NAVY, PALE, SKY, BLUE, DEEP, NAVY, SKY, BLUE, DEEP, DEEP, DEEP])
+    yy, xx = np.mgrid[0:H, 0:W].astype(float); u = xx / (W - 1); yn = 1 - yy / (H - 1)
     for f in range(N):
-        t = f / (N - 1)
-        lean = 0.10 + 0.16 * t                                         # the higher up, the further forward: the curl
-        uu = u - lean * yn ** 1.6
-        h = 0.86 * np.clip(np.sin(np.pi * np.clip(uu * 1.04, 0, 1)), 0, 1) ** 0.62 * (0.9 + 0.1 * np.sin(t * 3 + u * 6))
-        depth = h - yn                                                 # > 0 inside the water
-        swirl = 0.5 + 0.5 * np.sin((depth * 9 - uu * 7 + t * 2.5) * math.pi)            # bright bands following the face of the wave
-        foam = noise(x * 0.3 + t * 3, y * 0.3, 21)
-        field = np.where(depth > 0, 0.28 + 0.3 * swirl + 0.45 * np.clip(1 - depth * 2.6, 0, 1) + 0.2 * (foam - 0.5), 0)
-        field = np.where((depth > 0) & (depth < 0.1 + 0.08 * foam), 0.95, field)        # the foaming crest
-        field = np.where((depth > 0) & (yn < 0.1), np.minimum(field, 0.2), field)        # deep water at the foot
-        img = bands(field, WATER)
-        rnd = random.Random(30 + f)
-        for _ in range(9 + f * 3):                                     # spray
-            sx, sy = rnd.randrange(6, W - 3), rnd.randrange(0, 12)
-            if img[sy, sx, 3] == 0:
-                img[sy, sx] = (236, 252, 255, 255)
-                if rnd.random() < 0.5 and sx + 1 < W and img[sy, sx + 1, 3] == 0: img[sy, sx + 1] = (150, 228, 252, 255)
-        frames.append(outline(img, (12, 40, 112)))
+        t = f / (N - 1); img = np.zeros((H, W, 4)); rnd = random.Random(30 + f)
+        peak = 0.44 + 0.05 * t                                            # the crest travels forward as it rises
+        rise = np.sin(np.clip(u / peak, 0, 1) * math.pi / 2) ** 1.5       # a long rounded back...
+        fall = np.clip((0.86 - u) / (0.86 - peak), 0, 1) ** 0.5           # ...and a steep face
+        top = (0.50 + 0.36 * t ** 0.6) * np.minimum(rise, fall)
+        lean = (0.05 + 0.15 * t) * np.clip(yn / 0.8, 0, 1) ** 2           # the higher, the further forward: the hook
+        uu = u - lean
+        top2 = (0.50 + 0.36 * t ** 0.6) * np.minimum(np.sin(np.clip(uu / peak, 0, 1) * math.pi / 2) ** 1.5, np.clip((0.86 - uu) / (0.86 - peak), 0, 1) ** 0.5)
+        depth = top2 - yn                                                 # > 0 inside the water
+        inside = (depth > 0) & (uu > 0.02)
+        k = np.clip((depth / 0.06).astype(int), 0, len(stripes) - 1)      # stripes follow the surface, hard-edged
+        img[inside, :3] = stripes[k[inside]]; img[inside, 3] = 255
+        def curl(cx, cy, rad, turn=1):
+            dd = np.hypot(xx - cx, yy - cy)
+            img[dd <= rad + 1.2] = NAVY + (255,); img[dd <= rad] = WHITE + (255,)
+            for j in range(int(rad * 20)):
+                w = j / (rad * 20); rr = rad * 0.8 * (1 - w) ** 0.9; ang = turn * w * 1.8 * math.tau
+                qx, qy = int(round(cx + math.cos(ang) * rr)), int(round(cy + math.sin(ang) * rr))
+                if 0 <= qx < W and 0 <= qy < H: img[qy, qx] = (NAVY if w < 0.75 else BLUE) + (255,)
+        def surf(uq):                                                     # pixel on the wave's surface above horizontal position uq
+            col = int(uq * (W - 1)); ys = np.where(inside[:, col])[0]
+            return (col, int(ys.min())) if len(ys) else None
+        for uq, rad in ((peak + 0.10 + 0.14 * t, 3.4 + 1.6 * t), (peak + 0.01 + 0.10 * t, 2.8 + 1.2 * t), (peak - 0.12, 2.4 + 0.8 * t), (peak - 0.26, 2.0), (peak + 0.2 + 0.16 * t, 2.2 + t)):
+            q = surf(min(0.97, uq))
+            if q: curl(q[0], q[1] + 0.5, rad, 1 if uq > peak else -1)
+        for _ in range(8 + f * 3):                                        # spray ahead of the lip and above the crest
+            sx, sy = rnd.randrange(int(W * 0.35), W - 2), rnd.randrange(0, int(H * 0.55))
+            if img[sy, sx, 3] == 0: img[sy, sx] = WHITE + (255,)
+        frames.append(outline(img, NAVY))
     _save(sheet(frames), folder, "bw_el_wave")
 
 def geyser(folder):
@@ -445,6 +459,32 @@ def stroke_storm_blade():
     field = np.maximum(field, lead * on)
     return bands(field, [(0.05, (40, 70, 190, 130)), (0.2, (110, 176, 255, 220)), (0.42, (255, 226, 96)), (0.66, (255, 250, 180)), (0.85, (255, 255, 255))])
 
+def stroke_storm_body():
+    """The storm's cut, under its jagged lines: a crescent of solid light - white at the leading edge, yellow behind,
+    electric blue at the back - whose inner side is not smooth but cut into long, irregular teeth like a lightning
+    flash, with thin forks running further in from some of them. A dark line round it keeps it readable on anything."""
+    xx, yy, r, a, t, on = _polar(); rnd = random.Random(15)
+    depth = SR_ + 0.01 - r
+    n = 17; amp = np.array([0.35 + 0.65 * rnd.random() for _ in range(n + 1)])
+    i = np.clip((t * n).astype(int), 0, n - 1); frac = t * n - i
+    tooth = np.where(frac < 0.78, frac / 0.78, (1 - frac) / 0.22)        # each tooth: a long slope up, a sharp drop - leaning back to the tail
+    width = (0.07 + 0.19 * amp[i] * tooth) * _taper(t, 0.2) + 1e-6
+    d = depth / width
+    field = np.where((d >= 0) & (d <= 1) & on, 0.06 + 0.94 * np.clip(1 - d, 0, 1) ** 0.85 * (0.62 + 0.38 * np.clip(t * 1.5, 0, 1)), 0)
+    def dist(pts):
+        dd = np.full((SN, SN), 1e9)
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            vx, vy = bx - ax, by - ay; L = vx * vx + vy * vy or 1
+            k = np.clip(((xx - ax) * vx + (yy - ay) * vy) / L, 0, 1)
+            dd = np.minimum(dd, np.hypot(xx - (ax + k * vx), yy - (ay + k * vy)))
+        return dd
+    for _ in range(6):                                                   # forks: thin, kinked, running inward and back
+        tt = rnd.uniform(0.25, 0.9); rr = SR_ - 0.10; pts = [_xy(rr, tt)]
+        for j in range(1, 5): rr -= rnd.uniform(0.03, 0.06); tt -= rnd.uniform(0.0, 0.035) + (0.02 if j % 2 else -0.012); pts.append(_xy(rr, tt))
+        field = np.maximum(field, np.clip(1 - dist(pts) / (1.7 * SN / 160), 0, 1) * 0.62)
+    img = bands(field, [(0.05, (60, 110, 240)), (0.2, (120, 190, 255)), (0.36, (255, 214, 64)), (0.56, (255, 240, 140)), (0.74, (255, 252, 214)), (0.88, (255, 255, 255))])
+    return outline(img, (24, 30, 110))
+
 def stroke_frost():
     """A hard, thin crescent of ice with crystals standing out of its edge: long spikes that lean back from the cut."""
     xx, yy, r, a, t, on = _polar()
@@ -476,10 +516,10 @@ def stroke_frost():
         if 0 <= x < SN and 0 <= y < SN and img[y, x, 3] == 0: img[y, x] = rnd.choice([WHITE, LIGHT]) + (255,)
     return outline(img, EDGE)
 
-STROKE_SIZE = {"tide": 256, "ember": 160, "storm": 160, "storm_blade": 160, "frost": 160}        # pixels across; the water is the most finely drawn
+STROKE_SIZE = {"tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
 def strokes(folder):
     global SN
-    for el, paint in (("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("frost", stroke_frost)):
+    for el, paint in (("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
         SN = STROKE_SIZE[el]; xx, yy, r, a, t, on = _polar()
         src = paint(); frames = []
         for lo, hi in REVEAL:
@@ -558,7 +598,7 @@ def build(rp, particle):
     # the cut: a painted arc lying in the plane of the cut (normal n), drawn tail to head and wiped, turning as it goes -
     # the same mechanics as the ordinary stroke (bw:stroke_body), but a picture of its own for each element, in full colour
     strokes(folder)
-    for el in ("tide", "ember", "storm", "frost"):
+    for el in ("tide", "ember", "storm", "storm_body", "frost"):
         particle("bw:el_stroke_" + el, dict(one, **{
             "minecraft:particle_motion_dynamic": {},
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
@@ -568,7 +608,7 @@ def build(rp, particle):
                 "uv": {"texture_width": STROKE_SIZE[el] * len(REVEAL), "texture_height": STROKE_SIZE[el], "flipbook": {
                     "base_UV": [0, 0], "size_UV": [STROKE_SIZE[el]] * 2, "step_UV": [STROKE_SIZE[el], 0], "max_frame": len(REVEAL), "stretch_to_lifetime": True}}},
             "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}),
-            tex="bw_el_stroke_" + el, material="particles_add" if el.startswith("storm") else "particles_blend")
+            tex="bw_el_stroke_" + el, material="particles_add" if el == "storm" else "particles_blend")
     burst(12, "math.random(2.5,6)", [0, -13, 0], 1.2, "math.random(0.35,0.7)", 0.11, "bw_el_drop")                    # spray, falling back
     burst(7, "math.random(0.3,1.2)", [0, 2.6, 0], 1.5, "math.random(0.5,1.0)", 0.1, "bw_el_bubble", radius=0.6)      # bubbles, rising
     burst(16, "math.random(1,3.5)", [0, -1.8, 0], 2.2, "math.random(0.6,1.3)", 0.1, "bw_el_snow", radius=0.4)        # snow, drifting down

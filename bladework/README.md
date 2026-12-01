@@ -126,7 +126,8 @@ crawling and snapping over the place it passed. And a lunge with any elemental w
 the storm's most of all, with wires of lightning racing along the floor on both sides for the whole dash, a white
 line of speed, dust kicked up and a crack of static at both ends.
 
-The storm keeps the ordinary stroke of a cut, in its own colours, and lays its jagged lightning over it. The water's cut is drawn like a woodblock wave: a broad stream of many hard-edged stripes (deep blue, blue, sky blue, white) fraying into streaks at its tail, a slimmer stream crossing it, curls of white foam riding its edges and breaking at the head, and droplets flung off.
+The storm's cut is two pictures laid together: a crescent of solid light whose inner side is cut into long,
+irregular teeth with thin forks running in from them, and the jagged lines riding on it. The water's cut is drawn like a woodblock wave: a broad stream of many hard-edged stripes (deep blue, blue, sky blue, white) fraying into streaks at its tail, a slimmer stream crossing it, curls of white foam riding its edges and breaking at the head, and droplets flung off.
 
 Thrusts have pictures of their own as well, in place of the ordinary streaks and rings: the water's is the striped
 stream of its cut driven straight - a wave on its side with foam breaking at the point; the ice's is a spear of ice

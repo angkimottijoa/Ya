@@ -214,7 +214,6 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
     after(Math.floor(k * 3 / (n + 1)), () => {                // laid down as the blade passes, not all at once
       if (el === "tide") {
         if (k % 2 === 0) sprite(dim, "bw:el_drop", p);
-        if (k % 3 === 1) sprite(dim, "bw:el_wave", { x: p.x, y: p.y - 0.15, z: p.z }, 1.3 * size);
         streak(dim, p, tan(a), 1.3, k % 2 ? th.alt : [1, 1, 1]);
         if (k === n) sprite(dim, "bw:el_bubble", p);
       } else if (el === "ember") {
