@@ -241,7 +241,8 @@ def stroke_tide():
     xx, yy, r, a, t, on = _polar()
     img = np.zeros((SN, SN, 4)); NAVY, DEEP, BLUE, CYAN, PALE, WHITE = (10, 30, 96), (22, 78, 180), (40, 132, 228), (96, 200, 250), (190, 238, 255), (255, 255, 255)
     sc = SN / 160.0                                                      # (pixel sizes below were chosen at 160 px)
-    for off, amp, freq, ph, w0 in ((0.25, 0.065, 8.0, 0.6, 0.095), (0.02, 0.050, 6.0, 2.4, 0.115), (0.135, 0.085, 10.0, 4.0, 0.09)):     # back to front: thin ribbons
+    # the whole stroke is a narrow band: the three ribbons run close together (about a fifth of the radius, all told)
+    for off, amp, freq, ph, w0 in ((0.125, 0.030, 8.0, 0.6, 0.075), (0.00, 0.024, 6.0, 2.4, 0.085), (0.065, 0.038, 10.0, 4.0, 0.07)):     # back to front
         mid = SR_ - off - w0 * 0.5 + amp * np.sin(t * freq + ph) * np.clip(t * 3, 0, 1)
         half = w0 * 0.5 * _taper(t, 0.25) + 1e-6
         d = (r - mid) / half                                             # -1 inner edge .. 1 outer edge
@@ -266,11 +267,11 @@ def stroke_tide():
         for ox, oy, k in ((0, 0, 1.0), (rad * 1.05, rad * 0.3, 0.62), (-rad * 0.85, rad * 0.55, 0.55), (rad * 0.2, -rad * 1.0, 0.5)):
             curl(x + ox, y + oy, rad * k, turn)
     rnd = random.Random(5)
-    for tt in (0.14, 0.29, 0.45, 0.61, 0.75): foam(SR_ + 0.03 - rnd.random() * 0.05, tt, 5.5 + rnd.random() * 2.5, rnd.choice([-1, 1]))
-    for tt in (0.22, 0.5, 0.68): foam(SR_ - 0.42 + rnd.random() * 0.04, tt, 4.5 + rnd.random() * 2, rnd.choice([-1, 1]))
-    for rr, tt, rad in ((SR_ - 0.05, 0.90, 10.5), (SR_ - 0.24, 0.95, 8.5), (SR_ + 0.04, 0.82, 7.5), (SR_ - 0.38, 0.88, 6.5), (SR_ - 0.16, 0.99, 6.0)): foam(rr, tt, rad)       # the breaking head
+    for tt in (0.14, 0.29, 0.45, 0.61, 0.75): foam(SR_ + 0.02 - rnd.random() * 0.03, tt, 3.8 + rnd.random() * 1.6, rnd.choice([-1, 1]))
+    for tt in (0.22, 0.5, 0.68): foam(SR_ - 0.215 + rnd.random() * 0.02, tt, 3.2 + rnd.random() * 1.3, rnd.choice([-1, 1]))
+    for rr, tt, rad in ((SR_ - 0.04, 0.91, 7.2), (SR_ - 0.13, 0.955, 6.0), (SR_ + 0.02, 0.84, 5.2), (SR_ - 0.19, 0.89, 4.6), (SR_ - 0.09, 0.99, 4.4)): foam(rr, tt, rad)       # the breaking head
     for _ in range(64):                                                  # droplets, thickest round the head
-        tt = rnd.random() ** 0.6; x, y = _xy(SR_ - 0.14 + (rnd.random() - 0.5) * 0.44, tt); x, y = int(x), int(y)
+        tt = rnd.random() ** 0.6; x, y = _xy(SR_ - 0.09 + (rnd.random() - 0.5) * 0.30, tt); x, y = int(x), int(y)
         if 1 <= x < SN - 2 and 1 <= y < SN - 2 and img[y, x, 3] == 0:
             img[y, x] = WHITE + (255,)
             if rnd.random() < 0.4: img[y, x + 1] = WHITE + (255,)
