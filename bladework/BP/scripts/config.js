@@ -32,6 +32,11 @@ export const CFG = {
   DUELIST_DODGE: 0.3,         // chance it slips away when a player starts a move in front of it
   MASTER_PARRY: 0.5,          // the Blademaster defends far more often, and answers a parry with a thrust
   MASTER_DODGE: 0.45,
+  HIT_SCALE: 0.9,             // every mob blow's reach, lane width and cone are this share of their nominal size
+  PLAYER_HIT_SCALE: 0.95,     // the same for the players' own blows
+  FX_SCALE: 0.78,             // bosses' sword-light and claw marks are drawn at this share of their old size
+  EVADE_BACK: 0.8,            // while backstepping, blows reach only this share of their range
+  EVADE_SIDE: 0.55,           // while sidestepping, thrust lanes are this narrow and cones much tighter
   MOB_WINDUP: 5,              // ticks of visible preparation before every mob move (heavy moves get 2 more)
   AIM_LOCK: 3,                // ticks before a blow lands at which its direction is fixed: a late sidestep makes it miss
   BOSS_ULT: true,             // the Blademaster and the Ravener charge up an ultimate below 70% health

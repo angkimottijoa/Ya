@@ -34,13 +34,13 @@ const ARMED = new Set([DUELIST, MASTER, "minecraft:wither_skeleton", "minecraft:
 // hit: tick the strike lands; total: length of the move; range in blocks; mult: share of the mob's normal damage
 const MOVES = {
   unarmed: [
-    { anim: "mob.swipe_r", hit: 10, total: 18, range: 2.8, mult: 1.0 },
-    { anim: "mob.swipe_l", hit: 10, total: 18, range: 2.8, mult: 1.0 },
+    { anim: "mob.swipe_r", hit: 10, total: 18, range: 2.8, mult: 1.0, high: true },
+    { anim: "mob.swipe_l", hit: 10, total: 18, range: 2.8, mult: 1.0, high: true },
     { anim: "mob.slam", hit: 14, total: 24, range: 3.0, mult: 1.4, heavy: true, cone: 0.55 },
   ],
   armed: [
-    { anim: "mob.cut_r", hit: 10, total: 20, range: 3.2, mult: 1.0 },
-    { anim: "mob.cut_l", hit: 10, total: 20, range: 3.2, mult: 1.0 },
+    { anim: "mob.cut_r", hit: 10, total: 20, range: 3.2, mult: 1.0, high: true },
+    { anim: "mob.cut_l", hit: 10, total: 20, range: 3.2, mult: 1.0, high: true },
     { anim: "mob.chop", hit: 13, total: 24, range: 3.2, mult: 1.35, heavy: true, cone: 0.6 },
   ],
 };
@@ -51,7 +51,9 @@ const active = new Map();     // mob id -> { until, cancelled, move }
 const duel = new Map();       // duelist id -> { parryAt, dodgeAt, dodgeUntil }
 const duelOf = id => { let d = duel.get(id); if (!d) { d = { parryAt: -999, dodgeAt: -999, dodgeUntil: 0 }; duel.set(id, d); } return d; };
 const playing = new Map();    // mob id -> token of the animation currently shown
-let striking = false;
+let striking = false, unblockable = false;
+/** True while the blow being dealt is one that a held guard does not stop (a timed parry still does). */
+export const isUnblockable = () => unblockable;
 /** True while a mob's scripted strike is being dealt (so it is not intercepted again). */
 export const isMobStrike = () => striking;
 
@@ -78,33 +80,35 @@ export function interceptMobHit(mob) {
 
 const unit3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 /** Draws a move's effect strokes (same data as the players' moves) around a mob. */
-function mobFx(mob, s, theme) {
+function mobFx(mob, s, theme, reach = 99) {
+  const K = CFG.FX_SCALE;
   const f = facing(mob), r = rightOf(f), o = mob.location, dim = mob.dimension;
   const world = v => ({ x: r.x * v[0] + f.x * v[2], y: v[1], z: r.z * v[0] + f.z * v[2] });
   const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
   if (s.n) {
-    const life = s.s > 300 ? 0.5 : 0.32, c = at(s.c), n = world(unit3(s.n));
+    const life = s.s > 300 ? 0.5 : 0.32, c = at(s.c), n = world(unit3(s.n)), R = Math.min(s.r * K, reach + 0.2);     // never drawn past what it can hit
     // `k`: that many parallel strokes side by side - the marks of a claw
     for (let i = 0; i < (s.k ?? 1); i++) {
       const off = (i - ((s.k ?? 1) - 1) / 2) * 0.34;
-      strokeArc(dim, { x: c.x + n.x * off, y: c.y + n.y * off, z: c.z + n.z * off }, n, s.r - Math.abs(off) * 0.5, life, s.s * 0.45 / life / (s.k ? 1.6 : 1),
+      strokeArc(dim, { x: c.x + n.x * off, y: c.y + n.y * off, z: c.z + n.z * off }, n, R - Math.abs(off) * 0.5, life, s.s * 0.45 / life / (s.k ? 1.6 : 1),
         i % 2 ? { ...theme, main: theme.alt, alt: theme.main } : theme);
     }
-    if (s.s > 300) ring(dim, c, { x: 0, y: 1, z: 0 }, s.r * 1.3, 0.45, theme.alt);
-    for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28; embers(dim, { x: c.x + Math.cos(a) * s.r * 0.9, y: c.y, z: c.z + Math.sin(a) * s.r * 0.9 }, i % 2 ? theme.main : theme.alt); }
+    if (s.s > 300) ring(dim, c, { x: 0, y: 1, z: 0 }, R * 1.1, 0.45, theme.alt);
+    for (let i = 0; i < 4; i++) { const a = Math.random() * 6.28; embers(dim, { x: c.x + Math.cos(a) * R * 0.9, y: c.y, z: c.z + Math.sin(a) * R * 0.9 }, i % 2 ? theme.main : theme.alt); }
     return;
   }
-  const d = [s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]], len = Math.hypot(...d), n = world(unit3(d));
-  const mid = at(s.a.map((v, i) => (v + s.b[i]) / 2)), tip = at(s.b);
-  streak(dim, mid, n, len * 2.4, [1, 1, 1]); streak(dim, mid, { x: n.x, y: n.y + 0.05, z: n.z }, len * 1.9, theme.main);
-  ring(dim, mid, n, 1.6, 0.35, theme.alt); ring(dim, tip, n, 2.4, 0.42, theme.main);
-  starburst(dim, tip, 2.6, theme.main); embers(dim, tip, theme.alt);
+  const end = [s.b[0], s.b[1], Math.min(s.b[2], Math.max(s.a[2] + 1, reach))];             // a thrust's light stops where its reach does
+  const d = [end[0] - s.a[0], end[1] - s.a[1], end[2] - s.a[2]], len = Math.hypot(...d), n = world(unit3(d));
+  const mid = at(s.a.map((v, i) => (v + end[i]) / 2)), tip = at(end);
+  streak(dim, mid, n, len * 1.5, [1, 1, 1]); streak(dim, mid, { x: n.x, y: n.y + 0.05, z: n.z }, len * 1.2, theme.main);
+  ring(dim, mid, n, 1.1, 0.3, theme.alt); ring(dim, tip, n, 1.6, 0.36, theme.main);
+  starburst(dim, tip, 1.8, theme.main); embers(dim, tip, theme.alt);
 }
 
 /**
  * Starts a mob's move against `target`; `damage` is what its normal hit would have dealt. Without `move` one is picked
  * for the kind of mob. A move may have several hit ticks (`hits`), a lunge, effect strokes (`vfx`, `theme`), and may be
- * `unblockable` (guards do not stop it; it has to be dodged).
+ * `unblockable` (a held guard does not stop it; it has to be dodged, or parried with good timing).
  *
  * Every move opens with a short preparation (`pre` ticks, by default CFG.MOB_WINDUP) in which the mob visibly gathers
  * itself, and every blow's direction is fixed CFG.AIM_LOCK ticks before it lands. What it then hits is a shape in that
@@ -134,7 +138,7 @@ export function startMobMove(mob, target, damage, move = null) {
   sfx(mob, "bw.draw", 0.5, move.heavy ? 0.7 : 1.1);
   const toTarget = () => (alive(target) && flat({ x: target.location.x - mob.location.x, z: target.location.z - mob.location.z })) || facing(mob);
   if (move.lunge) after(pre + move.lunge.t, () => { if (live() && alive(target)) hurl(mob, toTarget(), move.lunge.f, move.lunge.up ?? 0.05); });
-  for (const s of move.vfx ?? []) after(pre + s.t, () => { if (live()) mobFx(mob, s, move.theme ?? { main: [1, 1, 1], alt: [1, 0.9, 0.6], deep: [0.5, 0.4, 0.2] }); });
+  for (const s of move.vfx ?? []) after(pre + s.t, () => { if (live()) mobFx(mob, s, move.theme ?? { main: [1, 1, 1], alt: [1, 0.9, 0.6], deep: [0.5, 0.4, 0.2] }, (move.range ?? 99) * CFG.HIT_SCALE); });
   const sticks = (move.heavy || !!DUEL[mob.typeId]) && !move.noStuck;
   hits.forEach((hitTick, i) => {
     let aim = null;
@@ -143,10 +147,23 @@ export function startMobMove(mob, target, damage, move = null) {
       if (!live() || !alive(target) || isStunned(mob.id)) return;
       const dx = target.location.x - mob.location.x, dz = target.location.z - mob.location.z, d = Math.hypot(dx, dz);
       const f = aim ?? toTarget(), ahead = dx * f.x + dz * f.z, aside = Math.abs(dx * f.z - dz * f.x);
-      let reached = d <= move.range && Math.abs(target.location.y - mob.location.y) <= 2.5;
-      if (reached && (move.arc ?? 150) < 360) reached = move.line ? ahead > -0.3 && aside <= move.line : d < 0.9 || ahead / d >= (move.cone ?? 0.3);
       const st = target.typeId === "minecraft:player" ? getState(target) : null;
       const dodged = !!st && st.dodgeAt >= cur.start;                 // the target dodged during this very move
+      // The shape of the blow. Everything is a touch smaller than it looks (HIT_SCALE), and a target that is in the
+      // middle of a dodge is harder still to catch, depending on WHICH dodge: a backstep shortens the blow's reach,
+      // a sidestep narrows lanes and cones, and a forward roll goes under horizontal cuts (`high`) altogether.
+      const K = CFG.HIT_SCALE, level = Math.abs(target.location.y - mob.location.y) <= 2.5, round = (move.arc ?? 150) >= 360;
+      const shape = (reach, lane, cone, under) => level && !under && d <= reach &&
+        (round || (move.line ? ahead > -0.3 && aside <= lane : d < 0.9 || ahead / d >= cone));
+      const baseCone = 1 - (1 - (move.cone ?? 0.3)) * K;
+      const plain = shape(move.range * K, (move.line ?? 0) * K, baseCone, false);
+      const kind = st && now() - st.dodgeAt < CFG.DODGE_LOCK ? st.dodgeKind : null;
+      const reached = !kind ? plain : shape(
+        move.range * K * (kind === "back" ? CFG.EVADE_BACK : 1),
+        (move.line ?? 0) * K * (kind === "left" || kind === "right" ? CFG.EVADE_SIDE : 1),
+        kind === "left" || kind === "right" ? baseCone + (1 - baseCone) * 0.45 : baseCone,
+        kind === "forward" && !!move.high);
+      if (plain && !reached && st) st.grazed = true;                  // it missed only because of the dodge
       const last = i === hits.length - 1;
       sfx(mob, move.heavy ? "bw.swing_heavy" : "bw.swing", 0.9, move.heavy ? 0.8 : 1);
       if (!reached) {       // a plain miss is just a miss; only a blow that was dodged goes into the ground
@@ -155,10 +172,10 @@ export function startMobMove(mob, target, damage, move = null) {
       }
       const through = !!st && now() < st.iframeUntil;                 // it passes through the dodge
       if (!through) cur.landed = true;
-      striking = true;
-      try { target.applyDamage(damage * move.mult, { cause: move.unblockable ? "magic" : "entityAttack", damagingEntity: mob }); }
+      striking = true; unblockable = !!move.unblockable;
+      try { target.applyDamage(damage * move.mult, { cause: "entityAttack", damagingEntity: mob }); }
       catch { /* target gone */ }
-      finally { striking = false; }
+      finally { striking = false; unblockable = false; }
       if (through && last && !cur.landed && sticks) stuck(mob, 24);
     });
   });

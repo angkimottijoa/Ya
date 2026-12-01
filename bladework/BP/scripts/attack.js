@@ -48,7 +48,7 @@ function findTargets(player, hit) {
     const dx = e.location.x - loc.x, dz = e.location.z - loc.z, dy = e.location.y - loc.y;
     if (dy > 4 || dy < -3) continue;
     const d = Math.hypot(dx, dz);
-    if (d - 0.5 > hit.range) continue;
+    if (d - 0.5 > hit.range * CFG.PLAYER_HIT_SCALE) continue;
     if (hit.arc < 360 && d > 1 && (dx * dir.x + dz * dir.z) / d < cos) continue;
     out.push({ e, d });
   }

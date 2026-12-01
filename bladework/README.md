@@ -93,6 +93,12 @@ The dodge and the blows it answers are tuned to each other:
 - **Aim lock.** A blow's direction is fixed `AIM_LOCK` (3) ticks before it lands and it then hits a shape in that
   direction: a cone for cuts, a narrower cone for overhead blows, a lane for thrusts, a full circle for slams. Step out
   of the shape in those last ticks and it misses; dodge too early and it re-aims.
+- **Size.** Every mob blow is a touch smaller than it looks (`HIT_SCALE` 0.9; players' own blows 0.95), and bosses'
+  sword-light and claw marks are drawn smaller (`FX_SCALE`) and never past what they can hit.
+- **Which dodge matters.** For the whole dodge - also after its invulnerable frames - a backstep shortens a blow's
+  reach (`EVADE_BACK`), a sidestep narrows thrust lanes and cones (`EVADE_SIDE`), and a forward roll goes under
+  horizontal cuts. A blow that misses only because of that counts as evaded.
+- **Guard-breakers.** The red-flash blows go through a held guard, but a timed parry still turns them aside.
 - **Direction.** The dodge goes exactly where the stick points, diagonals included (standing still: a hop back).
   In the air it is flattened and shortened, so the double-tap's own hop does not change its length.
 - **Buffer.** A dodge pressed up to `DODGE_BUFFER` (5) ticks before the cooldown ends is queued, not lost.

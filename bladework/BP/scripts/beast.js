@@ -16,14 +16,14 @@ const claw = (t, n, c, r, k = 3, s = 200) => ({ t, n, c, r, k, s });
 
 const MOVES = {
   // four rakes, one from each arm
-  rend:   { anim: "rv.rend", hits: [6, 10, 14, 18], total: 28, range: 4.2, mult: 0.4, lunge: { t: 3, f: 0.7 }, noStuck: true,
+  rend:   { anim: "rv.rend", hits: [6, 10, 14, 18], total: 28, range: 4.2, mult: 0.4, high: true, lunge: { t: 3, f: 0.7 }, noStuck: true,
             vfx: [claw(5, [0.3, -1, 0], [0, 2.1, 0.6], 3.3), claw(9, [0.3, 1, 0], [0, 2.1, 0.6], 3.3), claw(13, [-0.2, -1, 0], [0, 1.3, 0.6], 2.9), claw(17, [-0.2, 1, 0], [0, 1.3, 0.6], 2.9)] },
   // the upper pair crosses in an X, the lower pair rakes up through it
   cross:  { anim: "rv.cross", hits: [9, 12], total: 20, range: 4.4, mult: 0.75, heavy: true, lunge: { t: 6, f: 0.9 },
             vfx: [claw(8, [0.7, -0.7, 0], [0, 2, 0.8], 3.6, 4), claw(8, [0.7, 0.7, 0], [0, 2, 0.8], 3.6, 4), claw(11, [1, 0, 0], [0, 1.4, 0.9], 3.2, 2)] },
   pounce: { anim: "rv.pounce", hit: 13, total: 24, range: 4.2, mult: 1.3, heavy: true, cone: 0.5, lunge: { t: 6, f: 2.5, up: 0.5 },
             vfx: [claw(12, [1, 0.15, 0], [0, 1.6, 0.8], 3.6, 4), claw(12, [1, -0.15, 0], [0, 1.6, 0.8], 3.6, 4)] },
-  slam:   { anim: "rv.slam", hit: 15, total: 30, range: 5.6, arc: 360, mult: 1.4, heavy: true, rest: 10, noStuck: true },
+  slam:   { anim: "rv.slam", hit: 15, total: 30, range: 5.0, arc: 360, mult: 1.4, heavy: true, rest: 10, noStuck: true },
   rift:   { anim: "rv.rift", hits: [], total: 30, rest: 8 },
   roar:   { anim: "rv.roar", hits: [], total: 32, rest: 2 },
 };
@@ -44,7 +44,7 @@ function act(mob, target, b, name, wait, extra = {}) {
 /** The slam: rings race outward along the ground and everything nearby shakes. In the second phase there is an aftershock. */
 function slam(mob, target, b, wait, crush = false) {
   const th = themeOf(b), two = b.phase === 2;
-  const cur = act(mob, target, b, "slam", wait, { unblockable: crush, ...(two ? { hits: [15, 23], range: 6.6 } : {}) });
+  const cur = act(mob, target, b, "slam", wait, { unblockable: crush, ...(two ? { hits: [15, 23], range: 5.8 } : {}) });
   const pre = cur ? cur.until - now() - 30 - 10 : 0;            // its preparation comes first
   const wave = (reach, big) => {
     if (!cur || cur.cancelled || !alive(mob)) return;
@@ -56,8 +56,8 @@ function slam(mob, target, b, wait, crush = false) {
     sfx(mob, "bw.thud", 1, big ? 0.5 : 0.65); sfx(mob, "bw.clash", 0.7, 0.5);
     for (const p of playersNear(mob, reach + 5)) shake(p, big ? 1.1 : 0.8, 0.3);
   };
-  after(pre + 15, () => wave(5.6, false));
-  if (two) after(pre + 23, () => wave(6.6, true));
+  after(pre + 15, () => wave(5.0 * CFG.HIT_SCALE, false));
+  if (two) after(pre + 23, () => wave(5.8 * CFG.HIT_SCALE, true));
   return { cur, pre };
 }
 
@@ -68,12 +68,12 @@ function tears(mob, o, aim, angles, th, damage, reach = 12) {
     const dir = { x: aim.x * Math.cos(a) - aim.z * Math.sin(a), z: aim.x * Math.sin(a) + aim.z * Math.cos(a) }, side = rightOf(dir);
     for (let i = 1; i <= reach; i++) after(i, () => {
       const c = { x: o.x + dir.x * (1.2 + i * 1.1), y: o.y, z: o.z + dir.z * (1.2 + i * 1.1) };
-      for (const k of [-0.9, -0.3, 0.3, 0.9])
-        streak(dim, { x: c.x + side.x * k, y: c.y + 0.3, z: c.z + side.z * k }, { x: dir.x, y: 0.3, z: dir.z }, 2.1, (i + (k > 0)) % 2 ? th.main : th.alt);
+      for (const k of [-0.6, -0.2, 0.2, 0.6])
+        streak(dim, { x: c.x + side.x * k, y: c.y + 0.3, z: c.z + side.z * k }, { x: dir.x, y: 0.3, z: dir.z }, 1.6, (i + (k > 0)) % 2 ? th.main : th.alt);
       embers(dim, at(c, 0.4), th.alt);
-      if (i % 3 === 0) ring(dim, at(c, 0.12), UP, 1.5, 0.3, th.main);
+      if (i % 3 === 0) ring(dim, at(c, 0.12), UP, 1.0, 0.3, th.main);
       let near = [];
-      try { near = dim.getEntities({ location: c, maxDistance: 1.5 }); } catch { return; }
+      try { near = dim.getEntities({ location: c, maxDistance: 1.1 }); } catch { return; }      // the lane is as wide as it looks
       for (const e of near) {
         if (e.id === mob.id || struck.has(e.id) || !alive(e) || Math.abs(e.location.y - c.y) > 2.2) continue;
         struck.add(e.id);

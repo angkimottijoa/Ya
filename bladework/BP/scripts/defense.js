@@ -4,7 +4,7 @@ import { CLASSES } from "./moves.js";
 import { flash } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { HAS_BEFORE } from "./attack.js";
-import { HUMANOID, stuck } from "./mobs.js";
+import { HUMANOID, stuck, isUnblockable } from "./mobs.js";
 import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring } from "./util.js";
 
 const BLOCKABLE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion]);
@@ -45,7 +45,7 @@ export function dodge(player, st, w, t) {
   }
   st.dodgeQueued = undefined;
   st.cur = null; st.combo = 0; st.guarding = false; st.lastCombat = t;   // dodging cancels whatever move was running
-  st.dodgeAt = t; st.justDone = false; st.evadeDone = false;
+  st.dodgeAt = t; st.justDone = false; st.evadeDone = false; st.grazed = false;
   st.busyUntil = t + CFG.DODGE_LOCK; st.dodgeUntil = t + (CLASSES[w.cls].dodgeCd ?? CFG.DODGE_COOLDOWN);      // daggers dodge again sooner
   st.iframeUntil = t + CFG.DODGE_IFRAMES;
   if (!HAS_BEFORE) effect(player, "resistance", CFG.DODGE_IFRAMES, 4);
@@ -56,6 +56,7 @@ export function dodge(player, st, w, t) {
   // the dodge goes exactly where the stick points (diagonals included); in the air it is flattened and shortened so that
   // the double-tap's own little hop does not make it longer
   const force = (s.kind === "forward" ? CFG.DODGE_FORCE : s.kind === "back" ? CFG.BACKSTEP_FORCE : CFG.SIDESTEP_FORCE) * (grounded ? 1 : CFG.AIR_DODGE);
+  st.dodgeKind = s.kind;                 // which dodge it is decides what it slips (see startMobMove in mobs.js)
   knock(player, s.dir, force, grounded ? 0.1 : 0.02);
   action(player, st, s.kind === "forward" ? style + ".roll" : s.kind === "back" ? style + ".backstep" : `${style}.step_${s.kind}`, t);
   sfx(player, "bw.swing", 0.6, 1.4);
@@ -76,6 +77,7 @@ export function tickDefense(player, st, w, t, pollJump) {
     else st.lastTap = t;
   }
   st.sneaking = sneaking;
+  if (st.grazed) { st.grazed = false; evaded(player, st, t); }       // a blow only missed because of the dodge: that counts
   if (st.dodgeQueued !== undefined && t >= st.dodgeUntil) {          // the queued dodge goes off the moment it can
     const q = st.dodgeQueued; st.dodgeQueued = undefined;
     if (t - q <= CFG.DODGE_BUFFER + 1) dodge(player, st, w, t);
@@ -169,7 +171,7 @@ export function judge(player, st, w, src, damage, t) {
   if (!st.guarding || !w) return null;
   if (!BLOCKABLE.has(src.cause) || !frontal(player, src, w.shield).front) return null;
   if (t - st.guardStart <= CFG.PARRY_WINDOW + (w.shield ? 3 : 0)) return "parry";       // and makes the parry easier to time
-  return "block";
+  return isUnblockable() ? null : "block";        // a guard-breaker goes through a held guard - only the timed parry turns it
 }
 export function applyVerdict(player, st, w, verdict, src, damage, t) {
   if (!alive(player) || (!w && verdict !== "just")) return;

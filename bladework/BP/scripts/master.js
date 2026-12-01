@@ -14,11 +14,11 @@ const arc = (t, n, c, r, s = 200) => ({ t, n, c, r, s });
 const line = (t, a, b) => ({ t, a, b });
 
 const MOVES = {
-  cutR:    { anim: "bm.cut_r", hit: 7, total: 14, range: 3.6, mult: 0.9, lunge: { t: 4, f: 0.6 }, vfx: [arc(5, R2L, [0, 1.25, 0.4], 2.9)] },
-  cutL:    { anim: "bm.cut_l", hit: 6, total: 14, range: 3.6, mult: 0.9, lunge: { t: 3, f: 0.6 }, vfx: [arc(4, L2R, [0, 1.3, 0.4], 2.9)] },
+  cutR:    { anim: "bm.cut_r", hit: 7, total: 14, range: 3.6, mult: 0.9, high: true, lunge: { t: 4, f: 0.6 }, vfx: [arc(5, R2L, [0, 1.25, 0.4], 2.9)] },
+  cutL:    { anim: "bm.cut_l", hit: 6, total: 14, range: 3.6, mult: 0.9, high: true, lunge: { t: 3, f: 0.6 }, vfx: [arc(4, L2R, [0, 1.3, 0.4], 2.9)] },
   rush:    { anim: "bm.rush", hit: 9, total: 18, range: 4.6, mult: 1.2, line: 1.1, lunge: { t: 5, f: 2.6 }, vfx: [line(7, [0.25, 1.25, 0.6], [0.25, 1.25, 6])] },
   counter: { anim: "bm.counter", hit: 3, total: 10, range: 4.2, mult: 1.3, line: 1.1, pre: 3, lunge: { t: 1, f: 1.2 }, noStuck: true, vfx: [line(2, [0.25, 1.25, 0.6], [0.25, 1.25, 4.6])] },
-  spin:    { anim: "bm.spin", hits: [8, 12], total: 23, range: 3.9, arc: 360, mult: 0.8, heavy: true, lunge: { t: 6, f: 0.9 },
+  spin:    { anim: "bm.spin", hits: [8, 12], total: 23, range: 3.9, arc: 360, mult: 0.8, heavy: true, high: true, lunge: { t: 6, f: 0.9 },
              vfx: [arc(6, [0, -1, 0], [0, 1.2, 0], 3.4, 430), arc(10, [0.1, -1, 0], [0, 1.45, 0], 3.8, 430)] },
   leap:    { anim: "bm.leap", hit: 11, total: 23, range: 3.6, mult: 1.5, heavy: true, cone: 0.6, lunge: { t: 5, f: 1.7, up: 0.5 }, vfx: [arc(9, OVER, [0.2, 1.4, 0.7], 3.3, 150)] },
   // the guard-breaker: slow, announced in red, and no guard stops it - it has to be dodged
