@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 0, 0]
-LABEL = "v4.0"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 1, 0]
+LABEL = "v4.1"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -611,6 +611,11 @@ write(os.path.join(RP, "particles", "dust.particle.json"), {"format_version": "1
         "minecraft:particle_appearance_tinting": {"color": [
             "variable.color.r*(0.75+0.25*variable.particle_random_2)", "variable.color.g*(0.75+0.25*variable.particle_random_2)",
             "variable.color.b*(0.75+0.25*variable.particle_random_2)", 1]}}}})
+# Sprites of their own for the elemental weapons (water, fire, lightning, ice): tools/elemfx.py
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import elemfx
+ELEMENT_PARTICLES = elemfx.build(RP, particle)
+
 def sigil(path):
     """Pixel-art mark for a stunned target: a broken ring with a slanted cross through it."""
     N = 21; img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); c = (N - 1) / 2

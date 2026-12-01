@@ -96,6 +96,12 @@ of their own to the weapon art (`BP/scripts/elements.js`). Each player receives 
 | **Storm Blade** (9) | blade shape with copper ingots | sword | a spark jumps on to two nearby foes (35% damage each) | *Thunder Wheel* - lightning strikes up to six foes in reach |
 | **Frost Greatsword** (10) | `MMM / M / S` with packed ice | greatsword (two slow, heavy blows) | chills; the third hit in a row freezes solid | *Glacier Verdict* - freezes everything in a wide ring |
 
+The elements have sprites of their own, painted by `tools/elemfx.py` rather than tinted from the slash effects:
+a curling wave crest with spray and bubbles, a flickering flame, a jagged lightning bolt (four shapes that flicker),
+and an ice crystal that grows out of the ground, with snow. They appear on every hit in a small way and make up the
+weapon arts: a wall of wave crests rolling ahead, three widening rings of flame, bolts from the sky on each foe, and
+two rings of ice spikes with a cage of ice around every frozen foe.
+
 ## Dodging and hit shapes
 
 The dodge and the blows it answers are tuned to each other:

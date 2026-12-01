@@ -119,6 +119,14 @@ export function mark(dimension, loc, size, life) {
     dimension.spawnParticle("bw:mark", loc, vars);
   } catch { /* particle unavailable */ }
 }
+/** One of the elemental sprites (bw:el_...): `size` in blocks, `life` in seconds where the particle uses it. */
+export function sprite(dimension, id, loc, size = 1, life = 0.6) {
+  try {
+    const vars = new MolangVariableMap();
+    vars.setFloat("variable.size", size); vars.setFloat("variable.life", life);
+    dimension.spawnParticle(id, loc, vars);
+  } catch { /* particle unavailable */ }
+}
 /** Spiky burst of light. */
 export function starburst(dimension, loc, size, color = [1, 1, 1]) {
   try { dimension.spawnParticle("bw:star", loc, colored(size, color)); } catch { /* particle unavailable */ }
