@@ -55,6 +55,16 @@ blade gives a smaller kick. Vanilla weapons are left alone for now (`ALL_WEAPONS
 Chosen in the Codex: **picture** (a painted pixel-art stroke that is drawn and wiped frame by frame), **particles**
 (the game's dust puffs shed along the blade's path by a travelling emitter), or **both** (default).
 
+## Camera and screen overlays
+
+- **Camera with the blade** (Codex): as usual, the game's plain third person, or a **dynamic third person** - an orbit
+  camera behind the right shoulder steered by looking around, that pulls back when sprinting, closes in when fighting or
+  guarding, leans its aim towards the nearest foe ahead and stays in front of walls.
+- The chest thrust is always shown from over the attacker's shoulder.
+- **Overlays** are real HUD images (`RP/ui/hud_screen.json`): flickering white focus lines while a stunned target is
+  hammered, and a see-through red veil with a notice while you are stunned. They are switched by keyword titles, so
+  ordinary `/title` text is not drawn while this pack is active.
+
 ## Mobs
 
 Humanoid mobs (zombie family, skeleton family, piglins, wither skeleton, vindicator, enderman) attack with motions: their

@@ -37,7 +37,7 @@ export function tickLiving(player, st, w, t) {
   try { busy = player.isSwimming || player.isGliding || player.isSleeping || !!player.getComponent("minecraft:riding"); } catch { /* keep false */ }
   const idleFist = w?.cls === "fist" && t - (st.lastCombat ?? -999) > 200;
   if (!w || busy || idleFist) { if (st.living || st.camOn) release(player, st); return; }
-  setCamera(player, st, !!st.cam);
+  setCamera(player, st, st.cam === 1);        // 1 = the game's plain third person; 2 (dynamic) is driven from cinema.js
   if (t < st.animUntil) return;
   let state = "idle";
   if (st.guarding) state = "guard";

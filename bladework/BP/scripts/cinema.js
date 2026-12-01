@@ -1,54 +1,10 @@
-// Showpieces: the over-the-shoulder camera and arm aura of the chest thrust, and the flickering white focus lines
-// that frame the screen while a stunned target is being hammered.
-import { MolangVariableMap } from "@minecraft/server";
+// Cameras and showpieces: the over-the-shoulder camera and arm aura of the chest thrust, and the dynamic third-person camera.
+import { system, MolangVariableMap } from "@minecraft/server";
 import { alive, facing, rightOf, after, glow, embers, starburst } from "./util.js";
+import { showLines } from "./overlay.js";
 
 const norm = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
 const crossv = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
-
-function line(player, at, dir, length, life) {
-  try {
-    const vars = new MolangVariableMap();
-    vars.setFloat("variable.size", length); vars.setFloat("variable.life", life);
-    vars.setFloat("variable.dx", dir.x); vars.setFloat("variable.dy", dir.y); vars.setFloat("variable.dz", dir.z);
-    vars.setColorRGBA("variable.color", { red: 1, green: 1, blue: 1, alpha: 1 });
-    player.spawnParticle("bw:focus", at, vars);                 // only this player sees them
-  } catch { /* particle unavailable */ }
-}
-
-/** One burst of focus lines around a view point: thin white strokes pointing at the centre of the screen. */
-function ringOfLines(player, eye, view, count) {
-  const v = norm(view);
-  let right = crossv(v, { x: 0, y: 1, z: 0 });
-  if (Math.hypot(right.x, right.y, right.z) < 0.01) right = { x: 1, y: 0, z: 0 };
-  right = norm(right);
-  const up = crossv(right, v), ahead = 1.15;
-  for (let i = 0; i < count; i++) {
-    const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-    const dir = { x: right.x * c + up.x * s, y: right.y * c + up.y * s, z: right.z * c + up.z * s };
-    const len = 0.35 + Math.random() * 0.75, r = 0.62 + Math.random() * 0.45 + len / 2;       // inner ends ragged, like drawn lines
-    line(player, { x: eye.x + v.x * ahead + dir.x * r, y: eye.y + v.y * ahead + dir.y * r, z: eye.z + v.z * ahead + dir.z * r }, dir, len, 0.07 + Math.random() * 0.05);
-  }
-}
-
-/**
- * Focus lines for `ticks` game ticks: a fresh random set every tick, so they flicker ("ta-da-da-da").
- * Drawn around the eye for first person and around where the third-person camera sits, so either view is framed.
- * `camera` overrides the view point while a scripted camera is active.
- */
-export function focusLines(player, ticks, count = 16, camera = null) {
-  for (let k = 0; k < ticks; k++) {
-    const draw = () => {
-      if (!alive(player)) return;
-      if (camera) { ringOfLines(player, camera.eye, camera.view, count); return; }
-      let eye, view;
-      try { eye = player.getHeadLocation(); view = player.getViewDirection(); } catch { return; }
-      ringOfLines(player, eye, view, count);
-      ringOfLines(player, { x: eye.x - view.x * 4, y: eye.y - view.y * 4, z: eye.z - view.z * 4 }, view, count);
-    };
-    if (k === 0) draw(); else after(k, draw);
-  }
-}
 
 /** Power gathering on the sword arm while the thrust is drawn back: a red-white blaze with motes streaming off it. */
 export function armAura(player, ticks) {
@@ -86,35 +42,73 @@ function shot(player, target, back, side, up, ease, type) {
  */
 export function execCamera(player, st, target, hitTick, endTick) {
   if (!shot(player, target, 2.6, 1.05, 1.8, 0.15, "OutCubic")) return;
-  st.camOn = true;
+  st.camOn = true; st.cineUntil = system.currentTick + endTick;      // the dynamic camera stands aside meanwhile
   after(4, () => shot(player, target, 2.0, 0.95, 1.7, (hitTick - 6) / 20, "Linear"));     // slow creep through the wind-up
   after(Math.max(1, hitTick - 2), () => {                                                 // push in with the thrust
-    const cam = shot(player, target, 0.9, 0.75, 1.5, 0.14, "InCubic");
-    if (cam) after(2, () => focusLines(player, 6, 22, cam));
+    shot(player, target, 0.9, 0.75, 1.5, 0.14, "InCubic");
+    after(2, () => showLines(st, system.currentTick, 7));          // focus lines burst over the screen as it lands
   });
   after(endTick, () => {
-    if (st.fcam) return;                                          // the flurry has taken the camera over
     try { if (alive(player)) player.camera.clear(); } catch { /* camera API unavailable */ }
     st.camOn = false;                                             // the stance camera option re-applies itself if it is on
   });
 }
 
-/**
- * While a stunned target is being hammered the camera stays over the shoulder, so the focus lines can be drawn
- * exactly in front of it - on the screen, whatever view the player normally uses.
- */
-export function flurryCamera(st, target, until) {
-  st.fcam = { target, until };
-  st.camOn = true;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dynamic third-person camera (Codex option): an orbit camera behind the right shoulder that the player steers by
+// looking around, that pulls back when sprinting and closes in when fighting, leans its aim towards the nearest foe
+// ahead so both stay in frame, and slides in front of walls instead of going through them.
+const DYN = { DIST: 3.7, SPRINT: 0.9, FIGHT: -0.5, GUARD: -0.7, SIDE: 0.55, UP: 0.35, PIVOT: 1.55, LOCK_RANGE: 9, LOCK_PULL: 0.45 };
+
+function foeAhead(player, st, t) {
+  if (st.dynFoe && t < st.dynFoeUntil && alive(st.dynFoe)) return st.dynFoe;
+  st.dynFoeUntil = t + 5; st.dynFoe = null;
+  const o = player.location, f = facing(player);
+  let best = null, bestD = DYN.LOCK_RANGE;
+  try {
+    for (const e of player.dimension.getEntities({ location: o, maxDistance: DYN.LOCK_RANGE, families: ["monster"] })) {
+      const dx = e.location.x - o.x, dz = e.location.z - o.z, d = Math.hypot(dx, dz);
+      if (d < 0.5 || d > bestD || (dx * f.x + dz * f.z) / d < 0.35) continue;
+      best = e; bestD = d;
+    }
+  } catch { /* unloaded */ }
+  return (st.dynFoe = best);
 }
-export function tickCinema(player, st, t) {
-  const c = st.fcam;
-  if (!c) return;
-  if (t >= c.until || !alive(c.target)) {
-    st.fcam = null; st.camOn = false;
-    try { player.camera.clear(); } catch { /* camera API unavailable */ }
+
+export function tickDynamicCamera(player, st, w, t) {
+  let blocked = false;
+  try { blocked = player.isSwimming || player.isGliding || player.isSleeping || !!player.getComponent("minecraft:riding"); } catch { /* keep false */ }
+  if (st.cam !== 2 || !st.mode || !w || blocked) {
+    if (st.dynOn) { st.dynOn = false; if (t >= (st.cineUntil ?? 0)) { try { player.camera.clear(); } catch { /* unavailable */ } } }
     return;
   }
-  const cam = shot(player, c.target, 2.5, 1.1, 1.8, 0.12, "Linear");       // re-aimed every tick: it follows the fight
-  if (cam) ringOfLines(player, cam.eye, cam.view, 18);                      // a fresh set every tick: ta-da-da-da
+  if (t < (st.cineUntil ?? 0)) return;                          // a showpiece camera is running
+  let view;
+  try { view = player.getViewDirection(); } catch { return; }
+  view = norm({ x: view.x, y: Math.max(-0.8, Math.min(0.65, view.y)), z: view.z });
+  const o = player.location, pivot = { x: o.x, y: o.y + DYN.PIVOT, z: o.z }, r = rightOf(facing(player));
+  let look = { x: pivot.x + view.x * 8, y: pivot.y + view.y * 8, z: pivot.z + view.z * 8 };
+  const foe = foeAhead(player, st, t);
+  if (foe) {                                                    // lean the aim towards the foe: both stay in frame
+    const fl = foe.location, k = DYN.LOCK_PULL;
+    look = { x: look.x + (fl.x - look.x) * k, y: look.y + (fl.y + 1 - look.y) * k, z: look.z + (fl.z - look.z) * k };
+  }
+  let dist = DYN.DIST + (player.isSprinting ? DYN.SPRINT : 0) + (t < st.busyUntil ? DYN.FIGHT : 0) + (st.guarding ? DYN.GUARD : 0);
+  const back = norm({ x: pivot.x - look.x, y: pivot.y - look.y, z: pivot.z - look.z });
+  let want = { x: back.x * dist + r.x * DYN.SIDE, y: back.y * dist + DYN.UP, z: back.z * dist + r.z * DYN.SIDE };
+  const len = Math.hypot(want.x, want.y, want.z), dir = { x: want.x / len, y: want.y / len, z: want.z / len };
+  let reach = len;
+  try {                                                         // do not let walls come between the camera and the player
+    const hit = player.dimension.getBlockFromRay(pivot, dir, { maxDistance: len + 0.3, includePassableBlocks: false, includeLiquidBlocks: false });
+    if (hit?.block) {
+      const b = hit.block.location, fl = hit.faceLocation ?? { x: 0.5, y: 0.5, z: 0.5 };
+      reach = Math.max(0.7, Math.min(len, Math.hypot(b.x + fl.x - pivot.x, b.y + fl.y - pivot.y, b.z + fl.z - pivot.z) - 0.3));
+    }
+  } catch { /* ray unavailable */ }
+  const eye = { x: pivot.x + dir.x * reach, y: pivot.y + dir.y * reach, z: pivot.z + dir.z * reach };
+  try {
+    player.camera.setCamera("minecraft:free", { location: eye, facingLocation: look, easeOptions: { easeTime: 0.1, easeType: "Linear" } });
+    st.dynOn = true;
+  } catch { /* camera API unavailable */ }
 }

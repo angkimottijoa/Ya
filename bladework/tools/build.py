@@ -8,15 +8,15 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 18, 0]
-LABEL = "v2.7"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 19, 0]
+LABEL = "v2.8"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
 import shutil
 for d in (os.path.join(BP, "items"), os.path.join(BP, "recipes"), os.path.join(RP, "textures"), os.path.join(RP, "particles"),
           os.path.join(RP, "attachables"), os.path.join(RP, "models"), os.path.join(BP, "entities"), os.path.join(RP, "entity"), os.path.join(RP, "animations"),
-          os.path.join(RP, "render_controllers"), os.path.join(RP, "animation_controllers"), os.path.join(ROOT, "RP_joints")):
+          os.path.join(RP, "render_controllers"), os.path.join(RP, "animation_controllers"), os.path.join(RP, "ui"), os.path.join(ROOT, "RP_joints")):
     shutil.rmtree(d, ignore_errors=True)
 
 def write(path, data):
@@ -225,7 +225,8 @@ LANG.update({
  "bw.ui.mode": ("Battle mode: %s", "전투 모드: %s"), "bw.ui.hud": ("HUD: %s", "HUD: %s"),
  "bw.ui.dodge": ("Dodge input: %s", "회피 입력: %s"),
  "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Sneak x2", "웅크리기 2연타"),
- "bw.ui.cam": ("Third-person camera in combat: %s", "전투 중 3인칭 카메라: %s"),
+ "bw.ui.cam": ("Camera with the blade: %s", "검을 들었을 때 카메라: %s"),
+ "bw.ui.cam0": ("As usual", "기본"), "bw.ui.cam1": ("Third person", "3인칭 고정"), "bw.ui.cam2": ("Dynamic third person", "역동 3인칭"),
  "bw.ui.just": ("Just dodge (slow foes on a last-moment dodge): %s", "저스트 회피 (직전 회피 시 적 둔화): %s"),
  "bw.msg.just": ("§e§lJUST DODGE!", "§e§l저스트 회피!"),
  "bw.msg.stun": ("§4§lSTUNNED", "§4§l기절"), "bw.msg.stun.sub": ("§cYou cannot attack", "§c공격할 수 없습니다"),
@@ -688,6 +689,62 @@ fp_state = ['"bw_fp_body"', '"humanoid_base_pose"', '"move.arms"', '"move.legs"'
             '{ "sneaking": "query.is_sneaking && !query.is_sleeping" }', '"bob"']
 ctl = ctl[:i] + '"animations": [ ' + ", ".join(fp_state) + " ]" + ctl[j:]
 write(os.path.join(JP, "animation_controllers", "player.animation_controllers.json"), ctl)
+
+# ---------------------------------------------------------------- screen overlays (HUD)
+def focus_lines(path, seed):
+    """Full-screen focus lines: white wedges converging on the centre, empty in the middle, denser and more opaque
+    towards the edges, over a faint white haze in the corners."""
+    W, H = 480, 270; rng = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:H, 0:W]; dx, dy = (xx - (W - 1) / 2) / (W / 2), (yy - (H - 1) / 2) / (H / 2)
+    r = np.hypot(dx, dy) / 1.414; ang = (np.degrees(np.arctan2(dy * H, dx * W)) % 360)
+    BINS = 7200; inner = np.full(BINS, 9.0)
+    for _ in range(150):
+        a0, half, ri = rng.uniform(0, 360), rng.uniform(0.12, 1.0), rng.uniform(0.3, 0.72)
+        for b in range(int((a0 - half) * 20), int((a0 + half) * 20) + 1):
+            k = abs(b / 20 - a0) / half                              # 0 on the line's axis .. 1 at its edge
+            inner[b % BINS] = min(inner[b % BINS], ri + k * (1.0 - ri))   # a wedge: thin at the tip, wide at the rim
+    start = inner[(ang * 20).astype(int) % BINS]
+    line = np.clip((r - start) * 14, 0, 1) * np.clip(0.45 + 0.75 * r, 0, 1)   # more opaque towards the edges
+    haze = np.clip(r - 0.62, 0, 1) * 0.55
+    alpha = np.clip(np.maximum(line, haze), 0, 1)
+    img = np.zeros((H, W, 4), np.uint8); img[..., :3] = 255; img[..., 3] = (alpha * 255).astype(np.uint8)
+    os.makedirs(os.path.dirname(path), exist_ok=True); Image.fromarray(img, "RGBA").save(path)
+for i in (1, 2, 3): focus_lines(os.path.join(RP, "textures", "ui", f"bw_lines{i}.png"), 40 + i)
+def veil(path):
+    W, H = 96, 54; yy, xx = np.mgrid[0:H, 0:W]
+    r = np.hypot((xx - (W - 1) / 2) / (W / 2), (yy - (H - 1) / 2) / (H / 2)) / 1.414
+    img = np.zeros((H, W, 4), np.uint8); img[..., 0] = 215; img[..., 1] = 8; img[..., 2] = 12
+    img[..., 3] = (np.clip(0.16 + 0.75 * r ** 1.6, 0, 1) * 255).astype(np.uint8)      # see-through in the middle, heavier at the edges
+    Image.fromarray(img, "RGBA").save(path)
+veil(os.path.join(RP, "textures", "ui", "bw_stun.png"))
+
+def channel(prefix):       # remembers the last title that started with `prefix` (the pattern working HUD add-ons use)
+    return {"type": "panel", "size": [0, 0], "$update_string": prefix, "bindings": [
+        {"binding_name": "#hud_title_text_string"},
+        {"binding_name": "#hud_title_text_string", "binding_name_override": f"#preserved_{prefix[:-1]}", "binding_condition": "visibility_changed"},
+        {"binding_type": "view", "target_property_name": "#visible",
+         "source_property_name": f"(not (#hud_title_text_string = #preserved_{prefix[:-1]}) and not ((#hud_title_text_string - $update_string) = #hud_title_text_string))"}]}
+def shown(control, prefix, value):
+    return [{"binding_type": "view", "source_control_name": control, "target_property_name": "#visible",
+             "source_property_name": f"((#preserved_{prefix[:-1]} - '{prefix}') = '{value}')"}]
+full = {"type": "image", "anchor_from": "center", "anchor_to": "center", "size": ["100%", "100%"], "visible": False}
+hud = {"namespace": "hud",
+       "hud_title_text": {"visible": False},      # titles carry the overlay keywords, so the title text itself is not drawn
+       "bw_fx_data": channel("bwfx:"), "bw_st_data": channel("bwst:"),
+       "bw_stun_veil": dict(full, texture="textures/ui/bw_stun", layer=1, bindings=shown("bw_st_data", "bwst:", "1")),
+       "bw_stun_label": {"type": "label", "text": "bw.msg.stun", "anchor_from": "center", "anchor_to": "center", "offset": [0, -40],
+                         "size": ["default", "default"], "font_scale_factor": 3.0, "shadow": True, "layer": 3, "visible": False,
+                         "bindings": shown("bw_st_data", "bwst:", "1")},
+       "bw_stun_sub": {"type": "label", "text": "bw.msg.stun.sub", "anchor_from": "center", "anchor_to": "center", "offset": [0, -14],
+                       "size": ["default", "default"], "font_scale_factor": 1.2, "shadow": True, "layer": 3, "visible": False,
+                       "bindings": shown("bw_st_data", "bwst:", "1")}}
+inserted = [{"bw_fx_data@hud.bw_fx_data": {}}, {"bw_st_data@hud.bw_st_data": {}}, {"bw_stun_veil@hud.bw_stun_veil": {}},
+            {"bw_stun_label@hud.bw_stun_label": {}}, {"bw_stun_sub@hud.bw_stun_sub": {}}]
+for i in (1, 2, 3):
+    hud[f"bw_lines{i}"] = dict(full, texture=f"textures/ui/bw_lines{i}", layer=2, bindings=shown("bw_fx_data", "bwfx:", str(i)))
+    inserted.append({f"bw_lines{i}@hud.bw_lines{i}": {}})
+hud["root_panel"] = {"modifications": [{"array_name": "controls", "operation": "insert_back", "value": inserted}]}
+write(os.path.join(RP, "ui", "hud_screen.json"), hud)
 
 # ---------------------------------------------------------------- sounds (CC0 recordings, see README; converted by hand into RP/sounds/bw)
 groups = {}

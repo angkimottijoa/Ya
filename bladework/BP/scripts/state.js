@@ -11,9 +11,10 @@ export function getState(player) {
       sneaking: false, lastTap: -999, guarding: false, guardStart: 0, brokenUntil: 0, iframeUntil: 0,
       lastHp: undefined, flash: null, flashUntil: 0, hudWasShown: false,
       mode: readProp(player, "bw:mode", true), hud: readProp(player, "bw:hud", 1),
-      dodge: Number(readProp(player, "bw:dodgeInput", 1)), cam: readProp(player, "bw:cam", false),
+      dodge: Number(readProp(player, "bw:dodgeInput", 1)), cam: Number(readProp(player, "bw:cam", 0)),
       just: readProp(player, "bw:just", true), fx: Number(readProp(player, "bw:fx", 2)),
       stunUntil: 0, hitLockUntil: 0, buffUntil: 0, dodgeAt: -999, justDone: true, dodgeUntil: 0,
+      veil: false, sentVeil: null, sentLines: null, linesUntil: 0,
       living: null, animUntil: 0, livingAt: 0, camOn: false, lastJump: -999, jumping: false,
     };
     states.set(player.id, st);

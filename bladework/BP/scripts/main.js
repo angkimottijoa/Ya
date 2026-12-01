@@ -7,7 +7,8 @@ import { now, alive, shake } from "./util.js";
 import { onSwing, isInternal, HAS_BEFORE } from "./attack.js";
 import { tickStatus, STUN } from "./status.js";
 import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
-import { tickCinema } from "./cinema.js";
+import { tickDynamicCamera } from "./cinema.js";
+import { tickOverlay } from "./overlay.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
@@ -25,11 +26,12 @@ system.runInterval(() => {
     guarded("tick", () => {
       if (!alive(player)) return;
       const st = getState(player);
-      tickCinema(player, st, t);
-      if (!st.mode) { if (st.living || st.camOn) release(player, st); return; }
+      tickOverlay(player, st, t);
+      if (!st.mode) { if (st.living || st.camOn) release(player, st); tickDynamicCamera(player, st, null, t); return; }
       const w = classify(player);
       tickDefense(player, st, w, t, !HAS_BUTTONS);
       tickLiving(player, st, w, t);
+      tickDynamicCamera(player, st, w, t);
       if (t % CFG.HUD_INTERVAL === 0) drawHud(player, st, w, t);
     })();
   }

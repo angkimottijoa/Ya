@@ -6,7 +6,8 @@ import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
 import { mobHit } from "./mobs.js";
-import { armAura, execCamera, flurryCamera } from "./cinema.js";
+import { armAura, execCamera } from "./cinema.js";
+import { showLines } from "./overlay.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
@@ -321,7 +322,7 @@ export function startAttack(player, st, w) {
     const gap = alive(e) ? Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z) : 0;
     if (to && gap > 1.6) knock(player, to, Math.min(0.9, gap * 0.3), 0);
     shake(player, 0.35, 0.1, "rotational");
-    flurryCamera(st, e, t + CFG.FRENZY_TICKS + 6);       // shoulder camera with focus lines flickering round the screen
+    showLines(st, t, CFG.FRENZY_TICKS + 3);              // white focus lines flickering over the screen: ta-da-da-da
   } else if (move.lunge) {
     const l = move.lunge;
     after(l.t, () => {

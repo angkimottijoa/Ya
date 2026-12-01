@@ -3,6 +3,7 @@
 import { UNSTOPPABLE } from "./config.js";
 import { getState } from "./state.js";
 import { action } from "./living.js";
+import { setStunVeil } from "./overlay.js";
 import { now, alive, health, effect, sfx, facing, starburst, glow, mark, ring } from "./util.js";
 
 export const STUN = {
@@ -32,11 +33,6 @@ let onMobStun = null;
 export const setMobStunHandler = fn => { onMobStun = fn; };
 export const isStunned = id => (stunned.get(id)?.until ?? -1) > now();
 
-function redScreen(player, seconds) {
-  try {      // flashes red and clears as the stun runs out
-    player.camera.fade({ fadeColor: { red: 0.75, green: 0, blue: 0 }, fadeTime: { fadeInTime: 0.12, holdTime: 0, fadeOutTime: seconds } });
-  } catch { /* camera API unavailable */ }
-}
 function hold(entity, ticks) {
   if (isPlayer(entity)) effect(entity, "slowness", ticks, 5);      // heavily bound, but not rooted to the spot
   else { effect(entity, "slowness", ticks, 255); effect(entity, "weakness", ticks, 255); }
@@ -51,10 +47,7 @@ export function stun(entity, ticks = STUN.TICKS) {
   if (!isPlayer(entity)) { onMobStun?.(entity, ticks); return; }
   const st = getState(entity);
   st.stunUntil = t + ticks; st.cur = null; st.guarding = false;
-  redScreen(entity, ticks / 20);
-  try {
-    entity.onScreenDisplay.setTitle({ translate: "bw.msg.stun" }, { fadeInDuration: 0, stayDuration: ticks - 8, fadeOutDuration: 8, subtitle: { translate: "bw.msg.stun.sub" } });
-  } catch { /* title unavailable */ }
+  setStunVeil(st, true);                 // see-through red over the whole screen, with the notice
   action(entity, st, "onehand.stun", t);
 }
 
@@ -105,7 +98,7 @@ export function pierce(target) {
   s.pierced = true; s.until = Math.max(s.until, t) + STUN.PIERCE_BONUS;
   hold(target, s.until - t);
   if (!isPlayer(target)) onMobStun?.(target, s.until - t);
-  if (isPlayer(target)) { getState(target).stunUntil = s.until; redScreen(target, (s.until - t) / 20); }
+  if (isPlayer(target)) getState(target).stunUntil = s.until;
 }
 
 /** A stunned target is marked for the thrust: a red light blazing in its chest, a sigil over it, a red aura around it. */
@@ -135,6 +128,7 @@ export function tickStatus() {
       continue;
     }
     stunned.delete(id); immune.set(id, t + STUN.IMMUNITY);
+    if (alive(s.entity) && isPlayer(s.entity)) setStunVeil(getState(s.entity), false);
   }
   if (t % 200 === 0) {
     for (const [id, until] of immune) if (until < t) immune.delete(id);

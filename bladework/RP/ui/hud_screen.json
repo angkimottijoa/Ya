@@ -1,0 +1,218 @@
+{
+ "namespace": "hud",
+ "hud_title_text": {
+  "visible": false
+ },
+ "bw_fx_data": {
+  "type": "panel",
+  "size": [
+   0,
+   0
+  ],
+  "$update_string": "bwfx:",
+  "bindings": [
+   {
+    "binding_name": "#hud_title_text_string"
+   },
+   {
+    "binding_name": "#hud_title_text_string",
+    "binding_name_override": "#preserved_bwfx",
+    "binding_condition": "visibility_changed"
+   },
+   {
+    "binding_type": "view",
+    "target_property_name": "#visible",
+    "source_property_name": "(not (#hud_title_text_string = #preserved_bwfx) and not ((#hud_title_text_string - $update_string) = #hud_title_text_string))"
+   }
+  ]
+ },
+ "bw_st_data": {
+  "type": "panel",
+  "size": [
+   0,
+   0
+  ],
+  "$update_string": "bwst:",
+  "bindings": [
+   {
+    "binding_name": "#hud_title_text_string"
+   },
+   {
+    "binding_name": "#hud_title_text_string",
+    "binding_name_override": "#preserved_bwst",
+    "binding_condition": "visibility_changed"
+   },
+   {
+    "binding_type": "view",
+    "target_property_name": "#visible",
+    "source_property_name": "(not (#hud_title_text_string = #preserved_bwst) and not ((#hud_title_text_string - $update_string) = #hud_title_text_string))"
+   }
+  ]
+ },
+ "bw_stun_veil": {
+  "type": "image",
+  "anchor_from": "center",
+  "anchor_to": "center",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "visible": false,
+  "texture": "textures/ui/bw_stun",
+  "layer": 1,
+  "bindings": [
+   {
+    "binding_type": "view",
+    "source_control_name": "bw_st_data",
+    "target_property_name": "#visible",
+    "source_property_name": "((#preserved_bwst - 'bwst:') = '1')"
+   }
+  ]
+ },
+ "bw_stun_label": {
+  "type": "label",
+  "text": "bw.msg.stun",
+  "anchor_from": "center",
+  "anchor_to": "center",
+  "offset": [
+   0,
+   -40
+  ],
+  "size": [
+   "default",
+   "default"
+  ],
+  "font_scale_factor": 3.0,
+  "shadow": true,
+  "layer": 3,
+  "visible": false,
+  "bindings": [
+   {
+    "binding_type": "view",
+    "source_control_name": "bw_st_data",
+    "target_property_name": "#visible",
+    "source_property_name": "((#preserved_bwst - 'bwst:') = '1')"
+   }
+  ]
+ },
+ "bw_stun_sub": {
+  "type": "label",
+  "text": "bw.msg.stun.sub",
+  "anchor_from": "center",
+  "anchor_to": "center",
+  "offset": [
+   0,
+   -14
+  ],
+  "size": [
+   "default",
+   "default"
+  ],
+  "font_scale_factor": 1.2,
+  "shadow": true,
+  "layer": 3,
+  "visible": false,
+  "bindings": [
+   {
+    "binding_type": "view",
+    "source_control_name": "bw_st_data",
+    "target_property_name": "#visible",
+    "source_property_name": "((#preserved_bwst - 'bwst:') = '1')"
+   }
+  ]
+ },
+ "bw_lines1": {
+  "type": "image",
+  "anchor_from": "center",
+  "anchor_to": "center",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "visible": false,
+  "texture": "textures/ui/bw_lines1",
+  "layer": 2,
+  "bindings": [
+   {
+    "binding_type": "view",
+    "source_control_name": "bw_fx_data",
+    "target_property_name": "#visible",
+    "source_property_name": "((#preserved_bwfx - 'bwfx:') = '1')"
+   }
+  ]
+ },
+ "bw_lines2": {
+  "type": "image",
+  "anchor_from": "center",
+  "anchor_to": "center",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "visible": false,
+  "texture": "textures/ui/bw_lines2",
+  "layer": 2,
+  "bindings": [
+   {
+    "binding_type": "view",
+    "source_control_name": "bw_fx_data",
+    "target_property_name": "#visible",
+    "source_property_name": "((#preserved_bwfx - 'bwfx:') = '2')"
+   }
+  ]
+ },
+ "bw_lines3": {
+  "type": "image",
+  "anchor_from": "center",
+  "anchor_to": "center",
+  "size": [
+   "100%",
+   "100%"
+  ],
+  "visible": false,
+  "texture": "textures/ui/bw_lines3",
+  "layer": 2,
+  "bindings": [
+   {
+    "binding_type": "view",
+    "source_control_name": "bw_fx_data",
+    "target_property_name": "#visible",
+    "source_property_name": "((#preserved_bwfx - 'bwfx:') = '3')"
+   }
+  ]
+ },
+ "root_panel": {
+  "modifications": [
+   {
+    "array_name": "controls",
+    "operation": "insert_back",
+    "value": [
+     {
+      "bw_fx_data@hud.bw_fx_data": {}
+     },
+     {
+      "bw_st_data@hud.bw_st_data": {}
+     },
+     {
+      "bw_stun_veil@hud.bw_stun_veil": {}
+     },
+     {
+      "bw_stun_label@hud.bw_stun_label": {}
+     },
+     {
+      "bw_stun_sub@hud.bw_stun_sub": {}
+     },
+     {
+      "bw_lines1@hud.bw_lines1": {}
+     },
+     {
+      "bw_lines2@hud.bw_lines2": {}
+     },
+     {
+      "bw_lines3@hud.bw_lines3": {}
+     }
+    ]
+   }
+  ]
+ }
+}
