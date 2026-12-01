@@ -217,6 +217,139 @@ def small(folder):
     _save(outline(bands(star, [(0.15, (255, 132, 22)), (0.45, (255, 214, 80)), (0.75, (255, 252, 210))]), (150, 30, 10)), folder, "bw_el_ash")
     _save(_bolt(16, 16, 7, 0.55, 0), folder, "bw_el_static")
 
+# ---------------------------------------------------------------- the cut itself: a different SHAPE for every element
+# Each is painted in the same frame as the ordinary slash stroke (build.py: slash_art): a square, the cut an arc about its
+# centre with outer radius R, SPAN degrees long and centred on the +x axis, t = 0 at the tail and 1 at the leading point.
+SN, SR_, SPAN = 160, 0.88, 250.0
+REVEAL = [(0.0, 0.3), (0.0, 0.62), (0.0, 1.0), (0.2, 1.0), (0.48, 1.0), (0.74, 1.0), (0.9, 1.0)]     # drawn tail to head, then wiped from the tail
+
+def _polar():
+    c = (SN - 1) / 2; yy, xx = np.mgrid[0:SN, 0:SN].astype(float)
+    dx, dy = (xx - c) / c, (c - yy) / c
+    r, a = np.hypot(dx, dy), np.degrees(np.arctan2(dy, dx))
+    return xx, yy, r, a, np.clip((a + SPAN / 2) / SPAN, 0, 1), np.abs(a) < SPAN / 2
+def _xy(r, t):
+    """Pixel position of the point at radius r (0..1) and arc position t (0..1)."""
+    a = math.radians(-SPAN / 2 + t * SPAN); c = (SN - 1) / 2
+    return c + math.cos(a) * r * c, c - math.sin(a) * r * c
+def _taper(t, head=0.5):
+    return np.clip(t / 0.5, 0, 1) ** 0.7 * np.clip((1 - t) / head, 0, 1) ** 0.6
+
+def stroke_tide():
+    """Streams of water: three striped ribbons that weave over one another, with curls of white foam riding the outer
+    edge and breaking at the head, and droplets flung off - drawn with a dark line round everything, like a woodblock wave."""
+    xx, yy, r, a, t, on = _polar()
+    img = np.zeros((SN, SN, 4)); NAVY, DEEP, BLUE, CYAN, PALE, WHITE = (10, 30, 96), (22, 78, 180), (40, 132, 228), (96, 200, 250), (190, 238, 255), (255, 255, 255)
+    for off, amp, freq, ph, w0 in ((0.27, 0.065, 8.0, 0.6, 0.17), (0.00, 0.050, 6.0, 2.4, 0.20), (0.13, 0.085, 10.0, 4.0, 0.16)):     # back to front
+        mid = SR_ - off - w0 * 0.5 + amp * np.sin(t * freq + ph) * np.clip(t * 3, 0, 1)
+        half = w0 * 0.5 * _taper(t, 0.25) + 1e-6
+        d = (r - mid) / half                                             # -1 inner edge .. 1 outer edge
+        inside = (np.abs(d) <= 1) & on & (t > 0.02)
+        stripe = np.sin((d * 1.9 + 0.2) * math.pi + np.sin(t * 9 + ph) * 0.5)        # a few broad bands that drift across the ribbon
+        col = np.where(stripe > 0.72, 4, np.where(stripe > 0.15, 3, np.where(stripe > -0.45, 2, 1)))
+        col = np.where(np.abs(d) > 0.86, 0, col)                         # the outline
+        col = np.where((d > 0.30) & (d < 0.50) & (np.sin(t * 38 + ph * 9) > -0.35), 5, col)      # a broken white highlight running along it
+        col = np.where((d > -0.62) & (d < -0.50), 0, col)                # and a dark line inside, like the reference woodblock waves
+        pal = np.array([NAVY, DEEP, BLUE, CYAN, PALE, WHITE])
+        img[inside, :3] = pal[col[inside]]; img[inside, 3] = 255
+    def curl(cx, cy, rad, turn=1):
+        """One curl of foam: a white disc with a dark edge and a spiral line wound inside it."""
+        d = np.hypot(xx - cx, yy - cy)
+        img[d <= rad + 1.1] = NAVY + (255,); img[d <= rad] = WHITE + (255,)
+        for k in range(int(rad * 20)):
+            u = k / (rad * 20); rr = rad * 0.8 * (1 - u) ** 0.9; ang = turn * u * 1.8 * math.tau
+            px, py = int(round(cx + math.cos(ang) * rr)), int(round(cy + math.sin(ang) * rr))
+            if 0 <= px < SN and 0 <= py < SN: img[py, px] = (NAVY if u < 0.75 else BLUE) + (255,)
+    def foam(rr, tt, rad, turn=1):                                       # a clump: one big curl and smaller ones beside it
+        x, y = _xy(rr, tt)
+        for ox, oy, k in ((0, 0, 1.0), (rad * 1.05, rad * 0.3, 0.62), (-rad * 0.85, rad * 0.55, 0.55), (rad * 0.2, -rad * 1.0, 0.5)):
+            curl(x + ox, y + oy, rad * k, turn)
+    rnd = random.Random(5)
+    for tt in (0.14, 0.29, 0.45, 0.61, 0.75): foam(SR_ + 0.03 - rnd.random() * 0.05, tt, 5.5 + rnd.random() * 2.5, rnd.choice([-1, 1]))
+    for tt in (0.22, 0.5, 0.68): foam(SR_ - 0.42 + rnd.random() * 0.04, tt, 4.5 + rnd.random() * 2, rnd.choice([-1, 1]))
+    for rr, tt, rad in ((SR_ - 0.05, 0.90, 10.5), (SR_ - 0.24, 0.95, 8.5), (SR_ + 0.04, 0.82, 7.5), (SR_ - 0.38, 0.88, 6.5), (SR_ - 0.16, 0.99, 6.0)): foam(rr, tt, rad)       # the breaking head
+    for _ in range(64):                                                  # droplets, thickest round the head
+        tt = rnd.random() ** 0.6; x, y = _xy(SR_ - 0.14 + (rnd.random() - 0.5) * 0.44, tt); x, y = int(x), int(y)
+        if 1 <= x < SN - 2 and 1 <= y < SN - 2 and img[y, x, 3] == 0:
+            img[y, x] = WHITE + (255,)
+            if rnd.random() < 0.4: img[y, x + 1] = WHITE + (255,)
+    return outline(img, NAVY)
+
+def stroke_ember():
+    """A crescent of fire: a white-hot leading edge, the inner side torn into tongues that trail back towards the tail."""
+    xx, yy, r, a, t, on = _polar()
+    depth = SR_ - r                                                       # > 0 inside the outer edge
+    tongues = noise(t * 26 - depth * 22, depth * 9, 31) * 0.65 + noise(t * 60 - depth * 40, depth * 20, 33) * 0.35
+    width = 0.36 * _taper(t) * (0.45 + 1.0 * tongues) + 1e-6
+    d = depth / width                                                     # 0 at the rim .. 1 at the flame tips
+    field = np.where((d >= 0) & (d <= 1) & on, (1 - d) ** 0.85 * (0.55 + 0.6 * np.clip(t * 1.4, 0, 1)) + 0.12 * (tongues - 0.5), 0)
+    img = bands(field, FIRE)
+    rnd = random.Random(8)
+    for _ in range(40):                                                   # sparks shed on the inner side
+        tt = rnd.random(); x, y = _xy(SR_ - 0.25 - rnd.random() * 0.3, tt); x, y = int(x), int(y)
+        if img[y, x, 3] == 0: img[y, x] = rnd.choice([(255, 214, 90), (255, 132, 22)]) + (255,)
+    return outline(img, (96, 12, 8))
+
+def stroke_storm():
+    """Not a smooth arc at all: two jagged lines of lightning chasing each other round the cut, forking outwards."""
+    rnd = random.Random(12); yy, xx = np.mgrid[0:SN, 0:SN].astype(float)
+    def dist(pts):
+        d = np.full((SN, SN), 1e9)
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            vx, vy = bx - ax, by - ay; L = vx * vx + vy * vy or 1
+            k = np.clip(((xx - ax) * vx + (yy - ay) * vy) / L, 0, 1)
+            d = np.minimum(d, np.hypot(xx - (ax + k * vx), yy - (ay + k * vy)))
+        return d
+    d = np.full((SN, SN), 1e9)
+    for base, jit, core, n in ((SR_ - 0.05, 0.085, 1.0, 17), (SR_ - 0.19, 0.07, 0.7, 14)):
+        pts = [_xy(base + (jit if k % 2 else -jit) * (0.5 + rnd.random()) * min(1, k / 2, (n - k) / 2), k / n) for k in range(n + 1)]
+        d = np.minimum(d, dist(pts) / core)
+        for _ in range(4):                                               # forks: short, kinked, pointing outward and back
+            k = rnd.randrange(3, n - 2); x0, y0 = pts[k]; tt = k / n; fork = [(x0, y0)]
+            for j in (1, 2, 3): fork.append(_xy(base + 0.05 * j + rnd.uniform(-0.02, 0.03), tt - 0.03 * j + rnd.uniform(-0.015, 0.015)))
+            d = np.minimum(d, dist(fork) / (core * 0.55))
+    field = np.clip(1 - d / 4.6, 0, 1)
+    return bands(field, [(0.08, (40, 70, 190, 160)), (0.3, (110, 176, 255, 235)), (0.52, (255, 232, 110)), (0.70, (255, 252, 190)), (0.84, (255, 255, 255))])
+
+def stroke_frost():
+    """A hard, thin crescent of ice with crystals standing out of its edge: long spikes that lean back from the cut."""
+    xx, yy, r, a, t, on = _polar()
+    img = np.zeros((SN, SN, 4)); EDGE, DARK, MID, LIGHT, WHITE = (22, 60, 132), (64, 118, 208), (112, 176, 240), (190, 232, 255), (255, 255, 255)
+    width = 0.10 * _taper(t, 0.2) + 1e-6
+    d = (SR_ - 0.10 - r) / width + 1                                      # the blade of ice itself: 0 outer .. 1 inner
+    inside = (d >= 0) & (d <= 1) & on
+    col = np.where(d < 0.22, 4, np.where(d < 0.5, 3, np.where(d < 0.8, 2, 1)))
+    col = np.where((np.floor(t * 34) % 5 == 0) & (d > 0.25), np.maximum(col - 1, 1), col)          # facets along its length
+    pal = np.array([EDGE, DARK, MID, LIGHT, WHITE]); img[inside, :3] = pal[col[inside]]; img[inside, 3] = 255
+    rnd = random.Random(21)
+    def spike(tt, length, base_w, lean):
+        """A crystal from the crescent's outer edge outwards, its tip dragged back along the arc by `lean`."""
+        bx, by = _xy(SR_ - 0.10, tt); tx, ty = _xy(SR_ - 0.10 + length, tt - lean)
+        ax, ay = tx - bx, ty - by; L = math.hypot(ax, ay) or 1; ux, uy = ax / L, ay / L
+        k = ((xx - bx) * ux + (yy - by) * uy) / L                         # 0 at the base .. 1 at the tip
+        s = (xx - bx) * -uy + (yy - by) * ux                              # signed distance from the axis
+        half = base_w * (1 - k) ** 0.9
+        m = (k >= -0.05) & (k <= 1) & (np.abs(s) <= half)
+        c = np.where(np.abs(s) > half - 1.0, 0, np.where(np.abs(s) < 0.6, 4, np.where(s < 0, 3, 2)))
+        c = np.where((k > 0.86) & (c > 0), 4, c)
+        img[m, :3] = pal[c[m]]; img[m, 3] = 255
+    for i in range(13):
+        tt = 0.12 + i * 0.066
+        spike(tt, (0.10 + 0.16 * rnd.random()) * (0.5 + _taper(np.array(tt), 0.3)), 2.2 + rnd.random() * 1.6, 0.03 + rnd.random() * 0.05)
+    for i in range(7): spike(0.2 + i * 0.1, -(0.06 + 0.07 * rnd.random()), 1.6, 0.04)             # a few short ones inward
+    for _ in range(34):                                                   # ice dust
+        x, y = _xy(SR_ - 0.1 + (rnd.random() - 0.4) * 0.45, rnd.random()); x, y = int(x), int(y)
+        if 0 <= x < SN and 0 <= y < SN and img[y, x, 3] == 0: img[y, x] = rnd.choice([WHITE, LIGHT]) + (255,)
+    return outline(img, EDGE)
+
+def strokes(folder):
+    xx, yy, r, a, t, on = _polar()
+    for el, paint in (("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("frost", stroke_frost)):
+        src = paint(); frames = []
+        for lo, hi in REVEAL:
+            f = src.copy(); f[~((t >= lo) & (t <= hi) & on)] = 0; frames.append(f)
+        _save(sheet(frames), folder, "bw_el_stroke_" + el)
+
 def build(rp, particle):
     """Paints the sprites and writes the particles through the build script's own `particle(id, components, tex, material)`."""
     folder = os.path.join(rp, "textures", "particle")
@@ -257,6 +390,20 @@ def build(rp, particle):
     # ice `size` blocks tall. Spawn it AT ground level: it grows out of the ground, stands for `life` seconds, and melts away
     upright("bw:el_shard", "bw_el_shard", "particles_blend", [f"variable.size*0.25*{grow}", f"variable.size*{grow}"], {"texture_width": 32, "texture_height": 128, "uv": [0, 0], "uv_size": [32, 128]})
     upright("bw:el_glacier", "bw_el_glacier", "particles_blend", [f"variable.size*0.5*{grow}", f"variable.size*{grow}"], {"texture_width": 64, "texture_height": 128, "uv": [0, 0], "uv_size": [64, 128]})
+    # the cut: a painted arc lying in the plane of the cut (normal n), drawn tail to head and wiped, turning as it goes -
+    # the same mechanics as the ordinary stroke (bw:stroke_body), but a picture of its own for each element, in full colour
+    strokes(folder)
+    for el in ("tide", "ember", "storm", "frost"):
+        particle("bw:el_stroke_" + el, dict(one, **{
+            "minecraft:particle_motion_dynamic": {},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+            "minecraft:particle_initial_spin": {"rotation": "variable.rot", "rotation_rate": "variable.rate"},
+            "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "direction_z",
+                "direction": {"mode": "custom", "custom_direction": ["variable.nx", "variable.ny", "variable.nz"]},
+                "uv": {"texture_width": SN * len(REVEAL), "texture_height": SN, "flipbook": {
+                    "base_UV": [0, 0], "size_UV": [SN, SN], "step_UV": [SN, 0], "max_frame": len(REVEAL), "stretch_to_lifetime": True}}},
+            "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}),
+            tex="bw_el_stroke_" + el, material="particles_add" if el == "storm" else "particles_blend")
     burst(12, "math.random(2.5,6)", [0, -13, 0], 1.2, "math.random(0.35,0.7)", 0.11, "bw_el_drop")                    # spray, falling back
     burst(7, "math.random(0.3,1.2)", [0, 2.6, 0], 1.5, "math.random(0.5,1.0)", 0.1, "bw_el_bubble", radius=0.6)      # bubbles, rising
     burst(16, "math.random(1,3.5)", [0, -1.8, 0], 2.2, "math.random(0.6,1.3)", 0.1, "bw_el_snow", radius=0.4)        # snow, drifting down

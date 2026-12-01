@@ -70,6 +70,16 @@ export function strokeArc(dimension, centre, n, radius, life, rate, theme) {
   quad(dimension, "bw:stroke_hi", centre, n, radius, life * 0.9, rate, [1, 1, 1]);
 }
 /**
+ * An elemental weapon's cut: instead of the tinted stroke, that element's own picture (bw:el_stroke_...) - streams of
+ * water with foam, a crescent of flame, jagged lightning, a spiked blade of ice - drawn and wiped the same way, with a
+ * fainter copy turning a little behind it.
+ */
+export function elementStroke(dimension, el, centre, n, radius, life, rate) {
+  const id = "bw:el_stroke_" + el;
+  quad(dimension, id, centre, n, radius * 0.98, life * 1.5, rate * 0.7, [0.55, 0.55, 0.6], -18);
+  quad(dimension, id, centre, n, radius * 1.1, life * 1.2, rate, [1, 1, 1]);
+}
+/**
  * One strand of a dust trail: an emitter that travels along the arc shedding the game's dust puffs (see bw:dust).
  * `start` and `side` are world-space unit vectors spanning the cut's plane.
  */

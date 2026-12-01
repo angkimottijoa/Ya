@@ -111,7 +111,12 @@ sparks, static, snow and chips of ice. Every art has three beats: the element ga
 wind-up, the climax as the last blow lands, and an aftermath - geysers where the wave breaks, ground that burns on,
 a second echoing strike of lightning, ice that shatters all at once.
 
-Every cut and thrust of an elemental weapon leaves its element along the blade's real path, on top of the coloured
+The cut itself has a **different shape for each element** (see `element_strokes_preview.png`) rather than one arc in
+four colours: streams of water - striped ribbons weaving over each other, with curls of white foam on the outer edge
+and breaking at the head; a crescent of fire torn into tongues that trail back; two jagged lines of lightning forking
+outwards; and a thin, hard blade of ice with crystals standing out of its edge.
+
+Every cut and thrust of an elemental weapon also leaves its element along the blade's real path, on top of that
 stroke: a ribbon of spray and small crests (tide), a row of flames that stands for a moment (ember), a broken, jagged
 arc of short bolts and threads of light (storm), rime, snow and chips of ice (frost). The greatsword - and with it
 the Frost Greatsword - now has the chest thrust on a stunned foe and the flurry after it, like the other weapons.

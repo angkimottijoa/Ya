@@ -9,7 +9,7 @@ import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./sta
 import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak, STRIKE } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak, STRIKE, elementStroke } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -241,7 +241,8 @@ function drawArc(player, st, cur, s, theme) {
   }
   if (mode !== 1) {
     const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;
-    strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
+    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life);      // a shape of its own
+    else strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
   }
   if (mode !== 0) {
     // dust shed along the blade's real path: start direction, and a quarter turn on about the cut's axis
