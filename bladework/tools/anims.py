@@ -291,7 +291,17 @@ def build_attacks(DUR):
     thrust("sword.c4", S, 0.20, 0.70, start=c("sword.c3", S), power=1.1)
     chop("sword.c5", S, 0.35, 1.0, start=c("sword.c4", S), power=1.25, hop=4)
     thrust("sword.dash", S, 0.25, 0.75)
-    thrust("sword.exec", S, 0.25, 0.85, power=1.25, high=6)
+    # chest thrust on a stunned target: draw the blade right back, hold, then drive it straight in and twist
+    back = P(S, ra=[42, 0, 26], rf=-112, it=[70, 0, 0], la=[-70, 30, 0], lf=-35, **torso(62, -6), **legs(-0.15, 0.4))
+    stab = P(S, ra=[-80, 0, 0], rf=-4, it=[84, 0, 0], la=[35, 0, -28], lf=-50, **torso(-46, 26), **legs(1.0, 0.5), rp=[0, 0, -3])
+    anim("sword.exec", [(0, S), (0.28, back), (0.42, P(back, **torso(66, -8))), (0.50, stab),
+                        (0.80, P(stab, it=[84, 0, 30], **torso(-50, 28))), (0.98, P(S, ra=[-40, 0, 10], rf=-50, **torso(10, 10), **legs(0.4, 0.2))), (1.2, S)])
+    # the flurry: short, violent cuts with the whole body behind them
+    cut_r2l("sword.f1", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35)
+    cut_l2r("sword.f2", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35)
+    chop("sword.f3", S, 0.07, 0.25, power=1.3)
+    cut_r2l("sword.f4", S, 0.06, 0.24, tilt=-18, power=1.4, low=0.5)
+    thrust("sword.f5", S, 0.06, 0.24, power=1.25)
     chop("sword.air", S, 0.20, 0.70, air=True)
     k = [(0, S), (0.12, P(S, ra=HS(20, 4), rf=-70, **torso(44, 4), **legs(0.2, 0.3)))] + whirl(S, 0.16, 0.44, 1)
     k += [(0.58, turned(P(S, ra=[-205, 0, 10], rf=-72, **torso(14, -16), **legs(-0.1, 0)), 1)),

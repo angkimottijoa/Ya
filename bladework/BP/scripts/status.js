@@ -30,7 +30,7 @@ function redScreen(player, seconds) {
   } catch { /* camera API unavailable */ }
 }
 function hold(entity, ticks) {
-  if (isPlayer(entity)) effect(entity, "slowness", ticks, 4);
+  if (isPlayer(entity)) effect(entity, "slowness", ticks, 5);      // heavily bound, but not rooted to the spot
   else { effect(entity, "slowness", ticks, 255); effect(entity, "weakness", ticks, 255); }
 }
 

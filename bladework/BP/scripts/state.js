@@ -12,7 +12,7 @@ export function getState(player) {
       lastHp: undefined, flash: null, flashUntil: 0, hudWasShown: false,
       mode: readProp(player, "bw:mode", true), hud: readProp(player, "bw:hud", 1),
       dodge: Number(readProp(player, "bw:dodgeInput", 1)), cam: readProp(player, "bw:cam", false),
-      just: readProp(player, "bw:just", true),
+      just: readProp(player, "bw:just", true), fx: Number(readProp(player, "bw:fx", 2)),
       stunUntil: 0, hitLockUntil: 0, buffUntil: 0, dodgeAt: -999, justDone: true, dodgeUntil: 0,
       living: null, animUntil: 0, livingAt: 0, camOn: false, lastJump: -999, jumping: false,
     };

@@ -5,7 +5,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, isStunned } from "./status.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, slashMesh, ring, embers, starburst, streak } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -163,16 +163,38 @@ function resolve(player, st, cur, hit, index) {
   if (!cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
 }
 
-/** A cut: the ribbon mesh of the stroke, plus a few motes and (for full turns) a ring. */
+const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** A cut, drawn as the player chose in the Codex: the painted stroke ("picture"), a dust trail ("particles"), or both. */
 function drawArc(player, st, cur, s, theme) {
-  slashMesh(player, s.mesh);
+  const mode = st.fx ?? 2;
   const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
+  const world = v => ({ x: r.x * v[0] + f.x * v[2], y: v[1], z: r.z * v[0] + f.z * v[2] });
   const centre = { x: o.x + r.x * s.c[0] + f.x * s.c[2], y: o.y + s.c[1], z: o.z + r.z * s.c[0] + f.z * s.c[2] };
+  const axis = unit(s.n), big = cur.isSkill || cur.move.heavy ? 1.2 : 1;
+  if (mode !== 1) {
+    const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;
+    strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
+  }
+  if (mode !== 0) {
+    // dust shed along the blade's real path: start direction, and a quarter turn on about the cut's axis
+    const f0 = unit(s.from), k0 = dot(f0, axis);
+    const start = unit([f0[0] - axis[0] * k0, f0[1] - axis[1] * k0, f0[2] - axis[2] * k0]), side = cross(axis, start);
+    const S = world(start), T = world(side), time = (s.s > 300 ? 6 : 3) / 20, both = mode === 2;
+    const lane = o => dustLane(dim, centre, S, T, s.r, s.s, time, { width: 1.25, rate: both ? 70 : 150, ...o });
+    lane({ lane: 0.0, color: [1, 0.25, 0.2], size: 0.15 });
+    lane({ lane: 0.25, color: [1, 0.08, 0.06], size: 0.2 });
+    lane({ lane: 0.5, color: [0.9, 0.04, 0.04], size: 0.2, gate: 0.05 });
+    lane({ lane: 0.75, color: [0.75, 0.02, 0.02], size: 0.18, gate: 0.12 });
+    lane({ lane: 1.0, color: [0.55, 0, 0], size: 0.14, gate: 0.2, drift: 0.9 });
+  }
   for (let i = 0; i < 6; i++) {
     const a = Math.random() * Math.PI * 2;
     embers(dim, { x: centre.x + Math.cos(a) * s.r * 0.9, y: centre.y + (Math.random() - 0.5) * 0.6, z: centre.z + Math.sin(a) * s.r * 0.9 }, i % 2 ? theme.main : theme.alt);
   }
-  if (s.mesh === "spin") ring(dim, centre, UP, s.r * 1.3, 0.4, theme.alt);
+  if (s.s > 300) ring(dim, centre, world(axis), s.r * 1.3, 0.4, theme.alt);
 }
 
 /** Draws the move's authored strokes (see `vfx` in moves.js): big layered arcs for cuts, lines and rings for thrusts. */
@@ -208,6 +230,8 @@ function pickMove(player, st, w, t) {
   const cls = CLASSES[w.cls];
   const victim = cls.exec ? stunnedTargetFor(player) : null;
   if (victim) { st.combo = 0; return { move: cls.exec, exec: victim }; }
+  const open = cls.flurry ? stunnedTargetFor(player, true) : null;        // already pierced: rain blows on it
+  if (open) { st.combo = 0; st.flurry = ((st.flurry ?? -1) + 1) % cls.flurry.length; return { move: cls.flurry[st.flurry], frenzy: open }; }
   if (player.isSneaking && cls.skill && st.gauge >= cls.cost) {
     st.gauge -= cls.cost; st.combo = 0;
     flash(st, "bw.skill." + w.cls, t, 30);
@@ -253,7 +277,7 @@ export function startAttack(player, st, w) {
   }
   const picked = pickMove(player, st, w, t), move = picked.move;
   // a target opened up by the chest thrust can be hammered: no recovery between blows while its stun lasts
-  const frenzy = !picked.exec && !picked.isSkill && !!stunnedTargetFor(player, true);
+  const frenzy = !!picked.frenzy;
   const cur = { ...picked, w, start: t, isSkill: !!picked.isSkill, marked: new Map(), worn: false, frenzy };
   st.cur = cur; st.attackTick = t; st.lastCombat = t;
   st.busyUntil = t + (frenzy ? CFG.FRENZY_TICKS : move.dur);
@@ -262,7 +286,13 @@ export function startAttack(player, st, w) {
   scheduleTrail(player, st, cur);
   swingSound(player, cur);
   if (move.iframes) st.iframeUntil = Math.max(st.iframeUntil, t + move.iframes);
-  if (move.lunge && !frenzy) {
+  if (frenzy) {                                    // stay glued to the victim, and let every blow be felt
+    const e = picked.frenzy;
+    const to = alive(e) ? flat({ x: e.location.x - player.location.x, z: e.location.z - player.location.z }) : null;
+    const gap = alive(e) ? Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z) : 0;
+    if (to && gap > 1.6) knock(player, to, Math.min(0.9, gap * 0.3), 0);
+    shake(player, 0.35, 0.1, "rotational");
+  } else if (move.lunge) {
     const l = move.lunge;
     after(l.t, () => {
       if (!alive(player) || st.cur !== cur) return;

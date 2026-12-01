@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 13, 0]
-LABEL = "v2.2"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 14, 0]
+LABEL = "v2.3"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -229,6 +229,8 @@ LANG.update({
  "bw.ui.just": ("Just dodge (slow foes on a last-moment dodge): %s", "저스트 회피 (직전 회피 시 적 둔화): %s"),
  "bw.msg.just": ("§e§lJUST DODGE!", "§e§l저스트 회피!"),
  "bw.msg.stun": ("§4§lSTUNNED", "§4§l기절"), "bw.msg.stun.sub": ("§cYou cannot attack", "§c공격할 수 없습니다"),
+ "bw.ui.fx": ("Slash effect: %s", "베기 이펙트: %s"),
+ "bw.ui.fx0": ("Picture", "그림"), "bw.ui.fx1": ("Particles", "파티클"), "bw.ui.fx2": ("Both", "혼용"),
  "bw.ui.moves": ("Current weapon moves", "현재 무기 기술표"), "bw.ui.guide": ("Controls guide", "조작법 안내"),
  "bw.ui.back": ("Back", "뒤로"), "bw.ui.on": ("§2ON", "§2켜짐"), "bw.ui.off": ("§4OFF", "§4꺼짐"),
  "bw.ui.hud0": ("Hidden", "숨김"), "bw.ui.hud1": ("Full", "전체"), "bw.ui.hud2": ("Compact", "간략"),
@@ -556,6 +558,31 @@ for pid, mat in (("bw:ribbon", "particles_blend"), ("bw:ribbon_hot", "particles_
         "minecraft:particle_appearance_billboard": {"size": [f"variable.size*{STEP}", f"variable.size*{STEP}"], "facing_camera_mode": "lookat_xyz",
             "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
         "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}, tex="bw_px", material=mat)
+# Dust trail: the same travelling emitter, but shedding the game's own dust puffs (the redstone-dust look) in red.
+VANILLA = "../../textures/particle/particles"
+write(os.path.join(RP, "particles", "dust.particle.json"), {"format_version": "1.10.0", "particle_effect": {
+    "description": {"identifier": "bw:dust", "basic_render_parameters": {"material": "particles_alpha", "texture": "textures/particle/particles"}},
+    "components": {
+        "minecraft:emitter_initialization": {
+            "creation_expression": "variable.u = 0; variable.a = 0; variable.rad = variable.radius;",
+            "per_update_expression": "variable.u = math.clamp(variable.emitter_age / variable.time, 0, 1); variable.a = variable.sweep * variable.u;"
+                " variable.w = math.pow(math.sin(180 * math.clamp(variable.u * 1.06, 0, 1)), 0.6);"
+                " variable.rad = variable.radius - variable.lane * variable.width * variable.w + variable.wave * math.sin(variable.a * 5 + variable.lane * 400);"},
+        "minecraft:emitter_rate_steady": {"spawn_rate": "variable.u >= variable.gate ? variable.rate : 0", "max_particles": 400},
+        "minecraft:emitter_lifetime_once": {"active_time": "variable.time"},
+        "minecraft:emitter_shape_point": {"offset": [ARC("sx", "tx"), ARC("sy", "ty"), ARC("sz", "tz")],
+                                          "direction": ["math.random(-1,1)", "math.random(-0.4,1)", "math.random(-1,1)"]},
+        "minecraft:particle_initial_speed": "variable.drift",
+        "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -1.2, 0], "linear_drag_coefficient": 3},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life*(0.6+0.8*variable.particle_random_3)"},
+        "minecraft:particle_appearance_billboard": {
+            "size": ["variable.size*(0.65+0.7*variable.particle_random_1)", "variable.size*(0.65+0.7*variable.particle_random_1)"],
+            "facing_camera_mode": "lookat_xyz",
+            "uv": {"texture_width": 128, "texture_height": 128, "flipbook": {     # the vanilla dust puff, shrinking away
+                "base_UV": [56, 0], "size_UV": [8, 8], "step_UV": [-8, 0], "max_frame": 8, "stretch_to_lifetime": True}}},
+        "minecraft:particle_appearance_tinting": {"color": [
+            "variable.color.r*(0.75+0.25*variable.particle_random_2)", "variable.color.g*(0.75+0.25*variable.particle_random_2)",
+            "variable.color.b*(0.75+0.25*variable.particle_random_2)", 1]}}}})
 particle("bw:ember", {    # glowing motes thrown off a blade stroke
     "minecraft:emitter_rate_instant": {"num_particles": 7}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
     "minecraft:emitter_shape_sphere": {"radius": 0.3, "direction": "outwards"},
@@ -564,37 +591,6 @@ particle("bw:ember", {    # glowing motes thrown off a blade stroke
     "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -3, 0], "linear_drag_coefficient": 3},
     "minecraft:particle_appearance_billboard": {"size": [f"0.14*(1-{AGE})", f"0.14*(1-{AGE})"], "facing_camera_mode": "lookat_xyz", "uv": UV},
     "minecraft:particle_appearance_tinting": {"color": [HOT("r"), HOT("g"), HOT("b"), f"1-{AGE}"]}})
-
-# ---------------------------------------------------------------- slash ribbons: real meshes carried by dummy entities
-import ribbon
-Image.fromarray(np.array([[c + (255,) for c in ribbon.PALETTE]], np.uint8), "RGBA").save(
-    os.path.join(RP, "textures", "entity", "bw_ribbon.png")) if os.makedirs(os.path.join(RP, "textures", "entity"), exist_ok=True) is None else None
-ribbon_anims, ribbon_info = {}, {}
-for name in ribbon.STROKES:
-    geo, anim_def, count, length = ribbon.build(name)
-    write(os.path.join(RP, "models", "entity", f"bw_ribbon_{name}.geo.json"), geo)
-    ribbon_anims[f"animation.bw.ribbon.{name}"] = anim_def; ribbon_info[name] = (count, length)
-    write(os.path.join(RP, "entity", f"bw_slash_{name}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": f"bw:slash_{name}", "materials": {"default": "entity_alphatest"},
-        "textures": {"default": "textures/entity/bw_ribbon"}, "geometry": {"default": f"geometry.bw.ribbon.{name}"},
-        "animations": {"draw": f"animation.bw.ribbon.{name}"}, "scripts": {"animate": ["draw"]},
-        "render_controllers": ["controller.render.bw.ribbon"]}}})
-    write(os.path.join(BP, "entities", f"slash_{name}.json"), {"format_version": "1.21.0", "minecraft:entity": {
-        "description": {"identifier": f"bw:slash_{name}", "is_spawnable": False, "is_summonable": True, "is_experimental": False},
-        "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
-        "components": {
-            "minecraft:type_family": {"family": ["inanimate", "bw_fx"]},
-            "minecraft:collision_box": {"width": 0.01, "height": 0.01},
-            "minecraft:physics": {"has_gravity": False, "has_collision": False},
-            "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
-            "minecraft:damage_sensor": {"triggers": {"cause": "all", "deals_damage": False}},
-            "minecraft:timer": {"time": round(length + 0.15, 2), "looping": False, "time_down_event": {"event": "bw:gone"}}},
-        "events": {"bw:gone": {"add": {"component_groups": ["bw:gone"]}}}}})
-write(os.path.join(RP, "animations", "bw_ribbon.animation.json"), {"format_version": "1.8.0", "animations": ribbon_anims})
-write(os.path.join(RP, "render_controllers", "bw_ribbon.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
-    "controller.render.bw.ribbon": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
-                                    "textures": ["Texture.default"], "ignore_lighting": True}}})
-print("ribbon meshes:", {k: v[0] for k, v in ribbon_info.items()}, "faces x2")
 
 # ---------------------------------------------------------------- 3D held model for the weapon
 def blade_texture(path):

@@ -8,7 +8,7 @@ const m = (anim, dur, hits, extra = {}) => ({ anim, dur, hits, ...extra });
 //   centre) and turns about `axis` by the right-hand rule, so the trail is drawn the way the blade really travels.
 //   line(tick, from, to)
 const RIGHT_TO_LEFT = [0.12, -1, 0], LEFT_TO_RIGHT = [0.12, 1, 0], OVERHEAD = [1, 0, 0];
-const arc = (t, n, from, c, r, s = 200) => ({ t, n, from, c, r, s, mesh: s > 300 ? "spin" : n === OVERHEAD ? "down" : n === LEFT_TO_RIGHT ? "l2r" : "r2l" });
+const arc = (t, n, from, c, r, s = 200) => ({ t, n, from, c, r, s });
 const line = (t, a, b) => ({ t, a, b });
 
 export const CLASSES = {
@@ -24,8 +24,16 @@ export const CLASSES = {
       m("sword.c5", 21, [h(7, 2.2, 4.2, 110, 22, 0.5, 0.4, { quake: true })],
         { lunge: { t: 3, f: 0.95 }, heavy: true, fx: 2, vfx: [arc(4, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.4, 0.6], 3.3, 150)] }),                                                   // downward finisher
     ],
-    // Thrust into the chest of a stunned target.
-    exec: m("sword.exec", 14, [h(5, 1.6, 5.5, 360, 0, 0.25)], { lunge: { t: 2, f: 1.5 }, fx: 2, thrust: true, vfx: [line(4, [0.25, 1.25, 0.6], [0.25, 1.25, 4.6])] }),
+    // Thrust into the chest of a stunned target: a deliberate wind-up, then a straight, deep thrust.
+    exec: m("sword.exec", 24, [h(10, 1.8, 5.5, 360, 0, 0.2)], { lunge: { t: 8, f: 1.3 }, fx: 2, thrust: true, vfx: [line(9, [0.25, 1.25, 0.6], [0.25, 1.25, 4.6])] }),
+    // Blows rained on a target the thrust has opened up (no recovery between them).
+    flurry: [
+      m("sword.f1", 5, [h(1, 0.8, 4.2, 140, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.7)] }),
+      m("sword.f2", 5, [h(1, 0.8, 4.2, 140, 0, 0.05, 0, { side: 1 })], { fx: 0, vfx: [arc(0, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.3, 0.3], 2.7)] }),
+      m("sword.f3", 5, [h(1, 0.9, 4.2, 140, 0, 0.05)], { fx: 1, vfx: [arc(0, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.4, 0.6], 3.0, 150)] }),
+      m("sword.f4", 5, [h(1, 0.8, 4.2, 140, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.6, -0.5], [0, 1.1, 0.3], 2.8)] }),
+      m("sword.f5", 5, [h(1, 1.0, 4.6, 40, 0, 0.1)], { fx: 1, thrust: true, vfx: [line(0, [0.25, 1.25, 0.6], [0.25, 1.25, 4.4])] }),
+    ],
     dash: m("sword.dash", 14, [h(5, 1.6, 4.6, 50, 10, 0.9)], { lunge: { t: 1, f: 1.9 }, fx: 1, thrust: true, vfx: [line(4, [0.25, 1.2, 0.6], [0.25, 1.2, 5.4])] }),
     air: m("sword.air", 13, [h(4, 1.7, 3.4, 90, 12, 0.4)], { heavy: true, fx: 2, vfx: [arc(2, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.2, 0.6], 3.0, 150)] }),
     skill: m("sword.skill", 24, [h(6, 1.6, 3.8, 360, 12, 0.9), h(15, 2.2, 4.0, 360, 20, 1.2, 0.35)],

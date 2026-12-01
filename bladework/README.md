@@ -52,10 +52,8 @@ blade gives a smaller kick. Vanilla weapons are left alone for now (`ALL_WEAPONS
 
 ## Slash effects
 
-Cuts are drawn with real meshes, not particles: `tools/ribbon.py` models each stroke as a flat pixel-art strip in the
-player's own model space, split into sectors that an animation shows from tail to head and hides from the tail. A dummy
-entity (`bw:slash_*`) carrying the mesh is summoned on the player with the same yaw. Thrusts, rings, sparks and hit
-flashes are still particles.
+Chosen in the Codex: **picture** (a painted pixel-art stroke that is drawn and wiped frame by frame), **particles**
+(the game's dust puffs shed along the blade's path by a travelling emitter), or **both** (default).
 
 ## Known limits
 

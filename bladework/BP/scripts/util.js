@@ -57,18 +57,32 @@ function quad(dimension, id, loc, n, size, life, rate, color, rot = 0) {
   } catch { /* particle unavailable */ }
 }
 /**
- * Summons the ribbon mesh of a stroke ("r2l", "l2r", "spin", "down") on the player, facing the way the player faces.
- * The mesh is modelled in the player's own model space and animates itself (drawn head-first, wiped from the tail).
+ * The painted stroke of a cut ("picture"): a solid banded arc lying in the plane of the cut (normal `n`), drawn from tail
+ * to head and then wiped from the tail, with white wisps, a halo and darker after-images turning a little behind it.
  */
-export function slashMesh(player, kind) {
+export function strokeArc(dimension, centre, n, radius, life, rate, theme) {
+  quad(dimension, "bw:stroke_glow", centre, n, radius * 1.14, life * 1.1, rate, theme.main);
+  quad(dimension, "bw:stroke_body", centre, n, radius * 0.9, life * 1.5, rate * 0.6, theme.deep, -26);
+  quad(dimension, "bw:stroke_body", centre, n, radius * 1.05, life * 1.25, rate * 0.8, theme.alt, -12);
+  quad(dimension, "bw:stroke_body", centre, n, radius, life, rate, theme.main);
+  quad(dimension, "bw:stroke_hi", centre, n, radius, life * 0.9, rate, [1, 1, 1]);
+}
+/**
+ * One strand of a dust trail: an emitter that travels along the arc shedding the game's dust puffs (see bw:dust).
+ * `start` and `side` are world-space unit vectors spanning the cut's plane.
+ */
+export function dustLane(dimension, centre, start, side, radius, sweep, time, o) {
   try {
-    const yaw = player.getRotation().y, id = "bw:slash_" + kind;
-    let e;
-    try { e = player.dimension.spawnEntity(id, player.location, { initialRotation: yaw }); }
-    catch { e = player.dimension.spawnEntity(id, player.location); }
-    try { e.setRotation({ x: 0, y: yaw }); } catch { /* rotation not settable */ }
-    system.runTimeout(() => { try { if (e.isValid) e.remove(); } catch { /* already gone */ } }, 16);
-  } catch { /* entity unavailable */ }
+    const vars = new MolangVariableMap();
+    const set = (k, v) => vars.setFloat("variable." + k, v);
+    set("sx", start.x); set("sy", start.y); set("sz", start.z);
+    set("tx", side.x); set("ty", side.y); set("tz", side.z);
+    set("radius", radius); set("sweep", sweep); set("time", time);
+    set("lane", o.lane ?? 0); set("width", o.width ?? 1); set("wave", o.wave ?? 0.05); set("gate", o.gate ?? 0);
+    set("rate", o.rate ?? 140); set("size", o.size ?? 0.18); set("life", o.life ?? 0.45); set("drift", o.drift ?? 0.4);
+    vars.setColorRGBA("variable.color", { red: o.color[0], green: o.color[1], blue: o.color[2], alpha: 1 });
+    dimension.spawnParticle("bw:dust", centre, vars);
+  } catch { /* particle unavailable */ }
 }
 /** An expanding ring of light facing along `n` (shockwaves, thrust rings). */
 export function ring(dimension, centre, n, radius, life, color) {
