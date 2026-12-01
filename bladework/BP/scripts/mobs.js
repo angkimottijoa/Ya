@@ -69,11 +69,14 @@ export function mobAnim(mob, name, ticks) {
   });
 }
 
+const locked = new Map();     // mob id -> { until, again }: struck mobs cannot attack for a moment, like struck players
+const isLocked = (mob, t = now()) => (locked.get(mob.id)?.until ?? 0) > t;
+
 /** Read-only check, used before damage lands: should this mob's instant hit be replaced by a move? */
 export function interceptMobHit(mob) {
   if (BRAINED.has(mob.typeId)) return "busy";          // its own brain chooses its moves; plain hits never land
   if (!CFG.MOB_MOVES || !HUMANOID.has(mob.typeId)) return null;
-  if (isStunned(mob.id)) return "busy";               // stunned mobs cannot strike
+  if (isStunned(mob.id) || isLocked(mob)) return "busy";    // stunned or just hit: it cannot strike
   const cur = active.get(mob.id);
   return cur && now() < cur.until ? "busy" : "start";
 }
@@ -197,6 +200,12 @@ export function mobStrike(mob, target, amount, cause = "entityAttack") {
 /** The mob was hit: it flinches (or staggers), and a light wind-up is broken off. */
 export function mobHit(mob, big) {
   if (!HUMANOID.has(mob.typeId) || isStunned(mob.id)) return;
+  const t = now(), k = locked.get(mob.id);
+  if (!k || t >= k.again) {
+    const boss = !!DUEL[mob.typeId] || BRAINED.has(mob.typeId);
+    locked.set(mob.id, { until: t + CFG.MOB_HIT_LOCK, again: t + CFG.MOB_HIT_LOCK + (boss ? CFG.BOSS_LOCK_GAP : 0) });
+    if (locked.size > 300) for (const [id, v] of locked) if (v.again < t) locked.delete(id);
+  }
   const cur = active.get(mob.id);
   if (cur && now() < cur.until && (big || !cur.move.heavy)) cur.cancelled = true;       // heavy blows are not interrupted by light hits
   if (cur && !cur.cancelled && now() < cur.until) return;                               // keep showing the wind-up
@@ -225,7 +234,7 @@ export function stuck(mob, ticks = CFG.STUCK_TICKS) {
 }
 
 // ---- the Duelist: it reads the player's attacks -------------------------------------------------------------------
-const free = (mob, t) => !isStunned(mob.id) && !((active.get(mob.id)?.until ?? 0) > t);
+const free = (mob, t) => !isStunned(mob.id) && !((active.get(mob.id)?.until ?? 0) > t) && !isLocked(mob, t);
 
 /** A player starts a move near a duelist: it may slip out of the way (back or to a side). */
 export function duelistsReact(player, t) {

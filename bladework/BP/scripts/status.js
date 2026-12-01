@@ -20,7 +20,7 @@ export const STUN = {
   TICKS: 80,           // stun length (4 s)
   PIERCE_BONUS: 20,    // extra stun when the chest thrust lands (1 s)
   IMMUNITY: 100,       // no new stun for this long after one ends
-  HIT_LOCK: 30,        // a player who was just hit cannot attack for this long (1.5 s)
+  HIT_LOCK: 22,        // a player who was just hit cannot attack for this long (1.1 s)
 };
 
 const recent = new Map();     // id -> { v: stagger meter, last: tick of the last blow }

@@ -41,6 +41,8 @@ export const CFG = {
   EVADE_BACK: 0.8,            // while backstepping, blows reach only this share of their range
   EVADE_SIDE: 0.55,           // while sidestepping, thrust lanes are this narrow and cones much tighter
   MOB_WINDUP: 5,              // ticks of visible preparation before every mob move (heavy moves get 2 more)
+  MOB_HIT_LOCK: 30,           // a mob or boss that was just hit cannot start an attack (or parry, or dodge) for 1.5 s
+  BOSS_LOCK_GAP: 20,          // ...but a boss cannot be locked again for this long afterwards, or a combo would hold it forever
   BOSS_WINDUP: 4,             // bosses prepare this much longer still (half of it on the timed steps inside their strings)
   AIM_LOCK: 3,                // ticks before a blow lands at which its direction is fixed: a late sidestep makes it miss
   BOSS_ULT: true,             // the Blademaster and the Ravener charge up an ultimate below 70% health
