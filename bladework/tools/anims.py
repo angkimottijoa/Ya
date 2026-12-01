@@ -417,14 +417,8 @@ def build_attacks(DUR):
                          (0.85, P(out, ra=[-88, 0, 0], it=[92, 0, 0])), (1.15, S)])
     # ---- dagger (fast; forward grip, switching to a reverse grip for the cuts)
     S = STANCE["dagger"]
-    # 1: three stabs in a blur, a step further in with each
-    k = [(0, S)]
-    for i in range(3):
-        t = 0.03 + i * 0.105
-        k += [(t, P(S, ra=[42, 0, 16], rf=-102, it=[42, 0, 0], **torso(28, 8), **legs(0.25 + 0.2 * i, 0.3), rp=[0, 0, -1.5 * i])),
-              (t + 0.055, P(S, ra=[-74 - 8 * (i % 2), 5 * (i - 1), 0], rf=-6, it=[82, 0, 0], **torso(-26, 16), **legs(0.5 + 0.2 * i, 0.3), rp=[0, 0, -1.5 * i - 1]))]
-    k += [(0.40, P(S, ra=[-78, 0, 0], rf=-6, it=[82, 0, 0], **torso(-28, 18), **legs(0.9, 0.3), rp=[0, 0, -4])), (0.56, S)]
-    anim("dagger.c1", k)
+    # 1: one quick cut, almost no recovery
+    cut_r2l("dagger.c1", S, 0.10, 0.38, tilt=20, power=0.7, low=0.3)
     # 2: the grip is flipped and the blade ripped back across
     cut_l2r("dagger.c2", S, 0.14, 0.50, start=c("dagger.c1", S), tilt=6, power=1.15, low=0.35)
     # 3: a spin, the reversed blade cutting twice
