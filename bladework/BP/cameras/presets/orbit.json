@@ -1,0 +1,17 @@
+{
+ "format_version": "1.21.90",
+ "minecraft:camera_preset": {
+  "identifier": "bw:orbit",
+  "inherit_from": "minecraft:follow_orbit",
+  "radius": 4.2,
+  "entity_offset": [
+   0.0,
+   0.3,
+   0.0
+  ],
+  "view_offset": [
+   -0.5,
+   0.2
+  ]
+ }
+}

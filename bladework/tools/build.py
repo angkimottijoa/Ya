@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 20, 0]
-LABEL = "v2.9"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 21, 0]
+LABEL = "v2.10"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -745,6 +745,11 @@ for i in (1, 2, 3):
     inserted.append({f"bw_lines{i}@hud.bw_lines{i}": {}})
 hud["root_panel"] = {"modifications": [{"array_name": "controls", "operation": "insert_back", "value": inserted}]}
 write(os.path.join(RP, "ui", "hud_screen.json"), hud)
+
+# ---------------------------------------------------------------- camera preset (dynamic third person)
+write(os.path.join(BP, "cameras", "presets", "orbit.json"), {"format_version": "1.21.90", "minecraft:camera_preset": {
+    "identifier": "bw:orbit", "inherit_from": "minecraft:follow_orbit",
+    "radius": 4.2, "entity_offset": [0.0, 0.3, 0.0], "view_offset": [-0.5, 0.2]}})
 
 # ---------------------------------------------------------------- sounds (CC0 recordings, see README; converted by hand into RP/sounds/bw)
 groups = {}

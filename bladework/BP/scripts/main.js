@@ -8,7 +8,7 @@ import { onSwing, isInternal, HAS_BEFORE } from "./attack.js";
 import { tickStatus, STUN } from "./status.js";
 import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
 import { tickDynamicCamera } from "./cinema.js";
-import { tickOverlay } from "./overlay.js";
+import { tickOverlay, showLines, setStunVeil } from "./overlay.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
@@ -130,4 +130,6 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   if (ev.id === "bw:menu") openMenu(player);
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
+  else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines
+  else if (ev.id === "bw:veil") { const st = getState(player); setStunVeil(st, true); system.runTimeout(() => setStunVeil(st, false), 60); }
 }));
