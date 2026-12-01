@@ -242,8 +242,10 @@ function drawArc(player, st, cur, s, theme) {
   }
   if (mode !== 1) {
     const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;
-    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life);      // a shape of its own
-    else strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
+    // the storm keeps the ordinary stroke - the cut itself, in its colours - and lays its lightning over it;
+    // the other elements replace the stroke with a shape of their own
+    if (!cur.w.el || cur.w.el === "storm") strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
+    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life);
   }
   if (mode !== 0) {
     // dust shed along the blade's real path: start direction, and a quarter turn on about the cut's axis

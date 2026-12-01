@@ -282,43 +282,49 @@ def _taper(t, head=0.5):
     return np.clip(t / 0.5, 0, 1) ** 0.7 * np.clip((1 - t) / head, 0, 1) ** 0.6
 
 def stroke_tide():
-    """Streams of water: two thin ribbons that weave over one another, each shading once from deep blue to pale, with curls of white foam riding the
-    outer edge and breaking at the head, and droplets flung off - a dark line round everything, like a woodblock wave."""
-    xx, yy, r, a, t, on = _polar()
-    img = np.zeros((SN, SN, 4)); NAVY, DEEP, BLUE, CYAN, PALE, WHITE = (10, 28, 92), (20, 70, 180), (30, 104, 220), (76, 180, 246), (176, 230, 253), (255, 255, 255)   # blue, sky blue and white in balance
-    sc = SN / 160.0                                                      # (pixel sizes below were chosen at 160 px)
-    # the whole stroke is a narrow band: the three ribbons run close together (about a fifth of the radius, all told)
-    for off, amp, freq, ph, w0 in ((0.118, 0.030, 8.0, 0.6, 0.100), (0.00, 0.026, 6.0, 2.4, 0.110)):     # two ribbons only: the inner, then the outer over it
-        mid = SR_ - off - w0 * 0.5 + amp * np.sin(t * freq + ph) * np.clip(t * 3, 0, 1)
-        half = w0 * 0.5 * _taper(t, 0.25) + 1e-6
-        d = (r - mid) / half                                             # -1 inner edge .. 1 outer edge
-        inside = (np.abs(d) <= 1) & on & (t > 0.02)
-        # Flat stripes with hard edges, as a woodblock wave is striped - and as much light as blue in them:
-        # blue | a white line | sky blue | a thin dark line | blue | a pale outer edge with white dashes
-        g = d + 0.05 * np.sin(t * 9 + ph)                                # the stripes sway a little along the ribbon, but stay sharp
-        col = np.where(g > 0.52, 4, np.where(g > 0.18, 2, np.where(g > 0.10, 0, np.where(g > -0.32, 3, np.where(g > -0.46, 5, 2)))))
-        col = np.where((g > 0.66) & (np.sin(t * 30 + ph * 9) > 0.1), 5, col)
-        col = np.where(np.abs(d) > 0.86, 0, col)                         # the outline
-        pal = np.array([NAVY, DEEP, BLUE, CYAN, PALE, WHITE])
-        img[inside, :3] = pal[col[inside]]; img[inside, 3] = 255
+    """Water drawn like a woodblock wave. A moderately broad stream made of many parallel stripes - deep blue, blue,
+    sky blue and white, each with a hard edge - sweeps round the cut, fraying into separate streaks at its tail; a
+    second, slimmer stream crosses over and under it. Curls of white foam ride both edges and break at the head, and
+    droplets are flung off. A dark line runs round every shape."""
+    xx, yy, r, a, t, on = _polar(); sc = SN / 160.0
+    NAVY, DEEP, BLUE, SKY, PALE, WHITE, GREY = (10, 26, 90), (18, 58, 168), (34, 108, 224), (92, 190, 248), (186, 232, 253), (255, 255, 255), (150, 176, 214)
+    img = np.zeros((SN, SN, 4))
+    def ribbon(off, w0, amp, freq, ph, stripes, tail=0.25, t0=0.02, t1=1.0):
+        """A stream: `stripes` lists its colours from the inner edge outwards (None = a dark parting line)."""
+        u = np.clip((t - t0) / (t1 - t0), 0, 1)
+        mid = SR_ - off - w0 * 0.5 + amp * np.sin(u * freq + ph) * np.clip(u * 3, 0, 1)
+        half = w0 * 0.5 * np.clip(u / 0.45, 0, 1) ** 0.75 * np.clip((1 - u) / 0.10, 0, 1) ** 0.6 + 1e-6
+        d = (r - mid) / half
+        inside = (np.abs(d) <= 1) & on & (t > t0) & (t < t1)
+        g = np.clip((d + 0.04 * np.sin(u * 13 + ph) + 0.86) / 1.72, 0, 0.9999)             # 0..1 across the stripes; they sway but stay sharp
+        k = (g * len(stripes)).astype(int)
+        cols = np.array([c if c else NAVY for c in stripes])
+        rgb = cols[k]
+        rgb[np.abs(d) > 0.86] = NAVY                                                       # the outline
+        # at the tail the stream comes apart into separate streaks: every other stripe drops out, further up for some
+        gap = (u < tail * (0.55 + 0.45 * ((k * 7) % 5) / 4)) & (k % 2 == 1)
+        img[inside & ~gap, :3] = rgb[inside & ~gap]; img[inside & ~gap, 3] = 255
+    # the slim stream first (it passes under the broad one where they cross), then the broad one
+    ribbon(0.165, 0.088, 0.070, 7.5, 2.2, [BLUE, WHITE, SKY, None, DEEP, PALE], t0=0.06, t1=0.94)
+    ribbon(0.00, 0.166, 0.028, 5.5, 0.4, [DEEP, BLUE, WHITE, SKY, BLUE, None, DEEP, SKY, WHITE, PALE, BLUE], tail=0.34)      # moderately broad: room for every colour
     def curl(cx, cy, rad, turn=1):
         """One curl of foam: a white disc with a dark edge and a spiral line wound inside it."""
         d = np.hypot(xx - cx, yy - cy)
         img[d <= rad + 1.1 * sc] = NAVY + (255,); img[d <= rad] = WHITE + (255,)
         for k in range(int(rad * 20)):
             u = k / (rad * 20); rr = rad * 0.8 * (1 - u) ** 0.9; ang = turn * u * 1.8 * math.tau
-            px, py = int(round(cx + math.cos(ang) * rr)), int(round(cy + math.sin(ang) * rr))
-            if 0 <= px < SN and 0 <= py < SN: img[py, px] = (NAVY if u < 0.75 else BLUE) + (255,)
+            qx, qy = int(round(cx + math.cos(ang) * rr)), int(round(cy + math.sin(ang) * rr))
+            if 0 <= qx < SN and 0 <= qy < SN: img[qy, qx] = (NAVY if u < 0.75 else BLUE) + (255,)
     def foam(rr, tt, rad, turn=1):                                       # a clump: one big curl and smaller ones beside it
         x, y = _xy(rr, tt); rad = rad * sc * 0.8
         for ox, oy, k in ((0, 0, 1.0), (rad * 1.05, rad * 0.3, 0.62), (-rad * 0.85, rad * 0.55, 0.55), (rad * 0.2, -rad * 1.0, 0.5)):
             curl(x + ox, y + oy, rad * k, turn)
     rnd = random.Random(5)
-    for tt in (0.14, 0.29, 0.45, 0.61, 0.75): foam(SR_ + 0.02 - rnd.random() * 0.03, tt, 3.8 + rnd.random() * 1.6, rnd.choice([-1, 1]))
-    for tt in (0.22, 0.5, 0.68): foam(SR_ - 0.215 + rnd.random() * 0.02, tt, 3.2 + rnd.random() * 1.3, rnd.choice([-1, 1]))
-    for rr, tt, rad in ((SR_ - 0.04, 0.91, 7.2), (SR_ - 0.13, 0.955, 6.0), (SR_ + 0.02, 0.84, 5.2), (SR_ - 0.19, 0.89, 4.6), (SR_ - 0.09, 0.99, 4.4)): foam(rr, tt, rad)       # the breaking head
+    for tt in (0.14, 0.29, 0.45, 0.61, 0.75): foam(SR_ + 0.03 - rnd.random() * 0.03, tt, 4.2 + rnd.random() * 1.8, rnd.choice([-1, 1]))       # riding the outer edge
+    for tt in (0.22, 0.5, 0.68): foam(SR_ - 0.325 + rnd.random() * 0.02, tt, 3.4 + rnd.random() * 1.4, rnd.choice([-1, 1]))                    # and the inner
+    for rr, tt, rad in ((SR_ - 0.05, 0.91, 7.6), (SR_ - 0.17, 0.955, 6.2), (SR_ + 0.02, 0.84, 5.4), (SR_ - 0.26, 0.89, 4.8), (SR_ - 0.11, 0.99, 4.6)): foam(rr, tt, rad)       # the breaking head
     for _ in range(64):                                                  # droplets, thickest round the head
-        tt = rnd.random() ** 0.6; x, y = _xy(SR_ - 0.09 + (rnd.random() - 0.5) * 0.30, tt); x, y = int(x), int(y)
+        tt = rnd.random() ** 0.6; x, y = _xy(SR_ - 0.11 + (rnd.random() - 0.5) * 0.40, tt); x, y = int(x), int(y)
         if 1 <= x < SN - 2 and 1 <= y < SN - 2 and img[y, x, 3] == 0:
             img[y, x] = WHITE + (255,)
             if rnd.random() < 0.4: img[y, x + 1] = WHITE + (255,)
@@ -408,7 +414,7 @@ def stroke_frost():
 STROKE_SIZE = {"tide": 256, "ember": 160, "storm": 160, "storm_blade": 160, "frost": 160}        # pixels across; the water is the most finely drawn
 def strokes(folder):
     global SN
-    for el, paint in (("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_blade", stroke_storm_blade), ("frost", stroke_frost)):
+    for el, paint in (("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("frost", stroke_frost)):
         SN = STROKE_SIZE[el]; xx, yy, r, a, t, on = _polar()
         src = paint(); frames = []
         for lo, hi in REVEAL:
@@ -472,7 +478,7 @@ def build(rp, particle):
     # the cut: a painted arc lying in the plane of the cut (normal n), drawn tail to head and wiped, turning as it goes -
     # the same mechanics as the ordinary stroke (bw:stroke_body), but a picture of its own for each element, in full colour
     strokes(folder)
-    for el in ("tide", "ember", "storm", "storm_blade", "frost"):
+    for el in ("tide", "ember", "storm", "frost"):
         particle("bw:el_stroke_" + el, dict(one, **{
             "minecraft:particle_motion_dynamic": {},
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},

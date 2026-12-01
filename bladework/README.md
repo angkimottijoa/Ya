@@ -112,8 +112,8 @@ wind-up, the climax as the last blow lands, and an aftermath - geysers where the
 a second echoing strike of lightning, ice that shatters all at once.
 
 The cut itself has a **different shape for each element** (see `element_strokes_preview.png`) rather than one arc in
-four colours: streams of water - two thin ribbons weaving over each other, with curls of white foam on the
-outer edge and breaking at the head; a crescent of fire torn into many narrow tongues that trail back; two jagged lines of lightning
+four colours: a woodblock wave - striped streams crossing each other, with curls of white foam along them
+and breaking at the head; a crescent of fire torn into many narrow tongues that trail back; two jagged lines of lightning
 forking outwards; and a thin, hard blade of ice with crystals standing out of its edge.
 
 Every cut and thrust of an elemental weapon also leaves its element along the blade's real path, on top of that
@@ -126,8 +126,7 @@ crawling and snapping over the place it passed. And a lunge with any elemental w
 the storm's most of all, with wires of lightning racing along the floor on both sides for the whole dash, a white
 line of speed, dust kicked up and a crack of static at both ends.
 
-The storm's cut is two pictures laid together: a slim crescent of light bristling with short spikes of discharge,
-and the jagged lines riding on it. The water's cut is two ribbons striped with hard edges, as much light as blue in them: blue, a white line, sky blue, a thin dark line, blue again and a pale outer edge.
+The storm keeps the ordinary stroke of a cut, in its own colours, and lays its jagged lightning over it. The water's cut is drawn like a woodblock wave: a broad stream of many hard-edged stripes (deep blue, blue, sky blue, white) fraying into streaks at its tail, a slimmer stream crossing it, curls of white foam riding its edges and breaking at the head, and droplets flung off.
 
 Fire behaves like fire: tongues of flame stream off the edge of every Ember Dagger cut the way the blade travels, and
 the cut goes on burning for most of a second - flames flaring up again along it, smaller each time, then only sparks.
