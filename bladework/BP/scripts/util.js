@@ -86,6 +86,14 @@ function colored(size, color) {
   vars.setColorRGBA("variable.color", { red: color[0], green: color[1], blue: color[2], alpha: 1 });
   return vars;
 }
+/** A soft ball of light. */
+export function glow(dimension, loc, size, life, color) {
+  try {
+    const vars = colored(size, color);
+    vars.setFloat("variable.life", life);
+    dimension.spawnParticle("bw:trail", loc, vars);
+  } catch { /* particle unavailable */ }
+}
 /** Spiky burst of light. */
 export function starburst(dimension, loc, size, color = [1, 1, 1]) {
   try { dimension.spawnParticle("bw:star", loc, colored(size, color)); } catch { /* particle unavailable */ }

@@ -45,7 +45,7 @@ blade gives a smaller kick. Vanilla weapons are left alone for now (`ALL_WEAPONS
 - **Just dodge** (option in the Codex): evading a hit right as the dodge starts slows nearby foes and
   boosts the next move.
 - **Hit lock**: a player who was just hit cannot attack for 0.5 s, and their move is interrupted.
-- **Stun**: a player who takes heavy damage from a quick series of hits is stunned for 2 s - red screen,
+- **Stun**: a player who takes heavy damage from a quick series of hits is stunned for 3 s - red screen, a red light in the chest,
   a notice, no attacking, dodging or guarding. Attacking a stunned target performs a chest thrust; if it
   lands the stun lasts 1 s longer and blows on that target have no recovery until it ends. A stun cannot
   follow a stun (5 s immunity). Sturdy mobs (30+ health) can be stunned the same way.

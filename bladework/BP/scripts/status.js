@@ -3,15 +3,15 @@
 import { UNSTOPPABLE } from "./config.js";
 import { getState } from "./state.js";
 import { action } from "./living.js";
-import { now, alive, health, effect, sfx, facing, starburst } from "./util.js";
+import { now, alive, health, effect, sfx, facing, starburst, glow } from "./util.js";
 
 export const STUN = {
-  WINDOW: 60,          // damage taken within this many ticks counts as one "series of hits"
+  WINDOW: 80,          // damage taken within this many ticks counts as one "series of hits" (a full chain fits)
   PLAYER_DAMAGE: 12,   // series damage that stuns a player
   MOB_SHARE: 0.6,      // ...or this share of a mob's max health (at most 40); mobs under MOB_MIN_HEALTH are never stunned
   MOB_MIN_HEALTH: 30,
   BOSS_DAMAGE: 50,     // series damage that stuns a boss-class mob
-  TICKS: 40,           // stun length (2 s)
+  TICKS: 60,           // stun length (3 s)
   PIERCE_BONUS: 20,    // extra stun when the chest thrust lands (1 s)
   IMMUNITY: 100,       // no new stun for this long after one ends
   HIT_LOCK: 10,        // a player who was just hit cannot attack for this long (0.5 s)
@@ -90,11 +90,25 @@ export function pierce(target) {
   if (isPlayer(target)) { getState(target).stunUntil = s.until; redScreen(target, (s.until - t) / 20); }
 }
 
+/** A red light burning in the chest of a stunned target: where the thrust goes. */
+function heartLight(entity, t) {
+  const l = entity.location, f = facing(entity), dim = entity.dimension;
+  let y = l.y + 1.1;
+  try { y = l.y + (entity.getHeadLocation().y - l.y) * 0.72; } catch { /* keep the default height */ }
+  const beat = t % 12 < 6 ? 1 : 0.7;                              // pulses like a heartbeat
+  for (const k of [0.32, -0.32]) {                                // seen from the front and from behind
+    const at = { x: l.x + f.x * k, y, z: l.z + f.z * k };
+    glow(dim, at, 0.55 * beat, 0.3, [1, 0.05, 0.05]);
+    glow(dim, at, 0.22 * beat, 0.3, [1, 0.6, 0.5]);
+  }
+  if (t % 12 === 0) starburst(dim, { x: l.x + f.x * 0.32, y, z: l.z + f.z * 0.32 }, 0.9, [1, 0.1, 0.1]);
+}
+
 export function tickStatus() {
   const t = now();
   for (const [id, s] of stunned) {
     if (alive(s.entity) && s.until > t) {
-      if (t % 6 === 0) { const l = s.entity.location; starburst(s.entity.dimension, { x: l.x, y: l.y + 2.2, z: l.z }, 0.7, [1, 0.9, 0.3]); }
+      if (t % 3 === 0) heartLight(s.entity, t);
       continue;
     }
     stunned.delete(id); immune.set(id, t + STUN.IMMUNITY);
