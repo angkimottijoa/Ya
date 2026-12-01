@@ -11,6 +11,18 @@
   "bw_iron_dagger": {
    "textures": "textures/items/bw_iron_dagger"
   },
+  "bw_tide_spear": {
+   "textures": "textures/items/bw_tide_spear"
+  },
+  "bw_ember_dagger": {
+   "textures": "textures/items/bw_ember_dagger"
+  },
+  "bw_storm_blade": {
+   "textures": "textures/items/bw_storm_blade"
+  },
+  "bw_frost_greatsword": {
+   "textures": "textures/items/bw_frost_greatsword"
+  },
   "bw_combat_codex": {
    "textures": "textures/items/bw_combat_codex"
   }

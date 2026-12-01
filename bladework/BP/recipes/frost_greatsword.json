@@ -1,0 +1,32 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "bw:frost_greatsword"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   "MMM",
+   " M ",
+   " S "
+  ],
+  "key": {
+   "M": {
+    "item": "minecraft:packed_ice"
+   },
+   "S": {
+    "item": "minecraft:stick"
+   }
+  },
+  "unlock": [
+   {
+    "item": "minecraft:packed_ice"
+   }
+  ],
+  "result": {
+   "item": "bw:frost_greatsword"
+  }
+ }
+}

@@ -66,14 +66,14 @@ export const CLASSES = {
   greatsword: {
     gain: 16, cost: 100, guard: true, strikes: 5,
     combo: [
-      m("greatsword.c1", 16, [h(8, 1.2, 4.0, 150, 12, 0.9)], { heavy: true }),
-      m("greatsword.c2", 19, [h(10, 1.6, 4.0, 70, 16, 1.0)], { heavy: true }),
+      m("greatsword.c1", 16, [h(8, 1.2, 4.0, 150, 12, 0.9, 0, { side: -1 })], { heavy: true, fx: 0, vfx: [arc(6, RIGHT_TO_LEFT, [0.85, 0.2, -0.5], [0, 1.3, 0.3], 3.7)] }),
+      m("greatsword.c2", 19, [h(10, 1.6, 4.0, 70, 16, 1.0, 0, { quake: true })], { heavy: true, fx: 2, vfx: [arc(8, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.6, 0.6], 3.8, 150)] }),
     ],
-    dash: m("greatsword.dash", 18, [h(8, 1.8, 4.2, 100, 16, 0.6, 0.5)], { lunge: { t: 2, f: 1.0 }, heavy: true }),
-    air: m("greatsword.air", 18, [h(6, 2.0, 4.0, 100, 20, 0.6)], { heavy: true }),
+    dash: m("greatsword.dash", 18, [h(8, 1.8, 4.2, 100, 16, 0.6, 0.5)], { lunge: { t: 2, f: 1.0 }, heavy: true, fx: 1, vfx: [arc(6, [-1, 0, 0], [0, -0.6, 0.8], [0.2, 1.2, 0.5], 3.8, 150)] }),
+    air: m("greatsword.air", 18, [h(6, 2.0, 4.0, 100, 20, 0.6)], { heavy: true, fx: 2, vfx: [arc(4, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.4, 0.6], 3.8, 150)] }),
     skill: m("greatsword.skill", 34,
       [h(7, 1.4, 4.4, 360, 10, 0.5), h(13, 1.4, 4.4, 360, 10, 0.5), h(22, 2.8, 4.5, 360, 30, 1.2, 0.4, { quake: true })],
-      { iframes: 8, heavy: true }),
+      { iframes: 8, heavy: true, vfx: [arc(5, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 4.1, 400), arc(11, [0.1, -1, 0], [-1, 0, 0], [0, 1.5, 0], 4.3, 400), arc(20, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.7, 0.7], 4.3, 150)] }),
   },
   // Spear: reach. Narrow thrusts from far away; hits near the tip (the sweet spot) are stronger.
   spear: {

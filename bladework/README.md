@@ -84,6 +84,18 @@ instant melee hit is replaced by a visible wind-up and a strike about half a sec
 left their reach or got behind them, and which can be dodged, guarded and parried. They flinch or stagger when hit
 (a light hit breaks off a normal wind-up, not a heavy one) and slump while stunned. `MOB_MOVES` in `config.js` turns it off.
 
+## Elemental weapons
+
+Four weapons that use an ordinary move set but have their own colours, add something to every hit, and add a spectacle
+of their own to the weapon art (`BP/scripts/elements.js`). Each player receives one of each on joining.
+
+| Weapon | Recipe | Moves | Every hit | Weapon art |
+|---|---|---|---|---|
+| **Tide Spear** (8) | spear shape with prismarine shards | spear | soaks: slows the foe, puts out fire | *Tidal Surge* - a wave rolls nine blocks ahead, lifting and carrying off what it meets |
+| **Ember Dagger** (5) | dagger shape with blaze powder | dagger | sets the foe alight | *Blazing Fangs* - the last stab bursts into flame all around |
+| **Storm Blade** (9) | blade shape with copper ingots | sword | a spark jumps on to two nearby foes (35% damage each) | *Thunder Wheel* - lightning strikes up to six foes in reach |
+| **Frost Greatsword** (10) | `MMM / M / S` with packed ice | greatsword (two slow, heavy blows) | chills; the third hit in a row freezes solid | *Glacier Verdict* - freezes everything in a wide ring |
+
 ## Dodging and hit shapes
 
 The dodge and the blows it answers are tuned to each other:

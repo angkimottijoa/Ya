@@ -1,0 +1,31 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "bw:ember_dagger"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   " M",
+   "S "
+  ],
+  "key": {
+   "M": {
+    "item": "minecraft:blaze_powder"
+   },
+   "S": {
+    "item": "minecraft:stick"
+   }
+  },
+  "unlock": [
+   {
+    "item": "minecraft:blaze_powder"
+   }
+  ],
+  "result": {
+   "item": "bw:ember_dagger"
+  }
+ }
+}

@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 45, 0]
-LABEL = "v3.23"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 0, 0]
+LABEL = "v4.0"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -111,10 +111,25 @@ def codex():
     return img
 
 sprites = {"iron_blade": sprite("longsword", "iron"), "iron_spear": sprite("spear", "iron"), "iron_dagger": sprite("dagger", "iron"), "netherite_greatsword": sprite("greatsword", "netherite"), "diamond_saber": sprite("saber", "diamond")}
+# Elemental weapons: (item id, sprite shape, 3D model, move-set class, damage, English, Korean, recipe pattern, recipe material,
+#                     icon palette (light, base, dark, outline, accent, accent-dark), blade tint for the 3D model)
+ELEMENTAL = {
+    "tide":  ("tide_spear", "spear", "spear", "spear", 8, "Tide Spear", "바다의 창", ["  M", " S ", "S  "], "minecraft:prismarine_shard",
+              ("#d6fbff", "#4fc3e8", "#1f6fb0", "#0b2a4a", "#e8f6ff", "#7fa8c8"), (0.45, 0.85, 1.0)),
+    "ember": ("ember_dagger", "dagger", "dagger", "dagger", 5, "Ember Dagger", "불의 단검", [" M", "S "], "minecraft:blaze_powder",
+              ("#fff2a8", "#ff9a2e", "#d2361a", "#4a0d06", "#3a2a2a", "#1c1414"), (1.0, 0.55, 0.2)),
+    "storm": ("storm_blade", "longsword", "blade", "sword", 9, "Storm Blade", "번개의 장검", [" M ", " M ", "MSM"], "minecraft:copper_ingot",
+              ("#ffffff", "#f6e66a", "#b99a1c", "#3d3206", "#8fd8ff", "#3f7fa8"), (1.0, 0.95, 0.5)),
+    "frost": ("frost_greatsword", "greatsword", "greatsword", "greatsword", 10, "Frost Greatsword", "서리의 대검", ["MMM", " M ", " S "], "minecraft:packed_ice",
+              ("#ffffff", "#bfe9ff", "#6fa8d8", "#1c3a5c", "#dfe8f0", "#8a98a8"), (0.75, 0.92, 1.0)),
+}
+for el, (iid, shape, *_rest) in ELEMENTAL.items():
+    TIERS[el] = _rest[-2]
+    sprites[iid] = sprite(shape, el)
 sprites["combat_codex"] = codex()
 tex = {}
 for name, img in sprites.items():
-    if name not in ("iron_blade", "iron_spear", "iron_dagger", "combat_codex"): continue
+    if name not in ("iron_blade", "iron_spear", "iron_dagger", "combat_codex") and name not in [v[0] for v in ELEMENTAL.values()]: continue
     p = os.path.join(RP, "textures", "items", f"bw_{name}.png")
     os.makedirs(os.path.dirname(p), exist_ok=True); img.save(p)
     tex[f"bw_{name}"] = {"textures": f"textures/items/bw_{name}"}
@@ -182,6 +197,20 @@ for k, (off, ds, pat, en, ko, move_cls) in KIND.items():
                 "unlock": [{"item": MAT[t]}], "result": {"item": iid}}}
         write(os.path.join(BP, "recipes", f"{t}_{k}.json"), rec)
 
+for el, (iid, shape, model, move_cls, dmg, en, ko, pat, mat, _pal, _tint) in ELEMENTAL.items():
+    weapon_table[f"bw:{iid}"] = {"cls": move_cls, "dmg": dmg, "el": el}
+    LANG[f"item.bw.{iid}.name"] = (en, ko)
+    write(os.path.join(BP, "items", f"{iid}.json"), {"format_version": "1.21.60", "minecraft:item": {
+        "description": {"identifier": f"bw:{iid}", "menu_category": {"category": "equipment", "group": "minecraft:itemGroup.name.sword"}},
+        "components": {
+            "minecraft:icon": f"bw_{iid}", "minecraft:display_name": {"value": f"item.bw.{iid}.name"}, "minecraft:max_stack_size": 1,
+            "minecraft:hand_equipped": True, "minecraft:damage": dmg, "minecraft:glint": True,
+            "minecraft:enchantable": {"slot": "sword", "value": 14}, "minecraft:can_destroy_in_creative": False,
+            "minecraft:tags": {"tags": ["minecraft:is_sword", "bw:weapon", f"bw:{el}"]}}}})
+    write(os.path.join(BP, "recipes", f"{iid}.json"), {"format_version": "1.20.10", "minecraft:recipe_shaped": {
+        "description": {"identifier": f"bw:{iid}"}, "tags": ["crafting_table"], "pattern": pat,
+        "key": {"M": {"item": mat}, "S": {"item": "minecraft:stick"}}, "unlock": [{"item": mat}], "result": {"item": f"bw:{iid}"}}})
+
 LANG["item.bw.combat_codex.name"] = ("Combat Codex", "전투 교본")
 write(os.path.join(BP, "items", "combat_codex.json"), {"format_version": "1.21.60", "minecraft:item": {
     "description": {"identifier": "bw:combat_codex", "menu_category": {"category": "items"}},
@@ -202,6 +231,8 @@ LANG.update({
  "bw.class.saber": ("Saber", "곡도"), "bw.class.mace": ("Mace", "철퇴"), "bw.class.fist": ("Bare Hands", "맨손"),
  "bw.skill.sword": ("Tempest Wheel", "회오리 베기"), "bw.skill.axe": ("Quake Cleaver", "지진 쪼개기"),
  "bw.skill.longsword": ("Rising Moon", "초승달 올려베기"), "bw.skill.greatsword": ("Titan's Verdict", "거인의 심판"),
+ "bw.skill.tide": ("Tidal Surge", "해일"), "bw.skill.ember": ("Blazing Fangs", "화염 난무"),
+ "bw.skill.storm": ("Thunder Wheel", "뇌전 회오리"), "bw.skill.frost": ("Glacier Verdict", "빙하의 심판"),
  "bw.skill.spear": ("Skewer Rush", "관통 돌진"), "bw.skill.dagger": ("Hundred Fangs", "백아 난무"),
  "bw.skill.saber": ("Flash Step", "섬광 일섬"), "bw.skill.mace": ("Meteor Drop", "유성 강타"),
  "bw.skill.fist": ("Iron Palm", "철장"),
@@ -613,16 +644,18 @@ particle("bw:ember", {    # glowing motes thrown off a blade stroke
     "minecraft:particle_appearance_tinting": {"color": [HOT("r"), HOT("g"), HOT("b"), f"1-{AGE}"]}})
 
 # ---------------------------------------------------------------- 3D held model for the weapon
-def blade_texture(path):
+def blade_texture(path, tint=(1, 1, 1)):
+    """Steel, brass and wood regions for the 3D weapons; `tint` colours the steel (the elemental blades)."""
     img = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     def fill(x0, y0, x1, y1, f):
         for y in range(y0, y1):
             for x in range(x0, x1): img.putpixel((x, y), f(x - x0, y - y0))
-    fill(0, 0, 64, 40, lambda x, y: (232 - (y % 4) * 9, 236 - (y % 4) * 9, 244 - (y % 4) * 6, 255))        # steel
+    fill(0, 0, 64, 40, lambda x, y: (int((232 - (y % 4) * 9) * tint[0]), int((236 - (y % 4) * 9) * tint[1]), int((244 - (y % 4) * 6) * tint[2]), 255))        # steel
     fill(64, 0, 128, 40, lambda x, y: (166 - (y % 3) * 12, 124 - (y % 3) * 10, 44, 255))                    # brass
     fill(0, 48, 128, 96, lambda x, y: (112 - (x % 3) * 10, 74 - (x % 3) * 8, 36, 255))                      # wood / leather
     os.makedirs(os.path.dirname(path), exist_ok=True); img.save(path)
 blade_texture(os.path.join(RP, "textures", "entity", "bw_blade.png"))
+for el, v in ELEMENTAL.items(): blade_texture(os.path.join(RP, "textures", "entity", f"bw_blade_{el}.png"), v[-1])
 # The same bones as the player model down to the hand, forearm included - leave one out and the weapon stops following it.
 SKEL = [("root", None, [0, 0, 0]), ("waist", "root", [0, 12, 0]), ("body", "waist", [0, 24, 0]),
         ("rightArm", "body", [-5, 22, 0]), ("rightForearm", "rightArm", [-6, 18, 0]), ("rightItem", "rightForearm", [-6, 15, 1])]
@@ -638,6 +671,17 @@ MODELS = {   # cubes in the player's model space; every weapon points forward (-
                ((-6.75, 11.4, -1.5), (1.5, 3.2, 1), BRASS), ((-6.5, 12.5, -0.5), (1, 1, 3.5), WOOD),         # guard, grip
                ((-6.9, 12.1, 3), (1.8, 1.8, 0.9), BRASS)],                                                   # pommel
 }
+MODELS["greatsword"] = [((-6.4, 11.2, -28), (0.8, 3.6, 26), STEEL), ((-6.4, 12.0, -31), (0.8, 2, 3), STEEL),        # broad blade, tip
+                        ((-7.0, 9.5, -2.5), (2, 7, 1.5), BRASS), ((-6.6, 12.4, -1), (1.2, 1.2, 7), WOOD),                # cross-guard, long grip
+                        ((-7.1, 11.9, 6), (2.2, 2.2, 1.4), BRASS)]                                                       # pommel
+def attachable(item, model, texture):
+    write(os.path.join(RP, "attachables", f"{item}.json"), {"format_version": "1.10.0", "minecraft:attachable": {"description": {
+        "identifier": f"bw:{item}",
+        "materials": {"default": "entity_alphatest", "enchanted": "entity_alphatest_glint"},
+        "textures": {"default": f"textures/entity/{texture}", "enchanted": "textures/misc/enchanted_item_glint"},
+        "geometry": {"default": f"geometry.bw.{model}"},
+        "render_controllers": ["controller.render.item_default"]}}})
+for el, v in ELEMENTAL.items(): attachable(v[0], v[2], f"bw_blade_{el}")
 for k, cubes in MODELS.items():
     bones = [dict({"name": n, "pivot": pv}, **({"parent": par} if par else {})) for n, par, pv in SKEL]
     bones.append({"name": "bw_" + k, "parent": "rightItem", "pivot": [-6, 13, 0],
@@ -646,12 +690,7 @@ for k, cubes in MODELS.items():
         "description": {"identifier": f"geometry.bw.{k}", "texture_width": 128, "texture_height": 128,
                         "visible_bounds_width": 5, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]},
         "bones": bones}]})
-    write(os.path.join(RP, "attachables", f"iron_{k}.json"), {"format_version": "1.10.0", "minecraft:attachable": {"description": {
-        "identifier": f"bw:iron_{k}",
-        "materials": {"default": "entity_alphatest", "enchanted": "entity_alphatest_glint"},
-        "textures": {"default": "textures/entity/bw_blade", "enchanted": "textures/misc/enchanted_item_glint"},
-        "geometry": {"default": f"geometry.bw.{k}"},
-        "render_controllers": ["controller.render.item_default"]}}})
+    if k in KIND: attachable(f"iron_{k}", k, "bw_blade")
 
 # ---------------------------------------------------------------- jointed player model + first-person body (part of the resource pack)
 JP = RP

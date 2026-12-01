@@ -1,5 +1,6 @@
 import { world, EntityDamageCause } from "@minecraft/server";
 import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
+import { ELEMENTS, elementHit, elementSkill } from "./elements.js";
 import { CLASSES, SHIELD_BASH } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
@@ -63,6 +64,16 @@ function findTargets(player, hit, far = false) {
   return out.sort((a, b) => a.d - b.d).map(o => o.e);
 }
 
+/** Foes around any point (the same rules as a sweep): what elemental effects may touch. */
+function foesNear(player, loc, radius) {
+  let found;
+  try { found = player.dimension.getEntities({ location: loc, maxDistance: radius }); } catch { return []; }
+  const pvp = pvpAllowed();
+  return found.filter(e => e.id !== player.id && alive(e) && !!health(e) && (e.typeId !== "minecraft:player" || pvp) && !SWEEP_SAFE.has(e.typeId) && !isTamed(e)
+    && Math.abs(e.location.y - loc.y) <= 3);
+}
+const elementHelp = (player, cur, t) => ({ t, deal: (e, amount) => scriptDamage(player, e, amount, cur.from), near: (loc, r) => foesNear(player, loc, r) });
+
 /** Where a lunge should go: the way the player faces, bent a little towards the nearest foe ahead. */
 function aimDir(player, far = false) {
   const f = facing(player);
@@ -95,7 +106,7 @@ const PALETTES = {
     { main: [0.85, 0.4, 1], alt: [1, 0.6, 0.95], deep: [0.3, 0.05, 0.55] },
   ],
 };
-const themeOf = cur => { const p = PALETTES[cur.w.cls] ?? PALETTES.sword; return cur.isSkill ? p[3] : p[cur.move.fx ?? 0]; };
+const themeOf = cur => { const p = ELEMENTS[cur.w.el]?.palette ?? PALETTES[cur.w.cls] ?? PALETTES.sword; return cur.isSkill ? p[3] : p[cur.move.fx ?? 0]; };
 const UP = { x: 0, y: 1, z: 0 };
 
 function hitEffects(player, cur, hit, target) {
@@ -186,6 +197,7 @@ function resolve(player, st, cur, hit, index) {
     const lost = before !== undefined && now2 !== undefined ? Math.max(0, before - now2) : dmg;    // what actually got through armour
     hitEffects(player, cur, hit, e);
     struck ??= e;
+    if (cur.w.el && !cur.exec) elementHit(player, cur, e, dmg, elementHelp(player, cur, t));
     if (cur.exec) { pierce(e); execImpact(player, e); } else noteDamage(e, lost, hit.stagger);
     if (trait > 1) { const l = e.location; starburst(e.dimension, { x: l.x, y: l.y + 1.3, z: l.z }, 2.6, [1, 0.85, 0.3]); }   // a golden flash marks a trait hit
     if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill, cls.lock);
@@ -350,7 +362,7 @@ function pickMove(player, st, w, t) {
   }
   if (player.isSneaking && cls.skill && st.gauge >= cls.cost) {
     st.gauge -= cls.cost; st.combo = 0;
-    flash(st, "bw.skill." + w.cls, t, 30);
+    flash(st, "bw.skill." + (w.el ?? w.cls), t, 30);
     return { move: cls.skill, isSkill: true };
   }
   let falling = false;
@@ -406,6 +418,7 @@ export function startAttack(player, st, w) {
   scheduleTrail(player, st, cur);
   if (!cur.exec && !cur.frenzy) duelistsReact(player, t);
   swingSound(player, cur);
+  if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));
   if (cur.exec) {                                        // the showpiece: shoulder camera, power gathering on the sword arm
     const hitAt = move.hits[0].t;
     holdStun(cur.exec, hitAt + 4);                       // the victim stays stunned at least until the blade arrives

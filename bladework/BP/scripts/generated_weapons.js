@@ -11,5 +11,25 @@ export const CUSTOM_WEAPONS = {
  "bw:iron_dagger": {
   "cls": "dagger",
   "dmg": 4
+ },
+ "bw:tide_spear": {
+  "cls": "spear",
+  "dmg": 8,
+  "el": "tide"
+ },
+ "bw:ember_dagger": {
+  "cls": "dagger",
+  "dmg": 5,
+  "el": "ember"
+ },
+ "bw:storm_blade": {
+  "cls": "sword",
+  "dmg": 9,
+  "el": "storm"
+ },
+ "bw:frost_greatsword": {
+  "cls": "greatsword",
+  "dmg": 10,
+  "el": "frost"
  }
 };

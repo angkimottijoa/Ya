@@ -128,9 +128,17 @@ world.afterEvents.itemUse.subscribe(guarded("use", ev => {
   if (ev.source.isSneaking) toggleMode(ev.source); else openMenu(ev.source);
 }));
 
+/** The four elemental weapons, once per player (also to players who joined before they existed). */
+function giveElemental(player, box) {
+  if (player.getDynamicProperty("bw:init5")) return;
+  player.setDynamicProperty("bw:init5", true);
+  for (const id of ["bw:tide_spear", "bw:ember_dagger", "bw:storm_blade", "bw:frost_greatsword"]) box?.addItem(new ItemStack(id, 1));
+}
+
 world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   const player = ev.player;
   dropState(player.id);                    // fresh combat state on (re)spawn
+  if (ev.initialSpawn) giveElemental(player, player.getComponent("minecraft:inventory")?.container);
   if (!ev.initialSpawn || player.getDynamicProperty("bw:init4")) return;
   player.setDynamicProperty("bw:init4", true);
   const box = player.getComponent("minecraft:inventory")?.container;
@@ -138,6 +146,7 @@ world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   if (!player.getDynamicProperty("bw:init3")) box?.addItem(new ItemStack("bw:iron_blade", 1));
   box?.addItem(new ItemStack("bw:iron_spear", 1)); box?.addItem(new ItemStack("bw:iron_dagger", 1));
   player.setDynamicProperty("bw:init", true);
+  giveElemental(player, box);
   player.sendMessage({ translate: "bw.msg.welcome" });
 }));
 
