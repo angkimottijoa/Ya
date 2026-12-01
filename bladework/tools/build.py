@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 10, 0]
-LABEL = "v1.9"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 11, 0]
+LABEL = "v2.0"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -470,6 +470,22 @@ pixelate("bw_line", (3, 24), cut=0.2)
 pixelate("bw_glow", 9, cut=0.33)
 
 Image.new("RGBA", (4, 4), (255, 255, 255, 255)).save(os.path.join(RP, "textures", "particle", "bw_px.png"))
+# Stroke animation: the painted arc is not shown all at once. A strip of frames draws it from tail to head and then
+# wipes it away from the tail, so the stroke reads as something being cut through the air.
+REVEAL = [(0.0, 0.3), (0.0, 0.62), (0.0, 1.0), (0.2, 1.0), (0.48, 1.0), (0.74, 1.0), (0.9, 1.0)]
+SPANS = {"body": 250, "hi": 235, "glow": 260}
+def stroke_sheet(kind):
+    src = np.asarray(Image.open(os.path.join(RP, "textures", "particle", f"bw_slash_{kind}.png")).convert("RGBA"))
+    n = src.shape[0]; c = (n - 1) / 2
+    yy, xx = np.mgrid[0:n, 0:n]; ang = np.arctan2(c - yy, xx - c); span = math.radians(SPANS[kind])
+    t = np.clip((ang + span / 2) / span, 0, 1)
+    sheet = np.zeros((n, n * len(REVEAL), 4), np.uint8)
+    for i, (lo, hi) in enumerate(REVEAL):
+        frame = src.copy(); frame[..., 3] = np.where((t >= lo) & (t <= hi), src[..., 3], 0)
+        sheet[:, i * n:(i + 1) * n] = frame
+    Image.fromarray(sheet, "RGBA").save(os.path.join(RP, "textures", "particle", f"bw_stroke_{kind}.png"))
+    return n
+STROKE = {kind: stroke_sheet(kind) for kind in SPANS}
 ONE = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
        "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {}}
 TINT = {"minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", FADE]}}
@@ -506,6 +522,16 @@ for pid, mat in (("bw:px", "particles_blend"), ("bw:px_hot", "particles_add")):
         "minecraft:particle_appearance_billboard": {"size": [f"variable.size*{STEP}", f"variable.size*{STEP}"], "facing_camera_mode": "lookat_xyz",
             "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
         "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}, tex="bw_px", material=mat)
+for kind, n in STROKE.items():
+    particle(f"bw:stroke_{kind}", dict(ONE, **{   # painted arc lying in the plane of the cut, drawn and wiped frame by frame
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_initial_spin": {"rotation": "variable.rot", "rotation_rate": "variable.rate"},
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "direction_z",
+            "direction": {"mode": "custom", "custom_direction": ["variable.nx", "variable.ny", "variable.nz"]},
+            "uv": {"texture_width": n * len(REVEAL), "texture_height": n, "flipbook": {
+                "base_UV": [0, 0], "size_UV": [n, n], "step_UV": [n, 0], "max_frame": len(REVEAL), "stretch_to_lifetime": True}}},
+        "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}),
+        tex=f"bw_stroke_{kind}", material="particles_blend" if kind == "body" else "particles_add")
 particle("bw:ember", {    # glowing motes thrown off a blade stroke
     "minecraft:emitter_rate_instant": {"num_particles": 7}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
     "minecraft:emitter_shape_sphere": {"radius": 0.3, "direction": "outwards"},

@@ -64,6 +64,17 @@ export function px(dimension, loc, size, life, color, hot = false) {
     dimension.spawnParticle(hot ? "bw:px_hot" : "bw:px", loc, vars);
   } catch { /* particle unavailable */ }
 }
+/**
+ * The painted mass of a cut: a solid banded arc in the plane of the cut (normal `n`), drawn from tail to head and then
+ * wiped from the tail, with white wisps, a halo and darker after-images turning a little behind it.
+ */
+export function strokeArc(dimension, centre, n, radius, life, rate, theme) {
+  quad(dimension, "bw:stroke_glow", centre, n, radius * 1.14, life * 1.1, rate, theme.main);
+  quad(dimension, "bw:stroke_body", centre, n, radius * 0.9, life * 1.5, rate * 0.6, theme.deep, -26);
+  quad(dimension, "bw:stroke_body", centre, n, radius * 1.05, life * 1.25, rate * 0.8, theme.alt, -12);
+  quad(dimension, "bw:stroke_body", centre, n, radius, life, rate, theme.main);
+  quad(dimension, "bw:stroke_hi", centre, n, radius, life * 0.9, rate, [1, 1, 1]);
+}
 /** An expanding ring of light facing along `n` (shockwaves, thrust rings). */
 export function ring(dimension, centre, n, radius, life, color) {
   quad(dimension, "bw:slash_ring", centre, n, radius, life, 0, color);

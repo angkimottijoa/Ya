@@ -5,7 +5,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, isStunned } from "./status.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, px, ring, embers, starburst, streak } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, px, strokeArc, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -178,6 +178,13 @@ function drawArc(player, st, cur, s, theme) {
   const side = cross(axis, start);                                                               // a quarter turn further on
   const ticks = s.s > 300 ? 6 : 3, count = Math.ceil(s.s / 6), per = Math.ceil(count / ticks);
   const big = cur.isSkill || cur.move.heavy ? 1.2 : 1;
+  {   // the painted body of the stroke: one arc in the cut's plane, turning with the blade while it is drawn and wiped
+    const f = facing(player), r = rightOf(f), o = player.location;
+    const n = { x: r.x * axis[0] + f.x * axis[2], y: axis[1], z: r.z * axis[0] + f.z * axis[2] };
+    const centre = { x: o.x + r.x * s.c[0] + f.x * s.c[2], y: o.y + s.c[1], z: o.z + r.z * s.c[0] + f.z * s.c[2] };
+    const life = ticks / 20 + 0.2;
+    strokeArc(player.dimension, centre, n, s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
+  }
   for (let k = 0; k < ticks; k++) {
     const draw = () => {
       if (!alive(player) || st.cur !== cur) return;
@@ -191,11 +198,10 @@ function drawArc(player, st, cur, s, theme) {
           const x = s.c[0] + d[0] * radius, y = s.c[1] + d[1] * radius, z = s.c[2] + d[2] * radius;
           return { x: o.x + r.x * x + f.x * z, y: o.y + y, z: o.z + r.z * x + f.z * z };
         };
-        px(dim, at(s.r + 0.1), 0.11 * width, life, [1, 1, 1], true);            // white-hot leading edge
-        px(dim, at(s.r - 0.12 * width), 0.26 * width, life, theme.main);        // body
-        px(dim, at(s.r - 0.42 * width), 0.24 * width, life * 0.9, theme.alt);
-        px(dim, at(s.r - 0.74 * width), 0.2 * width, life * 0.8, theme.deep);   // dark inner edge
-        if (i % 5 === 0) px(dim, at(s.r - 1.05 * width - Math.random() * 0.3), 0.1, life * 0.7, theme.alt);   // loose pixels flaking off inside
+        px(dim, at(s.r + 0.14), 0.1 * width, life, [1, 1, 1], true);            // white-hot edge: the blade itself
+        px(dim, at(s.r - 0.08 * width), 0.17 * width, life * 0.9, theme.main);  // bright rim under it
+        if (i % 3 === 0) px(dim, at(s.r + 0.42), 0.05, life * 0.8, theme.alt, true);                         // thin outer line
+        if (i % 4 === 0) px(dim, at(s.r - (0.5 + Math.random() * 0.8) * width), 0.09, life * 0.7, theme.alt);   // loose pixels flaking off inside
         if (i % 9 === 0) embers(dim, at(s.r), theme.main);
       }
       if (k === ticks - 1 && s.s > 300) {
