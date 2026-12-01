@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 8, 0]
-LABEL = "v1.7"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 9, 0]
+LABEL = "v1.8"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -469,6 +469,7 @@ pixelate("bw_star", 25, cut=0.1)
 pixelate("bw_line", (3, 24), cut=0.2)
 pixelate("bw_glow", 9, cut=0.33)
 
+Image.new("RGBA", (4, 4), (255, 255, 255, 255)).save(os.path.join(RP, "textures", "particle", "bw_px.png"))
 ONE = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
        "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {}}
 TINT = {"minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", FADE]}}
@@ -496,6 +497,15 @@ for kind, grow in (("body", 0.22), ("hi", 0.22), ("rim", 0.3), ("glow", 0.4), ("
             "uv": {"texture_width": 256, "texture_height": 256, "uv": [0, 0], "uv_size": [256, 256]}},
         "minecraft:particle_appearance_tinting": {"color": [HOT("r"), HOT("g"), HOT("b"), f"math.pow(1-{AGE}, 0.7)"]}}), tex=f"bw_slash_{kind}",
         material="particles_blend" if kind == "body" else "particles_add")     # the body is solid colour; the rest glows on top
+STEP = "(variable.particle_age/variable.particle_lifetime < 0.55 ? 1.0 : (variable.particle_age/variable.particle_lifetime < 0.8 ? 0.66 : 0.33))"
+for pid, mat in (("bw:px", "particles_blend"), ("bw:px_hot", "particles_add")):
+    particle(pid, {   # one square pixel of a blade trail; shrinks in steps instead of fading, like sprite animation
+        "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_appearance_billboard": {"size": [f"variable.size*{STEP}", f"variable.size*{STEP}"], "facing_camera_mode": "lookat_xyz",
+            "uv": {"texture_width": 4, "texture_height": 4, "uv": [0, 0], "uv_size": [4, 4]}},
+        "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}, tex="bw_px", material=mat)
 particle("bw:ember", {    # glowing motes thrown off a blade stroke
     "minecraft:emitter_rate_instant": {"num_particles": 7}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
     "minecraft:emitter_shape_sphere": {"radius": 0.3, "direction": "outwards"},

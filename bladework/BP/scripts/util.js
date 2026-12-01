@@ -56,18 +56,13 @@ function quad(dimension, id, loc, n, size, life, rate, color, rot = 0) {
     dimension.spawnParticle(id, loc, vars);
   } catch { /* particle unavailable */ }
 }
-/**
- * A blade stroke: thick arc of light in the plane of the cut (normal `n`), with a razor rim, a halo and a
- * slower after-image in a second colour, all turning about the centre with the blade.
- */
-export function slashArc(dimension, centre, n, radius, life, rate, theme) {
-  quad(dimension, "bw:slash_glow", centre, n, radius * 1.15, life * 1.25, rate * 0.9, theme.main);
-  quad(dimension, "bw:slash_body", centre, n, radius * 0.9, life * 1.7, rate * 0.55, theme.deep, -28);   // dark after-image trails behind
-  quad(dimension, "bw:slash_body", centre, n, radius * 1.06, life * 1.3, rate * 0.8, theme.alt, -12);   // second colour, a step behind
-  quad(dimension, "bw:slash_body", centre, n, radius, life, rate, theme.main);
-  quad(dimension, "bw:slash_hi", centre, n, radius, life * 0.9, rate, [1, 1, 1]);                       // white-hot wisps
-  quad(dimension, "bw:slash_rim", centre, n, radius * 1.12, life * 0.75, rate * 1.15, [1, 1, 1]);       // thin outer line, running ahead
-  quad(dimension, "bw:slash_rim", centre, n, radius * 1.25, life * 1.1, rate * 0.7, theme.alt, -40);
+/** One square "pixel" of a blade trail. Solid by default; `hot` ones glow on top. */
+export function px(dimension, loc, size, life, color, hot = false) {
+  try {
+    const vars = colored(size, color);
+    vars.setFloat("variable.life", life);
+    dimension.spawnParticle(hot ? "bw:px_hot" : "bw:px", loc, vars);
+  } catch { /* particle unavailable */ }
 }
 /** An expanding ring of light facing along `n` (shockwaves, thrust rings). */
 export function ring(dimension, centre, n, radius, life, color) {

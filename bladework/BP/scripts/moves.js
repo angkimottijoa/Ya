@@ -4,8 +4,11 @@ const h = (t, mult, range, arc, stun = 0, kb = 0.3, lift = 0, extra = {}) =>
   ({ t, mult, range, arc, stun, kb, lift, ...extra });
 const m = (anim, dur, hits, extra = {}) => ({ anim, dur, hits, ...extra });
 // Visual strokes, in player-local blocks (x right, y up, z forward):
-//   arc(tick, planeNormal, centre, radius, sweepDegrees)   line(tick, from, to)
-const arc = (t, n, c, r, s = 230) => ({ t, n, c, r, s });
+//   arc(tick, axis, from, centre, radius, sweepDegrees): the blade tip starts in direction `from` (seen from the
+//   centre) and turns about `axis` by the right-hand rule, so the trail is drawn the way the blade really travels.
+//   line(tick, from, to)
+const arc = (t, n, from, c, r, s = 200) => ({ t, n, from, c, r, s });
+const RIGHT_TO_LEFT = [0.12, -1, 0], LEFT_TO_RIGHT = [0.12, 1, 0], OVERHEAD = [1, 0, 0];
 const line = (t, a, b) => ({ t, a, b });
 
 export const CLASSES = {
@@ -13,20 +16,20 @@ export const CLASSES = {
     gain: 7, cost: 100, guard: true, strikes: 3,
     // `side` throws the target the way the blade travels: -1 to the player's left, +1 to the right
     combo: [
-      m("sword.c1", 13, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: -1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(3, [0.14, 1, 0.05], [0, 1.25, 0.5], 2.8)] }),       // cut from the right
-      m("sword.c2", 13, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: 1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(3, [0.14, -1, -0.05], [0, 1.3, 0.5], 2.8)] }),      // cut from the left
+      m("sword.c1", 13, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: -1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.9)] }),       // cut from the right
+      m("sword.c2", 13, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: 1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(2, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.3, 0.3], 2.9)] }),      // cut from the left
       m("sword.c3", 16, [h(4, 0.7, 3.8, 360, 6, 0.15), h(7, 0.8, 3.8, 360, 8, 0.7)],
-        { lunge: { t: 2, f: 1.15 }, fx: 1, vfx: [arc(3, [0, 1, 0], [0, 1.2, 0], 3.2, 430), arc(6, [0.12, -1, 0], [0, 1.4, 0], 3.5, 430)] }),                         // spinning cut
+        { lunge: { t: 2, f: 1.15 }, fx: 1, vfx: [arc(2, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 3.2, 400), arc(5, [0.1, -1, 0], [-1, 0, 0], [0, 1.45, 0], 3.5, 400)] }),                         // spinning cut
       m("sword.c4", 15, [h(4, 1.4, 5.0, 36, 10, 1.3)], { lunge: { t: 2, f: 1.8 }, fx: 1, thrust: true, vfx: [line(3, [0.25, 1.25, 0.6], [0.25, 1.25, 5.2])] }),      // thrust
       m("sword.c5", 21, [h(7, 2.2, 4.2, 110, 22, 0.5, 0.4, { quake: true })],
-        { lunge: { t: 3, f: 0.95 }, heavy: true, fx: 2, vfx: [arc(6, [1, 0.06, 0], [0.2, 1.5, 0.8], 3.3, 210)] }),                                                   // downward finisher
+        { lunge: { t: 3, f: 0.95 }, heavy: true, fx: 2, vfx: [arc(4, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.4, 0.6], 3.3, 150)] }),                                                   // downward finisher
     ],
     // Thrust into the chest of a stunned target.
     exec: m("sword.exec", 14, [h(5, 1.6, 5.5, 360, 0, 0.25)], { lunge: { t: 2, f: 1.5 }, fx: 2, thrust: true, vfx: [line(4, [0.25, 1.25, 0.6], [0.25, 1.25, 4.6])] }),
     dash: m("sword.dash", 14, [h(5, 1.6, 4.6, 50, 10, 0.9)], { lunge: { t: 1, f: 1.9 }, fx: 1, thrust: true, vfx: [line(4, [0.25, 1.2, 0.6], [0.25, 1.2, 5.4])] }),
-    air: m("sword.air", 13, [h(4, 1.7, 3.4, 90, 12, 0.4)], { heavy: true, fx: 2, vfx: [arc(3, [1, 0.06, 0], [0.2, 1.2, 0.7], 3.0, 210)] }),
+    air: m("sword.air", 13, [h(4, 1.7, 3.4, 90, 12, 0.4)], { heavy: true, fx: 2, vfx: [arc(2, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.2, 0.6], 3.0, 150)] }),
     skill: m("sword.skill", 24, [h(6, 1.6, 3.8, 360, 12, 0.9), h(15, 2.2, 4.0, 360, 20, 1.2, 0.35)],
-      { iframes: 6, heavy: true, vfx: [arc(5, [0, 1, 0], [0, 1.2, 0], 3.6, 460), arc(8, [0.1, -1, 0.1], [0, 1.5, 0], 3.9, 460), arc(14, [1, 0.06, 0], [0.2, 1.5, 0.9], 3.8, 220)] }),
+      { iframes: 6, heavy: true, vfx: [arc(3, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 3.6, 420), arc(7, [0.1, -1, 0.1], [-1, 0, 0], [0, 1.5, 0], 3.9, 420), arc(12, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.5, 0.7], 3.8, 150)] }),
   },
   axe: {
     gain: 13, cost: 100, guard: true, strikes: 2,

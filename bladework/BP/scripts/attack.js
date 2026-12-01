@@ -5,7 +5,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, isStunned } from "./status.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, slashArc, ring, embers, starburst, streak } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, px, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -161,6 +161,50 @@ function resolve(player, st, cur, hit, index) {
   if (!cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
 }
 
+const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * A cut is drawn as it happens: tick by tick the ribbon grows along the blade's path (head first), and because every
+ * piece lives equally long, the tail fades away behind it. It follows the player, so it stays attached during lunges.
+ */
+function drawArc(player, st, cur, s, theme) {
+  const axis = unit(s.n);
+  const f0 = unit(s.from), k0 = dot(f0, axis);
+  const start = unit([f0[0] - axis[0] * k0, f0[1] - axis[1] * k0, f0[2] - axis[2] * k0]);      // start direction, in the cut's plane
+  const side = cross(axis, start);                                                               // a quarter turn further on
+  const ticks = s.s > 300 ? 6 : 3, count = Math.ceil(s.s / 6), per = Math.ceil(count / ticks);
+  const big = cur.isSkill || cur.move.heavy ? 1.2 : 1;
+  for (let k = 0; k < ticks; k++) {
+    const draw = () => {
+      if (!alive(player) || st.cur !== cur) return;
+      const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
+      const life = 0.24 + (ticks - k) * 0.012;
+      for (let i = k * per; i < Math.min(count, (k + 1) * per); i++) {
+        const u = i / (count - 1), a = (s.s * u) * Math.PI / 180;
+        const d = [start[0] * Math.cos(a) + side[0] * Math.sin(a), start[1] * Math.cos(a) + side[1] * Math.sin(a), start[2] * Math.cos(a) + side[2] * Math.sin(a)];
+        const width = Math.max(0.2, Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.6) * big;   // thin tail, thick middle, pointed head
+        const at = radius => {
+          const x = s.c[0] + d[0] * radius, y = s.c[1] + d[1] * radius, z = s.c[2] + d[2] * radius;
+          return { x: o.x + r.x * x + f.x * z, y: o.y + y, z: o.z + r.z * x + f.z * z };
+        };
+        px(dim, at(s.r + 0.1), 0.11 * width, life, [1, 1, 1], true);            // white-hot leading edge
+        px(dim, at(s.r - 0.12 * width), 0.26 * width, life, theme.main);        // body
+        px(dim, at(s.r - 0.42 * width), 0.24 * width, life * 0.9, theme.alt);
+        px(dim, at(s.r - 0.74 * width), 0.2 * width, life * 0.8, theme.deep);   // dark inner edge
+        if (i % 5 === 0) px(dim, at(s.r - 1.05 * width - Math.random() * 0.3), 0.1, life * 0.7, theme.alt);   // loose pixels flaking off inside
+        if (i % 9 === 0) embers(dim, at(s.r), theme.main);
+      }
+      if (k === ticks - 1 && s.s > 300) {
+        const n = { x: r.x * axis[0] + f.x * axis[2], y: axis[1], z: r.z * axis[0] + f.z * axis[2] };
+        ring(dim, { x: o.x, y: o.y + s.c[1], z: o.z }, n, s.r * 1.3, 0.4, theme.alt);          // full turns end in a ring
+      }
+    };
+    if (k === 0) draw(); else after(k, draw);
+  }
+}
+
 /** Draws the move's authored strokes (see `vfx` in moves.js): big layered arcs for cuts, lines and rings for thrusts. */
 function scheduleTrail(player, st, cur) {
   const strokes = cur.move.vfx;
@@ -172,21 +216,8 @@ function scheduleTrail(player, st, cur) {
       const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
       const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
       const dir = p => { const l = Math.hypot(...p) || 1; return { x: (r.x * p[0] + f.x * p[2]) / l, y: p[1] / l, z: (r.z * p[0] + f.z * p[2]) / l }; };
-      if (s.n) {
-        const life = s.s > 300 ? 0.42 : 0.3, n = dir(s.n), c = at(s.c);
-        slashArc(dim, c, n, s.r, life, s.s / life, theme);
-        if (s.s > 300) ring(dim, c, n, s.r * 1.3, 0.4, theme.alt);       // full turns throw out a ring as well
-        starburst(dim, c, s.r * 0.9, theme.main);                         // flash at the heart of the stroke
-        // motes thrown off along the arc: two directions in the cut's plane, built from the normal
-        const u = Math.abs(n.y) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: -n.z, y: 0, z: n.x };
-        const ul = Math.hypot(u.x, u.y, u.z) || 1, ux = u.x / ul, uy = u.y / ul, uz = u.z / ul;
-        const v = { x: n.y * uz - n.z * uy, y: n.z * ux - n.x * uz, z: n.x * uy - n.y * ux };
-        for (let i = 0; i < 10; i++) {
-          const a = Math.random() * Math.PI * 2, R = s.r * (0.75 + Math.random() * 0.35);
-          embers(dim, { x: c.x + (ux * Math.cos(a) + v.x * Math.sin(a)) * R, y: c.y + (uy * Math.cos(a) + v.y * Math.sin(a)) * R,
-            z: c.z + (uz * Math.cos(a) + v.z * Math.sin(a)) * R }, i % 2 ? theme.main : theme.alt);
-        }
-      } else {                                                           // thrust: piercing lines and rings along the lunge
+      if (s.n) { drawArc(player, st, cur, s, theme); return; }
+      {                                                                  // thrust: piercing lines and rings along the lunge
         const d = [s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]];
         const n = dir(d), tip = at(s.b), mid = at(s.a.map((v, i) => (v + s.b[i]) / 2)), len = Math.hypot(...d);
         const off = (p, k) => ({ x: p.x + n.x * k, y: p.y + n.y * k, z: p.z + n.z * k });
