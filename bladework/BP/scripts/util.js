@@ -18,6 +18,17 @@ export function knock(entity, dir, force, up = 0) {
     try { entity.applyKnockback(dir.x, dir.z, force, up); } catch { /* immune to knockback */ }
   }
 }
+/** Throws a target: mobs take a direct impulse (their own hurt-knockback cannot overwrite it), players a knockback. */
+export function hurl(entity, dir, force, up = 0) {
+  if (entity.typeId !== "minecraft:player") {
+    try {
+      if (up > 0.5) entity.clearVelocity();
+      entity.applyImpulse({ x: dir.x * force * 0.5, y: up, z: dir.z * force * 0.5 });
+      return;
+    } catch { /* fall back to knockback */ }
+  }
+  knock(entity, dir, force, up);
+}
 export function sfx(entity, id, volume = 1, pitch = 1) {
   try { entity.dimension.playSound(id, entity.location, { volume, pitch }); } catch { /* unknown sound */ }
 }

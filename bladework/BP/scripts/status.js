@@ -10,6 +10,7 @@ export const STUN = {
   PLAYER_DAMAGE: 12,   // series damage that stuns a player
   MOB_SHARE: 0.6,      // ...or this share of a mob's max health (at most 40); mobs under MOB_MIN_HEALTH are never stunned
   MOB_MIN_HEALTH: 30,
+  BOSS_DAMAGE: 50,     // series damage that stuns a boss-class mob
   TICKS: 40,           // stun length (2 s)
   PIERCE_BONUS: 20,    // extra stun when the chest thrust lands (1 s)
   IMMUNITY: 100,       // no new stun for this long after one ends
@@ -52,13 +53,14 @@ export function stun(entity, ticks = STUN.TICKS) {
 /** Counts a hit towards a stun. Returns true when this hit caused one. */
 export function noteDamage(target, amount) {
   const t = now(), id = target.id;
-  if (!alive(target) || UNSTOPPABLE.has(target.typeId) || isStunned(id) || t < (immune.get(id) ?? -1)) return false;
+  if (!alive(target) || isStunned(id) || t < (immune.get(id) ?? -1)) return false;
   const list = (recent.get(id) ?? []).filter(h => t - h.t <= STUN.WINDOW);
   list.push({ t, dmg: amount }); recent.set(id, list);
   const total = list.reduce((sum, h) => sum + h.dmg, 0);
   const max = health(target)?.effectiveMax ?? 20;
   if (!isPlayer(target) && max < STUN.MOB_MIN_HEALTH) return false;      // small mobs simply die; they are not worth a stun
-  const need = isPlayer(target) ? STUN.PLAYER_DAMAGE : Math.min(40, max * STUN.MOB_SHARE);
+  // bosses (warden, wither, ...) can be stunned too, but it takes more
+  const need = isPlayer(target) ? STUN.PLAYER_DAMAGE : UNSTOPPABLE.has(target.typeId) ? STUN.BOSS_DAMAGE : Math.min(40, max * STUN.MOB_SHARE);
   if (total < need) return false;
   stun(target);
   return true;

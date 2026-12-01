@@ -5,7 +5,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, isStunned } from "./status.js";
-import { now, alive, flat, facing, rightOf, knock, sfx, fx, effect, shake, health, after, slashArc, ring, embers, starburst, streak } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, slashArc, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -79,15 +79,19 @@ function hitEffects(player, cur, hit, target, launch) {
   const dir = hit.side ? (flat({ x: away.x * 0.45 + r.x * hit.side, z: away.z * 0.45 + r.z * hit.side }) ?? away) : away;
   const big = cur.move.heavy || cur.isSkill;
   if (!UNSTOPPABLE.has(target.typeId)) {
-    const lift = launch ? 0.95 : hit.lift;
-    if (hit.kb > 0 || lift) knock(target, dir, launch ? 0.15 : hit.kb, lift);
+    const lift = launch ? 1.0 : hit.lift, force = launch ? 0.15 : hit.kb;
+    // thrown a tick after the damage, so the game's own hurt reaction does not swallow it
+    if (force > 0 || lift) after(1, () => { if (alive(target)) hurl(target, dir, force, lift); });
     const isMob = target.typeId !== "minecraft:player";
     effect(target, "slowness", big ? 4 : 2, 255);                  // hit-stop: the target freezes for an instant
     if (hit.stun > 0) {
       effect(target, "slowness", hit.stun, 6);
       if (isMob) effect(target, "weakness", Math.max(10, hit.stun), 20);
     }
-    if (isMob && (launch || cur.aerial)) effect(target, "levitation", launch ? 9 : 5, launch ? 3 : 1);   // hang in the air for the follow-up
+    if (launch || (cur.aerial && !cur.move.dive)) {          // carried up and held in the air for the follow-up
+      effect(target, "levitation", launch ? 11 : 6, launch ? 4 : 2);
+      effect(target, "slow_falling", launch ? 50 : 30, 0);
+    } else if (cur.aerial) { try { target.removeEffect("slow_falling"); target.removeEffect("levitation"); } catch { /* none */ } }   // the dive slams it down
   }
   if (cur.w.fire) { try { target.setOnFire(4 * cur.w.fire, true); } catch { /* fire immune */ } }
   const l = target.location, at = { x: l.x, y: l.y + 1, z: l.z }, dim = target.dimension;
@@ -219,14 +223,14 @@ function scheduleTrail(player, st, cur) {
 
 function pickMove(player, st, w, t) {
   const cls = CLASSES[w.cls];
-  const victim = cls.exec ? stunnedTargetFor(player) : null;
-  if (victim) { st.combo = 0; st.air = null; return { move: cls.exec, exec: victim }; }
-  if (st.air && t < st.air.until && cls.aerial && st.air.step < cls.aerial.length) {
+  if (st.air && t < st.air.until && cls.aerial && st.air.step < cls.aerial.length) {      // an opened air combo comes first
     const move = cls.aerial[st.air.step++];
     if (st.air.step >= cls.aerial.length) st.air = null;       // the dive ends the air combo
     return { move, aerial: true };
   }
   st.air = null;
+  const victim = cls.exec ? stunnedTargetFor(player) : null;
+  if (victim) { st.combo = 0; return { move: cls.exec, exec: victim }; }
   if (player.isSneaking && cls.skill && st.gauge >= cls.cost) {
     st.gauge -= cls.cost; st.combo = 0;
     flash(st, "bw.skill." + w.cls, t, 30);
