@@ -40,19 +40,19 @@
      ]
     },
     "uv": {
-     "texture_width": 1120,
-     "texture_height": 160,
+     "texture_width": 1792,
+     "texture_height": 256,
      "flipbook": {
       "base_UV": [
        0,
        0
       ],
       "size_UV": [
-       160,
-       160
+       256,
+       256
       ],
       "step_UV": [
-       160,
+       256,
        0
       ],
       "max_frame": 7,
