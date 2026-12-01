@@ -183,9 +183,11 @@ def living(style):
     anim(f"{style}.hit", [(0, S), (0.06, flinch), (0.3, S)])
     reel = P(S, w=[-26, 8, 0], ra=[-30, 0, 62], rf=-25, la=[-30, 0, -62], lf=-25, grip=False, hd=[-14, 0, 0], ll=[14, 0, -4], ls=20, rl=[-24, 10, 4], rs=30)
     anim(f"{style}.stagger", [(0, S), (0.12, reel), (0.55, P(reel, w=[-18, 4, 0], rp=[0, 0, 1])), (0.9, S)])
-    slump = P(S, w=[34, 6, 0], ra=[-14, 0, 14], rf=-22, la=[-10, 0, -12], lf=-18, grip=False, hd=[26, 0, 0], **legs(0.1, 0.75))
-    sway = P(slump, w=[30, -8, 4], hd=[24, 8, 0])
-    anim(f"{style}.stun", [(0, S), (0.15, slump), (0.8, sway), (1.5, slump), (2.2, sway), (3.0, slump)])     # dazed: slumped and swaying
+    # dazed: thrown back on its heels, chest open, arms hanging wide, head lolling - and swaying
+    reel0 = P(S, w=[-34, 4, 0], ra=[20, 0, 46], rf=-20, la=[20, 0, -46], lf=-20, grip=False, hd=[-22, 0, 0], ll=[22, 0, -6], ls=26, rl=[-30, 10, 6], rs=44, rp=[0, 0, 2.5])
+    reel1 = P(S, w=[-22, -8, 5], ra=[10, 0, 34], rf=-28, la=[14, 0, -38], lf=-24, grip=False, hd=[-12, 10, 0], ll=[14, 0, -6], ls=30, rl=[-22, 10, 6], rs=40, rp=[0, 0, 1.5])
+    reel2 = P(S, w=[-26, 8, -5], ra=[14, 0, 38], rf=-24, la=[10, 0, -34], lf=-28, grip=False, hd=[-16, -10, 0], ll=[16, 0, -6], ls=28, rl=[-24, 10, 6], rs=42, rp=[0, 0, 1.5])
+    anim(f"{style}.stun", [(0, S), (0.12, reel0), (0.6, reel1), (1.3, reel2), (2.0, reel1), (2.7, reel2), (3.4, reel1), (4.0, reel2)])
     # dodges
     tuck = dict(w=[52, 0, 0], ra=[-70, 0, 10], rf=-110, la=[-70, 0, -10], lf=-110, ll=[-112, 0, 0], ls=122, rl=[-104, 0, 0], rs=122, grip=False, hd=[30, 0, 0])
     keys = [(0, S), (0.06, P(S, w=[40, 0, 0], grip=False, **legs(0.4, 0.8)))]
@@ -311,11 +313,14 @@ def build_attacks(DUR):
     thrust("sword.c4", S, 0.20, 0.70, start=c("sword.c3", S), power=1.1)
     chop("sword.c5", S, 0.35, 1.0, start=c("sword.c4", S), power=1.25, hop=4)
     thrust("sword.dash", S, 0.25, 0.75)
-    # chest thrust on a stunned target: draw the blade right back, hold, then drive it straight in and twist
-    back = P(S, ra=[42, 0, 26], rf=-112, it=[70, 0, 0], la=[-70, 30, 0], lf=-35, **torso(62, -6), **legs(-0.15, 0.4))
-    stab = P(S, ra=[-80, 0, 0], rf=-4, it=[84, 0, 0], la=[35, 0, -28], lf=-50, **torso(-46, 26), **legs(1.0, 0.5), rp=[0, 0, -3])
-    anim("sword.exec", [(0, S), (0.28, back), (0.42, P(back, **torso(66, -8))), (0.50, stab),
-                        (0.80, P(stab, it=[84, 0, 30], **torso(-50, 28))), (0.98, P(S, ra=[-40, 0, 10], rf=-50, **torso(10, 10), **legs(0.4, 0.2))), (1.2, S)])
+    # chest thrust on a stunned target: sink low and draw the blade right back, hold the tension, then step through and
+    # drive it straight in with the whole body; lean on it and twist; rip it out to the side
+    load = P(S, ra=[48, 0, 28], rf=-116, it=[70, 0, 0], la=[-84, 34, 0], lf=-28, **torso(68, 4), **legs(-0.2, 0.75), rp=[0, 0, 2.5])
+    tense = P(load, ra=[54, 0, 30], rf=-120, **torso(72, 2), rp=[0, 0, 3.2])
+    stab = P(S, ra=[-84, 0, -2], rf=-2, it=[86, 0, 0], la=[44, 0, -34], lf=-46, **torso(-54, 30), **legs(1.0, 0.6), rp=[0, 0, -6])
+    deep = P(stab, ra=[-88, 0, -2], it=[86, 0, 34], **torso(-58, 34), rp=[0, 0, -7])
+    rip = P(S, ra=HS(-18, 10), rf=-12, it=[10, 0, 0], la=[-30, 0, -30], lf=-60, **torso(38, 8), **legs(0.5, 0.3), rp=[0, 0, -2])
+    anim("sword.exec", [(0, S), (0.34, load), (0.6, tense), (0.70, stab), (0.78, deep), (1.08, deep), (1.2, rip), (1.34, rip), (1.55, S)])
     # the flurry: short, violent cuts with the whole body behind them
     cut_r2l("sword.f1", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35)
     cut_l2r("sword.f2", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35)

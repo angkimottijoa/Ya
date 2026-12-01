@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 15, 0]
-LABEL = "v2.4"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 16, 0]
+LABEL = "v2.5"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -583,6 +583,22 @@ write(os.path.join(RP, "particles", "dust.particle.json"), {"format_version": "1
         "minecraft:particle_appearance_tinting": {"color": [
             "variable.color.r*(0.75+0.25*variable.particle_random_2)", "variable.color.g*(0.75+0.25*variable.particle_random_2)",
             "variable.color.b*(0.75+0.25*variable.particle_random_2)", 1]}}}})
+def sigil(path):
+    """Pixel-art mark for a stunned target: a broken ring with a slanted cross through it."""
+    N = 21; img = Image.new("RGBA", (N, N), (0, 0, 0, 0)); c = (N - 1) / 2
+    for y in range(N):
+        for x in range(N):
+            dx, dy = x - c, y - c; r = math.hypot(dx, dy); a = math.degrees(math.atan2(dy, dx)) % 90
+            on = (8.2 <= r <= 9.6 and 12 < a < 78) or (abs(dx - dy) <= 0.8 and r < 7) or (abs(dx + dy) <= 0.8 and r < 7) or (r < 1.6)
+            tick = (abs(dx) <= 0.6 or abs(dy) <= 0.6) and 9.6 < r <= 10.5
+            if on or tick: img.putpixel((x, y), (255, 255, 255, 255) if r < 1.6 or tick else (255, 235, 235, 255))
+    img.save(path)
+sigil(os.path.join(RP, "textures", "particle", "bw_mark.png"))
+particle("bw:mark", dict(ONE, **TINT, **{     # hangs over the chest, always facing the viewer, visible through the glow
+    "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+    "minecraft:particle_initial_spin": {"rotation": 0, "rotation_rate": 50},
+    "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "lookat_xyz",
+        "uv": {"texture_width": 21, "texture_height": 21, "uv": [0, 0], "uv_size": [21, 21]}}}), tex="bw_mark")
 particle("bw:ember", {    # glowing motes thrown off a blade stroke
     "minecraft:emitter_rate_instant": {"num_particles": 7}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
     "minecraft:emitter_shape_sphere": {"radius": 0.3, "direction": "outwards"},

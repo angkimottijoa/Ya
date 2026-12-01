@@ -109,6 +109,14 @@ export function glow(dimension, loc, size, life, color) {
     dimension.spawnParticle("bw:trail", loc, vars);
   } catch { /* particle unavailable */ }
 }
+/** The sigil shown over a stunned target's chest. */
+export function mark(dimension, loc, size, life) {
+  try {
+    const vars = colored(size, [1, 0.12, 0.12]);
+    vars.setFloat("variable.life", life);
+    dimension.spawnParticle("bw:mark", loc, vars);
+  } catch { /* particle unavailable */ }
+}
 /** Spiky burst of light. */
 export function starburst(dimension, loc, size, color = [1, 1, 1]) {
   try { dimension.spawnParticle("bw:star", loc, colored(size, color)); } catch { /* particle unavailable */ }

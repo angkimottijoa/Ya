@@ -25,7 +25,7 @@ export const CLASSES = {
         { lunge: { t: 3, f: 0.95 }, heavy: true, fx: 2, vfx: [arc(4, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.4, 0.6], 3.3, 150)] }),                                                   // downward finisher
     ],
     // Thrust into the chest of a stunned target: a deliberate wind-up, then a straight, deep thrust.
-    exec: m("sword.exec", 24, [h(10, 1.8, 5.5, 360, 0, 0.2)], { lunge: { t: 8, f: 1.3 }, fx: 2, thrust: true, vfx: [line(9, [0.25, 1.25, 0.6], [0.25, 1.25, 4.6])] }),
+    exec: m("sword.exec", 31, [h(14, 2.0, 5.5, 360, 0, 0.2)], { lunge: { t: 12, f: 1.5 }, fx: 2, thrust: true, vfx: [line(13, [0.25, 1.25, 0.6], [0.25, 1.25, 4.6])] }),
     // Blows rained on a target the thrust has opened up (no recovery between them).
     flurry: [
       m("sword.f1", 5, [h(1, 0.8, 4.2, 140, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.7)] }),

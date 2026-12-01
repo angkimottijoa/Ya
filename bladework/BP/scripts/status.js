@@ -3,21 +3,26 @@
 import { UNSTOPPABLE } from "./config.js";
 import { getState } from "./state.js";
 import { action } from "./living.js";
-import { now, alive, health, effect, sfx, facing, starburst, glow } from "./util.js";
+import { now, alive, health, effect, sfx, facing, starburst, glow, mark, ring } from "./util.js";
 
 export const STUN = {
-  WINDOW: 40,          // losing SHARE of max health within this many ticks (2 s) causes a stun
-  SHARE: 0.4,
-  MOB_MIN_HEALTH: 30,  // mobs with less health than this are never stunned (one blow would do it)
-  BOSS_WINDOW: 80,     // boss-class mobs have far too much health for that rule: a fixed amount in 4 s instead
-  BOSS_DAMAGE: 50,
+  // Every blow fills the target's stagger meter; at 100 it is stunned. A blow adds a flat amount plus more for the
+  // share of health it took, so a rapid beating stuns anyone, and heavy damage does it sooner. The meter drains
+  // again once the blows stop.
+  PER_HIT: 16,
+  PER_SHARE: 150,      // extra points for a blow that takes all of the target's health (40% of it = 60 points)
+  MAX_ADD: 90,         // one blow alone never stuns
+  DECAY_DELAY: 24,     // ticks without being hit before the meter starts to drain
+  DECAY: 1.0,          // points per tick after that
+  MOB_MIN_HEALTH: 30,  // mobs with less health than this are never stunned (they simply die)
+  BOSS_ADD: 18,        // boss-class mobs: a fixed amount per blow (a full chain with every hit landing does it)
   TICKS: 60,           // stun length (3 s)
   PIERCE_BONUS: 20,    // extra stun when the chest thrust lands (1 s)
   IMMUNITY: 100,       // no new stun for this long after one ends
   HIT_LOCK: 10,        // a player who was just hit cannot attack for this long (0.5 s)
 };
 
-const recent = new Map();     // id -> [{t, dmg}]
+const recent = new Map();     // id -> { v: stagger meter, last: tick of the last blow }
 const stunned = new Map();    // id -> {entity, until, pierced}
 const immune = new Map();     // id -> tick
 
@@ -53,18 +58,17 @@ export function stun(entity, ticks = STUN.TICKS) {
   action(entity, st, "onehand.stun", t);
 }
 
-/** Counts health lost to a hit towards a stun. Returns true when this hit caused one. */
+/** Adds a blow (and the health it took) to the target's stagger meter. Returns true when this blow stunned it. */
 export function noteDamage(target, amount) {
   const t = now(), id = target.id;
   if (!alive(target) || isStunned(id) || t < (immune.get(id) ?? -1)) return false;
   const boss = UNSTOPPABLE.has(target.typeId), max = health(target)?.effectiveMax ?? 20;
   if (!isPlayer(target) && !boss && max < STUN.MOB_MIN_HEALTH) return false;
-  const window = boss ? STUN.BOSS_WINDOW : STUN.WINDOW;
-  const list = (recent.get(id) ?? []).filter(h => t - h.t <= window);
-  list.push({ t, dmg: amount }); recent.set(id, list);
-  const total = list.reduce((sum, h) => sum + h.dmg, 0);
-  const need = boss ? STUN.BOSS_DAMAGE : max * STUN.SHARE;
-  if (total < need || list.length < 2) return false;      // never from a single blow: it takes a series
+  const m = recent.get(id) ?? { v: 0, last: t };
+  m.v = Math.max(0, m.v - Math.max(0, t - m.last - STUN.DECAY_DELAY) * STUN.DECAY);      // drained while left alone
+  m.v += boss ? STUN.BOSS_ADD : Math.min(STUN.MAX_ADD, STUN.PER_HIT + STUN.PER_SHARE * amount / max);
+  m.last = t; recent.set(id, m);
+  if (m.v < 100) return false;
   stun(target);
   return true;
 }
@@ -94,18 +98,23 @@ export function pierce(target) {
   if (isPlayer(target)) { getState(target).stunUntil = s.until; redScreen(target, (s.until - t) / 20); }
 }
 
-/** A red light burning in the chest of a stunned target: where the thrust goes. */
+/** A stunned target is marked for the thrust: a red light blazing in its chest, a sigil over it, a red aura around it. */
 function heartLight(entity, t) {
   const l = entity.location, f = facing(entity), dim = entity.dimension;
   let y = l.y + 1.1;
   try { y = l.y + (entity.getHeadLocation().y - l.y) * 0.72; } catch { /* keep the default height */ }
-  const beat = t % 12 < 6 ? 1 : 0.7;                              // pulses like a heartbeat
-  for (const k of [0.32, -0.32]) {                                // seen from the front and from behind
+  const beat = t % 12 < 6 ? 1 : 0.72;                            // pulses like a heartbeat
+  for (const k of [0.34, -0.34]) {                                // seen from the front and from behind
     const at = { x: l.x + f.x * k, y, z: l.z + f.z * k };
-    glow(dim, at, 0.55 * beat, 0.3, [1, 0.05, 0.05]);
-    glow(dim, at, 0.22 * beat, 0.3, [1, 0.6, 0.5]);
+    glow(dim, at, 1.1 * beat, 0.3, [1, 0.02, 0.02]);              // wide red blaze
+    glow(dim, at, 0.6 * beat, 0.3, [1, 0.1, 0.05]);
+    glow(dim, at, 0.24 * beat, 0.3, [1, 0.75, 0.6]);              // hot core
   }
-  if (t % 12 === 0) starburst(dim, { x: l.x + f.x * 0.32, y, z: l.z + f.z * 0.32 }, 0.9, [1, 0.1, 0.1]);
+  if (t % 6 === 0) mark(dim, { x: l.x, y, z: l.z }, 0.62 * (t % 12 === 0 ? 1.12 : 1), 0.34);        // the sigil: strike here
+  if (t % 12 === 0) {
+    ring(dim, { x: l.x, y: l.y + 0.1, z: l.z }, { x: 0, y: 1, z: 0 }, 1.5, 0.55, [1, 0.05, 0.08]);   // aura rippling out at its feet
+    starburst(dim, { x: l.x + f.x * 0.34, y, z: l.z + f.z * 0.34 }, 1.3, [1, 0.1, 0.1]);
+  }
 }
 
 export function tickStatus() {
@@ -119,6 +128,6 @@ export function tickStatus() {
   }
   if (t % 200 === 0) {
     for (const [id, until] of immune) if (until < t) immune.delete(id);
-    for (const [id, list] of recent) if (!list.some(h => t - h.t <= STUN.BOSS_WINDOW)) recent.delete(id);
+    for (const [id, m] of recent) if (t - m.last > 200) recent.delete(id);
   }
 }

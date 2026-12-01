@@ -149,14 +149,14 @@ function resolve(player, st, cur, hit, index) {
     const now2 = health(e)?.currentValue;
     const lost = before !== undefined && now2 !== undefined ? Math.max(0, before - now2) : dmg;    // what actually got through armour
     hitEffects(player, cur, hit, e);
-    if (cur.exec) pierce(e); else noteDamage(e, lost);
+    if (cur.exec) { pierce(e); execImpact(player, e); } else noteDamage(e, lost);
     if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill);
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
   if (!targets.length) return;
   hitSound(player, cur);
   shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");   // the view kicks with every hit that lands
-  effect(player, "slowness", 2, 3);                                                // hit-stop on the attacker: barely a beat
+  if (!cur.exec) effect(player, "slowness", 2, 3);                                 // hit-stop on the attacker: barely a beat (the thrust has its own, longer one)
   if (!cur.isSkill) st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + cls.gain * Math.min(targets.length, 3));
   st.lastCombat = t;
   if (boost > 1) st.buffUntil = 0;
@@ -195,6 +195,27 @@ function drawArc(player, st, cur, s, theme) {
     embers(dim, { x: centre.x + Math.cos(a) * s.r * 0.9, y: centre.y + (Math.random() - 0.5) * 0.6, z: centre.z + Math.sin(a) * s.r * 0.9 }, i % 2 ? theme.main : theme.alt);
   }
   if (s.s > 300) ring(dim, centre, world(axis), s.r * 1.3, 0.4, theme.alt);
+}
+
+/** The chest thrust lands: an impact frame. Both freeze for a beat, the screen blinks dark, light bursts from the wound. */
+function execImpact(player, target) {
+  const l = target.location, at = { x: l.x, y: l.y + 1.1, z: l.z }, dim = target.dimension, f = facing(player), r = rightOf(f);
+  for (const who of [player, target]) {
+    effect(who, "slowness", 6, 255);
+    if (who.typeId === "minecraft:player") {
+      try { who.camera.fade({ fadeColor: { red: 0.08, green: 0, blue: 0 }, fadeTime: { fadeInTime: 0, holdTime: 0.03, fadeOutTime: 0.3 } }); } catch { /* camera API unavailable */ }
+    }
+  }
+  starburst(dim, at, 4.5, [1, 1, 1]); starburst(dim, at, 3.2, [1, 0.1, 0.15]);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+    streak(dim, at, { x: r.x * Math.cos(a), y: Math.sin(a), z: r.z * Math.cos(a) }, 4 + Math.random() * 3, i % 2 ? [1, 1, 1] : [1, 0.15, 0.2]);   // light bursting out
+  }
+  streak(dim, at, { x: f.x, y: 0, z: f.z }, 9, [1, 0.2, 0.25]);                         // and straight through the back
+  ring(dim, at, { x: f.x, y: 0, z: f.z }, 2.4, 0.35, [1, 0.15, 0.2]);
+  for (let i = 0; i < 4; i++) embers(dim, at, i % 2 ? [1, 0.1, 0.1] : [1, 0.7, 0.6]);
+  sfx(player, "bw.clash", 1, 0.75); sfx(player, "bw.thud", 1, 0.7);
+  shake(player, 1.2, 0.3, "rotational");
 }
 
 /** Draws the move's authored strokes (see `vfx` in moves.js): big layered arcs for cuts, lines and rings for thrusts. */
