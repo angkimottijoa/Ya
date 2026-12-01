@@ -42,7 +42,8 @@ export const CFG = {
   EVADE_BACK: 0.7,            // while backstepping, blows reach only this share of their range
   EVADE_SIDE: 0.45,           // while sidestepping, thrust lanes are this narrow and cones much tighter
   MOB_WINDUP: 5,              // ticks of visible preparation before every mob move (heavy moves get 2 more)
-  MOB_HIT_LOCK: 30,           // a mob or boss that was just hit cannot start an attack (or parry, or dodge) for 1.5 s
+  MOB_HIT_LOCK: 30,           // a mob that was just hit cannot start an attack for 1.5 s
+  BOSS_HIT_LOCK: 26,          // a boss: 1.3 s (no attack, parry or dodge)
   BOSS_LOCK_GAP: 20,          // ...but a boss cannot be locked again for this long afterwards, or a combo would hold it forever
   BOSS_WINDUP: 4,             // bosses prepare this much longer still (half of it on the timed steps inside their strings)
   AIM_LOCK: 3,                // ticks before a blow lands at which its direction is fixed: a late sidestep makes it miss

@@ -203,7 +203,8 @@ export function mobHit(mob, big) {
   const t = now(), k = locked.get(mob.id);
   if (!k || t >= k.again) {
     const boss = !!DUEL[mob.typeId] || BRAINED.has(mob.typeId);
-    locked.set(mob.id, { until: t + CFG.MOB_HIT_LOCK, again: t + CFG.MOB_HIT_LOCK + (boss ? CFG.BOSS_LOCK_GAP : 0) });
+    const lock = boss ? CFG.BOSS_HIT_LOCK : CFG.MOB_HIT_LOCK;
+    locked.set(mob.id, { until: t + lock, again: t + lock + (boss ? CFG.BOSS_LOCK_GAP : 0) });
     if (locked.size > 300) for (const [id, v] of locked) if (v.again < t) locked.delete(id);
   }
   const cur = active.get(mob.id);

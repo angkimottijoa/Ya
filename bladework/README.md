@@ -113,7 +113,7 @@ The dodge and the blows it answers are tuned to each other:
   or guarded even when the attacker ends up past you; thrust lanes are swept from the launch point for the same reason.
 - **No guard mashing.** A guard raised again within `PARRY_SPAM` ticks of the last one parries for only 2 ticks.
 - **Being hit.** A player who is struck cannot attack for 1.1 s (dodging and guarding still work). A mob or boss that is
-  struck cannot start an attack, parry or dodge for 1.5 s (`MOB_HIT_LOCK`); a heavy move already under way is not
+  struck cannot start an attack, parry or dodge for 1.5 s (`MOB_HIT_LOCK`; bosses 1.3 s, `BOSS_HIT_LOCK`); a heavy move already under way is not
   stopped by light hits, and a boss cannot be locked again for 1 s afterwards (`BOSS_LOCK_GAP`). Stuns last 4 s.
 
 ## Boss patterns
