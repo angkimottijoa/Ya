@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 26, 0]
-LABEL = "v3.4"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 27, 0]
+LABEL = "v3.5"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -263,19 +263,7 @@ LANG.update({
  "bw.ui.g6": ("§7Sneak + use the Codex to quickly toggle battle mode. Commands: /scriptevent bw:menu, /scriptevent bw:toggle",
               "§7웅크린 채 교본을 사용하면 전투 모드를 바로 전환합니다. 명령어: /scriptevent bw:menu, /scriptevent bw:toggle"),
 })
-for i, lang in enumerate(("en_US", "ko_KR")):
-    lines = []
-    for k, v in LANG.items():
-        if "\n" in v[i]:          # multi-line entries become <key>.t (title) + <key>.b (body)
-            t, b = v[i].split("\n", 1)
-            lines += [f"{k}.t={t}", f"{k}.b={b}"]
-        else:
-            lines.append(f"{k}={v[i]}")
-    head = [f"pack.name=Bladework Combat {LABEL}",
-            "pack.description=" + ("Combos, dodges, guards, parries and weapon arts.",
-                                   "콤보, 회피, 가드, 패링, 무기 기술 전투 시스템.")[i]]
-    for pack in (BP, RP):
-        write(os.path.join(pack, "texts", f"{lang}.lang"), "\n".join(head + (lines if pack == RP else [])) + "\n")
+# (the language files are written at the end of this script, once every name is known)
 for pack in (BP, RP):
     write(os.path.join(pack, "texts", "languages.json"), ["en_US", "ko_KR"])
 
@@ -795,17 +783,19 @@ write(os.path.join(RP, "render_controllers", "bw_duelist.render_controllers.json
     "controller.render.bw.duelist": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}}})
 write(os.path.join(BP, "loot_tables", "entities", "bw_duelist_gear.json"), {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "bw:iron_blade", "weight": 1}]}]})
 
-def boss(name, en, ko, health, damage, speed, follow, xp, egg, skin, loot):
-    boss_skin(os.path.join(RP, "textures", "entity", f"bw_{name}.png"), *skin)
+def boss(name, en, ko, health, damage, speed, follow, xp, egg, skin, loot, beast=None):
+    """`beast`: (geometry id, (width, height)) for a boss with a model of its own instead of the armoured humanoid."""
+    if not beast: boss_skin(os.path.join(RP, "textures", "entity", f"bw_{name}.png"), *skin)
     LANG[f"entity.bw:{name}.name"] = (en, ko)
     LANG[f"item.spawn_egg.entity.bw:{name}.name"] = (f"Spawn {en}", f"{ko} 생성 알")
     write(os.path.join(RP, "entity", f"bw_{name}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": f"bw:{name}", "materials": {"default": "entity_alphatest"},
-        "textures": {"default": f"textures/entity/bw_{name}"}, "geometry": {"default": "geometry.bw.player"},
-        "scripts": {"pre_animation": ["variable.bw_walk = math.cos(query.modified_distance_moved * 38.17) * math.min(query.modified_move_speed, 1.0) * 46.0;"],
-                    "animate": ["look", "walk"]},
-        "animations": {"look": "animation.bw.duelist.look", "walk": "animation.bw.duelist.walk"},
-        "render_controllers": ["controller.render.bw.duelist"], "enable_attachables": True,
+        "textures": {"default": f"textures/entity/bw_{name}"}, "geometry": {"default": beast[0] if beast else "geometry.bw.player"},
+        "scripts": {"pre_animation": [f"variable.bw_walk = math.cos(query.modified_distance_moved * {22 if beast else 38.17}) * math.min(query.modified_move_speed, 1.0) * {34.0 if beast else 46.0};"],
+                    "animate": ["look", "walk"] + (["idle"] if beast else [])},
+        "animations": {"look": "animation.bw.rv.look", "walk": "animation.bw.rv.walk", "idle": "animation.bw.rv.idle"} if beast
+                      else {"look": "animation.bw.duelist.look", "walk": "animation.bw.duelist.walk"},
+        "render_controllers": ["controller.render.bw.duelist"], "enable_attachables": not beast,
         "spawn_egg": {"base_color": egg[0], "overlay_color": egg[1]}}}})
     write(os.path.join(BP, "loot_tables", "entities", f"bw_{name}.json"), {"pools": [
         {"rolls": 1, "entries": [{"type": "item", "name": item, "weight": 1, "functions": [{"function": "set_count", "count": {"min": lo, "max": hi}}]}]}
@@ -814,24 +804,24 @@ def boss(name, en, ko, health, damage, speed, follow, xp, egg, skin, loot):
         "description": {"identifier": f"bw:{name}", "is_spawnable": True, "is_summonable": True, "is_experimental": False},
         "components": {
             "minecraft:type_family": {"family": ["monster", "mob", "bw_duelist"]},
-            "minecraft:collision_box": {"width": 0.6, "height": 1.9},
+            "minecraft:collision_box": {"width": beast[1][0], "height": beast[1][1]} if beast else {"width": 0.6, "height": 1.9},
             "minecraft:health": {"value": health, "max": health},
             "minecraft:attack": {"damage": damage},
             "minecraft:movement": {"value": speed},
-            "minecraft:knockback_resistance": {"value": 0.55},
+            "minecraft:knockback_resistance": {"value": 0.85 if beast else 0.55},
             "minecraft:follow_range": {"value": follow, "max": follow},
             "minecraft:boss": {"should_darken_sky": False, "hud_range": 40},
             "minecraft:nameable": {"always_show": False},
             "minecraft:experience_reward": {"on_death": str(xp)},
             "minecraft:loot": {"table": f"loot_tables/entities/bw_{name}.json"},
-            "minecraft:equipment": {"table": "loot_tables/entities/bw_duelist_gear.json"},
+            **({} if beast else {"minecraft:equipment": {"table": "loot_tables/entities/bw_duelist_gear.json"}}),
             "minecraft:persistent": {},
             "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": True, "is_pushable_by_piston": True},
             "minecraft:jump.static": {}, "minecraft:can_climb": {},
             "minecraft:navigation.walk": {"can_path_over_water": True, "can_open_doors": True, "avoid_damage_blocks": True},
             "minecraft:movement.basic": {},
             "minecraft:behavior.float": {"priority": 0},
-            "minecraft:behavior.melee_attack": {"priority": 2, "speed_multiplier": 1.15, "track_target": True, "reach_multiplier": 1.6},
+            "minecraft:behavior.melee_attack": {"priority": 2, "speed_multiplier": 1.15, "track_target": True, "reach_multiplier": 1.2 if beast else 1.6},
             "minecraft:behavior.random_stroll": {"priority": 6, "speed_multiplier": 0.8},
             "minecraft:behavior.look_at_player": {"priority": 7, "look_distance": 12, "probability": 0.05},
             "minecraft:behavior.random_look_around": {"priority": 8},
@@ -846,6 +836,13 @@ boss("duelist", "Duelist", "결투가", 200, 6, 0.3, 32, 50, ("#2a2630", "#c41f2
 boss("blademaster", "Blademaster", "검성", 320, 8, 0.34, 40, 120, ("#e8e2d0", "#d0a030"),
      ((214, 208, 190), (120, 112, 100), (200, 160, 50), (255, 240, 200), (120, 220, 255)),
      [("minecraft:diamond", 3, 6), ("minecraft:netherite_scrap", 1, 2), ("minecraft:gold_ingot", 6, 12)])
+
+# The Ravener: a four-armed beast with a model, texture and animations of its own (tools/beast.py; brain in BP/scripts/beast.js).
+import beast as RV
+write(os.path.join(RP, "models", "entity", "bw_ravener.geo.json"), RV.build_model("geometry.bw.ravener", os.path.join(RP, "textures", "entity", "bw_ravener.png")))
+write(os.path.join(RP, "animations", "bw_ravener.animation.json"), {"format_version": "1.8.0", "animations": RV.emit()})
+boss("ravener", "Ravener", "사완의 마수", 420, 9, 0.3, 40, 160, ("#3a284e", "#d63cff"), None,
+     [("minecraft:netherite_scrap", 2, 3), ("minecraft:amethyst_shard", 8, 16), ("minecraft:diamond", 2, 5)], beast=("geometry.bw.ravener", (1.3, 2.9)))
 
 # ---------------------------------------------------------------- camera preset (dynamic third person)
 for name, radius, offset in (("orbit", 4.2, [0.5, 0.2]), ("orbit_far", 5.2, [0.6, 0.25]), ("orbit_near", 3.3, [0.45, 0.15])):
@@ -877,6 +874,19 @@ write(os.path.join(BP, "manifest.json"), {"format_version": 2, "header": {
     "dependencies": [{"module_name": "@minecraft/server", "version": "2.7.0"},
                      {"module_name": "@minecraft/server-ui", "version": "2.0.0"},
                      {"uuid": rp_uuid, "version": VERSION}]})
+for i, lang in enumerate(("en_US", "ko_KR")):
+    lines = []
+    for k, v in LANG.items():
+        if "\n" in v[i]:          # multi-line entries become <key>.t (title) + <key>.b (body)
+            t, b = v[i].split("\n", 1)
+            lines += [f"{k}.t={t}", f"{k}.b={b}"]
+        else:
+            lines.append(f"{k}={v[i]}")
+    head = [f"pack.name=Bladework Combat {LABEL}",
+            "pack.description=" + ("Combos, dodges, guards, parries and weapon arts.",
+                                   "콤보, 회피, 가드, 패링, 무기 기술 전투 시스템.")[i]]
+    for pack in (BP, RP):
+        write(os.path.join(pack, "texts", f"{lang}.lang"), "\n".join(head + (lines if pack == RP else [])) + "\n")
 os.makedirs(DIST, exist_ok=True)
 for old in os.listdir(DIST) if os.path.isdir(DIST) else []: os.remove(os.path.join(DIST, old))
 out = os.path.join(DIST, f"Bladework_{LABEL}.mcaddon")

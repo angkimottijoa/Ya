@@ -1,0 +1,40 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:ravener",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_ravener"
+   },
+   "geometry": {
+    "default": "geometry.bw.ravener"
+   },
+   "scripts": {
+    "pre_animation": [
+     "variable.bw_walk = math.cos(query.modified_distance_moved * 22) * math.min(query.modified_move_speed, 1.0) * 34.0;"
+    ],
+    "animate": [
+     "look",
+     "walk",
+     "idle"
+    ]
+   },
+   "animations": {
+    "look": "animation.bw.rv.look",
+    "walk": "animation.bw.rv.walk",
+    "idle": "animation.bw.rv.idle"
+   },
+   "render_controllers": [
+    "controller.render.bw.duelist"
+   ],
+   "enable_attachables": false,
+   "spawn_egg": {
+    "base_color": "#3a284e",
+    "overlay_color": "#d63cff"
+   }
+  }
+ }
+}

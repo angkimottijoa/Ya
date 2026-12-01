@@ -8,7 +8,12 @@ import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, effect, after, starburst, clash, strokeArc, ring, streak, embers } from "./util.js";
 
-export const DUELIST = "bw:duelist", MASTER = "bw:blademaster";
+export const DUELIST = "bw:duelist", MASTER = "bw:blademaster", BEAST = "bw:ravener";
+/** Bosses whose own script chooses their moves (master.js, beast.js): their plain AI hits never land. */
+const BRAINED = new Set([MASTER, BEAST]);
+/** Reaction animations for models that are not humanoid. */
+const REACT = { [BEAST]: { hit: "rv.hit", stagger: "rv.stagger", stun: "rv.stun", stuck: "rv.stuck" } };
+const react = (mob, kind, usual) => REACT[mob.typeId]?.[kind] ?? usual;
 // How readily each duelling boss defends itself: chance and cooldown (ticks) of parries and dodges.
 const DUEL = {
   [DUELIST]: { parry: () => CFG.DUELIST_PARRY, dodge: () => CFG.DUELIST_DODGE, parryCd: 45, dodgeCd: 50 },
@@ -22,7 +27,7 @@ export const setMasterParryHandler = fn => { onMasterParry = fn; };
 export const HUMANOID = new Set([
   "minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:zombie_villager_v2", "minecraft:zombie_villager",
   "minecraft:zombie_pigman", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:skeleton", "minecraft:stray",
-  "minecraft:bogged", "minecraft:wither_skeleton", "minecraft:vindicator", "minecraft:enderman", DUELIST, MASTER,
+  "minecraft:bogged", "minecraft:wither_skeleton", "minecraft:vindicator", "minecraft:enderman", DUELIST, MASTER, BEAST,
 ]);
 const ARMED = new Set([DUELIST, MASTER, "minecraft:wither_skeleton", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:vindicator", "minecraft:zombie_pigman"]);
 
@@ -64,7 +69,7 @@ export function mobAnim(mob, name, ticks) {
 
 /** Read-only check, used before damage lands: should this mob's instant hit be replaced by a move? */
 export function interceptMobHit(mob) {
-  if (mob.typeId === MASTER) return "busy";            // its own brain (master.js) chooses its moves; plain hits never land
+  if (BRAINED.has(mob.typeId)) return "busy";          // its own brain chooses its moves; plain hits never land
   if (!CFG.MOB_MOVES || !HUMANOID.has(mob.typeId)) return null;
   if (isStunned(mob.id)) return "busy";               // stunned mobs cannot strike
   const cur = active.get(mob.id);
@@ -78,8 +83,13 @@ function mobFx(mob, s, theme) {
   const world = v => ({ x: r.x * v[0] + f.x * v[2], y: v[1], z: r.z * v[0] + f.z * v[2] });
   const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
   if (s.n) {
-    const life = s.s > 300 ? 0.5 : 0.32, c = at(s.c);
-    strokeArc(dim, c, world(unit3(s.n)), s.r, life, s.s * 0.45 / life, theme);
+    const life = s.s > 300 ? 0.5 : 0.32, c = at(s.c), n = world(unit3(s.n));
+    // `k`: that many parallel strokes side by side - the marks of a claw
+    for (let i = 0; i < (s.k ?? 1); i++) {
+      const off = (i - ((s.k ?? 1) - 1) / 2) * 0.34;
+      strokeArc(dim, { x: c.x + n.x * off, y: c.y + n.y * off, z: c.z + n.z * off }, n, s.r - Math.abs(off) * 0.5, life, s.s * 0.45 / life / (s.k ? 1.6 : 1),
+        i % 2 ? { ...theme, main: theme.alt, alt: theme.main } : theme);
+    }
     if (s.s > 300) ring(dim, c, { x: 0, y: 1, z: 0 }, s.r * 1.3, 0.45, theme.alt);
     for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28; embers(dim, { x: c.x + Math.cos(a) * s.r * 0.9, y: c.y, z: c.z + Math.sin(a) * s.r * 0.9 }, i % 2 ? theme.main : theme.alt); }
     return;
@@ -100,7 +110,7 @@ export function startMobMove(mob, target, damage, move = null) {
   if (!alive(mob) || !alive(target)) return null;
   const t = now(), set = MOVES[mob.typeId === DUELIST ? "duelist" : ARMED.has(mob.typeId) ? "armed" : "unarmed"];
   move = move ?? set[Math.floor(Math.random() * set.length)];
-  const hits = move.hits ?? [move.hit], first = hits[0];
+  const hits = move.hits ?? [move.hit], first = hits[0] ?? move.total;
   const cur = { until: t + move.total + (move.rest ?? 6), cancelled: false, move, connected: false };
   active.set(mob.id, cur);
   if (active.size > 200) for (const [id, a] of active) if (a.until < t) active.delete(id);
@@ -123,7 +133,7 @@ export function startMobMove(mob, target, damage, move = null) {
     const f = facing(mob), wide = (move.arc ?? 150) >= 360;
     const missed = d > move.range || Math.abs(target.location.y - mob.location.y) > 2.5 || (!wide && d > 0.8 && (dx * f.x + dz * f.z) / d < 0.1);
     if (missed) {            // out of reach or behind it: the blow hits the ground
-      if (i === hits.length - 1 && !cur.connected && (move.heavy || mob.typeId === DUELIST || mob.typeId === MASTER) && !move.noStuck) stuck(mob);
+      if (i === hits.length - 1 && !cur.connected && (move.heavy || !!DUEL[mob.typeId]) && !move.noStuck) stuck(mob);
       return;
     }
     sfx(mob, move.heavy ? "bw.swing_heavy" : "bw.swing", 0.9, move.heavy ? 0.8 : 1);
@@ -136,13 +146,19 @@ export function startMobMove(mob, target, damage, move = null) {
   return cur;
 }
 
+/** Deals a scripted blow from a mob (a shockwave, a projectile of its own) without it being taken for a plain hit. */
+export function mobStrike(mob, target, amount, cause = "entityAttack") {
+  striking = true;
+  try { return target.applyDamage(amount, { cause, damagingEntity: mob }); } catch { return false; } finally { striking = false; }
+}
+
 /** The mob was hit: it flinches (or staggers), and a light wind-up is broken off. */
 export function mobHit(mob, big) {
   if (!HUMANOID.has(mob.typeId) || isStunned(mob.id)) return;
   const cur = active.get(mob.id);
   if (cur && now() < cur.until && (big || !cur.move.heavy)) cur.cancelled = true;       // heavy blows are not interrupted by light hits
   if (cur && !cur.cancelled && now() < cur.until) return;                               // keep showing the wind-up
-  if (big) mobAnim(mob, "onehand.stagger", 18); else mobAnim(mob, "onehand.hit", 6);
+  if (big) mobAnim(mob, react(mob, "stagger", "onehand.stagger"), 18); else mobAnim(mob, react(mob, "hit", "onehand.hit"), 6);
 }
 
 /** A stunned mob slumps and sways for as long as the stun lasts. */
@@ -150,7 +166,7 @@ export function mobStunned(mob, ticks) {
   if (!HUMANOID.has(mob.typeId)) return;
   const cur = active.get(mob.id);
   if (cur) cur.cancelled = true;
-  mobAnim(mob, "onehand.stun", ticks);
+  mobAnim(mob, react(mob, "stun", "onehand.stun"), ticks);
 }
 
 setMobStunHandler(mobStunned);
@@ -161,7 +177,7 @@ export function stuck(mob, ticks = 32) {
   const cur = active.get(mob.id);
   if (cur) cur.cancelled = true;
   active.set(mob.id, { until: now() + ticks, cancelled: true, move: { heavy: true } });
-  mobAnim(mob, "mob.stuck", ticks);
+  mobAnim(mob, react(mob, "stuck", "mob.stuck"), ticks);
   effect(mob, "slowness", ticks, 255); effect(mob, "weakness", ticks, 255);
   sfx(mob, "bw.thud", 0.9, 0.7);
 }
