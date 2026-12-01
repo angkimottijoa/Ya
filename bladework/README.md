@@ -55,9 +55,15 @@ blade gives a smaller kick. Vanilla weapons are left alone for now (`ALL_WEAPONS
 Chosen in the Codex: **picture** (a painted pixel-art stroke that is drawn and wiped frame by frame), **particles**
 (the game's dust puffs shed along the blade's path by a travelling emitter), or **both** (default).
 
+## Mobs
+
+Humanoid mobs (zombie family, skeleton family, piglins, wither skeleton, vindicator, enderman) attack with motions: their
+instant melee hit is replaced by a visible wind-up and a strike about half a second later, which misses if you have
+left their reach or got behind them, and which can be dodged, guarded and parried. They flinch or stagger when hit
+(a light hit breaks off a normal wind-up, not a heavy one) and slump while stunned. `MOB_MOVES` in `config.js` turns it off.
+
 ## Known limits
 
-- Mobs get no new animations or AI; they can be staggered and launched.
 - Knockback / Sweeping-style enchantment effects do not apply to scripted hits (Sharpness, Fire Aspect,
   Unbreaking and durability are handled).
 
@@ -68,3 +74,12 @@ pip install pillow numpy
 python3 bladework/tools/build.py                       # regenerates data + dist/Bladework_<label>.mcaddon
 python3 bladework/tools/sheets.py out/ sword. onehand. # contact sheets of animations by name prefix
 ```
+
+## Sound credits
+
+All sound effects are CC0 (public domain) recordings from OpenGameArt, trimmed, normalised and converted to mono OGG:
+
+- swings: "Swishes Sound Pack" and "RPG Sound Pack" by artisticdude
+- blade hits and clashes: "20 Sword Sound Effects (Attacks and Clashes)" by StarNinjas
+- drawn steel: "RPG Sound Pack" by artisticdude
+- thuds: "3 Melee sounds" (original by qubodup / Iwan Gabovitch)

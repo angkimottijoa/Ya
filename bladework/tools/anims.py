@@ -278,6 +278,26 @@ def whirl(S, t0, t1, turns, two=False, low=0.2):
 def turned(p, turns):
     return P(p, root=[0, -360 * turns, 0])
 
+# ------------------------------------------------------------------ mobs
+def mob_moves():
+    Z = P(ra=[-78, 0, 0], la=[-78, 0, 0])                     # the usual arms-out shamble
+    def swipe(name, arm, fore, sign):
+        other = "la" if arm == "ra" else "ra"
+        wind = P(Z, **{arm: [-150, 0, sign * 70], fore: -60, other: [-60, 0, -sign * 10]}, **torso(sign * 44, -8), **legs(0.0, 0.2))
+        hit = P(Z, **{arm: [-95, 0, sign * 20], fore: -8, other: [-40, 0, -sign * 20]}, **torso(-sign * 30, 16), **legs(0.6, 0.25))
+        thru = P(Z, **{arm: [-60, 0, -sign * 30], fore: -20, other: [-30, 0, -sign * 20]}, **torso(-sign * 48, 18), **legs(0.7, 0.25))
+        anim(name, [(0, Z), (0.40, wind), (0.50, hit), (0.57, thru), (0.72, thru), (0.9, Z)])
+    swipe("mob.swipe_r", "ra", "rf", 1)
+    swipe("mob.swipe_l", "la", "lf", -1)
+    up = P(Z, ra=[-200, 0, 10], rf=-50, la=[-200, 0, -10], lf=-50, **torso(0, -18), **legs(-0.1, 0.1))
+    down = P(Z, ra=[-45, 0, 4], rf=-6, la=[-45, 0, -4], lf=-6, **torso(0, 34), **legs(0.8, 0.5))
+    anim("mob.slam", [(0, Z), (0.50, up), (0.62, P(up, **torso(0, -22))), (0.70, down), (0.95, down), (1.2, Z)])
+    S = P(ra=[-24, 0, 12], rf=-30, la=[-10, 0, -8])            # weapon carried low at the side
+    cut_r2l("mob.cut_r", S, 0.50, 1.0, tilt=14, power=1.1, low=0.15)
+    cut_l2r("mob.cut_l", S, 0.50, 1.0, tilt=14, power=1.1, low=0.15)
+    chop("mob.chop", S, 0.65, 1.2, power=1.2)
+mob_moves()
+
 DUR = {}    # filled by build.py from moves.js: animation -> lock-out ticks
 def build_attacks(DUR):
     c = lambda prev, S: chain(prev, DUR[prev], S)

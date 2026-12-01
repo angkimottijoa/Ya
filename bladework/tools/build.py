@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 14, 0]
-LABEL = "v2.3"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 15, 0]
+LABEL = "v2.4"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -665,6 +665,14 @@ fp_state = ['"bw_fp_body"', '"humanoid_base_pose"', '"move.arms"', '"move.legs"'
             '{ "sneaking": "query.is_sneaking && !query.is_sleeping" }', '"bob"']
 ctl = ctl[:i] + '"animations": [ ' + ", ".join(fp_state) + " ]" + ctl[j:]
 write(os.path.join(JP, "animation_controllers", "player.animation_controllers.json"), ctl)
+
+# ---------------------------------------------------------------- sounds (CC0 recordings, see README; converted by hand into RP/sounds/bw)
+groups = {}
+for f in sorted(os.listdir(os.path.join(RP, "sounds", "bw"))):
+    if f.endswith(".ogg"): groups.setdefault(re.sub(r"\d+$", "", f[:-4]), []).append("sounds/bw/" + f[:-4])
+write(os.path.join(RP, "sounds", "sound_definitions.json"), {"format_version": "1.14.0", "sound_definitions": {
+    f"bw.{g}": {"category": "player", "sounds": [{"name": n, "volume": 1.0, "load_on_low_memory": True} for n in names]} for g, names in groups.items()}})
+print("sounds:", {g: len(n) for g, n in groups.items()})
 
 # ---------------------------------------------------------------- manifests + package
 rp_uuid, bp_uuid = uid("rp"), uid("bp")

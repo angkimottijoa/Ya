@@ -1,0 +1,250 @@
+{
+ "format_version": "1.14.0",
+ "sound_definitions": {
+  "bw.clash": {
+   "category": "player",
+   "sounds": [
+    {
+     "name": "sounds/bw/clash1",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/clash10",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/clash2",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/clash3",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/clash4",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/clash5",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/clash6",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/clash7",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/clash8",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/clash9",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "bw.draw": {
+   "category": "player",
+   "sounds": [
+    {
+     "name": "sounds/bw/draw1",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/draw2",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/draw3",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/draw4",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/draw5",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "bw.hit": {
+   "category": "player",
+   "sounds": [
+    {
+     "name": "sounds/bw/hit1",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/hit10",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/hit2",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/hit3",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/hit4",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/hit5",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/hit6",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/hit7",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/hit8",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/hit9",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "bw.swing": {
+   "category": "player",
+   "sounds": [
+    {
+     "name": "sounds/bw/swing1",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing2",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing3",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing4",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing5",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing6",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing7",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "bw.swing_heavy": {
+   "category": "player",
+   "sounds": [
+    {
+     "name": "sounds/bw/swing_heavy1",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing_heavy2",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing_heavy3",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing_heavy4",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing_heavy5",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing_heavy6",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing_heavy7",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing_heavy8",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/swing_heavy9",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    }
+   ]
+  },
+  "bw.thud": {
+   "category": "player",
+   "sounds": [
+    {
+     "name": "sounds/bw/thud1",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/thud2",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    }
+   ]
+  }
+ }
+}

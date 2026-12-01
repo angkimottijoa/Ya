@@ -43,7 +43,7 @@ export function dodge(player, st, w, t) {
     knock(player, { x: right.x * s, z: right.z * s }, CFG.SIDESTEP_FORCE, 0.12);
     action(player, st, `${style}.step_${dir}`, t);
   } else { knock(player, { x: -look.x, z: -look.z }, CFG.BACKSTEP_FORCE, 0.12); action(player, st, style + ".backstep", t); }
-  sfx(player, "armor.equip_leather", 1, 1.2);
+  sfx(player, "bw.swing", 0.6, 1.4);
 }
 
 /** A press of the jump button (from the button event, or from polling on engines without it). */
@@ -91,7 +91,7 @@ function parried(player, st, w, src, to, look, t) {
   st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + CFG.GAUGE_PARRY);
   st.guardStart = t - CFG.PARRY_WINDOW + 3;       // a short grace so a flurry can be deflected in rhythm
   flash(st, "bw.msg.parry", t);
-  sfx(player, "random.anvil_land", 0.5, 1.7);
+  sfx(player, "bw.clash", 1, 1.15 + Math.random() * 0.1);
   action(player, st, STYLE[w.cls] + ".parry", t);
   shake(player, 0.1, 0.1);
   clash(player.dimension, contactPoint(player, look));
@@ -103,7 +103,7 @@ function parried(player, st, w, src, to, look, t) {
   }
 }
 function blocked(player, st, w, look, t) {
-  sfx(player, "item.shield.block", 0.9, 1);
+  sfx(player, "bw.clash", 0.6, 0.85);
   action(player, st, STYLE[w.cls] + ".guard_hit", t);
   clash(player.dimension, contactPoint(player, look));
 }

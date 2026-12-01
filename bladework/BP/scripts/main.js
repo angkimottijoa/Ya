@@ -6,6 +6,7 @@ import { getState, dropState } from "./state.js";
 import { now, alive, shake } from "./util.js";
 import { onSwing, isInternal, HAS_BEFORE } from "./attack.js";
 import { tickStatus, STUN } from "./status.js";
+import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
@@ -35,6 +36,16 @@ system.runInterval(() => {
 // Before damage lands: dodges, guards and parries stop it, and normal melee clicks become combat moves.
 world.beforeEvents?.entityHurt?.subscribe(guarded("before-hurt", ev => {
   const hurt = ev.hurtEntity, src = ev.damageSource, t = now();
+  // a humanoid mob's instant melee hit becomes a wind-up and a strike (on anyone, so their fights have motions too)
+  const mob = src.damagingEntity;
+  if (mob && !isPlayer(mob) && src.cause === EntityDamageCause.entityAttack && !src.damagingProjectile && !isMobStrike()) {
+    const what = interceptMobHit(mob);
+    if (what) {
+      ev.cancel = true;
+      if (what === "start") { const damage = ev.damage; system.run(guarded("mob-move", () => startMobMove(mob, hurt, damage))); }
+      return;
+    }
+  }
   if (isPlayer(hurt)) {
     const st = getState(hurt), w = classify(hurt);
     const verdict = judge(hurt, st, w, src, ev.damage, t);

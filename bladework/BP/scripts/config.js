@@ -25,6 +25,7 @@ export const CFG = {
   JUST_DODGE_BOOST: 1.5,      // damage multiplier of the next move after a just dodge
   JUST_DODGE_SLOW: 24,        // ticks nearby foes are slowed
   FRENZY_TICKS: 3,            // gap between blows while hammering a pierced, stunned target
+  MOB_MOVES: true,            // humanoid mobs attack with wind-up animations instead of instant hits
   GAUGE_MAX: 100,
   GAUGE_PARRY: 25,
   HUD_INTERVAL: 2,

@@ -22,6 +22,9 @@ const stunned = new Map();    // id -> {entity, until, pierced}
 const immune = new Map();     // id -> tick
 
 const isPlayer = e => e.typeId === "minecraft:player";
+// set by mobs.js (which imports this module), so stunned mobs can be given their slump
+let onMobStun = null;
+export const setMobStunHandler = fn => { onMobStun = fn; };
 export const isStunned = id => (stunned.get(id)?.until ?? -1) > now();
 
 function redScreen(player, seconds) {
@@ -39,8 +42,8 @@ export function stun(entity, ticks = STUN.TICKS) {
   stunned.set(entity.id, { entity, until: t + ticks, pierced: false });
   recent.delete(entity.id);
   hold(entity, ticks);
-  sfx(entity, "random.anvil_land", 0.5, 0.6);
-  if (!isPlayer(entity)) return;
+  sfx(entity, "bw.thud", 1, 0.6); sfx(entity, "bw.clash", 0.7, 0.6);
+  if (!isPlayer(entity)) { onMobStun?.(entity, ticks); return; }
   const st = getState(entity);
   st.stunUntil = t + ticks; st.cur = null; st.guarding = false;
   redScreen(entity, ticks / 20);
@@ -87,6 +90,7 @@ export function pierce(target) {
   if (!s || s.pierced) return;
   s.pierced = true; s.until = Math.max(s.until, t) + STUN.PIERCE_BONUS;
   hold(target, s.until - t);
+  if (!isPlayer(target)) onMobStun?.(target, s.until - t);
   if (isPlayer(target)) { getState(target).stunUntil = s.until; redScreen(target, (s.until - t) / 20); }
 }
 

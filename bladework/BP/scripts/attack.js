@@ -5,6 +5,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, isStunned } from "./status.js";
+import { mobHit } from "./mobs.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
@@ -117,13 +118,11 @@ function quake(player, range, theme) {
   shake(player, 0.5, 0.3);
 }
 
-// Layered impact sounds: a base thud plus a second voice that depends on the kind of blow.
+// Layered impact sounds (recorded sword hits): a blade hit, plus a body thud on the heavier blows.
 function hitSound(player, cur) {
-  const m = cur.move, pitch = 0.95 + Math.random() * 0.2;
-  sfx(player, "game.player.attack.strong", 0.9, m.heavy ? 0.75 : pitch);
-  if (cur.exec || m.thrust) sfx(player, "item.trident.hit", 0.9, 0.8);
-  else if (m.heavy || cur.isSkill) sfx(player, "mob.irongolem.hit", 0.7, 0.6);
-  else sfx(player, "item.trident.hit", 0.5, 1.3 + Math.random() * 0.2);
+  const m = cur.move, big = m.heavy || cur.isSkill;
+  sfx(player, "bw.hit", big ? 1 : 0.85, big ? 0.85 + Math.random() * 0.1 : 0.95 + Math.random() * 0.2);
+  if (big || cur.exec || m.thrust) sfx(player, "bw.thud", 0.9, cur.exec ? 0.8 : 1);
 }
 
 function resolve(player, st, cur, hit, index) {
@@ -151,6 +150,7 @@ function resolve(player, st, cur, hit, index) {
     const lost = before !== undefined && now2 !== undefined ? Math.max(0, before - now2) : dmg;    // what actually got through armour
     hitEffects(player, cur, hit, e);
     if (cur.exec) pierce(e); else noteDamage(e, lost);
+    if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill);
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
   if (!targets.length) return;
@@ -248,13 +248,14 @@ function pickMove(player, st, w, t) {
   return { move: cls.combo[step], step };
 }
 
-// One whoosh per kind of move, so a chain has a rhythm you can hear.
+// One recorded whoosh per kind of move, pitched so a chain has a rhythm you can hear.
 function swingSound(player, cur) {
   const m = cur.move;
-  if (cur.isSkill) { sfx(player, "item.trident.riptide_1", 0.8, 0.9); return; }
-  const pitch = cur.exec ? 0.8 : m.heavy ? 0.7 : m.thrust ? 1.6 : [1.3, 1.15, 0.95, 1.6, 0.7][cur.step ?? 0];
-  sfx(player, "item.trident.throw", 0.55, pitch);
-  if (m.heavy || (m.vfx?.[0]?.s ?? 0) > 300) sfx(player, "mob.enderdragon.flap", 0.35, 1.7);
+  if (cur.isSkill) { sfx(player, "bw.draw", 0.9, 1); sfx(player, "bw.swing_heavy", 1, 0.9); return; }
+  if (cur.exec) { sfx(player, "bw.draw", 0.9, 0.85); return; }                 // steel drawn back before the thrust
+  const heavy = m.heavy || (m.vfx?.[0]?.s ?? 0) > 300;
+  const pitch = cur.frenzy ? 1.15 + Math.random() * 0.25 : m.thrust ? 1.25 : [1.0, 1.08, 0.95, 1.25, 0.85][cur.step ?? 0];
+  sfx(player, heavy ? "bw.swing_heavy" : "bw.swing", heavy ? 1 : 0.8, pitch);
 }
 
 /** Starts a move if the player is free to act. Returns the running move when one started this tick. */
