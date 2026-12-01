@@ -6,17 +6,25 @@ import { isStunned, setMobStunHandler } from "./status.js";
 import { getState } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, effect, after, starburst, clash } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, effect, after, starburst, clash, strokeArc, ring, streak, embers } from "./util.js";
 
-export const DUELIST = "bw:duelist";
+export const DUELIST = "bw:duelist", MASTER = "bw:blademaster";
+// How readily each duelling boss defends itself: chance and cooldown (ticks) of parries and dodges.
+const DUEL = {
+  [DUELIST]: { parry: () => CFG.DUELIST_PARRY, dodge: () => CFG.DUELIST_DODGE, parryCd: 45, dodgeCd: 50 },
+  [MASTER]: { parry: () => CFG.MASTER_PARRY, dodge: () => CFG.MASTER_DODGE, parryCd: 28, dodgeCd: 32 },
+};
+/** Set by master.js: called when the Blademaster parries, so it can answer at once. */
+let onMasterParry = null;
+export const setMasterParryHandler = fn => { onMasterParry = fn; };
 
 /** Mobs whose models share the humanoid bones the animations use. */
 export const HUMANOID = new Set([
   "minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:zombie_villager_v2", "minecraft:zombie_villager",
   "minecraft:zombie_pigman", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:skeleton", "minecraft:stray",
-  "minecraft:bogged", "minecraft:wither_skeleton", "minecraft:vindicator", "minecraft:enderman", DUELIST,
+  "minecraft:bogged", "minecraft:wither_skeleton", "minecraft:vindicator", "minecraft:enderman", DUELIST, MASTER,
 ]);
-const ARMED = new Set([DUELIST, "minecraft:wither_skeleton", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:vindicator", "minecraft:zombie_pigman"]);
+const ARMED = new Set([DUELIST, MASTER, "minecraft:wither_skeleton", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:vindicator", "minecraft:zombie_pigman"]);
 
 // hit: tick the strike lands; total: length of the move; range in blocks; mult: share of the mob's normal damage
 const MOVES = {
@@ -56,37 +64,76 @@ export function mobAnim(mob, name, ticks) {
 
 /** Read-only check, used before damage lands: should this mob's instant hit be replaced by a move? */
 export function interceptMobHit(mob) {
+  if (mob.typeId === MASTER) return "busy";            // its own brain (master.js) chooses its moves; plain hits never land
   if (!CFG.MOB_MOVES || !HUMANOID.has(mob.typeId)) return null;
   if (isStunned(mob.id)) return "busy";               // stunned mobs cannot strike
   const cur = active.get(mob.id);
   return cur && now() < cur.until ? "busy" : "start";
 }
 
-/** Starts the mob's move against `target`; `damage` is what its normal hit would have dealt. */
-export function startMobMove(mob, target, damage) {
-  if (!alive(mob) || !alive(target)) return;
+const unit3 = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+/** Draws a move's effect strokes (same data as the players' moves) around a mob. */
+function mobFx(mob, s, theme) {
+  const f = facing(mob), r = rightOf(f), o = mob.location, dim = mob.dimension;
+  const world = v => ({ x: r.x * v[0] + f.x * v[2], y: v[1], z: r.z * v[0] + f.z * v[2] });
+  const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
+  if (s.n) {
+    const life = s.s > 300 ? 0.5 : 0.32, c = at(s.c);
+    strokeArc(dim, c, world(unit3(s.n)), s.r, life, s.s * 0.45 / life, theme);
+    if (s.s > 300) ring(dim, c, { x: 0, y: 1, z: 0 }, s.r * 1.3, 0.45, theme.alt);
+    for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28; embers(dim, { x: c.x + Math.cos(a) * s.r * 0.9, y: c.y, z: c.z + Math.sin(a) * s.r * 0.9 }, i % 2 ? theme.main : theme.alt); }
+    return;
+  }
+  const d = [s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]], len = Math.hypot(...d), n = world(unit3(d));
+  const mid = at(s.a.map((v, i) => (v + s.b[i]) / 2)), tip = at(s.b);
+  streak(dim, mid, n, len * 2.4, [1, 1, 1]); streak(dim, mid, { x: n.x, y: n.y + 0.05, z: n.z }, len * 1.9, theme.main);
+  ring(dim, mid, n, 1.6, 0.35, theme.alt); ring(dim, tip, n, 2.4, 0.42, theme.main);
+  starburst(dim, tip, 2.6, theme.main); embers(dim, tip, theme.alt);
+}
+
+/**
+ * Starts a mob's move against `target`; `damage` is what its normal hit would have dealt. Without `move` one is picked
+ * for the kind of mob. A move may have several hit ticks (`hits`), a lunge, effect strokes (`vfx`, `theme`), and may be
+ * `unblockable` (guards do not stop it; it has to be dodged).
+ */
+export function startMobMove(mob, target, damage, move = null) {
+  if (!alive(mob) || !alive(target)) return null;
   const t = now(), set = MOVES[mob.typeId === DUELIST ? "duelist" : ARMED.has(mob.typeId) ? "armed" : "unarmed"];
-  const move = set[Math.floor(Math.random() * set.length)];
-  const cur = { until: t + move.total + 6, cancelled: false, move };
+  move = move ?? set[Math.floor(Math.random() * set.length)];
+  const hits = move.hits ?? [move.hit], first = hits[0];
+  const cur = { until: t + move.total + (move.rest ?? 6), cancelled: false, move, connected: false };
   active.set(mob.id, cur);
   if (active.size > 200) for (const [id, a] of active) if (a.until < t) active.delete(id);
   mobAnim(mob, move.anim, move.total);
-  effect(mob, "slowness", move.hit + 2, 255);          // it commits to the blow
+  if (!move.lunge) effect(mob, "slowness", first + 2, 255);          // it commits to the blow
   const l = mob.location;
-  starburst(mob.dimension, { x: l.x, y: l.y + 1.6, z: l.z }, move.heavy ? 1.6 : 1.0, move.heavy ? [1, 0.2, 0.1] : [1, 0.85, 0.4]);   // the tell
+  const tell = move.unblockable ? [1, 0.05, 0.05] : move.heavy ? [1, 0.2, 0.1] : [1, 0.85, 0.4];
+  starburst(mob.dimension, { x: l.x, y: l.y + 1.6, z: l.z }, move.unblockable ? 2.6 : move.heavy ? 1.6 : 1.0, tell);   // the tell
+  if (move.unblockable) { ring(mob.dimension, { x: l.x, y: l.y + 0.1, z: l.z }, { x: 0, y: 1, z: 0 }, 2.2, 0.6, [1, 0.05, 0.05]); sfx(mob, "bw.clash", 0.8, 0.5); }
   sfx(mob, "bw.draw", 0.5, move.heavy ? 0.7 : 1.1);
-  after(move.hit, () => {
+  if (move.lunge) after(move.lunge.t, () => {
+    if (cur.cancelled || !alive(mob) || !alive(target)) return;
+    const to = flat({ x: target.location.x - mob.location.x, z: target.location.z - mob.location.z }) ?? facing(mob);
+    hurl(mob, to, move.lunge.f, move.lunge.up ?? 0.05);
+  });
+  for (const s of move.vfx ?? []) after(s.t, () => { if (!cur.cancelled && alive(mob)) mobFx(mob, s, move.theme ?? { main: [1, 1, 1], alt: [1, 0.9, 0.6], deep: [0.5, 0.4, 0.2] }); });
+  hits.forEach((hitTick, i) => after(hitTick, () => {
     if (cur.cancelled || !alive(mob) || !alive(target) || isStunned(mob.id)) return;
     const dx = target.location.x - mob.location.x, dz = target.location.z - mob.location.z, d = Math.hypot(dx, dz);
-    const f = facing(mob);
-    const missed = d > move.range || Math.abs(target.location.y - mob.location.y) > 2.5 || (d > 0.8 && (dx * f.x + dz * f.z) / d < 0.1);
-    if (missed) { if (move.heavy || mob.typeId === DUELIST) stuck(mob); return; }           // out of reach or behind it: the blow hits the ground
+    const f = facing(mob), wide = (move.arc ?? 150) >= 360;
+    const missed = d > move.range || Math.abs(target.location.y - mob.location.y) > 2.5 || (!wide && d > 0.8 && (dx * f.x + dz * f.z) / d < 0.1);
+    if (missed) {            // out of reach or behind it: the blow hits the ground
+      if (i === hits.length - 1 && !cur.connected && (move.heavy || mob.typeId === DUELIST || mob.typeId === MASTER) && !move.noStuck) stuck(mob);
+      return;
+    }
     sfx(mob, move.heavy ? "bw.swing_heavy" : "bw.swing", 0.9, move.heavy ? 0.8 : 1);
+    cur.connected = true;
     striking = true;
-    try { target.applyDamage(damage * move.mult, { cause: "entityAttack", damagingEntity: mob }); }
+    try { target.applyDamage(damage * move.mult, { cause: move.unblockable ? "magic" : "entityAttack", damagingEntity: mob }); }
     catch { /* target gone */ }
     finally { striking = false; }
-  });
+  }));
+  return cur;
 }
 
 /** The mob was hit: it flinches (or staggers), and a light wind-up is broken off. */
@@ -125,12 +172,13 @@ const free = (mob, t) => !isStunned(mob.id) && !((active.get(mob.id)?.until ?? 0
 /** A player starts a move near a duelist: it may slip out of the way (back or to a side). */
 export function duelistsReact(player, t) {
   let near;
-  try { near = player.dimension.getEntities({ location: player.location, maxDistance: 5.5, type: DUELIST }); } catch { return; }
+  try { near = player.dimension.getEntities({ location: player.location, maxDistance: 5.5, families: ["bw_duelist"] }).filter(e => DUEL[e.typeId]); } catch { return; }
   const f = facing(player);
   for (const e of near) {
     const d = duelOf(e.id);
     const dx = e.location.x - player.location.x, dz = e.location.z - player.location.z, gap = Math.hypot(dx, dz) || 1;
-    if (!free(e, t) || t - d.dodgeAt < 50 || (dx * f.x + dz * f.z) / gap < 0.3 || Math.random() > CFG.DUELIST_DODGE) continue;
+    const k = DUEL[e.typeId];
+    if (!free(e, t) || t - d.dodgeAt < k.dodgeCd || (dx * f.x + dz * f.z) / gap < 0.3 || Math.random() > k.dodge()) continue;
     d.dodgeAt = t; d.dodgeUntil = t + 9;
     const away = { x: dx / gap, z: dz / gap }, side = rightOf(away), roll = Math.random();
     const dir = roll < 0.5 ? away : roll < 0.75 ? side : { x: -side.x, z: -side.z };
@@ -140,13 +188,15 @@ export function duelistsReact(player, t) {
   }
 }
 /** True while a duelist's dodge carries it clear of a blow. */
-export const isMobDodging = mob => mob.typeId === DUELIST && (duel.get(mob.id)?.dodgeUntil ?? 0) > now();
+export const isMobDodging = mob => !!DUEL[mob.typeId] && (duel.get(mob.id)?.dodgeUntil ?? 0) > now();
+export const isFree = mob => free(mob, now());
 
 /** A blow is about to land on a duelist: it may turn it aside, throwing the attacker off balance. Returns true if parried. */
 export function duelistParry(mob, player, st) {
-  if (mob.typeId !== DUELIST) return false;
+  const k = DUEL[mob.typeId];
+  if (!k) return false;
   const t = now(), d = duelOf(mob.id);
-  if (!free(mob, t) || t - d.parryAt < 45 || Math.random() > CFG.DUELIST_PARRY) return false;
+  if (!free(mob, t) || t - d.parryAt < k.parryCd || Math.random() > k.parry()) return false;
   const f = facing(mob), dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, gap = Math.hypot(dx, dz) || 1;
   if ((dx * f.x + dz * f.z) / gap < 0.2) return false;                    // only what it can see coming
   d.parryAt = t;
@@ -159,5 +209,6 @@ export function duelistParry(mob, player, st) {
   const w = classify(player);
   if (w) action(player, st, STYLE[w.cls] + ".stagger", t);
   knock(player, { x: dx / gap, z: dz / gap }, 0.7, 0.1);
+  if (mob.typeId === MASTER) onMasterParry?.(mob, player);
   return true;
 }

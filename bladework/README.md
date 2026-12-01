@@ -92,6 +92,22 @@ strike for a moment) or **dodge** as your move starts. If its own blow misses - 
 into the ground and it has to wrench it free, which is your opening. It can be stunned and pierced like anything else.
 `DUELIST_PARRY` / `DUELIST_DODGE` in `config.js` set how often it defends.
 
+## The Blademaster
+
+A second, much smarter boss (`/summon bw:blademaster`, or its spawn egg): 320 health, and a brain of its own
+(`BP/scripts/master.js`) that reads the fight every other tick instead of swinging at random.
+
+- **Far away** it closes the gap with a rushing thrust or a leaping chop; **at mid range** it mixes those with a spin.
+- **Close** it chains cuts (right, left, sometimes a double spin to finish) and circles you between chains.
+- **Hold a guard too long** and it winds up the *breaker*: a slow overhead blow announced by a red flash and ring that
+  no guard stops - dodge it.
+- **Commit to a heavy move or an art** in its reach and it punishes with a counter thrust; when it **parries** you it
+  answers with that thrust at once. It parries and dodges more often than the Duelist (`MASTER_PARRY` / `MASTER_DODGE`).
+- **Below half health** it enters a second phase: crimson effects instead of gold, shorter pauses, longer chains, and a
+  *phantom step* that puts it behind you, already cutting.
+
+Every move draws its own stroke, ring or streak, and a miss still buries its blade and leaves it open.
+
 ## Known limits
 
 - Knockback / Sweeping-style enchantment effects do not apply to scripted hits (Sharpness, Fire Aspect,

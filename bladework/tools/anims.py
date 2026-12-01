@@ -299,6 +299,21 @@ def mob_moves():
     cut_l2r("mob.cut_l", S, 0.50, 1.0, tilt=14, power=1.1, low=0.15)
     chop("mob.chop", S, 0.65, 1.2, power=1.2)
     thrust("mob.thrust", S, 0.45, 0.95, power=1.15)
+    # the Blademaster fights from a real stance, with its whole body
+    M = STANCE["onehand"]
+    cut_r2l("bm.cut_r", M, 0.34, 0.72, tilt=14, power=1.25, low=0.3)
+    cut_l2r("bm.cut_l", M, 0.30, 0.68, tilt=14, power=1.25, low=0.3)
+    thrust("bm.rush", M, 0.40, 0.90, power=1.35)
+    thrust("bm.counter", M, 0.14, 0.50, power=1.2)
+    chop("bm.break", M, 0.80, 1.40, power=1.45, hop=5)
+    k = [(0, M), (0.26, P(M, ra=HS(24, 4), rf=-70, **torso(48, 4), **legs(0.2, 0.5)))] + whirl(M, 0.32, 0.74, 2, low=0.35)
+    k += [(0.86, turned(P(M, ra=HS(-128, 22), rf=-18, **torso(-44, 12), **legs(0.7, 0.3)), 2)), (1.15, turned(M, 2))]
+    anim("bm.spin", k)
+    anim("bm.leap", [(0, M),
+        (0.22, P(M, ra=[-50, 0, 10], rf=-80, **torso(0, 28), **legs(0.2, 0.95))),
+        (0.40, P(M, ra=[-205, 0, 8], rf=-66, la=[-150, 0, -20], lf=-40, **torso(0, -20), ll=[-76, 0, 0], ls=102, rl=[-36, 8, 0], rs=94, rp=[0, 9, -3])),
+        (0.55, P(M, ra=[-40, 0, 2], rf=-8, la=[20, 0, -30], lf=-50, **torso(-8, 44), **legs(1.0, 0.85), rp=[0, 0, -5])),
+        (0.85, P(M, ra=[-36, 0, 2], rf=-10, la=[20, 0, -30], lf=-50, **torso(-8, 46), **legs(1.0, 0.85), rp=[0, 0, -5])), (1.15, M)])
     # the blow missed and the blade is buried in the ground: two heaves, then it is wrenched free
     sunk = P(S, ra=[-30, 0, 4], rf=-8, it=[40, 0, 0], la=[-34, 30, 0], lf=-20, **torso(-6, 46), **legs(0.9, 0.8))
     heave = P(sunk, ra=[-38, 0, 4], rf=-22, la=[-42, 30, 0], lf=-34, **torso(-6, 36), **legs(0.9, 0.7))

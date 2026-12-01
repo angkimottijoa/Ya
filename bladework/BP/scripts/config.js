@@ -27,6 +27,8 @@ export const CFG = {
   FRENZY_TICKS: 3,            // gap between blows while hammering a pierced, stunned target
   DUELIST_PARRY: 0.35,        // chance the Duelist turns a blow aside (when free, facing it, off cooldown)
   DUELIST_DODGE: 0.3,         // chance it slips away when a player starts a move in front of it
+  MASTER_PARRY: 0.5,          // the Blademaster defends far more often, and answers a parry with a thrust
+  MASTER_DODGE: 0.45,
   MOB_MOVES: true,            // humanoid mobs attack with wind-up animations instead of instant hits
   GAUGE_MAX: 100,
   GAUGE_PARRY: 25,

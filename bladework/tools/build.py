@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 25, 0]
-LABEL = "v3.3"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 26, 0]
+LABEL = "v3.4"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -767,34 +767,23 @@ hud["root_panel"] = {"modifications": [{"array_name": "controls", "operation": "
 write(os.path.join(RP, "ui", "hud_screen.json"), hud)
 
 # ---------------------------------------------------------------- the Duelist: a boss that fights the way players do
-def duelist_skin(path):
-    """64x64 skin painted from code: blackened plate with crimson trim and a glowing visor."""
+def boss_skin(path, plate, dark, trim, accent, visor):
+    """64x64 skin painted from code: plate armour with trim and a glowing visor."""
     img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    def box(x0, y0, x1, y1, base, trim=None):
+    def box(x0, y0, x1, y1, base, edge=None):
         for y in range(y0, y1):
             for x in range(x0, x1):
                 v = 1.0 - 0.18 * ((x + y) % 3 == 0) - 0.1 * (y % 4 == 0)
-                c = trim if trim and (x in (x0, x1 - 1) or y in (y0, y1 - 1)) else base
+                c = edge if edge and (x in (x0, x1 - 1) or y in (y0, y1 - 1)) else base
                 img.putpixel((x, y), tuple(int(k * v) for k in c) + (255,))
-    plate, dark, red, gold = (46, 42, 52), (26, 24, 30), (150, 22, 34), (190, 150, 60)
-    box(0, 0, 32, 16, dark); box(8, 8, 16, 16, plate, red)                       # head; face plate
-    for x in range(9, 15): img.putpixel((x, 11), (255, 60, 50, 255))              # visor slit
-    box(16, 16, 40, 32, plate); box(20, 20, 28, 32, plate, red)                   # torso, front trimmed
-    for y in range(22, 30): img.putpixel((24, y), gold + (255,))
-    box(40, 16, 56, 32, dark, red); box(32, 48, 48, 64, dark, red)                # arms
+    box(0, 0, 32, 16, dark); box(8, 8, 16, 16, plate, trim)                      # head; face plate
+    for x in range(9, 15): img.putpixel((x, 11), visor + (255,))                  # visor slit
+    box(16, 16, 40, 32, plate); box(20, 20, 28, 32, plate, trim)                  # torso, front trimmed
+    for y in range(22, 30): img.putpixel((24, y), accent + (255,))
+    box(40, 16, 56, 32, dark, trim); box(32, 48, 48, 64, dark, trim)              # arms
     box(0, 16, 16, 32, plate, dark); box(16, 48, 32, 64, plate, dark)             # legs
     os.makedirs(os.path.dirname(path), exist_ok=True); img.save(path)
-duelist_skin(os.path.join(RP, "textures", "entity", "bw_duelist.png"))
-LANG["entity.bw:duelist.name"] = ("Duelist", "결투가")
-LANG["item.spawn_egg.entity.bw:duelist.name"] = ("Spawn Duelist", "결투가 생성 알")
-write(os.path.join(RP, "entity", "bw_duelist.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-    "identifier": "bw:duelist", "materials": {"default": "entity_alphatest"},
-    "textures": {"default": "textures/entity/bw_duelist"}, "geometry": {"default": "geometry.bw.player"},
-    "scripts": {"pre_animation": ["variable.bw_walk = math.cos(query.modified_distance_moved * 38.17) * math.min(query.modified_move_speed, 1.0) * 46.0;"],
-                "animate": ["look", "walk"]},
-    "animations": {"look": "animation.bw.duelist.look", "walk": "animation.bw.duelist.walk"},
-    "render_controllers": ["controller.render.bw.duelist"], "enable_attachables": True,
-    "spawn_egg": {"base_color": "#2a2630", "overlay_color": "#c41f2c"}}}})
+
 write(os.path.join(RP, "animations", "bw_duelist.animation.json"), {"format_version": "1.8.0", "animations": {
     "animation.bw.duelist.look": {"loop": True, "bones": {"head": {"rotation": ["query.target_x_rotation", "query.target_y_rotation", 0]}}},
     "animation.bw.duelist.walk": {"loop": True, "bones": {       # weapon arm held ready; the rest swings with the stride
@@ -805,37 +794,58 @@ write(os.path.join(RP, "animations", "bw_duelist.animation.json"), {"format_vers
 write(os.path.join(RP, "render_controllers", "bw_duelist.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
     "controller.render.bw.duelist": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}}})
 write(os.path.join(BP, "loot_tables", "entities", "bw_duelist_gear.json"), {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "bw:iron_blade", "weight": 1}]}]})
-write(os.path.join(BP, "loot_tables", "entities", "bw_duelist.json"), {"pools": [
-    {"rolls": 1, "entries": [{"type": "item", "name": "minecraft:iron_ingot", "weight": 1, "functions": [{"function": "set_count", "count": {"min": 4, "max": 8}}]}]},
-    {"rolls": 1, "entries": [{"type": "item", "name": "minecraft:diamond", "weight": 1, "functions": [{"function": "set_count", "count": {"min": 1, "max": 2}}]}]}]})
-write(os.path.join(BP, "entities", "duelist.json"), {"format_version": "1.21.0", "minecraft:entity": {
-    "description": {"identifier": "bw:duelist", "is_spawnable": True, "is_summonable": True, "is_experimental": False},
-    "components": {
-        "minecraft:type_family": {"family": ["monster", "mob", "bw_duelist"]},
-        "minecraft:collision_box": {"width": 0.6, "height": 1.9},
-        "minecraft:health": {"value": 200, "max": 200},
-        "minecraft:attack": {"damage": 6},
-        "minecraft:movement": {"value": 0.3},
-        "minecraft:knockback_resistance": {"value": 0.55},
-        "minecraft:follow_range": {"value": 32, "max": 32},
-        "minecraft:boss": {"should_darken_sky": False, "hud_range": 40},
-        "minecraft:nameable": {"always_show": False},
-        "minecraft:experience_reward": {"on_death": "50"},
-        "minecraft:loot": {"table": "loot_tables/entities/bw_duelist.json"},
-        "minecraft:equipment": {"table": "loot_tables/entities/bw_duelist_gear.json"},
-        "minecraft:persistent": {},
-        "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": True, "is_pushable_by_piston": True},
-        "minecraft:jump.static": {}, "minecraft:can_climb": {},
-        "minecraft:navigation.walk": {"can_path_over_water": True, "can_open_doors": True, "avoid_damage_blocks": True},
-        "minecraft:movement.basic": {},
-        "minecraft:behavior.float": {"priority": 0},
-        "minecraft:behavior.melee_attack": {"priority": 2, "speed_multiplier": 1.15, "track_target": True, "reach_multiplier": 1.6},
-        "minecraft:behavior.random_stroll": {"priority": 6, "speed_multiplier": 0.8},
-        "minecraft:behavior.look_at_player": {"priority": 7, "look_distance": 12, "probability": 0.05},
-        "minecraft:behavior.random_look_around": {"priority": 8},
-        "minecraft:behavior.hurt_by_target": {"priority": 1},
-        "minecraft:behavior.nearest_attackable_target": {"priority": 2, "must_see": True, "reselect_targets": True,
-            "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 24}]}}}})
+
+def boss(name, en, ko, health, damage, speed, follow, xp, egg, skin, loot):
+    boss_skin(os.path.join(RP, "textures", "entity", f"bw_{name}.png"), *skin)
+    LANG[f"entity.bw:{name}.name"] = (en, ko)
+    LANG[f"item.spawn_egg.entity.bw:{name}.name"] = (f"Spawn {en}", f"{ko} 생성 알")
+    write(os.path.join(RP, "entity", f"bw_{name}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+        "identifier": f"bw:{name}", "materials": {"default": "entity_alphatest"},
+        "textures": {"default": f"textures/entity/bw_{name}"}, "geometry": {"default": "geometry.bw.player"},
+        "scripts": {"pre_animation": ["variable.bw_walk = math.cos(query.modified_distance_moved * 38.17) * math.min(query.modified_move_speed, 1.0) * 46.0;"],
+                    "animate": ["look", "walk"]},
+        "animations": {"look": "animation.bw.duelist.look", "walk": "animation.bw.duelist.walk"},
+        "render_controllers": ["controller.render.bw.duelist"], "enable_attachables": True,
+        "spawn_egg": {"base_color": egg[0], "overlay_color": egg[1]}}}})
+    write(os.path.join(BP, "loot_tables", "entities", f"bw_{name}.json"), {"pools": [
+        {"rolls": 1, "entries": [{"type": "item", "name": item, "weight": 1, "functions": [{"function": "set_count", "count": {"min": lo, "max": hi}}]}]}
+        for item, lo, hi in loot]})
+    write(os.path.join(BP, "entities", f"{name}.json"), {"format_version": "1.21.0", "minecraft:entity": {
+        "description": {"identifier": f"bw:{name}", "is_spawnable": True, "is_summonable": True, "is_experimental": False},
+        "components": {
+            "minecraft:type_family": {"family": ["monster", "mob", "bw_duelist"]},
+            "minecraft:collision_box": {"width": 0.6, "height": 1.9},
+            "minecraft:health": {"value": health, "max": health},
+            "minecraft:attack": {"damage": damage},
+            "minecraft:movement": {"value": speed},
+            "minecraft:knockback_resistance": {"value": 0.55},
+            "minecraft:follow_range": {"value": follow, "max": follow},
+            "minecraft:boss": {"should_darken_sky": False, "hud_range": 40},
+            "minecraft:nameable": {"always_show": False},
+            "minecraft:experience_reward": {"on_death": str(xp)},
+            "minecraft:loot": {"table": f"loot_tables/entities/bw_{name}.json"},
+            "minecraft:equipment": {"table": "loot_tables/entities/bw_duelist_gear.json"},
+            "minecraft:persistent": {},
+            "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": True, "is_pushable_by_piston": True},
+            "minecraft:jump.static": {}, "minecraft:can_climb": {},
+            "minecraft:navigation.walk": {"can_path_over_water": True, "can_open_doors": True, "avoid_damage_blocks": True},
+            "minecraft:movement.basic": {},
+            "minecraft:behavior.float": {"priority": 0},
+            "minecraft:behavior.melee_attack": {"priority": 2, "speed_multiplier": 1.15, "track_target": True, "reach_multiplier": 1.6},
+            "minecraft:behavior.random_stroll": {"priority": 6, "speed_multiplier": 0.8},
+            "minecraft:behavior.look_at_player": {"priority": 7, "look_distance": 12, "probability": 0.05},
+            "minecraft:behavior.random_look_around": {"priority": 8},
+            "minecraft:behavior.hurt_by_target": {"priority": 1},
+            "minecraft:behavior.nearest_attackable_target": {"priority": 2, "must_see": True, "reselect_targets": True,
+                "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": follow - 8}]}}}})
+
+boss("duelist", "Duelist", "결투가", 200, 6, 0.3, 32, 50, ("#2a2630", "#c41f2c"),
+     ((46, 42, 52), (26, 24, 30), (150, 22, 34), (190, 150, 60), (255, 60, 50)),
+     [("minecraft:iron_ingot", 4, 8), ("minecraft:diamond", 1, 2)])
+# The Blademaster: a far cleverer fighter (its brain is BP/scripts/master.js), in pale plate with gold trim.
+boss("blademaster", "Blademaster", "검성", 320, 8, 0.34, 40, 120, ("#e8e2d0", "#d0a030"),
+     ((214, 208, 190), (120, 112, 100), (200, 160, 50), (255, 240, 200), (120, 220, 255)),
+     [("minecraft:diamond", 3, 6), ("minecraft:netherite_scrap", 1, 2), ("minecraft:gold_ingot", 6, 12)])
 
 # ---------------------------------------------------------------- camera preset (dynamic third person)
 for name, radius, offset in (("orbit", 4.2, [0.5, 0.2]), ("orbit_far", 5.2, [0.6, 0.25]), ("orbit_near", 3.3, [0.45, 0.15])):

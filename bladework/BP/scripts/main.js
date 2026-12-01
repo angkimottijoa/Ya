@@ -10,6 +10,7 @@ import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
 import { tickDynamicCamera } from "./cinema.js";
 import { tickOverlay, showLines, setStunVeil } from "./overlay.js";
 import "./bow.js";
+import { tickMasters } from "./master.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
@@ -23,6 +24,7 @@ const guarded = (label, fn) => (...args) => { try { fn(...args); } catch (err) {
 system.runInterval(() => {
   const t = now();
   guarded("status", tickStatus)();
+  guarded("masters", tickMasters)(t);
   for (const player of world.getAllPlayers()) {
     guarded("tick", () => {
       if (!alive(player)) return;
