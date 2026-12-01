@@ -1,0 +1,38 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:duelist",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_duelist"
+   },
+   "geometry": {
+    "default": "geometry.bw.player"
+   },
+   "scripts": {
+    "pre_animation": [
+     "variable.bw_walk = math.cos(query.modified_distance_moved * 38.17) * math.min(query.modified_move_speed, 1.0) * 46.0;"
+    ],
+    "animate": [
+     "look",
+     "walk"
+    ]
+   },
+   "animations": {
+    "look": "animation.bw.duelist.look",
+    "walk": "animation.bw.duelist.walk"
+   },
+   "render_controllers": [
+    "controller.render.bw.duelist"
+   ],
+   "enable_attachables": true,
+   "spawn_egg": {
+    "base_color": "#2a2630",
+    "overlay_color": "#c41f2c"
+   }
+  }
+ }
+}

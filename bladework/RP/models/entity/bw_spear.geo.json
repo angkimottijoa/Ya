@@ -4,8 +4,8 @@
   {
    "description": {
     "identifier": "geometry.bw.spear",
-    "texture_width": 64,
-    "texture_height": 64,
+    "texture_width": 128,
+    "texture_height": 128,
     "visible_bounds_width": 5,
     "visible_bounds_height": 4,
     "visible_bounds_offset": [
@@ -51,13 +51,22 @@
      "parent": "body"
     },
     {
+     "name": "rightForearm",
+     "pivot": [
+      -6,
+      18,
+      0
+     ],
+     "parent": "rightArm"
+    },
+    {
      "name": "rightItem",
      "pivot": [
       -6,
       15,
       1
      ],
-     "parent": "rightArm"
+     "parent": "rightForearm"
     },
     {
      "name": "bw_spear",
@@ -70,18 +79,18 @@
      "cubes": [
       {
        "origin": [
-        -6.4,
-        12.6,
+        -6.5,
+        12.5,
         -18
        ],
        "size": [
-        0.8,
-        0.8,
+        1,
+        1,
         30
        ],
        "uv": [
-        24,
-        24
+        0,
+        48
        ]
       },
       {
@@ -96,19 +105,19 @@
         1.5
        ],
        "uv": [
-        0,
-        24
+        64,
+        0
        ]
       },
       {
        "origin": [
         -6.3,
-        11.9,
+        11.6,
         -25
        ],
        "size": [
         0.6,
-        2.2,
+        2.8,
         5.5
        ],
        "uv": [
@@ -119,13 +128,13 @@
       {
        "origin": [
         -6.3,
-        12.4,
-        -28
+        12.2,
+        -28.5
        ],
        "size": [
         0.6,
-        1.2,
-        3
+        1.6,
+        3.5
        ],
        "uv": [
         0,
@@ -134,18 +143,18 @@
       },
       {
        "origin": [
-        -6.8,
-        12.2,
+        -6.9,
+        12.1,
         12
        ],
        "size": [
-        1.6,
-        1.6,
+        1.8,
+        1.8,
         1.2
        ],
        "uv": [
-        0,
-        24
+        64,
+        0
        ]
       }
      ]

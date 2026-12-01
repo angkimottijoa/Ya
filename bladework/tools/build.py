@@ -8,14 +8,14 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 22, 0]
-LABEL = "v3.0"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 24, 0]
+LABEL = "v3.2"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
 import shutil
 for d in (os.path.join(BP, "items"), os.path.join(BP, "recipes"), os.path.join(RP, "textures"), os.path.join(RP, "particles"),
-          os.path.join(RP, "attachables"), os.path.join(RP, "models"), os.path.join(BP, "entities"), os.path.join(RP, "entity"), os.path.join(RP, "animations"),
+          os.path.join(RP, "attachables"), os.path.join(RP, "models"), os.path.join(BP, "entities"), os.path.join(BP, "loot_tables"), os.path.join(RP, "entity"), os.path.join(RP, "animations"),
           os.path.join(RP, "render_controllers"), os.path.join(RP, "animation_controllers"), os.path.join(RP, "ui"), os.path.join(ROOT, "RP_joints")):
     shutil.rmtree(d, ignore_errors=True)
 
@@ -628,34 +628,36 @@ particle("bw:ember", {    # glowing motes thrown off a blade stroke
 
 # ---------------------------------------------------------------- 3D held model for the weapon
 def blade_texture(path):
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    img = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     def fill(x0, y0, x1, y1, f):
         for y in range(y0, y1):
             for x in range(x0, x1): img.putpixel((x, y), f(x - x0, y - y0))
-    fill(0, 0, 44, 24, lambda x, y: (232 - (y % 4) * 9, 236 - (y % 4) * 9, 244 - (y % 4) * 6, 255))   # blade steel
-    fill(0, 24, 20, 34, lambda x, y: (150 - y * 4, 112 - y * 3, 40, 255))                                # guard / pommel brass
-    fill(24, 24, 44, 34, lambda x, y: (92 if x % 2 else 70, 60 if x % 2 else 44, 26, 255))               # grip leather
+    fill(0, 0, 64, 40, lambda x, y: (232 - (y % 4) * 9, 236 - (y % 4) * 9, 244 - (y % 4) * 6, 255))        # steel
+    fill(64, 0, 128, 40, lambda x, y: (166 - (y % 3) * 12, 124 - (y % 3) * 10, 44, 255))                    # brass
+    fill(0, 48, 128, 96, lambda x, y: (112 - (x % 3) * 10, 74 - (x % 3) * 8, 36, 255))                      # wood / leather
     os.makedirs(os.path.dirname(path), exist_ok=True); img.save(path)
 blade_texture(os.path.join(RP, "textures", "entity", "bw_blade.png"))
+# The same bones as the player model down to the hand, forearm included - leave one out and the weapon stops following it.
 SKEL = [("root", None, [0, 0, 0]), ("waist", "root", [0, 12, 0]), ("body", "waist", [0, 24, 0]),
-        ("rightArm", "body", [-5, 22, 0]), ("rightItem", "rightArm", [-6, 15, 1])]
+        ("rightArm", "body", [-5, 22, 0]), ("rightForearm", "rightArm", [-6, 18, 0]), ("rightItem", "rightForearm", [-6, 15, 1])]
+STEEL, BRASS, WOOD = (0, 0), (64, 0), (0, 48)
 MODELS = {   # cubes in the player's model space; every weapon points forward (-z) from the fist at about (-6, 13, 0)
-    "blade": [((-6.3, 12.0, -20), (0.6, 2, 18), (0, 0)), ((-6.3, 12.5, -22), (0.6, 1, 2), (0, 0)),          # blade, tip
-              ((-6.75, 10.5, -2), (1.5, 5, 1), (0, 24)), ((-6.5, 12.5, -1), (1, 1, 4.5), (24, 24)),         # cross-guard, grip
-              ((-7, 12, 3.5), (2, 2, 1), (0, 24))],                                                          # pommel
-    "spear": [((-6.4, 12.6, -18), (0.8, 0.8, 30), (24, 24)),                                                 # shaft, well past the hand both ways
-              ((-6.9, 12.1, -19.5), (1.8, 1.8, 1.5), (0, 24)), ((-6.3, 11.9, -25), (0.6, 2.2, 5.5), (0, 0)), # collar, head
-              ((-6.3, 12.4, -28), (0.6, 1.2, 3), (0, 0)), ((-6.8, 12.2, 12), (1.6, 1.6, 1.2), (0, 24))],     # tip, butt cap
-    "dagger": [((-6.3, 12.2, -9), (0.6, 1.6, 7.5), (0, 0)), ((-6.3, 12.6, -10.5), (0.6, 0.8, 1.5), (0, 0)),  # blade, tip
-               ((-6.75, 11.4, -1.5), (1.5, 3.2, 1), (0, 24)), ((-6.5, 12.5, -0.5), (1, 1, 3.5), (24, 24)),   # guard, grip
-               ((-6.9, 12.1, 3), (1.8, 1.8, 0.9), (0, 24))],                                                 # pommel
+    "blade": [((-6.3, 12.0, -20), (0.6, 2, 18), STEEL), ((-6.3, 12.5, -22), (0.6, 1, 2), STEEL),            # blade, tip
+              ((-6.75, 10.5, -2), (1.5, 5, 1), BRASS), ((-6.5, 12.5, -1), (1, 1, 4.5), WOOD),                # cross-guard, grip
+              ((-7, 12, 3.5), (2, 2, 1), BRASS)],                                                            # pommel
+    "spear": [((-6.5, 12.5, -18), (1, 1, 30), WOOD),                                                         # shaft, well past the hand both ways
+              ((-6.9, 12.1, -19.5), (1.8, 1.8, 1.5), BRASS), ((-6.3, 11.6, -25), (0.6, 2.8, 5.5), STEEL),    # collar, head
+              ((-6.3, 12.2, -28.5), (0.6, 1.6, 3.5), STEEL), ((-6.9, 12.1, 12), (1.8, 1.8, 1.2), BRASS)],    # tip, butt cap
+    "dagger": [((-6.3, 12.2, -9), (0.6, 1.6, 7.5), STEEL), ((-6.3, 12.6, -10.5), (0.6, 0.8, 1.5), STEEL),    # blade, tip
+               ((-6.75, 11.4, -1.5), (1.5, 3.2, 1), BRASS), ((-6.5, 12.5, -0.5), (1, 1, 3.5), WOOD),         # guard, grip
+               ((-6.9, 12.1, 3), (1.8, 1.8, 0.9), BRASS)],                                                   # pommel
 }
 for k, cubes in MODELS.items():
     bones = [dict({"name": n, "pivot": pv}, **({"parent": par} if par else {})) for n, par, pv in SKEL]
     bones.append({"name": "bw_" + k, "parent": "rightItem", "pivot": [-6, 13, 0],
                   "cubes": [{"origin": list(o), "size": list(sz), "uv": list(uv)} for o, sz, uv in cubes]})
     write(os.path.join(RP, "models", "entity", f"bw_{k}.geo.json"), {"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": f"geometry.bw.{k}", "texture_width": 64, "texture_height": 64,
+        "description": {"identifier": f"geometry.bw.{k}", "texture_width": 128, "texture_height": 128,
                         "visible_bounds_width": 5, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]},
         "bones": bones}]})
     write(os.path.join(RP, "attachables", f"iron_{k}.json"), {"format_version": "1.10.0", "minecraft:attachable": {"description": {
@@ -763,6 +765,77 @@ for i in (1, 2, 3):
     inserted.append({f"bw_lines{i}@hud.bw_lines{i}": {}})
 hud["root_panel"] = {"modifications": [{"array_name": "controls", "operation": "insert_back", "value": inserted}]}
 write(os.path.join(RP, "ui", "hud_screen.json"), hud)
+
+# ---------------------------------------------------------------- the Duelist: a boss that fights the way players do
+def duelist_skin(path):
+    """64x64 skin painted from code: blackened plate with crimson trim and a glowing visor."""
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    def box(x0, y0, x1, y1, base, trim=None):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                v = 1.0 - 0.18 * ((x + y) % 3 == 0) - 0.1 * (y % 4 == 0)
+                c = trim if trim and (x in (x0, x1 - 1) or y in (y0, y1 - 1)) else base
+                img.putpixel((x, y), tuple(int(k * v) for k in c) + (255,))
+    plate, dark, red, gold = (46, 42, 52), (26, 24, 30), (150, 22, 34), (190, 150, 60)
+    box(0, 0, 32, 16, dark); box(8, 8, 16, 16, plate, red)                       # head; face plate
+    for x in range(9, 15): img.putpixel((x, 11), (255, 60, 50, 255))              # visor slit
+    box(16, 16, 40, 32, plate); box(20, 20, 28, 32, plate, red)                   # torso, front trimmed
+    for y in range(22, 30): img.putpixel((24, y), gold + (255,))
+    box(40, 16, 56, 32, dark, red); box(32, 48, 48, 64, dark, red)                # arms
+    box(0, 16, 16, 32, plate, dark); box(16, 48, 32, 64, plate, dark)             # legs
+    os.makedirs(os.path.dirname(path), exist_ok=True); img.save(path)
+duelist_skin(os.path.join(RP, "textures", "entity", "bw_duelist.png"))
+LANG["entity.bw:duelist.name"] = ("Duelist", "결투가")
+LANG["item.spawn_egg.entity.bw:duelist.name"] = ("Spawn Duelist", "결투가 생성 알")
+write(os.path.join(RP, "entity", "bw_duelist.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+    "identifier": "bw:duelist", "materials": {"default": "entity_alphatest"},
+    "textures": {"default": "textures/entity/bw_duelist"}, "geometry": {"default": "geometry.bw.player"},
+    "scripts": {"pre_animation": ["variable.bw_walk = math.cos(query.modified_distance_moved * 38.17) * math.min(query.modified_move_speed, 1.0) * 46.0;"],
+                "animate": ["look", "walk"]},
+    "animations": {"look": "animation.bw.duelist.look", "walk": "animation.bw.duelist.walk"},
+    "render_controllers": ["controller.render.bw.duelist"], "enable_attachables": True,
+    "spawn_egg": {"base_color": "#2a2630", "overlay_color": "#c41f2c"}}}})
+write(os.path.join(RP, "animations", "bw_duelist.animation.json"), {"format_version": "1.8.0", "animations": {
+    "animation.bw.duelist.look": {"loop": True, "bones": {"head": {"rotation": ["query.target_x_rotation", "query.target_y_rotation", 0]}}},
+    "animation.bw.duelist.walk": {"loop": True, "bones": {       # weapon arm held ready; the rest swings with the stride
+        "rightArm": {"rotation": ["-28 - variable.bw_walk * 0.3", 0, 12]}, "rightForearm": {"rotation": [-48, 0, 0]},
+        "leftArm": {"rotation": ["variable.bw_walk", 0, -6]}, "leftForearm": {"rotation": [-18, 0, 0]},
+        "rightLeg": {"rotation": ["variable.bw_walk * 1.2", 0, 0]}, "leftLeg": {"rotation": ["-variable.bw_walk * 1.2", 0, 0]},
+        "rightShin": {"rotation": ["math.max(0, -variable.bw_walk) * 0.8", 0, 0]}, "leftShin": {"rotation": ["math.max(0, variable.bw_walk) * 0.8", 0, 0]}}}}})
+write(os.path.join(RP, "render_controllers", "bw_duelist.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
+    "controller.render.bw.duelist": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}}})
+write(os.path.join(BP, "loot_tables", "entities", "bw_duelist_gear.json"), {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "bw:iron_blade", "weight": 1}]}]})
+write(os.path.join(BP, "loot_tables", "entities", "bw_duelist.json"), {"pools": [
+    {"rolls": 1, "entries": [{"type": "item", "name": "minecraft:iron_ingot", "weight": 1, "functions": [{"function": "set_count", "count": {"min": 4, "max": 8}}]}]},
+    {"rolls": 1, "entries": [{"type": "item", "name": "minecraft:diamond", "weight": 1, "functions": [{"function": "set_count", "count": {"min": 1, "max": 2}}]}]}]})
+write(os.path.join(BP, "entities", "duelist.json"), {"format_version": "1.21.0", "minecraft:entity": {
+    "description": {"identifier": "bw:duelist", "is_spawnable": True, "is_summonable": True, "is_experimental": False},
+    "components": {
+        "minecraft:type_family": {"family": ["monster", "mob", "bw_duelist"]},
+        "minecraft:collision_box": {"width": 0.6, "height": 1.9},
+        "minecraft:health": {"value": 200, "max": 200},
+        "minecraft:attack": {"damage": 6},
+        "minecraft:movement": {"value": 0.3},
+        "minecraft:knockback_resistance": {"value": 0.55},
+        "minecraft:follow_range": {"value": 32, "max": 32},
+        "minecraft:boss": {"should_darken_sky": False, "hud_range": 40},
+        "minecraft:nameable": {"always_show": False},
+        "minecraft:experience_reward": {"on_death": "50"},
+        "minecraft:loot": {"table": "loot_tables/entities/bw_duelist.json"},
+        "minecraft:equipment": {"table": "loot_tables/entities/bw_duelist_gear.json"},
+        "minecraft:persistent": {},
+        "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": True, "is_pushable_by_piston": True},
+        "minecraft:jump.static": {}, "minecraft:can_climb": {},
+        "minecraft:navigation.walk": {"can_path_over_water": True, "can_open_doors": True, "avoid_damage_blocks": True},
+        "minecraft:movement.basic": {},
+        "minecraft:behavior.float": {"priority": 0},
+        "minecraft:behavior.melee_attack": {"priority": 2, "speed_multiplier": 1.15, "track_target": True, "reach_multiplier": 1.6},
+        "minecraft:behavior.random_stroll": {"priority": 6, "speed_multiplier": 0.8},
+        "minecraft:behavior.look_at_player": {"priority": 7, "look_distance": 12, "probability": 0.05},
+        "minecraft:behavior.random_look_around": {"priority": 8},
+        "minecraft:behavior.hurt_by_target": {"priority": 1},
+        "minecraft:behavior.nearest_attackable_target": {"priority": 2, "must_see": True, "reselect_targets": True,
+            "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 24}]}}}})
 
 # ---------------------------------------------------------------- camera preset (dynamic third person)
 for name, radius, offset in (("orbit", 4.2, [0.5, 0.2]), ("orbit_far", 5.2, [0.6, 0.25]), ("orbit_near", 3.3, [0.45, 0.15])):

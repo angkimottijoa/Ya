@@ -4,8 +4,8 @@
   {
    "description": {
     "identifier": "geometry.bw.dagger",
-    "texture_width": 64,
-    "texture_height": 64,
+    "texture_width": 128,
+    "texture_height": 128,
     "visible_bounds_width": 5,
     "visible_bounds_height": 4,
     "visible_bounds_offset": [
@@ -51,13 +51,22 @@
      "parent": "body"
     },
     {
+     "name": "rightForearm",
+     "pivot": [
+      -6,
+      18,
+      0
+     ],
+     "parent": "rightArm"
+    },
+    {
      "name": "rightItem",
      "pivot": [
       -6,
       15,
       1
      ],
-     "parent": "rightArm"
+     "parent": "rightForearm"
     },
     {
      "name": "bw_dagger",
@@ -112,8 +121,8 @@
         1
        ],
        "uv": [
-        0,
-        24
+        64,
+        0
        ]
       },
       {
@@ -128,8 +137,8 @@
         3.5
        ],
        "uv": [
-        24,
-        24
+        0,
+        48
        ]
       },
       {
@@ -144,8 +153,8 @@
         0.9
        ],
        "uv": [
-        0,
-        24
+        64,
+        0
        ]
       }
      ]

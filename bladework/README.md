@@ -84,6 +84,14 @@ instant melee hit is replaced by a visible wind-up and a strike about half a sec
 left their reach or got behind them, and which can be dodged, guarded and parried. They flinch or stagger when hit
 (a light hit breaks off a normal wind-up, not a heavy one) and slump while stunned. `MOB_MOVES` in `config.js` turns it off.
 
+## The Duelist
+
+A boss that fights the way players do (`/summon bw:duelist`, or its spawn egg): 200 health with a boss bar, a 3D blade,
+and telegraphed cuts, chops and thrusts. When it is free and facing you it may **parry** a blow (you reel and cannot
+strike for a moment) or **dodge** as your move starts. If its own blow misses - or you just-dodge it - the blade goes
+into the ground and it has to wrench it free, which is your opening. It can be stunned and pierced like anything else.
+`DUELIST_PARRY` / `DUELIST_DODGE` in `config.js` set how often it defends.
+
 ## Known limits
 
 - Knockback / Sweeping-style enchantment effects do not apply to scripted hits (Sharpness, Fire Aspect,

@@ -4,6 +4,7 @@ import { CLASSES } from "./moves.js";
 import { flash } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { HAS_BEFORE } from "./attack.js";
+import { HUMANOID, stuck } from "./mobs.js";
 import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring } from "./util.js";
 
 const BLOCKABLE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion]);
@@ -123,6 +124,7 @@ export function justDodge(player, st, t) {
     for (const e of player.dimension.getEntities({ location: l, maxDistance: 7 })) {
       if (e.id === player.id || !health(e)) continue;
       effect(e, "slowness", CFG.JUST_DODGE_SLOW, e.typeId === "minecraft:player" ? 2 : 4);
+      if (HUMANOID.has(e.typeId)) stuck(e);          // its blow went into the ground: it has to wrench the weapon free
     }
   } catch { /* unloaded */ }
 }

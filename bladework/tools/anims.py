@@ -31,7 +31,7 @@ def solve_grip(p, key="g"):
     def err(v):
         q["leftArm"] = [v[0], v[1], v[2]]; q["leftForearm"] = [v[3], 0, 0]
         return float(np.linalg.norm(point(fk(q), "leftForearm", (6, 13, 0)) - target))
-    lo, hi = np.array([-200, -40, -60, -150.0]), np.array([70, 110, 30, 0.0])
+    lo, hi = np.array([-130, -5, -28, -125.0]), np.array([25, 78, 12, 0.0])       # only what a real off arm can do
     rng = np.random.default_rng(7)
     best = np.array(_last.get(key, [-50, 40, 0, -60.0])); be = err(best)
     for v in rng.uniform(lo, hi, (60, 4)):
@@ -48,7 +48,7 @@ def solve_grip(p, key="g"):
     _last[key] = best.tolist()
     return P(p, la=[round(x, 1) for x in best[:3]], lf=round(float(best[3]), 1))
 
-BLADE_LEN = {"onehand": 22, "twohand": 18, "heavy": 22, "spear": 26, "dagger": 8, "saber": 16,
+BLADE_LEN = {"onehand": 22, "twohand": 18, "heavy": 22, "dagger": 8, "saber": 16,      # (no spear: a shaft may cross the body)
              "sword": 22, "axe": 12, "longsword": 18, "greatsword": 22}
 _NUDGE = np.random.default_rng(11).normal(0, 1, (260, 5))
 def declip(p, length):
@@ -107,8 +107,8 @@ STANCE = {
     "onehand": P(ra=[-30, 0, 30], rf=-62, it=[22, 0, 0], la=[-30, 0, -14], lf=-78, **torso(24), **legs()),
     "twohand": P(ra=[-38, -22, 10], rf=-58, it=[12, 0, 0], grip=True, **torso(20), **legs(0.1)),
     "heavy":   P(ra=[-24, 0, 34], rf=-124, it=[-6, 0, 0], la=[-12, 0, -10], lf=-30, **torso(26, 4), **legs(0.15)),
-    "spear":   P(ra=[22, 0, 18], rf=-52, it=[32, 0, 0], grip=True, **torso(36, 8), **legs(0.25, 0.1)),
-    "dagger":  P(ra=[-45, 0, 22], rf=-88, it=[0, 180, 0], la=[-40, 0, -22], lf=-95, **torso(14, 14), **legs(0.1, 0.3)),
+    "spear":   P(ra=[14, 0, 14], rf=-34, it=[20, 0, 0], grip=True, **torso(30, 8), **legs(0.25, 0.1)),
+    "dagger":  P(ra=[-34, 0, 20], rf=-70, it=[24, 0, 0], la=[-40, 0, -22], lf=-95, **torso(18, 14), **legs(0.1, 0.3)),
     "saber":   P(ra=[-12, -38, 8], rf=-62, it=[70, 0, 0], la=[-8, 0, -10], lf=-48, **torso(-26, 10), **legs(0.3, 0.2)),
     "fist":    P(ra=[-48, 0, 14], rf=-112, la=[-58, 0, -10], lf=-102, **torso(22, 8), **legs(0.05, 0.1)),
 }
@@ -117,7 +117,7 @@ GUARD = {
     "twohand": P(ra=[-80, 0, 66], rf=-12, it=[0, 0, 0], grip=False, la=[-92, 34, 0], lf=-30, **torso(6, 12), **legs(0.25, 0.5)),
     "heavy":   P(ra=[-66, 0, 80], rf=-10, it=[-25, 0, 0], la=[-84, 30, 0], lf=-40, **torso(10, 16), **legs(0.3, 0.6)),
     "spear":   P(ra=[-92, 0, 84], rf=-20, it=[0, 0, 0], la=[-96, 44, 0], lf=-24, **torso(4, 12), **legs(0.3, 0.5)),
-    "dagger":  P(ra=[-88, 0, 62], rf=-70, it=[0, 180, 0], la=[-70, 30, 0], lf=-80, **torso(10, 16), **legs(0.1, 0.6)),
+    "dagger":  P(ra=[-80, 0, 62], rf=-40, it=[0, 0, 0], la=[-70, 30, 0], lf=-80, **torso(10, 16), **legs(0.1, 0.6)),
     "saber":   P(ra=[-84, 0, 58], rf=-12, la=[-80, 30, 0], lf=-46, **torso(4, 10), **legs(0.25, 0.5)),
     "fist":    P(ra=[-72, -18, 0], rf=-124, la=[-72, 18, 0], lf=-124, **torso(0, 14), **legs(0.1, 0.5)),
 }
@@ -126,7 +126,7 @@ RUN_ARM = {
     "twohand": dict(ra=[30, 0, 14], rf=-40, it=[-25, 0, 0]),
     "heavy":   dict(ra=[42, 0, 18], rf=-18, it=[-40, 0, 0]),
     "spear":   dict(ra=[30, 0, 18], rf=-48, it=[26, 0, 0]),
-    "dagger":  dict(ra=[30, 0, 22], rf=-80, it=[0, 180, 0]),
+    "dagger":  dict(ra=[30, 0, 22], rf=-70, it=[-10, 0, 0]),
     "saber":   dict(ra=[-6, -40, 8], rf=-66, it=[72, 0, 0]),
     "fist":    dict(ra=[-30, 0, 12], rf=-100),
 }
@@ -298,6 +298,12 @@ def mob_moves():
     cut_r2l("mob.cut_r", S, 0.50, 1.0, tilt=14, power=1.1, low=0.15)
     cut_l2r("mob.cut_l", S, 0.50, 1.0, tilt=14, power=1.1, low=0.15)
     chop("mob.chop", S, 0.65, 1.2, power=1.2)
+    thrust("mob.thrust", S, 0.45, 0.95, power=1.15)
+    # the blow missed and the blade is buried in the ground: two heaves, then it is wrenched free
+    sunk = P(S, ra=[-30, 0, 4], rf=-8, it=[40, 0, 0], la=[-34, 30, 0], lf=-20, **torso(-6, 46), **legs(0.9, 0.8))
+    heave = P(sunk, ra=[-38, 0, 4], rf=-22, la=[-42, 30, 0], lf=-34, **torso(-6, 36), **legs(0.9, 0.7))
+    free = P(S, ra=[-150, 0, 20], rf=-40, it=[0, 0, 0], la=[-20, 0, -30], lf=-40, **torso(20, -14), **legs(0.2, 0.1), rp=[0, 0, 2])
+    anim("mob.stuck", [(0, S), (0.10, sunk), (0.40, sunk), (0.52, heave), (0.66, sunk), (0.85, heave), (1.0, sunk), (1.18, free), (1.32, free), (1.6, S)])
 mob_moves()
 
 def finishers(prefix, S, two=False):
@@ -390,7 +396,18 @@ def build_attacks(DUR):
     S = STANCE["spear"]
     thrust("spear.c1", S, 0.20, 0.62, two=True)
     thrust("spear.c2", S, 0.20, 0.62, start=c("spear.c1", S), two=True, high=14)
-    cut_r2l("spear.c3", S, 0.30, 0.85, start=c("spear.c2", S), two=True, tilt=4, power=1.1, low=0.2)
+    # 3: the spear is swung right round, the whole body turning with it
+    k = [(0, c("spear.c2", S)), (0.10, P(S, ra=HS(26, 4), rf=-60, it=[0, 0, 0], grip=True, **torso(48, 4), **legs(0.2, 0.35)))] + whirl(S, 0.14, 0.50, 1, two=True, low=0.3)
+    k += [(0.60, turned(P(S, ra=HS(-128, 20), rf=-18, it=[0, 0, 0], grip=True, **torso(-44, 12), **legs(0.7, 0.3)), 1)), (0.88, turned(S, 1))]
+    anim("spear.c3", k)
+    # 4: charge in with a half-circle sweep, then turn that same motion straight into a thrust
+    anim("spear.c4", [(0, c("spear.c3", S)),
+        (0.10, P(S, ra=HS(30, 6), rf=-70, it=[0, 0, 0], grip=True, **torso(50, 0), **legs(0.1, 0.3))),
+        (0.30, P(S, ra=HS(-92, 4), rf=-8, it=[0, 0, 0], grip=True, **torso(-14, 12), **legs(0.8, 0.3), rp=[0, 0, -2])),
+        (0.38, P(S, ra=HS(-130, 22), rf=-18, it=[0, 0, 0], grip=True, **torso(-48, 14), **legs(0.9, 0.35), rp=[0, 0, -3])),
+        (0.50, P(S, ra=[54, 0, 18], rf=-98, it=[44, 0, 0], grip=True, **torso(54, 4), **legs(0.3, 0.45), rp=[0, 0, -2])),      # drawn back out of the sweep
+        (0.60, P(S, ra=[-78, 0, 0], rf=-6, it=[84, 0, 0], grip=True, **torso(-44, 26), **legs(1.0, 0.5), rp=[0, 0, -6])),     # and driven home
+        (0.90, P(S, ra=[-80, 0, 0], rf=-4, it=[84, 0, 0], grip=True, **torso(-46, 28), **legs(1.0, 0.5), rp=[0, 0, -6])), (1.2, S)])
     thrust("spear.dash", S, 0.20, 0.80, two=True, power=1.2)
     chop("spear.air", S, 0.20, 0.72, two=True, air=True)
     finishers("spear", S, two=True)
@@ -398,12 +415,29 @@ def build_attacks(DUR):
     out = P(S, ra=[-76, 0, 0], rf=-6, it=[82, 0, 0], grip=True, **torso(-40, 24), **legs(1.0, 0.45))
     anim("spear.skill", [(0, S), (0.14, back), (0.20, out), (0.42, out), (0.48, P(back, **torso(30, 8))), (0.55, P(out, ra=[-88, 0, 0], it=[92, 0, 0])),
                          (0.85, P(out, ra=[-88, 0, 0], it=[92, 0, 0])), (1.15, S)])
-    # ---- dagger (reverse grip, fast)
+    # ---- dagger (fast; forward grip, switching to a reverse grip for the cuts)
     S = STANCE["dagger"]
-    cut_r2l("dagger.c1", S, 0.10, 0.38, tilt=20, power=0.7, low=0.3)
-    cut_l2r("dagger.c2", S, 0.10, 0.38, start=c("dagger.c1", S), tilt=20, power=0.7, low=0.3)
-    thrust("dagger.c3", S, 0.10, 0.38, start=c("dagger.c2", S), power=0.7)
-    chop("dagger.c4", S, 0.20, 0.60, start=c("dagger.c3", S), power=0.9)
+    # 1: three stabs in a blur, a step further in with each
+    k = [(0, S)]
+    for i in range(3):
+        t = 0.03 + i * 0.105
+        k += [(t, P(S, ra=[42, 0, 16], rf=-102, it=[42, 0, 0], **torso(28, 8), **legs(0.25 + 0.2 * i, 0.3), rp=[0, 0, -1.5 * i])),
+              (t + 0.055, P(S, ra=[-74 - 8 * (i % 2), 5 * (i - 1), 0], rf=-6, it=[82, 0, 0], **torso(-26, 16), **legs(0.5 + 0.2 * i, 0.3), rp=[0, 0, -1.5 * i - 1]))]
+    k += [(0.40, P(S, ra=[-78, 0, 0], rf=-6, it=[82, 0, 0], **torso(-28, 18), **legs(0.9, 0.3), rp=[0, 0, -4])), (0.56, S)]
+    anim("dagger.c1", k)
+    # 2: the grip is flipped and the blade ripped back across
+    cut_l2r("dagger.c2", S, 0.14, 0.50, start=c("dagger.c1", S), tilt=6, power=1.15, low=0.35)
+    # 3: a spin, the reversed blade cutting twice
+    k = [(0, c("dagger.c2", S)), (0.05, P(S, ra=HS(-20, 10), rf=-50, it=[0, 180, 0], **torso(40, 6), **legs(0.2, 0.4)))]
+    k += [(t, P(p, it=[0, 180, 0])) for t, p in whirl(S, 0.07, 0.32, 1, low=0.4)]
+    k += [(0.42, turned(P(S, ra=HS(-120, 20), rf=-20, it=[0, 180, 0], **torso(-40, 12), **legs(0.6, 0.35)), 1)), (0.6, turned(S, 1))]
+    anim("dagger.c3", k)
+    # 4: a leap, and the dagger driven down with both the fall and the body behind it
+    anim("dagger.c4", [(0, c("dagger.c3", S)),
+        (0.10, P(S, ra=[-60, 0, 10], rf=-90, it=[0, 180, 0], **torso(0, 26), **legs(0.2, 0.9))),
+        (0.24, P(S, ra=[-200, 0, 8], rf=-64, it=[0, 180, 0], la=[-150, 0, -20], lf=-40, **torso(0, -18), ll=[-74, 0, 0], ls=100, rl=[-34, 8, 0], rs=92, rp=[0, 7, -2])),
+        (0.36, P(S, ra=[-42, 0, 2], rf=-10, it=[-30, 180, 0], la=[20, 0, -30], lf=-50, **torso(-8, 42), **legs(1.0, 0.8), rp=[0, 0, -4])),
+        (0.60, P(S, ra=[-38, 0, 2], rf=-12, it=[-30, 180, 0], la=[20, 0, -30], lf=-50, **torso(-8, 44), **legs(1.0, 0.8), rp=[0, 0, -4])), (0.85, S)])
     cut_l2r("dagger.dash", S, 0.15, 0.60, tilt=10, power=1.1, low=0.5)
     finishers("dagger", S)
     chop("dagger.air", S, 0.15, 0.58, air=True)

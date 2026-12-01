@@ -5,7 +5,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
-import { mobHit } from "./mobs.js";
+import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak } from "./util.js";
@@ -66,13 +66,28 @@ function aimDir(player) {
 }
 
 // Colour themes: [0] opening cuts, [1] spin / thrust, [2] finishers, plus the weapon art.
-const THEMES = [      // all in the red of the weapon art
-  { main: [1, 0.12, 0.2], alt: [1, 0.35, 0.7], deep: [0.5, 0, 0.1] },
-  { main: [1, 0.08, 0.3], alt: [1, 0.3, 0.85], deep: [0.45, 0, 0.18] },
-  { main: [1, 0.2, 0.08], alt: [1, 0.5, 0.12], deep: [0.6, 0.02, 0.04] },
-];
-const ART_THEME = { main: [1, 0.1, 0.22], alt: [1, 0.3, 0.75], deep: [0.5, 0, 0.1] };
-const themeOf = cur => cur.isSkill ? ART_THEME : THEMES[cur.move.fx ?? 0];
+// Colour themes per weapon: [0] opening moves, [1] spins / thrusts, [2] finishers, then the weapon art.
+const PALETTES = {
+  sword: [     // reds
+    { main: [1, 0.12, 0.2], alt: [1, 0.35, 0.7], deep: [0.5, 0, 0.1] },
+    { main: [1, 0.08, 0.3], alt: [1, 0.3, 0.85], deep: [0.45, 0, 0.18] },
+    { main: [1, 0.2, 0.08], alt: [1, 0.5, 0.12], deep: [0.6, 0.02, 0.04] },
+    { main: [1, 0.1, 0.22], alt: [1, 0.3, 0.75], deep: [0.5, 0, 0.1] },
+  ],
+  spear: [     // blues
+    { main: [0.15, 0.55, 1], alt: [0.45, 0.9, 1], deep: [0.03, 0.12, 0.7] },
+    { main: [0.2, 0.4, 1], alt: [0.5, 0.75, 1], deep: [0.06, 0.08, 0.6] },
+    { main: [0.35, 0.85, 1], alt: [0.15, 0.4, 1], deep: [0.03, 0.2, 0.65] },
+    { main: [0.5, 0.95, 1], alt: [0.2, 0.5, 1], deep: [0.05, 0.15, 0.7] },
+  ],
+  dagger: [    // violets
+    { main: [0.72, 0.28, 1], alt: [1, 0.45, 0.9], deep: [0.28, 0.04, 0.5] },
+    { main: [0.6, 0.2, 1], alt: [0.85, 0.5, 1], deep: [0.2, 0.03, 0.45] },
+    { main: [0.9, 0.3, 0.95], alt: [0.55, 0.25, 1], deep: [0.3, 0.02, 0.4] },
+    { main: [0.85, 0.4, 1], alt: [1, 0.6, 0.95], deep: [0.3, 0.05, 0.55] },
+  ],
+};
+const themeOf = cur => { const p = PALETTES[cur.w.cls] ?? PALETTES.sword; return cur.isSkill ? p[3] : p[cur.move.fx ?? 0]; };
 const UP = { x: 0, y: 1, z: 0 };
 
 function hitEffects(player, cur, hit, target) {
@@ -144,8 +159,9 @@ function resolve(player, st, cur, hit, index) {
     } else if (!cur.isSkill && hit.arc < 360) targets = targets.slice(0, cls.strikes ?? 2);   // weapons cleave a limited number of foes
   }
   const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
-  let sweet = false;
+  let sweet = false, parried = false;
   for (const e of targets) {
+    if (!cur.exec && !cur.frenzy && (isMobDodging(e) || duelistParry(e, player, st))) { parried = true; continue; }    // a duelist slipped or turned the blow
     let trait = 1;
     if (!cur.exec && !cur.bash) {
       const gap = Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z);
@@ -166,7 +182,8 @@ function resolve(player, st, cur, hit, index) {
     if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill);
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
-  if (!targets.length) return;
+  if (parried) targets = targets.filter(e => !isMobDodging(e) && st.cur === cur);
+  if (!targets.length || st.cur !== cur) return;
   hitSound(player, cur);
   if (sweet) sfx(player, "bw.clash", 0.7, 1.5);
   // the view kicks with every hit that lands - but a flurry lands six blows a second, so there it is only a tremor
@@ -200,11 +217,12 @@ function drawArc(player, st, cur, s, theme) {
     const start = unit([f0[0] - axis[0] * k0, f0[1] - axis[1] * k0, f0[2] - axis[2] * k0]), side = cross(axis, start);
     const S = world(start), T = world(side), time = (s.s > 300 ? 6 : 3) / 20, both = mode === 2;
     const lane = o => dustLane(dim, centre, S, T, s.r, s.s, time, { width: 1.25, rate: both ? 70 : 150, ...o });
-    lane({ lane: 0.0, color: [1, 0.25, 0.2], size: 0.15 });
-    lane({ lane: 0.25, color: [1, 0.08, 0.06], size: 0.2 });
-    lane({ lane: 0.5, color: [0.9, 0.04, 0.04], size: 0.2, gate: 0.05 });
-    lane({ lane: 0.75, color: [0.75, 0.02, 0.02], size: 0.18, gate: 0.12 });
-    lane({ lane: 1.0, color: [0.55, 0, 0], size: 0.14, gate: 0.2, drift: 0.9 });
+    const pale = theme.main.map(c => Math.min(1, c * 0.7 + 0.35)), dark = theme.deep.map(c => c * 0.8);
+    lane({ lane: 0.0, color: pale, size: 0.15 });
+    lane({ lane: 0.25, color: theme.main, size: 0.2 });
+    lane({ lane: 0.5, color: theme.alt, size: 0.2, gate: 0.05 });
+    lane({ lane: 0.75, color: theme.deep, size: 0.18, gate: 0.12 });
+    lane({ lane: 1.0, color: dark, size: 0.14, gate: 0.2, drift: 0.9 });
   }
   for (let i = 0; i < 6; i++) {
     const a = Math.random() * Math.PI * 2;
@@ -234,6 +252,58 @@ function execImpact(player, target) {
   shake(player, 1.2, 0.3, "rotational");
 }
 
+/** A thrust, drawn to suit the weapon: the spear's is a lance of light boring through the air; a dagger's is a needle. */
+function thrustFx(player, st, cur, s, theme, at, dir) {
+  const dim = player.dimension;
+  const d = [s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]], len = Math.hypot(...d);
+  const n = dir(d), from = at(s.a), tip = at(s.b), mid = at(s.a.map((v, i) => (v + s.b[i]) / 2));
+  const along = k => ({ x: from.x + n.x * len * k, y: from.y + n.y * len * k, z: from.z + n.z * len * k });
+  const off = (p, k) => ({ x: p.x + n.x * k, y: p.y + n.y * k, z: p.z + n.z * k });
+  if (cur.w.cls === "spear") {
+    const side = { x: -n.z, y: 0, z: n.x }, up = { x: 0, y: 1, z: 0 }, big = cur.move.heavy || cur.isSkill ? 1.3 : 1;
+    const shift = (p, a, b) => ({ x: p.x + side.x * a, y: p.y + b, z: p.z + side.z * a });
+    streak(dim, off(mid, len * 0.2), n, len * 3.0, [1, 1, 1]);                       // white-hot core, far past the point
+    streak(dim, shift(mid, 0.16, 0.05), n, len * 2.4, theme.main);                   // twin lines hugging it
+    streak(dim, shift(mid, -0.16, -0.05), n, len * 2.4, theme.alt);
+    for (let k = 0; k <= 5; k++) {                                                   // a tunnel of rings racing ahead of the point
+      after(k === 0 ? 0 : Math.ceil(k / 2), () => {
+        const p = along(0.15 + k * 0.22);
+        ring(dim, p, n, (0.7 + k * 0.34) * big, 0.3, k % 2 ? theme.alt : theme.main);
+        const a = k * 1.3;                                                           // motes spiralling round the shaft
+        embers(dim, shift(p, Math.cos(a) * 0.5, Math.sin(a) * 0.5), k % 2 ? theme.main : [1, 1, 1]);
+      });
+    }
+    starburst(dim, tip, 3.4 * big, [1, 1, 1]); starburst(dim, tip, 2.4 * big, theme.main);
+    streak(dim, tip, side, 3.2 * big, theme.alt); streak(dim, tip, up, 3.2 * big, theme.alt);   // a cross flaring at the point
+    after(2, () => { streak(dim, off(mid, len * 0.5), n, len * 2.0, theme.deep); ring(dim, off(tip, 1.2), n, 3.0 * big, 0.45, theme.deep); });   // after-image
+    if (st.fx !== 0) dustLine(dim, from, off(tip, 1), theme);
+    return;
+  }
+  if (cur.w.cls === "dagger") {                                                      // a needle: short, sharp, gone
+    streak(dim, mid, n, len * 1.8, [1, 1, 1]);
+    streak(dim, off(mid, 0.2), { x: n.x, y: n.y + 0.04, z: n.z }, len * 1.4, theme.main);
+    starburst(dim, tip, 1.6, theme.main);
+    ring(dim, tip, n, 0.9, 0.2, theme.alt);
+    embers(dim, tip, theme.alt);
+    return;
+  }
+  streak(dim, mid, n, len * 2.2, [1, 1, 1]);
+  streak(dim, off(mid, 0.4), { x: n.x, y: n.y + 0.05, z: n.z }, len * 1.8, theme.main);
+  streak(dim, off(mid, -0.2), { x: n.x, y: n.y - 0.05, z: n.z }, len * 1.6, theme.alt);
+  ring(dim, off(mid, -len * 0.25), n, 1.3, 0.3, theme.main);
+  ring(dim, mid, n, 1.9, 0.38, theme.alt);
+  ring(dim, tip, n, 2.6, 0.46, theme.main);
+  starburst(dim, tip, 2.6, theme.main);
+  embers(dim, mid, theme.main); embers(dim, tip, theme.alt);
+}
+/** Dust puffs strung along a straight line (the particle look of a thrust). */
+function dustLine(dim, from, to, theme) {
+  for (let i = 0; i <= 10; i++) {
+    const k = i / 10, p = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, z: from.z + (to.z - from.z) * k };
+    embers(dim, p, i % 2 ? theme.main : theme.alt);
+  }
+}
+
 /** Draws the move's authored strokes (see `vfx` in moves.js): big layered arcs for cuts, lines and rings for thrusts. */
 function scheduleTrail(player, st, cur) {
   const strokes = cur.move.vfx;
@@ -246,19 +316,7 @@ function scheduleTrail(player, st, cur) {
       const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
       const dir = p => { const l = Math.hypot(...p) || 1; return { x: (r.x * p[0] + f.x * p[2]) / l, y: p[1] / l, z: (r.z * p[0] + f.z * p[2]) / l }; };
       if (s.n) { drawArc(player, st, cur, s, theme); return; }
-      {                                                                  // thrust: piercing lines and rings along the lunge
-        const d = [s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]];
-        const n = dir(d), tip = at(s.b), mid = at(s.a.map((v, i) => (v + s.b[i]) / 2)), len = Math.hypot(...d);
-        const off = (p, k) => ({ x: p.x + n.x * k, y: p.y + n.y * k, z: p.z + n.z * k });
-        streak(dim, mid, n, len * 2.2, [1, 1, 1]);
-        streak(dim, off(mid, 0.4), { x: n.x, y: n.y + 0.05, z: n.z }, len * 1.8, theme.main);
-        streak(dim, off(mid, -0.2), { x: n.x, y: n.y - 0.05, z: n.z }, len * 1.6, theme.alt);
-        ring(dim, off(mid, -len * 0.25), n, 1.3, 0.3, theme.main);
-        ring(dim, mid, n, 1.9, 0.38, theme.alt);
-        ring(dim, tip, n, 2.6, 0.46, theme.main);
-        starburst(dim, tip, 2.6, theme.main);
-        embers(dim, mid, theme.main); embers(dim, tip, theme.alt);
-      }
+      thrustFx(player, st, cur, s, theme, at, dir);
     });
   }
 }
@@ -327,6 +385,7 @@ export function startAttack(player, st, w) {
   st.comboUntil = t + move.dur + CFG.COMBO_WINDOW;
   action(player, st, move.anim, t);
   scheduleTrail(player, st, cur);
+  if (!cur.exec && !cur.frenzy) duelistsReact(player, t);
   swingSound(player, cur);
   if (cur.exec) {                                        // the showpiece: shoulder camera, power gathering on the sword arm
     const hitAt = move.hits[0].t;
@@ -344,6 +403,7 @@ export function startAttack(player, st, w) {
     showLines(st, t, CFG.FRENZY_TICKS + 3);              // white focus lines flickering over the screen: ta-da-da-da
   } else if (move.lunge) {
     const l = move.lunge;
+    if (move.lunge2) after(move.lunge2.t, () => { if (alive(player) && st.cur === cur) knock(player, aimDir(player), move.lunge2.f, 0); });
     after(l.t, () => {
       if (!alive(player) || st.cur !== cur) return;
       let dir = aimDir(player);

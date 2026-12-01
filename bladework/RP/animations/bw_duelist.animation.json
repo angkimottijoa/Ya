@@ -1,0 +1,78 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.duelist.look": {
+   "loop": true,
+   "bones": {
+    "head": {
+     "rotation": [
+      "query.target_x_rotation",
+      "query.target_y_rotation",
+      0
+     ]
+    }
+   }
+  },
+  "animation.bw.duelist.walk": {
+   "loop": true,
+   "bones": {
+    "rightArm": {
+     "rotation": [
+      "-28 - variable.bw_walk * 0.3",
+      0,
+      12
+     ]
+    },
+    "rightForearm": {
+     "rotation": [
+      -48,
+      0,
+      0
+     ]
+    },
+    "leftArm": {
+     "rotation": [
+      "variable.bw_walk",
+      0,
+      -6
+     ]
+    },
+    "leftForearm": {
+     "rotation": [
+      -18,
+      0,
+      0
+     ]
+    },
+    "rightLeg": {
+     "rotation": [
+      "variable.bw_walk * 1.2",
+      0,
+      0
+     ]
+    },
+    "leftLeg": {
+     "rotation": [
+      "-variable.bw_walk * 1.2",
+      0,
+      0
+     ]
+    },
+    "rightShin": {
+     "rotation": [
+      "math.max(0, -variable.bw_walk) * 0.8",
+      0,
+      0
+     ]
+    },
+    "leftShin": {
+     "rotation": [
+      "math.max(0, variable.bw_walk) * 0.8",
+      0,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

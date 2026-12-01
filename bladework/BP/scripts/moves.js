@@ -81,8 +81,11 @@ export const CLASSES = {
     combo: [
       m("spear.c1", 13, [h(5, 1.0, 5.4, 30, 5, 0.6)], { lunge: { t: 3, f: 0.9 }, fx: 0, thrust: true, vfx: [line(4, [0.25, 1.2, 0.8], [0.25, 1.2, 5.8])] }),
       m("spear.c2", 13, [h(5, 1.05, 5.4, 30, 5, 0.6)], { lunge: { t: 3, f: 0.9 }, fx: 0, thrust: true, vfx: [line(4, [0.2, 1.5, 0.8], [0.2, 1.5, 5.8])] }),
-      m("spear.c3", 17, [h(7, 1.2, 4.8, 170, 10, 0.9, 0, { side: -1 })], { lunge: { t: 3, f: 0.6 }, fx: 1, vfx: [arc(5, RIGHT_TO_LEFT, [0.85, 0.1, -0.5], [0, 1.2, 0.2], 4.3)] }),
-      m("spear.dash", 19, [h(6, 1.9, 6.2, 30, 16, 1.6)], { lunge: { t: 3, f: 2.1 }, heavy: true, fx: 2, thrust: true, vfx: [line(5, [0.25, 1.2, 0.8], [0.25, 1.2, 6.8])] }),
+      m("spear.c3", 16, [h(5, 0.8, 4.8, 360, 6, 0.3), h(9, 0.9, 4.8, 360, 10, 0.9)],
+        { lunge: { t: 2, f: 0.5 }, fx: 1, vfx: [arc(3, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 4.2, 400), arc(7, [0.1, -1, 0], [-1, 0, 0], [0, 1.4, 0], 4.5, 300)] }),      // full turn
+      m("spear.c4", 22, [h(6, 1.1, 4.8, 190, 8, 0.5, 0, { side: -1 }), h(12, 1.9, 6.4, 30, 18, 1.7)],
+        { lunge: { t: 2, f: 1.5 }, lunge2: { t: 10, f: 1.3 }, heavy: true, fx: 2, thrust: true,
+          vfx: [arc(4, RIGHT_TO_LEFT, [0.85, 0.1, -0.5], [0, 1.2, 0.2], 4.4, 190), line(11, [0.25, 1.2, 0.8], [0.25, 1.2, 7.0])] }),          // charge: half sweep, then thrust
     ],
     exec: m("spear.exec", 38, [h(20, 2.0, 6.0, 360, 0, 0.2)], { lunge: { t: 18, f: 1.5 }, fx: 2, thrust: true, vfx: [line(19, [0.25, 1.25, 0.6], [0.25, 1.25, 5.6])] }),
     flurry: [
@@ -97,18 +100,23 @@ export const CLASSES = {
     skill: m("spear.skill", 24,
       [h(4, 1.1, 5.0, 60, 8, 0.1), h(6, 1.1, 5.0, 60, 8, 0.1), h(8, 1.1, 5.0, 60, 8, 0.1), h(12, 2.0, 5.6, 60, 20, 1.6)],
       { lunge: { t: 3, f: 2.7 }, iframes: 10, heavy: true, thrust: true,
-        vfx: [line(3, [0.25, 1.2, 0.5], [0.25, 1.2, 6]), line(6, [0.1, 1.35, 0.5], [0.1, 1.35, 6]), line(11, [0.25, 1.2, 0.5], [0.25, 1.2, 7.5])] }),
+        // three parallel lances of light along the charge, a turning halo around the shaft, then one long final line
+        vfx: [line(3, [0.25, 1.2, 0.5], [0.25, 1.2, 6]), line(4, [-0.2, 1.45, 0.5], [-0.2, 1.45, 6]), line(5, [0.55, 1.0, 0.5], [0.55, 1.0, 6]),
+              arc(6, [0, 0, 1], [1, 0, 0], [0.2, 1.25, 2.2], 1.6, 400), arc(8, [0, 0, 1], [-1, 0, 0], [0.2, 1.25, 3.6], 2.2, 400),
+              line(11, [0.25, 1.2, 0.5], [0.25, 1.2, 8.5])] }),
   },
   // Dagger: speed. A six-cut chain with almost no recovery, quick dodges, and a brutal bonus from behind.
   dagger: {
     gain: 5, cost: 80, guard: true, strikes: 2, back: 1.6, dodgeCd: 9,
     combo: [
-      m("dagger.c1", 7, [h(2, 1.0, 2.9, 110, 3, 0.25, 0, { side: -1 })], { lunge: { t: 1, f: 0.7 }, fx: 0, vfx: [arc(1, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.2, 0.3], 2.1)] }),
-      m("dagger.c2", 7, [h(2, 1.0, 2.9, 110, 3, 0.25, 0, { side: 1 })], { lunge: { t: 1, f: 0.7 }, fx: 0, vfx: [arc(1, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.1)] }),
-      m("dagger.c3", 7, [h(2, 1.1, 3.2, 40, 3, 0.3)], { lunge: { t: 1, f: 0.8 }, fx: 1, thrust: true, vfx: [line(1, [0.25, 1.2, 0.4], [0.25, 1.2, 3.2])] }),
-      m("dagger.c1", 7, [h(2, 1.0, 2.9, 110, 3, 0.25, 0, { side: -1 })], { lunge: { t: 1, f: 0.7 }, fx: 0, vfx: [arc(1, RIGHT_TO_LEFT, [0.85, 0.5, -0.5], [0, 1.1, 0.3], 2.2)] }),
-      m("dagger.c2", 7, [h(2, 1.0, 2.9, 110, 3, 0.25, 0, { side: 1 })], { lunge: { t: 1, f: 0.7 }, fx: 0, vfx: [arc(1, LEFT_TO_RIGHT, [-0.85, 0.5, -0.5], [0, 1.15, 0.3], 2.2)] }),
-      m("dagger.c4", 12, [h(4, 1.8, 3.0, 90, 12, 0.7)], { lunge: { t: 2, f: 0.9 }, heavy: true, fx: 2, vfx: [arc(3, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.3, 0.5], 2.4, 150)] }),
+      m("dagger.c1", 9, [h(2, 0.6, 3.3, 40, 2, 0.05), h(4, 0.6, 3.3, 40, 2, 0.05), h(6, 0.8, 3.5, 40, 4, 0.4)],
+        { lunge: { t: 1, f: 1.0 }, fx: 0, thrust: true,
+          vfx: [line(2, [0.3, 1.3, 0.4], [0.3, 1.3, 3.2]), line(4, [0.15, 1.15, 0.4], [0.15, 1.15, 3.3]), line(6, [0.25, 1.25, 0.4], [0.25, 1.25, 3.6])] }),   // stab-stab-stab
+      m("dagger.c2", 10, [h(3, 1.2, 3.0, 130, 5, 0.4, 0, { side: 1 })], { lunge: { t: 1, f: 0.6 }, fx: 0, vfx: [arc(2, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.2, 0.3], 2.4)] }),   // reverse-grip rip
+      m("dagger.c3", 12, [h(3, 0.8, 3.0, 360, 4, 0.2), h(5, 0.9, 3.0, 360, 6, 0.6)],
+        { lunge: { t: 1, f: 0.7 }, fx: 1, vfx: [arc(2, [0, -1, 0], [1, 0, 0], [0, 1.1, 0], 2.5, 400), arc(4, [0.15, -1, 0], [-1, 0, 0], [0, 1.35, 0], 2.7, 300)] }),          // spin, two cuts
+      m("dagger.c4", 17, [h(7, 2.0, 3.0, 120, 14, 0.6, 0, { quake: true })],
+        { lunge: { t: 3, f: 0.9, up: 0.42 }, heavy: true, fx: 2, vfx: [arc(5, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.4, 0.5], 2.7, 150)] }),                                       // leaping stab
     ],
     exec: m("dagger.exec", 38, [h(20, 2.2, 5.0, 360, 0, 0.2)], { lunge: { t: 18, f: 1.6 }, fx: 2, thrust: true, vfx: [line(19, [0.25, 1.25, 0.5], [0.25, 1.25, 3.6])] }),
     flurry: [
@@ -124,9 +132,11 @@ export const CLASSES = {
     skill: m("dagger.skill", 22,
       [2, 4, 6, 8, 10, 12].map(t => h(t, 0.7, 3.2, 70, 6, 0.02)).concat([h(16, 2.0, 3.6, 50, 20, 1.1)]),
       { iframes: 8, thrust: true,
-        vfx: [line(2, [0.3, 1.3, 0.4], [0.3, 1.3, 3.2]), line(4, [0.1, 1.1, 0.4], [0.1, 1.1, 3.2]), line(6, [0.35, 1.45, 0.4], [0.35, 1.45, 3.2]),
-              line(8, [0.15, 1.2, 0.4], [0.15, 1.2, 3.2]), line(10, [0.3, 1.0, 0.4], [0.3, 1.0, 3.2]), line(12, [0.2, 1.35, 0.4], [0.2, 1.35, 3.2]),
-              line(15, [0.25, 1.25, 0.4], [0.25, 1.25, 4.4])] }),
+        // a lattice of small crossing cuts, each on its own slant, closing in a single piercing line
+        vfx: [arc(2, [0.6, -1, 0], [0.8, 0.5, -0.4], [0, 1.25, 0.6], 1.7, 170), arc(4, [-0.6, 1, 0], [-0.8, 0.5, -0.4], [0, 1.25, 0.6], 1.7, 170),
+              arc(6, [0.9, -0.5, 0], [0.5, 0.9, -0.4], [0, 1.2, 0.7], 1.9, 170), arc(8, [-0.9, 0.5, 0], [-0.5, 0.9, -0.4], [0, 1.2, 0.7], 1.9, 170),
+              arc(10, [0.3, -1, 0], [0.9, -0.2, -0.4], [0, 1.1, 0.8], 2.0, 170), arc(12, [-0.3, 1, 0], [-0.9, -0.2, -0.4], [0, 1.4, 0.8], 2.0, 170),
+              line(15, [0.25, 1.25, 0.4], [0.25, 1.25, 5.0])] }),
   },
   // Bow: no melee moves. Its features (volley, stagger on arrow hits) live in bow.js.
   bow: { gain: 8, cost: 60, guard: false, noStance: true, combo: [] },
