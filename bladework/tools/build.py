@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 1, 0]
-LABEL = "v4.1"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 2, 0]
+LABEL = "v4.2"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -198,7 +198,7 @@ for k, (off, ds, pat, en, ko, move_cls) in KIND.items():
         write(os.path.join(BP, "recipes", f"{t}_{k}.json"), rec)
 
 for el, (iid, shape, model, move_cls, dmg, en, ko, pat, mat, _pal, _tint) in ELEMENTAL.items():
-    weapon_table[f"bw:{iid}"] = {"cls": move_cls, "dmg": dmg, "el": el}
+    weapon_table[f"bw:{iid}"] = {"cls": el, "dmg": dmg, "el": el}        # each has a move set of its own, named after its element
     LANG[f"item.bw.{iid}.name"] = (en, ko)
     write(os.path.join(BP, "items", f"{iid}.json"), {"format_version": "1.21.60", "minecraft:item": {
         "description": {"identifier": f"bw:{iid}", "menu_category": {"category": "equipment", "group": "minecraft:itemGroup.name.sword"}},
@@ -226,6 +226,12 @@ write(os.path.join(BP, "scripts", "generated_weapons.js"),
       + json.dumps(weapon_table, indent=1) + ";\n")
 
 LANG.update({
+ "bw.class.tide": ("Tide Spear", "바다의 창"), "bw.class.ember": ("Ember Dagger", "불의 단검"),
+ "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
+ "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
+ "bw.trait.ember": ("Burn - sets foes alight; the art bursts into flame.", "연소 - 적을 불태우고, 스킬로 화염을 터뜨림."),
+ "bw.trait.storm": ("Chain - sparks jump between foes; the art calls lightning.", "연쇄 - 전기가 적 사이를 튀고, 스킬로 벼락을 부름."),
+ "bw.trait.frost": ("Freeze - every third hit freezes; the art freezes the ground.", "빙결 - 3타째마다 얼리고, 스킬로 대지를 얼림."),
  "bw.class.sword": ("Sword", "검"), "bw.class.axe": ("Axe", "도끼"), "bw.class.longsword": ("Longsword", "장검"),
  "bw.class.greatsword": ("Greatsword", "대검"), "bw.class.spear": ("Spear", "창"), "bw.class.dagger": ("Dagger", "단검"),
  "bw.class.saber": ("Saber", "곡도"), "bw.class.mace": ("Mace", "철퇴"), "bw.class.fist": ("Bare Hands", "맨손"),
@@ -305,6 +311,7 @@ from rig import fk, point, geometry
 moves_src = open(os.path.join(BP, "scripts", "moves.js"), encoding="utf-8").read()
 DUR = {m.group(1): int(m.group(2)) for m in re.finditer(r'm\("([\w.]+)",\s*(\d+)', moves_src)}
 A.build_attacks(DUR)
+A.build_elemental(DUR)
 
 from rig import _rot, ground
 num = lambda v: round(float(v), 1) + 0.0

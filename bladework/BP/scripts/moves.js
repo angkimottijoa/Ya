@@ -182,3 +182,60 @@ export const CLASSES = {
 // With a shield in the off hand: sneak + attack (40 gauge) drives the shield into the foe - little damage, a lot of stagger.
 export const SHIELD_BASH = m("shield.bash", 14, [h(4, 0.6, 3.2, 80, 22, 1.5, 0, { stagger: 55 })], { lunge: { t: 2, f: 1.1 }, heavy: true, fx: 1, cost: 40,
   vfx: [line(3, [-0.3, 1.2, 0.4], [-0.3, 1.2, 2.6])] });
+
+// ---- Elemental weapons: move sets of their own, built on a base class (`kind`) whose traits, stance, parry rate and
+//      finishing moves they keep. Their weapon art is the base art; the element adds its spectacle to it (elements.js).
+const RISING = [0.75, 0.66, 0];           // the plane of an upward cut, low on the left to high on the right
+/** The base class of a weapon class (itself for the ordinary ones). */
+export const kindOf = cls => CLASSES[cls]?.kind ?? cls;
+
+// Tide Spear - flowing: a low sweep, a rising cut that lifts, two quick thrusts, and a leaping overhead crash.
+CLASSES.tide = {
+  ...CLASSES.spear, kind: "spear",
+  combo: [
+    m("tide.c1", 13, [h(4, 1.0, 4.6, 150, 5, 0.6, 0, { side: -1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(2, RIGHT_TO_LEFT, [0.85, -0.1, -0.5], [0, 0.9, 0.3], 4.0)] }),
+    m("tide.c2", 14, [h(4, 1.1, 4.4, 120, 6, 0.3, 0.45)], { lunge: { t: 2, f: 0.6 }, fx: 1, vfx: [arc(2, RISING, [-0.6, -0.65, -0.45], [0, 1.3, 0.4], 3.8, 190)] }),
+    m("tide.c3", 17, [h(3, 0.7, 5.2, 46, 4, 0.3), h(7, 0.9, 5.4, 46, 6, 1.2)],
+      { lunge: { t: 1, f: 0.7 }, lunge2: { t: 5, f: 0.8 }, fx: 1, thrust: true, vfx: [line(2, [0.25, 1.15, 0.8], [0.25, 1.15, 5.6]), line(6, [0.2, 1.5, 0.8], [0.2, 1.5, 5.8])] }),
+    m("tide.c4", 22, [h(8, 2.0, 4.6, 110, 20, 0.6, 0.35, { quake: true })],
+      { lunge: { t: 3, f: 1.0, up: 0.4 }, heavy: true, fx: 2, vfx: [arc(6, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.5, 0.6], 4.2, 150)] }),
+  ],
+  // Tidal Surge: the spear is swung right round, gathering the water, then driven forward - and the wave follows.
+  skill: m("tide.skill", 25, [h(5, 0.9, 4.8, 360, 8, 0.4), h(8, 0.9, 4.8, 360, 8, 0.4), h(12, 2.0, 5.4, 70, 20, 2.1)],
+    { lunge: { t: 10, f: 2.2 }, iframes: 10, heavy: true, thrust: true,
+      vfx: [arc(3, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 4.2, 400), arc(6, [0.1, -1, 0], [-1, 0, 0], [0, 1.45, 0], 4.5, 400), line(11, [0.25, 1.2, 0.8], [0.25, 1.2, 6.4])] }),
+};
+// Ember Dagger - a flicker of stabs and cuts: stab, high stab, cut, backhand, and a spinning upward rip.
+CLASSES.ember = {
+  ...CLASSES.dagger, kind: "dagger",
+  combo: [
+    m("ember.c1", 8, [h(3, 0.9, 1.9, 60, 3, 0.2)], { lunge: { t: 2, f: 0.7 }, fx: 0, thrust: true, vfx: [line(2, [0.25, 1.2, 0.4], [0.25, 1.2, 2.3])] }),
+    m("ember.c2", 8, [h(3, 0.9, 1.9, 60, 3, 0.2)], { lunge: { t: 2, f: 0.5 }, fx: 0, thrust: true, vfx: [line(2, [0.2, 1.5, 0.4], [0.2, 1.5, 2.3])] }),
+    m("ember.c3", 10, [h(3, 1.1, 1.9, 130, 5, 0.35, 0, { side: -1 })], { lunge: { t: 2, f: 0.6 }, fx: 0, vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.3, -0.5], [0, 1.25, 0.3], 2.1)] }),
+    m("ember.c4", 10, [h(3, 1.1, 1.9, 130, 5, 0.35, 0, { side: 1 })], { lunge: { t: 2, f: 0.6 }, fx: 1, vfx: [arc(2, LEFT_TO_RIGHT, [-0.85, 0, -0.5], [0, 1.15, 0.3], 2.1)] }),
+    m("ember.c5", 18, [h(4, 0.8, 2.0, 360, 4, 0.2), h(9, 1.8, 2.1, 140, 12, 0.7, 0.5)],
+      { lunge: { t: 2, f: 0.7 }, heavy: true, fx: 2, vfx: [arc(2, [0, -1, 0], [1, 0, 0], [0, 1.1, 0], 2.3, 400), arc(7, RISING, [-0.6, -0.65, -0.45], [0, 1.3, 0.3], 2.4, 190)] }),
+  ],
+};
+// Storm Blade - straight lines and sudden turns: a lunging thrust, a rising cut, a chop, two full turns, and a flashing dash.
+CLASSES.storm = {
+  ...CLASSES.sword, kind: "sword",
+  combo: [
+    m("storm.c1", 13, [h(4, 1.0, 4.6, 40, 5, 0.9)], { lunge: { t: 2, f: 1.4 }, fx: 1, thrust: true, vfx: [line(3, [0.25, 1.25, 0.6], [0.25, 1.25, 4.8])] }),
+    m("storm.c2", 13, [h(4, 1.1, 3.6, 130, 5, 0.3, 0.4)], { lunge: { t: 2, f: 0.7 }, fx: 0, vfx: [arc(2, RISING, [-0.6, -0.65, -0.45], [0, 1.3, 0.3], 3.0, 190)] }),
+    m("storm.c3", 15, [h(5, 1.3, 3.8, 110, 8, 0.5)], { lunge: { t: 2, f: 0.8 }, fx: 2, vfx: [arc(3, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.4, 0.6], 3.1, 150)] }),
+    m("storm.c4", 18, [h(3, 0.6, 3.8, 360, 5, 0.15), h(6, 0.6, 3.8, 360, 5, 0.15), h(9, 0.8, 3.8, 360, 8, 0.8)],
+      { lunge: { t: 2, f: 1.0 }, fx: 1, vfx: [arc(2, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 3.2, 400), arc(5, [0.12, -1, 0], [-1, 0, 0], [0, 1.4, 0], 3.4, 400), arc(8, [-0.12, -1, 0], [1, 0, 0], [0, 1.1, 0], 3.5, 400)] }),
+    m("storm.c5", 20, [h(6, 2.2, 5.6, 44, 22, 1.6)], { lunge: { t: 4, f: 2.6 }, heavy: true, fx: 2, thrust: true, iframes: 5, vfx: [line(5, [0.25, 1.25, 0.6], [0.25, 1.25, 6.2])] }),
+  ],
+};
+// Frost Greatsword - three slow, enormous blows: a wide cut, the backswing, and a leaping overhead.
+CLASSES.frost = {
+  ...CLASSES.greatsword, kind: "greatsword",
+  combo: [
+    m("frost.c1", 23, [h(8, 1.2, 4.2, 170, 12, 0.9, 0, { side: -1 })], { lunge: { t: 4, f: 0.7 }, heavy: true, fx: 0, vfx: [arc(6, RIGHT_TO_LEFT, [0.85, 0.2, -0.5], [0, 1.3, 0.3], 3.9)] }),
+    m("frost.c2", 22, [h(7, 1.3, 4.2, 170, 12, 0.9, 0, { side: 1 })], { lunge: { t: 3, f: 0.7 }, heavy: true, fx: 1, vfx: [arc(5, LEFT_TO_RIGHT, [-0.85, 0.2, -0.5], [0, 1.35, 0.3], 3.9)] }),
+    m("frost.c3", 29, [h(11, 2.4, 4.4, 110, 26, 0.8, 0.4, { quake: true })],
+      { lunge: { t: 5, f: 1.2, up: 0.42 }, heavy: true, fx: 2, vfx: [arc(9, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.7, 0.7], 4.2, 150)] }),
+  ],
+};

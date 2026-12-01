@@ -28,15 +28,15 @@
     ],
     "facing_camera_mode": "lookat_y",
     "uv": {
-     "texture_width": 16,
-     "texture_height": 64,
+     "texture_width": 32,
+     "texture_height": 128,
      "uv": [
       0,
       0
      ],
      "uv_size": [
-      16,
-      64
+      32,
+      128
      ]
     }
    },

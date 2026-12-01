@@ -13,22 +13,22 @@ export const CUSTOM_WEAPONS = {
   "dmg": 4
  },
  "bw:tide_spear": {
-  "cls": "spear",
+  "cls": "tide",
   "dmg": 8,
   "el": "tide"
  },
  "bw:ember_dagger": {
-  "cls": "dagger",
+  "cls": "ember",
   "dmg": 5,
   "el": "ember"
  },
  "bw:storm_blade": {
-  "cls": "sword",
+  "cls": "storm",
   "dmg": 9,
   "el": "storm"
  },
  "bw:frost_greatsword": {
-  "cls": "greatsword",
+  "cls": "frost",
   "dmg": 10,
   "el": "frost"
  }

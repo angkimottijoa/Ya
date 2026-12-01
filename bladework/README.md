@@ -96,11 +96,20 @@ of their own to the weapon art (`BP/scripts/elements.js`). Each player receives 
 | **Storm Blade** (9) | blade shape with copper ingots | sword | a spark jumps on to two nearby foes (35% damage each) | *Thunder Wheel* - lightning strikes up to six foes in reach |
 | **Frost Greatsword** (10) | `MMM / M / S` with packed ice | greatsword (two slow, heavy blows) | chills; the third hit in a row freezes solid | *Glacier Verdict* - freezes everything in a wide ring |
 
-The elements have sprites of their own, painted by `tools/elemfx.py` rather than tinted from the slash effects:
-a curling wave crest with spray and bubbles, a flickering flame, a jagged lightning bolt (four shapes that flicker),
-and an ice crystal that grows out of the ground, with snow. They appear on every hit in a small way and make up the
-weapon arts: a wall of wave crests rolling ahead, three widening rings of flame, bolts from the sky on each foe, and
-two rings of ice spikes with a cage of ice around every frozen foe.
+Each has a **combo of its own** (new animations; dash, air and finishing moves come from the base class, whose
+traits, stance and parry rate it keeps):
+
+- Tide Spear: low sweep - rising cut that lifts - two quick thrusts - leaping overhead crash.
+- Ember Dagger: stab - high stab - cut - backhand - spinning upward rip.
+- Storm Blade: lunging thrust - rising cut - chop - two full turns - flashing dash thrust.
+- Frost Greatsword: wide cut - backswing - leaping overhead.
+
+Their effects are sprites of their own, painted by `tools/elemfx.py` (see `element_sprites_preview.png`): banded
+pixel art with a dark outline and a white-hot core, several frames each - a flame and a pillar of fire, a curling wave
+and a geyser, a bolt and a great bolt, an ice spike and a glacier that rise out of the ground, plus spray, bubbles,
+sparks, static, snow and chips of ice. Every art has three beats: the element gathers round the wielder during the
+wind-up, the climax as the last blow lands, and an aftermath - geysers where the wave breaks, ground that burns on,
+a second echoing strike of lightning, ice that shatters all at once.
 
 ## Dodging and hit shapes
 

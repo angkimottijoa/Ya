@@ -48,7 +48,7 @@ def solve_grip(p, key="g"):
     _last[key] = best.tolist()
     return P(p, la=[round(x, 1) for x in best[:3]], lf=round(float(best[3]), 1))
 
-BLADE_LEN = {"onehand": 22, "twohand": 18, "heavy": 22, "dagger": 8, "saber": 16,      # (no spear: a shaft may cross the body)
+BLADE_LEN = {"onehand": 22, "twohand": 18, "heavy": 22, "dagger": 8, "saber": 16, "ember": 8, "storm": 22, "frost": 22,     # (no spear: a shaft may cross the body)
              "sword": 22, "axe": 12, "longsword": 18, "greatsword": 22}
 _NUDGE = np.random.default_rng(11).normal(0, 1, (260, 5))
 def declip(p, length):
@@ -491,3 +491,51 @@ def build_attacks(DUR):
     anim("fist.air", [(0, S), (0.08, P(S, ra=[-200, -10, 0], rf=-40, la=[-200, 10, 0], lf=-40, **torso(0, -16), ll=[-70, 0, 0], ls=95, rl=[-30, 8, 0], rs=85)), (0.15, slam), (0.32, slam), (0.55, S)])
     palm = P(S, ra=[-84, 0, 0], rf=-4, la=[30, 0, -24], lf=-60, **torso(-44, 20), **legs(1.0, 0.5))
     anim("fist.skill", [(0, S), (0.20, P(S, ra=[46, 0, 20], rf=-112, la=[-80, 30, 0], lf=-30, **torso(54, 6), **legs(0, 0.7))), (0.26, palm), (0.60, palm), (0.95, S)])
+
+
+def build_elemental(DUR):
+    """Combos of their own for the four elemental weapons (their dash, air, finishing moves come from the base class)."""
+    c = lambda prev, S: chain(prev, DUR[prev], S)
+    # ---- Tide Spear: a low sweep, a rising cut, two quick thrusts, a leaping crash
+    S = STANCE["spear"]
+    cut_r2l("tide.c1", S, 0.20, 0.62, two=True, tilt=24, power=1.15, low=0.45)
+    rising("tide.c2", S, 0.20, 0.66, start=c("tide.c1", S), two=True, power=1.15)
+    back = P(S, ra=[56, 0, 18], rf=-100, it=[44, 0, 0], grip=True, **torso(50, 4), **legs(-0.1, 0.3))
+    out = P(S, ra=[-74, 0, 0], rf=-6, it=[82, 0, 0], grip=True, **torso(-38, 22), **legs(0.9, 0.4))
+    anim("tide.c3", [(0, c("tide.c2", S)), (0.09, back), (0.15, out), (0.24, P(back, **torso(34, 6))),
+                     (0.35, P(out, ra=[-88, 0, 0], it=[94, 0, 0], **torso(-44, 26), **legs(1.0, 0.45), rp=[0, 0, -3])),
+                     (0.56, P(out, ra=[-90, 0, 0], it=[94, 0, 0], **torso(-46, 28), **legs(1.0, 0.45), rp=[0, 0, -3])), (0.82, S)])
+    chop("tide.c4", S, 0.40, 1.05, start=c("tide.c3", S), two=True, power=1.35, hop=7)
+    k = [(0, S), (0.10, P(S, ra=HS(26, 4), rf=-60, it=[0, 0, 0], grip=True, **torso(48, 4), **legs(0.2, 0.4)))] + whirl(S, 0.14, 0.46, 1, two=True, low=0.35)
+    k += [(0.52, turned(back, 1)), (0.60, turned(P(out, ra=[-88, 0, 0], it=[92, 0, 0], rp=[0, 0, -5]), 1)),
+          (0.92, turned(P(out, ra=[-90, 0, 0], it=[92, 0, 0], rp=[0, 0, -5]), 1)), (1.2, turned(S, 1))]
+    anim("tide.skill", k)
+    # ---- Ember Dagger: stab, high stab, cut, backhand, spinning upward rip
+    S = STANCE["dagger"]
+    thrust("ember.c1", S, 0.15, 0.36, power=0.8)
+    thrust("ember.c2", S, 0.15, 0.36, start=c("ember.c1", S), power=0.9, high=18)
+    cut_r2l("ember.c3", S, 0.15, 0.46, start=c("ember.c2", S), tilt=30, power=1.0, low=0.35)
+    cut_l2r("ember.c4", S, 0.15, 0.46, start=c("ember.c3", S), tilt=-8, power=1.1, low=0.4)
+    k = [(0, c("ember.c4", S)), (0.06, P(S, ra=HS(-20, 10), rf=-50, it=[0, 180, 0], **torso(40, 6), **legs(0.2, 0.45)))]
+    k += [(t, P(p, it=[0, 180, 0])) for t, p in whirl(S, 0.08, 0.30, 1, low=0.45)]
+    k += [(0.38, turned(P(S, ra=HS(-150, 55), rf=-40, it=[0, 180, 0], **torso(-40, 26), **legs(0.5, 0.7)), 1)),
+          (0.45, turned(P(S, ra=HS(-80, 20), rf=-10, it=[0, 180, 0], **torso(10, 6), **legs(0.7, 0.2), rp=[0, 3, 0]), 1)),
+          (0.52, turned(P(S, ra=HS(-18, -46), rf=-26, it=[0, 180, 0], **torso(42, -12), **legs(0.4, 0.0), rp=[0, 5, 0]), 1)),
+          (0.70, turned(P(S, ra=HS(-14, -48), rf=-30, it=[0, 180, 0], **torso(42, -12), **legs(0.4, 0.1), rp=[0, 1, 0]), 1)), (0.88, turned(S, 1))]
+    anim("ember.c5", k)
+    # ---- Storm Blade: lunging thrust, rising cut, chop, two full turns, flashing dash
+    S = STANCE["onehand"]
+    thrust("storm.c1", S, 0.20, 0.60, power=1.15)
+    rising("storm.c2", S, 0.20, 0.62, start=c("storm.c1", S), power=1.1)
+    chop("storm.c3", S, 0.25, 0.70, start=c("storm.c2", S), power=1.1)
+    k = [(0, c("storm.c3", S)), (0.06, P(S, ra=HS(24, 6), rf=-66, **torso(46, 4), **legs(0.2, 0.35)))] + whirl(S, 0.09, 0.50, 2, low=0.3)
+    k += [(0.60, turned(P(S, ra=HS(-128, 22), rf=-18, **torso(-44, 12), **legs(0.7, 0.3)), 2)), (0.85, turned(S, 2))]
+    anim("storm.c4", k)
+    lo = P(S, ra=[56, 0, 20], rf=-104, it=[46, 0, 0], la=[-60, 30, 0], lf=-60, **torso(58, 6), **legs(-0.1, 0.7), rp=[0, 0, 2])
+    fl = P(S, ra=[-80, 0, -2], rf=-2, it=[86, 0, 0], la=[40, 0, -34], lf=-40, **torso(-50, 30), **legs(1.0, 0.55), rp=[0, 0, -7])
+    anim("storm.c5", [(0, c("storm.c4", S)), (0.18, lo), (0.26, P(lo, **torso(62, 6))), (0.30, fl), (0.62, P(fl, **torso(-52, 32))), (0.95, S)])
+    # ---- Frost Greatsword: a wide cut, the backswing, a leaping overhead
+    S = STANCE["heavy"]
+    cut_r2l("frost.c1", S, 0.40, 1.10, two=True, tilt=10, power=1.3, low=0.3)
+    cut_l2r("frost.c2", S, 0.35, 1.05, start=c("frost.c1", S), two=True, tilt=10, power=1.3, low=0.3)
+    chop("frost.c3", S, 0.55, 1.40, start=c("frost.c2", S), two=True, power=1.4, hop=9)

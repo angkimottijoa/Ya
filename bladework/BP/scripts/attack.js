@@ -1,7 +1,7 @@
 import { world, EntityDamageCause } from "@minecraft/server";
 import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
 import { ELEMENTS, elementHit, elementSkill } from "./elements.js";
-import { CLASSES, SHIELD_BASH } from "./moves.js";
+import { CLASSES, SHIELD_BASH, kindOf } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
@@ -287,7 +287,7 @@ function thrustFx(player, st, cur, s, theme, at, dir) {
   const n = dir(d), from = at(s.a), tip = at(s.b), mid = at(s.a.map((v, i) => (v + s.b[i]) / 2));
   const along = k => ({ x: from.x + n.x * len * k, y: from.y + n.y * len * k, z: from.z + n.z * len * k });
   const off = (p, k) => ({ x: p.x + n.x * k, y: p.y + n.y * k, z: p.z + n.z * k });
-  if (cur.w.cls === "spear") {
+  if (kindOf(cur.w.cls) === "spear") {
     const side = { x: -n.z, y: 0, z: n.x }, up = { x: 0, y: 1, z: 0 }, big = cur.move.heavy || cur.isSkill ? 1.3 : 1;
     const shift = (p, a, b) => ({ x: p.x + side.x * a, y: p.y + b, z: p.z + side.z * a });
     streak(dim, off(mid, len * 0.2), n, len * 3.0, [1, 1, 1]);                       // white-hot core, far past the point
@@ -307,7 +307,7 @@ function thrustFx(player, st, cur, s, theme, at, dir) {
     if (st.fx !== 0) dustLine(dim, from, off(tip, 1), theme);
     return;
   }
-  if (cur.w.cls === "dagger") {                                                      // a needle: short, sharp, gone
+  if (kindOf(cur.w.cls) === "dagger") {                                                      // a needle: short, sharp, gone
     streak(dim, mid, n, len * 1.8, [1, 1, 1]);
     streak(dim, off(mid, 0.2), { x: n.x, y: n.y + 0.04, z: n.z }, len * 1.4, theme.main);
     starburst(dim, tip, 1.6, theme.main);
