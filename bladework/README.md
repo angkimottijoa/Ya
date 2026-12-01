@@ -121,6 +121,11 @@ stroke: a ribbon of spray and small crests (tide), a row of flames that stands f
 arc of short bolts and threads of light (storm), rime, snow and chips of ice (frost). The greatsword - and with it
 the Frost Greatsword - now has the chest thrust on a stunned foe and the flurry after it, like the other weapons.
 
+Lightning does not stop when the blade does: for half a second after every Storm Blade cut, thin wires of it keep
+crawling and snapping over the place it passed. And a lunge with any elemental weapon marks the ground it crosses -
+the storm's most of all, with wires of lightning racing along the floor on both sides for the whole dash, a white
+line of speed, dust kicked up and a crack of static at both ends.
+
 The elements have sounds of their own too - splashes, a blade drawn through water, bubbling, a rolling wave and a
 geyser; gusts of flame, a fire blast and crackling; zaps and thunder; ice forming, a cold breath and a great
 shattering. They are synthesised from scratch by `tools/synth.py` (shaped noise, chirps and decaying partials; no

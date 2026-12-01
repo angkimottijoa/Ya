@@ -4,7 +4,7 @@
 //   ember (Ember Dagger)      - sets alight; the art ends in a burst of flame all around
 //   storm (Storm Blade)       - sparks jump to nearby foes; the art calls lightning down on everything in reach
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
-import { alive, facing, rightOf, hurl, sfx, effect, shake, after, starburst, streak, ring, embers, sprite } from "./util.js";
+import { alive, facing, rightOf, hurl, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire } from "./util.js";
 
 const T = (main, alt, deep) => ({ main, alt, deep });
 const UP = { x: 0, y: 1, z: 0 };
@@ -225,6 +225,7 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
         streak(dim, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2 }, { x: d.x / len, y: d.y / len, z: d.z / len }, len * 1.3, k % 2 ? th.main : [1, 1, 1]);   // a jagged thread
         if (k % 3 === 0) sprite(dim, "bw:el_bolt", p, 1.5 * size);
         if (k === 0 || k === n) sprite(dim, "bw:el_static", p);
+        if (k % 2 === 0) wire(dim, p, tan(a), 1.6 * size, 0.3);                                   // wires of lightning lying along the cut
       } else if (el === "frost") {
         if (k % 2 === 0) sprite(dim, "bw:el_snow", p);
         if (k % 3 === 0) sprite(dim, "bw:el_chip", p);
@@ -233,6 +234,57 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
       }
     });
   }
+}
+
+/**
+ * Lightning does not stop when the blade does: for half a second after a storm cut, thin wires of it keep crawling
+ * and snapping over the place it passed - around `centre`, out to `radius` - with a crackle now and then.
+ */
+export function crackle(dim, centre, radius, ticks = 10, sound = null) {
+  for (let k = 1; k <= ticks; k++) after(k, () => {
+    for (let j = 0; j < (k < 4 ? 2 : 1); j++) {
+      const a = Math.random() * 6.283, r = radius * (0.35 + Math.random() * 0.75), b = Math.random() * 6.283;
+      wire(dim, { x: centre.x + Math.cos(a) * r, y: centre.y + (Math.random() - 0.5) * 1.2, z: centre.z + Math.sin(a) * r },
+        { x: Math.cos(b), y: (Math.random() - 0.5) * 0.9, z: Math.sin(b) }, 1.1 + Math.random() * 1.6, 0.22 + Math.random() * 0.15);
+    }
+    if (sound && (k === 3 || k === 7)) sfx(sound, "bw.el_zap", 0.35, 1.3 + Math.random() * 0.4);
+  });
+}
+
+/**
+ * A lunge with an elemental weapon leaves its element along the ground it crosses. `player` is about to be thrown
+ * along `dir` with force `f`. The storm's is the loudest: wires of lightning racing ahead and crawling over the floor
+ * for the whole dash, a white line of speed, dust kicked up, and a crack of static at both ends.
+ */
+export function elementDash(player, el, dir, f) {
+  const dim = player.dimension, th = ELEMENTS[el].palette[1], side = rightOf(dir), reach = 1.5 + f * 2.2;
+  const o = { x: player.location.x, y: player.location.y, z: player.location.z };
+  if (el === "storm") {
+    sfx(player, "bw.el_zap", 0.8, 0.85); if (f > 2) sfx(player, "bw.el_thunder", 0.5, 1.5);
+    sprite(dim, "bw:el_static", at(o, 0.9)); starburst(dim, at(o, 0.8), 2.4, th.alt);
+    streak(dim, { x: o.x + dir.x * reach * 0.5, y: o.y + 0.9, z: o.z + dir.z * reach * 0.5 }, { x: dir.x, y: 0, z: dir.z }, reach * 1.6, [1, 1, 1]);     // the line of the dash itself
+    for (let k = 0; k <= 5; k++) after(k, () => {
+      if (!alive(player)) return;
+      const p = player.location, back = { x: p.x - dir.x * 0.6, y: p.y, z: p.z - dir.z * 0.6 };
+      for (const s of [-1, 1]) {                              // wires crawling over the ground on both sides, leaning along the dash
+        const w = (0.5 + Math.random() * 0.9) * s, lean = (Math.random() - 0.5) * 0.7;
+        wire(dim, { x: back.x + side.x * w, y: back.y + 0.15 + Math.random() * 0.5, z: back.z + side.z * w },
+          { x: dir.x + side.x * lean, y: Math.random() * 0.35, z: dir.z + side.z * lean }, 1.8 + Math.random() * 1.8, 0.28 + Math.random() * 0.15);
+      }
+      wire(dim, at(p, 1 + Math.random() * 0.5), { x: dir.x, y: (Math.random() - 0.5) * 0.5, z: dir.z }, 2.6, 0.2);      // and one along the body
+      embers(dim, at(back, 0.25), [0.85, 0.85, 0.9]);         // dust torn up behind
+      if (k === 5) { sprite(dim, "bw:el_static", at(p, 0.9)); crackle(dim, at(p, 0.8), 1.6, 6, player); }
+    });
+    crackle(dim, { x: o.x + dir.x * reach * 0.5, y: o.y + 0.5, z: o.z + dir.z * reach * 0.5 }, reach * 0.5, 9);                  // the path keeps sparking after
+    return;
+  }
+  for (let k = 0; k <= 4; k++) after(k, () => {               // the others: a lighter trail of their own
+    if (!alive(player)) return;
+    const p = player.location, b = { x: p.x - dir.x * 0.6, y: p.y, z: p.z - dir.z * 0.6 };
+    if (el === "tide") { sprite(dim, "bw:el_drop", at(b, 0.5)); if (k % 2 === 0) sprite(dim, "bw:el_wave", at(b, 0.45), 1.5); }
+    else if (el === "ember") sprite(dim, "bw:el_flame", at(b, 0.6), 1.1 + Math.random() * 0.5, 0.45);
+    else if (el === "frost") { sprite(dim, "bw:el_snow", at(b, 0.8)); if (k % 2) sprite(dim, "bw:el_shard", b, 1 + Math.random() * 0.6, 0.6); }
+  });
 }
 
 /** The same for a thrust: from `from` to `tip` (unit direction n, `len` blocks). */
@@ -245,7 +297,8 @@ export function elementLine(dim, el, from, n, len, big) {
     else if (el === "ember") sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.2, z: p.z }, (0.7 + k * 0.6) * size, 0.3 + k * 0.2);                    // a lance of fire, hottest at the point
     else if (el === "storm") { const j = { x: (Math.random() - 0.5) * 0.5, y: (Math.random() - 0.5) * 0.5, z: (Math.random() - 0.5) * 0.5 };
       streak(dim, { x: p.x + j.x, y: p.y + j.y, z: p.z + j.z }, { x: n.x + j.x, y: n.y + j.y * 2, z: n.z + j.z }, len / steps * 1.8, i % 2 ? th.main : [1, 1, 1]);
-      if (i % 2 === 0) sprite(dim, "bw:el_static", p); }
+      if (i % 2 === 0) sprite(dim, "bw:el_static", p);
+      if (i % 2) wire(dim, p, { x: n.x + j.x * 0.6, y: n.y + j.y, z: n.z + j.z * 0.6 }, 1.8 * size, 0.28); }
     else if (el === "frost") { sprite(dim, i % 2 ? "bw:el_snow" : "bw:el_chip", p); }
   }
   const tip = pt(1);

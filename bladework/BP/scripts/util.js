@@ -137,6 +137,15 @@ export function sprite(dimension, id, loc, size = 1, life = 0.6) {
     dimension.spawnParticle(id, loc, vars);
   } catch { /* particle unavailable */ }
 }
+/** Crawling lightning (bw:el_wire): a wire of light `length` blocks long through `loc` along `dir`, crackling for `life` seconds. */
+export function wire(dimension, loc, dir, length, life = 0.3) {
+  try {
+    const vars = new MolangVariableMap();
+    vars.setFloat("variable.size", length); vars.setFloat("variable.life", life);
+    vars.setFloat("variable.dx", dir.x); vars.setFloat("variable.dy", dir.y); vars.setFloat("variable.dz", dir.z);
+    dimension.spawnParticle("bw:el_wire", loc, vars);
+  } catch { /* particle unavailable */ }
+}
 /** Spiky burst of light. */
 export function starburst(dimension, loc, size, color = [1, 1, 1]) {
   try { dimension.spawnParticle("bw:star", loc, colored(size, color)); } catch { /* particle unavailable */ }

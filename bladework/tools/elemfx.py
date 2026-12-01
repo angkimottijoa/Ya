@@ -158,10 +158,35 @@ def _bolt(W, H, seed, core, forks):
     img = bands(field, [(0.06, (40, 70, 190, 150)), (0.28, (110, 176, 255, 230)), (0.52, (255, 232, 110)), (0.70, (255, 252, 190)), (0.84, (255, 255, 255))])
     return img
 
+def _wire(W, H, seed):
+    """One frame of crawling lightning: a thin, wiry line running the length of the sprite, kinked and humped like a
+    spark creeping over the ground, with a couple of hair-thin branches; white, with only a faint blue glow."""
+    rnd = random.Random(seed); yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    def dist(pts):
+        d = np.full((H, W), 1e9)
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            vx, vy = bx - ax, by - ay; L = vx * vx + vy * vy or 1
+            k = np.clip(((xx - ax) * vx + (yy - ay) * vy) / L, 0, 1)
+            d = np.minimum(d, np.hypot(xx - (ax + k * vx), yy - (ay + k * vy)))
+        return d
+    pts = [(2.0, H / 2)]; x = 2.0; y = H / 2
+    while x < W - 3:
+        x = min(W - 2.0, x + rnd.uniform(3, 9)); y = min(H - 4.0, max(3.0, y + rnd.uniform(-1, 1) * H * 0.3 * (0.4 + rnd.random())))
+        pts.append((x, y))
+    d = dist(pts)
+    for _ in range(3):                                            # branches: short, thinner, curling away and back
+        ax, ay = pts[rnd.randrange(1, len(pts) - 1)]; br = [(ax, ay)]
+        for j in range(3): ax += rnd.uniform(2, 6); ay = min(H - 2.0, max(1.0, ay + rnd.uniform(-1, 1) * H * 0.28)); br.append((ax, ay))
+        d = np.minimum(d, dist(br) * 1.7)
+    edge = np.clip(np.minimum(xx, W - 1 - xx) / 5, 0, 1)          # it thins out to nothing at both ends
+    field = np.clip(1 - d / 2.6, 0, 1) * edge ** 0.5
+    return bands(field, [(0.12, (70, 120, 230, 110)), (0.36, (170, 210, 255, 220)), (0.62, (236, 246, 255)), (0.8, (255, 255, 255))])
+
 def bolts(folder):
     """6 frames each: the bolt (32x128) and the great bolt (48x128, thicker, more forks) - a different shape every frame."""
     _save(sheet([_bolt(32, 128, 100 + f, 1.0, 2) for f in range(6)]), folder, "bw_el_bolt")
     _save(sheet([_bolt(48, 128, 200 + f, 1.7, 3) for f in range(6)]), folder, "bw_el_greatbolt")
+    _save(sheet([_wire(96, 32, 300 + f) for f in range(6)]), folder, "bw_el_wire")
 
 def _crystal(img, tip_x, top, bottom, width, lean, seed):
     """One faceted ice crystal: a lit face, a shadowed face, a bright ridge between them, fracture lines and glints."""
@@ -391,6 +416,13 @@ def build(rp, particle):
     # bolts `size` blocks long, centred where they are spawned; six different shapes flicker through their short life
     upright("bw:el_bolt", "bw_el_bolt", "particles_add", ["variable.size*0.125", "variable.size*0.5"], flip(32, 128, 6), life=0.26)
     upright("bw:el_greatbolt", "bw_el_greatbolt", "particles_add", ["variable.size*0.19", "variable.size*0.5"], flip(48, 128, 6), life=0.34)
+    # crawling lightning: a wire of light `size` blocks long, lying along (dx, dy, dz); six shapes crackle through `life` seconds
+    particle("bw:el_wire", dict(one, **{
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size*0.5", "variable.size*0.17"], "facing_camera_mode": "lookat_direction",
+            "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}, "uv": flip(96, 32, 6)},
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex="bw_el_wire", material="particles_add")
     # ice `size` blocks tall. Spawn it AT ground level: it grows out of the ground, stands for `life` seconds, and melts away
     upright("bw:el_shard", "bw_el_shard", "particles_blend", [f"variable.size*0.25*{grow}", f"variable.size*{grow}"], {"texture_width": 32, "texture_height": 128, "uv": [0, 0], "uv_size": [32, 128]})
     upright("bw:el_glacier", "bw_el_glacier", "particles_blend", [f"variable.size*0.5*{grow}", f"variable.size*{grow}"], {"texture_width": 64, "texture_height": 128, "uv": [0, 0], "uv_size": [64, 128]})
