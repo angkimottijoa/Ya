@@ -6,6 +6,7 @@ import { isStunned, setMobStunHandler } from "./status.js";
 import { getState } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
+import { CLASSES } from "./moves.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, effect, after, starburst, clash, strokeArc, ring, streak, embers, STRIKE } from "./util.js";
 
 export const DUELIST = "bw:duelist", MASTER = "bw:blademaster", BEAST = "bw:ravener";
@@ -270,7 +271,8 @@ export function duelistParry(mob, player, st) {
   const k = DUEL[mob.typeId];
   if (!k) return false;
   const t = now(), d = duelOf(mob.id);
-  if (!canDefend(mob, t) || t - d.parryAt < k.parryCd || Math.random() > k.parry()) return false;
+  const cut = CLASSES[classify(player)?.cls]?.parryCut ?? 1;            // a spear is hard to turn aside
+  if (!canDefend(mob, t) || t - d.parryAt < k.parryCd || Math.random() >= k.parry() * cut) return false;
   const f = facing(mob), dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, gap = Math.hypot(dx, dz) || 1;
   if ((dx * f.x + dz * f.z) / gap < 0.2) return false;                    // only what it can see coming
   d.parryAt = t;

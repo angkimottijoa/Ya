@@ -18,13 +18,13 @@ let dealing = false;
 const internal = new Map();
 export const isInternal = id => dealing || (internal.get(id) ?? -99) >= now() - 1;
 
-function scriptDamage(player, target, amount, from = null) {
+function scriptDamage(player, target, amount, from = null, parryCut = 1) {
   if (internal.size > 256) internal.clear();
   internal.set(target.id, now());
-  dealing = true; STRIKE.from = from;
+  dealing = true; STRIKE.from = from; STRIKE.parryCut = parryCut;
   try { return target.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: player }); }
   catch { return false; }
-  finally { dealing = false; STRIKE.from = null; }
+  finally { dealing = false; STRIKE.from = null; STRIKE.parryCut = 1; }
 }
 
 function pvpAllowed() {
@@ -159,7 +159,7 @@ function resolve(player, st, cur, hit, index) {
     } else if (!cur.isSkill && hit.arc < 360) targets = targets.slice(0, cls.strikes ?? 2);   // weapons cleave a limited number of foes
   }
   const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
-  let sweet = false, parried = false;
+  let sweet = false, parried = false, struck = null;
   for (const e of targets) {
     if (!cur.exec && !cur.frenzy && (isMobDodging(e) || duelistParry(e, player, st))) { parried = true; continue; }    // a duelist slipped or turned the blow
     let trait = 1;
@@ -172,17 +172,24 @@ function resolve(player, st, cur, hit, index) {
       }
     }
     const dmg = cur.w.dmg * hit.mult * boost * trait, before = health(e)?.currentValue;
-    scriptDamage(player, e, dmg, cur.from);
+    scriptDamage(player, e, dmg, cur.from, cls.parryCut ?? 1);
     if (!alive(e)) continue;
     const now2 = health(e)?.currentValue;
     const lost = before !== undefined && now2 !== undefined ? Math.max(0, before - now2) : dmg;    // what actually got through armour
     hitEffects(player, cur, hit, e);
+    struck ??= e;
     if (cur.exec) { pierce(e); execImpact(player, e); } else noteDamage(e, lost, hit.stagger);
     if (trait > 1) { const l = e.location; starburst(e.dimension, { x: l.x, y: l.y + 1.3, z: l.z }, 2.6, [1, 0.85, 0.3]); }   // a golden flash marks a trait hit
     if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill, cls.lock);
     else if (cls.lock && lost > 0) { const es = getState(e); es.hitLockUntil = Math.max(es.hitLockUntil, t + cls.lock); }      // a spear holds its victim up longer
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
+  // spear: when a move's last blow connects, surge forward after the foe it threw back, so the next thrust follows on
+  if (cls.chase && struck && alive(struck) && !cur.exec && !cur.frenzy && index === cur.move.hits.length - 1) {
+    const dx = struck.location.x - player.location.x, dz = struck.location.z - player.location.z, gap = Math.hypot(dx, dz);
+    const dir = flat({ x: dx, z: dz }) ?? facing(player);
+    after(2, () => { if (alive(player) && st.cur === cur) { knock(player, dir, Math.min(2.2, cls.chase + Math.max(0, gap - 2) * 0.3), 0.06); sfx(player, "bw.swing", 0.6, 1.25); } });
+  }
   if (parried) targets = targets.filter(e => !isMobDodging(e) && st.cur === cur);
   if (!targets.length || st.cur !== cur) return;
   hitSound(player, cur);

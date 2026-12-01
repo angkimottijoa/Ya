@@ -77,7 +77,8 @@ export const CLASSES = {
   },
   // Spear: reach. Narrow thrusts from far away; hits near the tip (the sweet spot) are stronger.
   spear: {
-    gain: 8, cost: 100, guard: true, strikes: 4, sweet: { from: 3.4, mult: 1.3 }, lock: 34, chase: 1.0,     // chase: after a move connects, the wielder surges after the foe       // lock: ticks a struck foe cannot attack (1.7 s)
+    gain: 8, cost: 100, guard: true, strikes: 4, sweet: { from: 3.4, mult: 1.3 }, lock: 34, chase: 1.0, parryCut: 0.4,     // parryCut: a foe's chance to parry this weapon is multiplied by it
+        // chase: after a move connects, the wielder surges after the foe       // lock: ticks a struck foe cannot attack (1.7 s)
     combo: [
       m("spear.c1", 13, [h(5, 1.0, 6.0, 46, 5, 1.0)], { lunge: { t: 3, f: 0.9 }, fx: 0, thrust: true, vfx: [line(4, [0.25, 1.2, 0.8], [0.25, 1.2, 6.4])] }),
       m("spear.c2", 13, [h(5, 1.05, 6.0, 46, 5, 1.0)], { lunge: { t: 3, f: 0.9 }, fx: 0, thrust: true, vfx: [line(4, [0.2, 1.5, 0.8], [0.2, 1.5, 6.4])] }),
