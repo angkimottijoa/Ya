@@ -236,82 +236,45 @@ def _taper(t, head=0.5):
     return np.clip(t / 0.5, 0, 1) ** 0.7 * np.clip((1 - t) / head, 0, 1) ** 0.6
 
 def stroke_tide():
-    """Water, composed the way a wave is drawn: sheets lying over one another, each a different depth of blue, each
-    with its own edge cut into backward-leaning crests so the sheet beneath shows past it. A bright rim leads the cut.
-    Thin streams peel away on both sides and wind up into spirals; foam gathers in beads where the wave breaks at the
-    head and frays at the tail; spray flies off as teardrops. Everything carries a dark line, like a woodblock wave."""
-    from PIL import ImageDraw
-    xx, yy, r, a, t, on = _polar(); px = SN / 160.0
-    NAVY, INK, DEEP, BLUE, SKY, CYAN, PALE, WHITE = (8, 26, 84), (14, 52, 140), (22, 84, 190), (36, 124, 226), (64, 170, 244), (120, 214, 252), (200, 242, 255), (255, 255, 255)
-    img = np.zeros((SN, SN, 4))
-    tap = np.clip(t / 0.42, 0, 1) ** 0.85 * np.clip((1 - t) / 0.16, 0, 1) ** 0.7       # long tail, full towards the head
-    depth = SR_ - r                                                                   # 0 at the leading (outer) edge, growing inwards
-    def sheet_(width, crests, phase, hook, fill, lit, shade):
-        """One sheet of water from the outer edge inwards; its inner edge is a row of crests leaning back to the tail."""
-        f = (t * crests + phase) % 1.0                                                # 0..1 across one crest, rising towards the head
-        edge = width * tap * (0.62 + 0.38 * f ** hook) + 1e-6                         # the crest is deepest just before it breaks
-        d = depth / edge
-        m = (d >= 0) & (d <= 1) & on & (t > 0.015)
-        img[m, :3] = fill; img[m, 3] = 255
-        img[m & (d > 0.86), :3] = shade                                               # shadow under each crest
-        img[m & (d > 0.93), :3] = NAVY                                                # the line that separates it from the sheet below
-        img[m & (d > 0.70) & (d < 0.80) & (f > 0.45), :3] = lit                       # foam line just inside the crest
-        img[m & (d > 0.74) & (d < 0.80) & (f > 0.78), :3] = WHITE
-        return d, m
-    sheet_(0.36, 7.0, 0.15, 2.2, DEEP, SKY, INK)                                      # the deep sheet at the back: few, large crests
-    sheet_(0.26, 10.0, 0.55, 2.0, BLUE, CYAN, DEEP)                                   # over it, a nearer, lighter one
-    d3, m3 = sheet_(0.17, 14.0, 0.30, 1.8, SKY, PALE, BLUE)                           # and another
-    d4, m4 = sheet_(0.09, 19.0, 0.80, 1.6, CYAN, WHITE, SKY)                          # the front sheet: small quick crests
-    rim = (depth >= 0) & (depth <= (0.022 + 0.012 * np.sin(t * 40)) * tap) & on & (t > 0.1)      # the leading edge, white with speed
-    img[rim, :3] = WHITE; img[rim, 3] = 255
-    # flow lines: long fine streaks running with the cut inside the sheets, broken into dashes
-    for dd, m_, col, k in ((0.34, m4, PALE, 53.0), (0.5, m3, CYAN, 41.0), (0.3, m3, WHITE, 67.0)):
-        line = m_ & (np.abs((depth / (tap + 1e-6)) - dd * {53.0: 0.09, 41.0: 0.17, 67.0: 0.17}[k]) < 0.004) & (np.sin(t * k + dd * 9) > 0.1)
-        img[line, :3] = col
-    im = Image.fromarray(img.astype(np.uint8), "RGBA"); dr = ImageDraw.Draw(im); rnd = random.Random(5)
-    def stamp(pts, cols):
-        """A stream as a row of discs: dark line first, then the water, then the light along its back."""
-        for grow, col in cols:
-            for (x, y, w) in pts:
-                w2 = max(0.0, w + grow)
-                if w2 > 0.2: dr.ellipse([x - w2, y - w2, x + w2, y + w2], fill=col + (255,))
-    def stream(r0, t0, t1, w, drift, turn, col=SKY, lit=PALE):
-        """A thin stream that leaves the wave, runs beside it, and winds up into a spiral at its end."""
-        pts = []; n = int((t1 - t0) * 520 * px)
-        for k in range(n + 1):
-            u = k / n; rr = r0 + drift * u ** 1.6 + 0.012 * math.sin(u * 11); x, y = _xy(rr, t0 + (t1 - t0) * u)
-            pts.append((x, y, w * px * min(1, u / 0.3) ** 0.8))
-        (x0, y0, _), (x1, y1, _) = pts[-6], pts[-1]; ang = math.atan2(y1 - y0, x1 - x0); rad = 7.5 * px * (0.8 + 0.5 * rnd.random())
-        cx, cy = x1 - math.sin(ang) * rad * turn, y1 + math.cos(ang) * rad * turn      # the spiral's centre, to one side of the tip
-        a0 = math.atan2(y1 - cy, x1 - cx)
-        for k in range(1, 140):
-            u = k / 140; rr = rad * (1 - u) ** 1.25; an = a0 + turn * u * 1.6 * math.tau
-            pts.append((cx + math.cos(an) * rr, cy + math.sin(an) * rr, w * px * (1 - 0.6 * u)))
-        stamp(pts, ((1.5 * px, NAVY), (0, col)))
-        stamp([(x, y, w_ * 0.38) for x, y, w_ in pts[::1]], ((0, lit),))
-    stream(SR_ - 0.43, 0.20, 0.66, 2.0, -0.05, 1)                                     # inside the wave: three, each shorter and nearer the head
-    stream(SR_ - 0.36, 0.42, 0.80, 1.8, -0.07, 1, CYAN, WHITE)
-    stream(SR_ - 0.50, 0.08, 0.44, 1.6, -0.03, -1, BLUE, CYAN)
-    stream(SR_ + 0.035, 0.50, 0.86, 1.5, 0.05, -1, CYAN, WHITE)                       # and two thrown off the outside
-    stream(SR_ + 0.03, 0.22, 0.52, 1.3, 0.035, -1)
-    def bead(x, y, rad):
-        """A bead of foam: white, ringed, with a little crescent of shadow."""
-        dr.ellipse([x - rad - 1.2 * px, y - rad - 1.2 * px, x + rad + 1.2 * px, y + rad + 1.2 * px], fill=NAVY + (255,))
-        dr.ellipse([x - rad, y - rad, x + rad, y + rad], fill=WHITE + (255,))
-        if rad > 2.4 * px: dr.arc([x - rad * 0.62, y - rad * 0.62, x + rad * 0.62, y + rad * 0.62], 20, 150, fill=CYAN + (255,), width=max(1, int(px)))
-    def foam(rr, tt, n, big):                                                         # a cluster, largest in the middle
-        x, y = _xy(rr, tt)
-        for k in range(n):
-            an = rnd.random() * math.tau; dist = rnd.random() ** 0.7 * big * 2.3 * px
-            bead(x + math.cos(an) * dist, y + math.sin(an) * dist, big * px * (1.0 - 0.72 * (dist / (big * 2.3 * px + 1e-6))) * (0.7 + 0.5 * rnd.random()))
-    for rr, tt, n, big in ((SR_ - 0.02, 0.965, 16, 5.0), (SR_ - 0.14, 0.985, 12, 4.2), (SR_ - 0.26, 0.97, 9, 3.4), (SR_ + 0.05, 0.93, 7, 2.8)): foam(rr, tt, n, big)   # where the wave breaks
-    for rr, tt, n, big in ((SR_ - 0.04, 0.10, 6, 2.0), (SR_ - 0.01, 0.30, 4, 1.8), (SR_ - 0.30, 0.56, 5, 2.0), (SR_ + 0.02, 0.66, 4, 1.7)): foam(rr, tt, n, big)   # and here and there along it
-    for _ in range(46):                                                               # spray: teardrops flying outward and back
-        tt = rnd.random() ** 0.5; rr = SR_ + 0.02 + rnd.random() * 0.1 if rnd.random() < 0.6 else SR_ - 0.42 - rnd.random() * 0.12
-        x, y = _xy(rr, tt); x2, y2 = _xy(rr + (0.012 if rr > SR_ else -0.012), tt - 0.012); w = (0.9 + rnd.random() * 0.9) * px
-        if im.getpixel((int(min(SN - 1, max(0, x))), int(min(SN - 1, max(0, y)))))[3]: continue
-        dr.ellipse([x - w, y - w, x + w, y + w], fill=WHITE + (255,)); dr.line([x, y, x2, y2], fill=PALE + (255,), width=max(1, int(w)))
-    return outline(np.asarray(im).astype(float).copy(), NAVY)
+    """Streams of water: three thin striped ribbons that weave over one another, with curls of white foam riding the
+    outer edge and breaking at the head, and droplets flung off - a dark line round everything, like a woodblock wave."""
+    xx, yy, r, a, t, on = _polar()
+    img = np.zeros((SN, SN, 4)); NAVY, DEEP, BLUE, CYAN, PALE, WHITE = (10, 30, 96), (22, 78, 180), (40, 132, 228), (96, 200, 250), (190, 238, 255), (255, 255, 255)
+    sc = SN / 160.0                                                      # (pixel sizes below were chosen at 160 px)
+    for off, amp, freq, ph, w0 in ((0.25, 0.065, 8.0, 0.6, 0.095), (0.02, 0.050, 6.0, 2.4, 0.115), (0.135, 0.085, 10.0, 4.0, 0.09)):     # back to front: thin ribbons
+        mid = SR_ - off - w0 * 0.5 + amp * np.sin(t * freq + ph) * np.clip(t * 3, 0, 1)
+        half = w0 * 0.5 * _taper(t, 0.25) + 1e-6
+        d = (r - mid) / half                                             # -1 inner edge .. 1 outer edge
+        inside = (np.abs(d) <= 1) & on & (t > 0.02)
+        stripe = np.sin((d * 1.9 + 0.2) * math.pi + np.sin(t * 9 + ph) * 0.5)        # a few broad bands that drift across the ribbon
+        col = np.where(stripe > 0.72, 4, np.where(stripe > 0.15, 3, np.where(stripe > -0.45, 2, 1)))
+        col = np.where(np.abs(d) > 0.86, 0, col)                         # the outline
+        col = np.where((d > 0.30) & (d < 0.50) & (np.sin(t * 38 + ph * 9) > -0.35), 5, col)      # a broken white highlight running along it
+        col = np.where((d > -0.62) & (d < -0.50), 0, col)                # and a dark line inside, like the reference woodblock waves
+        pal = np.array([NAVY, DEEP, BLUE, CYAN, PALE, WHITE])
+        img[inside, :3] = pal[col[inside]]; img[inside, 3] = 255
+    def curl(cx, cy, rad, turn=1):
+        """One curl of foam: a white disc with a dark edge and a spiral line wound inside it."""
+        d = np.hypot(xx - cx, yy - cy)
+        img[d <= rad + 1.1 * sc] = NAVY + (255,); img[d <= rad] = WHITE + (255,)
+        for k in range(int(rad * 20)):
+            u = k / (rad * 20); rr = rad * 0.8 * (1 - u) ** 0.9; ang = turn * u * 1.8 * math.tau
+            px, py = int(round(cx + math.cos(ang) * rr)), int(round(cy + math.sin(ang) * rr))
+            if 0 <= px < SN and 0 <= py < SN: img[py, px] = (NAVY if u < 0.75 else BLUE) + (255,)
+    def foam(rr, tt, rad, turn=1):                                       # a clump: one big curl and smaller ones beside it
+        x, y = _xy(rr, tt); rad = rad * sc * 0.8
+        for ox, oy, k in ((0, 0, 1.0), (rad * 1.05, rad * 0.3, 0.62), (-rad * 0.85, rad * 0.55, 0.55), (rad * 0.2, -rad * 1.0, 0.5)):
+            curl(x + ox, y + oy, rad * k, turn)
+    rnd = random.Random(5)
+    for tt in (0.14, 0.29, 0.45, 0.61, 0.75): foam(SR_ + 0.03 - rnd.random() * 0.05, tt, 5.5 + rnd.random() * 2.5, rnd.choice([-1, 1]))
+    for tt in (0.22, 0.5, 0.68): foam(SR_ - 0.42 + rnd.random() * 0.04, tt, 4.5 + rnd.random() * 2, rnd.choice([-1, 1]))
+    for rr, tt, rad in ((SR_ - 0.05, 0.90, 10.5), (SR_ - 0.24, 0.95, 8.5), (SR_ + 0.04, 0.82, 7.5), (SR_ - 0.38, 0.88, 6.5), (SR_ - 0.16, 0.99, 6.0)): foam(rr, tt, rad)       # the breaking head
+    for _ in range(64):                                                  # droplets, thickest round the head
+        tt = rnd.random() ** 0.6; x, y = _xy(SR_ - 0.14 + (rnd.random() - 0.5) * 0.44, tt); x, y = int(x), int(y)
+        if 1 <= x < SN - 2 and 1 <= y < SN - 2 and img[y, x, 3] == 0:
+            img[y, x] = WHITE + (255,)
+            if rnd.random() < 0.4: img[y, x + 1] = WHITE + (255,)
+    return outline(img, NAVY)
 
 def stroke_ember():
     """A crescent of fire: a white-hot leading edge, the inner side torn into tongues that trail back towards the tail."""
