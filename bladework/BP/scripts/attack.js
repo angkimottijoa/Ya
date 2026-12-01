@@ -295,7 +295,7 @@ function thrustFx(player, st, cur, s, theme, at, dir) {
   const n = dir(d), from = at(s.a), tip = at(s.b), mid = at(s.a.map((v, i) => (v + s.b[i]) / 2));
   const along = k => ({ x: from.x + n.x * len * k, y: from.y + n.y * len * k, z: from.z + n.z * len * k });
   const off = (p, k) => ({ x: p.x + n.x * k, y: p.y + n.y * k, z: p.z + n.z * k });
-  if (cur.w.el) elementLine(dim, cur.w.el, from, n, len, cur.move.heavy || cur.isSkill);
+  if (cur.w.el && elementLine(dim, cur.w.el, from, n, len, cur.move.heavy || cur.isSkill)) return;       // water, ice and fire draw the whole thrust themselves
   if (kindOf(cur.w.cls) === "spear") {
     const side = { x: -n.z, y: 0, z: n.x }, up = { x: 0, y: 1, z: 0 }, big = cur.move.heavy || cur.isSkill ? 1.3 : 1;
     const shift = (p, a, b) => ({ x: p.x + side.x * a, y: p.y + b, z: p.z + side.z * a });

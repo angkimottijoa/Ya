@@ -128,6 +128,10 @@ line of speed, dust kicked up and a crack of static at both ends.
 
 The storm keeps the ordinary stroke of a cut, in its own colours, and lays its jagged lightning over it. The water's cut is drawn like a woodblock wave: a broad stream of many hard-edged stripes (deep blue, blue, sky blue, white) fraying into streaks at its tail, a slimmer stream crossing it, curls of white foam riding its edges and breaking at the head, and droplets flung off.
 
+Thrusts have pictures of their own as well, in place of the ordinary streaks and rings: the water's is the striped
+stream of its cut driven straight - a wave on its side with foam breaking at the point; the ice's is a spear of ice
+with crystals on its flanks that shoots out, stands a moment and breaks up; the fire's is a lance of flame.
+
 Fire behaves like fire: tongues of flame stream off the edge of every Ember Dagger cut the way the blade travels, and
 the cut goes on burning for most of a second - flames flaring up again along it, smaller each time, then only sparks.
 A dash blows fire back off the runner and leaves a burning track on the ground.

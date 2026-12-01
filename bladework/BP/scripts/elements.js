@@ -4,7 +4,7 @@
 //   ember (Ember Dagger)      - sets alight; the art ends in a burst of flame all around
 //   storm (Storm Blade)       - sparks jump to nearby foes; the art calls lightning down on everything in reach
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
-import { alive, facing, rightOf, hurl, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick } from "./util.js";
+import { alive, facing, rightOf, hurl, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed } from "./util.js";
 
 const T = (main, alt, deep) => ({ main, alt, deep });
 const UP = { x: 0, y: 1, z: 0 };
@@ -302,24 +302,52 @@ export function elementDash(player, el, dir, f) {
   });
 }
 
-/** The same for a thrust: from `from` to `tip` (unit direction n, `len` blocks). */
+/**
+ * A thrust, from `from` along the unit direction n for `len` blocks. Each element has a picture of its own for it:
+ *   tide  - the striped stream of the cut, driven straight: a wave on its side, foam breaking at the point, a second
+ *           smaller wave riding just above it, spray, and a geyser where it lands
+ *   frost - a spear of ice that shoots out to full length at once, crystals on its flanks, stands a moment in a drift
+ *           of snow, and then breaks up into chips along its whole length
+ *   ember - a lance of fire: one great tongue with smaller ones streaming along it and flames down its length
+ *   storm - jagged threads and wires of lightning laid over the ordinary thrust
+ * Returns true when it has drawn the whole thrust itself (the caller then leaves out the ordinary streaks and rings).
+ */
 export function elementLine(dim, el, from, n, len, big) {
   const th = ELEMENTS[el].palette[1], steps = Math.max(3, Math.round(len * 1.2)), size = big ? 1.3 : 1;
   const pt = k => ({ x: from.x + n.x * len * k, y: from.y + n.y * len * k, z: from.z + n.z * len * k });
-  for (let i = 0; i <= steps; i++) {
-    const k = i / steps, p = pt(k);
-    if (el === "tide") { if (i % 2) sprite(dim, "bw:el_drop", p); else sprite(dim, "bw:el_wave", { x: p.x, y: p.y - 0.1, z: p.z }, 0.9 * size); }   // a jet of water
-    else if (el === "ember") { sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.2, z: p.z }, (0.7 + k * 0.6) * size, 0.3 + k * 0.2);                // a lance of fire, hottest at the point
-      if (i % 2 === 0) lick(dim, p, n, (1.4 + k) * size, 0.3); }
-    else if (el === "storm") { const j = { x: (Math.random() - 0.5) * 0.5, y: (Math.random() - 0.5) * 0.5, z: (Math.random() - 0.5) * 0.5 };
-      streak(dim, { x: p.x + j.x, y: p.y + j.y, z: p.z + j.z }, { x: n.x + j.x, y: n.y + j.y * 2, z: n.z + j.z }, len / steps * 1.8, i % 2 ? th.main : [1, 1, 1]);
-      if (i % 2 === 0) sprite(dim, "bw:el_static", p);
-      if (i % 2) wire(dim, p, { x: n.x + j.x * 0.6, y: n.y + j.y, z: n.z + j.z * 0.6 }, 1.8 * size, 0.28); }
-    else if (el === "frost") { sprite(dim, i % 2 ? "bw:el_snow" : "bw:el_chip", p); }
+  const mid = pt(0.5), tip = pt(1);
+  if (el === "tide") {
+    directed(dim, "bw:el_surge", pt(0.55), n, len * 1.3 * size, 0.42);
+    after(1, () => directed(dim, "bw:el_surge", { x: pt(0.5).x, y: mid.y + 0.3 * size, z: pt(0.5).z }, { x: n.x, y: n.y + 0.06, z: n.z }, len * 0.95 * size, 0.36));
+    sprite(dim, "bw:el_bubble", pt(0.1));
+    for (const k of [0.45, 0.75, 1]) sprite(dim, "bw:el_drop", pt(k));
+    after(2, () => { sprite(dim, "bw:el_geyser", { x: tip.x, y: tip.y + 0.4, z: tip.z }, 2.6 * size, 0.45); sprite(dim, "bw:el_drop", tip); });
+    return true;
   }
-  const tip = pt(1);
-  if (el === "tide") sprite(dim, "bw:el_geyser", tip, 2.2 * size, 0.4);
-  else if (el === "ember") { sprite(dim, "bw:el_flame", { x: tip.x, y: tip.y + 0.3, z: tip.z }, 1.8 * size, 0.5); sprite(dim, "bw:el_ash", tip); }
-  else if (el === "storm") sprite(dim, "bw:el_bolt", tip, 2.4 * size);
-  else if (el === "frost") sprite(dim, "bw:el_shard", { x: tip.x, y: tip.y - 0.8, z: tip.z }, 1.6 * size, 0.7);
+  if (el === "frost") {
+    directed(dim, "bw:el_lance", pt(0.55), n, len * 1.3 * size, 0.6);
+    for (let i = 0; i <= steps; i += 2) sprite(dim, "bw:el_snow", pt(i / steps));
+    starburst(dim, tip, 2.4 * size, th.main); ring(dim, tip, n, 1.4 * size, 0.3, th.alt);
+    after(11, () => { for (const k of [0.2, 0.5, 0.8, 1]) sprite(dim, "bw:el_chip", pt(k)); starburst(dim, mid, 2 * size, [1, 1, 1]); });      // and it breaks up
+    return true;
+  }
+  if (el === "ember") {
+    directed(dim, "bw:el_lick", pt(0.55), n, len * 1.35 * size, 0.38);
+    for (let i = 0; i <= steps; i++) {
+      const k = i / steps, p = pt(k);
+      sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.2, z: p.z }, (0.7 + k * 0.6) * size, 0.3 + k * 0.2);                    // hottest at the point
+      if (i % 2 === 0) lick(dim, p, n, (1.4 + k) * size, 0.3);
+    }
+    sprite(dim, "bw:el_flame", { x: tip.x, y: tip.y + 0.3, z: tip.z }, 1.8 * size, 0.5); sprite(dim, "bw:el_ash", tip);
+    starburst(dim, tip, 2.4 * size, th.main);
+    return true;
+  }
+  for (let i = 0; i <= steps; i++) {                         // storm
+    const k = i / steps, p = pt(k), j = { x: (Math.random() - 0.5) * 0.5, y: (Math.random() - 0.5) * 0.5, z: (Math.random() - 0.5) * 0.5 };
+    streak(dim, { x: p.x + j.x, y: p.y + j.y, z: p.z + j.z }, { x: n.x + j.x, y: n.y + j.y * 2, z: n.z + j.z }, len / steps * 1.8, i % 2 ? th.main : [1, 1, 1]);
+    if (i % 2 === 0) sprite(dim, "bw:el_static", p);
+    if (i % 2) wire(dim, p, { x: n.x + j.x * 0.6, y: n.y + j.y, z: n.z + j.z * 0.6 }, 1.8 * size, 0.28);
+  }
+  sprite(dim, "bw:el_bolt", tip, 2.4 * size);
+  return false;
 }

@@ -88,6 +88,71 @@ def lick(folder):
         frames.append(outline(img, (96, 12, 8)))
     _save(sheet(frames), folder, "bw_el_lick")
 
+def surge(folder):
+    """6 frames, 160x48: a thrust of water lying on its side, head to the right - the same striped stream as the cut,
+    snaking as it goes, frayed into streaks at the tail, with curls of foam along its back and breaking at the point."""
+    W, H, N = 160, 48, 6; frames = []
+    NAVY, DEEP, BLUE, SKY, PALE, WHITE = (10, 26, 90), (18, 58, 168), (34, 108, 224), (92, 190, 248), (186, 232, 253), (255, 255, 255)
+    stripes = np.array([DEEP, BLUE, WHITE, SKY, BLUE, NAVY, DEEP, SKY, WHITE, PALE, BLUE])
+    yy, xx = np.mgrid[0:H, 0:W].astype(float); u = xx / (W - 1)
+    for f in range(N):
+        ph = f * math.tau / N; img = np.zeros((H, W, 4)); rnd = random.Random(70 + f)
+        mid = 24 + 7.5 * np.sin(u * 7.5 - ph) * (1 - 0.55 * u)                         # it snakes, less and less towards the point
+        half = 10.5 * np.clip(u / 0.5, 0, 1) ** 0.7 * np.clip((1 - u) / 0.07, 0, 1) ** 0.6 + 1e-6
+        d = (yy - mid) / half
+        inside = (np.abs(d) <= 1) & (u > 0.02)
+        k = (np.clip((d + 0.86) / 1.72, 0, 0.9999) * len(stripes)).astype(int)
+        rgb = stripes[k]; rgb[np.abs(d) > 0.86] = NAVY
+        gap = (u < 0.34 * (0.55 + 0.45 * ((k * 7) % 5) / 4)) & (k % 2 == 1)             # the tail comes apart into streaks
+        m = inside & ~gap; img[m, :3] = rgb[m]; img[m, 3] = 255
+        def curl(cx, cy, rad, turn=1):
+            dd = np.hypot(xx - cx, yy - cy)
+            img[dd <= rad + 1.3] = NAVY + (255,); img[dd <= rad] = WHITE + (255,)
+            for j in range(int(rad * 20)):
+                w = j / (rad * 20); rr = rad * 0.8 * (1 - w) ** 0.9; ang = turn * w * 1.8 * math.tau + ph
+                qx, qy = int(round(cx + math.cos(ang) * rr)), int(round(cy + math.sin(ang) * rr))
+                if 0 <= qx < W and 0 <= qy < H: img[qy, qx] = (NAVY if w < 0.75 else BLUE) + (255,)
+        def at_(uu, side):                                                              # a point on the stream's upper or lower edge
+            return uu * (W - 1), 24 + 7.5 * math.sin(uu * 7.5 - ph) * (1 - 0.55 * uu) + side * 10.5 * min(1, uu / 0.5) ** 0.7
+        for uu, side, rad in ((0.36, -1, 3.6), (0.55, 1, 4.0), (0.72, -1, 4.4)):        # crests along its back
+            x, y = at_(uu, side); curl(x, y, rad, side); curl(x + rad * 1.1, y - side * rad * 0.2, rad * 0.6, -side)
+        x, y = at_(0.93, 0)                                                              # and the wave breaking at the point
+        for ox, oy, rad in ((0, -5, 5.6), (3, 4, 4.8), (-7, 2, 4.0), (8, -1, 3.4), (-3, -11, 3.0)): curl(x + ox, y + oy, rad, 1 if ox > 0 else -1)
+        for _ in range(26):                                                              # spray
+            sx, sy = rnd.randrange(8, W - 2), rnd.randrange(1, H - 1)
+            if img[sy, sx, 3] == 0: img[sy, sx] = WHITE + (255,)
+        frames.append(outline(img, NAVY))
+    _save(sheet(frames), folder, "bw_el_surge")
+
+def lance(folder):
+    """160x48: a spear of ice lying on its side, point to the right - a long faceted crystal, lit above and shadowed
+    below, with a white ridge, and smaller crystals grown out of its flanks, all swept back from the point."""
+    from PIL import ImageDraw
+    W, H = 160, 48; EDGE, DARK, MID, LIGHT, WHITE = (22, 60, 132), (64, 118, 208), (112, 176, 240), (200, 236, 255), (255, 255, 255)
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im); rnd = random.Random(33)
+    def crystal(tail, tip, wide, at=0.7):
+        """A crystal from `tail` to `tip`, `wide` across at its thickest (a fraction `at` of the way along)."""
+        (x0, y0), (x1, y1) = tail, tip; ax, ay = x1 - x0, y1 - y0; L = math.hypot(ax, ay) or 1; nx, ny = -ay / L * wide, ax / L * wide
+        mx, my = x0 + ax * at, y0 + ay * at
+        d.polygon([(x0, y0), (mx + nx, my + ny), (x1, y1), (mx - nx, my - ny)], fill=EDGE + (255,))          # the outline, a little larger
+        s = 0.8
+        up = [(x0 + ax * 0.03, y0 + ay * 0.03), (mx - nx * s, my - ny * s), (x1 - ax * 0.02, y1 - ay * 0.02)]
+        lo = [(x0 + ax * 0.03, y0 + ay * 0.03), (mx + nx * s, my + ny * s), (x1 - ax * 0.02, y1 - ay * 0.02)]
+        d.polygon(up, fill=LIGHT + (255,)); d.polygon(lo, fill=DARK + (255,))
+        d.polygon([(mx - nx * s, my - ny * s), (mx - nx * 0.2, my - ny * 0.2), (x1 - ax * 0.02, y1 - ay * 0.02)], fill=MID + (255,))   # a second facet towards the point
+        d.line([(x0 + ax * 0.04, y0 + ay * 0.04), (x1 - ax * 0.03, y1 - ay * 0.03)], fill=WHITE + (255,))    # the ridge
+    for k in range(9):                                            # crystals on the flanks first, so the spear lies over their roots
+        bx = 34 + k * 12 + rnd.uniform(-3, 3); side = -1 if k % 2 else 1; ln = rnd.uniform(11, 19) * (0.6 + 0.5 * k / 8)
+        crystal((bx, 24 + side * 2), (bx - ln * 0.75, 24 + side * (4 + ln * 0.55)), rnd.uniform(2.2, 3.4), at=0.35)
+    crystal((4, 24), (157, 24), 7.5, at=0.74)
+    img = np.asarray(im).astype(float).copy()
+    for _ in range(46):                                           # frost blown back off it
+        x, y = rnd.randrange(2, 130), rnd.randrange(2, H - 2)
+        if img[y, x, 3] == 0:
+            img[y, x] = WHITE + (255,)
+            if rnd.random() < 0.25: img[y - 1, x] = img[y + 1, x] = img[y, x - 1] = img[y, x + 1] = LIGHT + (255,)
+    _save(img, folder, "bw_el_lance")
+
 def firepillar(folder):
     """6 frames, 48x128: a roaring column, flared at the foot, its edges torn into tongues, narrowing to a point."""
     W, H, N = 48, 128, 6; frames = []
@@ -424,7 +489,7 @@ def strokes(folder):
 def build(rp, particle):
     """Paints the sprites and writes the particles through the build script's own `particle(id, components, tex, material)`."""
     folder = os.path.join(rp, "textures", "particle")
-    flame(folder); lick(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
+    flame(folder); lick(folder); surge(folder); lance(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
     one = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
            "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0}
     late = f"math.clamp((1-{AGE})*3.5, 0, 1)"                    # fully visible, then gone over the last third
@@ -465,6 +530,21 @@ def build(rp, particle):
         "minecraft:particle_appearance_billboard": {"size": [f"variable.size*0.5*(1-0.25*{AGE})", f"variable.size*0.17*(1-0.3*{AGE})"], "facing_camera_mode": "lookat_direction",
             "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}, "uv": flip(96, 32, 6)},
         "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex="bw_el_lick", material="particles_blend")
+    # a thrust of water, and a spear of ice: `size` blocks long, lying along (dx, dy, dz) with the point leading.
+    # The water streams for `life` seconds; the ice shoots out to its full length at once, stands, and is gone.
+    particle("bw:el_surge", dict(one, **{
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_appearance_billboard": {"size": [f"variable.size*0.5*math.clamp({AGE}*6, 0.25, 1)", "variable.size*0.15"], "facing_camera_mode": "lookat_direction",
+            "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}, "uv": flip(160, 48, 6)},
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex="bw_el_surge", material="particles_blend")
+    particle("bw:el_lance", dict(one, **{
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_appearance_billboard": {"size": [f"variable.size*0.5*math.clamp({AGE}*10, 0.15, 1)", "variable.size*0.15"], "facing_camera_mode": "lookat_direction",
+            "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
+            "uv": {"texture_width": 160, "texture_height": 48, "uv": [0, 0], "uv_size": [160, 48]}},
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex="bw_el_lance", material="particles_blend")
     # crawling lightning: a wire of light `size` blocks long, lying along (dx, dy, dz); six shapes crackle through `life` seconds
     particle("bw:el_wire", dict(one, **{
         "minecraft:particle_motion_dynamic": {},

@@ -137,6 +137,15 @@ export function sprite(dimension, id, loc, size = 1, life = 0.6) {
     dimension.spawnParticle(id, loc, vars);
   } catch { /* particle unavailable */ }
 }
+/** Any of the sprites that lie along a direction (bw:el_surge, bw:el_lance, ...): `length` blocks long through `loc`, pointing along `dir`. */
+export function directed(dimension, id, loc, dir, length, life = 0.4) {
+  try {
+    const vars = new MolangVariableMap();
+    vars.setFloat("variable.size", length); vars.setFloat("variable.life", life);
+    vars.setFloat("variable.dx", dir.x); vars.setFloat("variable.dy", dir.y); vars.setFloat("variable.dz", dir.z);
+    dimension.spawnParticle(id, loc, vars);
+  } catch { /* particle unavailable */ }
+}
 /** A tongue of fire (bw:el_lick) `length` blocks long through `loc`, streaming along `dir` (its head leads), for `life` seconds. */
 export function lick(dimension, loc, dir, length, life = 0.35) {
   try {
