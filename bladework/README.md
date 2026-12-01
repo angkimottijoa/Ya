@@ -84,6 +84,31 @@ instant melee hit is replaced by a visible wind-up and a strike about half a sec
 left their reach or got behind them, and which can be dodged, guarded and parried. They flinch or stagger when hit
 (a light hit breaks off a normal wind-up, not a heavy one) and slump while stunned. `MOB_MOVES` in `config.js` turns it off.
 
+## Dodging and hit shapes
+
+The dodge and the blows it answers are tuned to each other:
+
+- **Preparation.** Every mob move opens with a short, visible ready pose (`MOB_WINDUP`, 5 ticks; heavy moves 2 more)
+  before its wind-up, so there is time to read it.
+- **Aim lock.** A blow's direction is fixed `AIM_LOCK` (3) ticks before it lands and it then hits a shape in that
+  direction: a cone for cuts, a narrower cone for overhead blows, a lane for thrusts, a full circle for slams. Step out
+  of the shape in those last ticks and it misses; dodge too early and it re-aims.
+- **Direction.** The dodge goes exactly where the stick points, diagonals included (standing still: a hop back).
+  In the air it is flattened and shortened, so the double-tap's own hop does not change its length.
+- **Buffer.** A dodge pressed up to `DODGE_BUFFER` (5) ticks before the cooldown ends is queued, not lost.
+- **Reward.** A blow that actually passes through the dodge gives a soft cue and hands the next dodge back early
+  (`DODGE_REFUND`); a just dodge does the same on top of its slow-down and damage boost.
+- **Stuck blades.** A weapon only goes into the ground when its blow was *dodged* (a just dodge, or a heavy / duelling
+  blow evaded by a dodge). A plain miss is just a miss, and a just dodge sticks only the attacker.
+
+## Ultimates
+
+Below 70% health the Blademaster, and in its second phase the Ravener, use an ultimate (`BOSS_ULT`, every
+`ULT_COOLDOWN` ticks). Each begins with a **charge stance** you can see and hear - light closing in on a raised blade
+(1.5 s), or the air drawn in around a deep four-armed crouch (1.8 s). A heavy blow, an art or a stun during the charge
+breaks it off. Otherwise: *Severing Light* (three blinks behind you, each with a cut, then the guard-breaker) or
+*Cataclysm* (the slam, with the ground tearing open in eight directions).
+
 ## The Duelist
 
 A boss that fights the way players do (`/summon bw:duelist`, or its spawn egg): 200 health with a boss bar, a 3D blade,

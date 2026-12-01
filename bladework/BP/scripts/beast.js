@@ -4,6 +4,7 @@
 import { world } from "@minecraft/server";
 import { getState } from "./state.js";
 import { isStunned } from "./status.js";
+import { CFG } from "./config.js";
 import { BEAST, startMobMove, isFree, mobStrike } from "./mobs.js";
 import { now, alive, flat, facing, rightOf, knock, sfx, effect, health, shake, after, starburst, streak, ring, embers } from "./util.js";
 
@@ -20,7 +21,7 @@ const MOVES = {
   // the upper pair crosses in an X, the lower pair rakes up through it
   cross:  { anim: "rv.cross", hits: [9, 12], total: 20, range: 4.4, mult: 0.75, heavy: true, lunge: { t: 6, f: 0.9 },
             vfx: [claw(8, [0.7, -0.7, 0], [0, 2, 0.8], 3.6, 4), claw(8, [0.7, 0.7, 0], [0, 2, 0.8], 3.6, 4), claw(11, [1, 0, 0], [0, 1.4, 0.9], 3.2, 2)] },
-  pounce: { anim: "rv.pounce", hit: 13, total: 24, range: 4.2, mult: 1.3, heavy: true, lunge: { t: 6, f: 2.5, up: 0.5 },
+  pounce: { anim: "rv.pounce", hit: 13, total: 24, range: 4.2, mult: 1.3, heavy: true, cone: 0.5, lunge: { t: 6, f: 2.5, up: 0.5 },
             vfx: [claw(12, [1, 0.15, 0], [0, 1.6, 0.8], 3.6, 4), claw(12, [1, -0.15, 0], [0, 1.6, 0.8], 3.6, 4)] },
   slam:   { anim: "rv.slam", hit: 15, total: 30, range: 5.6, arc: 360, mult: 1.4, heavy: true, rest: 10, noStuck: true },
   rift:   { anim: "rv.rift", hits: [], total: 30, rest: 8 },
@@ -44,6 +45,7 @@ function act(mob, target, b, name, wait, extra = {}) {
 function slam(mob, target, b, wait, crush = false) {
   const th = themeOf(b), two = b.phase === 2;
   const cur = act(mob, target, b, "slam", wait, { unblockable: crush, ...(two ? { hits: [15, 23], range: 6.6 } : {}) });
+  const pre = cur ? cur.until - now() - 30 - 10 : 0;            // its preparation comes first
   const wave = (reach, big) => {
     if (!cur || cur.cancelled || !alive(mob)) return;
     const l = mob.location, dim = mob.dimension;
@@ -54,36 +56,72 @@ function slam(mob, target, b, wait, crush = false) {
     sfx(mob, "bw.thud", 1, big ? 0.5 : 0.65); sfx(mob, "bw.clash", 0.7, 0.5);
     for (const p of playersNear(mob, reach + 5)) shake(p, big ? 1.1 : 0.8, 0.3);
   };
-  after(15, () => wave(5.6, false));
-  if (two) after(23, () => wave(6.6, true));
+  after(pre + 15, () => wave(5.6, false));
+  if (two) after(pre + 23, () => wave(6.6, true));
+  return { cur, pre };
+}
+
+/** Gashes that run along the ground from `o` in each of `angles` (radians from `aim`), hurting what stands in a lane. */
+function tears(mob, o, aim, angles, th, damage, reach = 12) {
+  const dim = mob.dimension, struck = new Set();
+  for (const a of angles) {
+    const dir = { x: aim.x * Math.cos(a) - aim.z * Math.sin(a), z: aim.x * Math.sin(a) + aim.z * Math.cos(a) }, side = rightOf(dir);
+    for (let i = 1; i <= reach; i++) after(i, () => {
+      const c = { x: o.x + dir.x * (1.2 + i * 1.1), y: o.y, z: o.z + dir.z * (1.2 + i * 1.1) };
+      for (const k of [-0.9, -0.3, 0.3, 0.9])
+        streak(dim, { x: c.x + side.x * k, y: c.y + 0.3, z: c.z + side.z * k }, { x: dir.x, y: 0.3, z: dir.z }, 2.1, (i + (k > 0)) % 2 ? th.main : th.alt);
+      embers(dim, at(c, 0.4), th.alt);
+      if (i % 3 === 0) ring(dim, at(c, 0.12), UP, 1.5, 0.3, th.main);
+      let near = [];
+      try { near = dim.getEntities({ location: c, maxDistance: 1.5 }); } catch { return; }
+      for (const e of near) {
+        if (e.id === mob.id || struck.has(e.id) || !alive(e) || Math.abs(e.location.y - c.y) > 2.2) continue;
+        struck.add(e.id);
+        if (alive(mob)) mobStrike(mob, e, damage);
+      }
+    });
+  }
 }
 
 /** The rift: the claws tear the ground and the tear runs ahead as four glowing gashes, hurting what stands in its way. */
 function rift(mob, target, b, wait) {
   const th = themeOf(b), cur = act(mob, target, b, "rift", wait), damage = damageOf(mob) * 0.9;
-  after(12, () => {
+  const pre = cur ? cur.until - now() - 30 - 8 : 0;
+  after(pre + 12, () => {
     if (!cur || cur.cancelled || !alive(mob) || isStunned(mob.id)) return;
     const aim = (alive(target) && flat({ x: target.location.x - mob.location.x, z: target.location.z - mob.location.z })) || facing(mob);
-    const o = at(mob.location), dim = mob.dimension, struck = new Set();
-    const fans = b.phase === 2 ? [-0.38, 0, 0.38] : [0];            // enraged: three tears, fanned out
     sfx(mob, "bw.swing_heavy", 1, 0.6); sfx(mob, "bw.thud", 0.8, 0.9);
-    for (const a of fans) {
-      const dir = { x: aim.x * Math.cos(a) - aim.z * Math.sin(a), z: aim.x * Math.sin(a) + aim.z * Math.cos(a) }, side = rightOf(dir);
-      for (let i = 1; i <= 12; i++) after(i, () => {
-        const c = { x: o.x + dir.x * (1.2 + i * 1.1), y: o.y, z: o.z + dir.z * (1.2 + i * 1.1) };
-        for (const k of [-0.9, -0.3, 0.3, 0.9])
-          streak(dim, { x: c.x + side.x * k, y: c.y + 0.3, z: c.z + side.z * k }, { x: dir.x, y: 0.3, z: dir.z }, 2.1, (i + (k > 0)) % 2 ? th.main : th.alt);
-        embers(dim, at(c, 0.4), th.alt);
-        if (i % 3 === 0) ring(dim, at(c, 0.12), UP, 1.5, 0.3, th.main);
-        let near = [];
-        try { near = dim.getEntities({ location: c, maxDistance: 1.5 }); } catch { return; }
-        for (const e of near) {
-          if (e.id === mob.id || struck.has(e.id) || !alive(e) || Math.abs(e.location.y - c.y) > 2.2) continue;
-          struck.add(e.id);
-          if (alive(mob)) mobStrike(mob, e, damage);
-        }
-      });
-    }
+    tears(mob, at(mob.location), aim, b.phase === 2 ? [-0.38, 0, 0.38] : [0], th, damage);      // enraged: three tears, fanned out
+  });
+}
+
+/**
+ * The ultimate, "Cataclysm". It sinks into a crouch with all four claws gathered at its chest while the air is drawn
+ * in around it (almost two seconds in which a heavy blow or an art breaks it off); then it slams, and the ground
+ * tears open in eight directions at once.
+ */
+function ultimate(mob, target, b, t) {
+  b.ultAt = t; b.follow = null;
+  const th = themeOf(b), dim = mob.dimension;
+  b.ult = startMobMove(mob, target, 0, { anim: "rv.charge", hits: [], total: 36, pre: 0, rest: 0, heavy: true });
+  b.script = true; b.next = t + 36;
+  sfx(mob, "bw.thud", 1, 0.4);
+  for (let i = 0; i < 7; i++) after(i * 5, () => {
+    if (!b.ult || b.ult.cancelled || !alive(mob)) return;
+    const l = mob.location;
+    ring(dim, at(l, 0.12), UP, 7 - i * 0.9, 0.3, i % 2 ? th.alt : th.main);                       // the air drawn in
+    starburst(dim, at(l, 1.9), 1.5 + i * 0.6, th.main);                                           // and gathered at its chest
+    for (let k = 0; k < 4; k++) { const a = i * 0.7 + k * 1.57, r = 5 - i * 0.6; embers(dim, { x: l.x + Math.cos(a) * r, y: l.y + 0.4 + i * 0.2, z: l.z + Math.sin(a) * r }, th.alt); }
+    for (const p of playersNear(mob, 12)) shake(p, 0.15 + i * 0.08, 0.3);
+  });
+}
+function cataclysm(mob, target, b) {
+  b.script = false;
+  const th = themeOf(b), { cur, pre } = slam(mob, target, b, 24);
+  after(pre + 15, () => {
+    if (!cur || cur.cancelled || !alive(mob)) return;
+    const f = facing(mob);
+    tears(mob, at(mob.location), f, [0, 0.785, 1.571, 2.356, 3.142, 3.927, 4.712, 5.498], th, damageOf(mob) * 0.9, 10);
   });
 }
 
@@ -108,11 +146,14 @@ function enrage(mob, target, b) {
 function think(mob, target, t) {
   const b = brainOf(mob), hc = health(mob);
   if (b.phase === 2 && t % 6 === 0) { const l = mob.location; embers(mob.dimension, { x: l.x, y: l.y + 2, z: l.z }, RAGE.main); }
-  if (isStunned(mob.id)) return;
+  if (isStunned(mob.id)) { b.script = false; return; }
   if (hc && b.phase === 1 && hc.currentValue <= hc.effectiveMax * 0.5 && isFree(mob)) { enrage(mob, target, b); return; }
+  if (b.script && b.ult?.cancelled) b.script = false;              // broken off: the ultimate is lost
   if (!isFree(mob) || t < b.next) return;
+  if (b.script) { cataclysm(mob, target, b); return; }
   const dx = target.location.x - mob.location.x, dz = target.location.z - mob.location.z, dist = Math.hypot(dx, dz);
   if (dist > 16 || Math.abs(target.location.y - mob.location.y) > 4) return;
+  if (CFG.BOSS_ULT && b.phase === 2 && hc && t - (b.ultAt ?? -9999) > CFG.ULT_COOLDOWN && dist < 12) { ultimate(mob, target, b, t); return; }
   const st = getState(target), f = facing(mob);
   const pause = n => Math.round(n * (b.phase === 2 ? 0.55 : 1));
   const behind = dist > 0.5 && (dx * f.x + dz * f.z) / dist < -0.2;

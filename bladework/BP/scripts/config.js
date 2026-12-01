@@ -5,6 +5,9 @@ export const CFG = {
   STAMINA_REGEN_DELAY: 24,    // ticks after last use before regen starts
   DODGE_COST: 4,
   DODGE_IFRAMES: 8,
+  DODGE_BUFFER: 5,            // a dodge pressed this close to the end of its cooldown is queued, not lost
+  DODGE_REFUND: 5,            // after a blow is actually evaded, the next dodge is ready this soon
+  AIR_DODGE: 0.82,            // share of the dodge force when the feet are off the ground (so its length stays the same)
   DODGE_LOCK: 11,
   DODGE_COOLDOWN: 16,         // ticks before another dodge is possible
   DODGE_FORCE: 1.7,
@@ -29,6 +32,10 @@ export const CFG = {
   DUELIST_DODGE: 0.3,         // chance it slips away when a player starts a move in front of it
   MASTER_PARRY: 0.5,          // the Blademaster defends far more often, and answers a parry with a thrust
   MASTER_DODGE: 0.45,
+  MOB_WINDUP: 5,              // ticks of visible preparation before every mob move (heavy moves get 2 more)
+  AIM_LOCK: 3,                // ticks before a blow lands at which its direction is fixed: a late sidestep makes it miss
+  BOSS_ULT: true,             // the Blademaster and the Ravener charge up an ultimate below 70% health
+  ULT_COOLDOWN: 600,
   MOB_MOVES: true,            // humanoid mobs attack with wind-up animations instead of instant hits
   GAUGE_MAX: 100,
   GAUGE_PARRY: 25,

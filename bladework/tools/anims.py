@@ -299,8 +299,17 @@ def mob_moves():
     cut_l2r("mob.cut_l", S, 0.50, 1.0, tilt=14, power=1.1, low=0.15)
     chop("mob.chop", S, 0.65, 1.2, power=1.2)
     thrust("mob.thrust", S, 0.45, 0.95, power=1.15)
+    # the short preparation before every move: the weapon (or the claws) drawn back, the body coiled
+    rdy = P(S, ra=[-58, 0, 34], rf=-78, la=[-24, 0, -16], lf=-30, **torso(30, 4), **legs(0.1, 0.35))
+    anim("mob.ready", [(0, S), (0.16, rdy), (0.6, rdy)])
+    rdu = P(Z, ra=[-40, 0, 26], rf=-70, la=[-40, 0, -26], lf=-70, **torso(0, 14), **legs(0.0, 0.4))
+    anim("mob.ready_u", [(0, Z), (0.16, rdu), (0.6, rdu)])
     # the Blademaster fights from a real stance, with its whole body
     M = STANCE["onehand"]
+    # its ultimate: feet planted, blade raised straight up while light gathers on it
+    c0 = P(M, ra=[-60, 0, 20], rf=-90, la=[-40, 20, 0], lf=-80, **torso(10, 10), **legs(0.3, 0.6))
+    c1 = P(M, ra=[-100, 0, 6], rf=-34, it=[40, 0, 0], la=[-66, 34, 0], lf=-96, **torso(0, -8), **legs(0.35, 0.45))
+    anim("bm.charge", [(0, M), (0.25, c0), (0.55, c1), (0.9, P(c1, ra=[-104, 0, 9], **torso(3, -10))), (1.25, P(c1, ra=[-97, 0, 4], **torso(-3, -8))), (1.5, c1)])
     cut_r2l("bm.cut_r", M, 0.34, 0.72, tilt=14, power=1.25, low=0.3)
     cut_l2r("bm.cut_l", M, 0.30, 0.68, tilt=14, power=1.25, low=0.3)
     thrust("bm.rush", M, 0.40, 0.90, power=1.35)

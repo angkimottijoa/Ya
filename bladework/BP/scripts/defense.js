@@ -13,37 +13,51 @@ const RESTORE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.bloc
   C.fireTick, C.lava, C.contact, C.anvil, C.fallingBlock, C.lightning, C.magma, C.freezing, C.flyIntoWall,
   C.stalactite, C.stalagmite, C.thorns, C.suffocation, C.drowning]);
 
-/** Direction the player is steering, relative to where they look: forward | back | left | right | null. */
+/**
+ * Where the player wants to go, read from the stick / keys first (that is intent) and from actual movement second.
+ * Returns the world direction and which of the four dodge motions fits it best, or null when standing still.
+ */
 function steer(player) {
   const look = facing(player), right = rightOf(look);
   let fwd = 0, side = 0;
-  try {
-    const v = player.getVelocity();
-    if (Math.hypot(v.x, v.z) > 0.03) { fwd = v.x * look.x + v.z * look.z; side = v.x * right.x + v.z * right.z; }
-  } catch { /* keep zero */ }
-  if (!fwd && !side) {
-    try { const m = player.inputInfo.getMovementVector(); fwd = m.y; side = m.x; } catch { /* no input info */ }
+  try { const m = player.inputInfo.getMovementVector(); fwd = m.y; side = -m.x; } catch { /* no input info */ }   // the API's +x is "left"
+  if (Math.hypot(fwd, side) < 0.2) {
+    fwd = 0; side = 0;
+    try {
+      const v = player.getVelocity();
+      if (Math.hypot(v.x, v.z) > 0.05) { fwd = v.x * look.x + v.z * look.z; side = v.x * right.x + v.z * right.z; }
+    } catch { /* keep zero */ }
   }
-  if (Math.abs(fwd) < 0.02 && Math.abs(side) < 0.02) return null;
-  if (Math.abs(fwd) >= Math.abs(side)) return fwd > 0 ? "forward" : "back";
-  return side > 0 ? "right" : "left";
+  const n = Math.hypot(fwd, side);
+  if (n < 0.02) return null;
+  fwd /= n; side /= n;
+  return {
+    dir: { x: look.x * fwd + right.x * side, z: look.z * fwd + right.z * side },
+    kind: Math.abs(fwd) >= Math.abs(side) ? (fwd > 0 ? "forward" : "back") : side > 0 ? "right" : "left",
+  };
 }
 
 export function dodge(player, st, w, t) {
-  if (!w || t < st.stunUntil || t < st.dodgeUntil) return;
+  if (!w || t < st.stunUntil) return;
+  if (t < st.dodgeUntil) {                                   // pressed a moment early: remember it instead of dropping it
+    if (st.dodgeUntil - t <= CFG.DODGE_BUFFER) st.dodgeQueued = t;
+    return;
+  }
+  st.dodgeQueued = undefined;
   st.cur = null; st.combo = 0; st.guarding = false; st.lastCombat = t;   // dodging cancels whatever move was running
-  st.dodgeAt = t; st.justDone = false;
+  st.dodgeAt = t; st.justDone = false; st.evadeDone = false;
   st.busyUntil = t + CFG.DODGE_LOCK; st.dodgeUntil = t + (CLASSES[w.cls].dodgeCd ?? CFG.DODGE_COOLDOWN);      // daggers dodge again sooner
   st.iframeUntil = t + CFG.DODGE_IFRAMES;
   if (!HAS_BEFORE) effect(player, "resistance", CFG.DODGE_IFRAMES, 4);
-  const look = facing(player), right = rightOf(look), style = STYLE[w.cls];
-  const dir = steer(player);
-  if (dir === "forward") { knock(player, look, CFG.DODGE_FORCE, 0.1); action(player, st, style + ".roll", t); }
-  else if (dir === "left" || dir === "right") {
-    const s = dir === "right" ? 1 : -1;
-    knock(player, { x: right.x * s, z: right.z * s }, CFG.SIDESTEP_FORCE, 0.12);
-    action(player, st, `${style}.step_${dir}`, t);
-  } else { knock(player, { x: -look.x, z: -look.z }, CFG.BACKSTEP_FORCE, 0.12); action(player, st, style + ".backstep", t); }
+  const look = facing(player), style = STYLE[w.cls];
+  const s = steer(player) ?? { dir: { x: -look.x, z: -look.z }, kind: "back" };       // standing still: hop back
+  let grounded = true;
+  try { grounded = player.isOnGround; } catch { /* assume so */ }
+  // the dodge goes exactly where the stick points (diagonals included); in the air it is flattened and shortened so that
+  // the double-tap's own little hop does not make it longer
+  const force = (s.kind === "forward" ? CFG.DODGE_FORCE : s.kind === "back" ? CFG.BACKSTEP_FORCE : CFG.SIDESTEP_FORCE) * (grounded ? 1 : CFG.AIR_DODGE);
+  knock(player, s.dir, force, grounded ? 0.1 : 0.02);
+  action(player, st, s.kind === "forward" ? style + ".roll" : s.kind === "back" ? style + ".backstep" : `${style}.step_${s.kind}`, t);
   sfx(player, "bw.swing", 0.6, 1.4);
 }
 
@@ -62,6 +76,10 @@ export function tickDefense(player, st, w, t, pollJump) {
     else st.lastTap = t;
   }
   st.sneaking = sneaking;
+  if (st.dodgeQueued !== undefined && t >= st.dodgeUntil) {          // the queued dodge goes off the moment it can
+    const q = st.dodgeQueued; st.dodgeQueued = undefined;
+    if (t - q <= CFG.DODGE_BUFFER + 1) dodge(player, st, w, t);
+  }
   if (pollJump) {
     let jumping = false;
     try { jumping = player.isJumping; } catch { /* keep false */ }
@@ -111,9 +129,10 @@ function blocked(player, st, w, look, t) {
 }
 
 /** A hit was evaded right after the dodge began: nearby foes slow down and the next move hits harder. */
-export function justDodge(player, st, t) {
+export function justDodge(player, st, t, foe = null) {
   if (!alive(player) || st.justDone) return;
   st.justDone = true; st.buffUntil = t + 60;
+  st.evadeDone = true; st.dodgeUntil = Math.min(st.dodgeUntil, t + CFG.DODGE_REFUND);
   st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + 15);
   flash(st, "bw.msg.just", t, 30);
   sfx(player, "random.orb", 0.8, 0.6); sfx(player, "beacon.activate", 0.5, 1.8);
@@ -124,9 +143,20 @@ export function justDodge(player, st, t) {
     for (const e of player.dimension.getEntities({ location: l, maxDistance: 7 })) {
       if (e.id === player.id || !health(e)) continue;
       effect(e, "slowness", CFG.JUST_DODGE_SLOW, e.typeId === "minecraft:player" ? 2 : 4);
-      if (HUMANOID.has(e.typeId)) stuck(e);          // its blow went into the ground: it has to wrench the weapon free
     }
   } catch { /* unloaded */ }
+  if (alive(foe) && HUMANOID.has(foe.typeId)) stuck(foe);      // the attacker's blow went into the ground: it has to wrench the weapon free
+}
+
+/** A blow passed through the dodge: a soft cue, and the next dodge comes back sooner (once per dodge). */
+function evaded(player, st, t) {
+  if (st.evadeDone) return;
+  st.evadeDone = true;
+  st.dodgeUntil = Math.min(st.dodgeUntil, t + CFG.DODGE_REFUND);
+  st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + 4);
+  sfx(player, "bw.swing", 0.5, 1.9);
+  const l = player.location;
+  ring(player.dimension, { x: l.x, y: l.y + 1, z: l.z }, { x: 0, y: 1, z: 0 }, 1.4, 0.25, [0.8, 0.95, 1]);
 }
 
 /**
@@ -145,7 +175,8 @@ export function applyVerdict(player, st, w, verdict, src, damage, t) {
   if (!alive(player) || (!w && verdict !== "just")) return;
   const { to, look } = frontal(player, src);
   st.lastCombat = t;
-  if (verdict === "just") justDodge(player, st, t);
+  if (verdict === "just") justDodge(player, st, t, src.damagingEntity);
+  else if (verdict === "evade") evaded(player, st, t);
   else if (verdict === "parry") parried(player, st, w, src, to, look, t);
   else if (verdict === "block") blocked(player, st, w, look, t);
 }

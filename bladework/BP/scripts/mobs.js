@@ -12,7 +12,7 @@ export const DUELIST = "bw:duelist", MASTER = "bw:blademaster", BEAST = "bw:rave
 /** Bosses whose own script chooses their moves (master.js, beast.js): their plain AI hits never land. */
 const BRAINED = new Set([MASTER, BEAST]);
 /** Reaction animations for models that are not humanoid. */
-const REACT = { [BEAST]: { hit: "rv.hit", stagger: "rv.stagger", stun: "rv.stun", stuck: "rv.stuck" } };
+const REACT = { [BEAST]: { hit: "rv.hit", stagger: "rv.stagger", stun: "rv.stun", stuck: "rv.stuck", ready: "rv.ready" } };
 const react = (mob, kind, usual) => REACT[mob.typeId]?.[kind] ?? usual;
 // How readily each duelling boss defends itself: chance and cooldown (ticks) of parries and dodges.
 const DUEL = {
@@ -36,16 +36,16 @@ const MOVES = {
   unarmed: [
     { anim: "mob.swipe_r", hit: 10, total: 18, range: 2.8, mult: 1.0 },
     { anim: "mob.swipe_l", hit: 10, total: 18, range: 2.8, mult: 1.0 },
-    { anim: "mob.slam", hit: 14, total: 24, range: 3.0, mult: 1.4, heavy: true },
+    { anim: "mob.slam", hit: 14, total: 24, range: 3.0, mult: 1.4, heavy: true, cone: 0.55 },
   ],
   armed: [
     { anim: "mob.cut_r", hit: 10, total: 20, range: 3.2, mult: 1.0 },
     { anim: "mob.cut_l", hit: 10, total: 20, range: 3.2, mult: 1.0 },
-    { anim: "mob.chop", hit: 13, total: 24, range: 3.2, mult: 1.35, heavy: true },
+    { anim: "mob.chop", hit: 13, total: 24, range: 3.2, mult: 1.35, heavy: true, cone: 0.6 },
   ],
 };
 
-MOVES.duelist = [...MOVES.armed, { anim: "mob.thrust", hit: 9, total: 19, range: 4.4, mult: 1.2 }];
+MOVES.duelist = [...MOVES.armed, { anim: "mob.thrust", hit: 9, total: 19, range: 4.4, mult: 1.2, line: 1.0 }];
 
 const active = new Map();     // mob id -> { until, cancelled, move }
 const duel = new Map();       // duelist id -> { parryAt, dodgeAt, dodgeUntil }
@@ -105,44 +105,63 @@ function mobFx(mob, s, theme) {
  * Starts a mob's move against `target`; `damage` is what its normal hit would have dealt. Without `move` one is picked
  * for the kind of mob. A move may have several hit ticks (`hits`), a lunge, effect strokes (`vfx`, `theme`), and may be
  * `unblockable` (guards do not stop it; it has to be dodged).
+ *
+ * Every move opens with a short preparation (`pre` ticks, by default CFG.MOB_WINDUP) in which the mob visibly gathers
+ * itself, and every blow's direction is fixed CFG.AIM_LOCK ticks before it lands. What it then hits is a shape in that
+ * direction: a cone (`cone` = cosine of its half angle), a lane (`line` = half width, for thrusts) or everything around
+ * (`arc: 360`). Stepping out of the shape in those last ticks makes the blow miss; dodging too early lets it re-aim.
  */
 export function startMobMove(mob, target, damage, move = null) {
   if (!alive(mob) || !alive(target)) return null;
   const t = now(), set = MOVES[mob.typeId === DUELIST ? "duelist" : ARMED.has(mob.typeId) ? "armed" : "unarmed"];
   move = move ?? set[Math.floor(Math.random() * set.length)];
-  const hits = move.hits ?? [move.hit], first = hits[0] ?? move.total;
-  const cur = { until: t + move.total + (move.rest ?? 6), cancelled: false, move, connected: false };
+  const hits = move.hits ?? [move.hit];
+  const pre = move.pre ?? (CFG.MOB_WINDUP > 0 ? CFG.MOB_WINDUP + (move.heavy ? 2 : 0) : 0);
+  const first = pre + (hits[0] ?? move.total);
+  const cur = { start: t, until: t + pre + move.total + (move.rest ?? 6), cancelled: false, move, landed: false };
   active.set(mob.id, cur);
   if (active.size > 200) for (const [id, a] of active) if (a.until < t) active.delete(id);
-  mobAnim(mob, move.anim, move.total);
+  const live = () => !cur.cancelled && alive(mob);
+  if (pre > 0) {
+    mobAnim(mob, move.ready ?? react(mob, "ready", ARMED.has(mob.typeId) ? "mob.ready" : "mob.ready_u"), pre + 2);
+    after(pre, () => { if (live()) mobAnim(mob, move.anim, move.total); });
+  } else mobAnim(mob, move.anim, move.total);
   if (!move.lunge) effect(mob, "slowness", first + 2, 255);          // it commits to the blow
   const l = mob.location;
   const tell = move.unblockable ? [1, 0.05, 0.05] : move.heavy ? [1, 0.2, 0.1] : [1, 0.85, 0.4];
   starburst(mob.dimension, { x: l.x, y: l.y + 1.6, z: l.z }, move.unblockable ? 2.6 : move.heavy ? 1.6 : 1.0, tell);   // the tell
   if (move.unblockable) { ring(mob.dimension, { x: l.x, y: l.y + 0.1, z: l.z }, { x: 0, y: 1, z: 0 }, 2.2, 0.6, [1, 0.05, 0.05]); sfx(mob, "bw.clash", 0.8, 0.5); }
   sfx(mob, "bw.draw", 0.5, move.heavy ? 0.7 : 1.1);
-  if (move.lunge) after(move.lunge.t, () => {
-    if (cur.cancelled || !alive(mob) || !alive(target)) return;
-    const to = flat({ x: target.location.x - mob.location.x, z: target.location.z - mob.location.z }) ?? facing(mob);
-    hurl(mob, to, move.lunge.f, move.lunge.up ?? 0.05);
+  const toTarget = () => (alive(target) && flat({ x: target.location.x - mob.location.x, z: target.location.z - mob.location.z })) || facing(mob);
+  if (move.lunge) after(pre + move.lunge.t, () => { if (live() && alive(target)) hurl(mob, toTarget(), move.lunge.f, move.lunge.up ?? 0.05); });
+  for (const s of move.vfx ?? []) after(pre + s.t, () => { if (live()) mobFx(mob, s, move.theme ?? { main: [1, 1, 1], alt: [1, 0.9, 0.6], deep: [0.5, 0.4, 0.2] }); });
+  const sticks = (move.heavy || !!DUEL[mob.typeId]) && !move.noStuck;
+  hits.forEach((hitTick, i) => {
+    let aim = null;
+    after(pre + hitTick - CFG.AIM_LOCK, () => { if (live()) aim = toTarget(); });       // from here the blow no longer follows
+    after(pre + hitTick, () => {
+      if (!live() || !alive(target) || isStunned(mob.id)) return;
+      const dx = target.location.x - mob.location.x, dz = target.location.z - mob.location.z, d = Math.hypot(dx, dz);
+      const f = aim ?? toTarget(), ahead = dx * f.x + dz * f.z, aside = Math.abs(dx * f.z - dz * f.x);
+      let reached = d <= move.range && Math.abs(target.location.y - mob.location.y) <= 2.5;
+      if (reached && (move.arc ?? 150) < 360) reached = move.line ? ahead > -0.3 && aside <= move.line : d < 0.9 || ahead / d >= (move.cone ?? 0.3);
+      const st = target.typeId === "minecraft:player" ? getState(target) : null;
+      const dodged = !!st && st.dodgeAt >= cur.start;                 // the target dodged during this very move
+      const last = i === hits.length - 1;
+      sfx(mob, move.heavy ? "bw.swing_heavy" : "bw.swing", 0.9, move.heavy ? 0.8 : 1);
+      if (!reached) {       // a plain miss is just a miss; only a blow that was dodged goes into the ground
+        if (last && !cur.landed && dodged && sticks) stuck(mob, 24);
+        return;
+      }
+      const through = !!st && now() < st.iframeUntil;                 // it passes through the dodge
+      if (!through) cur.landed = true;
+      striking = true;
+      try { target.applyDamage(damage * move.mult, { cause: move.unblockable ? "magic" : "entityAttack", damagingEntity: mob }); }
+      catch { /* target gone */ }
+      finally { striking = false; }
+      if (through && last && !cur.landed && sticks) stuck(mob, 24);
+    });
   });
-  for (const s of move.vfx ?? []) after(s.t, () => { if (!cur.cancelled && alive(mob)) mobFx(mob, s, move.theme ?? { main: [1, 1, 1], alt: [1, 0.9, 0.6], deep: [0.5, 0.4, 0.2] }); });
-  hits.forEach((hitTick, i) => after(hitTick, () => {
-    if (cur.cancelled || !alive(mob) || !alive(target) || isStunned(mob.id)) return;
-    const dx = target.location.x - mob.location.x, dz = target.location.z - mob.location.z, d = Math.hypot(dx, dz);
-    const f = facing(mob), wide = (move.arc ?? 150) >= 360;
-    const missed = d > move.range || Math.abs(target.location.y - mob.location.y) > 2.5 || (!wide && d > 0.8 && (dx * f.x + dz * f.z) / d < 0.1);
-    if (missed) {            // out of reach or behind it: the blow hits the ground
-      if (i === hits.length - 1 && !cur.connected && (move.heavy || !!DUEL[mob.typeId]) && !move.noStuck) stuck(mob);
-      return;
-    }
-    sfx(mob, move.heavy ? "bw.swing_heavy" : "bw.swing", 0.9, move.heavy ? 0.8 : 1);
-    cur.connected = true;
-    striking = true;
-    try { target.applyDamage(damage * move.mult, { cause: move.unblockable ? "magic" : "entityAttack", damagingEntity: mob }); }
-    catch { /* target gone */ }
-    finally { striking = false; }
-  }));
   return cur;
 }
 
