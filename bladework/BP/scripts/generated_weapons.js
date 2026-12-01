@@ -10,6 +10,6 @@ export const CUSTOM_WEAPONS = {
  },
  "bw:iron_dagger": {
   "cls": "dagger",
-  "dmg": 5
+  "dmg": 4
  }
 };

@@ -200,12 +200,12 @@ export function mobStrike(mob, target, amount, cause = "entityAttack") {
 }
 
 /** The mob was hit: it flinches (or staggers), and a light wind-up is broken off. */
-export function mobHit(mob, big) {
+export function mobHit(mob, big, lockTicks = 0) {
   if (!HUMANOID.has(mob.typeId) || isStunned(mob.id)) return;
   const t = now(), k = locked.get(mob.id);
   if (!k || t >= k.again) {
     const boss = !!DUEL[mob.typeId] || BRAINED.has(mob.typeId);
-    const lock = boss ? CFG.BOSS_HIT_LOCK : CFG.MOB_HIT_LOCK;
+    const lock = Math.max(lockTicks, boss ? CFG.BOSS_HIT_LOCK : CFG.MOB_HIT_LOCK);       // some weapons (the spear) hold a foe up longer
     locked.set(mob.id, { until: t + lock, again: t + lock + (boss ? CFG.BOSS_LOCK_GAP : 0) });
     if (locked.size > 300) for (const [id, v] of locked) if (v.again < t) locked.delete(id);
   }

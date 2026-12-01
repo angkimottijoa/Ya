@@ -179,7 +179,8 @@ function resolve(player, st, cur, hit, index) {
     hitEffects(player, cur, hit, e);
     if (cur.exec) { pierce(e); execImpact(player, e); } else noteDamage(e, lost, hit.stagger);
     if (trait > 1) { const l = e.location; starburst(e.dimension, { x: l.x, y: l.y + 1.3, z: l.z }, 2.6, [1, 0.85, 0.3]); }   // a golden flash marks a trait hit
-    if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill);
+    if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill, cls.lock);
+    else if (cls.lock && lost > 0) { const es = getState(e); es.hitLockUntil = Math.max(es.hitLockUntil, t + cls.lock); }      // a spear holds its victim up longer
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
   if (parried) targets = targets.filter(e => !isMobDodging(e) && st.cur === cur);

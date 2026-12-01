@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 37, 0]
-LABEL = "v3.15"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 38, 0]
+LABEL = "v3.16"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -144,7 +144,7 @@ MAT = {"stone": "minecraft:cobblestone", "iron": "minecraft:iron_ingot", "golden
 KIND = {  # dmg offset, durability scale, pattern, English name, Korean name, move-set class
     "blade":  (1, 1.2, [" M ", " M ", "MSM"], "Steel Blade", "강철 장검", "sword"),
     "spear":  (0, 1.0, ["  M", " S ", "S  "], "Steel Spear", "강철 창", "spear"),
-    "dagger": (-2, 0.8, [" M", "S "], "Steel Dagger", "강철 단검", "dagger"),
+    "dagger": (-3, 0.8, [" M", "S "], "Steel Dagger", "강철 단검", "dagger"),
 }
 TIERS = {"iron": TIERS["iron"]}
 TNAME = {"stone": ("Stone", "돌"), "iron": ("Iron", "철"), "golden": ("Golden", "황금"),
