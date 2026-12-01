@@ -64,7 +64,7 @@ export const CLASSES = {
       { lunge: { t: 3, f: 0.7 }, iframes: 5, heavy: true }),
   },
   greatsword: {
-    gain: 16, cost: 100, guard: true, strikes: 5,
+    gain: 16, cost: 100, guard: true, strikes: 5, parryCut: 0.5,      // too heavy to turn aside easily: a foe parries it half as often
     combo: [
       m("greatsword.c1", 16, [h(8, 1.2, 4.0, 150, 12, 0.9, 0, { side: -1 })], { heavy: true, fx: 0, vfx: [arc(6, RIGHT_TO_LEFT, [0.85, 0.2, -0.5], [0, 1.3, 0.3], 3.7)] }),
       m("greatsword.c2", 19, [h(10, 1.6, 4.0, 70, 16, 1.0, 0, { quake: true })], { heavy: true, fx: 2, vfx: [arc(8, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.6, 0.6], 3.8, 150)] }),

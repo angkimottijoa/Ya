@@ -96,6 +96,8 @@ of their own to the weapon art (`BP/scripts/elements.js`). Each player receives 
 | **Storm Blade** (9) | blade shape with copper ingots | sword | a spark jumps on to two nearby foes (35% damage each) | *Thunder Wheel* - lightning strikes up to six foes in reach |
 | **Frost Greatsword** (10) | `MMM / M / S` with packed ice | greatsword (two slow, heavy blows) | chills; the third hit in a row freezes solid | *Glacier Verdict* - freezes everything in a wide ring |
 
+A greatsword is too heavy to turn aside easily: foes (bosses and players alike) parry it only half as often.
+
 Each has a **combo of its own** (new animations; dash, air and finishing moves come from the base class, whose
 traits, stance and parry rate it keeps):
 
