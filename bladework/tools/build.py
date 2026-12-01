@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 7, 0]
-LABEL = "v1.6"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 8, 0]
+LABEL = "v1.7"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -441,6 +441,33 @@ particle("bw:flash", {   # single bright flash at the point of contact
     "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {},
     "minecraft:particle_appearance_billboard": {"size": [f"0.3+1.1*variable.particle_age/variable.particle_lifetime"] * 2, "facing_camera_mode": "lookat_xyz", "uv": UV},
     "minecraft:particle_appearance_tinting": {"color": [1, 0.85, 0.55, FADE]}})
+
+# Pixel-art pass: every effect texture is shrunk to a few dozen pixels with hard edges and a handful of shades.
+# (The particle files keep their original UV sizes; UVs are relative, and the game draws textures unfiltered.)
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16 + 1 / 32
+def pixelate(name, size, cut=0.3, dither=False, shades=4):
+    path = os.path.join(RP, "textures", "particle", name + ".png")
+    src = Image.open(path).convert("RGBA")
+    w, h = (size, size) if isinstance(size, int) else size
+    small = np.asarray(src.resize((w, h), Image.BOX), float) / 255
+    a, lum = small[..., 3], small[..., 0]
+    if dither:      # soft halos become a checker of pixels instead of a gradient
+        on = a * 2.2 > np.tile(BAYER, (h // 4 + 1, w // 4 + 1))[:h, :w]
+    else:
+        on = a > cut
+    lum = np.where(a > 0.02, lum, 1.0)
+    lum = np.round(np.clip(lum, 0, 1) * (shades - 1)) / (shades - 1) * 0.6 + 0.4       # a few flat shades
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = (lum * 255).astype(np.uint8)[..., None]; out[..., 3] = on * 255
+    Image.fromarray(out, "RGBA").save(path)
+pixelate("bw_slash_body", 48, cut=0.42)
+pixelate("bw_slash_hi", 48, cut=0.3)
+pixelate("bw_slash_rim", 56, cut=0.13)
+pixelate("bw_slash_glow", 40, dither=True)
+pixelate("bw_slash_ring", 40, cut=0.3)
+pixelate("bw_star", 25, cut=0.1)
+pixelate("bw_line", (3, 24), cut=0.2)
+pixelate("bw_glow", 9, cut=0.33)
 
 ONE = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
        "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {}}
