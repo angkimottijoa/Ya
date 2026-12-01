@@ -460,29 +460,19 @@ def stroke_storm_blade():
     return bands(field, [(0.05, (40, 70, 190, 130)), (0.2, (110, 176, 255, 220)), (0.42, (255, 226, 96)), (0.66, (255, 250, 180)), (0.85, (255, 255, 255))])
 
 def stroke_storm_body():
-    """The storm's cut, under its jagged lines: a crescent of solid light - white at the leading edge, yellow behind,
-    electric blue at the back - whose inner side is not smooth but cut into long, irregular teeth like a lightning
-    flash, with thin forks running further in from some of them. A dark line round it keeps it readable on anything."""
-    xx, yy, r, a, t, on = _polar(); rnd = random.Random(15)
-    depth = SR_ + 0.01 - r
-    n = 17; amp = np.array([0.35 + 0.65 * rnd.random() for _ in range(n + 1)])
-    i = np.clip((t * n).astype(int), 0, n - 1); frac = t * n - i
-    tooth = np.where(frac < 0.78, frac / 0.78, (1 - frac) / 0.22)        # each tooth: a long slope up, a sharp drop - leaning back to the tail
-    width = (0.07 + 0.19 * amp[i] * tooth) * _taper(t, 0.2) + 1e-6
+    """The storm's cut, under its jagged lines: a crescent of light - pure white on the leading edge, yellow behind it,
+    a blue corona - whose inner side is a long row of sharp teeth, every one leaning back towards the tail like the
+    edge of a saw in motion. Moderately thick, so it reads at a glance."""
+    xx, yy, r, a, t, on = _polar()
+    depth = SR_ + 0.03 - r
+    saw = (t * 26) % 1.0                                                  # a row of teeth, each leaning back to the tail
+    spikes = saw ** 2.2 * (0.45 + 0.9 * noise(np.floor(t * 26), 0 * t, 51))
+    width = (0.125 + 0.25 * spikes) * _taper(t, 0.2) + 1e-6
     d = depth / width
-    field = np.where((d >= 0) & (d <= 1) & on, 0.06 + 0.94 * np.clip(1 - d, 0, 1) ** 0.85 * (0.62 + 0.38 * np.clip(t * 1.5, 0, 1)), 0)
-    def dist(pts):
-        dd = np.full((SN, SN), 1e9)
-        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-            vx, vy = bx - ax, by - ay; L = vx * vx + vy * vy or 1
-            k = np.clip(((xx - ax) * vx + (yy - ay) * vy) / L, 0, 1)
-            dd = np.minimum(dd, np.hypot(xx - (ax + k * vx), yy - (ay + k * vy)))
-        return dd
-    for _ in range(6):                                                   # forks: thin, kinked, running inward and back
-        tt = rnd.uniform(0.25, 0.9); rr = SR_ - 0.10; pts = [_xy(rr, tt)]
-        for j in range(1, 5): rr -= rnd.uniform(0.03, 0.06); tt -= rnd.uniform(0.0, 0.035) + (0.02 if j % 2 else -0.012); pts.append(_xy(rr, tt))
-        field = np.maximum(field, np.clip(1 - dist(pts) / (1.7 * SN / 160), 0, 1) * 0.62)
-    img = bands(field, [(0.05, (60, 110, 240)), (0.2, (120, 190, 255)), (0.36, (255, 214, 64)), (0.56, (255, 240, 140)), (0.74, (255, 252, 214)), (0.88, (255, 255, 255))])
+    lead = np.clip(1 - np.abs(depth - 0.016) / (0.03 * _taper(t, 0.2) + 1e-6), 0, 1)            # pure white right on the edge
+    field = np.where((d >= -0.15) & (d <= 1) & on, np.clip(1 - np.clip(d, 0, 1), 0, 1) ** 0.9 * (0.6 + 0.4 * np.clip(t * 1.6, 0, 1)), 0)
+    field = np.maximum(field, lead * on)
+    img = bands(field, [(0.05, (56, 96, 214)), (0.2, (110, 176, 255)), (0.42, (255, 226, 96)), (0.66, (255, 250, 180)), (0.85, (255, 255, 255))])
     return outline(img, (24, 30, 110))
 
 def stroke_frost():
