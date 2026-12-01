@@ -67,6 +67,27 @@ def flame(folder):
         frames.append(outline(img, (96, 12, 8)))
     _save(sheet(frames), folder, "bw_el_flame")
 
+def lick(folder):
+    """6 frames, 96x32: a tongue of fire lying on its side - a hot head on the right, a long tail torn to ribbons behind it.
+    Laid along a direction, it is fire streaming off a blade or blown back by a dash."""
+    W, H, N = 96, 32, 6; frames = []
+    y, x = np.mgrid[0:H, 0:W].astype(float)
+    u, v = x / (W - 1), (y - 15.5) / 16                                   # u: 0 at the tail .. 1 at the head
+    for f in range(N):
+        t = f / N
+        width = 0.16 + 0.62 * u ** 1.5 * np.clip((1 - u) / 0.1, 0, 1) ** 0.6
+        wob = 0.22 * (1 - u) * np.sin(u * 9 - t * math.tau * 2) + 0.1 * (1 - u) * np.sin(u * 21 + t * math.tau * 3)
+        shape = 1 - np.abs(v - wob) / width
+        tear = noise(x * 0.09 + t * 7, y * 0.3, 41) * 0.6 + noise(x * 0.22 + t * 13, y * 0.5, 43) * 0.4
+        field = shape * (0.35 + 0.75 * u) + 0.55 * (tear - 0.5) * (1.15 - u) - 0.12 * (1 - u)
+        img = bands(np.where(shape > 0, field, 0), FIRE)
+        rnd = random.Random(90 + f)
+        for _ in range(9):                                               # sparks left behind
+            sx, sy = rnd.randrange(2, 60), rnd.randrange(3, H - 3)
+            if img[sy, sx, 3] == 0: img[sy, sx] = rnd.choice([(255, 214, 90), (255, 132, 22)]) + (255,)
+        frames.append(outline(img, (96, 12, 8)))
+    _save(sheet(frames), folder, "bw_el_lick")
+
 def firepillar(folder):
     """6 frames, 48x128: a roaring column, flared at the foot, its edges torn into tongues, narrowing to a point."""
     W, H, N = 48, 128, 6; frames = []
@@ -273,10 +294,9 @@ def stroke_tide():
         d = (r - mid) / half                                             # -1 inner edge .. 1 outer edge
         inside = (np.abs(d) <= 1) & on & (t > 0.02)
         stripe = np.sin((d * 1.9 + 0.2) * math.pi + np.sin(t * 9 + ph) * 0.5)        # a few broad bands that drift across the ribbon
-        col = np.where(stripe > 0.72, 4, np.where(stripe > 0.15, 3, np.where(stripe > -0.45, 2, 1)))
+        col = np.where(stripe > 0.25, 3, 2)                              # just two blues: the water, and the lighter band that drifts across it
         col = np.where(np.abs(d) > 0.86, 0, col)                         # the outline
         col = np.where((d > 0.30) & (d < 0.50) & (np.sin(t * 38 + ph * 9) > -0.35), 5, col)      # a broken white highlight running along it
-        col = np.where((d > -0.62) & (d < -0.50), 0, col)                # and a dark line inside, like the reference woodblock waves
         pal = np.array([NAVY, DEEP, BLUE, CYAN, PALE, WHITE])
         img[inside, :3] = pal[col[inside]]; img[inside, 3] = 255
     def curl(cx, cy, rad, turn=1):
@@ -338,6 +358,20 @@ def stroke_storm():
     field = np.clip(1 - d / 4.6, 0, 1)
     return bands(field, [(0.08, (40, 70, 190, 160)), (0.3, (110, 176, 255, 235)), (0.52, (255, 232, 110)), (0.70, (255, 252, 190)), (0.84, (255, 255, 255))])
 
+def stroke_storm_blade():
+    """The cut itself for the storm, laid under its jagged lines: a slim crescent of light - white at the edge, yellow
+    behind it, a blue corona - its inner side bristling with short spikes of discharge that lean back to the tail."""
+    xx, yy, r, a, t, on = _polar()
+    depth = SR_ + 0.03 - r
+    saw = (t * 26) % 1.0                                                  # a row of teeth, each leaning back to the tail
+    spikes = saw ** 2.2 * (0.45 + 0.9 * noise(np.floor(t * 26), 0 * t, 51))
+    width = (0.085 + 0.20 * spikes) * _taper(t, 0.2) + 1e-6
+    d = depth / width
+    lead = np.clip(1 - np.abs(depth - 0.012) / (0.022 * _taper(t, 0.2) + 1e-6), 0, 1)            # pure white right on the edge
+    field = np.where((d >= -0.2) & (d <= 1) & on, np.clip(1 - np.clip(d, 0, 1), 0, 1) ** 0.9 * (0.6 + 0.4 * np.clip(t * 1.6, 0, 1)), 0)
+    field = np.maximum(field, lead * on)
+    return bands(field, [(0.05, (40, 70, 190, 130)), (0.2, (110, 176, 255, 220)), (0.42, (255, 226, 96)), (0.66, (255, 250, 180)), (0.85, (255, 255, 255))])
+
 def stroke_frost():
     """A hard, thin crescent of ice with crystals standing out of its edge: long spikes that lean back from the cut."""
     xx, yy, r, a, t, on = _polar()
@@ -369,10 +403,10 @@ def stroke_frost():
         if 0 <= x < SN and 0 <= y < SN and img[y, x, 3] == 0: img[y, x] = rnd.choice([WHITE, LIGHT]) + (255,)
     return outline(img, EDGE)
 
-STROKE_SIZE = {"tide": 256, "ember": 160, "storm": 160, "frost": 160}        # pixels across; the water is the most finely drawn
+STROKE_SIZE = {"tide": 256, "ember": 160, "storm": 160, "storm_blade": 160, "frost": 160}        # pixels across; the water is the most finely drawn
 def strokes(folder):
     global SN
-    for el, paint in (("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("frost", stroke_frost)):
+    for el, paint in (("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_blade", stroke_storm_blade), ("frost", stroke_frost)):
         SN = STROKE_SIZE[el]; xx, yy, r, a, t, on = _polar()
         src = paint(); frames = []
         for lo, hi in REVEAL:
@@ -382,7 +416,7 @@ def strokes(folder):
 def build(rp, particle):
     """Paints the sprites and writes the particles through the build script's own `particle(id, components, tex, material)`."""
     folder = os.path.join(rp, "textures", "particle")
-    flame(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
+    flame(folder); lick(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
     one = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
            "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0}
     late = f"math.clamp((1-{AGE})*3.5, 0, 1)"                    # fully visible, then gone over the last third
@@ -416,6 +450,13 @@ def build(rp, particle):
     # bolts `size` blocks long, centred where they are spawned; six different shapes flicker through their short life
     upright("bw:el_bolt", "bw_el_bolt", "particles_add", ["variable.size*0.125", "variable.size*0.5"], flip(32, 128, 6), life=0.26)
     upright("bw:el_greatbolt", "bw_el_greatbolt", "particles_add", ["variable.size*0.19", "variable.size*0.5"], flip(48, 128, 6), life=0.34)
+    # a tongue of fire `size` blocks long lying along (dx, dy, dz), head first; it streams and gutters out over `life` seconds
+    particle("bw:el_lick", dict(one, **{
+        "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, 0.8, 0]},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_appearance_billboard": {"size": [f"variable.size*0.5*(1-0.25*{AGE})", f"variable.size*0.17*(1-0.3*{AGE})"], "facing_camera_mode": "lookat_direction",
+            "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}, "uv": flip(96, 32, 6)},
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex="bw_el_lick", material="particles_blend")
     # crawling lightning: a wire of light `size` blocks long, lying along (dx, dy, dz); six shapes crackle through `life` seconds
     particle("bw:el_wire", dict(one, **{
         "minecraft:particle_motion_dynamic": {},
@@ -429,7 +470,7 @@ def build(rp, particle):
     # the cut: a painted arc lying in the plane of the cut (normal n), drawn tail to head and wiped, turning as it goes -
     # the same mechanics as the ordinary stroke (bw:stroke_body), but a picture of its own for each element, in full colour
     strokes(folder)
-    for el in ("tide", "ember", "storm", "frost"):
+    for el in ("tide", "ember", "storm", "storm_blade", "frost"):
         particle("bw:el_stroke_" + el, dict(one, **{
             "minecraft:particle_motion_dynamic": {},
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
@@ -439,7 +480,7 @@ def build(rp, particle):
                 "uv": {"texture_width": STROKE_SIZE[el] * len(REVEAL), "texture_height": STROKE_SIZE[el], "flipbook": {
                     "base_UV": [0, 0], "size_UV": [STROKE_SIZE[el]] * 2, "step_UV": [STROKE_SIZE[el], 0], "max_frame": len(REVEAL), "stretch_to_lifetime": True}}},
             "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}),
-            tex="bw_el_stroke_" + el, material="particles_add" if el == "storm" else "particles_blend")
+            tex="bw_el_stroke_" + el, material="particles_add" if el.startswith("storm") else "particles_blend")
     burst(12, "math.random(2.5,6)", [0, -13, 0], 1.2, "math.random(0.35,0.7)", 0.11, "bw_el_drop")                    # spray, falling back
     burst(7, "math.random(0.3,1.2)", [0, 2.6, 0], 1.5, "math.random(0.5,1.0)", 0.1, "bw_el_bubble", radius=0.6)      # bubbles, rising
     burst(16, "math.random(1,3.5)", [0, -1.8, 0], 2.2, "math.random(0.6,1.3)", 0.1, "bw_el_snow", radius=0.4)        # snow, drifting down

@@ -126,6 +126,13 @@ crawling and snapping over the place it passed. And a lunge with any elemental w
 the storm's most of all, with wires of lightning racing along the floor on both sides for the whole dash, a white
 line of speed, dust kicked up and a crack of static at both ends.
 
+The storm's cut is two pictures laid together: a slim crescent of light bristling with short spikes of discharge,
+and the jagged lines riding on it. The water's ribbons use only two blues and a white glint.
+
+Fire behaves like fire: tongues of flame stream off the edge of every Ember Dagger cut the way the blade travels, and
+the cut goes on burning for most of a second - flames flaring up again along it, smaller each time, then only sparks.
+A dash blows fire back off the runner and leaves a burning track on the ground.
+
 The elements have sounds of their own too - splashes, a blade drawn through water, bubbling, a rolling wave and a
 geyser; gusts of flame, a fire blast and crackling; zaps and thunder; ice forming, a cold breath and a great
 shattering. They are synthesised from scratch by `tools/synth.py` (shaped noise, chirps and decaying partials; no

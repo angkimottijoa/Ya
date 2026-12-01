@@ -76,6 +76,10 @@ export function strokeArc(dimension, centre, n, radius, life, rate, theme) {
  */
 export function elementStroke(dimension, el, centre, n, radius, life, rate) {
   const id = "bw:el_stroke_" + el;
+  if (el === "storm") {             // the storm's cut is two pictures: a slim blade of light, and the jagged lines riding on it
+    quad(dimension, "bw:el_stroke_storm_blade", centre, n, radius * 1.02, life * 1.6, rate * 0.75, [0.6, 0.6, 0.75], -16);
+    quad(dimension, "bw:el_stroke_storm_blade", centre, n, radius * 1.1, life * 1.15, rate, [1, 1, 1]);
+  }
   quad(dimension, id, centre, n, radius * 0.98, life * 1.5, rate * 0.7, [0.55, 0.55, 0.6], -18);
   quad(dimension, id, centre, n, radius * 1.1, life * 1.2, rate, [1, 1, 1]);
 }
@@ -135,6 +139,15 @@ export function sprite(dimension, id, loc, size = 1, life = 0.6) {
     const vars = new MolangVariableMap();
     vars.setFloat("variable.size", size); vars.setFloat("variable.life", life);
     dimension.spawnParticle(id, loc, vars);
+  } catch { /* particle unavailable */ }
+}
+/** A tongue of fire (bw:el_lick) `length` blocks long through `loc`, streaming along `dir` (its head leads), for `life` seconds. */
+export function lick(dimension, loc, dir, length, life = 0.35) {
+  try {
+    const vars = new MolangVariableMap();
+    vars.setFloat("variable.size", length); vars.setFloat("variable.life", life);
+    vars.setFloat("variable.dx", dir.x); vars.setFloat("variable.dy", dir.y); vars.setFloat("variable.dz", dir.z);
+    dimension.spawnParticle("bw:el_lick", loc, vars);
   } catch { /* particle unavailable */ }
 }
 /** Crawling lightning (bw:el_wire): a wire of light `length` blocks long through `loc` along `dir`, crackling for `life` seconds. */

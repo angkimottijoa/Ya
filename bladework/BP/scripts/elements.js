@@ -4,7 +4,7 @@
 //   ember (Ember Dagger)      - sets alight; the art ends in a burst of flame all around
 //   storm (Storm Blade)       - sparks jump to nearby foes; the art calls lightning down on everything in reach
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
-import { alive, facing, rightOf, hurl, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire } from "./util.js";
+import { alive, facing, rightOf, hurl, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick } from "./util.js";
 
 const T = (main, alt, deep) => ({ main, alt, deep });
 const UP = { x: 0, y: 1, z: 0 };
@@ -219,7 +219,15 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
         if (k === n) sprite(dim, "bw:el_bubble", p);
       } else if (el === "ember") {
         sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.25, z: p.z }, (0.9 + (k % 3) * 0.25) * size, 0.3 + (k % 2) * 0.15);
+        if (k % 2 === 0) lick(dim, pt(a, radius * 1.02), tan(a), (1.7 + (k % 3) * 0.4) * size, 0.32);                  // tongues of fire streaming off the edge, the way it travels
         if (k % 6 === 3) sprite(dim, "bw:el_ash", p);
+        // and the cut goes on burning: for most of a second flames flare up again along it, smaller each time, then only sparks
+        for (const [wait, tall] of [[5, 0.8], [9, 0.6], [13, 0.4]]) if ((k + wait) % 3 === 0) after(wait, () => {
+          const q = pt(a + (Math.random() - 0.5) * 0.2, radius * (0.9 + Math.random() * 0.12));
+          sprite(dim, "bw:el_flame", { x: q.x, y: q.y + 0.2, z: q.z }, tall * size * (0.8 + Math.random() * 0.5), 0.4);
+          if (wait === 13 && k % 2) embers(dim, q, th.main);
+        });
+        if (k === n) after(6, () => sprite(dim, "bw:el_ash", pt(turn * 0.5, radius * 0.9)));
       } else if (el === "storm") {
         const q = pt(turn * Math.min(n, k + 1) / n, radius * (0.82 + Math.random() * 0.3)), d = { x: q.x - p.x, y: q.y - p.y + (Math.random() - 0.5) * 0.5, z: q.z - p.z }, len = Math.hypot(d.x, d.y, d.z) || 1;
         streak(dim, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2 }, { x: d.x / len, y: d.y / len, z: d.z / len }, len * 1.3, k % 2 ? th.main : [1, 1, 1]);   // a jagged thread
@@ -282,7 +290,14 @@ export function elementDash(player, el, dir, f) {
     if (!alive(player)) return;
     const p = player.location, b = { x: p.x - dir.x * 0.6, y: p.y, z: p.z - dir.z * 0.6 };
     if (el === "tide") { sprite(dim, "bw:el_drop", at(b, 0.5)); if (k % 2 === 0) sprite(dim, "bw:el_wave", at(b, 0.45), 1.5); }
-    else if (el === "ember") sprite(dim, "bw:el_flame", at(b, 0.6), 1.1 + Math.random() * 0.5, 0.45);
+    else if (el === "ember") {                              // fire blown back off the runner, and a burning track left on the ground
+      lick(dim, at(p, 0.9 + Math.random() * 0.4), dir, 2.4 + f * 0.5, 0.3);
+      for (const s2 of [-1, 1]) lick(dim, { x: b.x + side.x * 0.45 * s2, y: b.y + 0.3, z: b.z + side.z * 0.45 * s2 }, { x: dir.x + side.x * 0.25 * s2, y: 0.15, z: dir.z + side.z * 0.25 * s2 }, 1.8, 0.35);
+      const spot = { x: b.x, y: b.y, z: b.z };
+      for (const [wait, tall] of [[0, 1.3], [4, 1.0], [8, 0.8], [12, 0.5]]) after(wait, () => sprite(dim, "bw:el_flame", { x: spot.x + (Math.random() - 0.5) * 0.5, y: spot.y + 0.55, z: spot.z + (Math.random() - 0.5) * 0.5 }, tall + Math.random() * 0.4, 0.45));
+      if (k === 0) { sfx(player, "bw.el_flame", 0.8, 0.8); starburst(dim, at(o, 0.8), 2.6, th.main); sprite(dim, "bw:el_ash", at(o, 0.8)); }
+      if (k === 4) { sprite(dim, "bw:el_ash", at(p, 0.8)); sfx(player, "bw.el_burning", 0.5, 1.1); }
+    }
     else if (el === "frost") { sprite(dim, "bw:el_snow", at(b, 0.8)); if (k % 2) sprite(dim, "bw:el_shard", b, 1 + Math.random() * 0.6, 0.6); }
   });
 }
@@ -294,7 +309,8 @@ export function elementLine(dim, el, from, n, len, big) {
   for (let i = 0; i <= steps; i++) {
     const k = i / steps, p = pt(k);
     if (el === "tide") { if (i % 2) sprite(dim, "bw:el_drop", p); else sprite(dim, "bw:el_wave", { x: p.x, y: p.y - 0.1, z: p.z }, 0.9 * size); }   // a jet of water
-    else if (el === "ember") sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.2, z: p.z }, (0.7 + k * 0.6) * size, 0.3 + k * 0.2);                    // a lance of fire, hottest at the point
+    else if (el === "ember") { sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.2, z: p.z }, (0.7 + k * 0.6) * size, 0.3 + k * 0.2);                // a lance of fire, hottest at the point
+      if (i % 2 === 0) lick(dim, p, n, (1.4 + k) * size, 0.3); }
     else if (el === "storm") { const j = { x: (Math.random() - 0.5) * 0.5, y: (Math.random() - 0.5) * 0.5, z: (Math.random() - 0.5) * 0.5 };
       streak(dim, { x: p.x + j.x, y: p.y + j.y, z: p.z + j.z }, { x: n.x + j.x, y: n.y + j.y * 2, z: n.z + j.z }, len / steps * 1.8, i % 2 ? th.main : [1, 1, 1]);
       if (i % 2 === 0) sprite(dim, "bw:el_static", p);
