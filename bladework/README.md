@@ -112,7 +112,7 @@ wind-up, the climax as the last blow lands, and an aftermath - geysers where the
 a second echoing strike of lightning, ice that shatters all at once.
 
 The cut itself has a **different shape for each element** (see `element_strokes_preview.png`) rather than one arc in
-four colours: streams of water - three thin striped ribbons weaving over each other, with curls of white foam on the
+four colours: streams of water - two thin ribbons weaving over each other, with curls of white foam on the
 outer edge and breaking at the head; a crescent of fire torn into many narrow tongues that trail back; two jagged lines of lightning
 forking outwards; and a thin, hard blade of ice with crystals standing out of its edge.
 
@@ -127,7 +127,7 @@ the storm's most of all, with wires of lightning racing along the floor on both 
 line of speed, dust kicked up and a crack of static at both ends.
 
 The storm's cut is two pictures laid together: a slim crescent of light bristling with short spikes of discharge,
-and the jagged lines riding on it. The water's ribbons use only two blues and a white glint.
+and the jagged lines riding on it. The water's cut is two ribbons, each shading once from deep blue to pale.
 
 Fire behaves like fire: tongues of flame stream off the edge of every Ember Dagger cut the way the blade travels, and
 the cut goes on burning for most of a second - flames flaring up again along it, smaller each time, then only sparks.

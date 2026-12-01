@@ -282,19 +282,20 @@ def _taper(t, head=0.5):
     return np.clip(t / 0.5, 0, 1) ** 0.7 * np.clip((1 - t) / head, 0, 1) ** 0.6
 
 def stroke_tide():
-    """Streams of water: three thin striped ribbons that weave over one another, with curls of white foam riding the
+    """Streams of water: two thin ribbons that weave over one another, each shading once from deep blue to pale, with curls of white foam riding the
     outer edge and breaking at the head, and droplets flung off - a dark line round everything, like a woodblock wave."""
     xx, yy, r, a, t, on = _polar()
     img = np.zeros((SN, SN, 4)); NAVY, DEEP, BLUE, CYAN, PALE, WHITE = (10, 30, 96), (22, 78, 180), (40, 132, 228), (96, 200, 250), (190, 238, 255), (255, 255, 255)
     sc = SN / 160.0                                                      # (pixel sizes below were chosen at 160 px)
     # the whole stroke is a narrow band: the three ribbons run close together (about a fifth of the radius, all told)
-    for off, amp, freq, ph, w0 in ((0.125, 0.030, 8.0, 0.6, 0.075), (0.00, 0.024, 6.0, 2.4, 0.085), (0.065, 0.038, 10.0, 4.0, 0.07)):     # back to front
+    for off, amp, freq, ph, w0 in ((0.105, 0.030, 8.0, 0.6, 0.085), (0.00, 0.026, 6.0, 2.4, 0.095)):     # two ribbons only: the inner, then the outer over it
         mid = SR_ - off - w0 * 0.5 + amp * np.sin(t * freq + ph) * np.clip(t * 3, 0, 1)
         half = w0 * 0.5 * _taper(t, 0.25) + 1e-6
         d = (r - mid) / half                                             # -1 inner edge .. 1 outer edge
         inside = (np.abs(d) <= 1) & on & (t > 0.02)
         stripe = np.sin((d * 1.9 + 0.2) * math.pi + np.sin(t * 9 + ph) * 0.5)        # a few broad bands that drift across the ribbon
-        col = np.where(stripe > 0.25, 3, 2)                              # just two blues: the water, and the lighter band that drifts across it
+        g = d + 0.18 * stripe                                            # all four blues, but each only once: deep inside, pale at the outer edge,
+        col = np.where(g > 0.45, 4, np.where(g > 0.0, 3, np.where(g > -0.45, 2, 1)))      # the boundaries drifting a little along the ribbon
         col = np.where(np.abs(d) > 0.86, 0, col)                         # the outline
         col = np.where((d > 0.30) & (d < 0.50) & (np.sin(t * 38 + ph * 9) > -0.35), 5, col)      # a broken white highlight running along it
         pal = np.array([NAVY, DEEP, BLUE, CYAN, PALE, WHITE])
