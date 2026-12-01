@@ -20,6 +20,11 @@ export const CFG = {
   GUARD_BREAK_TICKS: 50,
   COMBO_WINDOW: 14,           // ticks after a move ends in which the chain continues
   INPUT_BUFFER: 5,            // an attack pressed this close to the end of a move is queued
+  AIM_ASSIST: 0.3,            // how far lunges bend towards the nearest foe ahead (0 = none, 1 = fully)
+  JUST_DODGE_WINDOW: 6,       // ticks after a dodge starts in which an evaded hit counts as a "just dodge"
+  JUST_DODGE_BOOST: 1.5,      // damage multiplier of the next move after a just dodge
+  JUST_DODGE_SLOW: 24,        // ticks nearby foes are slowed
+  FRENZY_TICKS: 3,            // gap between blows while hammering a pierced, stunned target
   GAUGE_MAX: 100,
   GAUGE_PARRY: 25,
   HUD_INTERVAL: 2,

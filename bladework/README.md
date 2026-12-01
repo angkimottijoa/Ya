@@ -34,9 +34,23 @@ Requires a Bedrock version that provides `@minecraft/server` **2.7.0** (1.26.10 
 | Weapon art | Sneak + attack when the gauge is full |
 | Settings | Use the **Combat Codex** (given on first join; book + flint) |
 
-There is no stamina. Attacks do not slow you; hits that land kick the camera (Bedrock offers no exact
-camera roll, so this is a short rotational shake). Vanilla weapons are left alone for now
-(`ALL_WEAPONS` in `BP/scripts/weapons.js`).
+There is no stamina. Hits that land kick the camera and freeze the target for an instant; using the
+blade gives a smaller kick. Vanilla weapons are left alone for now (`ALL_WEAPONS` in `BP/scripts/weapons.js`).
+
+## Combat rules
+
+- **Knockback follows the blade**: side cuts throw targets sideways, the thrust straight back, the finisher down.
+- **Aim assist**: lunges bend slightly towards the nearest foe ahead (`AIM_ASSIST` in `config.js`).
+- **Dodge cancel**: a dodge interrupts any move.
+- **Just dodge** (option in the Codex): evading a hit right as the dodge starts slows nearby foes and
+  boosts the next move.
+- **Air combo**: when all five hits of the chain connect, the finisher launches its targets; keep attacking
+  to follow them up (three cuts, then a dive).
+- **Hit lock**: a player who was just hit cannot attack for 0.5 s, and their move is interrupted.
+- **Stun**: a player who takes heavy damage from a quick series of hits is stunned for 2 s - red screen,
+  a notice, no attacking, dodging or guarding. Attacking a stunned target performs a chest thrust; if it
+  lands the stun lasts 1 s longer and blows on that target have no recovery until it ends. A stun cannot
+  follow a stun (5 s immunity). Sturdy mobs (30+ health) can be stunned the same way.
 
 ## Known limits
 

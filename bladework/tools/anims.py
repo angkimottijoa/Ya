@@ -183,6 +183,9 @@ def living(style):
     anim(f"{style}.hit", [(0, S), (0.06, flinch), (0.3, S)])
     reel = P(S, w=[-26, 8, 0], ra=[-30, 0, 62], rf=-25, la=[-30, 0, -62], lf=-25, grip=False, hd=[-14, 0, 0], ll=[14, 0, -4], ls=20, rl=[-24, 10, 4], rs=30)
     anim(f"{style}.stagger", [(0, S), (0.12, reel), (0.55, P(reel, w=[-18, 4, 0], rp=[0, 0, 1])), (0.9, S)])
+    slump = P(S, w=[34, 6, 0], ra=[-14, 0, 14], rf=-22, la=[-10, 0, -12], lf=-18, grip=False, hd=[26, 0, 0], **legs(0.1, 0.75))
+    sway = P(slump, w=[30, -8, 4], hd=[24, 8, 0])
+    anim(f"{style}.stun", [(0, S), (0.15, slump), (0.8, sway), (1.5, slump), (2.2, sway), (3.0, slump)])     # dazed: slumped and swaying
     # dodges
     tuck = dict(w=[52, 0, 0], ra=[-70, 0, 10], rf=-110, la=[-70, 0, -10], lf=-110, ll=[-112, 0, 0], ls=122, rl=[-104, 0, 0], rs=122, grip=False, hd=[30, 0, 0])
     keys = [(0, S), (0.06, P(S, w=[40, 0, 0], grip=False, **legs(0.4, 0.8)))]
@@ -288,6 +291,7 @@ def build_attacks(DUR):
     thrust("sword.c4", S, 0.20, 0.70, start=c("sword.c3", S), power=1.1)
     chop("sword.c5", S, 0.35, 1.0, start=c("sword.c4", S), power=1.25, hop=4)
     thrust("sword.dash", S, 0.25, 0.75)
+    thrust("sword.exec", S, 0.25, 0.85, power=1.25, high=6)
     chop("sword.air", S, 0.20, 0.70, air=True)
     k = [(0, S), (0.12, P(S, ra=HS(20, 4), rf=-70, **torso(44, 4), **legs(0.2, 0.3)))] + whirl(S, 0.16, 0.44, 1)
     k += [(0.58, turned(P(S, ra=[-205, 0, 10], rf=-72, **torso(14, -16), **legs(-0.1, 0)), 1)),

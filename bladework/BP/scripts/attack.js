@@ -4,6 +4,7 @@ import { CLASSES } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
+import { noteDamage, stunnedTargetFor, pierce, isStunned } from "./status.js";
 import { now, alive, flat, facing, rightOf, knock, sfx, fx, effect, shake, health, after, slashArc, ring, embers, starburst, streak } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
@@ -21,19 +22,6 @@ function scriptDamage(player, target, amount) {
   try { return target.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: player }); }
   catch { return false; }
   finally { dealing = false; }
-}
-
-/** Extra damage on top of a normal hit (only used on engines without cancellable damage). */
-function bonusDamage(player, target, bonus) {
-  const hc = health(target);
-  if (!hc || bonus <= 0) return;
-  const left = hc.currentValue - bonus;
-  if (left > 0.01) { internal.set(target.id, now()); try { hc.setCurrentValue(left); } catch { /* not settable */ } return; }
-  scriptDamage(player, target, 10000);
-  after(1, () => {
-    const h2 = alive(target) ? health(target) : undefined;
-    if (h2 && h2.currentValue > 0) { try { target.kill(); } catch { /* already gone */ } }
-  });
 }
 
 function pvpAllowed() {
@@ -55,7 +43,7 @@ function findTargets(player, hit) {
     if (e.typeId === "minecraft:player" && !pvp) continue;
     if (SWEEP_SAFE.has(e.typeId) || isTamed(e)) continue;
     const dx = e.location.x - loc.x, dz = e.location.z - loc.z, dy = e.location.y - loc.y;
-    if (dy > 3 || dy < -2.5) continue;
+    if (dy > 4 || dy < -3) continue;
     const d = Math.hypot(dx, dz);
     if (d - 0.5 > hit.range) continue;
     if (hit.arc < 360 && d > 1 && (dx * dir.x + dz * dir.z) / d < cos) continue;
@@ -64,30 +52,52 @@ function findTargets(player, hit) {
   return out.sort((a, b) => a.d - b.d).map(o => o.e);
 }
 
-function hitEffects(player, cur, hit, target) {
-  const to = flat({ x: target.location.x - player.location.x, z: target.location.z - player.location.z }) ?? facing(player);
+/** Where a lunge should go: the way the player faces, bent a little towards the nearest foe ahead. */
+function aimDir(player) {
+  const f = facing(player);
+  const near = findTargets(player, { range: 6, arc: 110 })[0];
+  if (!near) return f;
+  const to = flat({ x: near.location.x - player.location.x, z: near.location.z - player.location.z });
+  if (!to) return f;
+  return flat({ x: f.x * (1 - CFG.AIM_ASSIST) + to.x * CFG.AIM_ASSIST, z: f.z * (1 - CFG.AIM_ASSIST) + to.z * CFG.AIM_ASSIST }) ?? f;
+}
+
+// Colour themes: [0] opening cuts, [1] spin / thrust / aerial, [2] finishers, plus the weapon art.
+const THEMES = [
+  { main: [0.2, 0.75, 1], alt: [0.5, 0.35, 1], deep: [0.05, 0.2, 0.75] },
+  { main: [0.4, 0.5, 1], alt: [0.95, 0.35, 1], deep: [0.25, 0.1, 0.7] },
+  { main: [1, 0.4, 0.1], alt: [1, 0.15, 0.4], deep: [0.6, 0.04, 0.08] },
+];
+const ART_THEME = { main: [1, 0.1, 0.22], alt: [1, 0.3, 0.75], deep: [0.5, 0, 0.1] };
+const themeOf = cur => cur.isSkill ? ART_THEME : THEMES[cur.move.fx ?? 0];
+const UP = { x: 0, y: 1, z: 0 };
+
+function hitEffects(player, cur, hit, target, launch) {
+  const f = facing(player), r = rightOf(f);
+  const away = flat({ x: target.location.x - player.location.x, z: target.location.z - player.location.z }) ?? f;
+  // a cut throws the target the way the blade travels; thrusts and slams push it straight away
+  const dir = hit.side ? (flat({ x: away.x * 0.45 + r.x * hit.side, z: away.z * 0.45 + r.z * hit.side }) ?? away) : away;
+  const big = cur.move.heavy || cur.isSkill;
   if (!UNSTOPPABLE.has(target.typeId)) {
-    if (hit.kb > 0 || hit.lift > 0) knock(target, to, hit.kb, hit.lift);
+    const lift = launch ? 0.95 : hit.lift;
+    if (hit.kb > 0 || lift) knock(target, dir, launch ? 0.15 : hit.kb, lift);
+    const isMob = target.typeId !== "minecraft:player";
+    effect(target, "slowness", big ? 4 : 2, 255);                  // hit-stop: the target freezes for an instant
     if (hit.stun > 0) {
       effect(target, "slowness", hit.stun, 6);
-      if (target.typeId !== "minecraft:player") effect(target, "weakness", hit.stun, 20);
+      if (isMob) effect(target, "weakness", Math.max(10, hit.stun), 20);
     }
+    if (isMob && (launch || cur.aerial)) effect(target, "levitation", launch ? 9 : 5, launch ? 3 : 1);   // hang in the air for the follow-up
   }
   if (cur.w.fire) { try { target.setOnFire(4 * cur.w.fire, true); } catch { /* fire immune */ } }
   const l = target.location, at = { x: l.x, y: l.y + 1, z: l.z }, dim = target.dimension;
+  const theme = themeOf(cur);
   fx(dim, "minecraft:critical_hit_emitter", at);
-  const theme = themeOf(cur), big = cur.move.heavy || cur.isSkill;
   starburst(dim, at, big ? 3 : 1.9, [1, 1, 1]);
   starburst(dim, at, big ? 2.2 : 1.4, theme.main);
-  const r = rightOf(facing(player));
   streak(dim, at, { x: r.x, y: (Math.random() - 0.5) * 1.6, z: r.z }, big ? 6 : 4, theme.main);       // cut line through the target
   if (big) streak(dim, at, { x: r.x, y: (Math.random() - 0.5) * 1.6, z: r.z }, 5, theme.alt);
   embers(dim, at, theme.alt);
-}
-
-function addGauge(st, cur, count) {
-  if (cur.isSkill || count <= 0) return;
-  st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + CLASSES[cur.w.cls].gain * Math.min(count, 3));
 }
 
 function quake(player, range, theme) {
@@ -107,44 +117,63 @@ function quake(player, range, theme) {
   shake(player, 0.5, 0.3);
 }
 
+// Layered impact sounds: a base thud plus a second voice that depends on the kind of blow.
+function hitSound(player, cur, launch) {
+  const m = cur.move, pitch = 0.95 + Math.random() * 0.2;
+  sfx(player, "game.player.attack.strong", 0.9, m.heavy ? 0.75 : pitch);
+  if (cur.exec || m.thrust) sfx(player, "item.trident.hit", 0.9, 0.8);
+  else if (m.heavy || cur.isSkill) sfx(player, "mob.irongolem.hit", 0.7, 0.6);
+  else sfx(player, "item.trident.hit", 0.5, 1.3 + Math.random() * 0.2);
+  if (launch) sfx(player, "mob.enderdragon.flap", 0.6, 1.5);
+}
+
 function resolve(player, st, cur, hit, index) {
   if (!alive(player) || st.cur !== cur) return;
-  const cls = CLASSES[cur.w.cls];
+  const cls = CLASSES[cur.w.cls], t = now();
   let targets;
-  if (hit.detonate) {
+  if (cur.exec) {                                     // the chest thrust only ever hits the stunned target
+    const e = cur.exec, d = alive(e) ? Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z) : 99;
+    targets = d <= hit.range ? [e] : [];
+  } else if (hit.detonate) {
     targets = [...cur.marked.values()].filter(alive);
   } else {
     targets = findTargets(player, hit);
-    if (index === 0) targets = targets.filter(e => !cur.vanilla.has(e.id));
     if (hit.mark) {
       targets = targets.filter(e => !cur.marked.has(e.id));
       for (const e of targets) cur.marked.set(e.id, e);
     } else if (!cur.isSkill && hit.arc < 360) targets = targets.slice(0, cls.strikes ?? 2);   // weapons cleave a limited number of foes
   }
+  // five steps in a row that all connected: the finisher launches, and the fight continues in the air
+  if (targets.length && cur.step !== undefined && !cur.counted) {
+    cur.counted = true;
+    st.chainHits = cur.step === 0 ? 1 : (st.chainHits ?? 0) + 1;
+  }
+  const launch = targets.length > 0 && cur.step === cls.combo.length - 1 && st.chainHits === cls.combo.length && !!cls.aerial;
+  const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
   for (const e of targets) {
-    scriptDamage(player, e, cur.w.dmg * hit.mult);
-    if (alive(e)) hitEffects(player, cur, hit, e);
+    const dmg = cur.w.dmg * hit.mult * boost;
+    scriptDamage(player, e, dmg);
+    if (!alive(e)) continue;
+    hitEffects(player, cur, hit, e, launch);
+    if (cur.exec) pierce(e); else noteDamage(e, dmg);
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
-  if (targets.length) {
-    sfx(player, "game.player.attack.strong", 0.9, cur.move.heavy ? 0.8 : 1.15);
-    shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");   // the view kicks with every hit that lands
-    if (hit.detonate) sfx(player, "item.trident.return", 1, 1.6);
-    addGauge(st, cur, targets.length);
-    st.lastCombat = now();
-    if (!cur.worn && cur.w.item && (HAS_BEFORE || cur.w.item.typeId.startsWith("bw:"))) { cur.worn = true; wear(player, cur.w.item, !HAS_BEFORE); }
+  if (!targets.length) return;
+  hitSound(player, cur, launch);
+  shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");   // the view kicks with every hit that lands
+  effect(player, "slowness", 2, 3);                                                // hit-stop on the attacker: barely a beat
+  if (!cur.isSkill) st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + cls.gain * Math.min(targets.length, 3));
+  st.lastCombat = t;
+  if (boost > 1) st.buffUntil = 0;
+  if (!cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
+  if (launch) {
+    st.chainHits = 0; st.combo = 0;
+    st.air = { until: t + 55, step: 0, start: t };
+    flash(st, "bw.msg.air", t, 30);
+    effect(player, "slow_falling", 30, 0);
+    after(1, () => { if (alive(player)) knock(player, facing(player), 0.25, 0.92); });   // follow the targets up
   }
 }
-
-// Colour themes: [0] opening cuts, [1] spin / thrust, [2] finisher, plus the weapon art.
-const THEMES = [
-  { main: [0.2, 0.75, 1], alt: [0.5, 0.35, 1], deep: [0.05, 0.2, 0.75] },
-  { main: [0.4, 0.5, 1], alt: [0.95, 0.35, 1], deep: [0.25, 0.1, 0.7] },
-  { main: [1, 0.4, 0.1], alt: [1, 0.15, 0.4], deep: [0.6, 0.04, 0.08] },
-];
-const ART_THEME = { main: [1, 0.1, 0.22], alt: [1, 0.3, 0.75], deep: [0.5, 0, 0.1] };
-const themeOf = cur => cur.isSkill ? ART_THEME : THEMES[cur.move.fx ?? 0];
-const UP = { x: 0, y: 1, z: 0 };
 
 /** Draws the move's authored strokes (see `vfx` in moves.js): big layered arcs for cuts, lines and rings for thrusts. */
 function scheduleTrail(player, st, cur) {
@@ -161,11 +190,11 @@ function scheduleTrail(player, st, cur) {
         const life = s.s > 300 ? 0.42 : 0.3, n = dir(s.n), c = at(s.c);
         slashArc(dim, c, n, s.r, life, s.s / life, theme);
         if (s.s > 300) ring(dim, c, n, s.r * 1.3, 0.4, theme.alt);       // full turns throw out a ring as well
+        starburst(dim, c, s.r * 0.9, theme.main);                         // flash at the heart of the stroke
         // motes thrown off along the arc: two directions in the cut's plane, built from the normal
         const u = Math.abs(n.y) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: -n.z, y: 0, z: n.x };
         const ul = Math.hypot(u.x, u.y, u.z) || 1, ux = u.x / ul, uy = u.y / ul, uz = u.z / ul;
         const v = { x: n.y * uz - n.z * uy, y: n.z * ux - n.x * uz, z: n.x * uy - n.y * ux };
-        starburst(dim, c, s.r * 0.9, theme.main);                         // flash at the heart of the stroke
         for (let i = 0; i < 10; i++) {
           const a = Math.random() * Math.PI * 2, R = s.r * (0.75 + Math.random() * 0.35);
           embers(dim, { x: c.x + (ux * Math.cos(a) + v.x * Math.sin(a)) * R, y: c.y + (uy * Math.cos(a) + v.y * Math.sin(a)) * R,
@@ -190,6 +219,14 @@ function scheduleTrail(player, st, cur) {
 
 function pickMove(player, st, w, t) {
   const cls = CLASSES[w.cls];
+  const victim = cls.exec ? stunnedTargetFor(player) : null;
+  if (victim) { st.combo = 0; st.air = null; return { move: cls.exec, exec: victim }; }
+  if (st.air && t < st.air.until && cls.aerial && st.air.step < cls.aerial.length) {
+    const move = cls.aerial[st.air.step++];
+    if (st.air.step >= cls.aerial.length) st.air = null;       // the dive ends the air combo
+    return { move, aerial: true };
+  }
+  st.air = null;
   if (player.isSneaking && cls.skill && st.gauge >= cls.cost) {
     st.gauge -= cls.cost; st.combo = 0;
     flash(st, "bw.skill." + w.cls, t, 30);
@@ -200,17 +237,26 @@ function pickMove(player, st, w, t) {
   if (falling && cls.air) { st.combo = 0; return { move: cls.air }; }
   if (player.isSprinting && cls.dash) { st.combo = 0; return { move: cls.dash }; }
   if (t > st.comboUntil) st.combo = 0;
-  const move = cls.combo[st.combo % cls.combo.length];
-  st.combo = (st.combo + 1) % cls.combo.length;
-  st.comboShown = st.combo === 0 ? cls.combo.length : st.combo;
-  return { move };
+  const step = st.combo % cls.combo.length;
+  st.combo = (step + 1) % cls.combo.length;
+  st.comboShown = step + 1;
+  return { move: cls.combo[step], step };
+}
+
+// One whoosh per kind of move, so a chain has a rhythm you can hear.
+function swingSound(player, cur) {
+  const m = cur.move;
+  if (cur.isSkill) { sfx(player, "item.trident.riptide_1", 0.8, 0.9); return; }
+  const pitch = cur.exec ? 0.8 : m.heavy ? 0.7 : m.thrust ? 1.6 : [1.3, 1.15, 0.95, 1.6, 0.7][cur.step ?? 0];
+  sfx(player, "item.trident.throw", 0.55, pitch);
+  if (m.heavy || (m.vfx?.[0]?.s ?? 0) > 300) sfx(player, "mob.enderdragon.flap", 0.35, 1.7);
 }
 
 /** Starts a move if the player is free to act. Returns the running move when one started this tick. */
 export function startAttack(player, st, w) {
   const t = now();
   if (st.attackTick === t) return st.cur;
-  if (t < st.brokenUntil) return null;
+  if (t < st.stunUntil || t < st.hitLockUntil) return null;       // stunned or just hit: no attacking
   if (t < st.busyUntil) {
     const wait = st.busyUntil - t;
     if (wait <= CFG.INPUT_BUFFER && !st.buffered) {
@@ -224,23 +270,30 @@ export function startAttack(player, st, w) {
     }
     return null;
   }
-  const { move, isSkill } = pickMove(player, st, w, t);
-  const cur = { move, w, start: t, isSkill: !!isSkill, vanilla: new Set(), marked: new Map(), worn: false };
+  const picked = pickMove(player, st, w, t), move = picked.move;
+  // a target opened up by the chest thrust can be hammered: no recovery between blows while its stun lasts
+  const frenzy = !picked.exec && !picked.isSkill && !!stunnedTargetFor(player, true);
+  const cur = { ...picked, w, start: t, isSkill: !!picked.isSkill, marked: new Map(), worn: false, frenzy };
   st.cur = cur; st.attackTick = t; st.lastCombat = t;
-  st.busyUntil = t + move.dur;
+  st.busyUntil = t + (frenzy ? CFG.FRENZY_TICKS : move.dur);
   st.comboUntil = t + move.dur + CFG.COMBO_WINDOW;
   action(player, st, move.anim, t);
   scheduleTrail(player, st, cur);
-  sfx(player, isSkill ? "item.trident.riptide_1" : "item.trident.throw", isSkill ? 0.8 : 0.5, move.heavy ? 0.7 : 1.3);
-  if (move.iframes) {
-    st.iframeUntil = Math.max(st.iframeUntil, t + move.iframes);
-    if (!HAS_BEFORE) effect(player, "resistance", move.iframes, 4);
-  }
-  if (move.lunge) {
+  swingSound(player, cur);
+  if (move.iframes) st.iframeUntil = Math.max(st.iframeUntil, t + move.iframes);
+  if (cur.aerial) {
+    if (move.dive) knock(player, facing(player), 0.35, -1.3);                      // crash back down
+    else { effect(player, "slow_falling", 14, 0); knock(player, aimDir(player), 0.12, 0.34); }   // stay up with the targets
+  } else if (move.lunge && !frenzy) {
     const l = move.lunge;
-    after(l.t, () => { if (alive(player) && st.cur === cur) knock(player, facing(player), l.f, l.up ?? 0); });
+    after(l.t, () => {
+      if (!alive(player) || st.cur !== cur) return;
+      let dir = aimDir(player);
+      if (cur.exec && alive(cur.exec)) dir = flat({ x: cur.exec.location.x - player.location.x, z: cur.exec.location.z - player.location.z }) ?? dir;
+      knock(player, dir, l.f, l.up ?? 0);
+    });
   }
-  move.hits.forEach((hit, i) => after(hit.t, () => resolve(player, st, cur, hit, i)));
+  move.hits.forEach((hit, i) => after(frenzy ? Math.min(hit.t, 1 + i) : hit.t, () => resolve(player, st, cur, hit, i)));
   return cur;
 }
 
@@ -251,40 +304,27 @@ export function onSwing(player) {
   if (w) startAttack(player, st, w);
 }
 
-/** Engines without cancellable damage: fold the normal hit into the current move. */
-export function onVanillaHit(player, target, damage) {
-  const st = getState(player);
-  if (!st.mode) return;
-  const w = classify(player);
-  if (!w) return;
-  startAttack(player, st, w);
-  const cur = st.cur, t = now();
-  if (w.item?.typeId.startsWith("bw:")) wear(player, w.item, true);
-  if (!cur || t - cur.start > 1 || cur.vanilla.has(target.id)) return;
-  cur.vanilla.add(target.id);
-  const hit = cur.move.hits[0];
-  if (hit.mark) cur.marked.set(target.id, target);
-  if (hit.mult > 1 && alive(target)) bonusDamage(player, target, damage * (hit.mult - 1));
-  if (alive(target)) hitEffects(player, cur, hit, target);
-  addGauge(st, cur, 1);
+/** Per-tick upkeep of attack state. */
+export function tickAttack(player, st, t) {
+  if (st.air && (t >= st.air.until || (player.isOnGround && t - st.air.start > 8))) st.air = null;
 }
 
-/** Weapon wear. With `onlyIfUnchanged` it is applied a tick later, and only if the game did not do it itself. */
-function wear(player, item, onlyIfUnchanged) {
-  let before, slot, creative = false;
+/** Weapon wear for scripted hits (the game's own melee, and with it durability loss, is cancelled). */
+function wear(player, item) {
+  let slot, creative = false;
   try {
-    before = item.getComponent("minecraft:durability")?.damage;
+    if (!item.getComponent("minecraft:durability")) return;
     slot = player.selectedSlotIndex;
     creative = String(player.getGameMode()).toLowerCase() === "creative";
   } catch { return; }
-  if (before === undefined || creative) return;
+  if (creative) return;
   after(1, () => {
     try {
       if (!alive(player)) return;
       const box = player.getComponent("minecraft:inventory").container;
       const it = box.getItem(slot);
       const dc = it?.typeId === item.typeId ? it.getComponent("minecraft:durability") : undefined;
-      if (!dc || (onlyIfUnchanged && dc.damage !== before)) return;
+      if (!dc) return;
       const unbreaking = it.getComponent("minecraft:enchantable")?.getEnchantment("unbreaking")?.level ?? 0;
       if (Math.random() >= 1 / (unbreaking + 1)) return;
       if (dc.damage + 1 > dc.maxDurability) { box.setItem(slot, undefined); sfx(player, "random.break"); }
@@ -292,3 +332,4 @@ function wear(player, item, onlyIfUnchanged) {
     } catch { /* inventory changed underneath us */ }
   });
 }
+export { isStunned };

@@ -4,7 +4,7 @@ import { CLASSES } from "./moves.js";
 import { flash } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { HAS_BEFORE } from "./attack.js";
-import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash } from "./util.js";
+import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring } from "./util.js";
 
 const BLOCKABLE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion]);
 // Fallback path only: damage types the guard's resistance wrongly softens; the difference is given back.
@@ -29,8 +29,9 @@ function steer(player) {
 }
 
 export function dodge(player, st, w, t) {
-  if (!w || t < st.brokenUntil || t < st.dodgeUntil) return;
-  st.cur = null; st.combo = 0; st.guarding = false; st.lastCombat = t;
+  if (!w || t < st.stunUntil || t < st.dodgeUntil) return;
+  st.cur = null; st.combo = 0; st.guarding = false; st.lastCombat = t; st.air = null;   // dodging cancels whatever move was running
+  st.dodgeAt = t; st.justDone = false;
   st.busyUntil = t + CFG.DODGE_LOCK; st.dodgeUntil = t + CFG.DODGE_COOLDOWN;
   st.iframeUntil = t + CFG.DODGE_IFRAMES;
   if (!HAS_BEFORE) effect(player, "resistance", CFG.DODGE_IFRAMES, 4);
@@ -66,7 +67,7 @@ export function tickDefense(player, st, w, t, pollJump) {
     if (jumping && !st.jumping) onJumpPress(player, st, w, t);
     st.jumping = jumping;
   }
-  const guarding = sneaking && !!w && CLASSES[w.cls].guard && t >= st.iframeUntil;
+  const guarding = sneaking && !!w && CLASSES[w.cls].guard && t >= st.iframeUntil && t >= st.stunUntil;
   if (guarding && !st.guarding) st.guardStart = t;
   st.guarding = guarding;
   if (guarding && !HAS_BEFORE) effect(player, "resistance", 3, CFG.GUARD_RESIST);
@@ -107,30 +108,51 @@ function blocked(player, st, w, look, t) {
   clash(player.dimension, contactPoint(player, look));
 }
 
+/** A hit was evaded right after the dodge began: nearby foes slow down and the next move hits harder. */
+export function justDodge(player, st, t) {
+  if (!alive(player) || st.justDone) return;
+  st.justDone = true; st.buffUntil = t + 60;
+  st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + 15);
+  flash(st, "bw.msg.just", t, 30);
+  sfx(player, "random.orb", 0.8, 0.6); sfx(player, "beacon.activate", 0.5, 1.8);
+  shake(player, 0.15, 0.2);
+  const l = player.location;
+  ring(player.dimension, { x: l.x, y: l.y + 0.2, z: l.z }, { x: 0, y: 1, z: 0 }, 5, 0.6, [1, 0.85, 0.3]);
+  try {
+    for (const e of player.dimension.getEntities({ location: l, maxDistance: 7 })) {
+      if (e.id === player.id || !health(e)) continue;
+      effect(e, "slowness", CFG.JUST_DODGE_SLOW, e.typeId === "minecraft:player" ? 2 : 4);
+    }
+  } catch { /* unloaded */ }
+}
+
 /**
  * Decides, before damage lands, whether the player avoids it. Returns "evade" | "parry" | "block" | "break" | null.
  * Runs inside a read-only event, so it only reads state; the caller applies the effects afterwards.
  */
 export function judge(player, st, w, src, damage, t) {
   if (!st.mode) return null;
-  if (t < st.iframeUntil) return "evade";
+  if (t < st.iframeUntil) return st.just && !st.justDone && t - st.dodgeAt <= CFG.JUST_DODGE_WINDOW && BLOCKABLE.has(src.cause) ? "just" : "evade";
   if (!st.guarding || !w) return null;
   if (!BLOCKABLE.has(src.cause) || !frontal(player, src).front) return null;
   if (t - st.guardStart <= CFG.PARRY_WINDOW) return "parry";
   return "block";
 }
 export function applyVerdict(player, st, w, verdict, src, damage, t) {
-  if (!alive(player) || !w) return;
+  if (!alive(player) || (!w && verdict !== "just")) return;
   const { to, look } = frontal(player, src);
   st.lastCombat = t;
-  if (verdict === "parry") parried(player, st, w, src, to, look, t);
+  if (verdict === "just") justDodge(player, st, t);
+  else if (verdict === "parry") parried(player, st, w, src, to, look, t);
   else if (verdict === "block") blocked(player, st, w, look, t);
 }
 
 /** Flinch or stagger when a hit actually lands. */
 export function hitReaction(player, st, w, damage, t) {
   st.lastCombat = t;
-  if (!st.mode || !w || t < st.brokenUntil) return;
+  if (t < st.stunUntil) return;
+  st.cur = null; st.air = null;
+  if (!st.mode || !w) return;
   if (damage >= 7) { st.cur = null; st.busyUntil = Math.max(st.busyUntil, t + 12); action(player, st, STYLE[w.cls] + ".stagger", t); }
   else if (!st.cur || t >= st.busyUntil) action(player, st, STYLE[w.cls] + ".hit", t);
 }

@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 3, 0]
-LABEL = "v1.2"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 4, 0]
+LABEL = "v1.3"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -226,6 +226,9 @@ LANG.update({
  "bw.ui.dodge": ("Dodge input: %s", "회피 입력: %s"),
  "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Sneak x2", "웅크리기 2연타"),
  "bw.ui.cam": ("Third-person camera in combat: %s", "전투 중 3인칭 카메라: %s"),
+ "bw.ui.just": ("Just dodge (slow foes on a last-moment dodge): %s", "저스트 회피 (직전 회피 시 적 둔화): %s"),
+ "bw.msg.just": ("§e§lJUST DODGE!", "§e§l저스트 회피!"), "bw.msg.air": ("§b§lAIR COMBO!", "§b§l공중 콤보!"),
+ "bw.msg.stun": ("§4§lSTUNNED", "§4§l기절"), "bw.msg.stun.sub": ("§cYou cannot attack", "§c공격할 수 없습니다"),
  "bw.ui.moves": ("Current weapon moves", "현재 무기 기술표"), "bw.ui.guide": ("Controls guide", "조작법 안내"),
  "bw.ui.back": ("Back", "뒤로"), "bw.ui.on": ("§2ON", "§2켜짐"), "bw.ui.off": ("§4OFF", "§4꺼짐"),
  "bw.ui.hud0": ("Hidden", "숨김"), "bw.ui.hud1": ("Full", "전체"), "bw.ui.hud2": ("Compact", "간략"),

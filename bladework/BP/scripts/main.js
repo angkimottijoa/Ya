@@ -4,7 +4,8 @@ import { CFG } from "./config.js";
 import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
 import { now, alive, shake } from "./util.js";
-import { onSwing, onVanillaHit, isInternal, HAS_BEFORE } from "./attack.js";
+import { onSwing, tickAttack, isInternal, HAS_BEFORE } from "./attack.js";
+import { tickStatus, STUN } from "./status.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
@@ -17,6 +18,7 @@ const guarded = (label, fn) => (...args) => { try { fn(...args); } catch (err) {
 
 system.runInterval(() => {
   const t = now();
+  guarded("status", tickStatus)();
   for (const player of world.getAllPlayers()) {
     guarded("tick", () => {
       if (!alive(player)) return;
@@ -24,6 +26,7 @@ system.runInterval(() => {
       if (!st.mode) { if (st.living || st.camOn) release(player, st); return; }
       const w = classify(player);
       tickDefense(player, st, w, t, !HAS_BUTTONS);
+      tickAttack(player, st, t);
       tickLiving(player, st, w, t);
       if (t % CFG.HUD_INTERVAL === 0) drawHud(player, st, w, t);
     })();
@@ -36,7 +39,7 @@ world.beforeEvents?.entityHurt?.subscribe(guarded("before-hurt", ev => {
   if (isPlayer(hurt)) {
     const st = getState(hurt), w = classify(hurt);
     const verdict = judge(hurt, st, w, src, ev.damage, t);
-    if (verdict && verdict !== "break") ev.cancel = true;
+    if (verdict) ev.cancel = true;
     if (verdict && verdict !== "evade") {
       const damage = ev.damage;
       system.run(guarded("guard", () => applyVerdict(hurt, st, w, verdict, src, damage, t)));
@@ -46,7 +49,8 @@ world.beforeEvents?.entityHurt?.subscribe(guarded("before-hurt", ev => {
   const by = src.damagingEntity;
   if (isPlayer(by) && src.cause === EntityDamageCause.entityAttack && !src.damagingProjectile && !isInternal(hurt.id)) {
     const st = getState(by);
-    if (st.mode && classify(by)) {
+    if (t < st.stunUntil || t < st.hitLockUntil) ev.cancel = true;   // stunned or just hit: cannot strike, whatever is held
+    else if (st.mode && classify(by)) {
       ev.cancel = true;                                  // the move's own timed hits deal the damage instead
       system.run(guarded("attack", () => { if (alive(by)) onSwing(by); }));
     }
@@ -55,16 +59,11 @@ world.beforeEvents?.entityHurt?.subscribe(guarded("before-hurt", ev => {
 
 world.afterEvents.entityHurt.subscribe(guarded("hurt", ev => {
   const hurt = ev.hurtEntity, src = ev.damageSource, t = now();
-  if (!alive(hurt)) return;
-  if (isPlayer(hurt)) {
-    const st = getState(hurt), w = classify(hurt);
-    if (HAS_BEFORE) hitReaction(hurt, st, w, ev.damage, t); else onPlayerHurtLegacy(hurt, st, w, ev, t);
-  }
-  const by = src.damagingEntity;
-  if (!HAS_BEFORE && isPlayer(by) && alive(by) && src.cause === EntityDamageCause.entityAttack && !src.damagingProjectile
-      && !isInternal(hurt.id)) {
-    onVanillaHit(by, hurt, ev.damage);
-  }
+  if (!alive(hurt) || !isPlayer(hurt)) return;
+  const st = getState(hurt), w = classify(hurt);
+  if (!HAS_BEFORE) { onPlayerHurtLegacy(hurt, st, w, ev, t); return; }
+  if (src.damagingEntity || src.damagingProjectile) st.hitLockUntil = Math.max(st.hitLockUntil, t + STUN.HIT_LOCK);   // struck: no attacking for a moment
+  hitReaction(hurt, st, w, ev.damage, t);
 }));
 
 // Arm swings start moves even when nothing is hit. Older engines lack the event; hits still start moves there.
