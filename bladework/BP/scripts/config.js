@@ -36,6 +36,8 @@ export const CFG = {
   DUELIST_DODGE: 0.3,         // chance it slips away when a player starts a move in front of it
   MASTER_PARRY: 0.5,          // the Blademaster defends far more often, and answers a parry with a thrust
   MASTER_DODGE: 0.45,
+  BEAST_PARRY: 0.25,          // the Ravener swats a blow aside with its forearms now and then, or springs back
+  BEAST_DODGE: 0.25,
   HIT_SCALE: 0.9,             // every mob blow's reach, lane width and cone are this share of their nominal size
   PLAYER_HIT_SCALE: 0.95,     // the same for the players' own blows
   FX_SCALE: 0.78,             // bosses' sword-light and claw marks are drawn at this share of their old size
@@ -43,7 +45,7 @@ export const CFG = {
   EVADE_SIDE: 0.45,           // while sidestepping, thrust lanes are this narrow and cones much tighter
   MOB_WINDUP: 5,              // ticks of visible preparation before every mob move (heavy moves get 2 more)
   MOB_HIT_LOCK: 30,           // a mob that was just hit cannot start an attack for 1.5 s
-  BOSS_HIT_LOCK: 26,          // a boss: 1.3 s (no attack, parry or dodge)
+  BOSS_HIT_LOCK: 26,          // a boss: 1.3 s without attacking (it can still parry and dodge)
   BOSS_LOCK_GAP: 20,          // ...but a boss cannot be locked again for this long afterwards, or a combo would hold it forever
   BOSS_WINDUP: 4,             // bosses prepare this much longer still (half of it on the timed steps inside their strings)
   AIM_LOCK: 3,                // ticks before a blow lands at which its direction is fixed: a late sidestep makes it miss

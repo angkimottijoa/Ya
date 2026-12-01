@@ -12,12 +12,14 @@ export const DUELIST = "bw:duelist", MASTER = "bw:blademaster", BEAST = "bw:rave
 /** Bosses whose own script chooses their moves (master.js, beast.js): their plain AI hits never land. */
 const BRAINED = new Set([MASTER, BEAST]);
 /** Reaction animations for models that are not humanoid. */
-const REACT = { [BEAST]: { hit: "rv.hit", stagger: "rv.stagger", stun: "rv.stun", stuck: "rv.stuck", ready: "rv.ready" } };
+const REACT = { [BEAST]: { hit: "rv.hit", stagger: "rv.stagger", stun: "rv.stun", stuck: "rv.stuck", ready: "rv.ready",
+  parry: "rv.parry", backstep: "rv.hop", step_right: "rv.hop", step_left: "rv.hop" } };
 const react = (mob, kind, usual) => REACT[mob.typeId]?.[kind] ?? usual;
 // How readily each duelling boss defends itself: chance and cooldown (ticks) of parries and dodges.
 const DUEL = {
   [DUELIST]: { parry: () => CFG.DUELIST_PARRY, dodge: () => CFG.DUELIST_DODGE, parryCd: 45, dodgeCd: 50 },
   [MASTER]: { parry: () => CFG.MASTER_PARRY, dodge: () => CFG.MASTER_DODGE, parryCd: 28, dodgeCd: 32 },
+  [BEAST]: { parry: () => CFG.BEAST_PARRY, dodge: () => CFG.BEAST_DODGE, parryCd: 50, dodgeCd: 60 },
 };
 /** Set by master.js: called when the Blademaster parries, so it can answer at once. */
 let onMasterParry = null;
@@ -236,6 +238,9 @@ export function stuck(mob, ticks = CFG.STUCK_TICKS) {
 
 // ---- the Duelist: it reads the player's attacks -------------------------------------------------------------------
 const free = (mob, t) => !isStunned(mob.id) && !((active.get(mob.id)?.until ?? 0) > t) && !isLocked(mob, t);
+// Defending is another matter: a boss that was just struck cannot attack, but it can still parry and dodge -
+// only its own moves and the recovery after them leave it open.
+const canDefend = (mob, t) => !isStunned(mob.id) && !((active.get(mob.id)?.until ?? 0) > t);
 
 /** A player starts a move near a duelist: it may slip out of the way (back or to a side). */
 export function duelistsReact(player, t) {
@@ -246,12 +251,13 @@ export function duelistsReact(player, t) {
     const d = duelOf(e.id);
     const dx = e.location.x - player.location.x, dz = e.location.z - player.location.z, gap = Math.hypot(dx, dz) || 1;
     const k = DUEL[e.typeId];
-    if (!free(e, t) || t - d.dodgeAt < k.dodgeCd || (dx * f.x + dz * f.z) / gap < 0.3 || Math.random() > k.dodge()) continue;
+    if (!canDefend(e, t) || t - d.dodgeAt < k.dodgeCd || (dx * f.x + dz * f.z) / gap < 0.3 || Math.random() > k.dodge()) continue;
     d.dodgeAt = t; d.dodgeUntil = t + 9;
     const away = { x: dx / gap, z: dz / gap }, side = rightOf(away), roll = Math.random();
     const dir = roll < 0.5 ? away : roll < 0.75 ? side : { x: -side.x, z: -side.z };
     hurl(e, dir, 1.5, 0.18);
-    mobAnim(e, roll < 0.5 ? "onehand.backstep" : roll < 0.75 ? "onehand.step_right" : "onehand.step_left", 8);
+    const how = roll < 0.5 ? "backstep" : roll < 0.75 ? "step_right" : "step_left";
+    mobAnim(e, react(e, how, "onehand." + how), 8);
     sfx(e, "bw.swing", 0.7, 1.4);
   }
 }
@@ -264,11 +270,11 @@ export function duelistParry(mob, player, st) {
   const k = DUEL[mob.typeId];
   if (!k) return false;
   const t = now(), d = duelOf(mob.id);
-  if (!free(mob, t) || t - d.parryAt < k.parryCd || Math.random() > k.parry()) return false;
+  if (!canDefend(mob, t) || t - d.parryAt < k.parryCd || Math.random() > k.parry()) return false;
   const f = facing(mob), dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, gap = Math.hypot(dx, dz) || 1;
   if ((dx * f.x + dz * f.z) / gap < 0.2) return false;                    // only what it can see coming
   d.parryAt = t;
-  mobAnim(mob, "onehand.parry", 9);
+  mobAnim(mob, react(mob, "parry", "onehand.parry"), 9);
   const l = mob.location;
   clash(mob.dimension, { x: l.x + f.x * 0.9, y: l.y + 1.25, z: l.z + f.z * 0.9 });
   sfx(mob, "bw.clash", 1, 1.2);
