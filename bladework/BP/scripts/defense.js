@@ -30,7 +30,7 @@ function steer(player) {
 
 export function dodge(player, st, w, t) {
   if (!w || t < st.stunUntil || t < st.dodgeUntil) return;
-  st.cur = null; st.combo = 0; st.guarding = false; st.lastCombat = t; st.air = null;   // dodging cancels whatever move was running
+  st.cur = null; st.combo = 0; st.guarding = false; st.lastCombat = t;   // dodging cancels whatever move was running
   st.dodgeAt = t; st.justDone = false;
   st.busyUntil = t + CFG.DODGE_LOCK; st.dodgeUntil = t + CFG.DODGE_COOLDOWN;
   st.iframeUntil = t + CFG.DODGE_IFRAMES;
@@ -151,7 +151,7 @@ export function applyVerdict(player, st, w, verdict, src, damage, t) {
 export function hitReaction(player, st, w, damage, t) {
   st.lastCombat = t;
   if (t < st.stunUntil) return;
-  st.cur = null; st.air = null;
+  st.cur = null;
   if (!st.mode || !w) return;
   if (damage >= 7) { st.cur = null; st.busyUntil = Math.max(st.busyUntil, t + 12); action(player, st, STYLE[w.cls] + ".stagger", t); }
   else if (!st.cur || t >= st.busyUntil) action(player, st, STYLE[w.cls] + ".hit", t);

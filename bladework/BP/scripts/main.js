@@ -4,7 +4,7 @@ import { CFG } from "./config.js";
 import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
 import { now, alive, shake } from "./util.js";
-import { onSwing, tickAttack, isInternal, HAS_BEFORE } from "./attack.js";
+import { onSwing, isInternal, HAS_BEFORE } from "./attack.js";
 import { tickStatus, STUN } from "./status.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
@@ -26,7 +26,6 @@ system.runInterval(() => {
       if (!st.mode) { if (st.living || st.camOn) release(player, st); return; }
       const w = classify(player);
       tickDefense(player, st, w, t, !HAS_BUTTONS);
-      tickAttack(player, st, t);
       tickLiving(player, st, w, t);
       if (t % CFG.HUD_INTERVAL === 0) drawHud(player, st, w, t);
     })();

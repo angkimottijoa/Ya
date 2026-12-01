@@ -44,8 +44,6 @@ blade gives a smaller kick. Vanilla weapons are left alone for now (`ALL_WEAPONS
 - **Dodge cancel**: a dodge interrupts any move.
 - **Just dodge** (option in the Codex): evading a hit right as the dodge starts slows nearby foes and
   boosts the next move.
-- **Air combo**: when all five hits of the chain connect, the finisher launches its targets; keep attacking
-  to follow them up (three cuts, then a dive).
 - **Hit lock**: a player who was just hit cannot attack for 0.5 s, and their move is interrupted.
 - **Stun**: a player who takes heavy damage from a quick series of hits is stunned for 2 s - red screen,
   a notice, no attacking, dodging or guarding. Attacking a stunned target performs a chest thrust; if it

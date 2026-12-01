@@ -13,20 +13,13 @@ export const CLASSES = {
     gain: 7, cost: 100, guard: true, strikes: 3,
     // `side` throws the target the way the blade travels: -1 to the player's left, +1 to the right
     combo: [
-      m("sword.c1", 9, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: -1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(3, [0.14, 1, 0.05], [0, 1.25, 0.5], 2.8)] }),       // cut from the right
-      m("sword.c2", 9, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: 1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(3, [0.14, -1, -0.05], [0, 1.3, 0.5], 2.8)] }),      // cut from the left
-      m("sword.c3", 12, [h(4, 0.7, 3.8, 360, 6, 0.15), h(7, 0.8, 3.8, 360, 8, 0.7)],
+      m("sword.c1", 11, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: -1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(3, [0.14, 1, 0.05], [0, 1.25, 0.5], 2.8)] }),       // cut from the right
+      m("sword.c2", 11, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: 1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(3, [0.14, -1, -0.05], [0, 1.3, 0.5], 2.8)] }),      // cut from the left
+      m("sword.c3", 14, [h(4, 0.7, 3.8, 360, 6, 0.15), h(7, 0.8, 3.8, 360, 8, 0.7)],
         { lunge: { t: 2, f: 1.15 }, fx: 1, vfx: [arc(3, [0, 1, 0], [0, 1.2, 0], 3.2, 430), arc(6, [0.12, -1, 0], [0, 1.4, 0], 3.5, 430)] }),                         // spinning cut
-      m("sword.c4", 11, [h(4, 1.4, 5.0, 36, 10, 1.3)], { lunge: { t: 2, f: 1.8 }, fx: 1, thrust: true, vfx: [line(3, [0.25, 1.25, 0.6], [0.25, 1.25, 5.2])] }),      // thrust
-      m("sword.c5", 17, [h(7, 2.2, 4.2, 110, 22, 0.5, 0.4, { quake: true })],
+      m("sword.c4", 13, [h(4, 1.4, 5.0, 36, 10, 1.3)], { lunge: { t: 2, f: 1.8 }, fx: 1, thrust: true, vfx: [line(3, [0.25, 1.25, 0.6], [0.25, 1.25, 5.2])] }),      // thrust
+      m("sword.c5", 19, [h(7, 2.2, 4.2, 110, 22, 0.5, 0.4, { quake: true })],
         { lunge: { t: 3, f: 0.95 }, heavy: true, fx: 2, vfx: [arc(6, [1, 0.06, 0], [0.2, 1.5, 0.8], 3.3, 210)] }),                                                   // downward finisher
-    ],
-    // After a full five-hit chain the finisher launches its targets; these follow them into the air.
-    aerial: [
-      m("sword.c1", 7, [h(3, 0.9, 4.4, 200, 6, 0, 0.42, { side: -1 })], { fx: 1, vfx: [arc(2, [0.3, 1, 0], [0, 1.3, 0.4], 3.0)] }),
-      m("sword.c2", 7, [h(3, 0.9, 4.4, 200, 6, 0, 0.42, { side: 1 })], { fx: 1, vfx: [arc(2, [0.3, -1, 0], [0, 1.3, 0.4], 3.0)] }),
-      m("sword.c1", 7, [h(3, 1.0, 4.4, 200, 6, 0, 0.42, { side: -1 })], { fx: 1, vfx: [arc(2, [-0.3, 1, 0], [0, 1.3, 0.4], 3.2)] }),
-      m("sword.air", 15, [h(6, 2.4, 4.6, 360, 24, 0.9, -0.9, { quake: true })], { heavy: true, fx: 2, dive: true, vfx: [arc(2, [1, 0.06, 0], [0.2, 1.2, 0.7], 3.4, 220)] }),
     ],
     // Thrust into the chest of a stunned target.
     exec: m("sword.exec", 14, [h(5, 1.6, 5.5, 360, 0, 0.25)], { lunge: { t: 2, f: 1.5 }, fx: 2, thrust: true, vfx: [line(4, [0.25, 1.25, 0.6], [0.25, 1.25, 4.6])] }),

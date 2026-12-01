@@ -42,7 +42,7 @@ export function stun(entity, ticks = STUN.TICKS) {
   sfx(entity, "random.anvil_land", 0.5, 0.6);
   if (!isPlayer(entity)) return;
   const st = getState(entity);
-  st.stunUntil = t + ticks; st.cur = null; st.guarding = false; st.air = null;
+  st.stunUntil = t + ticks; st.cur = null; st.guarding = false;
   redScreen(entity, ticks / 20);
   try {
     entity.onScreenDisplay.setTitle({ translate: "bw.msg.stun" }, { fadeInDuration: 0, stayDuration: ticks - 8, fadeOutDuration: 8, subtitle: { translate: "bw.msg.stun.sub" } });

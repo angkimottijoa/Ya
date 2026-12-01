@@ -62,7 +62,7 @@ function aimDir(player) {
   return flat({ x: f.x * (1 - CFG.AIM_ASSIST) + to.x * CFG.AIM_ASSIST, z: f.z * (1 - CFG.AIM_ASSIST) + to.z * CFG.AIM_ASSIST }) ?? f;
 }
 
-// Colour themes: [0] opening cuts, [1] spin / thrust / aerial, [2] finishers, plus the weapon art.
+// Colour themes: [0] opening cuts, [1] spin / thrust, [2] finishers, plus the weapon art.
 const THEMES = [
   { main: [0.2, 0.75, 1], alt: [0.5, 0.35, 1], deep: [0.05, 0.2, 0.75] },
   { main: [0.4, 0.5, 1], alt: [0.95, 0.35, 1], deep: [0.25, 0.1, 0.7] },
@@ -72,14 +72,14 @@ const ART_THEME = { main: [1, 0.1, 0.22], alt: [1, 0.3, 0.75], deep: [0.5, 0, 0.
 const themeOf = cur => cur.isSkill ? ART_THEME : THEMES[cur.move.fx ?? 0];
 const UP = { x: 0, y: 1, z: 0 };
 
-function hitEffects(player, cur, hit, target, launch) {
+function hitEffects(player, cur, hit, target) {
   const f = facing(player), r = rightOf(f);
   const away = flat({ x: target.location.x - player.location.x, z: target.location.z - player.location.z }) ?? f;
   // a cut throws the target the way the blade travels; thrusts and slams push it straight away
   const dir = hit.side ? (flat({ x: away.x * 0.45 + r.x * hit.side, z: away.z * 0.45 + r.z * hit.side }) ?? away) : away;
   const big = cur.move.heavy || cur.isSkill;
   if (!UNSTOPPABLE.has(target.typeId)) {
-    const lift = launch ? 1.0 : hit.lift, force = launch ? 0.15 : hit.kb;
+    const lift = hit.lift, force = hit.kb;
     // thrown a tick after the damage, so the game's own hurt reaction does not swallow it
     if (force > 0 || lift) after(1, () => { if (alive(target)) hurl(target, dir, force, lift); });
     const isMob = target.typeId !== "minecraft:player";
@@ -88,10 +88,6 @@ function hitEffects(player, cur, hit, target, launch) {
       effect(target, "slowness", hit.stun, 6);
       if (isMob) effect(target, "weakness", Math.max(10, hit.stun), 20);
     }
-    if (launch || (cur.aerial && !cur.move.dive)) {          // carried up and held in the air for the follow-up
-      effect(target, "levitation", launch ? 11 : 6, launch ? 4 : 2);
-      effect(target, "slow_falling", launch ? 50 : 30, 0);
-    } else if (cur.aerial) { try { target.removeEffect("slow_falling"); target.removeEffect("levitation"); } catch { /* none */ } }   // the dive slams it down
   }
   if (cur.w.fire) { try { target.setOnFire(4 * cur.w.fire, true); } catch { /* fire immune */ } }
   const l = target.location, at = { x: l.x, y: l.y + 1, z: l.z }, dim = target.dimension;
@@ -122,13 +118,12 @@ function quake(player, range, theme) {
 }
 
 // Layered impact sounds: a base thud plus a second voice that depends on the kind of blow.
-function hitSound(player, cur, launch) {
+function hitSound(player, cur) {
   const m = cur.move, pitch = 0.95 + Math.random() * 0.2;
   sfx(player, "game.player.attack.strong", 0.9, m.heavy ? 0.75 : pitch);
   if (cur.exec || m.thrust) sfx(player, "item.trident.hit", 0.9, 0.8);
   else if (m.heavy || cur.isSkill) sfx(player, "mob.irongolem.hit", 0.7, 0.6);
   else sfx(player, "item.trident.hit", 0.5, 1.3 + Math.random() * 0.2);
-  if (launch) sfx(player, "mob.enderdragon.flap", 0.6, 1.5);
 }
 
 function resolve(player, st, cur, hit, index) {
@@ -147,36 +142,23 @@ function resolve(player, st, cur, hit, index) {
       for (const e of targets) cur.marked.set(e.id, e);
     } else if (!cur.isSkill && hit.arc < 360) targets = targets.slice(0, cls.strikes ?? 2);   // weapons cleave a limited number of foes
   }
-  // five steps in a row that all connected: the finisher launches, and the fight continues in the air
-  if (targets.length && cur.step !== undefined && !cur.counted) {
-    cur.counted = true;
-    st.chainHits = cur.step === 0 ? 1 : (st.chainHits ?? 0) + 1;
-  }
-  const launch = targets.length > 0 && cur.step === cls.combo.length - 1 && st.chainHits === cls.combo.length && !!cls.aerial;
   const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
   for (const e of targets) {
     const dmg = cur.w.dmg * hit.mult * boost;
     scriptDamage(player, e, dmg);
     if (!alive(e)) continue;
-    hitEffects(player, cur, hit, e, launch);
+    hitEffects(player, cur, hit, e);
     if (cur.exec) pierce(e); else noteDamage(e, dmg);
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
   if (!targets.length) return;
-  hitSound(player, cur, launch);
+  hitSound(player, cur);
   shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");   // the view kicks with every hit that lands
   effect(player, "slowness", 2, 3);                                                // hit-stop on the attacker: barely a beat
   if (!cur.isSkill) st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + cls.gain * Math.min(targets.length, 3));
   st.lastCombat = t;
   if (boost > 1) st.buffUntil = 0;
   if (!cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
-  if (launch) {
-    st.chainHits = 0; st.combo = 0;
-    st.air = { until: t + 55, step: 0, start: t };
-    flash(st, "bw.msg.air", t, 30);
-    effect(player, "slow_falling", 30, 0);
-    after(1, () => { if (alive(player)) knock(player, facing(player), 0.25, 0.92); });   // follow the targets up
-  }
 }
 
 /** Draws the move's authored strokes (see `vfx` in moves.js): big layered arcs for cuts, lines and rings for thrusts. */
@@ -223,12 +205,6 @@ function scheduleTrail(player, st, cur) {
 
 function pickMove(player, st, w, t) {
   const cls = CLASSES[w.cls];
-  if (st.air && t < st.air.until && cls.aerial && st.air.step < cls.aerial.length) {      // an opened air combo comes first
-    const move = cls.aerial[st.air.step++];
-    if (st.air.step >= cls.aerial.length) st.air = null;       // the dive ends the air combo
-    return { move, aerial: true };
-  }
-  st.air = null;
   const victim = cls.exec ? stunnedTargetFor(player) : null;
   if (victim) { st.combo = 0; return { move: cls.exec, exec: victim }; }
   if (player.isSneaking && cls.skill && st.gauge >= cls.cost) {
@@ -285,10 +261,7 @@ export function startAttack(player, st, w) {
   scheduleTrail(player, st, cur);
   swingSound(player, cur);
   if (move.iframes) st.iframeUntil = Math.max(st.iframeUntil, t + move.iframes);
-  if (cur.aerial) {
-    if (move.dive) knock(player, facing(player), 0.35, -1.3);                      // crash back down
-    else { effect(player, "slow_falling", 14, 0); knock(player, aimDir(player), 0.12, 0.34); }   // stay up with the targets
-  } else if (move.lunge && !frenzy) {
+  if (move.lunge && !frenzy) {
     const l = move.lunge;
     after(l.t, () => {
       if (!alive(player) || st.cur !== cur) return;
@@ -306,11 +279,6 @@ export function onSwing(player) {
   if (!st.mode) return;
   const w = classify(player);
   if (w) startAttack(player, st, w);
-}
-
-/** Per-tick upkeep of attack state. */
-export function tickAttack(player, st, t) {
-  if (st.air && (t >= st.air.until || (player.isOnGround && t - st.air.start > 8))) st.air = null;
 }
 
 /** Weapon wear for scripted hits (the game's own melee, and with it durability loss, is cancelled). */
