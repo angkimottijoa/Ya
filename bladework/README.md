@@ -127,7 +127,7 @@ the storm's most of all, with wires of lightning racing along the floor on both 
 line of speed, dust kicked up and a crack of static at both ends.
 
 The storm's cut is two pictures laid together: a slim crescent of light bristling with short spikes of discharge,
-and the jagged lines riding on it. The water's cut is two ribbons in deep, royal blue, each striped once with hard edges: a dark stripe, a broad royal one and a narrow lighter one, parted by a dark line and a white one.
+and the jagged lines riding on it. The water's cut is two ribbons striped with hard edges, as much light as blue in them: blue, a white line, sky blue, a thin dark line, blue again and a pale outer edge.
 
 Fire behaves like fire: tongues of flame stream off the edge of every Ember Dagger cut the way the blade travels, and
 the cut goes on burning for most of a second - flames flaring up again along it, smaller each time, then only sparks.
