@@ -25,16 +25,27 @@ const MOVES = {
   breaker: { anim: "bm.break", hit: 16, total: 28, range: 3.8, mult: 1.3, heavy: true, unblockable: true, cone: 0.6, lunge: { t: 12, f: 0.8 }, rest: 10,
              vfx: [arc(14, OVER, [0.2, 1.5, 0.8], 3.8, 150)] },
 };
+// Its patterns: fixed strings of moves, some with a deliberately late blow, each ending in a recovery (ticks) that is
+// the player's opening. A string, once begun, is carried through.
+const S = (id, rest, ...steps) => ({ id, rest, steps });
+const STRINGS = {
+  close: [S("onetwo", 18, ["cutR"], ["cutL"]),
+          S("delay", 22, ["cutR"], ["cutL", { pre: 11 }], ["leap", { pre: 4 }]),            // the second cut comes late
+          S("triple", 24, ["cutL"], ["cutR"], ["spin", { pre: 6 }]),
+          S("feint", 18, ["cutR"], ["counter", { pre: 9 }])],                               // a pause, then the thrust
+  mid: [S("lunge", 20, ["rush"], ["cutL", { pre: 3 }]), S("dive", 22, ["leap"], ["cutR"], ["cutL", { pre: 10 }]), S("sweep", 18, ["spin"])],
+  far: [S("lunge", 20, ["rush"], ["cutL", { pre: 3 }]), S("dive", 22, ["leap"], ["cutR"], ["cutL", { pre: 10 }])],
+};
 const brains = new Map();
 const brainOf = m => { let b = brains.get(m.id); if (!b) { b = { next: now() + 20, chain: 0, phase: 1, strafe: 0 }; brains.set(m.id, b); } return b; };
 
 function act(mob, target, b, name, wait, extra = null) {
   const move = { ...MOVES[name], theme: b.phase === 2 ? BLOOD : GOLD, ...extra };
-  if (wait === 0) move.rest = 0;                 // chained: the next cut follows without a pause
+  move.rest = wait;                              // mid-string: no pause. After a string: a recovery in which it neither parries nor dodges
   let damage = 8;
   try { damage = mob.getComponent("minecraft:attack")?.damage ?? 8; } catch { /* default */ }
   const cur = startMobMove(mob, target, typeof damage === "number" ? damage : 8, move);
-  b.next = now() + move.total + wait; b.last = name;
+  b.next = now() + move.total + wait; b.last = name; b.cur = cur;
   return cur;
 }
 
@@ -64,7 +75,7 @@ function phantomStep(mob, target, b) {
  * time, and ends with the guard-breaker.
  */
 function ultimate(mob, target, b, t) {
-  b.ultAt = t; b.chain = 0;
+  b.ultAt = t; b.queue = null;
   const th = b.phase === 2 ? BLOOD : GOLD, dim = mob.dimension;
   b.ult = startMobMove(mob, target, 0, { anim: "bm.charge", hits: [], total: 30, pre: 0, rest: 0, heavy: true });
   b.script = ["cutR", "cutL", "spin", "breaker"]; b.next = t + 30;
@@ -104,43 +115,46 @@ function think(mob, target, t) {
   if (dist > 14 || Math.abs(target.location.y - mob.location.y) > 3) return;
   if (b.script?.length) { ultStep(mob, target, b, dist); return; }
   if (CFG.BOSS_ULT && hc && hc.currentValue <= hc.effectiveMax * 0.7 && t - (b.ultAt ?? -9999) > CFG.ULT_COOLDOWN && dist < 12) { ultimate(mob, target, b, t); return; }
+  // a string in progress is carried through - unless it was beaten out of it, or the target got away
+  if (b.queue?.length) {
+    if (b.cur?.cancelled || dist > 8) { b.queue = null; b.next = t + 10; return; }
+    nextStep(mob, target, b); return;
+  }
   const st = target.typeId === "minecraft:player" ? getState(target) : null;
-  const quick = b.phase === 2 ? 0.6 : 1;                         // shorter pauses once it is angry
-  const pause = n => Math.round(n * quick);
+  const pause = n => Math.round(n * (b.phase === 2 ? 0.6 : 1));          // shorter recoveries once it is angry
   const guarding = !!st?.guarding, guardFor = guarding ? t - st.guardStart : 0;
   const committed = !!st && st.busyUntil - t > 5 && !!st.cur;   // the player is locked into a move of their own
   const roll = Math.random();
 
-  // 1. a guard held too long is answered with the breaker
-  if (guarding && guardFor > 16 && dist < 4.2) { b.chain = 0; act(mob, target, b, "breaker", pause(14)); return; }
-  // 2. a player stuck in a long move is punished at once
-  if (committed && dist < 4.4 && (st.cur.move.heavy || st.cur.isSkill) && roll < 0.8) { b.chain = 0; act(mob, target, b, "counter", pause(10)); return; }
-  // 3. keep chaining while the chain is alive
-  if (b.chain > 0 && dist < 4) {
-    b.chain--;
-    act(mob, target, b, b.chain === 0 && roll < 0.5 ? "spin" : b.last === "cutR" ? "cutL" : "cutR", b.chain > 0 ? 0 : pause(16));
-    return;
+  // reads: a guard held too long is answered with the breaker, a player stuck in a long move is punished at once
+  if (guarding && guardFor > 16 && dist < 4.2) { act(mob, target, b, "breaker", pause(18)); return; }
+  if (committed && dist < 4.4 && (st.cur.move.heavy || st.cur.isSkill) && roll < 0.8) { act(mob, target, b, "counter", pause(14)); return; }
+  if (b.phase === 2 && roll < 0.45 && (dist > 6.5 || (guarding && dist <= 3.8)) && phantomStep(mob, target, b)) return;      // close in, or slip round a guard
+  // close with nothing to exploit: now and then it circles instead of attacking
+  if (dist <= 3.8 && roll > 0.86) {
+    const away = flat({ x: -dx, z: -dz }) ?? facing(mob), side = rightOf(away), s = (b.strafe = b.strafe ? -b.strafe : 1);
+    hurl(mob, { x: side.x * s * 0.8 + away.x * 0.4, z: side.z * s * 0.8 + away.z * 0.4 }, 0.9, 0.08);
+    mobAnim(mob, s > 0 ? "onehand.step_right" : "onehand.step_left", 8);
+    b.next = t + pause(10); return;
   }
-  // 4. otherwise choose by distance
-  if (dist > 6.5) {                                             // far: close the gap, differently each time
-    if (b.phase === 2 && roll < 0.45 && phantomStep(mob, target, b)) return;
-    act(mob, target, b, roll < 0.6 ? "rush" : "leap", pause(12)); return;
-  }
-  if (dist > 3.8) { act(mob, target, b, roll < 0.45 ? "leap" : roll < 0.8 ? "rush" : "spin", pause(12)); return; }
-  if (b.phase === 2 && guarding && roll < 0.5 && phantomStep(mob, target, b)) return;      // slip round a guard
-  if (roll < 0.62) { b.chain = b.phase === 2 ? 2 : 1; act(mob, target, b, roll < 0.31 ? "cutR" : "cutL", 0); return; }
-  if (roll < 0.82) { act(mob, target, b, "spin", pause(16)); return; }
-  // close and nothing to exploit: circle the player instead of standing still
-  const away = flat({ x: -dx, z: -dz }) ?? facing(mob), side = rightOf(away), s = (b.strafe = b.strafe ? -b.strafe : 1);
-  hurl(mob, { x: side.x * s * 0.8 + away.x * 0.4, z: side.z * s * 0.8 + away.z * 0.4 }, 0.9, 0.08);
-  mobAnim(mob, s > 0 ? "onehand.step_right" : "onehand.step_left", 8);
-  b.next = t + pause(10);
+  // otherwise: one of its strings for this distance, never the same one twice running
+  const list = STRINGS[dist > 6.5 ? "far" : dist > 3.8 ? "mid" : "close"];
+  let i = Math.min(list.length - 1, Math.floor(roll * list.length));
+  if (list.length > 1 && list[i].id === b.lastString) i = (i + 1) % list.length;
+  b.lastString = list[i].id; b.queue = list[i].steps.slice(); b.queueRest = pause(list[i].rest);
+  if (b.phase === 2 && roll < 0.5) b.queue.push(["cutR", { pre: 3, blink: true }]);          // enraged: a blink and one more cut on the end
+  nextStep(mob, target, b);
+}
+function nextStep(mob, target, b) {
+  const [name, o = {}] = b.queue.shift();
+  if (o.blink) blink(mob, target, BLOOD);
+  act(mob, target, b, name, b.queue.length ? 0 : b.queueRest, o.pre !== undefined ? { pre: o.pre } : null);
 }
 
 // a parried player is answered immediately
 setMasterParryHandler((mob, player) => {
   const b = brainOf(mob);
-  b.chain = 0;
+  b.queue = null;
   if (alive(mob) && alive(player)) { b.next = now(); act(mob, player, b, "counter", 12); }
 });
 

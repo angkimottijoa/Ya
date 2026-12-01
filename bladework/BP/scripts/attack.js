@@ -8,7 +8,7 @@ import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./sta
 import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak, STRIKE } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -18,13 +18,13 @@ let dealing = false;
 const internal = new Map();
 export const isInternal = id => dealing || (internal.get(id) ?? -99) >= now() - 1;
 
-function scriptDamage(player, target, amount) {
+function scriptDamage(player, target, amount, from = null) {
   if (internal.size > 256) internal.clear();
   internal.set(target.id, now());
-  dealing = true;
+  dealing = true; STRIKE.from = from;
   try { return target.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: player }); }
   catch { return false; }
-  finally { dealing = false; }
+  finally { dealing = false; STRIKE.from = null; }
 }
 
 function pvpAllowed() {
@@ -172,7 +172,7 @@ function resolve(player, st, cur, hit, index) {
       }
     }
     const dmg = cur.w.dmg * hit.mult * boost * trait, before = health(e)?.currentValue;
-    scriptDamage(player, e, dmg);
+    scriptDamage(player, e, dmg, cur.from);
     if (!alive(e)) continue;
     const now2 = health(e)?.currentValue;
     const lost = before !== undefined && now2 !== undefined ? Math.max(0, before - now2) : dmg;    // what actually got through armour
@@ -379,7 +379,7 @@ export function startAttack(player, st, w) {
   const picked = pickMove(player, st, w, t), move = picked.move;
   // a target opened up by the chest thrust can be hammered: no recovery between blows while its stun lasts
   const frenzy = !!picked.frenzy;
-  const cur = { ...picked, w, start: t, isSkill: !!picked.isSkill, marked: new Map(), worn: false, frenzy };
+  const cur = { ...picked, w, start: t, isSkill: !!picked.isSkill, marked: new Map(), worn: false, frenzy, from: { ...player.location } };
   st.cur = cur; st.attackTick = t; st.lastCombat = t;
   st.busyUntil = t + (frenzy ? CFG.FRENZY_TICKS : move.dur);
   st.comboUntil = t + move.dur + CFG.COMBO_WINDOW;

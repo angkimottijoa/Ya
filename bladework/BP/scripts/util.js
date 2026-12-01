@@ -1,6 +1,8 @@
 import { system, MolangVariableMap } from "@minecraft/server";
 
 export const now = () => system.currentTick;
+/** Set while a scripted blow is being dealt: where it was launched from (a lunging attacker may be past its target by now). */
+export const STRIKE = { from: null };
 export const alive = e => { try { return !!e && e.isValid; } catch { return false; } };
 
 export function flat(v) {

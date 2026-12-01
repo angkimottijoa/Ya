@@ -27,6 +27,13 @@ const MOVES = {
   rift:   { anim: "rv.rift", hits: [], total: 30, rest: 8 },
   roar:   { anim: "rv.roar", hits: [], total: 32, rest: 2 },
 };
+// Its patterns: fixed strings, each ending in a recovery (ticks) that is the player's opening.
+const S = (id, rest, ...steps) => ({ id, rest, steps });
+const STRINGS = {
+  close: [S("maul", 20, "rend", "cross"), S("crush", 26, "cross", "slam"), S("swat", 14, "rend")],
+  mid: [S("hunt", 18, "pounce", "rend"), S("tear", 16, "rift")],
+  far: [S("stalk", 18, "rift", "pounce"), S("spring", 14, "pounce")],
+};
 const brains = new Map();
 const brainOf = m => { let b = brains.get(m.id); if (!b) { b = { next: now() + 20, phase: 1, follow: null }; brains.set(m.id, b); } return b; };
 const themeOf = b => (b.phase === 2 ? RAGE : VOID);
@@ -36,8 +43,9 @@ const playersNear = (mob, r) => { try { return mob.dimension.getPlayers({ locati
 
 function act(mob, target, b, name, wait, extra = {}) {
   const move = { ...MOVES[name], theme: themeOf(b), ...extra };
+  move.rest = wait;                      // mid-string: no pause. After a string: a recovery
   const cur = startMobMove(mob, target, damageOf(mob), move);
-  b.next = now() + move.total + wait; b.last = name;
+  b.next = now() + move.total + wait; b.last = name; b.cur = cur;
   return cur;
 }
 
@@ -45,7 +53,7 @@ function act(mob, target, b, name, wait, extra = {}) {
 function slam(mob, target, b, wait, crush = false) {
   const th = themeOf(b), two = b.phase === 2;
   const cur = act(mob, target, b, "slam", wait, { unblockable: crush, ...(two ? { hits: [15, 23], range: 5.8 } : {}) });
-  const pre = cur ? cur.until - now() - 30 - 10 : 0;            // its preparation comes first
+  const pre = cur ? cur.until - now() - 30 - wait : 0;            // its preparation comes first
   const wave = (reach, big) => {
     if (!cur || cur.cancelled || !alive(mob)) return;
     const l = mob.location, dim = mob.dimension;
@@ -86,7 +94,7 @@ function tears(mob, o, aim, angles, th, damage, reach = 12) {
 /** The rift: the claws tear the ground and the tear runs ahead as four glowing gashes, hurting what stands in its way. */
 function rift(mob, target, b, wait) {
   const th = themeOf(b), cur = act(mob, target, b, "rift", wait), damage = damageOf(mob) * 0.9;
-  const pre = cur ? cur.until - now() - 30 - 8 : 0;
+  const pre = cur ? cur.until - now() - 30 - wait : 0;
   after(pre + 12, () => {
     if (!cur || cur.cancelled || !alive(mob) || isStunned(mob.id)) return;
     const aim = (alive(target) && flat({ x: target.location.x - mob.location.x, z: target.location.z - mob.location.z })) || facing(mob);
@@ -101,7 +109,7 @@ function rift(mob, target, b, wait) {
  * tears open in eight directions at once.
  */
 function ultimate(mob, target, b, t) {
-  b.ultAt = t; b.follow = null;
+  b.ultAt = t; b.queue = null;
   const th = themeOf(b), dim = mob.dimension;
   b.ult = startMobMove(mob, target, 0, { anim: "rv.charge", hits: [], total: 36, pre: 0, rest: 0, heavy: true });
   b.script = true; b.next = t + 36;
@@ -162,23 +170,27 @@ function think(mob, target, t) {
   const fled = t - (st.dodgeAt ?? -999) < 14;                       // the prey just dodged away
   const roll = Math.random();
 
-  // a planned follow-up comes first: it presses on while the prey is still reeling
-  if (b.follow && dist < 5) { const name = b.follow; b.follow = null; if (name === "slam") slam(mob, target, b, pause(18)); else act(mob, target, b, name, pause(14)); return; }
-  b.follow = null;
-  // surrounded, flanked, or facing a guard that will not drop: clear everything around it
-  if (dist < 5.2 && (crowd >= 2 || behind)) { slam(mob, target, b, pause(18)); return; }
-  if (guardFor > 16 && dist < 5.2) { slam(mob, target, b, pause(18), true); return; }       // this one no guard stops
-  // prey that dodges or backs off gets pounced on
-  if (fled && dist > 2.5 && dist < 9) { act(mob, target, b, "pounce", pause(12)); b.follow = b.phase === 2 ? "cross" : null; return; }
-  if (dist > 8) { if (roll < 0.65) rift(mob, target, b, pause(16)); else act(mob, target, b, "pounce", pause(12)); return; }
-  if (dist > 4.2) {
-    if (roll < 0.5) { act(mob, target, b, "pounce", pause(12)); return; }
-    if (roll < 0.8) { rift(mob, target, b, pause(16)); return; }
-    b.next = t + 8; return;                                            // or simply stalks closer
+  // a string in progress is carried through - unless it was beaten out of it, or the prey got away from the close steps
+  if (b.queue?.length) {
+    if (b.cur?.cancelled || (dist > 7.5 && b.queue[0] !== "rift" && b.queue[0] !== "pounce")) { b.queue = null; b.next = t + 10; return; }
+    nextStep(mob, target, b); return;
   }
-  if (roll < 0.45) { act(mob, target, b, "rend", pause(8)); b.follow = roll < 0.25 || b.phase === 2 ? "cross" : null; return; }
-  if (roll < 0.8) { act(mob, target, b, "cross", pause(14)); b.follow = b.phase === 2 && roll < 0.6 ? "slam" : null; return; }
-  slam(mob, target, b, pause(18));
+  // reads: surrounded, flanked, or facing a guard that will not drop - clear everything around it
+  if (dist < 5.2 && (crowd >= 2 || behind)) { slam(mob, target, b, pause(22)); return; }
+  if (guardFor > 16 && dist < 5.2) { slam(mob, target, b, pause(22), true); return; }       // this one a held guard does not stop
+  // prey that dodges or backs off gets pounced on
+  if (fled && dist > 2.5 && dist < 9) { b.queue = b.phase === 2 ? ["pounce", "cross"] : ["pounce"]; b.queueRest = pause(16); nextStep(mob, target, b); return; }
+  if (dist > 4.2 && dist <= 8 && roll > 0.85) { b.next = t + 8; return; }                   // now and then it simply stalks closer
+  const list = STRINGS[dist > 8 ? "far" : dist > 4.2 ? "mid" : "close"];
+  let i = Math.min(list.length - 1, Math.floor(roll * list.length));
+  if (list.length > 1 && list[i].id === b.lastString) i = (i + 1) % list.length;
+  b.lastString = list[i].id; b.queue = list[i].steps.slice(); b.queueRest = pause(list[i].rest);
+  if (b.phase === 2 && list[i].id !== "crush" && roll < 0.5) b.queue.push("slam");            // enraged: a slam on the end
+  nextStep(mob, target, b);
+}
+function nextStep(mob, target, b) {
+  const name = b.queue.shift(), wait = b.queue.length ? 0 : b.queueRest;
+  if (name === "slam") slam(mob, target, b, wait); else if (name === "rift") rift(mob, target, b, wait); else act(mob, target, b, name, wait);
 }
 
 /** Runs every tick from main.js. Each beast fights the nearest player. */

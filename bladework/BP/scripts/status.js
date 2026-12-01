@@ -17,10 +17,10 @@ export const STUN = {
   DECAY: 1.0,          // points per tick after that
   MOB_MIN_HEALTH: 30,  // mobs with less health than this are never stunned (they simply die)
   BOSS_ADD: 18,        // boss-class mobs: a fixed amount per blow (a full chain with every hit landing does it)
-  TICKS: 60,           // stun length (3 s)
+  TICKS: 80,           // stun length (4 s)
   PIERCE_BONUS: 20,    // extra stun when the chest thrust lands (1 s)
   IMMUNITY: 100,       // no new stun for this long after one ends
-  HIT_LOCK: 10,        // a player who was just hit cannot attack for this long (0.5 s)
+  HIT_LOCK: 30,        // a player who was just hit cannot attack for this long (1.5 s)
 };
 
 const recent = new Map();     // id -> { v: stagger meter, last: tick of the last blow }

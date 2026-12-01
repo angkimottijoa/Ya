@@ -105,7 +105,21 @@ The dodge and the blows it answers are tuned to each other:
 - **Reward.** A blow that actually passes through the dodge gives a soft cue and hands the next dodge back early
   (`DODGE_REFUND`); a just dodge does the same on top of its slow-down and damage boost.
 - **Stuck blades.** A weapon only goes into the ground when its blow was *dodged* (a just dodge, or a heavy / duelling
-  blow evaded by a dodge). A plain miss is just a miss, and a just dodge sticks only the attacker.
+  blow evaded by a dodge) - never after a plain miss, and never because a skill's own invulnerability let it pass.
+  It stays there for `STUCK_TICKS` (1.8 s; `STUCK_JUST`, 2.3 s, after a just dodge). A just dodge sticks only the attacker.
+- **What the invulnerable frames stop.** Blows, projectiles and blasts - not falls, fire, lava or the void.
+- **Parrying lunges.** A blow counts from where it was launched, so a rushing thrust or a dashing skill can be parried
+  or guarded even when the attacker ends up past you; thrust lanes are swept from the launch point for the same reason.
+- **No guard mashing.** A guard raised again within `PARRY_SPAM` ticks of the last one parries for only 2 ticks.
+- **Being hit.** A player who is struck cannot attack for 1.5 s (dodging and guarding still work); stuns last 4 s.
+
+## Boss patterns
+
+The Blademaster and the Ravener fight in fixed **strings** rather than rolling dice each time: for example cut - cut,
+cut - *late* cut - leap, cut - pause - thrust, or rend - cross, cross - slam. A string once begun is carried through
+(unless a heavy blow breaks it, or you get far away), never repeats twice running, and ends in a **recovery** of about
+a second in which the boss neither parries nor dodges - that is the opening. Their reads (guard held too long,
+a player committed to a heavy move, a dodge, being flanked) still cut in between strings.
 
 ## Ultimates
 

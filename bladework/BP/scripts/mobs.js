@@ -6,7 +6,7 @@ import { isStunned, setMobStunHandler } from "./status.js";
 import { getState } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, effect, after, starburst, clash, strokeArc, ring, streak, embers } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, effect, after, starburst, clash, strokeArc, ring, streak, embers, STRIKE } from "./util.js";
 
 export const DUELIST = "bw:duelist", MASTER = "bw:blademaster", BEAST = "bw:ravener";
 /** Bosses whose own script chooses their moves (master.js, beast.js): their plain AI hits never land. */
@@ -141,20 +141,24 @@ export function startMobMove(mob, target, damage, move = null) {
   for (const s of move.vfx ?? []) after(pre + s.t, () => { if (live()) mobFx(mob, s, move.theme ?? { main: [1, 1, 1], alt: [1, 0.9, 0.6], deep: [0.5, 0.4, 0.2] }, (move.range ?? 99) * CFG.HIT_SCALE); });
   const sticks = (move.heavy || !!DUEL[mob.typeId]) && !move.noStuck;
   hits.forEach((hitTick, i) => {
-    let aim = null;
-    after(pre + hitTick - CFG.AIM_LOCK, () => { if (live()) aim = toTarget(); });       // from here the blow no longer follows
+    let aim = null, from = null;
+    after(pre + hitTick - CFG.AIM_LOCK, () => { if (live()) { aim = toTarget(); from = { ...mob.location }; } });       // from here the blow no longer follows
     after(pre + hitTick, () => {
       if (!live() || !alive(target) || isStunned(mob.id)) return;
       const dx = target.location.x - mob.location.x, dz = target.location.z - mob.location.z, d = Math.hypot(dx, dz);
-      const f = aim ?? toTarget(), ahead = dx * f.x + dz * f.z, aside = Math.abs(dx * f.z - dz * f.x);
+      const f = aim ?? toTarget(), ahead = dx * f.x + dz * f.z;
       const st = target.typeId === "minecraft:player" ? getState(target) : null;
       const dodged = !!st && st.dodgeAt >= cur.start;                 // the target dodged during this very move
       // The shape of the blow. Everything is a touch smaller than it looks (HIT_SCALE), and a target that is in the
       // middle of a dodge is harder still to catch, depending on WHICH dodge: a backstep shortens the blow's reach,
       // a sidestep narrows lanes and cones, and a forward roll goes under horizontal cuts (`high`) altogether.
       const K = CFG.HIT_SCALE, level = Math.abs(target.location.y - mob.location.y) <= 2.5, round = (move.arc ?? 150) >= 360;
-      const shape = (reach, lane, cone, under) => level && !under && d <= reach &&
-        (round || (move.line ? ahead > -0.3 && aside <= lane : d < 0.9 || ahead / d >= cone));
+      // a thrust is swept: it covers its lane from where it was launched to its reach beyond where the mob is now,
+      // so a rushing thrust still catches (and can be parried by) someone it has run through
+      const o = move.line && from ? from : mob.location, ox = target.location.x - o.x, oz = target.location.z - o.z;
+      const run = Math.max(0, (mob.location.x - o.x) * f.x + (mob.location.z - o.z) * f.z), along = ox * f.x + oz * f.z, off = Math.abs(ox * f.z - oz * f.x);
+      const shape = (reach, lane, cone, under) => level && !under &&
+        (move.line ? along > -0.3 && along <= run + reach && off <= lane : d <= reach && (round || d < 0.9 || ahead / d >= cone));
       const baseCone = 1 - (1 - (move.cone ?? 0.3)) * K;
       const plain = shape(move.range * K, (move.line ?? 0) * K, baseCone, false);
       const kind = st && now() - st.dodgeAt < CFG.DODGE_LOCK ? st.dodgeKind : null;
@@ -167,16 +171,16 @@ export function startMobMove(mob, target, damage, move = null) {
       const last = i === hits.length - 1;
       sfx(mob, move.heavy ? "bw.swing_heavy" : "bw.swing", 0.9, move.heavy ? 0.8 : 1);
       if (!reached) {       // a plain miss is just a miss; only a blow that was dodged goes into the ground
-        if (last && !cur.landed && dodged && sticks) stuck(mob, 24);
+        if (last && !cur.landed && dodged && sticks) stuck(mob, CFG.STUCK_TICKS);
         return;
       }
-      const through = !!st && now() < st.iframeUntil;                 // it passes through the dodge
+      const through = dodged && now() < st.iframeUntil;                // it passes through the dodge (a skill's own invulnerability is not a dodge)
       if (!through) cur.landed = true;
-      striking = true; unblockable = !!move.unblockable;
+      striking = true; unblockable = !!move.unblockable; STRIKE.from = from;
       try { target.applyDamage(damage * move.mult, { cause: "entityAttack", damagingEntity: mob }); }
       catch { /* target gone */ }
-      finally { striking = false; unblockable = false; }
-      if (through && last && !cur.landed && sticks) stuck(mob, 24);
+      finally { striking = false; unblockable = false; STRIKE.from = null; }
+      if (through && last && !cur.landed && sticks) stuck(mob, CFG.STUCK_TICKS);
     });
   });
   return cur;
@@ -208,7 +212,7 @@ export function mobStunned(mob, ticks) {
 setMobStunHandler(mobStunned);
 
 /** The blow went into the ground: the mob heaves at its weapon and wrenches it free - an opening. */
-export function stuck(mob, ticks = 32) {
+export function stuck(mob, ticks = CFG.STUCK_TICKS) {
   if (!HUMANOID.has(mob.typeId) || !alive(mob) || isStunned(mob.id)) return;
   const cur = active.get(mob.id);
   if (cur) cur.cancelled = true;

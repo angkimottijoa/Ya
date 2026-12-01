@@ -59,7 +59,7 @@ world.beforeEvents?.entityHurt?.subscribe(guarded("before-hurt", ev => {
     const st = getState(hurt), w = classify(hurt);
     const verdict = judge(hurt, st, w, src, ev.damage, t);
     if (verdict) ev.cancel = true;
-    if (verdict && verdict !== "evade") {
+    if (verdict) {
       const damage = ev.damage;
       system.run(guarded("guard", () => applyVerdict(hurt, st, w, verdict, src, damage, t)));
     }

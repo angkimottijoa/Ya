@@ -5,9 +5,11 @@ import { flash } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { HAS_BEFORE } from "./attack.js";
 import { HUMANOID, stuck, isUnblockable } from "./mobs.js";
-import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring } from "./util.js";
+import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring, STRIKE } from "./util.js";
 
 const BLOCKABLE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion]);
+// What a dodge's invulnerable frames let pass: blows and blasts. Falls, fire, lava and the void still hurt mid-dodge.
+const EVADABLE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion, C.magic, C.sonicBoom, C.ramAttack, C.thorns, C.contact]);
 // Fallback path only: damage types the guard's resistance wrongly softens; the difference is given back.
 const RESTORE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion, C.fall, C.fire,
   C.fireTick, C.lava, C.contact, C.anvil, C.fallingBlock, C.lightning, C.magma, C.freezing, C.flyIntoWall,
@@ -89,7 +91,10 @@ export function tickDefense(player, st, w, t, pollJump) {
     st.jumping = jumping;
   }
   const guarding = sneaking && !!w && CLASSES[w.cls].guard && t >= st.iframeUntil && t >= st.stunUntil;
-  if (guarding && !st.guarding) st.guardStart = t;
+  if (guarding && !st.guarding) {
+    st.guardSpam = t - (st.guardRaised ?? -999) < CFG.PARRY_SPAM;      // mashing the guard does not parry everything
+    st.guardStart = t; st.guardRaised = t;
+  }
   st.guarding = guarding;
   if (guarding && !HAS_BEFORE) effect(player, "resistance", 3, CFG.GUARD_RESIST);
   const hc = health(player);
@@ -99,9 +104,11 @@ export function tickDefense(player, st, w, t, pollJump) {
 function frontal(player, src, wide = false) {
   const origin = src.damagingProjectile ?? src.damagingEntity;
   let to = null;
-  if (alive(origin)) to = flat({ x: origin.location.x - player.location.x, z: origin.location.z - player.location.z });
+  // a scripted blow counts from where it was launched: an attacker that lunged past you still struck you from the front
+  const at = (!src.damagingProjectile && STRIKE.from) || (alive(origin) ? origin.location : null);
+  if (at) to = flat({ x: at.x - player.location.x, z: at.z - player.location.z });
   const look = facing(player);
-  return { to, look, front: !to || to.x * look.x + to.z * look.z > (wide ? -0.3 : 0.15) };      // a shield covers the flanks too
+  return { to, look, front: !to || to.x * look.x + to.z * look.z > (wide ? -0.3 : 0.1) };      // the front; a shield covers the flanks too
 }
 function contactPoint(player, look) {
   const l = player.location;
@@ -147,7 +154,7 @@ export function justDodge(player, st, t, foe = null) {
       effect(e, "slowness", CFG.JUST_DODGE_SLOW, e.typeId === "minecraft:player" ? 2 : 4);
     }
   } catch { /* unloaded */ }
-  if (alive(foe) && HUMANOID.has(foe.typeId)) stuck(foe);      // the attacker's blow went into the ground: it has to wrench the weapon free
+  if (alive(foe) && HUMANOID.has(foe.typeId)) stuck(foe, CFG.STUCK_JUST);      // the attacker's blow went into the ground: it has to wrench the weapon free
 }
 
 /** A blow passed through the dodge: a soft cue, and the next dodge comes back sooner (once per dodge). */
@@ -167,10 +174,11 @@ function evaded(player, st, t) {
  */
 export function judge(player, st, w, src, damage, t) {
   if (!st.mode) return null;
-  if (t < st.iframeUntil) return st.just && !st.justDone && t - st.dodgeAt <= CFG.JUST_DODGE_WINDOW && BLOCKABLE.has(src.cause) ? "just" : "evade";
+  if (t < st.iframeUntil && EVADABLE.has(src.cause))
+    return st.just && !st.justDone && t - st.dodgeAt <= CFG.JUST_DODGE_WINDOW && BLOCKABLE.has(src.cause) ? "just" : "evade";
   if (!st.guarding || !w) return null;
   if (!BLOCKABLE.has(src.cause) || !frontal(player, src, w.shield).front) return null;
-  if (t - st.guardStart <= CFG.PARRY_WINDOW + (w.shield ? 3 : 0)) return "parry";       // and makes the parry easier to time
+  if (t - st.guardStart <= (st.guardSpam ? 2 : CFG.PARRY_WINDOW) + (w.shield ? 3 : 0)) return "parry";       // (a shield makes the parry easier to time)
   return isUnblockable() ? null : "block";        // a guard-breaker goes through a held guard - only the timed parry turns it
 }
 export function applyVerdict(player, st, w, verdict, src, damage, t) {
