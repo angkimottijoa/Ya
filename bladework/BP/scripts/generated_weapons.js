@@ -3,5 +3,13 @@ export const CUSTOM_WEAPONS = {
  "bw:iron_blade": {
   "cls": "sword",
   "dmg": 8
+ },
+ "bw:iron_spear": {
+  "cls": "spear",
+  "dmg": 7
+ },
+ "bw:iron_dagger": {
+  "cls": "dagger",
+  "dmg": 5
  }
 };

@@ -9,6 +9,7 @@ import { tickStatus, STUN } from "./status.js";
 import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
 import { tickDynamicCamera } from "./cinema.js";
 import { tickOverlay, showLines, setStunVeil } from "./overlay.js";
+import "./bow.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
@@ -113,11 +114,12 @@ world.afterEvents.itemUse.subscribe(guarded("use", ev => {
 world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   const player = ev.player;
   dropState(player.id);                    // fresh combat state on (re)spawn
-  if (!ev.initialSpawn || player.getDynamicProperty("bw:init3")) return;
-  player.setDynamicProperty("bw:init3", true);
+  if (!ev.initialSpawn || player.getDynamicProperty("bw:init4")) return;
+  player.setDynamicProperty("bw:init4", true);
   const box = player.getComponent("minecraft:inventory")?.container;
   if (!player.getDynamicProperty("bw:init")) box?.addItem(new ItemStack(CODEX, 1));
-  box?.addItem(new ItemStack("bw:iron_blade", 1));
+  if (!player.getDynamicProperty("bw:init3")) box?.addItem(new ItemStack("bw:iron_blade", 1));
+  box?.addItem(new ItemStack("bw:iron_spear", 1)); box?.addItem(new ItemStack("bw:iron_dagger", 1));
   player.setDynamicProperty("bw:init", true);
   player.sendMessage({ translate: "bw.msg.welcome" });
 }));

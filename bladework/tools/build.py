@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [3, 21, 0]
-LABEL = "v2.10"            # the version players see (pack names, Codex title, file name)
+VERSION = [3, 22, 0]
+LABEL = "v3.0"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -110,11 +110,11 @@ def codex():
             if ch in pal: img.putpixel((x, y), rgb(pal[ch]))
     return img
 
-sprites = {"iron_blade": sprite("longsword", "iron"), "netherite_greatsword": sprite("greatsword", "netherite"), "diamond_saber": sprite("saber", "diamond")}
+sprites = {"iron_blade": sprite("longsword", "iron"), "iron_spear": sprite("spear", "iron"), "iron_dagger": sprite("dagger", "iron"), "netherite_greatsword": sprite("greatsword", "netherite"), "diamond_saber": sprite("saber", "diamond")}
 sprites["combat_codex"] = codex()
 tex = {}
 for name, img in sprites.items():
-    if name not in ("iron_blade", "combat_codex"): continue
+    if name not in ("iron_blade", "iron_spear", "iron_dagger", "combat_codex"): continue
     p = os.path.join(RP, "textures", "items", f"bw_{name}.png")
     os.makedirs(os.path.dirname(p), exist_ok=True); img.save(p)
     tex[f"bw_{name}"] = {"textures": f"textures/items/bw_{name}"}
@@ -141,19 +141,21 @@ DUR = {"stone": 131, "iron": 250, "golden": 32, "diamond": 1561, "netherite": 20
 ENCH = {"stone": 5, "iron": 14, "golden": 22, "diamond": 10, "netherite": 15}
 MAT = {"stone": "minecraft:cobblestone", "iron": "minecraft:iron_ingot", "golden": "minecraft:gold_ingot",
        "diamond": "minecraft:diamond", "netherite": "minecraft:netherite_ingot"}
-KIND = {  # dmg offset, durability scale, pattern, en, ko  (one weapon for now; it uses the "sword" move set)
-    "blade": (1, 1.2, [" M ", " M ", "MSM"], "Blade", "장검"),
+KIND = {  # dmg offset, durability scale, pattern, English name, Korean name, move-set class
+    "blade":  (1, 1.2, [" M ", " M ", "MSM"], "Steel Blade", "강철 장검", "sword"),
+    "spear":  (0, 1.0, ["  M", " S ", "S  "], "Steel Spear", "강철 창", "spear"),
+    "dagger": (-2, 0.8, [" M", "S "], "Steel Dagger", "강철 단검", "dagger"),
 }
 TIERS = {"iron": TIERS["iron"]}
 TNAME = {"stone": ("Stone", "돌"), "iron": ("Iron", "철"), "golden": ("Golden", "황금"),
          "diamond": ("Diamond", "다이아몬드"), "netherite": ("Netherite", "네더라이트")}
 weapon_table = {}
-for k, (off, ds, pat, en, ko) in KIND.items():
+for k, (off, ds, pat, en, ko, move_cls) in KIND.items():
     for t in TIERS:
         iid = f"bw:{t}_{k}"; dmg = SWORD_DMG[t] + off
-        weapon_table[iid] = {"cls": "sword", "dmg": dmg}
+        weapon_table[iid] = {"cls": move_cls, "dmg": dmg}
         key = f"item.bw.{t}_{k}.name"
-        LANG[key] = ("Steel Blade", "강철 장검")
+        LANG[key] = (en, ko)
         comp = {
             "minecraft:icon": f"bw_{t}_{k}",
             "minecraft:display_name": {"value": key},
@@ -232,6 +234,14 @@ LANG.update({
  "bw.msg.stun": ("§4§lSTUNNED", "§4§l기절"), "bw.msg.stun.sub": ("§cYou cannot attack", "§c공격할 수 없습니다"),
  "bw.ui.fx": ("Slash effect: %s", "베기 이펙트: %s"),
  "bw.ui.fx0": ("Picture", "그림"), "bw.ui.fx1": ("Particles", "파티클"), "bw.ui.fx2": ("Both", "혼용"),
+ "bw.class.bow": ("Bow", "활"),
+ "bw.skill.bow": ("Arrow Storm", "화살 폭풍"), "bw.skill.shield": ("Shield Bash", "방패 밀치기"),
+ "bw.skilldesc.bow": ("Sneak and loose a full draw (60 gauge): four more arrows fan out beside it.", "웅크린 채 끝까지 당겨 쏘면(게이지 60) 화살 4발이 부채꼴로 함께 나갑니다."),
+ "bw.trait.sword": ("Balance - the blow after a parry hits 1.5x.", "균형 - 패링 직후의 일격이 1.5배."),
+ "bw.trait.spear": ("Reach - hits near the tip (3.4+ blocks) deal 1.3x.", "간격 - 창끝(3.4블록 이상)으로 맞히면 1.3배."),
+ "bw.trait.dagger": ("Speed - hits from behind deal 1.6x; dodges recover faster.", "속도 - 등 뒤에서 맞히면 1.6배, 회피 재사용이 빠름."),
+ "bw.trait.bow": ("Range - arrows fill the gauge and stagger; a shot after a just dodge hits harder.", "원거리 - 화살이 게이지와 경직을 채우고, 저스트 회피 직후의 화살은 더 강함."),
+ "bw.trait.shield": ("Shield in the off hand: wider guard, easier parry, and a Shield Bash (sneak + attack, 40 gauge) that staggers.", "왼손 방패: 가드 범위가 넓고 패링이 쉬우며, 방패 밀치기(웅크리기 + 공격, 게이지 40)로 크게 경직시킵니다."),
  "bw.ui.moves": ("Current weapon moves", "현재 무기 기술표"), "bw.ui.guide": ("Controls guide", "조작법 안내"),
  "bw.ui.back": ("Back", "뒤로"), "bw.ui.on": ("§2ON", "§2켜짐"), "bw.ui.off": ("§4OFF", "§4꺼짐"),
  "bw.ui.hud0": ("Hidden", "숨김"), "bw.ui.hud1": ("Full", "전체"), "bw.ui.hud2": ("Compact", "간략"),
@@ -629,23 +639,31 @@ def blade_texture(path):
 blade_texture(os.path.join(RP, "textures", "entity", "bw_blade.png"))
 SKEL = [("root", None, [0, 0, 0]), ("waist", "root", [0, 12, 0]), ("body", "waist", [0, 24, 0]),
         ("rightArm", "body", [-5, 22, 0]), ("rightItem", "rightArm", [-6, 15, 1])]
-blade_bones = [dict({"name": n, "pivot": pv}, **({"parent": par} if par else {})) for n, par, pv in SKEL]
-blade_bones.append({"name": "bw_blade", "parent": "rightItem", "pivot": [-6, 13, 0], "cubes": [   # points forward from the fist
-    {"origin": [-6.3, 12.0, -20], "size": [0.6, 2, 18], "uv": [0, 0]},      # blade
-    {"origin": [-6.3, 12.5, -22], "size": [0.6, 1, 2], "uv": [0, 0]},       # tip
-    {"origin": [-6.75, 10.5, -2], "size": [1.5, 5, 1], "uv": [0, 24]},      # cross-guard
-    {"origin": [-6.5, 12.5, -1], "size": [1, 1, 4.5], "uv": [24, 24]},      # grip
-    {"origin": [-7, 12, 3.5], "size": [2, 2, 1], "uv": [0, 24]}]})          # pommel
-write(os.path.join(RP, "models", "entity", "bw_blade.geo.json"), {"format_version": "1.12.0", "minecraft:geometry": [{
-    "description": {"identifier": "geometry.bw.blade", "texture_width": 64, "texture_height": 64,
-                    "visible_bounds_width": 4, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]},
-    "bones": blade_bones}]})
-write(os.path.join(RP, "attachables", "iron_blade.json"), {"format_version": "1.10.0", "minecraft:attachable": {"description": {
-    "identifier": "bw:iron_blade",
-    "materials": {"default": "entity_alphatest", "enchanted": "entity_alphatest_glint"},
-    "textures": {"default": "textures/entity/bw_blade", "enchanted": "textures/misc/enchanted_item_glint"},
-    "geometry": {"default": "geometry.bw.blade"},
-    "render_controllers": ["controller.render.item_default"]}}})
+MODELS = {   # cubes in the player's model space; every weapon points forward (-z) from the fist at about (-6, 13, 0)
+    "blade": [((-6.3, 12.0, -20), (0.6, 2, 18), (0, 0)), ((-6.3, 12.5, -22), (0.6, 1, 2), (0, 0)),          # blade, tip
+              ((-6.75, 10.5, -2), (1.5, 5, 1), (0, 24)), ((-6.5, 12.5, -1), (1, 1, 4.5), (24, 24)),         # cross-guard, grip
+              ((-7, 12, 3.5), (2, 2, 1), (0, 24))],                                                          # pommel
+    "spear": [((-6.4, 12.6, -18), (0.8, 0.8, 30), (24, 24)),                                                 # shaft, well past the hand both ways
+              ((-6.9, 12.1, -19.5), (1.8, 1.8, 1.5), (0, 24)), ((-6.3, 11.9, -25), (0.6, 2.2, 5.5), (0, 0)), # collar, head
+              ((-6.3, 12.4, -28), (0.6, 1.2, 3), (0, 0)), ((-6.8, 12.2, 12), (1.6, 1.6, 1.2), (0, 24))],     # tip, butt cap
+    "dagger": [((-6.3, 12.2, -9), (0.6, 1.6, 7.5), (0, 0)), ((-6.3, 12.6, -10.5), (0.6, 0.8, 1.5), (0, 0)),  # blade, tip
+               ((-6.75, 11.4, -1.5), (1.5, 3.2, 1), (0, 24)), ((-6.5, 12.5, -0.5), (1, 1, 3.5), (24, 24)),   # guard, grip
+               ((-6.9, 12.1, 3), (1.8, 1.8, 0.9), (0, 24))],                                                 # pommel
+}
+for k, cubes in MODELS.items():
+    bones = [dict({"name": n, "pivot": pv}, **({"parent": par} if par else {})) for n, par, pv in SKEL]
+    bones.append({"name": "bw_" + k, "parent": "rightItem", "pivot": [-6, 13, 0],
+                  "cubes": [{"origin": list(o), "size": list(sz), "uv": list(uv)} for o, sz, uv in cubes]})
+    write(os.path.join(RP, "models", "entity", f"bw_{k}.geo.json"), {"format_version": "1.12.0", "minecraft:geometry": [{
+        "description": {"identifier": f"geometry.bw.{k}", "texture_width": 64, "texture_height": 64,
+                        "visible_bounds_width": 5, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]},
+        "bones": bones}]})
+    write(os.path.join(RP, "attachables", f"iron_{k}.json"), {"format_version": "1.10.0", "minecraft:attachable": {"description": {
+        "identifier": f"bw:iron_{k}",
+        "materials": {"default": "entity_alphatest", "enchanted": "entity_alphatest_glint"},
+        "textures": {"default": "textures/entity/bw_blade", "enchanted": "textures/misc/enchanted_item_glint"},
+        "geometry": {"default": f"geometry.bw.{k}"},
+        "render_controllers": ["controller.render.item_default"]}}})
 
 # ---------------------------------------------------------------- jointed player model + first-person body (part of the resource pack)
 JP = RP
@@ -747,9 +765,10 @@ hud["root_panel"] = {"modifications": [{"array_name": "controls", "operation": "
 write(os.path.join(RP, "ui", "hud_screen.json"), hud)
 
 # ---------------------------------------------------------------- camera preset (dynamic third person)
-write(os.path.join(BP, "cameras", "presets", "orbit.json"), {"format_version": "1.21.90", "minecraft:camera_preset": {
-    "identifier": "bw:orbit", "inherit_from": "minecraft:follow_orbit",
-    "radius": 4.2, "entity_offset": [0.0, 0.3, 0.0], "view_offset": [-0.5, 0.2]}})
+for name, radius, offset in (("orbit", 4.2, [0.5, 0.2]), ("orbit_far", 5.2, [0.6, 0.25]), ("orbit_near", 3.3, [0.45, 0.15])):
+    write(os.path.join(BP, "cameras", "presets", name + ".json"), {"format_version": "1.21.90", "minecraft:camera_preset": {
+        "identifier": "bw:" + name, "inherit_from": "minecraft:follow_orbit",
+        "radius": radius, "entity_offset": [0.0, 0.3, 0.0], "view_offset": offset}})      # view offset: the player sits left of centre
 
 # ---------------------------------------------------------------- sounds (CC0 recordings, see README; converted by hand into RP/sounds/bw)
 groups = {}

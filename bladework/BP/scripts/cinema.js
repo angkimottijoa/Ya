@@ -67,6 +67,13 @@ export function tickDynamicCamera(player, st, w, t) {
     if (st.dynOn) { st.dynOn = false; try { player.camera.clear(); } catch { /* unavailable */ } }
     return;
   }
-  if (st.dynOn) return;
-  try { player.camera.setCamera("bw:orbit"); st.dynOn = true; } catch { /* preset unavailable */ }
+  // Which framing suits the moment: far when sprinting, close when guarding or stunned. A change has to last a
+  // moment before the camera follows it, and the switch is eased, so the view moves on purpose instead of twitching.
+  const want = player.isSprinting ? "bw:orbit_far" : (st.guarding || t < st.stunUntil) ? "bw:orbit_near" : "bw:orbit";
+  if (want !== st.dynWant) { st.dynWant = want; st.dynSince = t; }
+  if (st.dynOn && (want === st.dynPreset || t - st.dynSince < 6)) return;
+  const preset = st.dynOn ? want : (st.dynPreset = want);
+  try { player.camera.setCamera(preset, { easeOptions: { easeTime: 0.45, easeType: "OutCubic" } }); }
+  catch { try { player.camera.setCamera(preset); } catch { return; } }      // engines that will not ease this preset: switch plainly
+  st.dynPreset = preset; st.dynOn = true;
 }

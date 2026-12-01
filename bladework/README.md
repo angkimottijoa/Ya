@@ -1,8 +1,8 @@
 # Bladework Combat (Minecraft Bedrock add-on)
 
-An original melee-combat system for Minecraft Bedrock built around one weapon, the **Steel Blade**:
-its own stance, combo chain, dash and aerial attacks, a weapon art, directional dodges, guard / parry,
-crescent slash effects and a 3D held model. All code, art and animation here is original.
+An original melee-combat system for Minecraft Bedrock: weapon stances, combo chains, dash and aerial attacks, weapon
+arts, directional dodges, guard / parry, stuns with a chest-thrust finisher, mob combat motions, slash effects, a
+dynamic camera and recorded sound. All code, art and animation here is original; the sounds are CC0 recordings.
 
 > **Status: work in progress, only partly confirmed in the game.** A first in-game run showed the HUD,
 > hits and effects working but the body animations not applying; this version rewrites the animation
@@ -22,11 +22,24 @@ player model.
 
 Requires a Bedrock version that provides `@minecraft/server` **2.7.0** (1.26.10 or newer).
 
-## Controls (holding the Steel Blade)
+## Weapons
+
+| Weapon | Chain | Trait | Art (sneak + attack, full gauge) |
+| --- | --- | --- | --- |
+| **Steel Blade** (4 iron + stick) | 5: right cut, left cut, spin, thrust, finisher | Balance - the blow after a parry hits 1.5x | Tempest Wheel: two spins and a cleave |
+| **Steel Spear** (1 iron + 2 sticks, diagonal) | 4: thrust, high thrust, wide sweep, lunging thrust | Reach - hits near the tip (3.4+ blocks) deal 1.3x | Skewer Rush: a piercing charge |
+| **Steel Dagger** (1 iron + stick, diagonal) | 6 fast cuts | Speed - hits from behind deal 1.6x, dodges recover sooner | Hundred Fangs: six stabs and a thrust |
+| **Shield** (vanilla, off hand, with any of the above) | - | Guard covers the flanks, parry is easier to time | Shield Bash (40 gauge): little damage, heavy stagger |
+| **Bow** (vanilla) | no melee | Arrows fill the gauge and stagger; a shot after a just dodge hits harder | Arrow Storm (sneak + full draw, 60 gauge): four more arrows |
+
+Every melee weapon has its own stance, walk / run / guard poses, dash and aerial attacks, chest thrust and flurry.
+Vanilla swords and axes are left alone (`ALL_WEAPONS` in `BP/scripts/weapons.js`).
+
+## Controls (holding one of the weapons)
 
 | Action | Input |
 | --- | --- |
-| Combo (5 hits) | Attack repeatedly: right cut, left cut, spinning cut, thrust, downward finisher (each steps forward) |
+| Chain | Attack repeatedly |
 | Dash attack / aerial attack | Attack while sprinting / while falling |
 | Guard | Hold sneak: hits from the front are stopped |
 | Parry | Start guarding just before a hit lands: staggers the attacker, fills the gauge |
@@ -34,8 +47,7 @@ Requires a Bedrock version that provides `@minecraft/server` **2.7.0** (1.26.10 
 | Weapon art | Sneak + attack when the gauge is full |
 | Settings | Use the **Combat Codex** (given on first join; book + flint) |
 
-There is no stamina. Hits that land kick the camera and freeze the target for an instant; using the
-blade gives a smaller kick. Vanilla weapons are left alone for now (`ALL_WEAPONS` in `BP/scripts/weapons.js`).
+There is no stamina. Hits that land kick the camera and freeze the target for an instant.
 
 ## Combat rules
 
@@ -57,8 +69,9 @@ Chosen in the Codex: **picture** (a painted pixel-art stroke that is drawn and w
 
 ## Camera and screen overlays
 
-- **Camera with the blade** (Codex): as usual, the game's plain third person, or a **dynamic third person** - the
-  `bw:orbit` camera preset, an over-the-shoulder orbit camera turned by the game itself with your look input.
+- **Camera with a weapon** (Codex): as usual, the game's plain third person, or a **dynamic third person** - orbit
+  camera presets turned by the game itself with your look input (so there is no script lag), with the player left of
+  centre; the script only eases between a normal, a far (sprinting) and a near (guarding, stunned) framing.
 - The chest thrust is always shown from over the attacker's shoulder.
 - **Overlays** are real HUD images (`RP/ui/hud_screen.json`): flickering white focus lines while a stunned target is
   hammered, and a see-through red veil with a notice while you are stunned. They are switched by keyword titles, so

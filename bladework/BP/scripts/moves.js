@@ -13,7 +13,7 @@ const line = (t, a, b) => ({ t, a, b });
 
 export const CLASSES = {
   sword: {
-    gain: 7, cost: 100, guard: true, strikes: 3,
+    gain: 7, cost: 100, guard: true, strikes: 3, riposte: true,      // riposte: the blow after a parry hits harder
     // `side` throws the target the way the blade travels: -1 to the player's left, +1 to the right
     combo: [
       m("sword.c1", 13, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: -1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.9)] }),       // cut from the right
@@ -75,33 +75,61 @@ export const CLASSES = {
       [h(7, 1.4, 4.4, 360, 10, 0.5), h(13, 1.4, 4.4, 360, 10, 0.5), h(22, 2.8, 4.5, 360, 30, 1.2, 0.4, { quake: true })],
       { iframes: 8, heavy: true }),
   },
+  // Spear: reach. Narrow thrusts from far away; hits near the tip (the sweet spot) are stronger.
   spear: {
-    gain: 9, cost: 100, guard: true, strikes: 4,
+    gain: 8, cost: 100, guard: true, strikes: 4, sweet: { from: 3.4, mult: 1.3 },
     combo: [
-      m("spear.c1", 10, [h(4, 1.0, 4.6, 30, 5, 0.5)]),
-      m("spear.c2", 10, [h(4, 1.1, 4.6, 30, 5, 0.5)]),
-      m("spear.c3", 14, [h(6, 1.3, 4.2, 150, 10, 0.9)], { heavy: true }),
+      m("spear.c1", 13, [h(5, 1.0, 5.4, 30, 5, 0.6)], { lunge: { t: 3, f: 0.9 }, fx: 0, thrust: true, vfx: [line(4, [0.25, 1.2, 0.8], [0.25, 1.2, 5.8])] }),
+      m("spear.c2", 13, [h(5, 1.05, 5.4, 30, 5, 0.6)], { lunge: { t: 3, f: 0.9 }, fx: 0, thrust: true, vfx: [line(4, [0.2, 1.5, 0.8], [0.2, 1.5, 5.8])] }),
+      m("spear.c3", 17, [h(7, 1.2, 4.8, 170, 10, 0.9, 0, { side: -1 })], { lunge: { t: 3, f: 0.6 }, fx: 1, vfx: [arc(5, RIGHT_TO_LEFT, [0.85, 0.1, -0.5], [0, 1.2, 0.2], 4.3)] }),
+      m("spear.dash", 19, [h(6, 1.9, 6.2, 30, 16, 1.6)], { lunge: { t: 3, f: 2.1 }, heavy: true, fx: 2, thrust: true, vfx: [line(5, [0.25, 1.2, 0.8], [0.25, 1.2, 6.8])] }),
     ],
-    dash: m("spear.dash", 14, [h(4, 1.7, 5.0, 30, 12, 1.1)], { lunge: { t: 1, f: 1.3 } }),
-    air: m("spear.air", 13, [h(4, 1.7, 4.0, 60, 12, 0.3)], { heavy: true }),
-    skill: m("spear.skill", 22,
-      [h(4, 1.1, 4.6, 60, 8, 0.1), h(6, 1.1, 4.6, 60, 8, 0.1), h(8, 1.1, 4.6, 60, 8, 0.1), h(11, 1.8, 5.0, 60, 20, 1.4)],
-      { lunge: { t: 3, f: 2.4 }, iframes: 9, heavy: true }),
+    exec: m("spear.exec", 38, [h(20, 2.0, 6.0, 360, 0, 0.2)], { lunge: { t: 18, f: 1.5 }, fx: 2, thrust: true, vfx: [line(19, [0.25, 1.25, 0.6], [0.25, 1.25, 5.6])] }),
+    flurry: [
+      m("spear.f5", 5, [h(1, 0.9, 5.4, 40, 0, 0.05)], { fx: 1, thrust: true, vfx: [line(0, [0.25, 1.2, 0.6], [0.25, 1.2, 5.2])] }),
+      m("spear.f1", 5, [h(1, 0.8, 4.8, 150, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 3.9)] }),
+      m("spear.f5", 5, [h(1, 0.9, 5.4, 40, 0, 0.05)], { fx: 1, thrust: true, vfx: [line(0, [0.2, 1.5, 0.6], [0.2, 1.5, 5.2])] }),
+      m("spear.f3", 5, [h(1, 1.0, 4.8, 140, 0, 0.05)], { fx: 1, vfx: [arc(0, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.4, 0.6], 4.0, 150)] }),
+    ],
+    dash: m("spear.dash", 16, [h(5, 1.7, 6.2, 30, 12, 1.3)], { lunge: { t: 1, f: 2.3 }, fx: 1, thrust: true, vfx: [line(4, [0.25, 1.2, 0.8], [0.25, 1.2, 6.8])] }),
+    air: m("spear.air", 14, [h(4, 1.7, 4.2, 60, 12, 0.3)], { heavy: true, fx: 2, vfx: [arc(3, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.2, 0.6], 3.8, 150)] }),
+    // Skewer Rush: a long charge that pierces everything in its path, three times, then drives the last thrust home.
+    skill: m("spear.skill", 24,
+      [h(4, 1.1, 5.0, 60, 8, 0.1), h(6, 1.1, 5.0, 60, 8, 0.1), h(8, 1.1, 5.0, 60, 8, 0.1), h(12, 2.0, 5.6, 60, 20, 1.6)],
+      { lunge: { t: 3, f: 2.7 }, iframes: 10, heavy: true, thrust: true,
+        vfx: [line(3, [0.25, 1.2, 0.5], [0.25, 1.2, 6]), line(6, [0.1, 1.35, 0.5], [0.1, 1.35, 6]), line(11, [0.25, 1.2, 0.5], [0.25, 1.2, 7.5])] }),
   },
+  // Dagger: speed. A six-cut chain with almost no recovery, quick dodges, and a brutal bonus from behind.
   dagger: {
-    gain: 6, cost: 80, guard: true, strikes: 1,
+    gain: 5, cost: 80, guard: true, strikes: 2, back: 1.6, dodgeCd: 9,
     combo: [
-      m("dagger.c1", 6, [h(2, 1.0, 2.6, 90, 3, 0.1)]),
-      m("dagger.c2", 6, [h(2, 1.0, 2.6, 90, 3, 0.1)]),
-      m("dagger.c3", 6, [h(2, 1.1, 2.9, 40, 3, 0.2)]),
-      m("dagger.c4", 10, [h(4, 1.5, 2.8, 90, 8, 0.6)], { heavy: true }),
+      m("dagger.c1", 7, [h(2, 1.0, 2.9, 110, 3, 0.25, 0, { side: -1 })], { lunge: { t: 1, f: 0.7 }, fx: 0, vfx: [arc(1, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.2, 0.3], 2.1)] }),
+      m("dagger.c2", 7, [h(2, 1.0, 2.9, 110, 3, 0.25, 0, { side: 1 })], { lunge: { t: 1, f: 0.7 }, fx: 0, vfx: [arc(1, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.1)] }),
+      m("dagger.c3", 7, [h(2, 1.1, 3.2, 40, 3, 0.3)], { lunge: { t: 1, f: 0.8 }, fx: 1, thrust: true, vfx: [line(1, [0.25, 1.2, 0.4], [0.25, 1.2, 3.2])] }),
+      m("dagger.c1", 7, [h(2, 1.0, 2.9, 110, 3, 0.25, 0, { side: -1 })], { lunge: { t: 1, f: 0.7 }, fx: 0, vfx: [arc(1, RIGHT_TO_LEFT, [0.85, 0.5, -0.5], [0, 1.1, 0.3], 2.2)] }),
+      m("dagger.c2", 7, [h(2, 1.0, 2.9, 110, 3, 0.25, 0, { side: 1 })], { lunge: { t: 1, f: 0.7 }, fx: 0, vfx: [arc(1, LEFT_TO_RIGHT, [-0.85, 0.5, -0.5], [0, 1.15, 0.3], 2.2)] }),
+      m("dagger.c4", 12, [h(4, 1.8, 3.0, 90, 12, 0.7)], { lunge: { t: 2, f: 0.9 }, heavy: true, fx: 2, vfx: [arc(3, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.3, 0.5], 2.4, 150)] }),
     ],
-    dash: m("dagger.dash", 10, [h(3, 1.6, 3.0, 120, 8, 0.4)], { lunge: { t: 1, f: 1.3 } }),
-    air: m("dagger.air", 10, [h(3, 1.6, 2.6, 90, 8, 0.2)]),
+    exec: m("dagger.exec", 38, [h(20, 2.2, 5.0, 360, 0, 0.2)], { lunge: { t: 18, f: 1.6 }, fx: 2, thrust: true, vfx: [line(19, [0.25, 1.25, 0.5], [0.25, 1.25, 3.6])] }),
+    flurry: [
+      m("dagger.f1", 4, [h(1, 0.8, 3.2, 140, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.1)] }),
+      m("dagger.f2", 4, [h(1, 0.8, 3.2, 140, 0, 0.05, 0, { side: 1 })], { fx: 0, vfx: [arc(0, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.3, 0.3], 2.1)] }),
+      m("dagger.f5", 4, [h(1, 0.9, 3.4, 40, 0, 0.05)], { fx: 1, thrust: true, vfx: [line(0, [0.25, 1.25, 0.4], [0.25, 1.25, 3.2])] }),
+      m("dagger.f4", 4, [h(1, 0.8, 3.2, 140, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.6, -0.5], [0, 1.1, 0.3], 2.2)] }),
+      m("dagger.f3", 4, [h(1, 0.9, 3.2, 140, 0, 0.05)], { fx: 1, vfx: [arc(0, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.3, 0.5], 2.3, 150)] }),
+    ],
+    dash: m("dagger.dash", 10, [h(3, 1.6, 3.2, 130, 8, 0.4, 0, { side: 1 })], { lunge: { t: 1, f: 1.7 }, fx: 1, vfx: [arc(2, LEFT_TO_RIGHT, [-0.85, 0.1, -0.5], [0, 1.0, 0.3], 2.4)] }),
+    air: m("dagger.air", 10, [h(3, 1.6, 2.8, 90, 8, 0.2)], { fx: 2, vfx: [arc(2, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.2, 0.5], 2.3, 150)] }),
+    // Hundred Fangs: six stabs in a blur, then one deep thrust.
     skill: m("dagger.skill", 22,
-      [2, 4, 6, 8, 10, 12].map(t => h(t, 0.7, 3.0, 70, 6, 0.02)).concat([h(16, 1.8, 3.2, 50, 20, 1.1)]),
-      { iframes: 6 }),
+      [2, 4, 6, 8, 10, 12].map(t => h(t, 0.7, 3.2, 70, 6, 0.02)).concat([h(16, 2.0, 3.6, 50, 20, 1.1)]),
+      { iframes: 8, thrust: true,
+        vfx: [line(2, [0.3, 1.3, 0.4], [0.3, 1.3, 3.2]), line(4, [0.1, 1.1, 0.4], [0.1, 1.1, 3.2]), line(6, [0.35, 1.45, 0.4], [0.35, 1.45, 3.2]),
+              line(8, [0.15, 1.2, 0.4], [0.15, 1.2, 3.2]), line(10, [0.3, 1.0, 0.4], [0.3, 1.0, 3.2]), line(12, [0.2, 1.35, 0.4], [0.2, 1.35, 3.2]),
+              line(15, [0.25, 1.25, 0.4], [0.25, 1.25, 4.4])] }),
   },
+  // Bow: no melee moves. Its features (volley, stagger on arrow hits) live in bow.js.
+  bow: { gain: 8, cost: 60, guard: false, noStance: true, combo: [] },
   saber: {
     gain: 8, cost: 100, guard: true, strikes: 3,
     combo: [
@@ -141,3 +169,7 @@ export const CLASSES = {
     skill: m("fist.skill", 18, [h(5, 6.0, 3.0, 50, 24, 2.0, 0.3)], { lunge: { t: 3, f: 0.6 }, iframes: 4, heavy: true }),
   },
 };
+
+// With a shield in the off hand: sneak + attack (40 gauge) drives the shield into the foe - little damage, a lot of stagger.
+export const SHIELD_BASH = m("shield.bash", 14, [h(4, 0.6, 3.2, 80, 22, 1.5, 0, { stagger: 55 })], { lunge: { t: 2, f: 1.1 }, heavy: true, fx: 1, cost: 40,
+  vfx: [line(3, [-0.3, 1.2, 0.4], [-0.3, 1.2, 2.6])] });

@@ -32,7 +32,7 @@ export function dodge(player, st, w, t) {
   if (!w || t < st.stunUntil || t < st.dodgeUntil) return;
   st.cur = null; st.combo = 0; st.guarding = false; st.lastCombat = t;   // dodging cancels whatever move was running
   st.dodgeAt = t; st.justDone = false;
-  st.busyUntil = t + CFG.DODGE_LOCK; st.dodgeUntil = t + CFG.DODGE_COOLDOWN;
+  st.busyUntil = t + CFG.DODGE_LOCK; st.dodgeUntil = t + (CLASSES[w.cls].dodgeCd ?? CFG.DODGE_COOLDOWN);      // daggers dodge again sooner
   st.iframeUntil = t + CFG.DODGE_IFRAMES;
   if (!HAS_BEFORE) effect(player, "resistance", CFG.DODGE_IFRAMES, 4);
   const look = facing(player), right = rightOf(look), style = STYLE[w.cls];
@@ -75,12 +75,12 @@ export function tickDefense(player, st, w, t, pollJump) {
   if (hc) st.lastHp = hc.currentValue;
 }
 
-function frontal(player, src) {
+function frontal(player, src, wide = false) {
   const origin = src.damagingProjectile ?? src.damagingEntity;
   let to = null;
   if (alive(origin)) to = flat({ x: origin.location.x - player.location.x, z: origin.location.z - player.location.z });
   const look = facing(player);
-  return { to, look, front: !to || to.x * look.x + to.z * look.z > 0.15 };
+  return { to, look, front: !to || to.x * look.x + to.z * look.z > (wide ? -0.3 : 0.15) };      // a shield covers the flanks too
 }
 function contactPoint(player, look) {
   const l = player.location;
@@ -91,6 +91,7 @@ function parried(player, st, w, src, to, look, t) {
   st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + CFG.GAUGE_PARRY);
   st.guardStart = t - CFG.PARRY_WINDOW + 3;       // a short grace so a flurry can be deflected in rhythm
   flash(st, "bw.msg.parry", t);
+  if (CLASSES[w.cls].riposte) st.buffUntil = t + 30;       // long blade: the blow after a parry hits harder
   sfx(player, "bw.clash", 1, 1.15 + Math.random() * 0.1);
   action(player, st, STYLE[w.cls] + ".parry", t);
   shake(player, 0.1, 0.1);
@@ -134,8 +135,8 @@ export function judge(player, st, w, src, damage, t) {
   if (!st.mode) return null;
   if (t < st.iframeUntil) return st.just && !st.justDone && t - st.dodgeAt <= CFG.JUST_DODGE_WINDOW && BLOCKABLE.has(src.cause) ? "just" : "evade";
   if (!st.guarding || !w) return null;
-  if (!BLOCKABLE.has(src.cause) || !frontal(player, src).front) return null;
-  if (t - st.guardStart <= CFG.PARRY_WINDOW) return "parry";
+  if (!BLOCKABLE.has(src.cause) || !frontal(player, src, w.shield).front) return null;
+  if (t - st.guardStart <= CFG.PARRY_WINDOW + (w.shield ? 3 : 0)) return "parry";       // and makes the parry easier to time
   return "block";
 }
 export function applyVerdict(player, st, w, verdict, src, damage, t) {

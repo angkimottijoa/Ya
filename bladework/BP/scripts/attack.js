@@ -1,6 +1,6 @@
 import { world, EntityDamageCause } from "@minecraft/server";
 import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
-import { CLASSES } from "./moves.js";
+import { CLASSES, SHIELD_BASH } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
@@ -144,19 +144,31 @@ function resolve(player, st, cur, hit, index) {
     } else if (!cur.isSkill && hit.arc < 360) targets = targets.slice(0, cls.strikes ?? 2);   // weapons cleave a limited number of foes
   }
   const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
+  let sweet = false;
   for (const e of targets) {
-    const dmg = cur.w.dmg * hit.mult * boost, before = health(e)?.currentValue;
+    let trait = 1;
+    if (!cur.exec && !cur.bash) {
+      const gap = Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z);
+      if (cls.sweet && gap >= cls.sweet.from) { trait *= cls.sweet.mult; sweet = true; }           // spear: struck with the tip
+      if (cls.back) {                                                                                  // dagger: struck from behind
+        const ef = facing(e), dx = player.location.x - e.location.x, dz = player.location.z - e.location.z, d = Math.hypot(dx, dz) || 1;
+        if ((dx * ef.x + dz * ef.z) / d < -0.3) { trait *= cls.back; sweet = true; }
+      }
+    }
+    const dmg = cur.w.dmg * hit.mult * boost * trait, before = health(e)?.currentValue;
     scriptDamage(player, e, dmg);
     if (!alive(e)) continue;
     const now2 = health(e)?.currentValue;
     const lost = before !== undefined && now2 !== undefined ? Math.max(0, before - now2) : dmg;    // what actually got through armour
     hitEffects(player, cur, hit, e);
-    if (cur.exec) { pierce(e); execImpact(player, e); } else noteDamage(e, lost);
+    if (cur.exec) { pierce(e); execImpact(player, e); } else noteDamage(e, lost, hit.stagger);
+    if (trait > 1) { const l = e.location; starburst(e.dimension, { x: l.x, y: l.y + 1.3, z: l.z }, 2.6, [1, 0.85, 0.3]); }   // a golden flash marks a trait hit
     if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill);
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
   if (!targets.length) return;
   hitSound(player, cur);
+  if (sweet) sfx(player, "bw.clash", 0.7, 1.5);
   // the view kicks with every hit that lands - but a flurry lands six blows a second, so there it is only a tremor
   if (cur.frenzy) shake(player, 0.08, 0.08);
   else shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");
@@ -257,6 +269,11 @@ function pickMove(player, st, w, t) {
   if (victim) { st.combo = 0; return { move: cls.exec, exec: victim }; }
   const open = cls.flurry ? stunnedTargetFor(player, true) : null;        // already pierced: rain blows on it
   if (open) { st.combo = 0; st.flurry = ((st.flurry ?? -1) + 1) % cls.flurry.length; return { move: cls.flurry[st.flurry], frenzy: open }; }
+  if (player.isSneaking && w.shield && st.gauge >= SHIELD_BASH.cost && st.gauge < cls.cost) {     // shield in the off hand: bash
+    st.gauge -= SHIELD_BASH.cost; st.combo = 0;
+    flash(st, "bw.skill.shield", t, 24);
+    return { move: SHIELD_BASH, bash: true };
+  }
   if (player.isSneaking && cls.skill && st.gauge >= cls.cost) {
     st.gauge -= cls.cost; st.combo = 0;
     flash(st, "bw.skill." + w.cls, t, 30);
@@ -279,7 +296,7 @@ function swingSound(player, cur) {
   if (cur.isSkill) { sfx(player, "bw.draw", 0.9, 1); sfx(player, "bw.swing_heavy", 1, 0.9); return; }
   if (cur.exec) { sfx(player, "bw.draw", 0.9, 0.85); return; }                 // steel drawn back before the thrust
   const heavy = m.heavy || (m.vfx?.[0]?.s ?? 0) > 300;
-  const pitch = cur.frenzy ? 1.15 + Math.random() * 0.25 : m.thrust ? 1.25 : [1.0, 1.08, 0.95, 1.25, 0.85][cur.step ?? 0];
+  const pitch = cur.frenzy ? 1.15 + Math.random() * 0.25 : m.thrust ? 1.25 : [1.0, 1.08, 0.95, 1.25, 0.85, 0.8][(cur.step ?? 0) % 6];
   sfx(player, heavy ? "bw.swing_heavy" : "bw.swing", heavy ? 1 : 0.8, pitch);
 }
 
@@ -342,7 +359,7 @@ export function onSwing(player) {
   const st = getState(player);
   if (!st.mode) return;
   const w = classify(player);
-  if (w) startAttack(player, st, w);
+  if (w && CLASSES[w.cls].combo.length) startAttack(player, st, w);       // (the bow has no melee moves)
 }
 
 /** Weapon wear for scripted hits (the game's own melee, and with it durability loss, is cancelled). */

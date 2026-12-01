@@ -5,6 +5,12 @@
   "bw_iron_blade": {
    "textures": "textures/items/bw_iron_blade"
   },
+  "bw_iron_spear": {
+   "textures": "textures/items/bw_iron_spear"
+  },
+  "bw_iron_dagger": {
+   "textures": "textures/items/bw_iron_dagger"
+  },
   "bw_combat_codex": {
    "textures": "textures/items/bw_combat_codex"
   }

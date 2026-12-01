@@ -26,6 +26,7 @@ export function heldItem(player) {
 export function classify(player) {
   const item = heldItem(player);
   if (!item) return null;
+  if (item.typeId === "minecraft:bow") return { cls: "bow", dmg: 0, fire: 0, item, shield: false };
   const base = CUSTOM_WEAPONS[item.typeId] ?? (ALL_WEAPONS ? vanilla(item.typeId) : null);
   if (!base) return null;
   let dmg = base.dmg, fire = 0;
@@ -35,5 +36,7 @@ export function classify(player) {
     if (sharp) dmg += 1.25 * sharp.level;
     fire = ench?.getEnchantment("fire_aspect")?.level ?? 0;
   } catch { /* enchantments unavailable */ }
-  return { cls: base.cls, dmg, fire, item };
+  let shield = false;        // a shield in the off hand changes how this player guards, and adds the bash
+  try { shield = player.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Offhand)?.typeId === "minecraft:shield"; } catch { /* keep false */ }
+  return { cls: base.cls, dmg, fire, item, shield };
 }

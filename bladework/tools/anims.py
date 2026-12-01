@@ -300,6 +300,27 @@ def mob_moves():
     chop("mob.chop", S, 0.65, 1.2, power=1.2)
 mob_moves()
 
+def finishers(prefix, S, two=False):
+    """Chest thrust on a stunned target, and the flurry of blows that follows, for one weapon class."""
+    g = dict(grip=two)
+    off0 = {} if two else dict(la=[-84, 34, 0], lf=-28)
+    off1 = {} if two else dict(la=[44, 0, -34], lf=-46)
+    # sink low and draw the weapon right back, hold the tension, then step through and drive it straight in with
+    # the whole body; lean on it and twist; rip it out to the side
+    load = P(S, ra=[48, 0, 28], rf=-116, it=[70, 0, 0], **off0, **torso(68, 4), **legs(-0.2, 0.75), rp=[0, 0, 2.5], **g)
+    coil = P(load, ra=[50, 0, 29], rf=-118, **torso(70, 3), rp=[0, 0, 2.9])
+    tense = P(load, ra=[54, 0, 30], rf=-120, **torso(72, 2), rp=[0, 0, 3.2])
+    stab = P(S, ra=[-84, 0, -2], rf=-2, it=[86, 0, 0], **off1, **torso(-54, 30), **legs(1.0, 0.6), rp=[0, 0, -6], **g)
+    deep = P(stab, ra=[-88, 0, -2], it=[86, 0, 34], **torso(-58, 34), rp=[0, 0, -7])
+    rip = P(S, ra=HS(-18, 10), rf=-12, it=[10, 0, 0], **({} if two else dict(la=[-30, 0, -30], lf=-60)), **torso(38, 8), **legs(0.5, 0.3), rp=[0, 0, -2], **g)
+    anim(f"{prefix}.exec", [(0, S), (0.40, load), (0.65, coil), (0.90, tense), (1.00, stab), (1.08, deep), (1.42, deep), (1.56, rip), (1.70, rip), (1.92, S)])
+    # the flurry: short, violent blows with the whole body behind them
+    cut_r2l(f"{prefix}.f1", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35, two=two)
+    cut_l2r(f"{prefix}.f2", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35, two=two)
+    chop(f"{prefix}.f3", S, 0.07, 0.25, power=1.3, two=two)
+    cut_r2l(f"{prefix}.f4", S, 0.06, 0.24, tilt=-18, power=1.4, low=0.5, two=two)
+    thrust(f"{prefix}.f5", S, 0.06, 0.24, power=1.25, two=two)
+
 DUR = {}    # filled by build.py from moves.js: animation -> lock-out ticks
 def build_attacks(DUR):
     c = lambda prev, S: chain(prev, DUR[prev], S)
@@ -313,21 +334,7 @@ def build_attacks(DUR):
     thrust("sword.c4", S, 0.20, 0.70, start=c("sword.c3", S), power=1.1)
     chop("sword.c5", S, 0.35, 1.0, start=c("sword.c4", S), power=1.25, hop=4)
     thrust("sword.dash", S, 0.25, 0.75)
-    # chest thrust on a stunned target: sink low and draw the blade right back, hold the tension, then step through and
-    # drive it straight in with the whole body; lean on it and twist; rip it out to the side
-    load = P(S, ra=[48, 0, 28], rf=-116, it=[70, 0, 0], la=[-84, 34, 0], lf=-28, **torso(68, 4), **legs(-0.2, 0.75), rp=[0, 0, 2.5])
-    tense = P(load, ra=[54, 0, 30], rf=-120, **torso(72, 2), rp=[0, 0, 3.2])
-    stab = P(S, ra=[-84, 0, -2], rf=-2, it=[86, 0, 0], la=[44, 0, -34], lf=-46, **torso(-54, 30), **legs(1.0, 0.6), rp=[0, 0, -6])
-    deep = P(stab, ra=[-88, 0, -2], it=[86, 0, 34], **torso(-58, 34), rp=[0, 0, -7])
-    rip = P(S, ra=HS(-18, 10), rf=-12, it=[10, 0, 0], la=[-30, 0, -30], lf=-60, **torso(38, 8), **legs(0.5, 0.3), rp=[0, 0, -2])
-    coil = P(load, ra=[50, 0, 29], rf=-118, **torso(70, 3), rp=[0, 0, 2.9])
-    anim("sword.exec", [(0, S), (0.40, load), (0.65, coil), (0.90, tense), (1.00, stab), (1.08, deep), (1.42, deep), (1.56, rip), (1.70, rip), (1.92, S)])
-    # the flurry: short, violent cuts with the whole body behind them
-    cut_r2l("sword.f1", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35)
-    cut_l2r("sword.f2", S, 0.06, 0.24, tilt=34, power=1.35, low=0.35)
-    chop("sword.f3", S, 0.07, 0.25, power=1.3)
-    cut_r2l("sword.f4", S, 0.06, 0.24, tilt=-18, power=1.4, low=0.5)
-    thrust("sword.f5", S, 0.06, 0.24, power=1.25)
+    finishers("sword", S)
     chop("sword.air", S, 0.20, 0.70, air=True)
     k = [(0, S), (0.12, P(S, ra=HS(20, 4), rf=-70, **torso(44, 4), **legs(0.2, 0.3)))] + whirl(S, 0.16, 0.44, 1)
     k += [(0.58, turned(P(S, ra=[-205, 0, 10], rf=-72, **torso(14, -16), **legs(-0.1, 0)), 1)),
@@ -335,6 +342,11 @@ def build_attacks(DUR):
           (0.81, turned(P(S, ra=[-20, 0, 2], rf=-6, **torso(-10, 36), **legs(0.9, 0.4)), 1)),
           (1.02, turned(P(S, ra=[-18, 0, 2], rf=-8, **torso(-10, 36), **legs(0.9, 0.4)), 1)), (1.3, turned(S, 1))]
     anim("sword.skill", k)
+    # shield bash: the shield arm is driven straight forward behind the shoulder
+    anim("shield.bash", [(0, S),
+        (0.12, P(S, la=[30, 0, -30], lf=-110, **torso(-50, 4), **legs(0.0, 0.5))),
+        (0.22, P(S, la=[-86, 10, 0], lf=-8, ra=[20, 0, 30], **torso(46, 22), **legs(1.0, 0.45), rp=[0, 0, -4])),
+        (0.42, P(S, la=[-86, 10, 0], lf=-8, ra=[20, 0, 30], **torso(48, 24), **legs(1.0, 0.45), rp=[0, 0, -4])), (0.7, S)])
     # ---- axe / mace (one hand, heavy head)
     chop("axe.c1", S, 0.30, 0.85, power=1.15)
     cut_r2l("axe.c2", S, 0.35, 0.95, start=c("axe.c1", S), tilt=25, power=1.2, low=0.2)
@@ -381,6 +393,7 @@ def build_attacks(DUR):
     cut_r2l("spear.c3", S, 0.30, 0.85, start=c("spear.c2", S), two=True, tilt=4, power=1.1, low=0.2)
     thrust("spear.dash", S, 0.20, 0.80, two=True, power=1.2)
     chop("spear.air", S, 0.20, 0.72, two=True, air=True)
+    finishers("spear", S, two=True)
     back = P(S, ra=[58, 0, 18], rf=-100, it=[44, 0, 0], grip=True, **torso(52, 4), **legs(-0.1, 0.3))
     out = P(S, ra=[-76, 0, 0], rf=-6, it=[82, 0, 0], grip=True, **torso(-40, 24), **legs(1.0, 0.45))
     anim("spear.skill", [(0, S), (0.14, back), (0.20, out), (0.42, out), (0.48, P(back, **torso(30, 8))), (0.55, P(out, ra=[-88, 0, 0], it=[92, 0, 0])),
@@ -392,6 +405,7 @@ def build_attacks(DUR):
     thrust("dagger.c3", S, 0.10, 0.38, start=c("dagger.c2", S), power=0.7)
     chop("dagger.c4", S, 0.20, 0.60, start=c("dagger.c3", S), power=0.9)
     cut_l2r("dagger.dash", S, 0.15, 0.60, tilt=10, power=1.1, low=0.5)
+    finishers("dagger", S)
     chop("dagger.air", S, 0.15, 0.58, air=True)
     k = [(0, S)]
     for i in range(6):

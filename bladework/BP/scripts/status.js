@@ -52,14 +52,14 @@ export function stun(entity, ticks = STUN.TICKS) {
 }
 
 /** Adds a blow (and the health it took) to the target's stagger meter. Returns true when this blow stunned it. */
-export function noteDamage(target, amount) {
+export function noteDamage(target, amount, extra = 0) {
   const t = now(), id = target.id;
   if (!alive(target) || isStunned(id) || t < (immune.get(id) ?? -1)) return false;
   const boss = UNSTOPPABLE.has(target.typeId), max = health(target)?.effectiveMax ?? 20;
   if (!isPlayer(target) && !boss && max < STUN.MOB_MIN_HEALTH) return false;
   const m = recent.get(id) ?? { v: 0, last: t };
   m.v = Math.max(0, m.v - Math.max(0, t - m.last - STUN.DECAY_DELAY) * STUN.DECAY);      // drained while left alone
-  m.v += boss ? STUN.BOSS_ADD : Math.min(STUN.MAX_ADD, STUN.PER_HIT + STUN.PER_SHARE * amount / max);
+  m.v += (boss ? STUN.BOSS_ADD : Math.min(STUN.MAX_ADD, STUN.PER_HIT + STUN.PER_SHARE * amount / max)) + extra * (boss ? 0.4 : 1);   // extra: moves made to stagger (shield bash)
   m.last = t; recent.set(id, m);
   if (m.v < 100) return false;
   stun(target);

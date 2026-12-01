@@ -50,7 +50,10 @@ function openMoves(player) {
   if (!w) body.push(tr("bw.ui.noweapon"));
   else {
     const cls = CLASSES[w.cls];
-    body.push({ text: "§l§6" }, tr("bw.class." + w.cls), { text: "§r\n\n" },
+    body.push({ text: "§l§6" }, tr("bw.class." + w.cls), { text: "§r\n§e" }, tr("bw.trait." + w.cls), { text: "§r\n\n" });
+    if (w.shield) body.push({ text: "§b" }, tr("bw.trait.shield"), { text: "§r\n\n" });
+    if (!cls.combo.length) body.push({ text: "§b" }, tr("bw.skill.bow"), { text: "§r - " }, tr("bw.skilldesc.bow"));
+    else body.push(
       tr("bw.ui.m.combo", { text: String(cls.combo.length) }), { text: "\n" },
       tr("bw.ui.m.dash"), { text: "\n" }, tr("bw.ui.m.air"), { text: "\n\n" },
       tr("bw.ui.m.skill", { text: `${cls.cost}%` }), { text: "\n§b" }, tr("bw.skill." + w.cls), { text: "§r - " },

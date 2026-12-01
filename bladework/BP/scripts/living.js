@@ -2,10 +2,11 @@
 // looping stance / walk / run / guard of the weapon style they hold. Everything plays in one controller
 // so a new animation always replaces the previous one.
 import { ANIM_TICKS } from "./generated_anims.js";
+import { CLASSES } from "./moves.js";
 
 export const STYLE = {
   sword: "onehand", axe: "onehand", mace: "onehand", longsword: "twohand", greatsword: "heavy",
-  spear: "spear", dagger: "dagger", saber: "saber", fist: "fist",
+  spear: "spear", dagger: "dagger", saber: "saber", fist: "fist", bow: "onehand",
 };
 
 function run(player, name, opts) {
@@ -36,7 +37,8 @@ export function tickLiving(player, st, w, t) {
   let busy = false;
   try { busy = player.isSwimming || player.isGliding || player.isSleeping || !!player.getComponent("minecraft:riding"); } catch { /* keep false */ }
   const idleFist = w?.cls === "fist" && t - (st.lastCombat ?? -999) > 200;
-  if (!w || busy || idleFist) { if (st.living || st.camOn) release(player, st); return; }
+  const plain = !!w && CLASSES[w.cls].noStance && t >= st.animUntil;      // the bow keeps the game's own poses (dodges still animate)
+  if (!w || busy || idleFist || plain) { if (st.living || st.camOn || (plain && st.animUntil)) release(player, st); return; }
   setCamera(player, st, st.cam === 1);        // 1 = the game's plain third person; 2 (dynamic) is driven from cinema.js
   if (t < st.animUntil) return;
   let state = "idle";
