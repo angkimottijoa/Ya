@@ -144,11 +144,13 @@ function resolve(player, st, cur, hit, index) {
   }
   const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
   for (const e of targets) {
-    const dmg = cur.w.dmg * hit.mult * boost;
+    const dmg = cur.w.dmg * hit.mult * boost, before = health(e)?.currentValue;
     scriptDamage(player, e, dmg);
     if (!alive(e)) continue;
+    const now2 = health(e)?.currentValue;
+    const lost = before !== undefined && now2 !== undefined ? Math.max(0, before - now2) : dmg;    // what actually got through armour
     hitEffects(player, cur, hit, e);
-    if (cur.exec) pierce(e); else noteDamage(e, dmg);
+    if (cur.exec) pierce(e); else noteDamage(e, lost);
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
   if (!targets.length) return;

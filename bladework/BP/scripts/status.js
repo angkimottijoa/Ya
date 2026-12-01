@@ -6,11 +6,11 @@ import { action } from "./living.js";
 import { now, alive, health, effect, sfx, facing, starburst, glow } from "./util.js";
 
 export const STUN = {
-  WINDOW: 80,          // damage taken within this many ticks counts as one "series of hits" (a full chain fits)
-  PLAYER_DAMAGE: 12,   // series damage that stuns a player
-  MOB_SHARE: 0.6,      // ...or this share of a mob's max health (at most 40); mobs under MOB_MIN_HEALTH are never stunned
-  MOB_MIN_HEALTH: 30,
-  BOSS_DAMAGE: 50,     // series damage that stuns a boss-class mob
+  WINDOW: 40,          // losing SHARE of max health within this many ticks (2 s) causes a stun
+  SHARE: 0.4,
+  MOB_MIN_HEALTH: 30,  // mobs with less health than this are never stunned (one blow would do it)
+  BOSS_WINDOW: 80,     // boss-class mobs have far too much health for that rule: a fixed amount in 4 s instead
+  BOSS_DAMAGE: 50,
   TICKS: 60,           // stun length (3 s)
   PIERCE_BONUS: 20,    // extra stun when the chest thrust lands (1 s)
   IMMUNITY: 100,       // no new stun for this long after one ends
@@ -50,18 +50,18 @@ export function stun(entity, ticks = STUN.TICKS) {
   action(entity, st, "onehand.stun", t);
 }
 
-/** Counts a hit towards a stun. Returns true when this hit caused one. */
+/** Counts health lost to a hit towards a stun. Returns true when this hit caused one. */
 export function noteDamage(target, amount) {
   const t = now(), id = target.id;
   if (!alive(target) || isStunned(id) || t < (immune.get(id) ?? -1)) return false;
-  const list = (recent.get(id) ?? []).filter(h => t - h.t <= STUN.WINDOW);
+  const boss = UNSTOPPABLE.has(target.typeId), max = health(target)?.effectiveMax ?? 20;
+  if (!isPlayer(target) && !boss && max < STUN.MOB_MIN_HEALTH) return false;
+  const window = boss ? STUN.BOSS_WINDOW : STUN.WINDOW;
+  const list = (recent.get(id) ?? []).filter(h => t - h.t <= window);
   list.push({ t, dmg: amount }); recent.set(id, list);
   const total = list.reduce((sum, h) => sum + h.dmg, 0);
-  const max = health(target)?.effectiveMax ?? 20;
-  if (!isPlayer(target) && max < STUN.MOB_MIN_HEALTH) return false;      // small mobs simply die; they are not worth a stun
-  // bosses (warden, wither, ...) can be stunned too, but it takes more
-  const need = isPlayer(target) ? STUN.PLAYER_DAMAGE : UNSTOPPABLE.has(target.typeId) ? STUN.BOSS_DAMAGE : Math.min(40, max * STUN.MOB_SHARE);
-  if (total < need) return false;
+  const need = boss ? STUN.BOSS_DAMAGE : max * STUN.SHARE;
+  if (total < need || list.length < 2) return false;      // never from a single blow: it takes a series
   stun(target);
   return true;
 }
@@ -115,6 +115,6 @@ export function tickStatus() {
   }
   if (t % 200 === 0) {
     for (const [id, until] of immune) if (until < t) immune.delete(id);
-    for (const [id, list] of recent) if (!list.some(h => t - h.t <= STUN.WINDOW)) recent.delete(id);
+    for (const [id, list] of recent) if (!list.some(h => t - h.t <= STUN.BOSS_WINDOW)) recent.delete(id);
   }
 }
