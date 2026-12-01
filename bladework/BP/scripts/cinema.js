@@ -94,7 +94,8 @@ export function tickDynamicCamera(player, st, w, t) {
     const fl = foe.location, k = DYN.LOCK_PULL;
     look = { x: look.x + (fl.x - look.x) * k, y: look.y + (fl.y + 1 - look.y) * k, z: look.z + (fl.z - look.z) * k };
   }
-  let dist = DYN.DIST + (player.isSprinting ? DYN.SPRINT : 0) + (t < st.busyUntil ? DYN.FIGHT : 0) + (st.guarding ? DYN.GUARD : 0);
+  const flurry = t < (st.frenzyUntil ?? 0);                    // held steady while blows rain down
+  let dist = DYN.DIST + (player.isSprinting ? DYN.SPRINT : 0) + (flurry || t < st.busyUntil ? DYN.FIGHT : 0) + (st.guarding ? DYN.GUARD : 0);
   const back = norm({ x: pivot.x - look.x, y: pivot.y - look.y, z: pivot.z - look.z });
   let want = { x: back.x * dist + r.x * DYN.SIDE, y: back.y * dist + DYN.UP, z: back.z * dist + r.z * DYN.SIDE };
   const len = Math.hypot(want.x, want.y, want.z), dir = { x: want.x / len, y: want.y / len, z: want.z / len };
@@ -106,7 +107,12 @@ export function tickDynamicCamera(player, st, w, t) {
       reach = Math.max(0.7, Math.min(len, Math.hypot(b.x + fl.x - pivot.x, b.y + fl.y - pivot.y, b.z + fl.z - pivot.z) - 0.3));
     }
   } catch { /* ray unavailable */ }
-  const eye = { x: pivot.x + dir.x * reach, y: pivot.y + dir.y * reach, z: pivot.z + dir.z * reach };
+  let eye = { x: pivot.x + dir.x * reach, y: pivot.y + dir.y * reach, z: pivot.z + dir.z * reach };
+  // Smoothed: the camera glides towards where it should be instead of jumping there (slower still during a flurry).
+  const k = flurry ? 0.16 : 0.45, mix = (a, b) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 8;
+  if (st.dynEye && st.dynOn && !far(st.dynEye, eye)) { eye = mix(st.dynEye, eye); look = mix(st.dynLook, look); }
+  st.dynEye = eye; st.dynLook = look;
   try {
     player.camera.setCamera("minecraft:free", { location: eye, facingLocation: look, easeOptions: { easeTime: 0.1, easeType: "Linear" } });
     st.dynOn = true;

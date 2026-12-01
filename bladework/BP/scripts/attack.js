@@ -157,7 +157,9 @@ function resolve(player, st, cur, hit, index) {
   if (hit.quake) quake(player, hit.range, themeOf(cur));
   if (!targets.length) return;
   hitSound(player, cur);
-  shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");   // the view kicks with every hit that lands
+  // the view kicks with every hit that lands - but a flurry lands six blows a second, so there it is only a tremor
+  if (cur.frenzy) shake(player, 0.08, 0.08);
+  else shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");
   if (!cur.exec) effect(player, "slowness", 2, 3);                                 // hit-stop on the attacker: barely a beat (the thrust has its own, longer one)
   if (!cur.isSkill) st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + cls.gain * Math.min(targets.length, 3));
   st.lastCombat = t;
@@ -320,8 +322,8 @@ export function startAttack(player, st, w) {
     const e = picked.frenzy;
     const to = alive(e) ? flat({ x: e.location.x - player.location.x, z: e.location.z - player.location.z }) : null;
     const gap = alive(e) ? Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z) : 0;
-    if (to && gap > 1.6) knock(player, to, Math.min(0.9, gap * 0.3), 0);
-    shake(player, 0.35, 0.1, "rotational");
+    if (to && gap > 2.2) knock(player, to, Math.min(0.6, gap * 0.2), 0);      // only close the distance if it has really opened up
+    st.frenzyUntil = t + CFG.FRENZY_TICKS + 4;
     showLines(st, t, CFG.FRENZY_TICKS + 3);              // white focus lines flickering over the screen: ta-da-da-da
   } else if (move.lunge) {
     const l = move.lunge;
