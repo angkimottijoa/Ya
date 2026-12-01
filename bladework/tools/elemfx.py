@@ -236,22 +236,12 @@ def _taper(t, head=0.5):
     return np.clip(t / 0.5, 0, 1) ** 0.7 * np.clip((1 - t) / head, 0, 1) ** 0.6
 
 def stroke_tide():
-    """Streams of water: three striped ribbons that weave over one another, with curls of white foam riding the outer
-    edge and breaking at the head, and droplets flung off - drawn with a dark line round everything, like a woodblock wave."""
+    """Water in layers, like successive waves: five thin striped streams, each on its own track with clear water-free
+    gaps between them, each starting and ending at a different point of the cut and breaking into its own curl of foam
+    at its head. Droplets are flung off the outside. A dark line runs round everything, like a woodblock wave."""
     xx, yy, r, a, t, on = _polar()
-    img = np.zeros((SN, SN, 4)); NAVY, DEEP, BLUE, CYAN, PALE, WHITE = (10, 30, 96), (22, 78, 180), (40, 132, 228), (96, 200, 250), (190, 238, 255), (255, 255, 255)
-    for off, amp, freq, ph, w0 in ((0.27, 0.065, 8.0, 0.6, 0.17), (0.00, 0.050, 6.0, 2.4, 0.20), (0.13, 0.085, 10.0, 4.0, 0.16)):     # back to front
-        mid = SR_ - off - w0 * 0.5 + amp * np.sin(t * freq + ph) * np.clip(t * 3, 0, 1)
-        half = w0 * 0.5 * _taper(t, 0.25) + 1e-6
-        d = (r - mid) / half                                             # -1 inner edge .. 1 outer edge
-        inside = (np.abs(d) <= 1) & on & (t > 0.02)
-        stripe = np.sin((d * 1.9 + 0.2) * math.pi + np.sin(t * 9 + ph) * 0.5)        # a few broad bands that drift across the ribbon
-        col = np.where(stripe > 0.72, 4, np.where(stripe > 0.15, 3, np.where(stripe > -0.45, 2, 1)))
-        col = np.where(np.abs(d) > 0.86, 0, col)                         # the outline
-        col = np.where((d > 0.30) & (d < 0.50) & (np.sin(t * 38 + ph * 9) > -0.35), 5, col)      # a broken white highlight running along it
-        col = np.where((d > -0.62) & (d < -0.50), 0, col)                # and a dark line inside, like the reference woodblock waves
-        pal = np.array([NAVY, DEEP, BLUE, CYAN, PALE, WHITE])
-        img[inside, :3] = pal[col[inside]]; img[inside, 3] = 255
+    img = np.zeros((SN, SN, 4)); NAVY, DEEP, BLUE, CYAN, PALE, WHITE = (10, 34, 104), (24, 92, 196), (44, 150, 236), (110, 212, 252), (200, 242, 255), (255, 255, 255)
+    pal = np.array([NAVY, DEEP, BLUE, CYAN, PALE, WHITE])
     def curl(cx, cy, rad, turn=1):
         """One curl of foam: a white disc with a dark edge and a spiral line wound inside it."""
         d = np.hypot(xx - cx, yy - cy)
@@ -260,32 +250,44 @@ def stroke_tide():
             u = k / (rad * 20); rr = rad * 0.8 * (1 - u) ** 0.9; ang = turn * u * 1.8 * math.tau
             px, py = int(round(cx + math.cos(ang) * rr)), int(round(cy + math.sin(ang) * rr))
             if 0 <= px < SN and 0 <= py < SN: img[py, px] = (NAVY if u < 0.75 else BLUE) + (255,)
-    def foam(rr, tt, rad, turn=1):                                       # a clump: one big curl and smaller ones beside it
-        x, y = _xy(rr, tt)
-        for ox, oy, k in ((0, 0, 1.0), (rad * 1.05, rad * 0.3, 0.62), (-rad * 0.85, rad * 0.55, 0.55), (rad * 0.2, -rad * 1.0, 0.5)):
-            curl(x + ox, y + oy, rad * k, turn)
+    # track (distance inside the outer edge), where it starts and ends along the cut, how much it wanders, width
+    layers = ((0.40, 0.00, 0.62, 0.030, 7.0, 0.050), (0.30, 0.10, 0.78, 0.034, 6.0, 0.056), (0.20, 0.04, 0.90, 0.030, 8.0, 0.060),
+              (0.10, 0.20, 0.97, 0.026, 6.5, 0.056), (0.00, 0.12, 0.84, 0.024, 7.5, 0.048))
+    for n, (off, t0, t1, amp, freq, w0) in enumerate(layers):
+        u = np.clip((t - t0) / (t1 - t0), 0, 1)                           # 0..1 along this stream only
+        mid = SR_ - off - w0 * 0.5 + amp * np.sin(u * freq + n * 1.9) + 0.035 * u ** 3        # each lifts a little as it breaks
+        half = w0 * 0.5 * np.clip(u / 0.35, 0, 1) ** 0.8 * np.clip((1 - u) / 0.06, 0, 1) ** 0.5 + 1e-6    # a long thin tail, a blunt head
+        d = (r - mid) / half
+        inside = (np.abs(d) <= 1) & on & (t > t0) & (t < t1)
+        col = np.where(d > 0.25, 4, np.where(d > -0.2, 3, np.where(d > -0.6, 2, 1)))           # light on the outside, deep on the inside
+        col = np.where(np.abs(d) > 0.80, 0, col)                          # the outline
+        col = np.where((d > 0.42) & (d < 0.66) & (np.sin(u * 34 + n) > -0.2), 5, col)          # a broken white glint along the crest
+        img[inside, :3] = pal[col[inside]]; img[inside, 3] = 255
     rnd = random.Random(5)
-    for tt in (0.14, 0.29, 0.45, 0.61, 0.75): foam(SR_ + 0.03 - rnd.random() * 0.05, tt, 5.5 + rnd.random() * 2.5, rnd.choice([-1, 1]))
-    for tt in (0.22, 0.5, 0.68): foam(SR_ - 0.42 + rnd.random() * 0.04, tt, 4.5 + rnd.random() * 2, rnd.choice([-1, 1]))
-    for rr, tt, rad in ((SR_ - 0.05, 0.90, 10.5), (SR_ - 0.24, 0.95, 8.5), (SR_ + 0.04, 0.82, 7.5), (SR_ - 0.38, 0.88, 6.5), (SR_ - 0.16, 0.99, 6.0)): foam(rr, tt, rad)       # the breaking head
-    for _ in range(64):                                                  # droplets, thickest round the head
-        tt = rnd.random() ** 0.6; x, y = _xy(SR_ - 0.14 + (rnd.random() - 0.5) * 0.44, tt); x, y = int(x), int(y)
-        if 1 <= x < SN - 2 and 1 <= y < SN - 2 and img[y, x, 3] == 0:
+    for n, (off, t0, t1, amp, freq, w0) in enumerate(layers):             # every stream breaks into foam at its own head
+        rh = SR_ - off - w0 * 0.5 + amp * math.sin(freq + n * 1.9) + 0.035
+        x, y = _xy(rh, t1); big = 4.2 + 1.6 * rnd.random()
+        curl(x, y, big, 1 if n % 2 else -1)
+        x2, y2 = _xy(rh + 0.05, t1 - 0.035); curl(x2, y2, big * 0.6, -1 if n % 2 else 1)
+        x3, y3 = _xy(rh - 0.04, t1 + 0.02); curl(x3, y3, big * 0.45)
+    for _ in range(54):                                                   # droplets flung outward, more of them towards the heads
+        tt = rnd.random() ** 0.55; x, y = _xy(SR_ + 0.05 - rnd.random() * 0.6, tt); x, y = int(x), int(y)
+        if 1 <= x < SN - 2 and 1 <= y < SN - 2 and img[y, x, 3] == 0 and img[y, x + 1, 3] == 0:
             img[y, x] = WHITE + (255,)
-            if rnd.random() < 0.4: img[y, x + 1] = WHITE + (255,)
+            if rnd.random() < 0.35: img[y, x + 1] = PALE + (255,)
     return outline(img, NAVY)
 
 def stroke_ember():
     """A crescent of fire: a white-hot leading edge, the inner side torn into tongues that trail back towards the tail."""
     xx, yy, r, a, t, on = _polar()
     depth = SR_ - r                                                       # > 0 inside the outer edge
-    tongues = noise(t * 26 - depth * 22, depth * 9, 31) * 0.65 + noise(t * 60 - depth * 40, depth * 20, 33) * 0.35
+    tongues = noise(t * 46 - depth * 30, depth * 9, 31) * 0.6 + noise(t * 96 - depth * 52, depth * 20, 33) * 0.4      # many narrow tongues, close together
     width = 0.36 * _taper(t) * (0.45 + 1.0 * tongues) + 1e-6
     d = depth / width                                                     # 0 at the rim .. 1 at the flame tips
-    field = np.where((d >= 0) & (d <= 1) & on, (1 - d) ** 0.85 * (0.55 + 0.6 * np.clip(t * 1.4, 0, 1)) + 0.12 * (tongues - 0.5), 0)
+    field = np.where((d >= 0) & (d <= 1) & on, np.clip(1 - d, 0, 1) ** 0.85 * (0.55 + 0.6 * np.clip(t * 1.4, 0, 1)) + 0.12 * (tongues - 0.5), 0)
     img = bands(field, FIRE)
     rnd = random.Random(8)
-    for _ in range(40):                                                   # sparks shed on the inner side
+    for _ in range(70):                                                   # sparks shed on the inner side
         tt = rnd.random(); x, y = _xy(SR_ - 0.25 - rnd.random() * 0.3, tt); x, y = int(x), int(y)
         if img[y, x, 3] == 0: img[y, x] = rnd.choice([(255, 214, 90), (255, 132, 22)]) + (255,)
     return outline(img, (96, 12, 8))
@@ -312,34 +314,35 @@ def stroke_storm():
     return bands(field, [(0.08, (40, 70, 190, 160)), (0.3, (110, 176, 255, 235)), (0.52, (255, 232, 110)), (0.70, (255, 252, 190)), (0.84, (255, 255, 255))])
 
 def stroke_frost():
-    """A hard, thin crescent of ice with crystals standing out of its edge: long spikes that lean back from the cut."""
-    xx, yy, r, a, t, on = _polar()
-    img = np.zeros((SN, SN, 4)); EDGE, DARK, MID, LIGHT, WHITE = (22, 60, 132), (64, 118, 208), (112, 176, 240), (190, 232, 255), (255, 255, 255)
-    width = 0.10 * _taper(t, 0.2) + 1e-6
-    d = (SR_ - 0.10 - r) / width + 1                                      # the blade of ice itself: 0 outer .. 1 inner
-    inside = (d >= 0) & (d <= 1) & on
-    col = np.where(d < 0.22, 4, np.where(d < 0.5, 3, np.where(d < 0.8, 2, 1)))
-    col = np.where((np.floor(t * 34) % 5 == 0) & (d > 0.25), np.maximum(col - 1, 1), col)          # facets along its length
-    pal = np.array([EDGE, DARK, MID, LIGHT, WHITE]); img[inside, :3] = pal[col[inside]]; img[inside, 3] = 255
-    rnd = random.Random(21)
-    def spike(tt, length, base_w, lean):
-        """A crystal from the crescent's outer edge outwards, its tip dragged back along the arc by `lean`."""
-        bx, by = _xy(SR_ - 0.10, tt); tx, ty = _xy(SR_ - 0.10 + length, tt - lean)
-        ax, ay = tx - bx, ty - by; L = math.hypot(ax, ay) or 1; ux, uy = ax / L, ay / L
-        k = ((xx - bx) * ux + (yy - by) * uy) / L                         # 0 at the base .. 1 at the tip
-        s = (xx - bx) * -uy + (yy - by) * ux                              # signed distance from the axis
-        half = base_w * (1 - k) ** 0.9
-        m = (k >= -0.05) & (k <= 1) & (np.abs(s) <= half)
-        c = np.where(np.abs(s) > half - 1.0, 0, np.where(np.abs(s) < 0.6, 4, np.where(s < 0, 3, 2)))
-        c = np.where((k > 0.86) & (c > 0), 4, c)
-        img[m, :3] = pal[c[m]]; img[m, 3] = 255
-    for i in range(13):
-        tt = 0.12 + i * 0.066
-        spike(tt, (0.10 + 0.16 * rnd.random()) * (0.5 + _taper(np.array(tt), 0.3)), 2.2 + rnd.random() * 1.6, 0.03 + rnd.random() * 0.05)
-    for i in range(7): spike(0.2 + i * 0.1, -(0.06 + 0.07 * rnd.random()), 1.6, 0.04)             # a few short ones inward
-    for _ in range(34):                                                   # ice dust
-        x, y = _xy(SR_ - 0.1 + (rnd.random() - 0.4) * 0.45, rnd.random()); x, y = int(x), int(y)
-        if 0 <= x < SN and 0 <= y < SN and img[y, x, 3] == 0: img[y, x] = rnd.choice([WHITE, LIGHT]) + (255,)
+    """Ice, and nothing flowing about it: no smooth curve anywhere. The cut is a chain of flat, angular plates - like a
+    sheet of ice broken along the arc - nearly white, with hard facets, and long crystals driven out through its edge."""
+    from PIL import ImageDraw
+    EDGE, DARK, MID, LIGHT, WHITE = (30, 70, 140), (120, 170, 226), (176, 216, 246), (226, 244, 255), (255, 255, 255)
+    im = Image.new("RGBA", (SN, SN), (0, 0, 0, 0)); d = ImageDraw.Draw(im); rnd = random.Random(21)
+    N = 12; ts = [0.05 + 0.9 * k / N for k in range(N + 1)]
+    taper = lambda tt: min(1, tt / 0.3) ** 0.8 * min(1, (1 - tt) / 0.18) ** 0.7
+    outer = [SR_ - 0.08 + rnd.uniform(-0.035, 0.045) for _ in ts]         # corners, not a curve
+    inner = [o - (0.05 + 0.10 * taper(tt)) * rnd.uniform(0.75, 1.2) for o, tt in zip(outer, ts)]
+    for k in range(N):                                                    # the plates: each split corner to corner into two flat faces
+        a0, a1, b0, b1 = _xy(outer[k], ts[k]), _xy(outer[k + 1], ts[k + 1]), _xy(inner[k], ts[k]), _xy(inner[k + 1], ts[k + 1])
+        d.polygon([a0, a1, b0], fill=(WHITE if k % 3 == 0 else LIGHT) + (255,)); d.polygon([a1, b1, b0], fill=(MID if k % 2 else DARK) + (255,))
+        d.line([a0, a1], fill=WHITE + (255,)); d.line([b0, a1], fill=EDGE + (255,)); d.line([a0, b0], fill=EDGE + (255,))
+    def crystal(tt, length, w, lean, inward=False):
+        """A long pointed crystal through the edge: a lit face, a shaded face, a white ridge."""
+        base_r = (inner if inward else outer)[min(N, int(round((tt - 0.05) / 0.9 * N)))]
+        bx, by = _xy(base_r - (0.02 if not inward else -0.02), tt); tx, ty = _xy(base_r + (-length if inward else length), tt - lean)
+        ax, ay = tx - bx, ty - by; L = math.hypot(ax, ay) or 1; nx, ny = -ay / L * w, ax / L * w
+        mx, my = bx + ax * 0.22, by + ay * 0.22                            # widest a little way up from the base
+        d.polygon([(bx, by), (mx + nx, my + ny), (tx, ty)], fill=LIGHT + (255,)); d.polygon([(bx, by), (mx - nx, my - ny), (tx, ty)], fill=DARK + (255,))
+        d.line([(bx, by), (tx, ty)], fill=WHITE + (255,))
+    for k in range(11): crystal(0.14 + k * 0.074, (0.13 + 0.17 * rnd.random()) * (0.55 + 0.6 * taper(0.14 + k * 0.074)), 2.6 + 2.2 * rnd.random(), 0.02 + 0.05 * rnd.random())
+    for k in range(6): crystal(0.2 + k * 0.12, 0.07 + 0.08 * rnd.random(), 2.0 + rnd.random(), 0.03, inward=True)
+    img = np.asarray(im).astype(float).copy()
+    for _ in range(40):                                                   # splinters and frost dust
+        x, y = _xy(SR_ - 0.1 + (rnd.random() - 0.35) * 0.5, rnd.random()); x, y = int(x), int(y)
+        if 1 <= x < SN - 1 and 1 <= y < SN - 1 and img[y, x, 3] == 0:
+            img[y, x] = WHITE + (255,)
+            if rnd.random() < 0.3: img[y - 1, x] = img[y + 1, x] = img[y, x - 1] = img[y, x + 1] = LIGHT + (255,)      # a little four-point glint
     return outline(img, EDGE)
 
 def strokes(folder):

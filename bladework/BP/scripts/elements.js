@@ -205,7 +205,7 @@ export function elementSkill(player, st, cur, h) {
  *   frost - the air freezes behind the blade: chips of ice and snow along the arc, crystals at its end
  */
 export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
-  const th = ELEMENTS[el].palette[1], turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * 1.1));
+  const th = ELEMENTS[el].palette[1], turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * (el === "ember" ? 2.0 : 1.1)));      // fire stands closer together
   const pt = (a, r = radius) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
   const tan = a => ({ x: -S.x * Math.sin(a) + T.x * Math.cos(a), y: -S.y * Math.sin(a) + T.y * Math.cos(a), z: -S.z * Math.sin(a) + T.z * Math.cos(a) });
   const size = big ? 1.3 : 1;
@@ -219,7 +219,7 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
         if (k === n) sprite(dim, "bw:el_bubble", p);
       } else if (el === "ember") {
         sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.25, z: p.z }, (0.9 + (k % 3) * 0.25) * size, 0.3 + (k % 2) * 0.15);
-        if (k % 4 === 2) sprite(dim, "bw:el_ash", p);
+        if (k % 6 === 3) sprite(dim, "bw:el_ash", p);
       } else if (el === "storm") {
         const q = pt(turn * Math.min(n, k + 1) / n, radius * (0.82 + Math.random() * 0.3)), d = { x: q.x - p.x, y: q.y - p.y + (Math.random() - 0.5) * 0.5, z: q.z - p.z }, len = Math.hypot(d.x, d.y, d.z) || 1;
         streak(dim, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2 }, { x: d.x / len, y: d.y / len, z: d.z / len }, len * 1.3, k % 2 ? th.main : [1, 1, 1]);   // a jagged thread

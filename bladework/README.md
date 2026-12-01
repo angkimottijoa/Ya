@@ -112,9 +112,10 @@ wind-up, the climax as the last blow lands, and an aftermath - geysers where the
 a second echoing strike of lightning, ice that shatters all at once.
 
 The cut itself has a **different shape for each element** (see `element_strokes_preview.png`) rather than one arc in
-four colours: streams of water - striped ribbons weaving over each other, with curls of white foam on the outer edge
-and breaking at the head; a crescent of fire torn into tongues that trail back; two jagged lines of lightning forking
-outwards; and a thin, hard blade of ice with crystals standing out of its edge.
+four colours: water in layers - five thin streams, each on its own track with clear gaps between, each breaking into
+its own curl of foam; a crescent of fire torn into many narrow tongues that trail back; two jagged lines of lightning
+forking outwards; and ice with no curve in it at all - a chain of flat, nearly white plates with long crystals driven
+out through the edge.
 
 Every cut and thrust of an elemental weapon also leaves its element along the blade's real path, on top of that
 stroke: a ribbon of spray and small crests (tide), a row of flames that stands for a moment (ember), a broken, jagged
