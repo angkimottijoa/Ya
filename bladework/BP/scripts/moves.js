@@ -110,26 +110,26 @@ export const CLASSES = {
   dagger: {
     gain: 5, cost: 80, guard: true, strikes: 2, back: 1.6, dodgeCd: 9,
     combo: [
-      m("dagger.c1", 8, [h(3, 1.0, 2.0, 110, 3, 0.25, 0, { side: -1 })], { lunge: { t: 2, f: 0.7 }, fx: 0, vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.2, 0.3], 2.1)] }),   // quick cut
-      m("dagger.c2", 11, [h(4, 1.2, 2.1, 130, 5, 0.4, 0, { side: 1 })], { lunge: { t: 2, f: 0.6 }, fx: 0, vfx: [arc(3, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.2, 0.3], 2.4)] }),   // reverse-grip rip
-      m("dagger.c3", 13, [h(4, 0.8, 2.1, 360, 4, 0.2), h(6, 0.9, 2.1, 360, 6, 0.6)],
+      m("dagger.c1", 8, [h(3, 1.0, 1.8, 110, 3, 0.25, 0, { side: -1 })], { lunge: { t: 2, f: 0.7 }, fx: 0, vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.2, 0.3], 2.1)] }),   // quick cut
+      m("dagger.c2", 11, [h(4, 1.2, 1.9, 130, 5, 0.4, 0, { side: 1 })], { lunge: { t: 2, f: 0.6 }, fx: 0, vfx: [arc(3, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.2, 0.3], 2.4)] }),   // reverse-grip rip
+      m("dagger.c3", 13, [h(4, 0.8, 1.9, 360, 4, 0.2), h(6, 0.9, 1.9, 360, 6, 0.6)],
         { lunge: { t: 2, f: 0.7 }, fx: 1, vfx: [arc(3, [0, -1, 0], [1, 0, 0], [0, 1.1, 0], 2.5, 400), arc(5, [0.15, -1, 0], [-1, 0, 0], [0, 1.35, 0], 2.7, 300)] }),          // spin, two cuts
-      m("dagger.c4", 18, [h(8, 2.0, 2.1, 120, 14, 0.6, 0, { quake: true })],
+      m("dagger.c4", 18, [h(8, 2.0, 1.9, 120, 14, 0.6, 0, { quake: true })],
         { lunge: { t: 4, f: 0.9, up: 0.42 }, heavy: true, fx: 2, vfx: [arc(6, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.4, 0.5], 2.7, 150)] }),                                       // leaping stab
     ],
     exec: m("dagger.exec", 38, [h(20, 2.2, 5.0, 360, 0, 0.2)], { lunge: { t: 18, f: 1.6 }, fx: 2, thrust: true, vfx: [line(19, [0.25, 1.25, 0.5], [0.25, 1.25, 3.6])] }),
     flurry: [
-      m("dagger.f1", 4, [h(1, 0.8, 2.2, 140, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.1)] }),
-      m("dagger.f2", 4, [h(1, 0.8, 2.2, 140, 0, 0.05, 0, { side: 1 })], { fx: 0, vfx: [arc(0, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.3, 0.3], 2.1)] }),
-      m("dagger.f5", 4, [h(1, 0.9, 2.3, 40, 0, 0.05)], { fx: 1, thrust: true, vfx: [line(0, [0.25, 1.25, 0.4], [0.25, 1.25, 3.2])] }),
-      m("dagger.f4", 4, [h(1, 0.8, 2.2, 140, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.6, -0.5], [0, 1.1, 0.3], 2.2)] }),
-      m("dagger.f3", 4, [h(1, 0.9, 2.2, 140, 0, 0.05)], { fx: 1, vfx: [arc(0, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.3, 0.5], 2.3, 150)] }),
+      m("dagger.f1", 4, [h(1, 0.8, 2.0, 140, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.1)] }),
+      m("dagger.f2", 4, [h(1, 0.8, 2.0, 140, 0, 0.05, 0, { side: 1 })], { fx: 0, vfx: [arc(0, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.3, 0.3], 2.1)] }),
+      m("dagger.f5", 4, [h(1, 0.9, 2.1, 40, 0, 0.05)], { fx: 1, thrust: true, vfx: [line(0, [0.25, 1.25, 0.4], [0.25, 1.25, 3.2])] }),
+      m("dagger.f4", 4, [h(1, 0.8, 2.0, 140, 0, 0.05, 0, { side: -1 })], { fx: 0, vfx: [arc(0, RIGHT_TO_LEFT, [0.85, 0.6, -0.5], [0, 1.1, 0.3], 2.2)] }),
+      m("dagger.f3", 4, [h(1, 0.9, 2.0, 140, 0, 0.05)], { fx: 1, vfx: [arc(0, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.3, 0.5], 2.3, 150)] }),
     ],
-    dash: m("dagger.dash", 11, [h(4, 1.6, 2.2, 130, 8, 0.4, 0, { side: 1 })], { lunge: { t: 2, f: 1.7 }, fx: 1, vfx: [arc(3, LEFT_TO_RIGHT, [-0.85, 0.1, -0.5], [0, 1.0, 0.3], 2.4)] }),
-    air: m("dagger.air", 10, [h(3, 1.6, 1.9, 90, 8, 0.2)], { fx: 2, vfx: [arc(2, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.2, 0.5], 2.3, 150)] }),
+    dash: m("dagger.dash", 11, [h(4, 1.6, 2.0, 130, 8, 0.4, 0, { side: 1 })], { lunge: { t: 2, f: 1.7 }, fx: 1, vfx: [arc(3, LEFT_TO_RIGHT, [-0.85, 0.1, -0.5], [0, 1.0, 0.3], 2.4)] }),
+    air: m("dagger.air", 10, [h(3, 1.6, 1.7, 90, 8, 0.2)], { fx: 2, vfx: [arc(2, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.2, 0.5], 2.3, 150)] }),
     // Hundred Fangs: six stabs in a blur, then one deep thrust.
     skill: m("dagger.skill", 22,
-      [2, 4, 6, 8, 10, 12].map(t => h(t, 0.7, 2.2, 70, 6, 0.02)).concat([h(16, 2.0, 2.4, 50, 20, 1.1)]),
+      [2, 4, 6, 8, 10, 12].map(t => h(t, 0.7, 2.0, 70, 6, 0.02)).concat([h(16, 2.0, 2.2, 50, 20, 1.1)]),
       { iframes: 8, thrust: true,
         // a lattice of small crossing cuts, each on its own slant, closing in a single piercing line
         vfx: [arc(2, [0.6, -1, 0], [0.8, 0.5, -0.4], [0, 1.25, 0.6], 1.7, 170), arc(4, [-0.6, 1, 0], [-0.8, 0.5, -0.4], [0, 1.25, 0.6], 1.7, 170),
