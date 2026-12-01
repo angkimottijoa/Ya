@@ -285,7 +285,7 @@ def stroke_tide():
     """Streams of water: two thin ribbons that weave over one another, each shading once from deep blue to pale, with curls of white foam riding the
     outer edge and breaking at the head, and droplets flung off - a dark line round everything, like a woodblock wave."""
     xx, yy, r, a, t, on = _polar()
-    img = np.zeros((SN, SN, 4)); NAVY, DEEP, BLUE, CYAN, PALE, WHITE = (10, 30, 96), (22, 78, 180), (40, 132, 228), (96, 200, 250), (190, 238, 255), (255, 255, 255)
+    img = np.zeros((SN, SN, 4)); NAVY, DEEP, BLUE, CYAN, PALE, WHITE = (6, 18, 70), (14, 44, 140), (24, 84, 204), (60, 150, 236), (150, 214, 250), (255, 255, 255)     # a deep, royal blue
     sc = SN / 160.0                                                      # (pixel sizes below were chosen at 160 px)
     # the whole stroke is a narrow band: the three ribbons run close together (about a fifth of the radius, all told)
     for off, amp, freq, ph, w0 in ((0.105, 0.030, 8.0, 0.6, 0.085), (0.00, 0.026, 6.0, 2.4, 0.095)):     # two ribbons only: the inner, then the outer over it
@@ -293,11 +293,14 @@ def stroke_tide():
         half = w0 * 0.5 * _taper(t, 0.25) + 1e-6
         d = (r - mid) / half                                             # -1 inner edge .. 1 outer edge
         inside = (np.abs(d) <= 1) & on & (t > 0.02)
-        stripe = np.sin((d * 1.9 + 0.2) * math.pi + np.sin(t * 9 + ph) * 0.5)        # a few broad bands that drift across the ribbon
-        g = d + 0.18 * stripe                                            # all four blues, but each only once: deep inside, pale at the outer edge,
-        col = np.where(g > 0.45, 4, np.where(g > 0.0, 3, np.where(g > -0.45, 2, 1)))      # the boundaries drifting a little along the ribbon
+        # Three flat stripes with hard edges, mostly deep blue: a dark inner stripe, a broad royal one, and a narrow lighter
+        # one at the outer side - parted by a thin dark line and by a line of white, the way a woodblock wave is striped.
+        g = d + 0.05 * np.sin(t * 9 + ph)                                # the stripes sway a little along the ribbon, but stay sharp
+        col = np.where(g > 0.42, 3, np.where(g > -0.34, 2, 1))
+        col = np.where((g > -0.42) & (g <= -0.34), 0, col)               # the dark line between the two deep stripes
+        col = np.where((g > 0.34) & (g <= 0.42), 5, col)                 # the white line before the light stripe
+        col = np.where((g > 0.72) & (np.sin(t * 30 + ph * 9) > 0.35), 4, col)        # a few pale dashes on the very edge
         col = np.where(np.abs(d) > 0.86, 0, col)                         # the outline
-        col = np.where((d > 0.30) & (d < 0.50) & (np.sin(t * 38 + ph * 9) > -0.35), 5, col)      # a broken white highlight running along it
         pal = np.array([NAVY, DEEP, BLUE, CYAN, PALE, WHITE])
         img[inside, :3] = pal[col[inside]]; img[inside, 3] = 255
     def curl(cx, cy, rad, turn=1):
