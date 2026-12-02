@@ -28,8 +28,8 @@ def swatch(mat, rnd):
 class _as_tiger:
     """Lends the dragon module this model's materials for the length of a build."""
     def __enter__(s):
-        s.keep = (D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP); D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = MATS, list(MATS), PALE, LIT, swatch, 0.36, (1.15, 1.45, 0.55)
-    def __exit__(s, *a): D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = s.keep
+        s.keep = (D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP); D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = MATS, list(MATS), PALE, LIT, swatch, 0.36, (1.15, 1.45, 0.55); s.w = D.TEX_W; D.TEX_W = 1024
+    def __exit__(s, *a): D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = s.keep; D.TEX_W = s.w
 
 def grow(root, k):
     """Makes a bone and everything that hangs from it k times as large, about that bone's pivot."""
@@ -55,16 +55,17 @@ def make_coat(top, bot, wid, rnd):
     """The stripes, as a real tiger wears them: each starts on the spine and runs out over the back and down the flank,
     leaning back as it falls and curving, thick at first and thinning to a point; some fork, some are short strokes
     between the long ones, some rise from the belly. Each side has its own."""
-    S = {1: [], -1: []}
-    for sg in (1, -1):
-        z = -21.0
-        while z < 28.5:
-            w0 = float(rnd.uniform(1.2, 2.0)); lean = float(rnd.uniform(2.5, 7.5)); curve = float(rnd.uniform(-5.0, 4.0)); reach = float(rnd.uniform(0.78, 1.02))
-            S[sg].append((z, w0, lean, curve, 0.0, reach))
-            if rnd.random() < 0.35: S[sg].append((z + lean * 0.3 + 0.6, w0 * 0.7, lean + float(rnd.uniform(3, 6)), curve, 0.3, min(1.0, reach + 0.1)))       # a fork
-            if rnd.random() < 0.4: S[sg].append((z + float(rnd.uniform(1.2, 1.8)), w0 * 0.6, lean, curve, 0.0, float(rnd.uniform(0.22, 0.4))))               # a short stroke from the spine
-            if rnd.random() < 0.6: S[sg].append((z + float(rnd.uniform(1.8, 2.6)) + lean, w0 * 0.7, float(rnd.uniform(-3, 1)), 0.0, float(rnd.uniform(0.55, 0.72)), 1.05))   # one from the belly
-            z += float(rnd.uniform(4.0, 5.2))
+    S = {1: [], -1: []}; z = -21.0
+    while z < 28.5:
+        w0 = float(rnd.uniform(1.1, 1.9)); fork = rnd.random() < 0.3; short = rnd.random() < 0.35; gap = float(rnd.uniform(3.8, 5.2))
+        for sg in (1, -1):
+            lean = float(rnd.uniform(3.0, 8.0)); wave = float(rnd.uniform(-3.5, 3.5)); reach = float(rnd.uniform(0.72, 1.0)); w1 = w0 * float(rnd.uniform(0.85, 1.15))
+            if rnd.random() < 0.25: S[sg].append((z, w1, lean, wave, 0.0, reach * 0.5)); S[sg].append((z + lean * 0.62, w1 * 0.9, lean * 0.5, wave, 0.58, reach))     # broken in two
+            else: S[sg].append((z, w1, lean, wave, 0.0, reach))
+            if fork: S[sg].append((z + lean * 0.35 + 0.8, w1 * 0.7, lean + float(rnd.uniform(4, 7)), wave, 0.33, min(1.0, reach + 0.08)))
+            if short: S[sg].append((z + gap * 0.5, w1 * 0.6, lean, wave, 0.0, float(rnd.uniform(0.2, 0.36))))
+            if rnd.random() < 0.75: S[sg].append((z + gap * 0.5 + lean * 0.8, w1 * 0.8, float(rnd.uniform(-4, 0)), 0.0, float(rnd.uniform(0.6, 0.74)), 1.06))             # a wedge rising from the belly
+        z += gap
     COAT.update(top=top, bot=bot, wid=wid, S=S)
 def striped(pos):
     """Whether the coat is dark at a point of the body (model space)."""
@@ -73,10 +74,15 @@ def striped(pos):
     dark = np.zeros(x.shape, bool)
     for sg in (1, -1):
         side = (x * sg) >= 0
-        for z0, w0, lean, curve, u0, reach in COAT["S"][sg]:
-            f = np.clip((u - u0) / max(0.05, reach - u0), 0, 1); c = z0 + lean * u + curve * u * u
-            half = np.maximum(w0 * np.where(u0 > 0.5, np.sin(np.pi * f) ** 0.7, (1 - f) ** 0.55), 0.5 * (f < 0.94))
-            dark |= side & (u >= u0) & (u <= reach) & (np.abs(z - c) < half)
+        for z0, w0, lean, wave, u0, reach in COAT["S"][sg]:
+            f = np.clip((u - u0) / max(0.05, reach - u0), 0, 1); c = z0 + lean * u + wave * np.sin(np.pi * u)
+            body = np.where(u0 > 0.5, np.sin(np.pi * f) ** 0.7, (0.5 + 0.5 * np.sin(np.pi * np.clip(f * 0.85 + 0.1, 0, 1))) * (1 - f) ** 0.45)
+            half = w0 * body * (0.62 + 0.38 * np.clip(u / 0.28, 0, 1))
+            dark |= side & (u >= u0) & (u <= reach) & (np.abs(z - c) < np.maximum(half, 0.3 * (f < 0.96)))
+    # below the belly, the legs: bands that wrap, tilted and uneven, fading out towards the paws
+    leg = (y < b - 0.8) & (pos[..., 1] > 7.5)
+    ring = (y * 0.95 + 0.35 * z + 0.5 * np.sin(z * 0.6 + x * 0.5)) / 4.6
+    dark = np.where(leg, (ring - np.floor(ring) < 0.3 + 0.1 * np.sin(np.floor(ring) * 2.4)) & (np.sin(np.floor(ring) * 1.7 + z * 0.3) > -0.7), dark)
     return dark
 def painted(first):
     """Marks the cuboids added to the model since `first` as wearing the coat."""
@@ -118,15 +124,16 @@ def assemble():
     N = bone("neck", B, (0, 15, -12)); c0 = count(); mass(N, (0, 16, -15.5), (13.5, 15, 10), pitch(-20), "fur"); painted(c0)
     H = bone("head", N, (0, 11, -20))
     mass(H, (0, 10.5, -24.5), (17, 14, 12.5), I3, "fur", 1, 0.74); box(H, (0, 5.4, -24.5), (14, 3, 12), I3, "shade"); box(H, (0, 16.4, -26), (11, 2.6, 8), pitch(8), "fur"); box(H, (0, 13.6, -30.2), (7, 4.4, 2.2), pitch(-10), "fur")                      # the skull, broad
-    box(H, (0, 7.6, -33.5), (8.4, 5, 6.4), I3, "white"); box(H, (0, 11.0, -32.6), (5, 2.4, 5.4), pitch(-14), "fur")                    # muzzle; the bridge of the nose, wrinkled in a snarl
+    box(H, (0, 7.6, -33.5), (7.2, 5, 6.4), I3, "white"); box(H, (0, 9.8, -33.2), (5.6, 1.6, 6), I3, "white"); box(H, (0, 11.0, -32.6), (5, 2.4, 5.4), pitch(-14), "fur")                    # muzzle; the bridge of the nose, wrinkled in a snarl
     for zq in (-31.6, -33.4): box(H, (0, 12.5 + (zq + 31.6) * 0.25, zq), (3.6, 0.5, 0.6), pitch(-14), "shade")
     box(H, (0, 9.9, -36.8), (2.8, 1.5, 0.8), I3, "nose"); box(H, (0, 8.9, -36.8), (1.4, 0.8, 0.8), I3, "nose"); box(H, (0, 8.2, -36.75), (0.5, 0.7, 0.6), I3, "dark")
     box(H, (0, 4.9, -33.2), (7.4, 1.1, 5.6), I3, "mouth"); box(H, (0, 5.0, -36.6), (8.2, 0.5, 0.8), I3, "dark")
     box(H, (0, 15.2, -30.8), (0.7, 4.2, 0.5), I3, "dark"); box(H, (0, 17.6, -26), (0.7, 0.6, 9), I3, "dark")                           # the mark on the forehead: a line down the middle,
     def face(sg, n):
         for k in range(4):                                                               # with chevrons fanning out and down from it, carried back over the crown,
-            box(H, (1.7 + k * 1.5, 15.6 - k * 0.5, -30.8), (1.0, 3.2 - k * 0.3, 0.6), roll(-(22 + k * 15)), "dark", sg)
-            if k < 3: box(H, (2.6, 17.6, -29 + k * 2.8), (3.6, 0.6, 0.5), yaw(-38), "dark", sg)
+            box(H, (2.4 + k * 0.5, 16.6 - k * 1.15, -30.8), (3.8 - k * 0.5 + (k % 2) * 0.8, 0.8, 0.6), roll(6 + k * 7), "dark", sg)
+            box(H, (3.3 + (k % 2) * 0.5, 17.6, -29 + k * 2.7), (5.2 - (k % 2), 0.6, 0.9), yaw(-14), "dark", sg)
+            box(H, (8.75, 13.5 - k * 2.3, -24 - (k % 2)), (0.5, 0.9, 6.5 - k * 0.6), pitch(24 - k * 12), "dark", sg)
         box(H, (4.6, 11.6, -31.5), (3.6, 1.8, 0.8), roll(22), "eye", sg); box(H, (3.9, 11.3, -31.8), (0.9, 1.8, 0.5), roll(22), "dark", sg)       # a narrow eye slanting down to the nose,
         box(H, (5.2, 12.9, -31.5), (5.6, 0.8, 1.0), roll(22), "dark", sg); box(H, (4.7, 10.5, -31.5), (3.8, 0.6, 0.9), roll(22), "dark", sg)      # under a dark brow stripe
         box(H, (4.9, 14.3, -31.2), (5, 1.6, 2.4), roll(22), "fur", sg)
@@ -165,16 +172,13 @@ def assemble():
         l = bone(f"legF{n}", B, X(sg, S0)); c1 = count(); mass(l, S0 + [0.0, -1, 0], (7, 14, 12), pitch(-10), "fur", sg); box(l, S0 + [2.6, -3, 0.5], (2.2, 9, 8), pitch(-10) @ roll(6), "fur", sg); limb(l, S0, E, 8.4, 9.4, "fur", sg, extra=3); painted(c1)
         d = (E - S0) / np.linalg.norm(E - S0)
         tuft(l, E + [0.3, 1.0, 3.6], (0.15, -0.2, 1), (0, 1, 0), 1.2, ("fur", "white"), sg)
-        s = bone(f"shinF{n}", l, X(sg, E)); limb(s, E, Wr, 6.4, 6.8, "fur", sg, extra=3); d = (Wr - E) / np.linalg.norm(Wr - E)
-        for k in range(4): c = E + (Wr - E) * (0.2 + k * 0.2); box(s, c + [0.9, 0.6, 0.9], (5.6 - (k % 2) * 1.2, 6.6 - k * 0.3, 1.4 - k * 0.2), frame_of(d, (1, 0, 0)) @ pitch(18 if k % 2 else -14), "dark", sg)
+        s = bone(f"shinF{n}", l, X(sg, E)); c1 = count(); limb(s, E, Wr, 7.0, 7.6, "fur", sg, extra=3); painted(c1)
         p = bone(f"pawF{n}", s, X(sg, Wr)); paw(p, Wr + [0, -2.5, -3.0], 9.5, sg)
         # hind legs: a great haunch, the knee forward, the hock back, the paw under it
         st = 4.0 if sg > 0 else -3.5
         Hp = np.array([8.2, 22.5, 21.0]); K = np.array([9.4, 13.5, 15.0 + st * 0.4]); Hk = np.array([9.4, 8.5, 23.5 + st]); A = np.array([9.6, 4.0, 20.5 + st])
         l = bone(f"legH{n}", B, X(sg, Hp)); c1 = count(); mass(l, Hp + [0.0, -1, 0], (7, 16, 15), pitch(16), "fur", sg, 0.7); box(l, Hp + [2.9, -1.5, 0], (2.6, 12, 11), pitch(16), "fur", sg); limb(l, Hp, K, 8.4, 10.5, "fur", sg, extra=3); painted(c1)
-        s = bone(f"shinH{n}", l, X(sg, K)); limb(s, K, Hk, 7.4, 8.2, "fur", sg, extra=2.5); tuft(s, Hk + [0, 1, 1.5], (0, 0.2, 1), (0, 1, 0), 1.0, ("fur", "white"), sg)
-        d = (Hk - K) / np.linalg.norm(Hk - K)
-        for k in range(3): c = K + (Hk - K) * (0.25 + k * 0.25); box(s, c + [1.2, 0.4, 0.8], (6.4 - k * 1.0, 8.2, 1.3 - k * 0.2), frame_of(d, (1, 0, 0)) @ pitch(-16 if k % 2 else 14), "dark", sg)
+        s = bone(f"shinH{n}", l, X(sg, K)); c1 = count(); limb(s, K, Hk, 7.4, 8.2, "fur", sg, extra=2.5); painted(c1); tuft(s, Hk + [0, 1, 1.5], (0, 0.2, 1), (0, 1, 0), 1.0, ("fur", "white"), sg)
         f = bone(f"footH{n}", s, X(sg, Hk)); limb(f, Hk, A, 5.6, 6, "fur", sg, extra=2)
         p = bone(f"pawH{n}", f, X(sg, A)); paw(p, A + [0, -2.3, -2.6], 8.5, sg)
     sides2(legs)
@@ -193,7 +197,8 @@ def animation():
 
 def coat_face(tex, q, face, pack):
     """Paints one face of a coated cuboid into a tile of its own: fur at that face's brightness, with the stripes that cross it."""
-    name, (u, v, fw, fh), nl = face; tw, th = int(math.ceil(fw)), int(math.ceil(fh)); level = (int(v) % 256) // D.SW
+    if face[0] in ("north", "south"): return face                                 # (the ends of a slice are hidden, or plain fur)
+    name, (u, v, fw, fh), nl = face; tw, th = int(math.ceil(fw * 2)), int(math.ceil(fh * 2)); level = (int(v) % 256) // D.SW
     if pack[0] + tw > D.TEX_W: pack[0], pack[1], pack[2] = 330, pack[1] + pack[2], 0
     assert pack[1] + th <= D.TEX_H, "the tiger's coat does not fit its texture"
     x0, y0 = pack[0], pack[1]; pack[0] += tw; pack[2] = max(pack[2], th)
@@ -201,9 +206,9 @@ def coat_face(tex, q, face, pack):
     loc = c[0] + (c[1] - c[0]) * a + (c[3] - c[0]) * b; pos = q["c"] + loc @ q["F"].T
     k = 1 - (1 - D.SHADES[level]) * 0.32; fur = np.array(WHITE if level == 0 else FUR) * np.array([k ** 1.15, k ** 1.45, k ** 0.55]); tile = np.zeros((th, tw, 4), np.uint8); tile[..., :3] = fur; tile[..., 3] = 255
     low = ((pos[..., 1] - LIFT) < COAT["bot"](np.clip(pos[..., 2], -14, 29)) + 1.6) & (np.abs(pos[..., 0]) < COAT["wid"](np.clip(pos[..., 2], -14, 29)) * 0.5 + 0.3); tile[low, :3] = (np.array(SHADE) * np.array([k ** 1.15, k ** 1.45, k ** 0.55])).astype(np.uint8)    # lavender along the belly
-    tile[striped(pos), :3] = DARK
+    if name not in ("north", "south"): tile[striped(pos), :3] = DARK
     tex[y0:y0 + th, x0:x0 + tw] = tile
-    return (name, (x0, y0, round(float(fw), 2), round(float(fh), 2)), nl)
+    return (name, (x0, y0, tw, th), nl)
 
 def build():
     with _as_tiger():
@@ -221,7 +226,7 @@ def build():
                 cubes.append(e)
             if cubes: d["cubes"] = cubes
             bones.append(d)
-    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.bw.white_tiger", "texture_width": D.TEX_W, "texture_height": D.TEX_H,
+    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.bw.white_tiger", "texture_width": 1024, "texture_height": D.TEX_H,
            "visible_bounds_width": 6, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]}
     build.cubes = n
     return Image.fromarray(tex, "RGBA"), geo, animation()
