@@ -353,8 +353,8 @@ def rope_sheet():
         clump = np.maximum(0, np.sin(u * 4 * math.pi - ph * 2)) * np.maximum(0, np.sin(u * 14 * math.pi + 1.3 - ph)) + 0.5 * np.maximum(0, np.sin(u * 6 * math.pi + 0.7 - ph * 3)) ** 3
         out = (v > 1) & (v <= 1 + 0.3 * clump)
         fr = _stripes(v)
-        for j in range(5):
-            x0 = ((j + 0.5) / 5 + f / (5.0 * ROPE_FRAMES) * 2) % 1 * W; rj = 2.6 + 1.6 * ((j * 3 + f) % 3) / 2; top = 27.0 - float(th[0, int(x0) % W]); _foam(fr, x0, top - rj * 0.3, rj)
+        for j in range(2):
+            x0 = ((j + 0.3) / 2 + f / (2.0 * ROPE_FRAMES)) % 1 * W; rj = 2.8 + 1.8 * ((j + f) % 2); top = 27.0 - float(th[0, int(x0) % W]); _foam(fr, x0, top - rj * 0.3, rj)
         sheet[:, f * W:(f + 1) * W] = fr
     return Image.fromarray(sheet, "RGBA")
 

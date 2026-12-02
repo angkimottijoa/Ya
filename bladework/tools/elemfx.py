@@ -397,7 +397,7 @@ def stroke_tide():
     second, slimmer stream crosses over and under it. Curls of white foam ride both edges and break at the head, and
     droplets are flung off. A dark line runs round every shape."""
     xx, yy, r, a, t, on = _polar(); sc = SN / 160.0
-    NAVY, DEEP, BLUE, SKY, PALE, WHITE, GREY = (10, 26, 90), (18, 58, 168), (34, 108, 224), (92, 190, 248), (186, 232, 253), (255, 255, 255), (150, 176, 214)
+    NAVY, DEEP, BLUE, SKY, PALE, WHITE, GREY = (14, 40, 130), (30, 112, 232), (44, 152, 250), (118, 212, 255), (204, 242, 255), (255, 255, 255), (150, 176, 214)
     img = np.zeros((SN, SN, 4))
     def ribbon(off, w0, amp, freq, ph, stripes, tail=0.25, t0=0.02, t1=1.0):
         """A stream: `stripes` lists its colours from the inner edge outwards (None = a dark parting line)."""

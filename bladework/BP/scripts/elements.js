@@ -84,7 +84,7 @@ export function tideCurrent(player, t) {
 export const currentsOf = player => currents.get(player.id)?.n ?? 0;
 const lean = (k, t) => { const a = k * 2.4 + t * 0.06, tilt = 0.4 + (k % 3) * 0.32; return { x: Math.sin(a) * Math.sin(tilt), y: Math.cos(tilt), z: Math.cos(a) * Math.sin(tilt) }; };
 // (drawn as bw:el_current: water in the dragon's own colours, so that stroke and dragon are plainly one thing)
-const current = (dim, centre, n, radius, life, rot = 0) => ribbon(dim, "bw:el_current", centre, n, radius, life, 190, rot);
+const current = (dim, centre, n, radius, life, rot = 0) => ribbon(dim, "bw:el_stroke_tide", centre, n, radius, life, 190, rot);
 /** Stored currents run out; nothing is drawn while the spear is merely held (each cut shows its current once, as it is stored). */
 export function tickElements(t) {
   for (const [id, c] of currents) if (t > c.until || !alive(c.player)) currents.delete(id);

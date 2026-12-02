@@ -82,7 +82,7 @@ export function elementStroke(dimension, el, centre, n, radius, life, rate, rot 
     quad(dimension, id, centre, n, radius * 1.1, life * 1.1, rate, [1, 1, 1]);
     return;
   }
-  quad(dimension, id, centre, n, radius * 0.98, life * 1.5, rate * 0.7, [0.55, 0.55, 0.6], rot - 18);
+  quad(dimension, id, centre, n, radius * 0.98, life * 1.5, rate * 0.7, el === "tide" ? [0.8, 0.9, 1] : [0.55, 0.55, 0.6], rot - 18);
   quad(dimension, id, centre, n, radius * 1.1, life * 1.2, rate, [1, 1, 1], rot);
 }
 /** One painted stroke lying in the plane with normal `n` (any of the stroke particles), with a fainter copy turning a little behind it. */

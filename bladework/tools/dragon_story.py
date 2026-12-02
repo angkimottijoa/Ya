@@ -15,7 +15,7 @@ FLAT = {"skin": (214, 170, 138), "shirt": (64, 128, 116), "legs": (46, 48, 84), 
 
 def story_texture():
     tex, _, _ = D.build(); A = np.asarray(tex); T = np.zeros((768, 512, 4), np.uint8); T[:512] = A
-    st = np.asarray(D.current_sheet()); T[512:608, 0:96] = st[:, 192:288]
+    st = np.asarray(Image.open(os.path.join(ROOT, "RP", "textures", "particle", "bw_el_stroke_tide.png")).convert("RGBA").resize((7 * 96, 96), Image.NEAREST)); T[512:608, 0:96] = st[:, 192:288]
     for i, c in enumerate(FLAT.values()): T[512:544, 256 + i * 32:288 + i * 32] = (*c, 255)
     su = np.asarray(D.rope_sheet()); T[544:592, 256:336] = su[:, 160:240]
     return T
