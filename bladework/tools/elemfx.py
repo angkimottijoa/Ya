@@ -839,76 +839,94 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
     return img
 
 def stroke_azure_streak(frame=2, kind="cut"):
-    """Another Azure Dragon cut: a long, thin sweep (about 150 degrees) of four brushed bundles of strands with clear gaps
-    between them - deep blue on the inside, sky and blue, a white core, white and sky at the outer edge - long fine black
-    threads running through, a soft sky glow, and a ragged spray of hairs at the head. Over the frames the head sweeps
-    through the arc (0-2), the bundles ripple out of step like a wave (3-4), then the tail feathers away first and the
-    strands break into specks along the way it travels (5-6). `kind`: "cut", "great" or "twin"."""
-    xx, yy, r, a, t, on = _polar(); c = (SN - 1) / 2; px = 1 / c
-    tt = (a + SPAN / 2) / SPAN
-    T0, T1 = 0.2, 0.8; w_ = (tt - T0) / (T1 - T0)                                                   # 0 at the tail, 1 at the head
-    img = np.zeros((SN, SN, 4)); big = {"cut": 1.0, "great": 1.25, "twin": 0.7}[kind]
-    INK = (10, 14, 34); DEEP = (26, 80, 200); BLUE = (52, 150, 240); CYAN = (120, 222, 252); SKY = (170, 236, 255); WHITE = (255, 255, 255)
-    def put(m, col, al=255):
-        img[m, :3] = col; img[m, 3] = al
-    HEAD = [0.4, 0.72, 1.0, 1.0, 1.0, 1.0, 1.0][frame]; TAIL = [0.0, 0.0, 0.0, 0.0, 0.08, 0.4, 0.7][frame]
-    RM = 0.7
+    """Another Azure Dragon cut: a long crescent (150 degrees) made of a dozen brushed strands with clear gaps between them -
+    deep blue on the inside, a white core, cyan and sky on the outside, a bright white ridge along the cutting edge - long
+    fine black lines running between the strands, a cyan bloom and a smear dragged behind. Thickest a third of the way
+    from its head, tapering to needles at both ends; the strands end at staggered points so both ends feather. A swell
+    rolls along it. Over the frames the head sweeps on while the tail thins and peels away (0-4), then the strands shorten
+    and thin to nothing (5-6). Drawn at twice the size and averaged down, so its curves are smooth."""
+    ss = 2; N_ = SN * ss; c = (SN - 1) / 2
+    yy, xx = (np.mgrid[0:N_, 0:N_].astype(float) + 0.5) / ss - 0.5
+    R_ = np.hypot(xx - c, yy - c) / c; ang = np.degrees(np.arctan2(-(yy - c), xx - c))
+    A0, A1 = -55.0, 105.0; w_ = (ang - A0) / (A1 - A0)                                                 # 0 at the tail, 1 at the head
+    img = np.zeros((N_, N_, 4)); big = {"cut": 1.0, "great": 1.25, "twin": 0.7}[kind]
+    INK = (10, 14, 34); NAVY = (20, 44, 120); DEEP = (26, 70, 210); BLUE = (30, 110, 255); CYAN = (64, 224, 255); SKY = (170, 238, 255); WHITE = (255, 255, 255)
+    def puta(m, col, al=255):
+        img[m, :3] = col; img[m, 3] = np.maximum(img[m, 3], al)
+    HEAD = [0.3, 0.5, 0.72, 0.9, 1.0, 1.0, 1.0][frame]; TAIL = [0.0, 0.0, 0.04, 0.16, 0.32, 0.55, 0.75][frame]
+    FADE = [1, 1, 1, 1, 1, 0.7, 0.4][frame]
+    RC = 0.7; ph = frame * 1.6
     def TH(ww):
-        ww = np.clip(ww, 0, 1.15)
-        return 0.2 * big * np.clip(ww / 0.6, 0, 1) ** 1.2 * (0.6 + 0.4 * np.clip((ww - 0.1) / 0.8, 0, 1)) + 0.004
+        ww = np.clip(ww, 0, 1)
+        return 0.18 * big * np.sin(np.pi * ww) ** 0.6 * (1 + 0.55 * np.exp(-((ww - 0.68) / 0.16) ** 2)) * (1 + 0.1 * np.sin(ww * 14 - ph)) + 0.002
+    def ctr(ww, k=0): return RC + 0.02 * big * np.sin(ww * 9 - ph - 0.22 * k) * np.sin(np.pi * np.clip(ww, 0, 1)) ** 0.5                                       # the swell rolling along
     rnd = random.Random(616 + (5 if kind == "great" else 0))
-    BUND = ((0.03, 0.2, (DEEP, DEEP, BLUE), 0.0, -0.05), (0.27, 0.47, (BLUE, SKY, CYAN), 0.9, 0.03), (0.53, 0.76, (WHITE, WHITE, WHITE, SKY), 1.8, 0.08), (0.82, 0.98, (WHITE, SKY, SKY), 2.7, -0.02))
-    R_ = np.hypot(xx - c, yy - c) / c
-    body = np.zeros(r.shape, bool)
-    for b, (ga, gb, cols, bph, hoff) in enumerate(BUND):
-        n = int((16 if b == 2 else 11) * (0.7 + 0.3 * big))
-        for k in range(n):
-            g0 = ga + (gb - ga) * rnd.random(); col = cols[int(rnd.random() * len(cols))]
-            hd = min(HEAD, 1.0) + hoff + rnd.uniform(-0.03, 0.08)                                     # each bundle ends at its own point; ragged hairs
-            tl = max(TAIL + rnd.uniform(0, 0.12), rnd.uniform(0.0, 0.2) + 0.1 * b * 0.5)
-            if hd <= tl + 0.04: continue
-            wd = rnd.choice((0.45, 0.6, 0.8, 1.1, 1.5)) * (1.3 if col == WHITE else 1.0)
-            v = np.clip((w_ - tl) / (hd - tl), 0, 1)
-            sway = 0.045 * np.sin(w_ * 9 - frame * 1.5 - bph) * np.clip(w_ / 0.25, 0, 1)            # the bundles ripple out of step
-            rr = RM + (g0 - 0.5 + sway) * TH(w_) + 0.012 * np.sin(w_ * 6 - frame * 1.2)
-            thick = wd * np.sin(np.pi * v ** 0.75) ** 0.35
-            m = (w_ > tl) & (w_ < hd) & (np.abs(R_ - rr) * c < thick + 0.2)
-            if frame >= 5: m &= np.sin(w_ * (60 + 25 * rnd.random()) + k) > (0.0 if frame == 5 else 0.45)   # breaking into specks
-            put(m, col); body |= m
-    for k, (gc, l0, l1) in enumerate(((0.12, 0.25, 0.85), (0.4, 0.1, 0.95), (0.6, 0.35, 1.02), (0.68, 0.05, 0.6), (0.9, 0.45, 0.98))):   # long fine black threads
+    NS = 20
+    pal = lambda g: (WHITE,) if g < 0.46 else (WHITE, SKY) if g < 0.6 else (SKY, CYAN) if g < 0.76 else (CYAN, BLUE) if g < 0.88 else (DEEP, BLUE)   # white core on the inside, deep blue only at the outer rim
+    body = np.zeros(xx.shape, bool)
+    for k in range(NS):
+        g0 = (k + 0.5) / NS + rnd.uniform(-0.015, 0.015); col = rnd.choice(pal(g0))
+        hd = HEAD + 0.05 * (g0 - 0.5) + rnd.uniform(-0.05, 0.02) - (rnd.uniform(0, 0.15) if g0 > 0.8 else 0); tl = TAIL + rnd.uniform(0.0, 0.3) * (0.4 + abs(g0 - 0.5))   # comb-toothed ends
+        if hd <= tl + 0.04: continue
+        v = np.clip((w_ - tl) / (hd - tl), 0, 1)
+        fan = (g0 - 0.5) * 0.08 * np.clip((tl + 0.25 - w_) / 0.25, 0, 1)                                # fanning apart toward the tail
+        rr = ctr(w_, k) + (g0 - 0.5) * TH(w_) + 0.004 * np.sin(w_ * rnd.uniform(8, 14) + k) + fan
+        thick = TH(w_) * c / NS * rnd.uniform(0.45, 0.85) * FADE * np.clip(v / 0.3, 0.08, 1) ** 0.8 * np.clip((1 - v) / 0.1, 0.15, 1) ** 0.7 + 0.25
+        m = (w_ > tl) & (w_ < hd) & (np.abs(R_ - rr) * c < thick)
+        al_ = 255 * np.clip(v / 0.2, 0.0, 1) ** 0.7; puta(m, col, al_ if False else 255); img[m & (v < 0.2), 3] = al_[m & (v < 0.2)]; body |= m
+        if rnd.random() < 0.3:                                                                        # a hair alongside, for the brushed look
+            g1 = g0 + rnd.choice((-1, 1)) * 0.5 / NS; rr1 = ctr(w_, k) + (g1 - 0.5) * TH(w_)
+            h1 = min(hd, tl + (hd - tl) * rnd.uniform(0.5, 1.0)); v1 = np.clip((w_ - tl) / max(h1 - tl, 1e-3), 0, 1)
+            puta((w_ > tl) & (w_ < h1) & (np.abs(R_ - rr1) * c < 0.45 * np.sin(np.pi * v1) ** 0.5 * FADE + 0.1), col if col != WHITE else SKY)
+    # a bright white ridge along the cutting edge
+    if frame <= 5:
+        l0 = max(TAIL + 0.1, 0.25); v = np.clip((w_ - l0) / max(HEAD - l0, 1e-3), 0, 1); rr = ctr(w_, 0) - 0.47 * TH(w_)      # (the crisp white edge on the inside, the leading side)
+        puta((w_ > l0) & (w_ < HEAD) & (np.abs(R_ - rr) * c < 1.5 * np.sin(np.pi * v ** 1.4) ** 0.6 * FADE + 0.2), WHITE)
+    # long fine black lines between the strands, toward the inside
+    for k, (gc, l0, l1) in enumerate(((2 / NS, 0.08, 0.95), (4 / NS, 0.15, 0.98), (6 / NS, 0.1, 0.9), (8 / NS, 0.25, 0.97))):
         if frame >= 6: break
-        l0 = max(l0, TAIL + 0.05); l1 = min(l1, HEAD)
+        l0 = max(l0, TAIL + 0.04); l1 = min(l1, HEAD - 0.03)
         if l1 <= l0 + 0.05: continue
-        v = np.clip((w_ - l0) / (l1 - l0), 0, 1); sway = 0.045 * np.sin(w_ * 9 - frame * 1.5 - k * 0.7) * np.clip(w_ / 0.25, 0, 1)
-        rr = RM + (gc - 0.5 + sway) * TH(w_) + 0.012 * np.sin(w_ * 6 - frame * 1.2)
-        m = body & (w_ > l0) & (w_ < l1) & (np.abs(R_ - rr) * c < 0.7 * np.sin(np.pi * v) ** 0.5 + 0.15)
-        if k == 3: m &= np.sin(w_ * 14 + frame) > -0.5
-        put(m, INK)
-    a_ = img[..., 3] > 0
+        v = np.clip((w_ - l0) / (l1 - l0), 0, 1); rr = ctr(w_, gc * NS) + (gc - 0.5) * TH(w_)
+        puta((w_ > l0) & (w_ < l1) & (np.abs(R_ - rr) * c < 0.75 * np.sin(np.pi * v) ** 0.5 + 0.1), INK if k % 2 == 0 else NAVY)
+    # a smear dragged back along the curve, tinted blue
+    src = img.copy()
+    for d_, k_al in ((0.025, 0.55), (0.055, 0.33), (0.09, 0.16)):
+        ra = np.radians(ang + d_ * (A1 - A0)); sx = np.clip(np.round((c + np.cos(ra) * R_ * c + 0.5) * ss - 0.5).astype(int), 0, N_ - 1); sy = np.clip(np.round((c - np.sin(ra) * R_ * c + 0.5) * ss - 0.5).astype(int), 0, N_ - 1)
+        sm = (src[sy, sx, 3] > 0) & (img[..., 3] < 30); img[sm, :3] = (src[sy[sm], sx[sm], :3] * 0.5 + np.array(BLUE) * 0.5).astype(int); img[sm, 3] = (src[sy[sm], sx[sm], 3] * k_al).astype(int)
+    # spray: a few drops off the cutting edge and the head
+    sp = random.Random(77 + frame)
+    for q in range(int(14 * big) if 1 <= frame <= 5 else 0):
+        ww = HEAD - 0.35 * sp.random()
+        if ww < TAIL: continue
+        a_r = math.radians(A0 + ww * (A1 - A0)); rr = (ctr(ww) + float(TH(ww)) * 0.5) * c + 3 + sp.random() * (4 + 2 * frame)
+        x, y = c + math.cos(a_r) * rr, c - math.sin(a_r) * rr; L = 1.5 + sp.random() * 3; fx, fy = -math.sin(a_r), -math.cos(a_r)
+        al = (xx - x) * fx + (yy - y) * fy; pe = -(xx - x) * fy + (yy - y) * fx
+        puta((np.abs(al) < L) & (np.abs(pe) < 0.6 * (1 - np.abs(al) / L) + 0.2), (WHITE, SKY, CYAN)[q % 3])
+    # down to size: average each 2x2 block (alpha-weighted colour)
+    blk = img.reshape(SN, ss, SN, ss, 4); A = blk[..., 3]; As = A.sum(axis=(1, 3))
+    out = np.zeros((SN, SN, 4)); out[..., 3] = As / (ss * ss)
+    for ch in range(3): out[..., ch] = (blk[..., ch] * A).sum(axis=(1, 3)) / np.maximum(As, 1e-6)
+    # a cyan bloom round it all
+    a_ = out[..., 3] > 40
     def ring_(m):
         n = np.zeros_like(m); n[1:, :] |= m[:-1, :]; n[:-1, :] |= m[1:, :]; n[:, 1:] |= m[:, :-1]; n[:, :-1] |= m[:, 1:]; return n & ~m
-    cur = a_; k_ = 0
-    for al in (95, 70, 45, 25):                                                                      # a soft sky glow, fading out
-        nx = ring_(cur); img[nx, :3] = SKY; img[nx, 3] = int(al * (0.7 if frame >= 5 else 1)); cur = cur | nx
-    sp = random.Random(77 + frame)
-    for q in range(int(22 * big) if frame >= 1 else 0):                                              # tiny specks and dashes along the arc
-        ww = TAIL + (min(HEAD, 1.0) + 0.1 - TAIL) * sp.random()
-        ang = math.radians(-SPAN / 2 + (T0 + ww * (T1 - T0)) * SPAN); rr = (RM + float(TH(min(ww, 1))) * (0.3 + 0.5 * sp.random())) * c + 2 + sp.random() * (4 + 2 * frame)
-        x, y = c + math.cos(ang) * rr, c - math.sin(ang) * rr; L = 1 + sp.random() * 3; fx, fy = -math.sin(ang), -math.cos(ang)
-        al = (xx - x) * fx + (yy - y) * fy; pe = -(xx - x) * fy + (yy - y) * fx
-        put((np.abs(al) < L) & (np.abs(pe) < 0.6), (WHITE, SKY, CYAN)[q % 3])
-    return img
+    cur = a_
+    for al in (45, 30, 16):
+        nx = ring_(cur) & (out[..., 3] < al); out[nx, :3] = CYAN; out[nx, 3] = al * (0.8 if frame >= 5 else 1); cur = cur | ring_(cur)
+    out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
+    return out
 
-STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
+STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
 def strokes(folder):
     global SN
-    for el, paint in (("azure", stroke_azure), ("azure_great", lambda k: stroke_azure(k, "great")), ("azure_twin", lambda k: stroke_azure(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
+    for el, paint in (("azure", stroke_azure), ("azure_great", lambda k: stroke_azure(k, "great")), ("azure_twin", lambda k: stroke_azure(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("azure_streak", stroke_azure_streak), ("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
         SN = STROKE_SIZE[el]; xx, yy, r, a, t, on = _polar()
         if el.startswith("azure"):                              # (painted afresh for every frame: its foam churns and its spray flies)
             frames = []
             for k, (lo, hi) in enumerate(REVEAL):
                 f = paint(k); tt = (a + SPAN / 2) / SPAN
-                if k < 5: f[(tt < lo) | ((tt > hi + 0.02) & (hi < 1))] = 0           # (the last two frames are the torn-apart spray: all of it shown)
+                if k < 5 and el != "azure_streak": f[(tt < lo) | ((tt > hi + 0.02) & (hi < 1))] = 0       # (the streak draws its own sweep)           # (the last two frames are the torn-apart spray: all of it shown)
                 frames.append(f)
             _save(sheet(frames), folder, "bw_el_stroke_" + el); continue
         src = paint(); frames = []
@@ -1005,7 +1023,7 @@ def build(rp, particle):
     # the cut: a painted arc lying in the plane of the cut (normal n), drawn tail to head and wiped, turning as it goes -
     # the same mechanics as the ordinary stroke (bw:stroke_body), but a picture of its own for each element, in full colour
     strokes(folder)
-    for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "tide", "ember", "storm", "storm_body", "frost"):
+    for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "azure_streak", "tide", "ember", "storm", "storm_body", "frost"):
         particle("bw:el_stroke_" + el, dict(one, **{
             "minecraft:particle_motion_dynamic": {},
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
