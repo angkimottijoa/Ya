@@ -123,8 +123,8 @@ def assemble():
     # neck and head: the head hangs low, in front of and below the shoulders
     N = bone("neck", B, (0, 15, -12)); c0 = count(); mass(N, (0, 16, -15.5), (13.5, 15, 10), pitch(-20), "fur"); painted(c0)
     H = bone("head", N, (0, 11, -20))
-    mass(H, (0, 10.5, -24.5), (17.5, 14, 13.5), I3, "fur", 1, 0.7); box(H, (0, 5.4, -24.5), (14, 3, 12), I3, "shade"); box(H, (0, 16.4, -26), (11, 2.6, 8), pitch(8), "fur"); box(H, (0, 13.6, -30.2), (7, 4.4, 2.2), pitch(-10), "fur")                      # the skull, broad
-    box(H, (0, 7.6, -33.5), (7.2, 5, 6.4), I3, "white"); box(H, (0, 9.8, -33.2), (5.6, 1.6, 6), I3, "white"); box(H, (0, 10.6, -32.8), (5.6, 3.2, 6.4), pitch(-20), "fur")                    # muzzle; the bridge of the nose, wrinkled in a snarl
+    mass(H, (0, 10.5, -24.5), (17, 14, 12.5), I3, "fur", 1, 0.74); box(H, (0, 5.4, -24.5), (14, 3, 12), I3, "shade"); box(H, (0, 16.4, -26), (11, 2.6, 8), pitch(8), "fur"); box(H, (0, 13.6, -30.2), (7, 4.4, 2.2), pitch(-10), "fur")                      # the skull, broad
+    box(H, (0, 7.6, -33.5), (7.2, 5, 6.4), I3, "white"); box(H, (0, 9.8, -33.2), (5.6, 1.6, 6), I3, "white"); box(H, (0, 11.0, -32.6), (5, 2.4, 5.4), pitch(-14), "fur")                    # muzzle; the bridge of the nose, wrinkled in a snarl
     for zq in (-31.6, -33.4): box(H, (0, 12.5 + (zq + 31.6) * 0.25, zq), (3.6, 0.5, 0.6), pitch(-14), "shade")
     box(H, (0, 9.9, -36.8), (2.8, 1.5, 0.8), I3, "nose"); box(H, (0, 8.9, -36.8), (1.4, 0.8, 0.8), I3, "nose"); box(H, (0, 8.2, -36.75), (0.5, 0.7, 0.6), I3, "dark")
     box(H, (0, 4.9, -33.2), (7.4, 1.1, 5.6), I3, "mouth"); box(H, (0, 5.0, -36.6), (8.2, 0.5, 0.8), I3, "dark")
@@ -137,9 +137,9 @@ def assemble():
         box(H, (4.6, 11.6, -31.5), (3.6, 1.8, 0.8), roll(22), "eye", sg); box(H, (3.9, 11.3, -31.8), (0.9, 1.8, 0.5), roll(22), "dark", sg)       # a narrow eye slanting down to the nose,
         box(H, (5.2, 12.9, -31.5), (5.6, 0.8, 1.0), roll(22), "dark", sg); box(H, (4.7, 10.5, -31.5), (3.8, 0.6, 0.9), roll(22), "dark", sg)      # under a dark brow stripe
         box(H, (4.9, 14.3, -31.2), (5, 1.6, 2.4), roll(22), "fur", sg)
-        box(H, (6.2, 8.2, -29.6), (5.6, 6.4, 5), yaw(-14), "fur", sg); box(H, (5.6, 5.2, -29.5), (4.6, 3.4, 5.4), yaw(-10), "white", sg)                                                                                     # the bulge of the cheek
+        box(H, (6.4, 8.4, -30.6), (4.6, 4.6, 3), I3, "fur", sg)                                                                                     # the bulge of the cheek
         for k in range(3): box(H, (8.6 + k * 0.5, 11.2 - k * 2.2, -30.6 + k * 0.4), (4.8, 0.8, 0.5), roll(-(14 + k * 16)), "dark", sg)                      # stripes from the eye's corner out across the cheek
-        box(H, (2.3, 7.0, -36.4), (4.4, 3.8, 2.6), I3, "white", sg); box(H, (2.3, 7.0, -37.0), (3.4, 2.8, 2.2), I3, "white", sg); box(H, (2.8, 5.4, -36.7), (4.2, 0.5, 0.9), roll(8), "dark", sg)            # whisker pad and the line of the lip
+        box(H, (2.4, 7.0, -36.6), (4.0, 3.6, 2.2), I3, "white", sg); box(H, (2.8, 5.4, -36.7), (4.2, 0.5, 0.9), roll(8), "dark", sg)            # whisker pad and the line of the lip
         for k in range(2): box(H, (2.0 + k * 1.4, 7.4 - k * 0.8, -37.8), (0.35, 0.35, 0.3), I3, "dark", sg); box(H, (5.6 + k * 0.3, 7.6 - k * 1.2, -36.2), (4.5, 0.3, 0.3), yaw(-24) @ roll(-(4 + k * 14)), "white", sg)          # whiskers
         box(H, (3.2, 3.9, -36.0), (1.4, 2.8, 1.4), pitch(5), "tooth", sg); box(H, (1.0, 4.6, -36.4), (0.8, 1.0, 0.7), I3, "tooth", sg)           # a short fang at the muzzle's edge, an incisor
         # the ruff: jagged tufts of cheek fur fanning sideways and down, longest at the jaw, each with its dark dashes and a lavender underside
@@ -147,14 +147,13 @@ def assemble():
             a = math.radians(ang); c = np.array([8 + math.cos(a) * ln / 2, y - math.sin(a) * ln / 2, -23.0 + k * 0.6])
             box(H, c, (ln, 3.4, 7 - k * 0.6), roll(-ang), "fur", sg); box(H, c + [-math.sin(a) * 1.5, -math.cos(a) * 1.5, 0], (ln * 0.9, 0.8, 6 - k * 0.6), roll(-ang), "shade", sg)
             box(H, c + [math.cos(a) * ln * 0.1, -math.sin(a) * ln * 0.1 + 0.4, -3.6 + k * 0.3], (ln * 0.7, 0.4, 0.5), roll(-ang - 8), "dark", sg); box(H, c + [math.cos(a) * ln * 0.46, -math.sin(a) * ln * 0.46, 0], (1.6, 2.2, 5 - k * 0.5), roll(-ang + 40), "white", sg)
-        for k in range(3): tuft(H, (8.6 - k * 0.6, 9.5 - k * 2.6, -19.5), (0.45, -0.3, 0.84), (0, 1, 0), 1.5 - k * 0.15, ("fur", "fur", "white"), sg)      # (and tufts swept back from the jaw's hinge)
+        for k in range(3): tuft(H, (8.6 - k * 0.6, 9.5 - k * 2.6, -19.5), (0.45, -0.3, 0.84), (0, 1, 0), 1.5 - k * 0.15, ("fur", "dark", "white"), sg)      # (and tufts swept back from the jaw's hinge)
         box(H, (5.6, 16.6, -24.5), (4, 2, 9), roll(-28), "fur", sg)
         e = bone(f"ear{n}", H, X(sg, (6.6, 17, -22)))                                    # rounded ears at the corners of the head, spread wide, tipped out
-        box(e, (7, 18.8, -21.8), (5.2, 3.4, 2.2), roll(-20) @ pitch(14), "fur", sg); box(e, (7.3, 20.4, -21.5), (3.6, 1.4, 2.2), roll(-20) @ pitch(14), "fur", sg); box(e, (7, 18.8, -22.9), (3.0, 2.2, 0.5), roll(-20) @ pitch(14), "ear", sg)
-        box(e, (7.1, 19.2, -20.5), (4.4, 3.6, 0.6), roll(-20) @ pitch(14), "dark", sg); box(e, (7.1, 19.2, -20.2), (1.6, 1.4, 0.4), roll(-20) @ pitch(14), "white", sg)
+        box(e, (7, 19.0, -21.8), (5, 3.8, 2.2), roll(-20) @ pitch(14), "fur", sg); box(e, (7, 18.8, -22.9), (3.2, 2.2, 0.5), roll(-20) @ pitch(14), "ear", sg)
     sides2(face)
-    J = bone("jaw", H, (0, 5.2, -26), (30, 0, 0))                                        # the jaw, dropped in a snarl, within the head's outline
-    box(J, (0, 2.8, -30.0), (7.4, 3.6, 8), I3, "fur"); box(J, (0, 1.6, -31.8), (5, 2, 4.6), I3, "white"); box(J, (0, 4.4, -30.6), (5.8, 0.7, 5.8), I3, "mouth"); box(J, (0, 4.8, -31.0), (3.4, 0.7, 4.2), I3, "tongue")
+    J = bone("jaw", H, (0, 5.2, -27), (40, 0, 0))                                        # the jaw, dropped in a snarl, within the head's outline
+    box(J, (0, 3.3, -30.6), (7, 2.4, 6.4), I3, "fur"); box(J, (0, 4.4, -30.6), (5.8, 0.7, 5.8), I3, "mouth"); box(J, (0, 4.8, -31.0), (3.4, 0.7, 4.2), I3, "tongue")
     for sg in (1, -1): box(J, (2.6, 5.9, -33.0), (1.3, 3.2, 1.3), I3, "tooth", sg); box(J, (0.9, 4.9, -33.4), (0.8, 0.9, 0.7), I3, "tooth", sg)
     grow("head", 1.12); BONES["head"]["rot"] = (2, 0, 0)
     kids = {"head"}
@@ -245,7 +244,7 @@ def write(rp, blockbench=None):
 def preview(path):
     tex, _, _ = build(); V, UV, Q = D.posed({}); mid = np.array([0.0, 15.0, 12.0])
     a = D.render(V, UV, Q, tex, 135, 12, 9.0, (1000, 560), mid); b = D.render(V, UV, Q, tex, 90, 2, 9.0, (1000, 560), mid)
-    c = D.render(V, UV, Q, tex, 160, 6, 17, (1000, 560), np.array([0.0, 21.0, -26.0])); d = D.render(V, UV, Q, tex, 90, 80, 9.0, (1000, 560), mid)
+    c = D.render(V, UV, Q, tex, 168, 6, 17, (1000, 560), np.array([0.0, 24.0, -26.0])); d = D.render(V, UV, Q, tex, 90, 80, 9.0, (1000, 560), mid)
     out = Image.new("RGB", (2000, 1120), (10, 16, 36)); out.paste(a, (0, 0)); out.paste(b, (1000, 0)); out.paste(c, (0, 560)); out.paste(d, (1000, 560)); out.save(path)
 
 if __name__ == "__main__":
