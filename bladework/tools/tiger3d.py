@@ -110,8 +110,8 @@ def head_marks(pos, front=False):
         dark |= (x > 5.6) & (y < 15.6) & (s > 1.2) & (s < L) & (np.abs(y - (y0 + sl * s - 0.045 * s * s * (sl < 0.1) + 0.4 * np.sin(s * 0.45))) < half)
     top = y >= 15.6
     dark |= top & (x < 0.42) & (z > -31) & (z < -18.5)
-    for z0 in (-29.4, -26.4, -23.4, -20.4):
-        dark |= top & (x > 0.9) & (x < 7.2) & (np.abs(z - (z0 + 0.62 * x)) < 0.85 * (1 - x / 10.0))
+    for z0 in (-28.8, -25.2, -21.6):
+        dark |= top & (x > 0.9) & (x < 7.2) & (np.abs(z - (z0 + 0.62 * x)) < 1.05 * (1 - x / 10.0))
     return dark
 def painted(first, kind=True):
     """Marks the cuboids added to the model since `first` as wearing the coat."""
@@ -152,7 +152,7 @@ def assemble():
     for zq, k in ((6, 0.6), (11, 0.5), (16, 0.45)): tuft(B, (0, float(bot(zq)) + 0.5, float(zq)), (0, -0.6, 0.8), (0, -0.8, -0.6), k, ("shade", "shade"), n=2)
     for sg in (1, -1):                                                                    # a fringe under the chest, and a bib of fur below the neck
         for zq in (-9, -4): tuft(B, (sg * 3.5, float(bot(zq)) + 0.4, float(zq)), (sg * 0.25, -0.7, 0.66), (0, -0.66, -0.7), 0.8, ("shade", "fur", "white"))
-        for k in range(3): tuft(B, (sg * (2 + k * 2.4), 12.5 - k * 0.6, -14), (sg * 0.2, -0.75, -0.6), (0, -0.6, 0.75), 1.1 - k * 0.12, ("fur", "white", "white"))
+        for k in range(3): c1 = count(); tuft(B, (sg * (2 + k * 2.4), 12.5 - k * 0.6, -14), (sg * 0.2, -0.75, -0.6), (0, -0.6, 0.75), 1.1 - k * 0.12, ("shade", "fur", "fur")); painted(c1, "leg")
     # neck and head: the head hangs low, in front of and below the shoulders
     N = bone("neck", B, (0, 15, -12)); c0 = count(); mass(N, (0, 16, -15.5), (13.5, 15, 10), pitch(-20), "fur"); painted(c0)
     H = bone("head", N, (0, 11, -20))
@@ -187,7 +187,9 @@ def assemble():
         box(e, c + up * 0.25 - bk * 1.0, (3.0, 1.5, 0.5), Fe, "ear", sg); box(e, c + up * 1.25 - bk * 0.95, (1.9, 0.9, 0.5), Fe, "ear", sg); box(e, c + up * 0.6 + bk * 1.0, (2.2, 1.4, 0.4), Fe, "dark", sg)
     sides2(face)
     J = bone("jaw", H, (0, 5.6, -24.5), (25, 0, 0))                                        # the jaw, dropped in a snarl, within the head's outline
-    box(J, (0, 3.1, -28.6), (6.2, 3.0, 7), I3, "shade"); box(J, (0, 3.2, -32.4), (5.2, 2.4, 3.4), I3, "fur"); box(J, (0, 2.4, -33.4), (3.8, 1.8, 2.6), I3, "white"); box(J, (0, 4.4, -30.4), (5.0, 0.7, 6.0), I3, "mouth"); box(J, (0, 4.8, -30.2), (2.8, 0.7, 3.6), I3, "tongue")
+    box(J, (0, 3.1, -28.6), (5.8, 3.0, 7), I3, "shade"); box(J, (0, 3.2, -32.2), (4.6, 2.4, 3.4), I3, "fur"); box(J, (0, 2.6, -33.4), (3.2, 1.8, 2.4), I3, "fur"); box(J, (0, 1.9, -31.0), (4.2, 0.8, 5.0), I3, "shade")
+    for sg in (1, -1):
+        for k in range(2): box(J, (1.5 + k * 0.9, 2.9 - k * 0.7, -34.0 + k * 1.3), (1.1, 0.35, 0.4), roll(-25), "dark", sg)                # ticks of fur on the chin; box(J, (0, 4.4, -30.4), (5.0, 0.7, 6.0), I3, "mouth"); box(J, (0, 4.8, -30.2), (2.8, 0.7, 3.6), I3, "tongue")
     box(J, (0, 1.6, -31.6), (2.6, 1.4, 2.2), pitch(20), "fur"); box(J, (0, 0.9, -30.4), (1.6, 1.0, 1.6), pitch(20), "white")                  # a tuft on the chin
     for sg in (1, -1): box(J, (2.6, 5.4, -33.0), (0.9, 1.6, 0.9), I3, "tooth", sg); box(J, (2.6, 6.6, -33.0), (0.5, 1.2, 0.5), I3, "tooth", sg)
     grow("head", 1.12); BONES["head"]["rot"] = (2, 0, 0)
@@ -212,7 +214,7 @@ def assemble():
         p = bone(f"pawF{n}", s, X(sg, Wr)); box(p, Wr + [0, -1.0, -0.8], (6.6, 4.4, 6), pitch(-18), "fur", sg); paw(p, Wr + [0, -3.6, -3.4], 10.6, sg)
         # hind legs: a great haunch, the knee forward, the hock back, the paw under it
         st = 8.0 if sg > 0 else -8.0
-        Hp = np.array([8.2, 21.5, 26.0]); K = np.array([9.4, 13.0, 19.5 + st * 0.5]); Hk = np.array([9.4, 10.0, 31.5 + st]); A = np.array([9.6, 4.4, 29.6 + st])
+        Hp = np.array([8.2, 21.5, 26.0]); K = np.array([9.4, 13.0, 19.5 + st * 0.5]); Hk = np.array([9.4, 10.4, 29.5 + st * 0.85]); A = np.array([9.6, 4.4, 27.4 + st * 0.85])
         l = bone(f"legH{n}", B, X(sg, Hp)); c1 = count(); mass(l, Hp + [0.0, -1, 0], (7, 16, 15), pitch(16), "fur", sg, 0.7); box(l, Hp + [2.9, -1.5, 0], (2.6, 12, 11), pitch(16), "fur", sg); limb(l, Hp, K, 8.4, 10.5, "fur", sg, extra=3); painted(c1, "leg")
         s = bone(f"shinH{n}", l, X(sg, K)); c1 = count(); limb(s, K, Hk, 7.4, 8.2, "fur", sg, extra=2.5); painted(c1, "leg"); tuft(s, Hk + [0, 1, 1.0], (0, 0.3, 1), (0, 1, 0), 0.6, ("fur", "fur"), sg, n=2)
         f = bone(f"footH{n}", s, X(sg, Hk)); c1 = count(); limb(f, Hk, A, 5.6, 6, "fur", sg, extra=2); painted(c1, "leg")
@@ -251,7 +253,11 @@ def coat_face(tex, q, face, pack):
         if name == "down": g = np.maximum(g, 0.6)
         tile[..., :3] = (tile[..., :3] * (1 - g[..., None]) + np.array(SHADE) * (k ** 1.2) * g[..., None]).astype(np.uint8)
     low = (not head) & ((pos[..., 1] - LIFT) < COAT["bot"](np.clip(pos[..., 2], -14, 34)) + 1.6) & ((pos[..., 1] - LIFT) > COAT["bot"](np.clip(pos[..., 2], -14, 34)) - 1.2) & (np.abs(pos[..., 0]) < COAT["wid"](np.clip(pos[..., 2], -14, 34)) * 0.5 + 0.3); tile[low, :3] = (np.array(SHADE) * np.array([k ** 1.15, k ** 1.45, k ** 0.55])).astype(np.uint8)    # lavender along the belly
-    tile[head_marks(pos, name == "north") if head else striped(pos), :3] = DARK
+    dark = head_marks(pos, name == "north") if head else striped(pos)
+    if name == "north" and not head and q["c"][2] < -6:                                  # the faces that look forward on the neck, chest and shoulders: bars carrying on from the cheek's
+        ax = np.abs(pos[..., 0]); yy = pos[..., 1] - LIFT; v = (yy + ax * 0.45 + 0.6 * np.sin(ax * 0.7)) / 3.7; fr = v - np.floor(v)
+        dark = (fr < 0.34 * (0.55 + 0.45 * np.sin(np.clip(ax / 11.0, 0, 1) * np.pi))) & (ax > 1.5) & (yy > COAT["bot"](-10.0) + 3.0)
+    tile[dark, :3] = DARK
     tex[y0:y0 + th, x0:x0 + tw] = tile
     return (name, (x0, y0, tw, th), nl)
 
