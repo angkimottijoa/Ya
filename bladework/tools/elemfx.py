@@ -725,33 +725,26 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
     n1 = noise(u * 5, rib * 1.7 + 0.5, 4)                                                          # long streaks along each band
     bell = lambda a_, b_: np.sin(np.pi * np.clip((u - a_) / (b_ - a_), 0, 1))
     tp = lambda a_, b_: np.clip((u - a_) / 0.08, 0, 1) * np.clip((b_ - u) / 0.12, 0, 1)                 # a band that starts and ends in a point
-    ne = 0.02 + 0.1 * bell(0.3, 0.95) ** 1.5; ne = np.where(np.abs(((u * 9) % 1) - 0.5) < 0.04, 0.0, ne)  # navy inner edge: thick at the belly, dry-brush gaps
-    gd = 0.07 + (0.3 + 0.12 * np.sin(u * 19 + 2.0)) * np.exp(-((u - 0.52) / 0.2) ** 2) * tp(0.2, 0.92)                                          # the deep band, pointed at both ends
-    gh = 0.58 + 0.3 * np.sin(u * 19 + 0.5); hw = 0.12 * tp(0.3, 0.97) ** 0.7 * (0.55 + 0.45 * np.sin(u * 11 + 1))                          # light ribbons braiding across the mid blue
-    gh3 = 0.58 - 0.3 * np.sin(u * 19 + 0.5); hw3 = 0.09 * tp(0.45, 0.9) ** 0.7 * (0.55 - 0.45 * np.sin(u * 11 + 1))
-    gh2 = 0.15 + 0.7 * np.clip((u - 0.12) / 0.36, 0, 1); hw2 = 0.09 * tp(0.12, 0.5) ** 0.7             # a current rising across the lower body, ending in a point
-    dive = (g < gd) & (np.sin(u * 19 + 0.5) < 0)
-    col = np.where((g < ne)[..., None], np.array(NAVY), np.where(((np.abs(g - gh) < hw) | (np.abs(g - gh2) < hw2) | (np.abs(g - gh3) < hw3))[..., None] & ~dive[..., None], np.array(HI),
-          np.where((g < gd)[..., None], np.array(DARK), np.array(BASE))))
-    tv = np.clip((u - LO) / 0.2, 0, 1); tines = (u < LO + 0.2) & ~((np.abs(g - 0.17) < 0.16 * tv + 0.02) | (np.abs(g - 0.5) < 0.16 * tv + 0.02) | (np.abs(g - 0.83) < 0.16 * tv + 0.02))      # the tail splits into three spikes
+    # three clear zones, light outside, mid blue, dark inside, each swelling and pinching along the arc; one light streak
+    # crosses into the mid blue; a navy core along the inner edge
+    lw = (0.08 + 0.24 * np.clip((u - 0.15) / 0.6, 0, 1) ** 1.2) * tp(0.12, 1.05)                     # light band: a hair at the tail, wide under the crest
+    dw = np.interp(u, [0, 0.18, 0.27, 0.42, 0.66, 0.88, 1], [0.05, 0.2, 0.05, 0.24, 0.36, 0.3, 0.2])  # dark band: wide at the top, pinched near 5 o'clock
+    xs = np.clip((u - 0.5) / 0.3, 0, 1); xg = 0.86 - 0.42 * xs; xw = 0.07 * np.sin(np.pi * xs) ** 0.7   # a light streak diving across the mid blue
+    col = np.where((g < dw * 0.32)[..., None], np.array(NAVY), np.where((g < dw)[..., None], np.array(DARK),
+          np.where(((g > 1 - lw) | (np.abs(g - xg) < xw))[..., None], np.array(HI), np.array(BASE))))
+    tv = np.clip((u - LO) / 0.2, 0, 1); tines = (u < LO + 0.2) & (np.abs(g - 0.5) < 0.14 * (1 - tv))   # the tail: two strands merging into one point
     keep = body & ~tines
-    put(keep, col[keep]); tail = keep & (u < LO + 0.2)
-    put(tail & (np.abs(g - 0.17) < 0.18), DARK); put(tail & (np.abs(g - 0.5) < 0.18), BASE); put(tail & (np.abs(g - 0.83) < 0.18), HI)
+    put(keep, col[keep])
     cb = img[..., :3].astype(int); edge = np.zeros(r.shape, bool)                                      # a thin line where one blue meets another
     for dy_, dx_ in ((1, 0), (0, 1)):
         nb = np.roll(cb, (dy_, dx_), (0, 1)); okn = np.roll(keep, (dy_, dx_), (0, 1))
         edge |= keep & okn & np.any(cb != nb, axis=-1) & (cb.sum(-1) < nb.sum(-1))
-    em = edge & (u > LO + 0.12 + 0.06 * noise(g * 3, 1, 91)); img[em, :3] = (img[em, :3] * 0.62).astype(int); img[em, 3] = 255
-    for k, (u0, u1, g0, g1, wd) in enumerate(((0.28, 0.78, 0.22, 0.32, 1.7), (0.46, 0.94, 0.72, 0.8, 1.5), (0.58, 0.9, 0.46, 0.4, 1.3), (0.36, 0.58, 0.55, 0.62, 1.2))):
-        v = np.clip((u - u0) / (u1 - u0), 0, 1); lr = inner + (g0 + (g1 - g0) * v) * (outer - inner)   # brush strokes: a thick head at the leading end, a hair tail behind
-        m = keep & (u > u0) & (u < u1) & (np.abs(r - lr) * c < wd * np.sin(np.pi * v ** 0.8) ** 0.9 + 0.3)
-        if k == 1: m &= np.sin(u * 60) > -0.7                                                # dry-brush breaks
+    em = edge & (u > LO + 0.12 + 0.06 * noise(g * 3, 1, 91)); img[em, :3] = (img[em, :3] * 0.55 + np.array([4, 30, 90]) * 0.45 * 0.6).astype(int); img[em, 3] = 255
+    for k, (u0, u1, g0, g1, wd) in enumerate(((0.3, 0.86, 0.22, 0.36, 1.5), (0.6, 0.72, 0.62, 0.56, -1.0))):
+        v = np.clip((u - u0) / (u1 - u0), 0, 1); lr = inner + (g0 + (g1 - g0) * v) * (outer - inner)   # brush strokes: a fat head at the leading end, a point behind
+        m = keep & (u > u0) & (u < u1) & (np.abs(r - lr) * c < (wd * np.sin(np.pi * v ** 0.8) ** 0.9 if wd > 0 else -wd * v ** 0.9 * np.clip((1 - v) / 0.08, 0, 1) ** 0.5) + 0.3)
         put(m, INK)
     rp = random.Random(77)                                                                             # sheen: short glints on the pale side, ripple strokes in the mid blue
-    for q, (uc, gc) in enumerate(((0.55, 0.82), (0.66, 0.84), (0.78, 0.8), (0.88, 0.78), (0.22, 0.3), (0.32, 0.55), (0.44, 0.5), (0.6, 0.45), (0.74, 0.52), (0.84, 0.46))):
-        L = 0.05 + 0.02 * (q % 2); v = np.clip((u - uc) / L, 0, 1); lr = inner + (gc - 0.1 * v) * (outer - inner)
-        m = keep & (u > uc) & (u < uc + L) & (np.abs(r - lr) * c < 1.3 * v ** 0.8 * np.clip((1 - v) / 0.15, 0, 1) + 0.2)
-        put(m & (np.all(img[..., :3] != np.array(INK), axis=-1)), WHITE)
     # the white, as the client chose it: torn clumps of foam riding the outer edge, a crashing head of foam, foam balls flung ahead;
     # it billows a little from frame to frame (each clump drifts and breathes)
     def clump(cx, cy, rad, seed):
@@ -804,12 +797,15 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
         e1 = ring_(a_) & ~((r < RM) & (np.abs(tt - 0.36) < 0.015)); put(e1, INK); e2 = ring_(a_ | e1) & ((tt > 0.08) | (tt < -0.3)) & ((r > RM) | (tt > 0.45)); put(e2, INK)
         e2b = ring_(a_ | e1 | e2) & (r < RM) & (tt > 0.72) & (tt < 0.97); put(e2b, INK)
         e3 = ring_(a_ | e1 | e2) & (r > RM) & (tt > 0.38) & (tt < 0.88); put(e3, INK)
+        nearfoam = np.all(img[..., :3] == np.array(WHITE), axis=-1) | np.all(img[..., :3] == np.array(FOAMSH), axis=-1)       # (the foam keeps its black)
+        for _ in range(3): nearfoam |= ring_(nearfoam)
+        cont = (e1 | e2 | e3) & ~nearfoam; put(cont, (11, 42, 85)); inn_ = (e2 | e3) & ~nearfoam & (r < RM); img[inn_, 3] = 0
     if frame == 5:                                                                                     # it tears: pieces cut along the curve, each flung outward and tilted
         e1 = ring_(a_); put(e1, INK); e2 = ring_(a_ | e1) & (r > RM) & (tt > 0.08); put(e2, INK)
         src = img.copy(); img[:] = 0
-        pinch = np.minimum(np.clip(np.abs(tt - 0.52) / 0.08, 0, 1), np.clip(np.abs(tt - 0.8) / 0.07, 0, 1)) ** 0.9   # it thins to points where it tears
+        pinch = np.minimum(np.clip(np.abs(tt - 0.52) / 0.12, 0, 1), np.clip(np.abs(tt - 0.8) / 0.1, 0, 1)) ** 0.9   # it thins to points where it tears
         torn = (np.abs(tt - 0.52) < 0.012) | (np.abs(tt - 0.8) < 0.012)
-        thin = (np.abs(g - 0.5) < 0.5 * pinch) | (g > 1); thin &= ~torn & (pinch > 0.15)
+        thin = (np.abs(g - 0.5) < 0.5 * pinch) | ((g > 1) & (pinch > 0.7)); thin &= ~torn & (pinch > 0.1)
         S_ = 1.05; sx = np.clip(np.round(c + (xx - c) / S_).astype(int), 0, SN - 1); sy = np.clip(np.round(c + (yy - c) / S_).astype(int), 0, SN - 1)   # flung a little outward
         hit = thin[sy, sx] & (src[sy, sx, 3] > 0); img[hit] = src[sy[hit], sx[hit]]
         a2 = img[..., 3] > 0; br5 = random.Random(55)
@@ -834,10 +830,11 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
         for q in range(5):                                                                             # mist puffs, big and pale, no ink
             uu = 0.45 + 0.12 * q; ang_ = math.radians(-SPAN / 2 + uu * SPAN); rr = (RM + 0.05) * c
             m = clump(c + math.cos(ang_) * rr, c - math.sin(ang_) * rr, 9 * big, 800 + q); mist |= m & (noise(xx * 0.2, yy * 0.2, 90 + q) > 0.35)
-        for q, (ua, ub, ro, w0) in enumerate(((0.35, 0.62, 0.1, 3.2), (0.58, 0.86, 0.14, 3.8), (0.82, 1.02, 0.18, 2.8))):   # long wisps carrying on the arc
+        for q, (ua, ub, ro, w0) in enumerate(((0.35, 0.62, 0.1, 4.6), (0.58, 0.86, 0.14, 5.4), (0.82, 1.02, 0.18, 4.0))):   # long wisps carrying on the arc
             v = np.clip((tt - ua) / (ub - ua), 0, 1); rr = (RM + ro) * c + 6 * v; d_ = np.hypot(xx - c, yy - c) - rr
             w_ = w0 * big * np.sin(np.pi * v) ** 0.8; m = (tt > ua) & (tt < ub) & (np.abs(d_) < w_)
-            put(m, BASE); put(m & (d_ > w_ * 0.2), HI); put(m & (d_ < -w_ * 0.45), NAVY)
+            m &= (noise(tt * 26, q, 120 + q) > 0.38 + 0.25 * (1 - v)); put(m, BASE); put(m & (d_ < -w_ * 0.2), DARK); put(m & (d_ > w_ * 0.55), NAVY)
+            put(m & (np.abs(d_) < 0.8) & (np.abs(v - 0.55) < 0.12), INK)
         a2 = img[..., 3] > 0; put(ring_(a2), INK)
     return img
 
