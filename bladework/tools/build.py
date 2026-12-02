@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 27, 0]
-LABEL = "v4.27"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 28, 0]
+LABEL = "v4.28"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -933,6 +933,30 @@ write(os.path.join(BP, "entities", "water_dragon.json"), {"format_version": "1.2
     "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}})
 with zipfile.ZipFile(os.path.join(ROOT, "water_dragon_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
     for f_ in ("water_dragon.geo.json", "water_dragon.png", "water_dragon.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)
+
+# The white tiger: a model of a few hundred cuboids with its stripes painted over them (tools/tiger3d.py). For now it only
+# stands where it is summoned (/summon bw:white_tiger), to be looked at; nothing in the game calls it yet.
+import tiger3d
+tiger3d.write(RP, os.path.join(ROOT, "blockbench"))
+LANG["entity.bw:white_tiger.name"] = ("White Tiger", "백호")
+write(os.path.join(RP, "entity", "bw_white_tiger.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+    "identifier": "bw:white_tiger", "materials": {"default": "entity_alphatest"},
+    "textures": {"default": "textures/entity/bw_white_tiger"}, "geometry": {"default": "geometry.bw.white_tiger"},
+    "animations": {"idle": "animation.bw.white_tiger.idle"}, "scripts": {"animate": ["idle"]},
+    "render_controllers": ["controller.render.bw.white_tiger"]}}})
+write(os.path.join(RP, "render_controllers", "bw_white_tiger.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
+    "controller.render.bw.white_tiger": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}}})
+write(os.path.join(BP, "entities", "white_tiger.json"), {"format_version": "1.21.0", "minecraft:entity": {
+    "description": {"identifier": "bw:white_tiger", "is_spawnable": False, "is_summonable": True, "is_experimental": False},
+    "components": {
+        "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},
+        "minecraft:collision_box": {"width": 1.2, "height": 1.8},
+        "minecraft:health": {"value": 20, "max": 20},
+        "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
+        "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+        "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {}}}})
+with zipfile.ZipFile(os.path.join(ROOT, "white_tiger_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
+    for f_ in ("white_tiger.geo.json", "white_tiger.png", "white_tiger.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)
 
 # ---------------------------------------------------------------- camera preset (dynamic third person)
 for name, radius, offset in (("orbit", 4.2, [0.5, 0.2]), ("orbit_far", 5.2, [0.6, 0.25]), ("orbit_near", 3.3, [0.45, 0.15])):

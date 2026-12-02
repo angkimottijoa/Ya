@@ -1,0 +1,28 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:white_tiger",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_white_tiger"
+   },
+   "geometry": {
+    "default": "geometry.bw.white_tiger"
+   },
+   "animations": {
+    "idle": "animation.bw.white_tiger.idle"
+   },
+   "scripts": {
+    "animate": [
+     "idle"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.white_tiger"
+   ]
+  }
+ }
+}
