@@ -170,18 +170,18 @@ def assemble():
         # forelegs: heavy shoulders, the legs reaching forward and down, prowling; one a step ahead of the other
         st = -5.0 if sg > 0 else 3.0
         S0 = np.array([8.6, 27.5, -7.0]); E = np.array([9.6, 16.0, -4.0 + st * 0.3]); Wr = np.array([9.8, 4.2, -8.5 + st])
-        l = bone(f"legF{n}", B, X(sg, S0)); c1 = count(); mass(l, S0 + [0.0, -1, 0], (7, 14, 12), pitch(-10), "fur", sg); box(l, S0 + [2.6, -3, 0.5], (2.2, 9, 8), pitch(-10) @ roll(6), "fur", sg); limb(l, S0, E, 10.4, 11.6, "fur", sg, extra=3); painted(c1)
+        l = bone(f"legF{n}", B, X(sg, S0)); c1 = count(); mass(l, S0 + [0.0, -1, 0], (7, 14, 12), pitch(-10), "fur", sg); box(l, S0 + [2.6, -3, 0.5], (2.2, 9, 8), pitch(-10) @ roll(6), "fur", sg); limb(l, S0, E, 8.4, 9.4, "fur", sg, extra=3); painted(c1)
         d = (E - S0) / np.linalg.norm(E - S0)
         tuft(l, E + [0.3, 1.0, 3.6], (0.15, -0.2, 1), (0, 1, 0), 1.2, ("fur", "white"), sg)
-        s = bone(f"shinF{n}", l, X(sg, E)); c1 = count(); limb(s, E, Wr, 9.0, 9.8, "fur", sg, extra=3); box(s, Wr + [0, 1.2, 0.4], (8.2, 4, 8.6), I3, "fur", sg); painted(c1)
-        p = bone(f"pawF{n}", s, X(sg, Wr)); paw(p, Wr + [0, -2.5, -3.4], 12, sg)
+        s = bone(f"shinF{n}", l, X(sg, E)); c1 = count(); limb(s, E, Wr, 7.0, 7.6, "fur", sg, extra=3); painted(c1)
+        p = bone(f"pawF{n}", s, X(sg, Wr)); paw(p, Wr + [0, -2.5, -3.0], 9.5, sg)
         # hind legs: a great haunch, the knee forward, the hock back, the paw under it
         st = 4.0 if sg > 0 else -3.5
         Hp = np.array([8.2, 22.5, 26.0]); K = np.array([9.4, 13.5, 20.0 + st * 0.4]); Hk = np.array([9.4, 8.5, 28.5 + st]); A = np.array([9.6, 4.0, 25.5 + st])
-        l = bone(f"legH{n}", B, X(sg, Hp)); c1 = count(); mass(l, Hp + [0.0, -1, 0], (7, 16, 15), pitch(16), "fur", sg, 0.7); box(l, Hp + [2.9, -1.5, 0], (2.6, 12, 11), pitch(16), "fur", sg); limb(l, Hp, K, 10, 12.5, "fur", sg, extra=3); painted(c1)
-        s = bone(f"shinH{n}", l, X(sg, K)); c1 = count(); limb(s, K, Hk, 9.2, 10.4, "fur", sg, extra=2.5); painted(c1); tuft(s, Hk + [0, 1, 1.5], (0, 0.2, 1), (0, 1, 0), 1.0, ("fur", "white"), sg)
-        f = bone(f"footH{n}", s, X(sg, Hk)); limb(f, Hk, A, 7.4, 7.8, "fur", sg, extra=2)
-        p = bone(f"pawH{n}", f, X(sg, A)); paw(p, A + [0, -2.3, -3.0], 11, sg)
+        l = bone(f"legH{n}", B, X(sg, Hp)); c1 = count(); mass(l, Hp + [0.0, -1, 0], (7, 16, 15), pitch(16), "fur", sg, 0.7); box(l, Hp + [2.9, -1.5, 0], (2.6, 12, 11), pitch(16), "fur", sg); limb(l, Hp, K, 8.4, 10.5, "fur", sg, extra=3); painted(c1)
+        s = bone(f"shinH{n}", l, X(sg, K)); c1 = count(); limb(s, K, Hk, 7.4, 8.2, "fur", sg, extra=2.5); painted(c1); tuft(s, Hk + [0, 1, 1.5], (0, 0.2, 1), (0, 1, 0), 1.0, ("fur", "white"), sg)
+        f = bone(f"footH{n}", s, X(sg, Hk)); limb(f, Hk, A, 5.6, 6, "fur", sg, extra=2)
+        p = bone(f"pawH{n}", f, X(sg, A)); paw(p, A + [0, -2.3, -2.6], 8.5, sg)
     sides2(legs)
     # the tail: leaves the rump low, sweeps out behind and to one side, and curls up into a hook no higher than the shoulders; narrow rings, a dark tip
     path = [(0, 24.5, 32), (0, 20, 38), (0, 13, 43), (0, 7.5, 49.5), (0, 7.5, 56.5), (0, 13.5, 60.5), (0, 20, 58.5), (0, 22.5, 53.5)]; P = D.spline(path, 15); parent = B
