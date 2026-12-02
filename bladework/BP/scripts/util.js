@@ -85,6 +85,11 @@ export function elementStroke(dimension, el, centre, n, radius, life, rate, rot 
   quad(dimension, id, centre, n, radius * 0.98, life * 1.5, rate * 0.7, [0.55, 0.55, 0.6], rot - 18);
   quad(dimension, id, centre, n, radius * 1.1, life * 1.2, rate, [1, 1, 1], rot);
 }
+/** One painted stroke lying in the plane with normal `n` (any of the stroke particles), with a fainter copy turning a little behind it. */
+export function ribbon(dimension, id, centre, n, radius, life, rate, rot = 0) {
+  quad(dimension, id, centre, n, radius * 0.97, life * 1.4, rate * 0.7, [0.7, 0.8, 1], rot - 16);
+  quad(dimension, id, centre, n, radius, life, rate, [1, 1, 1], rot);
+}
 /**
  * One strand of a dust trail: an emitter that travels along the arc shedding the game's dust puffs (see bw:dust).
  * `start` and `side` are world-space unit vectors spanning the cut's plane.

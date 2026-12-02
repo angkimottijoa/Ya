@@ -295,6 +295,40 @@ def texture():
             atlas[lv * SW:(lv + 1) * SW, i * SW:(i + 1) * SW, :3] = px; atlas[256 + lv * SW:256 + (lv + 1) * SW, i * SW:(i + 1) * SW, :3] = px.transpose(1, 0, 2)
     return atlas
 
+# ---------------------------------------------------------------- the water the dragon is made from, as flat strokes
+# The currents that gather into the dragon are painted in the dragon's own colours and at its own texel size, so that
+# stroke and dragon are plainly the same water: a band of bright cyan with a line of light in it, azure and royal blue
+# on the inside of the curve, and along the outside white foam in scallops, like the crests on the dragon's back.
+def _water(v, out):
+    """Colours across a ribbon of water: v from -1 (inner edge) to 1 (outer edge); `out`: beyond the edge, in a scallop of foam."""
+    c = np.zeros(v.shape + (4,), np.uint8)
+    for lo, col in ((-9, ROYAL), (-0.62, AZ), (-0.15, CY), (0.05, LCY), (0.24, CY), (0.42, ICE2), (0.6, WHITE)): c[v >= lo] = (*col, 255)
+    c[out] = (*WHITE, 255); c[(np.abs(v) > 1) & ~out] = 0
+    return c
+CURRENT_REVEAL = ((0.0, 0.3), (0.0, 0.62), (0.0, 1.0), (0.2, 1.0), (0.48, 1.0), (0.74, 1.0), (0.9, 1.0)); CURRENT_PX = 64
+def current_sheet():
+    """bw_el_current: a crescent of water, drawn from its tail to its breaking head and then wiped from the tail (7 frames)."""
+    N = CURRENT_PX; yy, xx = np.mgrid[0:N, 0:N]; dx, dy = xx + 0.5 - N / 2, N / 2 - (yy + 0.5); rad = np.hypot(dx, dy); ang = np.degrees(np.arctan2(dy, dx)) % 360
+    t = np.clip((300 - ang) / 240, -1, 2); t = np.where((ang > 300) | (ang < 60), np.where(ang > 300, (300 - ang) / 240, -1), t)       # the stroke runs clockwise from 300 deg to 60 deg
+    th = np.where(t < 0.86, 1.3 + 5.0 * np.clip(t, 0, 1) ** 1.1, (1.3 + 5.0 * 0.86 ** 1.1) * np.clip((1 - t) / 0.14, 0, 1) ** 0.5); d = rad - 22.5
+    v = d / np.maximum(th, 0.01); bump = 1 + 0.42 * np.maximum(0, np.sin(np.radians(ang * 9))) * np.clip(t * 3, 0, 1); out = (v > 1) & (v <= bump)
+    img = _water(v, out); img[(t < 0) | (t > 1)] = 0
+    for (px, py) in ((49, 9), (53, 13), (44, 5)): img[py:py + 2, px:px + 2] = (*WHITE, 255)      # drops flung off its head
+    sheet = np.zeros((N, N * len(CURRENT_REVEAL), 4), np.uint8)
+    for i, (lo, hi) in enumerate(CURRENT_REVEAL):
+        fr = img.copy(); fr[(t < lo) | (t > hi + 0.02)] = 0
+        if hi < 1: fr[:14, 40:] = np.where(((t < lo) | (t > hi + 0.02))[:14, 40:, None], 0, fr[:14, 40:])
+        sheet[:, i * N:(i + 1) * N] = fr
+    return Image.fromarray(sheet, "RGBA")
+ROPE_PX, ROPE_FRAMES = (80, 24), 6
+def rope_sheet():
+    """bw_el_rope: a length of the rope of water, its foam running along it (6 frames)."""
+    W, H = ROPE_PX; yy, xx = np.mgrid[0:H, 0:W]; u = (xx + 0.5) / W; th = 7.5 * np.sin(np.pi * u) ** 0.5; sheet = np.zeros((H, W * ROPE_FRAMES, 4), np.uint8)
+    for f in range(ROPE_FRAMES):
+        v = (13.5 - (yy + 0.5)) / np.maximum(th, 0.01); bump = 1 + 0.42 * np.maximum(0, np.sin(xx * 0.5 - f * 1.05)); out = (v > 1) & (v <= bump)
+        sheet[:, f * W:(f + 1) * W] = _water(v, out)
+    return Image.fromarray(sheet, "RGBA")
+
 # ---------------------------------------------------------------- faces
 FACES = (("north", (0, 0, -1), 0, 1), ("south", (0, 0, 1), 0, 1), ("east", (1, 0, 0), 2, 1), ("west", (-1, 0, 0), 2, 1), ("up", (0, 1, 0), 0, 2), ("down", (0, -1, 0), 0, 2))
 def _rest():

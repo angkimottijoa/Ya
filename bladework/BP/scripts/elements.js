@@ -4,7 +4,7 @@
 //   ember (Ember Dagger)      - sets alight; the art ends in a burst of flame all around
 //   storm (Storm Blade)       - sparks jump to nearby foes; the art calls lightning down on everything in reach
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
-import { alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, elementStroke } from "./util.js";
+import { alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon } from "./util.js";
 import { CFG } from "./config.js";
 
 const T = (main, alt, deep) => ({ main, alt, deep });
@@ -81,7 +81,8 @@ export function tideCurrent(player, t) {
 }
 export const currentsOf = player => currents.get(player.id)?.n ?? 0;
 const lean = (k, t) => { const a = k * 2.4 + t * 0.06, tilt = 0.4 + (k % 3) * 0.32; return { x: Math.sin(a) * Math.sin(tilt), y: Math.cos(tilt), z: Math.cos(a) * Math.sin(tilt) }; };
-const current = (dim, centre, n, radius, life, rot = 0) => elementStroke(dim, "tide", centre, n, radius, life, 190, rot);
+// (drawn as bw:el_current: water in the dragon's own colours, so that stroke and dragon are plainly one thing)
+const current = (dim, centre, n, radius, life, rot = 0) => ribbon(dim, "bw:el_current", centre, n, radius, life, 190, rot);
 /** Keeps the stored currents turning round their wielders: one of them is drawn afresh every fourth tick, in turn. */
 export function tickElements(t) {
   for (const [id, c] of currents) {
@@ -138,7 +139,7 @@ function waterDragon(player, st, cur, h, th, base) {
   };
   sfx(player, "bw.el_wave", 1, 0.85);
   // the rope of water on the ring, from one angle round to another: lengths of stream laid end to end, running the way the dragon will
-  const stream = (from, to, life) => { for (let a = from; a <= to; a += 30) { const q = onRing(a); directed(dim, "bw:el_surge", q.p, q.d, r * 1.3 + 0.6, life); } };
+  const stream = (from, to, life) => { for (let a = from; a <= to; a += 30) { const q = onRing(a); directed(dim, "bw:el_rope", q.p, q.d, r * 1.3 + 0.6, life); } };
   // 1. the currents are drawn in: they level out, tighten, sink into one band and thicken - and close up into a single rope of water turning round the wielder
   const rings = stored + 3;                                                             // (the art's own three cuts join them)
   for (let n = 0; n < GATHER; n++) after(n + 1, () => {
@@ -201,7 +202,7 @@ function waterDragon(player, st, cur, h, th, base) {
     }
     if (k % 4 === 0) sfx(player, "bw.el_swish", 0.7, 0.7);
     if (k % 2 === 0) sprite(dim, k % 4 ? "bw:el_drop" : "bw:el_bubble", add(p, F3(), -(1 + (k % 5) * 1.6) * size));
-    if (k % 3 === 0) directed(dim, "bw:el_surge", { x: p.x, y: player.location.y + 0.25, z: p.z }, F3(), 3.4, 0.4);   // its wake over the ground
+    if (k % 3 === 0) directed(dim, "bw:el_rope", { x: p.x, y: player.location.y + 0.25, z: p.z }, F3(), 3.4, 0.4);   // its wake over the ground
     if (k % 2) for (const sgn of [-1, 1]) {                                             // and waves thrown up on either side of it
       const back = (1.5 + (k % 4) * 1.4) * size, wide = sgn * (0.7 + 0.6 * size);
       sprite(dim, "bw:el_wave", { x: p.x - f.x * back + side.x * wide, y: player.location.y + 0.8, z: p.z - f.z * back + side.z * wide }, 1.8 + 1.4 * size, 0.5);

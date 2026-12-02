@@ -15,9 +15,9 @@ FLAT = {"skin": (214, 170, 138), "shirt": (64, 128, 116), "legs": (46, 48, 84), 
 
 def story_texture():
     tex, _, _ = D.build(); A = np.asarray(tex); T = np.zeros((768, 512, 4), np.uint8); T[:512] = A
-    st = np.asarray(Image.open(os.path.join(ROOT, "RP", "textures", "particle", "bw_el_stroke_tide.png")).convert("RGBA")); T[512:768, 0:256] = st[:, 512:768]
+    st = np.asarray(D.current_sheet()); T[512:576, 0:64] = st[:, 128:192]
     for i, c in enumerate(FLAT.values()): T[512:544, 256 + i * 32:288 + i * 32] = (*c, 255)
-    su = np.asarray(Image.open(os.path.join(ROOT, "RP", "textures", "particle", "bw_el_surge.png")).convert("RGBA")); T[544:592, 256:416] = su[:, 320:480]
+    su = np.asarray(D.rope_sheet()); T[544:568, 256:336] = su[:, 160:240]
     return T
 def flat(name): i = list(FLAT).index(name); return (256 + i * 32 + 4, 516, 256 + i * 32 + 28, 540)
 
@@ -38,7 +38,7 @@ def lean(k, t):
 def stroke(sc, centre, n, radius, rot):
     n = n / np.linalg.norm(n); a1 = np.cross(n, [0.3, 0.1, 0.95]); a1 /= np.linalg.norm(a1); a2 = np.cross(n, a1); r = math.radians(rot)
     b1, b2 = a1 * math.cos(r) + a2 * math.sin(r), a2 * math.cos(r) - a1 * math.sin(r)
-    sc.quad([centre + (-b1 + b2) * radius, centre + (b1 + b2) * radius, centre + (b1 - b2) * radius, centre + (-b1 - b2) * radius], (1, 513, 255, 767))
+    sc.quad([centre + (-b1 + b2) * radius, centre + (b1 + b2) * radius, centre + (b1 - b2) * radius, centre + (-b1 - b2) * radius], (0.5, 512.5, 63.5, 575.5))
 
 def frame(tick, stored, T, view):
     size = 0.5 + 0.35 * stored / 6; r = SEG_B * size / math.radians(COIL); off = 1.3 + 0.9 * size; sc = Scene()
@@ -53,8 +53,8 @@ def frame(tick, stored, T, view):
         a = math.radians(deg); return C + (F * math.cos(a) + SIDE * math.sin(a)) * r + UP * RING_Y, F * math.sin(a) - SIDE * math.cos(a)
     def stream(a0, a1):
         for deg in np.arange(a0, a1 + 1, 30):
-            p, d = on_ring(deg); L = r * 1.3 + 0.6; sc.quad([p - d * L / 2 + UP * 0.15 * L, p + d * L / 2 + UP * 0.15 * L, p + d * L / 2 - UP * 0.15 * L, p - d * L / 2 - UP * 0.15 * L], (257, 545, 415, 591))
-            n2 = np.cross(d, UP); sc.quad([p - d * L / 2 + n2 * 0.15 * L, p + d * L / 2 + n2 * 0.15 * L, p + d * L / 2 - n2 * 0.15 * L, p - d * L / 2 - n2 * 0.15 * L], (257, 545, 415, 591))
+            p, d = on_ring(deg); L = r * 1.3 + 0.6; sc.quad([p - d * L / 2 + UP * 0.15 * L, p + d * L / 2 + UP * 0.15 * L, p + d * L / 2 - UP * 0.15 * L, p - d * L / 2 - UP * 0.15 * L], (256.5, 544.5, 335.5, 567.5))
+            n2 = np.cross(d, UP); sc.quad([p - d * L / 2 + n2 * 0.15 * L, p + d * L / 2 + n2 * 0.15 * L, p + d * L / 2 - n2 * 0.15 * L, p - d * L / 2 - n2 * 0.15 * L], (256.5, 544.5, 335.5, 567.5))
     if tick < 0:                                                                        # before the art: the stored currents, turning
         for k in range(stored): stroke(sc, C + UP * (0.6 + k * 0.26), lean(k, tick * 7), 1.2 + (k % 3) * 0.25, k * 61)
     else:

@@ -898,6 +898,14 @@ boss("ravener", "Ravener", "사완의 마수", 420, 9, 0.3, 40, 160, ("#3a284e",
 import dragon3d
 dragon3d.write(RP, os.path.join(ROOT, "blockbench"))        # (and a copy for opening in Blockbench: File > Open Model, water_dragon.geo.json)
 LANG["entity.bw:water_dragon.name"] = ("Water Dragon", "수룡")
+# the water it is made from, as flat strokes in the dragon's own colours: a crescent (the currents) and a length of rope
+dragon3d.current_sheet().save(os.path.join(RP, "textures", "particle", "bw_el_current.png")); dragon3d.rope_sheet().save(os.path.join(RP, "textures", "particle", "bw_el_rope.png"))
+for src_, id_, (fw_, fh_), frames_ in (("el_stroke_tide", "el_current", (dragon3d.CURRENT_PX, dragon3d.CURRENT_PX), len(dragon3d.CURRENT_REVEAL)), ("el_surge", "el_rope", dragon3d.ROPE_PX, dragon3d.ROPE_FRAMES)):
+    d_ = json.load(open(os.path.join(RP, "particles", src_ + ".particle.json"))); e_ = d_["particle_effect"]
+    e_["description"]["identifier"] = "bw:" + id_; e_["description"]["basic_render_parameters"]["texture"] = "textures/particle/bw_" + id_
+    e_["components"]["minecraft:particle_appearance_billboard"]["uv"] = {"texture_width": fw_ * frames_, "texture_height": fh_, "flipbook": {
+        "base_UV": [0, 0], "size_UV": [fw_, fh_], "step_UV": [fw_, 0], "max_frame": frames_, "stretch_to_lifetime": True}}
+    write(os.path.join(RP, "particles", id_ + ".particle.json"), d_)
 write(os.path.join(RP, "entity", "bw_water_dragon.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
     "identifier": "bw:water_dragon", "materials": {"default": "entity_alphatest"},
     "textures": {"default": "textures/entity/bw_water_dragon"}, "geometry": {"default": "geometry.bw.water_dragon"},
