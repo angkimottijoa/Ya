@@ -242,7 +242,7 @@ function drawArc(player, st, cur, s, theme) {
   }
   if (mode !== 1) {
     const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;
-    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, 0, s.s > 300 ? "twin" : big > 1 ? "great" : "cut");     // (the Azure Dragon's water has a picture for each kind of cut)      // a shape of its own
+    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, 0, s.s > 300 ? "twin" : big > 1 ? "great" : (cur.step ?? 0) % 2 ? "mosaic" : "cut");     // (the Azure Dragon's water has a picture for each kind of cut)      // a shape of its own
     else strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
   }
   if (mode !== 0) {
