@@ -25,9 +25,9 @@ MOUTH, GUM = (16, 54, 160), (22, 90, 210)
 # material: (darkest, dark, base, light, highlight) - the colours of the author's own picture of the dragon: a body of
 # azure with a broad band of bright cyan along it, royal blue only low down and on the armour, and foam of pure white,
 # ice blue in its shade
-MATS = {"dark": (COBALT, COBALT, ROYAL, AZ, AZ2), "deep": (NAVY, COBALT, COBALT, ROYAL, AZ), "mid": (ROYAL, ROYAL, AZ, AZ2, CY), "light": (AZ, AZ2, CY, SKYC, LCY),
+MATS = {"dark": (COBALT, COBALT, ROYAL, AZ, AZ2), "deep": ((11, 37, 144), (12, 46, 168), (12, 46, 168), COBALT, ROYAL), "mid": (ROYAL, ROYAL, AZ, AZ2, CY), "light": (AZ, AZ2, CY, SKYC, LCY),
         "band": (AZ2, CY, CY, LCY, ICE2), "belly": (SKYC, LCY, ICE, ICE2, WHITE), "foam": (PERI, ICE, WHITE, WHITE, WHITE), "ice": (PERI, ICE, ICE2, WHITE, WHITE),
-        "wet": (AZ2, CY, SKYC, LCY, ICE2), "horn": (SKYC, LCY, ICE2, WHITE, WHITE), "glow": (LCY, ICE2, WHITE, WHITE, WHITE), "seam": (CY, LCY, (200, 246, 255), WHITE, WHITE),
+        "wet": (AZ2, CY, SKYC, LCY, ICE2), "horn": (SKYC, LCY, ICE2, WHITE, WHITE), "glow": (LCY, ICE2, WHITE, WHITE, WHITE), "seam": (CY, (64, 204, 255), (111, 224, 255), (216, 248, 255), WHITE),
         "tooth": (ICE, ICE2, WHITE, WHITE, WHITE), "mouth": (INK, INK, MOUTH, GUM, GUM), "pupil": (NAVY, NAVY, COBALT, COBALT, ROYAL)}
 PALEMATS = ("foam", "ice", "horn", "tooth", "belly"); LIT = ("glow", "seam", "band")
 ORDER = list(MATS); SW = 32; SHADES = (1.0, 0.9, 0.8, 0.7, 0.6); TEX_W, TEX_H = 512, 512
@@ -121,8 +121,8 @@ def assemble():
     box(H, (0, 7.8, -2.5), (11, 2.6, 13), pitch(8), "dark")                             # crown plates, stepped
     box(H, (0, 9.6, 1.0), (7, 2.2, 8), pitch(14), "dark")
     box(H, (0, 5.6, -6.5), (10.4, 5, 9), pitch(20), "mid")                              # a raised forehead                          # (a lit rim)
-    box(H, (0, 0.6, -15), (11, 8.4, 10.5), I3, "light")                                   # the snout, stepping down to the nose
-    box(H, (0, -0.3, -24.5), (9.4, 6.2, 9.5), I3, "light")
+    box(H, (0, 0.6, -15), (11, 8.4, 10.5), I3, "mid")                                   # the snout, stepping down to the nose
+    box(H, (0, -0.3, -24.5), (9.4, 6.2, 9.5), I3, "mid")
     box(H, (0, 0.2, -31.5), (8.6, 6.6, 5.5), I3, "light")
     box(H, (0, 4.4, -31.8), (7.4, 3.0, 5.6), pitch(-8), "mid")                           # the nose: a bulb at the tip
     box(H, (0, 5.5, -13.5), (8.8, 2.0, 9.4), pitch(14), "mid")                         # plates up the bridge of the nose, each overhanging the next
@@ -154,7 +154,7 @@ def assemble():
     sides2(face)
     # the lower jaw: deep, hinged, held open
     J = bone("jaw", H, (0, -4.5, -3), (19, 0, 0))
-    box(J, (0, -7.6, -9), (11.6, 5.8, 11), I3, "light"); box(J, (0, -7.7, -19.5), (9.6, 5.2, 10.5), I3, "light"); box(J, (0, -7.6, -28), (8, 4.6, 7.5), I3, "light")
+    box(J, (0, -7.6, -9), (11.6, 5.8, 11), I3, "mid"); box(J, (0, -7.7, -19.5), (9.6, 5.2, 10.5), I3, "mid"); box(J, (0, -7.6, -28), (8, 4.6, 7.5), I3, "light")
     box(J, (0, -10.6, -26.5), (5.6, 2.6, 7), pitch(-8), "ice"); box(J, (0, -10.4, -14), (7.4, 1.6, 16), I3, "belly")       # chin block, throat plates
     box(J, (0, -5.0, -19.5), (9.0, 1.0, 24), I3, "mouth")                               # the floor of the mouth
     chain(J, (0, -4.3, -8), (0, 0.04, -1), (1, 0, 0), (3.6, 3.2, 2.6, 1.7), (1.3, 1.2, 1.0, 0.8), (6.5, 6, 5, 4), 0, -11, ("wet", "seam", "seam", "glow"))      # the tongue: a lick of light
@@ -196,12 +196,12 @@ def assemble():
         b = bone(f"body{i}", parent, (0, 0, z), (round(REST[i], 2), round(REST_Y[i], 2), 0)); L = SEG + 1.6
         box(b, (0, 0, zc), (w, h * 0.6, L), I3, "mid"); box(b, (0, 0, zc), (w * 0.6, h, L), I3, "mid")           # the core: broad and tall
         box(b, (0, h / 2 + 0.7, zc + 0.6), (w * 0.72, 2.4, SEG + 3.0), pitch(11), "mid")                        # back plate: its rear edge lifted over the next
-        box(b, (0, h / 2 + 2.3, zc - 0.5), (2.6, 2.2, SEG * 0.8), pitch(14), "dark")                             # keel
+        box(b, (0, h / 2 + 2.3, zc - 0.5), (2.6, 2.2, SEG * 0.8), pitch(14), "ice")                              # keel: the back's edge is foam
         box(b, (0, -h / 2 - 0.3, zc), (w * 0.6, 1.6, SEG - 1.2), I3, "belly")                                    # belly plate
         swell = h * 0.09 * math.sin(i * 0.8)
         def flank(sg, n, i=i, w=w, h=h, zc=zc, z=z, b=b, swell=swell):
             box(b, (w * 0.4 + 0.45, h * 0.4 + 0.45, zc + 0.5), (h * 0.44, 2.3, SEG + 2.6), roll(-45) @ pitch(10), "mid" if i % 4 else "dark", sg)     # shoulder plate, shingled
-            box(b, (w * 0.4 + 0.3, -h * 0.4 - 0.3, zc + 0.3), (h * 0.42, 2.0, SEG + 1.6), roll(-135) @ pitch(-6), "mid" if i % 3 else "dark", sg)      # lower plate
+            box(b, (w * 0.4 + 0.3, -h * 0.4 - 0.3, zc + 0.3), (h * 0.42, 2.0, SEG + 1.6), roll(-135) @ pitch(-6), "mid" if i % 3 else "deep", sg)      # lower plate (the deepest blue only here and there, low down)
             box(b, (w / 2 + 0.6, h * 0.02 + swell, zc), (1.6, h * (0.48 + 0.08 * math.sin(i * 0.8)), SEG + 1.6), I3, "band", sg)                                   # the bright band along the body
             box(b, (w / 2 + 1.2, h * 0.04 + swell, zc), (0.8, max(2.0, h * 0.15), SEG + 1.6), I3, "seam", sg)                        # and the line of light down its core
             box(b, (w * 0.3 + 0.2, -h / 2 - 0.1, zc), (1.6, 1.5, SEG + 0.8), I3, "foam", sg)                                         # foam along the edge of the belly
@@ -279,11 +279,12 @@ def swatch(mat, rnd):
     for kind, count in ((3, 16), (1, 7), (4, 5)):                                        # lighter streaks, a few darker ones, glints
         if mat == "foam" and kind == 1: count = 10
         if mat in ("glow", "seam") and kind == 1: count = 0
+        if mat == "seam" and kind == 3: count = 5
         for _ in range(count):
             ln = int(rnd.integers(4, 11)) if kind != 4 else int(rnd.integers(2, 5)); x, y = int(rnd.integers(0, SW)), int(rnd.integers(0, SW))
             for j in range(ln): img[y, (x + j) % SW] = c[kind]
     if mat in ("foam", "ice"):                                                           # sparse strokes of the foam's own shadow
-        for _ in range(2): x, y = int(rnd.integers(0, SW - 5)), int(rnd.integers(0, SW)); img[y, x:x + int(rnd.integers(3, 6))] = c[0]
+        for _ in range(2 if mat == "ice" else 0): x, y = int(rnd.integers(0, SW - 5)), int(rnd.integers(0, SW)); img[y, x:x + int(rnd.integers(3, 6))] = c[0]
     if mat == "horn":
         for x in range(2, SW, 6): img[:, x] = c[1]
     return img
@@ -293,7 +294,7 @@ def texture():
         sw = swatch(mat, rnd).astype(float)
         for lv, sh in enumerate(SHADES):
             if mat in LIT: tint = np.ones(3) * (1 - (1 - sh) * 0.25)                     # the band and the eyes hardly darken
-            elif mat in PALEMATS: k = 1 - (1 - sh) * 0.3; tint = np.array([k ** 1.7, k ** 1.1, k ** 0.35])     # foam in shade: ice blue, never grey
+            elif mat in PALEMATS: k = 1 - (1 - sh) * 0.2; tint = np.array([k ** 1.7, k ** 1.1, k ** 0.35])     # foam in shade: ice blue, never grey
             else: k = 1 - (1 - sh) * 0.55; tint = np.array([k ** 1.1, k ** 1.15, k ** 0.4])    # the body in shade stays a clear azure
             px = np.clip(sw * tint, 0, 255)
             atlas[lv * SW:(lv + 1) * SW, i * SW:(i + 1) * SW, :3] = px; atlas[256 + lv * SW:256 + (lv + 1) * SW, i * SW:(i + 1) * SW, :3] = px.transpose(1, 0, 2)
