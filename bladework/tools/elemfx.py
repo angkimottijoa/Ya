@@ -726,10 +726,12 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
     bell = lambda a_, b_: np.sin(np.pi * np.clip((u - a_) / (b_ - a_), 0, 1))
     tp = lambda a_, b_: np.clip((u - a_) / 0.08, 0, 1) * np.clip((b_ - u) / 0.12, 0, 1)                 # a band that starts and ends in a point
     ne = 0.02 + 0.1 * bell(0.3, 0.95) ** 1.5; ne = np.where(np.abs(((u * 9) % 1) - 0.5) < 0.04, 0.0, ne)  # navy inner edge: thick at the belly, dry-brush gaps
-    gd = 0.07 + 0.28 * bell(0.18, 0.92) ** 1.6 * tp(0.18, 0.92)                                          # the deep band, pointed at both ends
-    gh = 0.8 - 0.06 * np.clip((u - 0.5) / 0.4, 0, 1); hw = 0.11 * tp(0.5, 0.97) ** 0.7                  # light blue: the outer third, near the crest only
+    gd = 0.07 + (0.3 + 0.12 * np.sin(u * 19 + 2.0)) * np.exp(-((u - 0.52) / 0.2) ** 2) * tp(0.2, 0.92)                                          # the deep band, pointed at both ends
+    gh = 0.58 + 0.3 * np.sin(u * 19 + 0.5); hw = 0.12 * tp(0.3, 0.97) ** 0.7 * (0.55 + 0.45 * np.sin(u * 11 + 1))                          # light ribbons braiding across the mid blue
+    gh3 = 0.58 - 0.3 * np.sin(u * 19 + 0.5); hw3 = 0.09 * tp(0.45, 0.9) ** 0.7 * (0.55 - 0.45 * np.sin(u * 11 + 1))
     gh2 = 0.15 + 0.7 * np.clip((u - 0.12) / 0.36, 0, 1); hw2 = 0.09 * tp(0.12, 0.5) ** 0.7             # a current rising across the lower body, ending in a point
-    col = np.where((g < ne)[..., None], np.array(NAVY), np.where(((np.abs(g - gh) < hw) | (np.abs(g - gh2) < hw2))[..., None], np.array(HI),
+    dive = (g < gd) & (np.sin(u * 19 + 0.5) < 0)
+    col = np.where((g < ne)[..., None], np.array(NAVY), np.where(((np.abs(g - gh) < hw) | (np.abs(g - gh2) < hw2) | (np.abs(g - gh3) < hw3))[..., None] & ~dive[..., None], np.array(HI),
           np.where((g < gd)[..., None], np.array(DARK), np.array(BASE))))
     tv = np.clip((u - LO) / 0.2, 0, 1); tines = (u < LO + 0.2) & ~((np.abs(g - 0.17) < 0.16 * tv + 0.02) | (np.abs(g - 0.5) < 0.16 * tv + 0.02) | (np.abs(g - 0.83) < 0.16 * tv + 0.02))      # the tail splits into three spikes
     keep = body & ~tines
@@ -739,13 +741,14 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
     for dy_, dx_ in ((1, 0), (0, 1)):
         nb = np.roll(cb, (dy_, dx_), (0, 1)); okn = np.roll(keep, (dy_, dx_), (0, 1))
         edge |= keep & okn & np.any(cb != nb, axis=-1) & (cb.sum(-1) < nb.sum(-1))
-    put(edge & (u > LO + 0.05), (6, 34, 92))
-    for k, (u0, u1, g0, g1, wd) in enumerate(((0.24, 0.44, 0.22, 0.42, 1.5), (0.47, 0.66, 0.3, 0.5, 1.9), (0.7, 0.9, 0.36, 0.52, 1.6), (0.5, 0.6, 0.78, 0.66, 1.3), (0.63, 0.83, 0.74, 0.58, 1.7), (0.86, 0.94, 0.62, 0.58, 1.2))):
+    em = edge & (u > LO + 0.12 + 0.06 * noise(g * 3, 1, 91)); img[em, :3] = (img[em, :3] * 0.62).astype(int); img[em, 3] = 255
+    for k, (u0, u1, g0, g1, wd) in enumerate(((0.28, 0.78, 0.22, 0.32, 1.7), (0.46, 0.94, 0.72, 0.8, 1.5), (0.58, 0.9, 0.46, 0.4, 1.3), (0.36, 0.58, 0.55, 0.62, 1.2))):
         v = np.clip((u - u0) / (u1 - u0), 0, 1); lr = inner + (g0 + (g1 - g0) * v) * (outer - inner)   # brush strokes: a thick head at the leading end, a hair tail behind
-        m = keep & (u > u0) & (u < u1) & (np.abs(r - lr) * c < wd * v ** 1.3 * np.clip((1 - v) / 0.1, 0, 1) ** 0.5 + 0.25)
+        m = keep & (u > u0) & (u < u1) & (np.abs(r - lr) * c < wd * np.sin(np.pi * v ** 0.8) ** 0.9 + 0.3)
+        if k == 1: m &= np.sin(u * 60) > -0.7                                                # dry-brush breaks
         put(m, INK)
     rp = random.Random(77)                                                                             # sheen: short glints on the pale side, ripple strokes in the mid blue
-    for q, (uc, gc) in enumerate(((0.55, 0.82), (0.66, 0.84), (0.78, 0.8), (0.88, 0.78), (0.22, 0.3), (0.32, 0.55))):
+    for q, (uc, gc) in enumerate(((0.55, 0.82), (0.66, 0.84), (0.78, 0.8), (0.88, 0.78), (0.22, 0.3), (0.32, 0.55), (0.44, 0.5), (0.6, 0.45), (0.74, 0.52), (0.84, 0.46))):
         L = 0.05 + 0.02 * (q % 2); v = np.clip((u - uc) / L, 0, 1); lr = inner + (gc - 0.1 * v) * (outer - inner)
         m = keep & (u > uc) & (u < uc + L) & (np.abs(r - lr) * c < 1.3 * v ** 0.8 * np.clip((1 - v) / 0.15, 0, 1) + 0.2)
         put(m & (np.all(img[..., :3] != np.array(INK), axis=-1)), WHITE)
@@ -803,40 +806,39 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
         e3 = ring_(a_ | e1 | e2) & (r > RM) & (tt > 0.38) & (tt < 0.88); put(e3, INK)
     if frame == 5:                                                                                     # it tears: pieces cut along the curve, each flung outward and tilted
         e1 = ring_(a_); put(e1, INK); e2 = ring_(a_ | e1) & (r > RM) & (tt > 0.08); put(e2, INK)
-        src = img.copy(); img[:] = 0; jag = 0.35 * (r - RM) + 0.03 * (noise(xx * 0.15, yy * 0.15, 77) - 0.5)
-        cuts = [-0.5, 0.36, 0.56, 0.74, 0.9, 2.0]
-        for q in range(5):
-            m = (src[..., 3] > 0) & (tt + jag >= cuts[q] + 0.025) & (tt + jag < cuts[q + 1] - 0.025); ys_, xs_ = np.nonzero(m)
-            if len(xs_) == 0: continue
-            mx, my = xs_.mean(), ys_.mean(); am = math.atan2(-(my - c), mx - c); sh = (7 + 4 * q) * big; tilt = math.radians(10 + 4 * q)
-            qx, qy = xx - math.cos(am) * sh - mx, yy + math.sin(am) * sh - my                            # where each pixel came from
-            sx = np.round(mx + qx * math.cos(tilt) - qy * math.sin(tilt)).astype(int); sy = np.round(my + qx * math.sin(tilt) + qy * math.cos(tilt)).astype(int)
-            ok = (sx >= 0) & (sx < SN) & (sy >= 0) & (sy < SN); sx, sy = np.clip(sx, 0, SN - 1), np.clip(sy, 0, SN - 1); hit = ok & m[sy, sx]
-            img[hit] = src[sy[hit], sx[hit]]
-        a2 = img[..., 3] > 0; k_ = 3; cs = np.cumsum(np.cumsum(np.pad(a2.astype(float), k_ + 1), 0), 1)
-        box = (cs[2 * k_ + 1:, 2 * k_ + 1:] - cs[:-2 * k_ - 1, 2 * k_ + 1:] - cs[2 * k_ + 1:, :-2 * k_ - 1] + cs[:-2 * k_ - 1, :-2 * k_ - 1])[:SN, :SN] / (2 * k_ + 1) ** 2
-        smooth = box > 0.5; img[a2 & ~smooth, 3] = 0; put(smooth & ~a2, BASE); a2 = smooth          # (corners rounded off: water, not shards)
-        tails = np.zeros(r.shape, bool)
-        for q in range(5):                                                                             # each piece trails a pointed tail back along the arc
-            ang_ = math.radians(-SPAN / 2 + (max(cuts[q], 0.1) + 0.03) * SPAN); sh = (7 + 4 * q) * big
-            rr = (RM + 0.02) * c + sh; x0, y0 = c + math.cos(ang_) * rr, c - math.sin(ang_) * rr; dx, dy = math.sin(ang_), math.cos(ang_)
-            al = (xx - x0) * dx + (yy - y0) * dy; pe = -(xx - x0) * dy + (yy - y0) * dx; L = 24 * big
-            tails |= (al > -2) & (al < L) & (np.abs(pe) < 2.4 * big * (1 - np.clip(al / L, 0, 1)) + 0.4)
-        put(tails & ~a2, BASE); a2 = a2 | tails
-        put(ring_(a2) & (np.hypot(xx - c, yy - c) > (RM + 0.02) * c), INK)                             # ink on the outer side only
+        src = img.copy(); img[:] = 0
+        pinch = np.minimum(np.clip(np.abs(tt - 0.52) / 0.08, 0, 1), np.clip(np.abs(tt - 0.8) / 0.07, 0, 1)) ** 0.9   # it thins to points where it tears
+        torn = (np.abs(tt - 0.52) < 0.012) | (np.abs(tt - 0.8) < 0.012)
+        thin = (np.abs(g - 0.5) < 0.5 * pinch) | (g > 1); thin &= ~torn & (pinch > 0.15)
+        S_ = 1.05; sx = np.clip(np.round(c + (xx - c) / S_).astype(int), 0, SN - 1); sy = np.clip(np.round(c + (yy - c) / S_).astype(int), 0, SN - 1)   # flung a little outward
+        hit = thin[sy, sx] & (src[sy, sx, 3] > 0); img[hit] = src[sy[hit], sx[hit]]
+        a2 = img[..., 3] > 0; br5 = random.Random(55)
+        for tk in (0.52, 0.8):                                                                        # drops pulling away from each tear, along the flow
+            for q in range(3):
+                uu = tk + (q - 1) * 0.02; ang_ = math.radians(-SPAN / 2 + uu * SPAN); rr = (RM + 0.04) * c * S_ + 5 + 4 * q
+                bx, by = c + math.cos(ang_) * rr, c - math.sin(ang_) * rr; sz = (3 - 0.7 * q) * big
+                fx, fy = -math.sin(ang_ + 0.4), -math.cos(ang_ + 0.4); al = (xx - bx) * fx + (yy - by) * fy; pe = -(xx - bx) * fy + (yy - by) * fx
+                dr = (np.hypot(al, pe) < sz) | ((al < 0) & (al > -sz * 3.5) & (np.abs(pe) < sz * (1 + al / (sz * 3.5))))
+                put(dr & ~a2, (BASE, HI)[q % 2])
+        a2 = img[..., 3] > 0
+        put(ring_(a2), INK)
     if frame == 6:                                                                                     # scraps of foam and tile and drops, about a third of it, flung wide
         src = img.copy(); img[:] = 0
         br_ = random.Random(606)
         for q in range(9):                                                                            # blobs and streaks keeping the arc's flow, flung outward
-            uu = 0.3 + 0.7 * (q + br_.random() * 0.6) / 9; ang_ = math.radians(-SPAN / 2 + uu * SPAN); rr = (RM + 0.1 + 0.08 * br_.random()) * c + 12
-            bx, by = c + math.cos(ang_) * rr, c - math.sin(ang_) * rr; sz = (4 + 2 * br_.random()) * big * (0.5 + 0.9 * uu)
+            uu = (0.42, 0.72, 0.95)[q % 3] - 0.045 * (q // 3) + br_.uniform(-0.01, 0.01); ang_ = math.radians(-SPAN / 2 + uu * SPAN); rr = (RM + 0.1 + 0.08 * br_.random()) * c + 12
+            bx, by = c + math.cos(ang_) * rr, c - math.sin(ang_) * rr; sz = (5.5 - 1.6 * (q // 3)) * big * (0.6 + 0.5 * uu)
             fx, fy = -math.sin(ang_), -math.cos(ang_); al = (xx - bx) * fx + (yy - by) * fy; pe = -(xx - bx) * fy + (yy - by) * fx
-            put((np.hypot(al, pe) < sz) | ((al < 0) & (al > -sz * 5) & (np.abs(pe) < sz * (1 + al / (sz * 5)))), (BASE, WHITE, HI, DARK)[q % 4])
+            put((np.hypot(al, pe) < sz) | ((al < 0) & (al > -sz * 5) & (np.abs(pe) < sz * (1 + al / (sz * 5)))), (HI, BASE)[(q // 3) % 2])
         mist = np.zeros(r.shape, bool)
         for q in range(5):                                                                             # mist puffs, big and pale, no ink
             uu = 0.45 + 0.12 * q; ang_ = math.radians(-SPAN / 2 + uu * SPAN); rr = (RM + 0.05) * c
             m = clump(c + math.cos(ang_) * rr, c - math.sin(ang_) * rr, 9 * big, 800 + q); mist |= m & (noise(xx * 0.2, yy * 0.2, 90 + q) > 0.35)
-        a2 = img[..., 3] > 0; put(ring_(a2), INK); pass
+        for q, (ua, ub, ro, w0) in enumerate(((0.35, 0.62, 0.1, 3.2), (0.58, 0.86, 0.14, 3.8), (0.82, 1.02, 0.18, 2.8))):   # long wisps carrying on the arc
+            v = np.clip((tt - ua) / (ub - ua), 0, 1); rr = (RM + ro) * c + 6 * v; d_ = np.hypot(xx - c, yy - c) - rr
+            w_ = w0 * big * np.sin(np.pi * v) ** 0.8; m = (tt > ua) & (tt < ub) & (np.abs(d_) < w_)
+            put(m, BASE); put(m & (d_ > w_ * 0.2), HI); put(m & (d_ < -w_ * 0.45), NAVY)
+        a2 = img[..., 3] > 0; put(ring_(a2), INK)
     return img
 
 STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
