@@ -14,6 +14,7 @@ export const CFG = {
   DODGE_FORCE: 1.7,
   BACKSTEP_FORCE: 1.25,
   DOUBLE_TAP: 8,              // max ticks between the two presses of a dodge input
+  ART_TAP: 16,                // max ticks (0.8 s) between the two sneaks that call the Azure Dragon Spear's art
   SIDESTEP_FORCE: 1.5,
   BLOCK_COST: 0.5,            // stamina per point of damage stopped by a guard
   PARRY_WINDOW: 5,            // ticks after guard start that count as a parry

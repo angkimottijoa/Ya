@@ -559,6 +559,7 @@ def stroke_azure(frame=2, kind="cut"):
     stage = [0.0, 0.35, 0.75, 0.95, 1.25, 1.25, 1.25][frame]              # how far the head has reared, curled and slammed down
     REAR, CURL, SLAM = [(0, 0, 0), (0.45, 0, 0), (1, 0, 0), (1, 1, 0), (1, 1, 1), (1, 1, 1), (1, 1, 1)][frame]
     lo, hi = REVEAL[frame]
+    if frame == 5: lo = 0.4                                                                                  # (the tearing body keeps more of itself)
     def crescent(RM, thick, ph=0.0, wob=0.0, rim=True):
         prof = np.clip(u / 0.5, 0, 1) ** 1.7 * np.where(u > 0.72, 1 - 0.15 * ((u - 0.72) / 0.28), 1) * np.clip((1.0 - u) / 0.08, 0, 1) ** 0.5
         prof = prof * (0.72 if SLAM and frame == 4 else 1) * np.clip((u - lo) / 0.22, 0, 1) ** 1.3 * (np.clip((hi - u) / 0.07, 0, 1) ** 0.6 if hi < 1 else 1)
@@ -566,34 +567,36 @@ def stroke_azure(frame=2, kind="cut"):
         inner, outer = mid - TH * 0.5, mid + TH * 0.5; g = (r - inner) / np.maximum(TH, 1e-4)
         body = (g >= 0) & (g <= 1) & (tt >= 0) & (tt <= 1) & (TH > 1.5 * px)
         keep = body & ~((u < 0.2) & (np.abs(((g * 3) % 1) - 0.5) < 0.12 * (1 - u / 0.2)))                       # the tail parts into three clean tines
-        put(keep, "CYAN"); put(keep & (g < 0.12 + 0.1 * noise(u * 4, 1, 35)), "DEEP")
-        for k, (gc, w, u0, u1, col) in enumerate(((0.42, 4.5, 0.1, 0.62, "WHITE"), (0.5, 2.6, 0.36, 0.86, "INK"), (0.66, 3.4, 0.5, 0.92, "WHITE"))):
-            v = np.clip((u - u0) / (u1 - u0), 0, 1); swell = np.sin(np.pi * v) ** 0.7                                # each stroke swells and thins along its length
+        put(keep, "CYAN"); pin = np.sin(np.pi * np.clip((u - 0.08) / 0.9, 0, 1)) ** 1.5 * 1.4; put(keep & (g < (0.1 + 0.2 * noise(u * 6, 1, 35)) * pin) & (g > 0.04), "DEEP"); put(keep & (g < (0.06 + 0.06 * noise(u * 5, 2, 36)) * pin), (32, 64, 192))
+        for k, (gc, w, u0, u1, col) in enumerate(((0.38, 4.4, 0.1, 0.48, "WHITE"), (0.43, 4.0, 0.52, 0.8, "WHITE"), (0.47, 1.6, 0.14, 0.46, "INK"), (0.52, 2.4, 0.45, 0.92, "INK"),
+                                                   (0.64, 3.6, 0.3, 0.7, "WHITE"), (0.68, 1.4, 0.32, 0.66, "INK"), (0.66, 3.0, 0.74, 0.97, "WHITE"), (0.8, 2.2, 0.25, 0.8, "LIGHT"))):
+            v = np.clip((u - u0) / (u1 - u0), 0, 1); swell = v ** 1.3 * np.clip((1 - v) / 0.15, 0, 1) ** 0.6                                # each stroke swells and thins along its length
             gl = gc + 0.09 * (noise(u * 3.5, k, 40 + k) - 0.5) + 0.05 * np.sin(u * 6 + k * 2)                     # and wanders, now crossing another
             m = keep & (np.abs(r - (inner + gl * TH)) < w * px * swell) & (u > u0) & (u < u1)
             m &= ~((v < 0.25) & (noise(u * 50, k * 4, 50 + k) > 0.55))                                              # dry-brush skips where it begins
             put(m, col)
         if rim:                                                                                                    # sheets of white tearing off the outer edge, leaning back along the cut
-            for k, (uc, du, L) in enumerate(((0.43, 0.05, 12), (0.56, 0.06, 18), (0.69, 0.05, 14), (0.8, 0.06, 16))):
-                L = L * big * (0.6 + 0.5 * min(stage, 1)); dd = (r - outer) / px
+            for k, (uc, du, L) in enumerate(((0.62, 0.04, 7), (0.76, 0.05, 10), (0.87, 0.04, 8))):
+                L = L * big * (0.6 + 0.5 * min(stage, 1)) * (1 - 0.45 * SLAM); dd = (r - outer) / px
                 v = (tt - (uc - du)) / (2 * du) - dd / max(L, 1) * 0.55                                            # (the sheet leans back as it leaves the edge)
-                m = (v > 0) & (v < 1) & (dd > -TH / px * 0.3) & (dd < L * np.sin(np.pi * np.clip(v, 0, 1)) ** 0.8 * (1 - 0.6 * v) * (0.75 + 0.5 * noise(tt * 90, k, 64))) & (tt > 0.2)      # (torn at its edge)
+                m = (v > 0) & (v < 1) & (dd > -TH / px * 0.15) & (dd < L * np.sin(np.pi * np.clip(v, 0, 1)) ** 0.8 * (1 - 0.6 * v) * (0.75 + 0.5 * noise(tt * 90, k, 64))) & (tt > 0.2)      # (torn at its edge)
                 put(m, "WHITE")
             fr_ = random.Random(300 + frame)
-            for k in range(int(16 * big)):                                                                         # white flicks flying off all along the rim, and blobs of foam beyond them
-                uc = 0.42 + 0.56 * (k + fr_.random() * 0.8) / (16 * big)
+            for k in range(int(6 * big)):                                                                         # white flicks flying off all along the rim, and blobs of foam beyond them
+                uc = 0.58 + 0.4 * (k + fr_.random() * 0.8) / (6 * big)
                 if uc > hi or uc < lo + 0.05: continue
                 ang = math.radians(-SPAN / 2 + uc * SPAN); thk = 0.42 * big * min(1, uc / 0.5) ** 1.7; ro = (RM + thk * 0.5) * c
-                L = (5 + fr_.random() * 12) * big * (0.6 + 0.5 * min(stage, 1)); bk = 0.5 + fr_.random() * 0.5
+                L = (4 + fr_.random() * 5) * big * (0.6 + 0.6 * min(stage, 1)); bk = -0.3 - fr_.random() * 0.5
                 ox, oy = c + math.cos(ang) * ro, c - math.sin(ang) * ro; dx, dy = math.cos(ang) * 0.8 - math.sin(ang) * bk * -0.6, -math.sin(ang) * 0.8 - math.cos(ang) * bk * 0.6
                 dl = math.hypot(dx, dy); dx, dy = dx / dl, dy / dl; al = (xx - ox) * dx + (yy - oy) * dy; pe = -(xx - ox) * dy + (yy - oy) * dx
                 put((al > -1) & (al < L) & (np.abs(pe - 0.012 * al * al) < 1.9 * (1 - np.clip(al / L, 0, 1)) + 0.4), "WHITE")
                 if fr_.random() < 0.6:
                     bx, by = ox + dx * (L + 3 + frame * 1.5), oy + dy * (L + 3 + frame * 1.5); br = 1.5 + fr_.random() * 2.5 * big
-                    put(np.hypot(xx - bx, yy - by) < br * (1 + 0.25 * np.sign(np.sin(np.arctan2(yy - by, xx - bx) * 4))), "WHITE")
+                    al2 = (xx - bx) * dx + (yy - by) * dy; pe2 = -(xx - bx) * dy + (yy - by) * dx                  # a teardrop: round ahead, tail pointing back along its flight
+                    put((np.hypot(al2, pe2) < br) | ((al2 < 0) & (al2 > -br * 2.6) & (np.abs(pe2) < br * (1 + al2 / (br * 2.6)))), "WHITE")
         if rim:                                                                                                    # spray off the inner edge and the tail, too
             fr2 = random.Random(400 + frame)
-            for k in range(int(9 * big)):
+            for k in range(0):
                 uc = lo + 0.1 + (min(hi, 0.95) - lo - 0.1) * fr2.random()
                 ang = math.radians(-SPAN / 2 + uc * SPAN); thk = 0.42 * big * min(1, uc / 0.5) ** 1.7; ro = (RM - thk * 0.5) * c
                 if thk < 0.03: ro = RM * c
@@ -606,30 +609,36 @@ def stroke_azure(frame=2, kind="cut"):
     if kind == "twin":
         crescent(RM, 0.2, 0.0, 0.1); inner, outer, TH = crescent(RM, 0.2, math.pi, 0.1)          # two streams winding about each other
     else:
-        inner, outer, TH = crescent(RM, 0.42 * big)
+        inner, outer, TH = crescent(RM - 0.02, 0.5 * big)
     # the lip at the head: rears up off the outer edge (1-2), curls over the body (3) and slams down (4); a few big flat shapes of foam
     THh = 0.42 * big * 0.85 * c
     def at_(uu, rr): ang = math.radians(-SPAN / 2 + uu * SPAN); return c + math.cos(ang) * rr * c, c - math.sin(ang) * rr * c
     lip = np.zeros(r.shape, bool); core = np.zeros(r.shape, bool); pts = []
     rear, curl, slam = REAR, CURL, SLAM
-    n_ = 24
+    n_ = 72
     for q in range(n_ + 1):                                                                                      # reared: standing tall; curled: rolled forward over the body; slammed: flattened down ahead of it
         sv = q / n_ * min(1.0, 0.45 + 0.55 * rear)
-        uu = 0.8 + (0.04 + 0.3 * curl + 0.12 * slam) * sv; rise = (0.46 - 0.22 * curl - 0.3 * slam) * math.sin(math.pi * min(sv / (0.85 - 0.3 * curl), 1) * 0.5) * rear
-        down = (0.5 * max(0, sv - 0.35) ** 1.1 * 2.0) * curl * (1 + 1.3 * slam)
-        w = THh * (0.32 * (1 - sv) + 0.1) * (1 + 0.25 * slam) * np.clip((1 - sv) / 0.18 + 0.35, 0, 1); rr = min(0.97 - w / c * 1.15, RM + 0.42 * big * 0.4 + (rise - down) * big); rr = max(rr, RM + 0.04) if slam > 0.5 else rr; x, y = at_(uu, rr); pts.append((x, y, w))
+        uu = 0.8 + (0.04 + 0.2 * curl + 0.12 * slam) * sv; rise = (0.46 - 0.22 * curl - 0.3 * slam) * math.sin(math.pi * min(sv / (0.85 - 0.3 * curl), 1) * 0.5) * rear
+        down = (0.5 * max(0, sv - 0.4) ** 1.2 * 2.2) * curl * (1 + 1.0 * slam)
+        w = THh * (0.24 * (1 - sv) ** 0.7 + 0.03) * (1 + 0.25 * slam) * np.clip((1 - sv) / 0.18 + 0.35, 0, 1); rr = min(0.97 - w / c * 1.15, RM + 0.42 * big * 0.4 + (rise - down) * big); rr = max(rr, RM + 0.04) if slam > 0.5 else rr; x, y = at_(uu, rr); pts.append((x, y, w))
         d = np.hypot(xx - x, yy - y); ang = np.arctan2(yy - y, xx - x)
-        lip |= d < w * (1 + 0.12 * np.sign(np.sin(ang * 5 + q * 0.7)))                                          # (a few big lobes, not a fuzz)
-        core |= d < w * 0.5
+        lip |= d < w * (1 + 0.3 * np.clip(np.sin(ang * 4 + q * 1.3), 0, 1) * (np.hypot(xx - c, yy - c) > rr * c))    # solid, saw-toothed on its outer side
+        core |= d < w * 0.22
     if stage > 0:
-        put(lip, "WHITE"); put(core & (np.hypot(xx - c, yy - c) < (RM + 0.12) * c) & (slam < 0.5), "LIGHT")                       # flat shapes: white over, pale sky blue under
-        for k, (off, a0, a1) in enumerate(((0.25, 0.1, 0.75), (0.62, 0.3, 0.95))):                              # long dark speed streaks running through the white of the lip
-            for q in range(int(len(pts) * a0), int(len(pts) * a1) - 1):
-                x0, y0, w0 = pts[q]; x1, y1, _ = pts[q + 1]; nx, ny = -(y1 - y0), x1 - x0; nl = math.hypot(nx, ny) or 1
-                thick = 1.7 * math.sin(math.pi * (q - len(pts) * a0) / (len(pts) * (a1 - a0)))
-                for kk in range(5):
-                    x, y = x0 + (x1 - x0) * kk / 5 + nx / nl * w0 * (off - 0.5) * 1.6, y0 + (y1 - y0) * kk / 5 + ny / nl * w0 * (off - 0.5) * 1.6
-                    put(lip & (np.abs(xx - x) <= thick) & (np.abs(yy - y) <= thick), "INK")
+        put(lip, "WHITE"); lipink = np.zeros(r.shape, bool)
+        for q in range(6, n_ - 6, 3):                                                                              # short ink strokes inside the foam, following the curl
+            if (q // 3) % 3 == 2: continue
+            x0_, y0_, w0 = pts[q]; x1_, y1_, _ = pts[q + 3]; dx_, dy_ = x1_ - x0_, y1_ - y0_; L_ = math.hypot(dx_, dy_) or 1
+            nx_, ny_ = -dy_ / L_, dx_ / L_; off = w0 * (0.35 if q % 2 else -0.1)
+            al = ((xx - x0_ - nx_ * off) * dx_ + (yy - y0_ - ny_ * off) * dy_) / L_; pe = -(xx - x0_ - nx_ * off) * ny_ * -1 + 0
+            pe = (xx - x0_ - nx_ * off) * nx_ + (yy - y0_ - ny_ * off) * ny_
+            lipink |= (al > 0) & (al < L_ * 1.2) & (np.abs(pe) < 0.9)
+        put(lipink & lip, "INK")
+        under = lip & (np.hypot(xx - c, yy - c) < (RM + 0.2) * c) & ~(np.roll(lip, -2, 0) & np.roll(lip, 2, 0) & np.roll(lip, 2, 1) & np.roll(lip, -2, 1))
+        put(under, "DEEP")
+        if curl > 0.5 and slam < 0.5:                                                                               # the shadow pocket under the curl
+            x, y, _ = pts[int(n_ * 0.7)]; x2, y2, _ = pts[int(n_ * 0.35)]; px_, py_ = (x + x2) / 2, (y + y2) / 2
+            pocket = (np.hypot(xx - px_, yy - py_) < THh * 0.16) & ~lip & (img[..., 3] > 0); put(pocket, (32, 64, 192))                       # flat shapes: white over, pale sky blue under
         if slam > 0.5:                                                                                            # where it lands: a low, wide skirt of foam thrown out sideways along the line of the cut, both ways
             x, y, _ = pts[-1]; ta = math.radians(-SPAN / 2 + 1.1 * SPAN); tx, ty = -math.sin(ta), -math.cos(ta); nx_, ny_ = math.cos(ta), -math.sin(ta)
             for sgn in (1, -1):
@@ -638,78 +647,106 @@ def stroke_azure(frame=2, kind="cut"):
                     al = ((xx - ox_) * tx + (yy - oy_) * ty) * sgn; pe = (xx - ox_) * nx_ + (yy - oy_) * ny_
                     lobe = (al > 0) & (al < L) & (pe > -3) & (pe < hgt * np.sin(np.pi * np.clip(al / L, 0, 1)) ** 0.6 * (0.7 + 0.5 * noise(al * 0.4, q + 3 * sgn, 65)))
                     put(lobe, "WHITE"); put(lobe & (pe < 2.5), "LIGHT")
-        if curl > 0.5 and slam < 0.5:                                                                             # claws of foam reaching forward from the end of the curl
+        if False:                                                                             # claws of foam reaching forward from the end of the curl
             x, y, _ = pts[-1]
             for q in range(4):
-                aa = math.radians(SPAN / 2 + 150 + q * 22 + 30 * slam); L = (7 + 4 * q) * big * (1 + 0.4 * slam); dx, dy = math.cos(aa), -math.sin(aa)
+                aa = math.radians(SPAN / 2 + 95 + q * 18); L = (7 + 4 * q) * big * (1 + 0.4 * slam); dx, dy = math.cos(aa), -math.sin(aa)
                 al = (xx - x) * dx + (yy - y) * dy; pe = -(xx - x) * dy + (yy - y) * dx
                 put((al > 0) & (al < L) & (np.abs(pe + 0.02 * al * al / L * 6) < 2.6 * (1 - al / L) + 0.6), "WHITE")
     # spray thrown ahead and outward off the lip and the torn edge: shards of every size, further each frame
-    for q in range(int((10 + 14 * stage) * big) if frame >= 2 else 0):
-        src = rnd.random(); uu = 0.5 + 0.55 * src ** 0.5; fly = (frame - 1.5) * (5 + 8 * rnd.random()) * big
+    for q in range(int((5 + 6 * stage) * big) if frame >= 2 else 0):
+        src = rnd.random(); uu = (0.84 if q % 2 else 1.02) + rnd.gauss(0, 0.035); fly = (frame - 1.5) * (3 + 10 * src) * big
         x0, y0 = at_(min(uu, 1.08), RM + 0.42 * big * 0.5 + 0.04 + rnd.random() * 0.12)
         out = math.radians(-SPAN / 2 + uu * SPAN); dirx, diry = math.cos(out + 0.5), -math.sin(out + 0.5)
         x0 += dirx * fly + rnd.uniform(-3, 3); y0 += diry * fly + (frame - 4) * 2.5 * (frame > 4)
-        L = rnd.choice([1.5, 2, 3, 4, 6]) * big; W = max(1.0, L * 0.45)
+        L = (8 - 4 * src) * big; W = max(1.5, L * 0.45)
         al = (xx - x0) * dirx + (yy - y0) * diry; pe = -(xx - x0) * diry + (yy - y0) * dirx
-        put((np.abs(al) < L) & (np.abs(pe) < W * (1 - np.abs(al) / L) + 0.5), "WHITE" if q % 3 else "PALE")
-    if frame >= 5:                                                                                               # it tears apart: jagged shards of foam and water flung outward along the arc
-        img[:] = 0; br_ = random.Random(500 + frame); grow = frame - 4
-        NQ = int((20 if frame == 5 else 13) * big)
-        for q in range(NQ):
-            uc = 0.45 + 0.65 * (q + br_.random()) / NQ; ang = math.radians(-SPAN / 2 + min(uc, 1.1) * SPAN)
-            ro = (RM + 0.42 * big * (0.2 + 0.5 * br_.random())) * c + grow * (5 + br_.random() * 8) * big * (1 + 0.8 * (frame == 6))
-            x, y = c + math.cos(ang) * ro, c - math.sin(ang) * ro
-            L = ((12 + br_.random() * 14) if frame == 5 else (7 + br_.random() * 8)) * big * min(1, uc + 0.3); W = L * (0.32 + 0.2 * br_.random())
-            out_ = ang + br_.uniform(-0.6, 0.9); dx, dy = math.cos(out_), -math.sin(out_)                                    # (thrown outward and on along the swing)
-            al = (xx - x) * dx + (yy - y) * dy; pe = -(xx - x) * dy + (yy - y) * dx; v = np.clip((al + L * 0.3) / (L * 1.3), 0, 1)
-            shard = ((al > 0) & (al < L) & (np.abs(pe) < W * np.clip(1 - al / L, 0, 1) ** 1.2)) | (np.hypot(al, pe) < W * 1.05)        # (a drop with a tail, not a splinter)
-            if br_.random() < 0.18: put(shard, "CYAN"); put(shard & (np.abs(pe) < W * 0.35 * (1 - v)), "CYAN2")
-            else: put(shard, "WHITE"); put(shard & (pe > W * 0.3 * (1 - v)), "PALE")
+        drop = (np.hypot(al - L * 0.4, pe) < W * 1.1) | ((al < L * 0.4) & (al > -L) & (np.abs(pe) < W * 1.1 * (al + L) / (L * 1.4)))   # teardrops flying outward
+        put(drop, "WHITE" if q % 3 else "LIGHT")
+    if frame == 5:                                                                                               # it tears apart: the body broken into ribbons and clumps, each flung outward along the swing
+        src = img.copy(); img[:] = 0; cuts = [lo + (1.3 - lo) * f_ for f_ in (0, 0.3, 0.55, 0.74, 0.87, 1.0)]; jag = 0.35 * (r - RM) + 0.03 * (noise(xx * 0.15, yy * 0.15, 77) - 0.5)
+        for q in range(5):
+            u0, u1 = cuts[q] + 0.04, cuts[q + 1] - 0.05                                                        # ragged gaps between the chunks
+            m = (src[..., 3] > 0) & (tt + jag >= u0) & (tt + jag < u1) & np.any(src[..., :3] != AZ["INK"], axis=-1); ys_, xs_ = np.nonzero(m)
+            if len(xs_) == 0: continue
+            am = math.radians(-SPAN / 2 + (u0 + u1) / 2 * SPAN); sh = 7 + 6 * q; ox, oy = int(round(math.cos(am + 0.7) * sh)), int(round(-math.sin(am + 0.7) * sh))
+            tx, ty = np.clip(xs_ + ox, 0, SN - 1), np.clip(ys_ + oy, 0, SN - 1); img[ty, tx] = src[ys_, xs_]
+    if frame == 6:                                                                                               # the last of it: scraps of foam and drops of water flung wide
+        img[:] = 0; br_ = random.Random(506)
+        for q in range(int(6 * big)):
+            cl = (0.62, 0.86, 1.04)[q % 3]; dq = br_.random(); uc = cl + br_.uniform(-0.07, 0.07) - dq * 0.1; ang = math.radians(-SPAN / 2 + min(uc, 1.1) * SPAN)
+            ro = (RM + 0.1) * c + 2 + dq * 20 + br_.uniform(-6, 6)
+            x, y = c + math.cos(ang) * ro, c - math.sin(ang) * ro; rad = (7 - 3 * dq) * big
+            out_ = ang + 0.5 + br_.uniform(-0.3, 0.3); dx, dy = math.cos(out_), -math.sin(out_)
+            al = (xx - x) * dx + (yy - y) * dy; pe = -(xx - x) * dy + (yy - y) * dx; ang2 = np.arctan2(pe, al)
+            scrap = (np.hypot(al, pe) < rad * (1 + 0.3 * np.sin(ang2 * 3 + q))) | ((al < 0) & (al > -rad * 3) & (np.abs(pe) < rad * 0.6 * (1 + al / (rad * 3))))
+            put(scrap, ("WHITE", "WHITE", "CYAN", "LIGHT")[q % 4])
     # heavy jagged black ink outside (2-3 px), thin inside; broken here and there
     a_ = img[..., 3] > 0
     def ring_(m):
         n = np.zeros_like(m); n[1:, :] |= m[:-1, :]; n[:-1, :] |= m[1:, :]; n[:, 1:] |= m[:, :-1]; n[:, :-1] |= m[:, 1:]; return n & ~m
-    e1 = ring_(a_); gaps = noise(xx * 0.16, yy * 0.16, 13) > 0.86
-    put(e1 & ~gaps, "INK"); e2 = ring_(a_ | e1) & ~gaps; put(e2, "INK")
+    e1 = ring_(a_); gaps = np.zeros(a_.shape, bool)
+    gaps |= tt < 0.06; put(e1 & ~gaps, "INK"); e2 = ring_(a_ | e1) & ~gaps; put(e2, "INK")
     e3 = ring_(a_ | e1 | e2) & (r > RM + 0.1) & (noise(xx * 0.35, yy * 0.35, 14) > 0.45); put(e3, "INK")
     white = np.all(img[..., :3] == AZ["WHITE"], axis=-1) & a_; water = a_ & ~white & ~np.all(img[..., :3] == AZ["INK"], axis=-1)
     seam = water & ((np.roll(white, 1, 0) | np.roll(white, -1, 0) | np.roll(white, 1, 1) | np.roll(white, -1, 1)))      # where foam meets water: a heavy black line between
     put(seam, "INK"); seam2 = water & (np.roll(seam, 1, 0) | np.roll(seam, -1, 0) | np.roll(seam, 1, 1) | np.roll(seam, -1, 1)); put(seam2, "INK")
-    out1 = ring_(a_); put(out1, "INK"); out2 = ring_(a_ | out1); put(out2, "INK"); out3 = ring_(a_ | out1 | out2) & (noise(xx * 0.2, yy * 0.2, 18) > 0.35); put(out3, "INK")     # heavy ink round it all, 2-3 px
+    out1 = ring_(a_) & ((tt > 0.05) | (tt < -0.5)); put(out1, "INK"); out2 = ring_(a_ | out1) & (tt > 0.08); put(out2, "INK"); out3 = ring_(a_ | out1 | out2) & (noise(xx * 0.25, yy * 0.25, 18) > 0.3) & (tt > 0.2); put(out3, "INK")
+    out4 = ring_(a_ | out1 | out2 | out3) & (noise(xx * 0.25, yy * 0.25, 19) > 0.62) & (tt > 0.2); put(out4, "INK")                           # heavy jagged ink round it all, 2-4 px
     return img
 
-def stroke_azure_mosaic(frame=2):
-    """A variant of the Azure Dragon's cut the client chose to keep: a crescent of deep blue and cyan cut into a mosaic of
-    tiles by black ink and charged zigzag lines, white and sky-blue ribbons in its outer half, torn clumps of foam riding
-    its outer edge and a crashing lip of foam at its head, chunks of foam flung off ahead."""
+def stroke_azure_mosaic(frame=2, kind="cut"):
+    """The Azure Dragon's cut, as the client chose it: a crescent of deep blue and cyan cut into a mosaic of tiles by black
+    ink and charged zigzag lines, white and sky-blue ribbons in its outer half, cauliflower foam riding its outer edge and
+    foam balls flung ahead. Drawn like a brush stroke: a needle at the tail that frays into strands, swelling to its belly;
+    bands peel off its outer edge; heavy ink all round. Over the frames it surges (0-2), its head rears into a lip that
+    rolls forward and down over the arc (2-3), crashes in a burst of spray (4), tears into pieces flung outward (5) and
+    leaves scraps and drops (6). `kind`: "cut", "great" (heavier) or "twin" (slimmer)."""
     xx, yy, r, a, t, on = _polar(); c = (SN - 1) / 2; px = 1 / c
     tt = (a + SPAN / 2) / SPAN
-    INK = (4, 6, 16); BASE, DARK, NAVY, HI, SKYC, WHITE, FOAMSH = (30, 174, 232), (10, 111, 194), (11, 58, 138), (127, 224, 255), (159, 228, 255), (255, 255, 255), (216, 244, 255)
+    INK = (4, 6, 16); BASE, DARK, NAVY, HI, SKYC, WHITE, FOAMSH = (30, 174, 232), (10, 111, 194), (11, 58, 138), (127, 224, 255), (159, 228, 255), (255, 255, 255), (196, 236, 255)
     BOLT, BOLTE, SPARK = (255, 255, 255), (159, 240, 255), (255, 247, 160)
     img = np.zeros((SN, SN, 4)); rnd = random.Random(23 + 101 * (frame % 3))
     def put(m, col): img[m, :3] = col; img[m, 3] = 255
-    u = np.clip(tt, 0, 1); RM = 0.66
-    prof = np.clip(u / 0.75, 0, 1) ** 0.85 * np.where(u > 0.75, 1 + 0.18 * np.sin(np.clip((u - 0.75) / 0.25, 0, 1) * math.pi), 1)
-    TH = 0.3 * prof; inner = RM - TH * 0.42; outer = RM + TH * 0.58 + 0.05 * np.clip((u - 0.8) / 0.2, 0, 1)
+    big = {"cut": 1.0, "great": 1.2, "twin": 0.65}[kind]
+    RISE, CURL, CRASH = [(0, 0, 0), (0.3, 0, 0), (0.8, 0.2, 0), (1, 0.75, 0), (1, 1, 1), (1, 1, 1), (1, 1, 1)][frame]
+    SURGE = [0.0, 0.3, 0.7, 1.0, 1.0, 1.0, 1.0][frame]
+    u = np.clip(tt, 0, 1); RM = 0.62; LO = REVEAL[frame][0] if frame < 5 else 0.0
+    def thick(uu):                                                                                     # a needle at the tail, swelling to 1.6x at the belly
+        uu = np.clip(uu, 0, 1)
+        return np.clip((uu - LO) / 0.22, 0, 1) ** 0.8 * 0.2 * big * np.clip(uu / 0.1, 0, 1) ** 0.7 * (0.3 + 0.7 * np.clip(uu / 0.5, 0, 1)) * (1 + 0.6 * np.exp(-((uu - 0.62) / 0.17) ** 2)) * np.clip((1.03 - uu) / 0.07, 0, 1) ** 0.4
+    TH = thick(u); mid = RM + 0.015 * np.sin(u * 6); inner = mid - TH * 0.42; outer = mid + TH * 0.58
     g = (r - inner) / np.maximum(outer - inner, 1e-4)
-    body = (g >= 0) & (g <= 1) & (tt >= 0) & (tt <= 1.0) & (TH > 0.012)
+    body = (g >= 0) & (g <= 1) & (tt >= 0) & (tt <= 1.0) & (TH > 0.01)
     LINES = [0.12, 0.3, 0.48, 0.64, 0.8]
-    wob = lambda k: 0.025 * np.sin(u * (7 + k) + k * 1.7)
+    wob = lambda k: 0.012 * np.sin(u * 5 + 1.0) + 0.006 * np.sin(u * 9 + k)                         # the bands flow together, gently
     rib = np.zeros(r.shape, int)
     for k, gl in enumerate(LINES): rib += (g > gl + wob(k))
-    n1 = noise(u * 30, g * 9, 4)
-    col = np.where((g < 0.12)[..., None], np.where((g < 0.05)[..., None], np.array(NAVY), np.array(DARK)),
-          np.where((rib % 2 == 1)[..., None] & (rib >= 3)[..., None], np.where((n1 > 0.45)[..., None], np.array(WHITE), np.array(HI)),
-          np.where((n1 > 0.72)[..., None], np.array(DARK), np.where((n1 < 0.2)[..., None], np.array(SKYC), np.array(BASE)))))
-    tines = (u < 0.2) & (rib % 2 == 0) & (rib > 0)
+    n1 = noise(u * 5, rib * 1.7 + 0.5, 4)                                                          # long streaks along each band
+    gd = 0.16 + 0.08 * np.sin(u * 5 + 0.7); gh = 0.6 + 0.08 * np.sin(u * 4 + 1.2); hw = 0.04 + 0.1 * np.sin(u * 6.5 + 0.4) ** 2
+    col = np.where((g < gd)[..., None], np.where((g < 0.06)[..., None], np.array(NAVY), np.array(DARK)),
+          np.where((np.abs(g - gh) < hw)[..., None], np.where((np.abs(g - gh) < hw * 0.45)[..., None] & (hw > 0.09)[..., None], np.array(WHITE), np.array(HI)),
+          np.where((g > 0.86)[..., None], np.array(SKYC), np.array(BASE))))
+    tines = (u < LO + 0.2) & (np.abs(((g * 3) % 1) - 0.5) < 0.2 * np.clip((LO + 0.2 - u) / 0.2, 0, 1))      # the tail frays into strands
     keep = body & ~tines
-    if frame >= 5: keep &= noise(xx * 0.08, yy * 0.08, 9 + frame) < 0.55 - 0.12 * (frame - 5)
     put(keep, col[keep])
-    for k, gl in enumerate(LINES):
-        u0, u1 = 0.08 + 0.05 * ((k * 3) % 5), 0.86 + 0.03 * ((k * 2) % 4); span = u1 - u0
-        lr = inner + (gl + wob(k)) * (outer - inner); m = keep & (np.abs(r - lr) < 1.0 * px) & (u > u0) & (u < u1)
-        m &= ~((u < u0 + span * 0.33) & (noise(u * 55, k * 5.0, 6) > 0.5)); put(m, INK)
+    for k, (u0, u1, g0, g1, wd) in enumerate(((0.14, 0.72, 0.28, 0.5, 1.6), (0.42, 0.94, 0.8, 0.4, 1.9))):     # two ink brush lines, tapering, crossing the bands
+        v = np.clip((u - u0) / (u1 - u0), 0, 1); lr = inner + (g0 + (g1 - g0) * v) * (outer - inner)
+        m = keep & (u > u0) & (u < u1) & (np.abs(r - lr) * c < wd * np.sin(np.pi * v) ** 0.8 + 0.2); put(m, INK)
+    for k, gs in enumerate((0.25, 0.55, 0.85)):                                                        # brush streaks split off past the tip
+        uu0 = LO - 0.02 - 0.03 * k; v = np.clip((tt - uu0) / 0.07, 0, 1); lr = RM + 0.015 * np.sin(uu0 * 6) - 0.01 + (gs - 0.42) * 0.05 * big
+        put((tt > uu0) & (tt < uu0 + 0.07) & (np.abs(r - lr) * c < 1.1 * v + 0.1), (DARK, BASE, HI)[k])
+    put(keep & (g > 0.025) & (g < 0.06) & (u > 0.22) & (u < 0.93), HI)                               # a wet highlight along the inner edge
+    # bands peeling off the outer edge as brush streaks, white-tipped, leaving it forward
+    for k, (u0, u1, gap, wd) in enumerate(((0.3, 0.56, 0.035, 3.2), (0.48, 0.74, 0.05, 2.6), (0.62, 0.88, 0.045, 2.2))):
+        if SURGE <= 0 and k: continue
+        uu = np.clip((tt - u0) / (u1 - u0), 0, 1); base_r = mid + thick(tt) * 0.58
+        lr = base_r + (gap * uu ** 1.5) * (0.5 + 0.5 * SURGE) * big + 1.5 * px
+        w_ = wd * big * np.sin(np.pi * uu) ** 0.6 * (1 - 0.6 * uu)
+        m = (tt > u0) & (tt < u1) & (np.abs(r - lr) * c < w_ + 0.3)
+        put(m, HI if k % 2 else BASE); put(m & (uu > 0.78), WHITE)
+    # the white, as the client chose it: torn clumps of foam riding the outer edge, a crashing head of foam, foam balls flung ahead;
+    # it billows a little from frame to frame (each clump drifts and breathes)
     def clump(cx, cy, rad, seed):
         rr_ = random.Random(seed); m = np.zeros(r.shape, bool)
         for q in range(rr_.randint(5, 8)):
@@ -719,47 +756,79 @@ def stroke_azure_mosaic(frame=2):
         return m
     foam = np.zeros(r.shape, bool)
     for j, uu in enumerate((0.36, 0.47, 0.57, 0.66, 0.75, 0.83)):
-        thk = 0.3 * min(1, uu / 0.75) ** 0.85 * c; ang_ = math.radians(-SPAN / 2 + uu * SPAN); ro = (RM + 0.3 * min(1, uu / 0.75) ** 0.85 * 0.5) * c
-        cx, cy = c + math.cos(ang_) * ro, c - math.sin(ang_) * ro; foam |= clump(cx, cy, thk * (0.32 + 0.16 * j / 5), 500 + j * 7 + 31 * (frame % 3))
+        if uu < LO + 0.03: continue
+        thk = 0.3 * min(1, uu / 0.75) ** 0.85 * c; ang_ = math.radians(-SPAN / 2 + uu * SPAN); ro = (RM + 0.04 + 0.3 * min(1, uu / 0.75) ** 0.85 * 0.5) * c
+        dr = 1.2 * math.sin(frame * 1.3 + j * 2.1); dt = math.radians(1.2 * frame * (0.5 + j / 6))      # (drifting forward and bobbing)
+        cx, cy = c + math.cos(ang_ + dt) * (ro + dr), c - math.sin(ang_ + dt) * (ro + dr)
+        foam |= clump(cx, cy, thk * (0.32 + 0.16 * j / 5) * (1 + 0.08 * math.sin(frame * 1.7 + j)), 500 + j * 7 + 31 * (frame % 3))
     th_head = 0.3 * c
     for q in range(7):
-        v = q / 6; ang_ = math.radians(-SPAN / 2 + (0.9 + 0.09 * math.sin(v * 2.6)) * SPAN); ro = (RM + 0.17 - 0.2 * v) * c
-        foam |= clump(c + math.cos(ang_) * ro, c - math.sin(ang_) * ro, th_head * (0.42 - 0.2 * v), 900 + q + 17 * (frame % 3))
+        v = q / 6; ang_ = math.radians(-SPAN / 2 + (0.9 + 0.09 * math.sin(v * 2.6)) * SPAN + 1.0 * frame * v); ro = (RM + 0.17 - 0.2 * v) * c + 0.8 * math.sin(frame * 1.5 + q)
+        foam |= clump(c + math.cos(ang_) * ro, c - math.sin(ang_) * ro, th_head * (0.42 - 0.2 * v) * (1 + 0.07 * math.sin(frame * 2.1 + q)), 900 + q + 17 * (frame % 3))
     if frame < 2: foam &= tt <= REVEAL[frame][1] + 0.08
     shade = foam & (np.hypot(xx - c, yy - c) < (RM + 0.05) * c)
-    put(foam, WHITE); put(shade & (noise(xx * 0.2, yy * 0.2, 2) > 0.35), FOAMSH)
+    put(foam, WHITE); put(shade & (noise(xx * 0.2, yy * 0.2, 2 + frame) > 0.35), FOAMSH)
     for q in range(4):
         m = foam & (np.abs(noise(xx * 0.09, yy * 0.09, 40 + q) - 0.5) < 0.022); put(m & (noise(xx * 0.3, yy * 0.3, 41) > 0.3), INK)
     for q in range(5):
         a0 = math.radians(SPAN / 2 - 8 + q * 7); d0 = (RM + 0.2 + 0.05 * q) * c + frame * 6 + q * 4; sz = 3 + (q * 5) % 6
         cx, cy = c + math.cos(a0) * d0 + frame * 3, c - math.sin(a0) * d0
-        if 0 < cx < SN and 0 < cy < SN and frame >= 2: put(clump(cx, cy, sz, 1200 + q + frame), WHITE)
-    def bolt(pts):
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if 0 < cx < SN and 0 < cy < SN and 2 <= frame <= 4: put(clump(cx, cy, sz, 1200 + q + frame), WHITE)
+    def bolt(pts_):
+        for (x0, y0), (x1, y1) in zip(pts_, pts_[1:]):
             n = int(max(abs(x1 - x0), abs(y1 - y0)) * 2 + 1)
             for k in range(n + 1):
-                x, y = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n; put((np.abs(xx - x) <= 2.5) & (np.abs(yy - y) <= 2.5), INK)
+                x, y = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n; put((np.abs(xx - x) <= 1.9) & (np.abs(yy - y) <= 1.9), INK)
             for k in range(n + 1):
                 x, y = x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n
-                put((np.abs(xx - x) <= 1.6) & (np.abs(yy - y) <= 1.6), BOLTE); put((np.abs(xx - x) <= 0.9) & (np.abs(yy - y) <= 0.9), BOLT)
-        for x, y in pts[2:-1:2]: put((np.abs(xx - x) <= 1.0) & (np.abs(yy - y) <= 1.0), SPARK)
+                put((np.abs(xx - x) <= 1.2) & (np.abs(yy - y) <= 1.2), BOLTE); put((np.abs(xx - x) <= 0.6) & (np.abs(yy - y) <= 0.6), BOLT)
     def along(gpos, ua, ub, seed):
-        rr_ = random.Random(seed); pts = []; uu = ua
+        rr_ = random.Random(seed); out = []; uu = ua
         while uu < ub:
-            thk = 0.3 * min(1, uu / 0.75) ** 0.85; inn = RM - thk * 0.42; rad_ = (inn + gpos * thk) * c + (rr_.random() - 0.5) * thk * c * 0.35
-            ang_ = math.radians(-SPAN / 2 + uu * SPAN); pts.append((c + math.cos(ang_) * rad_, c - math.sin(ang_) * rad_)); uu += 0.03 + rr_.random() * 0.025
-        return pts
-    if frame >= 1:
+            thk = float(thick(uu)); inn = RM + 0.015 * math.sin(uu * 6) - thk * 0.42; rad_ = (inn + gpos * thk) * c + (rr_.random() - 0.5) * thk * c * 0.18
+            ang_ = math.radians(-SPAN / 2 + uu * SPAN); out.append((c + math.cos(ang_) * rad_, c - math.sin(ang_) * rad_)); uu += 0.03 + rr_.random() * 0.025
+        return out
+    if False:                                                                                          # (the lightning comes from the storm overlay in game, so the water stays clean)
         bolt(along(0.42, 0.34, min(0.86, REVEAL[frame][1]), 70 + frame)); bolt(along(0.62, 0.46, min(0.92, REVEAL[frame][1]), 90 + frame))
-    if frame >= 2:
-        p0 = along(0.7, 0.86, 0.9, 5)[0]; aa = math.radians(SPAN / 2 + 30); pts = [p0]
-        for k in range(3): pts.append((pts[-1][0] + math.cos(aa) * 5 + rnd.uniform(-3, 3), pts[-1][1] - math.sin(aa) * 5 + rnd.uniform(-3, 3)))
-        bolt(pts); put(clump(pts[-1][0], pts[-1][1], 4, 77), WHITE)
     a_ = img[..., 3] > 0
     def ring_(m):
         n = np.zeros_like(m); n[1:, :] |= m[:-1, :]; n[:-1, :] |= m[1:, :]; n[:, 1:] |= m[:, :-1]; n[:, :-1] |= m[:, 1:]; return n & ~m
-    e1 = ring_(a_); gaps = noise(xx * 0.15, yy * 0.15, 13) > 0.8
-    put(e1 & ~gaps, INK); e2 = ring_(a_ | e1) & (r > RM) & ~gaps; put(e2, INK)
+    if frame <= 4:                                                                                     # heavy continuous ink: 2 px all round, 3 px on the outer belly
+        e1 = ring_(a_); put(e1, INK); e2 = ring_(a_ | e1) & ((tt > 0.08) | (tt < -0.3)); put(e2, INK)
+        e3 = ring_(a_ | e1 | e2) & (r > RM) & (tt > 0.38) & (tt < 0.88); put(e3, INK)
+    if frame == 5:                                                                                     # it tears: pieces cut along the curve, each flung outward and tilted
+        e1 = ring_(a_); put(e1, INK); e2 = ring_(a_ | e1) & (r > RM) & (tt > 0.08); put(e2, INK)
+        src = img.copy(); img[:] = 0; jag = 0.35 * (r - RM) + 0.03 * (noise(xx * 0.15, yy * 0.15, 77) - 0.5)
+        cuts = [-0.5, 0.36, 0.56, 0.74, 0.9, 2.0]
+        for q in range(5):
+            m = (src[..., 3] > 0) & (tt + jag >= cuts[q] + 0.025) & (tt + jag < cuts[q + 1] - 0.025); ys_, xs_ = np.nonzero(m)
+            if len(xs_) == 0: continue
+            mx, my = xs_.mean(), ys_.mean(); am = math.atan2(-(my - c), mx - c); sh = (7 + 4 * q) * big; tilt = math.radians(10 + 4 * q)
+            qx, qy = xx - math.cos(am) * sh - mx, yy + math.sin(am) * sh - my                            # where each pixel came from
+            sx = np.round(mx + qx * math.cos(tilt) - qy * math.sin(tilt)).astype(int); sy = np.round(my + qx * math.sin(tilt) + qy * math.cos(tilt)).astype(int)
+            ok = (sx >= 0) & (sx < SN) & (sy >= 0) & (sy < SN); sx, sy = np.clip(sx, 0, SN - 1), np.clip(sy, 0, SN - 1); hit = ok & m[sy, sx]
+            img[hit] = src[sy[hit], sx[hit]]
+        a2 = img[..., 3] > 0; put(ring_(a2), INK)
+        for q in range(4):
+            uu = 0.4 + 0.17 * q; ang_ = math.radians(-SPAN / 2 + uu * SPAN); rr = (RM + 0.02) * c
+            m = clump(c + math.cos(ang_) * rr, c - math.sin(ang_) * rr, 6 * big, 850 + q); m &= img[..., 3] == 0
+            put(m, FOAMSH); img[m, 3] = 170
+    if frame == 6:                                                                                     # scraps of foam and tile and drops, about a third of it, flung wide
+        src = img.copy(); img[:] = 0
+        br_ = random.Random(606)
+        for q in range(14):                                                                            # blobs and streaks keeping the arc's flow, flung outward
+            uu = 0.3 + 0.7 * (q + br_.random() * 0.6) / 14; ang_ = math.radians(-SPAN / 2 + uu * SPAN); rr = (RM + 0.1 + 0.08 * br_.random()) * c + 12
+            bx, by = c + math.cos(ang_) * rr, c - math.sin(ang_) * rr; sz = (2.5 + 3.5 * br_.random()) * big * (0.6 + 0.6 * uu)
+            fx, fy = -math.sin(ang_), -math.cos(ang_); al = (xx - bx) * fx + (yy - by) * fy; pe = -(xx - bx) * fy + (yy - by) * fx
+            put((np.hypot(al, pe) < sz) | ((al < 0) & (al > -sz * 3) & (np.abs(pe) < sz * (1 + al / (sz * 3)))), (BASE, WHITE, HI, DARK)[q % 4])
+        mist = np.zeros(r.shape, bool)
+        for q in range(5):                                                                             # mist puffs, big and pale, no ink
+            uu = 0.45 + 0.12 * q; ang_ = math.radians(-SPAN / 2 + uu * SPAN); rr = (RM + 0.05) * c
+            m = clump(c + math.cos(ang_) * rr, c - math.sin(ang_) * rr, 9 * big, 800 + q); mist |= m & (noise(xx * 0.2, yy * 0.2, 90 + q) > 0.35)
+        for q in range(10):
+            ang_ = math.radians(-SPAN / 2 + (0.5 + 0.6 * br_.random()) * SPAN); rr = (RM + 0.3 + 0.1 * br_.random()) * c; sz = (1.2 + 2.5 * br_.random()) * big
+            bx, by = c + math.cos(ang_) * rr, c - math.sin(ang_) * rr; put(np.hypot(xx - bx, yy - by) < sz, WHITE if q % 3 else HI)
+        a2 = img[..., 3] > 0; put(ring_(a2), INK); put(mist & ~a2 & ~ring_(a2), FOAMSH); img[mist & ~a2, 3] = 150
     return img
 
 STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
