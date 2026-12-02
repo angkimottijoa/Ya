@@ -139,7 +139,7 @@ Everything of the water's is drawn in that one style: the breaking wave, the gey
 crown of foam), the droplets (white, dark-lined) and the bubbles (little curls of foam).
 
 **The Tide Spear's art, Dragon Tide.** Every cut of the Tide Spear leaves its water behind: a *current*, a flat stroke
-of water shown once as it is stored (six at most are kept, for twelve seconds after the last cut; nothing is drawn while the spear is merely held). The art gathers
+of water stored up unseen (six at most are kept, for twelve seconds after the last cut; nothing is drawn while the spear is merely held). The art gathers
 them. (1) The currents level out, tighten, sink into one band and thicken, closing up into a single rope of water
 turning round the wielder - still flat strokes. (2) At the head of that rope a dragon comes out - a model in the round,
 `bw:water_dragon` - and its body swells out along the rope, segment after segment, while it runs once round the

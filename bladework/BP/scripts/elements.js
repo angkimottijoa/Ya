@@ -72,20 +72,19 @@ const HEAD_LEN = 14, SNOUT = 0.4994, BODY_LEN = 3.5;
 
 // ---- the Tide Spear's currents
 // Every cut of the Tide Spear leaves its water behind: a current, a flat stroke of water that goes on turning round
-// the wielder for a moment as it is stored. Up to six are kept, for twelve seconds after the last cut. The spear's art
+// the wielder; nothing is drawn for it (it shows only when the art gathers them). Up to six are kept, for twelve seconds after the last cut. The spear's art
 // gathers them into the dragon.
 const currents = new Map();      // player id -> { n, until, player }
 export const CURRENT_MAX = 6;
 export function tideCurrent(player, t) {
   const c = currents.get(player.id) ?? { n: 0 };
   c.n = Math.min(CURRENT_MAX, c.n + 1); c.until = t + 240; c.player = player; currents.set(player.id, c);
-  current(player.dimension, at(player.location, 0.5 + c.n * 0.2), lean(c.n, t), 1.2 + (c.n % 3) * 0.25, 0.5);
 }
 export const currentsOf = player => currents.get(player.id)?.n ?? 0;
 const lean = (k, t) => { const a = k * 2.4 + t * 0.06, tilt = 0.4 + (k % 3) * 0.32; return { x: Math.sin(a) * Math.sin(tilt), y: Math.cos(tilt), z: Math.cos(a) * Math.sin(tilt) }; };
 // (drawn as bw:el_current: water in the dragon's own colours, so that stroke and dragon are plainly one thing)
 const current = (dim, centre, n, radius, life, rot = 0) => ribbon(dim, "bw:el_stroke_tide", centre, n, radius, life, 190, rot);
-/** Stored currents run out; nothing is drawn while the spear is merely held (each cut shows its current once, as it is stored). */
+/** Stored currents run out; nothing is drawn while the spear is merely held (the currents show only when the art gathers them). */
 export function tickElements(t) {
   for (const [id, c] of currents) if (t > c.until || !alive(c.player)) currents.delete(id);
 }
@@ -223,7 +222,7 @@ function waterDragon(player, st, cur, h, th, base) {
       if (struck.has(e.id)) continue;
       struck.add(e.id); h.deal(e, base * (0.8 + 0.6 * power)); effect(e, "slowness", 40, 2);
       sprite(dim, "bw:el_drop", at(e.location, 1.2)); sfx(e, "bw.el_splash", 0.8, 1);
-      after(1, () => { if (alive(e)) hurl(e, f, 0.9, 0.4); });
+      after(1, () => { if (alive(e)) hurl(e, f, 0.6, 0); });            // carried along the ground, not thrown up
     }
   });
   // 4. the end of the run: it breaks over whatever is ahead
@@ -243,7 +242,7 @@ function waterDragon(player, st, cur, h, th, base) {
     for (const e of h.near(T, 2.6 + 1.6 * size)) {
       h.deal(e, base * (1.0 + 0.6 * power)); effect(e, "slowness", 60, 2);
       const dx = e.location.x - T.x, dz = e.location.z - T.z, l = Math.hypot(dx, dz);
-      after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: dx / l, z: dz / l } : { x: f.x, z: f.z }, 1.1, 0.6); });
+      after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: dx / l, z: dz / l } : { x: f.x, z: f.z }, 0.9, 0.25); });
     }
     for (let j = 1; j <= 4; j++) after(j, () => { if (dragon && !done) steer(beside(FAR + 2.4 + j * 1.1), F3(), 0); });     // it runs on a little way, and is gone into spray
     after(5, dismiss);
