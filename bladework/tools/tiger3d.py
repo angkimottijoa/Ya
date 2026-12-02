@@ -28,7 +28,7 @@ def swatch(mat, rnd):
 class _as_tiger:
     """Lends the dragon module this model's materials for the length of a build."""
     def __enter__(s):
-        s.keep = (D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP); D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = MATS, list(MATS), PALE, LIT, swatch, 0.5, (1.15, 1.45, 0.55)
+        s.keep = (D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP); D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = MATS, list(MATS), PALE, LIT, swatch, 0.36, (1.15, 1.45, 0.55)
     def __exit__(s, *a): D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = s.keep
 
 def grow(root, k):
@@ -50,7 +50,7 @@ def limb(b, a, z, w, t, mat, sg, wide=(1, 0, 0), extra=1.5):
     a, z = np.asarray(a, float), np.asarray(z, float); mass(b, (a + z) / 2, (w, t, np.linalg.norm(z - a) + extra), frame_of(z - a, wide), mat, sg)
 
 COAT = {}                                # the pattern of the coat, made in assemble(): the trunk's lines and the list of stripes
-LIFT = 11.0
+LIFT = 8.5
 def make_coat(top, bot, wid, rnd):
     """The stripes, as a real tiger wears them: each starts on the spine and runs out over the back and down the flank,
     leaning back as it falls and curving, thick at first and thinning to a point; some fork, some are short strokes
@@ -59,12 +59,12 @@ def make_coat(top, bot, wid, rnd):
     for sg in (1, -1):
         z = -21.0
         while z < 28.5:
-            w0 = float(rnd.uniform(0.6, 1.2)); lean = float(rnd.uniform(1.5, 6.0)); curve = float(rnd.uniform(-2.5, 5.0)); reach = float(rnd.uniform(0.62, 1.0))
+            w0 = float(rnd.uniform(1.2, 2.0)); lean = float(rnd.uniform(2.5, 7.5)); curve = float(rnd.uniform(-5.0, 4.0)); reach = float(rnd.uniform(0.78, 1.02))
             S[sg].append((z, w0, lean, curve, 0.0, reach))
             if rnd.random() < 0.35: S[sg].append((z + lean * 0.3 + 0.6, w0 * 0.7, lean + float(rnd.uniform(3, 6)), curve, 0.3, min(1.0, reach + 0.1)))       # a fork
             if rnd.random() < 0.4: S[sg].append((z + float(rnd.uniform(1.2, 1.8)), w0 * 0.6, lean, curve, 0.0, float(rnd.uniform(0.22, 0.4))))               # a short stroke from the spine
-            if rnd.random() < 0.4: S[sg].append((z + float(rnd.uniform(1.2, 1.8)) + lean, w0 * 0.6, float(rnd.uniform(-2, 2)), 0.0, float(rnd.uniform(0.7, 0.82)), 1.02))   # one from the belly
-            z += float(rnd.uniform(2.5, 3.5))
+            if rnd.random() < 0.6: S[sg].append((z + float(rnd.uniform(1.8, 2.6)) + lean, w0 * 0.7, float(rnd.uniform(-3, 1)), 0.0, float(rnd.uniform(0.55, 0.72)), 1.05))   # one from the belly
+            z += float(rnd.uniform(4.0, 5.2))
     COAT.update(top=top, bot=bot, wid=wid, S=S)
 def striped(pos):
     """Whether the coat is dark at a point of the body (model space)."""
@@ -75,7 +75,7 @@ def striped(pos):
         side = (x * sg) >= 0
         for z0, w0, lean, curve, u0, reach in COAT["S"][sg]:
             f = np.clip((u - u0) / max(0.05, reach - u0), 0, 1); c = z0 + lean * u + curve * u * u
-            half = w0 * (np.where(u0 > 0.5, np.sin(np.pi * f) ** 0.8, (1 - f) ** 0.8)) * 0.95
+            half = np.maximum(w0 * np.where(u0 > 0.5, np.sin(np.pi * f) ** 0.7, (1 - f) ** 0.55), 0.5 * (f < 0.94))
             dark |= side & (u >= u0) & (u <= reach) & (np.abs(z - c) < half)
     return dark
 def painted(first):
@@ -93,7 +93,7 @@ def paw(p, c, w, sg, toes=4):
     for i in range(toes):
         dx = (i - (toes - 1) / 2) * w / toes; fwd = 0.6 if i in (1, 2) else 0
         box(p, c + [dx, -0.3, -w * 0.3 - 0.6 - fwd], (w / toes - 0.4, 3.4, 3.0), I3, "fur", sg); box(p, c + [dx, 0.5, -w * 0.3 - 0.2 - fwd], (w / toes - 1.0, 2.6, 2.4), I3, "fur", sg)
-        box(p, c + [dx, -0.9, -w * 0.3 - 2.7 - fwd], (0.9, 1.4, 1.8 + 0.5 * (i % 2)), pitch(-25), "dark", sg)
+        box(p, c + [dx, -0.9, -w * 0.3 - 2.5 - fwd], (0.6, 1.0, 1.8 + 0.5 * (i % 2)), pitch(-25), "dark", sg)
 
 def assemble():
     BONES.clear(); rnd = np.random.default_rng(4)
@@ -101,7 +101,7 @@ def assemble():
     # the trunk, crouched to spring: deep and broad in front, the shoulders a tall hump - the highest point by far; the back falls away to the haunches
     # (the trunk is lofted: thin slices whose height and width follow a real tiger's lines - deep chest, high withers,
     #  a long level barrel, a slight tuck before the haunch, the rump rounding down to the tail)
-    top = D.prof([-14, -6, 2, 12, 22, 29], [26.5, 30, 27, 25.8, 25.6, 22]); bot = D.prof([-14, -6, 6, 16, 24, 29], [11, 8.4, 8.2, 9.6, 12, 14.5]); wid = D.prof([-14, -6, 4, 13, 22, 29], [13, 18, 17, 15, 16.5, 11])
+    top = D.prof([-14, -6, 2, 12, 22, 29], [26.5, 30, 27, 25.8, 25.6, 22]); bot = D.prof([-14, -6, 6, 16, 24, 29], [11, 8.0, 7.2, 7.6, 10, 14]); wid = D.prof([-14, -6, 4, 13, 22, 29], [13, 18, 17, 15, 16.5, 11])
     make_coat(top, bot, wid, rnd); c0 = count()
     SEC = []
     for z in np.arange(-12.5, 28.6, 2.9):
@@ -134,12 +134,14 @@ def assemble():
         for k in range(3): box(H, (8.6 + k * 0.5, 11.2 - k * 2.2, -30.6 + k * 0.4), (4.8, 0.8, 0.5), roll(-(14 + k * 16)), "dark", sg)                      # stripes from the eye's corner out across the cheek
         box(H, (2.4, 7.0, -36.6), (4.0, 3.6, 2.2), I3, "white", sg); box(H, (2.8, 5.4, -36.7), (4.2, 0.5, 0.9), roll(8), "dark", sg)            # whisker pad and the line of the lip
         for k in range(2): box(H, (2.0 + k * 1.4, 7.4 - k * 0.8, -37.8), (0.35, 0.35, 0.3), I3, "dark", sg); box(H, (5.6 + k * 0.3, 7.6 - k * 1.2, -36.2), (4.5, 0.3, 0.3), yaw(-24) @ roll(-(4 + k * 14)), "white", sg)          # whiskers
-        box(H, (3.2, 3.2, -36.0), (1.4, 4.2, 1.4), pitch(5), "tooth", sg); box(H, (1.0, 4.6, -36.4), (0.8, 1.0, 0.7), I3, "tooth", sg)           # a short fang at the muzzle's edge, an incisor
+        box(H, (3.2, 3.9, -36.0), (1.4, 2.8, 1.4), pitch(5), "tooth", sg); box(H, (1.0, 4.6, -36.4), (0.8, 1.0, 0.7), I3, "tooth", sg)           # a short fang at the muzzle's edge, an incisor
         # the ruff: jagged tufts of cheek fur fanning sideways and down, longest at the jaw, each with its dark dashes and a lavender underside
-        for k, (y, ln, ang) in enumerate(((9.0, 4.2, 42), (6.2, 5.6, 58), (3.6, 5.0, 74))):
+        for k, (y, ln, ang) in enumerate(((9.0, 3.4, 40), (6.4, 4.0, 56))):
             a = math.radians(ang); c = np.array([8 + math.cos(a) * ln / 2, y - math.sin(a) * ln / 2, -23.0 + k * 0.6])
             box(H, c, (ln, 3.4, 7 - k * 0.6), roll(-ang), "fur", sg); box(H, c + [-math.sin(a) * 1.5, -math.cos(a) * 1.5, 0], (ln * 0.9, 0.8, 6 - k * 0.6), roll(-ang), "shade", sg)
             box(H, c + [math.cos(a) * ln * 0.1, -math.sin(a) * ln * 0.1 + 0.4, -3.6 + k * 0.3], (ln * 0.7, 0.4, 0.5), roll(-ang - 8), "dark", sg); box(H, c + [math.cos(a) * ln * 0.46, -math.sin(a) * ln * 0.46, 0], (1.6, 2.2, 5 - k * 0.5), roll(-ang + 40), "white", sg)
+        for k in range(3): tuft(H, (8.6 - k * 0.6, 9.5 - k * 2.6, -19.5), (0.45, -0.3, 0.84), (0, 1, 0), 1.5 - k * 0.15, ("fur", "dark", "white"), sg)      # (and tufts swept back from the jaw's hinge)
+        box(H, (5.6, 16.6, -24.5), (4, 2, 9), roll(-28), "fur", sg)
         e = bone(f"ear{n}", H, X(sg, (6.6, 17, -22)))                                    # rounded ears at the corners of the head, spread wide, tipped out
         box(e, (7, 19.0, -21.8), (5, 3.8, 2.2), roll(-20) @ pitch(14), "fur", sg); box(e, (7, 18.8, -22.9), (3.2, 2.2, 0.5), roll(-20) @ pitch(14), "ear", sg)
     sides2(face)
@@ -159,21 +161,21 @@ def assemble():
     def legs(sg, n):
         # forelegs: heavy shoulders, the legs reaching forward and down, prowling; one a step ahead of the other
         st = -5.0 if sg > 0 else 3.0
-        S0 = np.array([8.6, 30, -7.0]); E = np.array([9.6, 18.5, -4.0 + st * 0.3]); Wr = np.array([9.8, 4.2, -8.5 + st])
+        S0 = np.array([8.6, 27.5, -7.0]); E = np.array([9.6, 16.0, -4.0 + st * 0.3]); Wr = np.array([9.8, 4.2, -8.5 + st])
         l = bone(f"legF{n}", B, X(sg, S0)); c1 = count(); mass(l, S0 + [0.0, -1, 0], (7, 14, 12), pitch(-10), "fur", sg); box(l, S0 + [2.6, -3, 0.5], (2.2, 9, 8), pitch(-10) @ roll(6), "fur", sg); limb(l, S0, E, 8.4, 9.4, "fur", sg, extra=3); painted(c1)
         d = (E - S0) / np.linalg.norm(E - S0)
         tuft(l, E + [0.3, 1.0, 3.6], (0.15, -0.2, 1), (0, 1, 0), 1.2, ("fur", "white"), sg)
         s = bone(f"shinF{n}", l, X(sg, E)); limb(s, E, Wr, 6.4, 6.8, "fur", sg, extra=3); d = (Wr - E) / np.linalg.norm(Wr - E)
-        for k in range(4): c = E + (Wr - E) * (0.2 + k * 0.2); box(s, c + [0.6, 0, 0.9], (6.4, 6.4 - k * 0.3, 1.2), frame_of(d, (1, 0, 0)), "dark", sg)
+        for k in range(4): c = E + (Wr - E) * (0.2 + k * 0.2); box(s, c + [0.9, 0.6, 0.9], (5.6 - (k % 2) * 1.2, 6.6 - k * 0.3, 1.4 - k * 0.2), frame_of(d, (1, 0, 0)) @ pitch(18 if k % 2 else -14), "dark", sg)
         p = bone(f"pawF{n}", s, X(sg, Wr)); paw(p, Wr + [0, -2.5, -3.0], 9.5, sg)
         # hind legs: a great haunch, the knee forward, the hock back, the paw under it
         st = 4.0 if sg > 0 else -3.5
-        Hp = np.array([8.2, 25, 21.0]); K = np.array([9.4, 15.5, 15.0 + st * 0.4]); Hk = np.array([9.4, 9.5, 23.5 + st]); A = np.array([9.6, 4.0, 20.5 + st])
+        Hp = np.array([8.2, 22.5, 21.0]); K = np.array([9.4, 13.5, 15.0 + st * 0.4]); Hk = np.array([9.4, 8.5, 23.5 + st]); A = np.array([9.6, 4.0, 20.5 + st])
         l = bone(f"legH{n}", B, X(sg, Hp)); c1 = count(); mass(l, Hp + [0.0, -1, 0], (7, 16, 15), pitch(16), "fur", sg, 0.7); box(l, Hp + [2.9, -1.5, 0], (2.6, 12, 11), pitch(16), "fur", sg); limb(l, Hp, K, 8.4, 10.5, "fur", sg, extra=3); painted(c1)
-        s = bone(f"shinH{n}", l, X(sg, K)); limb(s, K, Hk, 5.6, 6.2, "fur", sg, extra=2.5); tuft(s, Hk + [0, 1, 1.5], (0, 0.2, 1), (0, 1, 0), 1.0, ("fur", "white"), sg)
+        s = bone(f"shinH{n}", l, X(sg, K)); limb(s, K, Hk, 7.4, 8.2, "fur", sg, extra=2.5); tuft(s, Hk + [0, 1, 1.5], (0, 0.2, 1), (0, 1, 0), 1.0, ("fur", "white"), sg)
         d = (Hk - K) / np.linalg.norm(Hk - K)
-        for k in range(3): c = K + (Hk - K) * (0.25 + k * 0.25); box(s, c + [0.6, 0, 0.8], (5.6, 5.6, 1.1), frame_of(d, (1, 0, 0)), "dark", sg)
-        f = bone(f"footH{n}", s, X(sg, Hk)); limb(f, Hk, A, 4.6, 5, "fur", sg, extra=2)
+        for k in range(3): c = K + (Hk - K) * (0.25 + k * 0.25); box(s, c + [1.2, 0.4, 0.8], (6.4 - k * 1.0, 8.2, 1.3 - k * 0.2), frame_of(d, (1, 0, 0)) @ pitch(-16 if k % 2 else 14), "dark", sg)
+        f = bone(f"footH{n}", s, X(sg, Hk)); limb(f, Hk, A, 5.6, 6, "fur", sg, extra=2)
         p = bone(f"pawH{n}", f, X(sg, A)); paw(p, A + [0, -2.3, -2.6], 8.5, sg)
     sides2(legs)
     # the tail: leaves the rump low, sweeps out behind and to one side, and curls up into a hook no higher than the shoulders; narrow rings, a dark tip
@@ -197,7 +199,7 @@ def coat_face(tex, q, face, pack):
     x0, y0 = pack[0], pack[1]; pack[0] += tw; pack[2] = max(pack[2], th)
     c = np.array(D.CORN[name], float) * q["s"] / 2; a = (np.arange(tw) + 0.5)[None, :, None] / tw; b = (np.arange(th) + 0.5)[:, None, None] / th
     loc = c[0] + (c[1] - c[0]) * a + (c[3] - c[0]) * b; pos = q["c"] + loc @ q["F"].T
-    k = 1 - (1 - D.SHADES[level]) * 0.5; fur = np.array(FUR) * np.array([k ** 1.15, k ** 1.45, k ** 0.55]); tile = np.zeros((th, tw, 4), np.uint8); tile[..., :3] = fur; tile[..., 3] = 255
+    k = 1 - (1 - D.SHADES[level]) * 0.32; fur = np.array(WHITE if level == 0 else FUR) * np.array([k ** 1.15, k ** 1.45, k ** 0.55]); tile = np.zeros((th, tw, 4), np.uint8); tile[..., :3] = fur; tile[..., 3] = 255
     low = ((pos[..., 1] - LIFT) < COAT["bot"](np.clip(pos[..., 2], -14, 29)) + 1.6) & (np.abs(pos[..., 0]) < COAT["wid"](np.clip(pos[..., 2], -14, 29)) * 0.5 + 0.3); tile[low, :3] = (np.array(SHADE) * np.array([k ** 1.15, k ** 1.45, k ** 0.55])).astype(np.uint8)    # lavender along the belly
     tile[striped(pos), :3] = DARK
     tex[y0:y0 + th, x0:x0 + tw] = tile
