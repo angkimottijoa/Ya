@@ -1,122 +1,459 @@
-"""The water dragon as a 2.5D entity model, made from the pack author's own picture
-(tools/vendor/user_water_dragon_full.png: the whole dragon, facing left, on a dark ground).
+"""The water dragon of the Tide Spear's art: a Minecraft-style model, built from about a thousand small cuboids.
 
-"2.5D": the picture stays flat, like a paper cut-out seen from the side, but
-  - it is cut along its length into SEGMENTS, each on a bone of its own, chained head to tail, so the body can bend
-    and ripple (see the swim animation) instead of sliding about as one stiff card;
-  - its foam and spray are lifted off the body onto two extra layers, one a little to each side, so that from any
-    angle but dead side-on the white stands out in front of the blue and shifts against it as the view moves.
+Chunky on purpose, with real depth: a long body of 30 jointed segments, each a core with armour laid over it in layers
+(a shingled back plate with a keel, shoulder and flank plates standing proud of the hide, a strip of foam along the
+flank, belly plates with glowing seams); a head of stacked blocks (brow ridges overhanging lit eyes, a stepped snout,
+a hinged jaw with teeth and a glowing tongue); antlers, a crown of spikes of foam, whiskers; fins of foam down the
+whole back, spray off the flanks; four clawed legs; a fan for a tail. Blockbench opens the geometry file as it is.
 
-Writes a Bedrock geometry (open it in Blockbench with File > Open Model), its texture and its animation.
-In model space the dragon faces north (-z), snout at the origin, body trailing away to +z; one block = 16 units.
+The texture is pixel art at Minecraft's own density (one texel to a model unit, 16 to the block): a swatch of scales
+for every material at five brightnesses. Each face of each cuboid takes the swatch that suits the way it faces, so the
+model carries its own light and shade and can be drawn at full brightness, by day or night.
 
-    python3 tools/dragon3d.py out.png      # a preview of the model, bent as in the swim animation, from the side and from an angle
+Model space: 16 units to the block; the dragon faces north (-z): the head is at the origin, the body trails to +z.
+
+    python3 tools/dragon3d.py out.png      # a preview: the model posed mid-swim, rendered from four sides
 """
 import json, math, os
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
+from rig import _rot, _mat, flip
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-SRC = os.path.join(HERE, "vendor", "user_water_dragon_full.png")
-LENGTH = 14.0            # blocks from snout to tail
-SEGMENTS = 16
-LAYER = 1.4              # how far (model units) the foam layers stand off the body, each side
-TEX_W = 1024
+INK, NAVY, COBALT, ROYAL, AZ, AZ2, CY, SKYC, LCY, ICE, ICE2, PERI, WHITE = ((6, 12, 56), (10, 42, 140), (18, 80, 208), (22, 103, 224), (26, 134, 242), (30, 150, 255), (37, 196, 255),
+                                                                           (90, 208, 255), (143, 233, 255), (196, 224, 251), (212, 234, 255), (138, 160, 232), (255, 255, 255))
+MOUTH, GUM = (8, 20, 84), (16, 50, 150)
+# material: (darkest, dark, base, light, highlight) - the colours of the author's own picture of the dragon: a body of
+# azure with a broad band of bright cyan along it, royal blue only low down and on the armour, and foam of pure white,
+# ice blue in its shade
+MATS = {"dark": (COBALT, COBALT, ROYAL, AZ, AZ2), "deep": (NAVY, COBALT, COBALT, ROYAL, AZ), "mid": (ROYAL, ROYAL, AZ, AZ2, CY), "light": (AZ, AZ2, CY, SKYC, LCY),
+        "band": (AZ2, CY, CY, LCY, ICE2), "belly": (SKYC, LCY, ICE, ICE2, WHITE), "foam": (PERI, ICE, WHITE, WHITE, WHITE), "ice": (PERI, ICE, ICE2, WHITE, WHITE),
+        "wet": (AZ2, CY, SKYC, LCY, ICE2), "horn": (SKYC, LCY, ICE2, WHITE, WHITE), "glow": (LCY, ICE2, WHITE, WHITE, WHITE), "seam": (CY, LCY, (200, 246, 255), WHITE, WHITE),
+        "tooth": (ICE, ICE2, WHITE, WHITE, WHITE), "mouth": (INK, INK, MOUTH, GUM, GUM), "pupil": (INK, INK, INK, INK, NAVY)}
+PALEMATS = ("foam", "ice", "horn", "tooth", "belly"); LIT = ("glow", "seam", "band")
+ORDER = list(MATS); SW = 32; SHADES = (1.0, 0.9, 0.8, 0.7, 0.6); TEX_W, TEX_H = 512, 512
+LIGHT = np.array([0.0, 1.0, -0.35]) / math.hypot(1, 0.35)
+SEGS, Z0, SEG = 30, 4.0, 9.0
+LEN = SEGS * SEG
 
-def cutout():
-    """The picture without its ground: RGBA, cropped to the dragon, at half size (its 'pixels' are several pixels wide)."""
-    a = np.asarray(Image.open(SRC).convert("RGB")).astype(int)
-    ground = np.median(a[:8].reshape(-1, 3), axis=0)
-    near = np.sqrt(((a - ground) ** 2).sum(axis=2)) < 36               # the ground's colour, wherever it shows (through gaps too)
-    ys, xs = np.where(~near)
-    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    rgba = np.dstack([a, np.where(near, 0, 255)]).astype(np.uint8)[y0:y1, x0:x1]
-    w = TEX_W - 24; h = int(round(rgba.shape[0] * w / rgba.shape[1]))
-    small = np.asarray(Image.fromarray(rgba, "RGBA").resize((w, h), Image.NEAREST)).copy()
-    small[..., 3] = np.where(small[..., 3] > 127, 255, 0)
-    return small
+def unit(v):
+    v = np.asarray(v, float); return v / (np.linalg.norm(v) or 1.0)
+def prof(xs, ys):
+    xs = np.asarray(xs, float); ys = np.asarray(ys, float); m = np.gradient(ys, xs)
+    def f(t):
+        t = np.clip(np.asarray(t, float), xs[0], xs[-1]); i = np.clip(np.searchsorted(xs, t, side="right") - 1, 0, len(xs) - 2)
+        h = xs[i + 1] - xs[i]; s = (t - xs[i]) / h
+        return (2 * s**3 - 3 * s**2 + 1) * ys[i] + (s**3 - 2 * s**2 + s) * h * m[i] + (-2 * s**3 + 3 * s**2) * ys[i + 1] + (s**3 - s**2) * h * m[i + 1]
+    return f
+def spline(pts, n):
+    pts = np.asarray(pts, float); K = len(pts); out = []
+    for t in np.linspace(0, K - 1, n):
+        i = min(int(t), K - 2); f = t - i; a, b, c, d = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, K - 1)]
+        out.append(0.5 * (2 * b + (c - a) * f + (2 * a - 5 * b + 4 * c - d) * f * f + (3 * b - a - 3 * c + d) * f**3))
+    return np.array(out)
+# turns, as frames (columns: where a cuboid's own x, y and z point)
+def pitch(a):                     # the rear (+z) end lifts
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); return np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
+def yaw(a):                       # the rear end swings towards +x
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+def roll(a):                      # the +x side lifts
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+I3 = np.eye(3); FX = np.diag([-1.0, 1, 1])
+def euler(Fm):
+    """The cube rotation that turns a cuboid to the frame Fm (the inverse of the bone mathematics in tools/rig.py)."""
+    G = FX @ Fm @ FX; b = -math.asin(max(-1, min(1, G[2, 0]))); a = math.atan2(G[2, 1], G[2, 2]); c = math.atan2(G[1, 0], G[0, 0])
+    r = [-math.degrees(a), -math.degrees(b), math.degrees(c)]
+    assert np.allclose(FX @ _rot(*r) @ FX, Fm, atol=1e-6), "euler"
+    return [round(v, 2) for v in r]
+
+# ---------------------------------------------------------------- the model: bones, each with cuboids
+BONES = {}
+def bone(name, parent, pivot, rot=(0, 0, 0)):
+    BONES[name] = dict(parent=parent, pivot=np.asarray(pivot, float), rot=tuple(rot), cubes=[]); return name
+def box(b, c, s, frame=I3, mat="mid", sg=1):
+    """A cuboid: centre, size (along its own x, y, z), its frame, its material. sg = -1 builds its mirror image."""
+    c = np.asarray(c, float) * [sg, 1, 1]; Fm = np.asarray(frame, float)
+    if sg < 0: Fm = FX @ Fm @ FX
+    BONES[b]["cubes"].append(dict(c=c, s=np.maximum(np.asarray(s, float), 0.4), F=Fm, mat=mat))
+def frame_of(d, wide):
+    """A frame whose z runs along d and whose x is as near `wide` as it can be."""
+    Z = unit(d); X = np.asarray(wide, float); X = unit(X - (X @ Z) * Z); return np.stack([X, np.cross(Z, X), Z], axis=1)
+def chain(b, root, d, wide, widths, thicks, lens, curl=0.0, bend=0.0, mats="foam", overlap=0.22, sg=1):
+    """A spike, lock or fin: cuboids end to end, each smaller than the last, turning as they go (`curl` degrees a piece
+    towards `wide`, `bend` degrees a piece out of that plane)."""
+    d = unit(d); wide = np.asarray(wide, float); wide = unit(wide - (wide @ d) * d); p = np.asarray(root, float)
+    for k, (w, t, l) in enumerate(zip(widths, thicks, lens)):
+        if k:
+            c = math.radians(curl); d, wide = unit(d * math.cos(c) + wide * math.sin(c)), unit(wide * math.cos(c) - d * math.sin(c))
+            ax = np.cross(d, wide); e = math.radians(bend); d = unit(d * math.cos(e) + ax * math.sin(e))
+        Fm = frame_of(d, wide); m = mats if isinstance(mats, str) else mats[min(k, len(mats) - 1)]
+        cc = p + d * l / 2
+        if sg < 0: cc = cc * [-1, 1, 1]; Fm = FX @ Fm @ FX
+        BONES[b]["cubes"].append(dict(c=cc, s=np.array([w, t, l], float), F=Fm, mat=m)); p = p + d * l * (1 - overlap)
+def rod(b, pts, n, w, t, wide, mats="horn", overlap=0.18, sg=1, a=0, z=None):
+    """Cuboids along a curve through pts (pieces a..z of n), w and t their width and thickness from first to last."""
+    P = spline(pts, n + 1); z = n if z is None else z
+    for k in range(a, z):
+        f = k / max(1, n - 1); d = P[k + 1] - P[k]; l = np.linalg.norm(d); Fm = frame_of(d, wide); cc = (P[k] + P[k + 1]) / 2
+        m = mats if isinstance(mats, str) else mats[min(k, len(mats) - 1)]
+        if sg < 0: cc = cc * [-1, 1, 1]; Fm = FX @ Fm @ FX
+        BONES[b]["cubes"].append(dict(c=cc, s=np.array([w[0] + (w[1] - w[0]) * f, t[0] + (t[1] - t[0]) * f, l * (1 + overlap)]), F=Fm, mat=m))
+    return P
+def sides2(fn):
+    for sg, n in ((1, "L"), (-1, "R")): fn(sg, n)
+X = lambda sg, v: np.asarray(v, float) * [sg, 1, 1]
+
+body_r = prof([0, .05, .17, .28, .40, .58, .74, .9, 1], [4.4, 5.6, 11.6, 9.0, 6.6, 9.4, 6.4, 4.0, 2.6])
+FOAM = ("wet", "ice", "foam", "foam", "foam")
+# the rest pose: the neck drops away behind the head and levels out at the shoulders, so the head is carried high;
+# behind that the body rides a slow wave
+_SLOPE = [0, -11, -22, -32, -22, -11, 0] + [-13 * math.sin((i - 5) * 0.5) for i in range(6, SEGS)]          # each segment's slope; a bone turns by the difference
+REST = [_SLOPE[i + 1] - _SLOPE[i] for i in range(SEGS)]
+_SWAY = [0, 0, 0] + [15 * math.sin((i - 2) * 0.46) for i in range(3, SEGS + 1)]          # (and each one's turn to the side)
+REST_Y = [_SWAY[i + 1] - _SWAY[i] for i in range(SEGS)]
+def bump(s, at, w): return math.exp(-((s - at) / w) ** 2)
+
+def assemble():
+    BONES.clear(); rnd = np.random.default_rng(11)
+    bone("dragon", None, (0, 0, 0))
+    # ---------------- the head
+    H = bone("head", "dragon", (0, 0, 4))
+    box(H, (0, 1, -3), (13, 12, 14), I3, "mid")                                         # skull
+    box(H, (0, 7.8, -2.5), (11, 2.6, 13), pitch(8), "dark")                             # crown plates, stepped
+    box(H, (0, 9.6, 1.0), (7, 2.2, 8), pitch(14), "dark")
+    box(H, (0, 5.6, -6.5), (10.4, 5, 9), pitch(20), "mid")                              # a raised forehead                          # (a lit rim)
+    box(H, (0, 0.6, -15), (11, 8.4, 10.5), I3, "light")                                   # the snout, stepping down to the nose
+    box(H, (0, -0.3, -24.5), (9.4, 6.2, 9.5), I3, "light")
+    box(H, (0, 0.2, -31.5), (8.6, 6.6, 5.5), I3, "light")
+    box(H, (0, 4.4, -31.8), (7.4, 3.0, 5.6), pitch(-8), "mid")                           # the nose: a bulb at the tip
+    box(H, (0, 6.2, -31.2), (4, 1.2, 3.6), pitch(-8), "ice")
+    box(H, (0, 5.5, -13.5), (8.8, 2.0, 9.4), pitch(14), "mid")                         # plates up the bridge of the nose, each overhanging the next
+    box(H, (0, 3.6, -22), (7.6, 1.8, 8.8), pitch(10), "mid")
+    box(H, (0, 6.9, -9.6), (7.4, 0.8, 1.2), pitch(14), "ice"); box(H, (0, 4.8, -18), (6.4, 0.8, 1.2), pitch(10), "ice")
+    box(H, (0, 5.6, -20), (1.8, 1.8, 18), pitch(11), "seam")                           # the ridge down the middle
+    box(H, (0, -3.6, -21), (9.6, 1.2, 25), I3, "mouth")                                 # the roof of the mouth, and dark gums
+    box(H, (0, -2.6, -34.1), (8.6, 1.4, 1.0), I3, "mouth")
+    for sx, ln in ((-1.5, 2.4), (1.5, 2.4)): chain(H, (sx, -3.3, -34.0), (0, -1, 0), (1, 0, 0), (1.1, 0.7), (1.1, 0.7), (ln * 0.6, ln * 0.55), 0, 0, "tooth", 0.1)
+    def face(sg, n):
+        box(H, (6.2, 6.1, -10.2), (5.6, 3.4, 12.5), yaw(10) @ pitch(17), "dark", sg)         # brow ridge: heavy, overhanging the eye
+        box(H, (6.7, 9.0, -5), (3, 2.2, 8), yaw(16) @ pitch(26), "dark", sg)
+        box(H, (7.6, 7.3, -14.6), (2.8, 0.9, 3.4), yaw(10) @ pitch(17), "foam", sg)
+        box(H, (6.25, 3.2, -10.6), (1.0, 4.4, 8.2), pitch(14), "deep", sg)              # the eye, set back under it: a dark socket,
+        box(H, (6.55, 3.1, -10.6), (1.0, 2.5, 6.6), pitch(14), "seam", sg)              # a narrowed, slanting iris,
+        box(H, (6.85, 3.1, -10.5), (0.8, 2.5, 1.0), pitch(14), "pupil", sg)             # one slit,
+        box(H, (6.95, 3.9, -12.4), (0.7, 0.9, 1.0), I3, "glow", sg)                     # one glint
+        box(H, (6.7, 0.7, -10.6), (0.9, 0.8, 6.4), I3, "seam", sg)                      # (and its light on the cheek below)
+        box(H, (7.4, -1.8, -2), (2.4, 7, 10.5), yaw(12), "mid", sg)                    # cheek plates, layered
+        box(H, (8.3, -1.2, 1.5), (1.8, 5, 6.5), yaw(24), "light", sg)
+        box(H, (6.4, -4.2, -1), (3.2, 4.2, 7), I3, "mid", sg)                           # the hinge of the jaw
+        box(H, (5.75, 1.0, -16), (1.4, 4.4, 7.6), yaw(8), "band", sg)                     # plates on the side of the snout
+        box(H, (5.0, 0.2, -25), (1.3, 3.6, 6.8), yaw(8), "band", sg)
+        box(H, (3.3, 4.3, -34.5), (1.7, 1.7, 1.0), I3, "pupil", sg)                     # nostril
+        box(H, (4.4, 4.2, -32.2), (1.0, 2.6, 3.6), I3, "ice", sg)
+        for z, ln, w in ((-31.2, 6.6, 2.4), (-27, 2.6, 1.7), (-23, 3.2, 1.8), (-18.6, 4.8, 2.1), (-14.2, 2.6, 1.7)):   # teeth: fangs at the front and the corner
+            chain(H, (4.8, -3.6, z), (0.04, -1, 0.12), (1, 0, 0), (w, w * 0.6), (w, w * 0.6), (ln * 0.6, ln * 0.55), 0, -8, "tooth", 0.12, sg)
+        chain(H, (3.5, -3.3, -33.7), (0, -1, 0), (1, 0, 0), (1.1, 0.7), (1.1, 0.7), (1.3, 1.2), 0, 0, "tooth", 0.1, sg)
+    sides2(face)
+    # the lower jaw: deep, hinged, held open
+    J = bone("jaw", H, (0, -4.5, -3), (19, 0, 0))
+    box(J, (0, -7.6, -9), (11.6, 5.8, 11), I3, "light"); box(J, (0, -7.7, -19.5), (9.6, 5.2, 10.5), I3, "light"); box(J, (0, -7.6, -28), (8, 4.6, 7.5), I3, "light")
+    box(J, (0, -10.6, -26.5), (5.6, 2.6, 7), pitch(-8), "ice"); box(J, (0, -10.4, -14), (7.4, 1.6, 16), I3, "belly")       # chin block, throat plates
+    box(J, (0, -5.0, -19.5), (9.0, 1.0, 24), I3, "mouth")                               # the floor of the mouth
+    chain(J, (0, -4.3, -8), (0, 0.04, -1), (1, 0, 0), (3.6, 3.2, 2.6, 1.7), (1.3, 1.2, 1.0, 0.8), (6.5, 6, 5, 4), 0, -11, ("wet", "seam", "seam", "glow"))      # the tongue: a lick of light
+    def lower(sg, n):
+        box(J, (6.0, -7.2, -10), (1.4, 4.2, 9.5), yaw(8), "mid", sg)
+        box(J, (4.95, -7.0, -22), (1.2, 3.2, 11), yaw(5), "band", sg)
+        for z, ln, w in ((-29.4, 4.8, 2.1), (-25, 2.2, 1.6), (-20.8, 2.8, 1.7), (-16.4, 3.4, 1.8), (-12.2, 2.0, 1.5)):
+            chain(J, (4.2, -4.8, z), (0.04, 1, 0.1), (1, 0, 0), (w, w * 0.6), (w, w * 0.6), (ln * 0.6, ln * 0.55), 0, 8, "tooth", 0.12, sg)
+        chain(J, (1.6, -4.7, -31.2), (0, 1, 0), (1, 0, 0), (1.0, 0.7), (1.0, 0.7), (1.1, 1.0), 0, 0, "tooth", 0.1, sg)
+    sides2(lower)
+    for k, (x, z, sc) in enumerate(((0, -24, 1.0),)):                     # the beard: two tufts under the chin
+        b = bone(f"beard{k}", J, (x, -11, z)); chain(b, (x, -10.8, z), (0, -0.62, 0.78), (1, 0, 0), np.array([6.4, 5.4, 3.6, 1.7]) * sc, (2.6, 2.1, 1.6, 1.0), np.array([4.2, 3.8, 3.4, 2.8]) * sc, 0, -12, FOAM)
+    def horn(sg, n):
+        b = bone(f"horn{n}", H, X(sg, (4.6, 8, 1)))
+        box(b, (4.9, 8.6, 1.5), (5.6, 3, 6), pitch(20), "dark", sg)                     # the socket
+        am = ("light", "wet", "wet", "ice", "horn", "horn", "horn")
+        rod(b, [(4.6, 7, 0), (6.4, 12, 6), (8.8, 17, 16), (10.2, 19.5, 28), (10.6, 24, 39), (9.8, 29.5, 47)], 7, (5.4, 1.3), (5.4, 1.3), (1, 0, 0), am, sg=sg)
+        rod(b, [(7.4, 14, 10), (8.8, 20, 10.5), (9.6, 25, 14.5), (9.2, 29, 20)], 4, (3.2, 1.0), (3.2, 1.0), (1, 0, 0), ("wet", "ice", "horn"), sg=sg)
+        rod(b, [(10, 19, 26), (12.8, 22, 31), (14.8, 26.5, 37.5), (15, 31.5, 42)], 4, (2.8, 1.0), (2.8, 1.0), (1, 0, 0), ("ice", "horn"), sg=sg)
+        rod(b, [(8.4, 16, 14), (11.4, 16.4, 17.5), (13.6, 18.6, 23)], 3, (2.4, 0.9), (2.4, 0.9), (0, 1, 0), ("wet", "ice", "horn"), sg=sg)
+        e = bone(f"ear{n}", H, X(sg, (7.8, 0, 0)))                                       # frills behind the jaw: two fins, one over the other
+        for k, (y, sc, up, cu) in enumerate(((2.6, 1.15, 0.36, 5), (-1.6, 0.9, -0.05, -3))):
+            chain(e, (8.0, y, 2 + k * 1.5), (0.55, up, 0.8), (0, 1, 0), np.array([5.4, 4.6, 3.2, 1.6]) * sc, (2.0, 1.7, 1.3, 0.9), np.array([5.5, 5.5, 5, 4.5]) * sc, cu, 5, FOAM, sg=sg)
+        path = [(4.6, -1.6, -31), (9.0, -4.4, -34), (13.0, -7.4, -28.5), (15.0, -6.4, -20.5), (16.2, -2.4, -13), (18.6, -1.4, -5), (20.0, -4.4, 2)]; parent = H; P = spline(path, 10)
+        for k, (a, z) in enumerate(((0, 3), (3, 6), (6, 9))):                           # whiskers: from the lip beside the nostril, out and back clear of the face
+            w = bone(f"whisker{n}{k}", parent, X(sg, P[a])); rod(w, path, 9, (2.6, 0.9), (2.6, 0.9), (0, 1, 0), ("wet", "ice", "ice", "foam"), sg=sg, a=a, z=z); parent = w
+    sides2(horn)
+    # the mane: tufts of foam in three tiers behind the skull, all swept back, each tier over the last
+    for tier, (zz, count, span, r, sc, flare) in enumerate(((3.5, 3, 80, 1.0, 0.7, 0.42), (6.5, 4, 112, 0.92, 0.9, 0.3), (9.5, 3, 70, 0.8, 1.1, 0.2))):
+        for k in range(count):
+            th = math.radians(-span + 2 * span * k / (count - 1)); rad = np.array([math.sin(th), math.cos(th), 0.0]); tan = np.array([math.cos(th), -math.sin(th), 0.0])
+            root = np.array([math.sin(th) * 6.3 * r, math.cos(th) * 6.0 * r + 0.8, zz]); k2 = sc * (0.9 + 0.2 * math.cos(th)) * (1 + 0.08 * (-1) ** k)
+            b = bone(f"mane{tier}_{k}", H, root)
+            chain(b, root, rad * flare + [0, 0.12, 1], tan, np.array([7.6, 7.0, 5.6, 3.8, 1.9]) * k2 ** 0.5, (3.0, 2.6, 2.1, 1.5, 1.0), np.array([6.5, 6.5, 6, 5.4, 4.6]) * k2, 0, 11, FOAM)
+    # ---------------- the body: jointed segments, each a core with armour laid over it
+    parent = "dragon"
+    for i in range(SEGS):
+        z = Z0 + i * SEG; zc = z + SEG / 2; s = (i + 0.5) / SEGS; R = float(body_r(s)); w, h = 1.5 * R, 1.72 * R
+        b = bone(f"body{i}", parent, (0, 0, z), (round(REST[i], 2), round(REST_Y[i], 2), 0)); L = SEG + 1.6
+        box(b, (0, 0, zc), (w, h * 0.6, L), I3, "mid"); box(b, (0, 0, zc), (w * 0.6, h, L), I3, "mid")           # the core: broad and tall
+        box(b, (0, h / 2 + 0.7, zc + 0.6), (w * 0.72, 2.4, SEG + 3.0), pitch(11), "dark")                        # back plate: its rear edge lifted over the next
+        box(b, (0, h / 2 + 2.25, zc + 4.6), (w * 0.76, 1.1, 2.2), pitch(11), "foam")                            # (lit along that edge)
+        box(b, (0, h / 2 + 2.3, zc - 0.5), (2.6, 2.2, SEG * 0.8), pitch(14), "dark")                             # keel
+        box(b, (0, -h / 2 - 0.3, zc), (w * 0.6, 1.6, SEG - 1.2), I3, "belly")                                    # belly plate
+        box(b, (0, -h / 2 + 0.55, z + 0.1), (w * 0.44, 0.7, 0.9), I3, "seam")                                    # and light deep in the seam before it
+        swell = h * 0.09 * math.sin(i * 0.8)
+        def flank(sg, n, i=i, w=w, h=h, zc=zc, z=z, b=b, swell=swell):
+            box(b, (w * 0.4 + 0.45, h * 0.4 + 0.45, zc + 0.5), (h * 0.44, 2.3, SEG + 2.6), roll(-45) @ pitch(10), "dark", sg)     # shoulder plate, shingled
+            box(b, (w * 0.4 + 1.55, h * 0.4 + 1.55, zc + 4.5), (h * 0.46, 1.0, 2.2), roll(-45) @ pitch(10), "foam", sg)
+            box(b, (w * 0.4 + 0.3, -h * 0.4 - 0.3, zc + 0.3), (h * 0.42, 2.0, SEG + 1.6), roll(-135) @ pitch(-6), "deep", sg)      # lower plate: the deepest blue is kept low
+            box(b, (w / 2 + 0.6, h * 0.02 + swell, zc), (1.6, h * 0.4, SEG + 1.6), I3, "band", sg)                                   # the bright band along the body
+            box(b, (w / 2 + 1.2, h * 0.04 + swell, zc), (0.8, max(1.0, h * 0.09), SEG + 1.6), I3, "seam", sg)                        # and the line of light down its core
+            box(b, (w * 0.3 + 0.2, -h / 2 - 0.1, zc), (1.6, 1.5, SEG + 0.8), I3, "foam", sg)                                         # foam along the edge of the belly
+            if i % 3 == 2 and i < SEGS - 4: chain(b, (w / 2 + 1.5, -h * 0.34, z + 0.5), (0, 0.72, 0.69), (0, 0.69, -0.72), np.array([3.6, 3.0, 2.2, 1.2]), (1.1, 1.0, 0.9, 0.7), np.array([h * 0.2, h * 0.19, h * 0.17, h * 0.14]), 15, 0, ("ice", "foam"), sg=sg)
+        sides2(flank)
+        c = bone(f"crest{i}", b, (0, h / 2 + 2, z + 1))                                  # the crest: fins of foam, taller over the shoulders and the hips
+        surge = max(0.0, math.sin(i * 0.62 + 0.9)) ** 1.3
+        k = (0.42 + 0.95 * surge + 0.3 * bump(s, 0.17, 0.08)) * (0.45 + 0.55 * min(1, (1 - s) / 0.2))
+        chain(c, (0, h / 2 + 1.8, z + 0.4), (0, 0.5, 0.87), (0, 0.87, -0.5), np.array([9, 8.2, 6.6, 4.6, 2.6]) * k ** 0.7, (2.6, 2.3, 1.9, 1.4, 1.0), np.array([5.6, 5.2, 4.6, 4, 3.4]) * k, 27, 0, FOAM)
+        for sg in (1, -1): chain(c, (1.4, h / 2 + 1.4, z + SEG * 0.45), (0.34, 0.5, 0.8), (0, 0.85, -0.53), np.array([5, 4, 2.8, 1.5]) * k ** 0.7, (1.7, 1.4, 1.1, 0.8), np.array([4, 3.6, 3.2, 2.6]) * k, 25, 0, ("ice", "foam"), sg=sg)
+        if surge > 0.8:                                                                 # and where a swell peaks, foam runs down off it over the shoulder
+            for sg in (1, -1): chain(b, (w * 0.34, h * 0.5 + 0.8, z + 2), (0.68, -0.6, 0.42), (0, 0.5, 0.87), np.array([4.6, 4, 3, 1.8]), (1.3, 1.2, 1.0, 0.8), np.array([h * 0.2, h * 0.18, h * 0.16, h * 0.13]), 12, 0, ("foam", "foam", "ice"), sg=sg)
+        if i % 3 == 1 and i < SEGS - 2:                                                 # white wave ornaments riding beside the dragon: curls of foam, and drops flung off them
+            for sg in (1, -1):
+                up = 1 if (i // 3 + (sg > 0)) % 2 else -1; gap = 4.5 + 2.5 * (i % 2); y0 = up * (h / 2 + gap + (3 if up > 0 else 0))
+                chain(b, (sg * (w * 0.5 + gap * 0.8), y0, z + 1), (sg * 0.2, 0.42 * up, 0.88), (0, 0.9 * up, -0.44 * up), (3.6, 3.2, 2.4, 1.5, 0.9), (1.5, 1.4, 1.2, 1.0, 0.8), (3.4, 3.2, 2.8, 2.4, 2.0), 34, 0, ("foam", "foam", "foam", "ice"))
+                box(b, (sg * (w * 0.5 + gap * 0.8 + 1.5), y0 + up * 5.5, z + 9.5), (1.5, 1.5, 1.5), I3, "foam"); box(b, (sg * (w * 0.5 + gap * 0.8 - 2), y0 + up * 3.2, z + 13), (1.0, 1.0, 1.0), I3, "ice")
+        if i % 2 == 0 and 2 < i < SEGS - 3:                                             # waves rolling up off the flanks
+            def spray(sg, n, i=i, w=w, h=h, z=z, b=b, s=s):
+                sp = bone(f"spray{n}{i}", b, X(sg, (w / 2 + 0.5, h * 0.3, z + 2))); t = (0.7 + 0.8 * bump(s, 0.17, 0.1) + 0.7 * bump(s, 0.58, 0.1)) * (1.0 if i % 4 == 0 else 0.7)
+                chain(sp, (w / 2 + 0.6, h * 0.3, z + 2), (0.5, 0.45, 0.74), (0.3, 0.72, -0.62), np.array([6, 5.2, 4, 2.8, 1.5]) * t, (2.0, 1.8, 1.5, 1.2, 0.9), np.array([4.8, 4.4, 4, 3.4, 2.8]) * t, 22, 4, FOAM, sg=sg)
+            sides2(spray)
+        if i in (5, 17):                                                                # legs: a heavy haunch, a forearm, a broad paw
+            def leg(sg, n, i=i, w=w, h=h, zc=zc, b=b):
+                nm = ("F" if i == 5 else "H") + n; kt, kl = (1.75, 1.3) if i == 5 else (1.9, 1.4)
+                Hp = np.array([w * 0.46, -h * 0.12, zc]); Kn = Hp + np.array([5.2, -5.4, 6.6]) * kl; A = Kn + np.array([1.0, -7.2, -5.4]) * kl
+                box(b, (w * 0.5 + 1.2, h * 0.08, zc), (5.5, h * 0.66, 13), yaw(6), "mid", sg)                                         # the mass of the shoulder
+                box(b, (w * 0.5 + 3.8, h * 0.22, zc - 0.5), (2.2, h * 0.52, 11), yaw(8) @ roll(-10), "dark", sg)                       # and the plate over it
+                box(b, (w * 0.5 + 4.9, h * 0.44, zc + 4.0), (1.3, h * 0.3, 2.2), yaw(8) @ roll(-10), "foam", sg)
+                l = bone(f"leg{nm}", b, X(sg, Hp), (34, 0, 0)); Ft = frame_of(Kn - Hp, (1, 0, 0)); mid = (Hp + Kn) / 2; tl = np.linalg.norm(Kn - Hp)
+                box(l, mid, (5.4 * kt, 6.2 * kt, tl + 5), Ft, "mid", sg)
+                box(l, mid + Ft @ [2.8 * kt, 0.4, -0.5], (1.8, 5.2 * kt, tl * 0.9), Ft @ yaw(-5), "dark", sg)                          # armour on the thigh, in two layers
+                box(l, mid + Ft @ [3.5 * kt, 0.8, -2.0], (1.2, 3.0 * kt, tl * 0.5), Ft @ yaw(-5), "band", sg)
+                chain(l, Kn + [0, 1.6, 1.0], (0.25, 0.5, 0.83), (0, 0.83, -0.5), (4.6, 3.4, 1.8), (2.0, 1.5, 1.0), (5, 4.6, 4), -10, 0, ("ice", "foam"), sg=sg)   # a tuft at the elbow
+                sh = bone(f"shin{nm}", l, X(sg, Kn), (-40, 0, 0)); Fs = frame_of(A - Kn, (1, 0, 0)); sl = np.linalg.norm(A - Kn)
+                box(sh, Kn, (4.6 * kt, 4.6 * kt, 4.6 * kt), Ft, "mid", sg)                                                           # the elbow: one clean block
+                box(sh, (Kn + A) / 2, (4.2 * kt, 4.4 * kt, sl + 1.5), Fs, "light", sg)
+                box(sh, (Kn + A) / 2 + Fs @ [0, 2.1 * kt, 0.0], (2.4 * kt, 1.2, sl * 0.8), Fs, "band", sg)                             # a guard down the shin
+                ft = bone(f"foot{nm}", sh, X(sg, A))
+                box(ft, A + [0, -1.4, -2.6], (5.6 * kt, 3.6, 8.5), pitch(-6), "wet", sg); box(ft, A + [0, 0.6, -1.8], (4.2 * kt, 1.6, 6), pitch(-14), "light", sg)
+                chain(ft, A + [0, 0.6, 2.2], (0, 0.5, 0.86), (0, 0.86, -0.5), (4, 3, 1.6), (1.7, 1.3, 0.9), (4.4, 4, 3.4), -10, 0, ("ice", "foam"), sg=sg)                # a frill at the heel
+                for dx in (-1.95, -0.65, 0.65, 1.95):                                    # four toes, each ending in a dark hooked claw
+                    tx = dx * kt; fan = dx * 0.09
+                    chain(ft, A + [tx, -1.9, -6.2], (fan, -0.1, -1), (1, 0, 0), (2.5, 2.2), (2.6, 2.2), (3.6, 3.0), 0, 0, ("wet", "ice"), 0.2, sg)
+                    chain(ft, A + [tx + fan * 6, -2.3, -11.4], (fan, -0.25, -1), (1, 0, 0), (1.9, 1.5, 1.0), (2.1, 1.6, 1.0), (3.0, 2.8, 2.4), 0, 22, "tooth", 0.25, sg)
+                chain(ft, A + [0, -1.2, 1.2], (0, -0.25, 1), (1, 0, 0), (1.8, 1.3, 0.8), (1.9, 1.4, 0.8), (2.4, 2.2, 1.8), 0, -22, "tooth", 0.25, sg)
+            sides2(leg)
+        parent = b
+    # ---------------- the tail: a block at its tip, and a fan of long fins in two layers
+    zt = Z0 + LEN - 1.0; box(parent, (0, 0, zt), (5.4, 5.4, 6), I3, "mid"); box(parent, (0, 0, zt + 1), (6.6, 3, 3.4), I3, "band")
+    fans = [(0, 0, 1.25), (24, 0, 1.1), (-24, 0, 1.1), (48, 0, 0.85), (-48, 0, 0.85), (8, 30, 0.95), (8, -30, 0.95), (-10, 54, 0.62), (-10, -54, 0.62)]
+    for k, (pt, yw, sc) in enumerate(fans):
+        p, y = math.radians(pt), math.radians(yw); d = np.array([math.sin(y) * math.cos(p), math.sin(p), math.cos(y) * math.cos(p)])
+        wide = np.array([0.0, 1, 0]) if yw == 0 else np.array([math.cos(y), 0, -math.sin(y)])
+        b = bone(f"tail{k}", parent, (0, 0, zt))
+        chain(b, (0, 0, zt), d, wide, np.array([5.0, 7.0, 6.6, 5.2, 3.4, 1.7]) * sc ** 0.6, (2.6, 2.3, 1.9, 1.5, 1.1, 0.8), np.array([7, 8.5, 8.5, 8, 7, 6]) * sc * 1.25, ((10 if pt >= 0 else -10) if yw == 0 else 0), (7 if yw > 0 else -7 if yw < 0 else 0), ("wet", "ice", "foam", "foam"))
+        if yw == 0: chain(b, (1.4, 0, zt + 2), d + [0.16, 0, 0], wide, np.array([4.4, 5.2, 4, 2.2]) * sc ** 0.6, (1.6, 1.4, 1.1, 0.8), np.array([6, 7, 6.5, 5.5]) * sc, 0, 0, ("ice", "foam")); chain(b, (-1.4, 0, zt + 2), d - [0.16, 0, 0], wide, np.array([4.4, 5.2, 4, 2.2]) * sc ** 0.6, (1.6, 1.4, 1.1, 0.8), np.array([6, 7, 6.5, 5.5]) * sc, 0, 0, ("ice", "foam"))
+    return BONES
+
+# ---------------------------------------------------------------- the texture: swatches of pixel art, square texels throughout
+def swatch(mat, rnd):
+    """One material's swatch: its base colour, with long thin streaks of lighter and darker running across it (along the body)."""
+    c = [np.array(v) for v in MATS[mat]]; img = np.zeros((SW, SW, 3), np.uint8); img[:] = c[2]
+    if mat in ("mouth", "pupil"):
+        for _ in range(8): x, y = rnd.integers(0, SW - 3), rnd.integers(0, SW); img[y, x:x + 3] = c[3]
+        return img
+    for kind, count in ((3, 16), (1, 7), (4, 5)):                                        # lighter streaks, a few darker ones, glints
+        if mat == "foam" and kind == 1: count = 10
+        if mat in ("glow", "seam") and kind == 1: count = 0
+        for _ in range(count):
+            ln = int(rnd.integers(4, 11)) if kind != 4 else int(rnd.integers(2, 5)); x, y = int(rnd.integers(0, SW)), int(rnd.integers(0, SW))
+            for j in range(ln): img[y, (x + j) % SW] = c[kind]
+    if mat in ("foam", "ice"):                                                           # sparse strokes of the foam's own shadow
+        for _ in range(5): x, y = int(rnd.integers(0, SW - 5)), int(rnd.integers(0, SW)); img[y, x:x + int(rnd.integers(3, 6))] = c[0]
+    if mat == "horn":
+        for x in range(2, SW, 6): img[:, x] = c[1]
+    return img
+def texture():
+    rnd = np.random.default_rng(5); atlas = np.zeros((TEX_H, TEX_W, 4), np.uint8); atlas[..., 3] = 255
+    for i, mat in enumerate(ORDER):
+        sw = swatch(mat, rnd).astype(float)
+        for lv, sh in enumerate(SHADES):
+            if mat in LIT: tint = np.ones(3) * (1 - (1 - sh) * 0.25)                     # the band and the eyes hardly darken
+            elif mat in PALEMATS: k = 1 - (1 - sh) * 0.3; tint = np.array([k ** 1.7, k ** 1.1, k ** 0.35])     # foam in shade: ice blue, never grey
+            else: tint = np.array([sh ** 1.1, sh ** 1.2, sh ** 0.5])                     # the body in shade stays a clear blue
+            px = np.clip(sw * tint, 0, 255)
+            atlas[lv * SW:(lv + 1) * SW, i * SW:(i + 1) * SW, :3] = px; atlas[256 + lv * SW:256 + (lv + 1) * SW, i * SW:(i + 1) * SW, :3] = px.transpose(1, 0, 2)
+    return atlas
+
+# ---------------------------------------------------------------- faces
+FACES = (("north", (0, 0, -1), 0, 1), ("south", (0, 0, 1), 0, 1), ("east", (1, 0, 0), 2, 1), ("west", (-1, 0, 0), 2, 1), ("up", (0, 1, 0), 0, 2), ("down", (0, -1, 0), 0, 2))
+def _rest():
+    out = {}
+    def w(name):
+        if name not in out:
+            b = BONES[name]; Rm = FX @ _rot(*b["rot"]) @ FX; out[name] = (w(b["parent"]) @ Rm) if b["parent"] else Rm
+        return out[name]
+    for n in BONES: w(n)
+    return out
+def faces(cube, Rb, n):
+    """For each face of a cuboid: its name, its rectangle in the atlas (u, v, w, h), its normal in the cuboid's frame."""
+    out = []; lv = {}
+    for name, nl, a, bx in FACES:
+        s = 0.5 + 0.5 * float((Rb @ cube["F"] @ np.array(nl, float)) @ LIGHT); lv[name] = s
+    lv["east"] = lv["west"] = (lv["east"] + lv["west"]) / 2                             # (which of the two the game calls east is not relied on)
+    for j, (name, nl, a, bx) in enumerate(FACES):
+        fw, fh = min(SW, max(1.0, cube["s"][a])), min(SW, max(1.0, cube["s"][bx])); level = int(round((1 - lv[name]) * (len(SHADES) - 1)))
+        hsh = (n * 7919 + j * 104729) & 0xffff; u0 = hsh % max(1, int(SW - fw) + 1); v0 = (hsh // 37) % max(1, int(SW - fh) + 1)
+        turned = 256 if name in ("up", "down") else 0                                    # (streaks run along the part on every face)
+        out.append((name, (ORDER.index(cube["mat"]) * SW + u0, turned + level * SW + v0, round(float(fw), 2), round(float(fh), 2)), nl))
+    return out
 
 def build():
-    """Returns (texture image, geometry dict, animation dict, segments) - segments for the preview."""
-    art = cutout(); H, W = art.shape[:2]; solid = art[..., 3] > 0
-    foam = solid & (art[..., :3].min(axis=2) > 150)                     # the white of it: foam, spray, the light on the crests
-    foam_img = art.copy(); foam_img[~foam, 3] = 0
-    tex = np.zeros((2 * H + 8, TEX_W, 4), np.uint8); tex[:H, :W] = art; tex[H + 8:2 * H + 8, :W] = foam_img
-    S = LENGTH * 16 / W                                                 # model units per pixel
-    head_rows = np.where(solid[:, :40].any(axis=1))[0]; ref = (head_rows.min() + head_rows.max()) / 2     # the snout's height: the model's y = 8
-    Y = lambda row: (ref - row) * S + 8
-    bounds = [int(round(i * W / SEGMENTS)) for i in range(SEGMENTS + 1)]
-    bones = [{"name": "dragon", "pivot": [0, 8, 0]}]; segs = []
-    for i in range(SEGMENTS):
-        c0, c1 = bounds[i], bounds[i + 1]
-        rows = np.where(solid[:, c0:min(W, c1 + 2)].any(axis=1))[0]; r0, r1 = int(rows.min()), int(rows.max()) + 1
-        near = np.where(solid[:, max(0, c0 - 4):c0 + 5].any(axis=1))[0]               # the body's middle where this segment begins
-        py = Y((near.min() + near.max()) / 2) if i and len(near) else 8.0
-        e1 = min(W, c1 + 2)                                             # each plane runs two pixels into the next, so no gap opens when they bend
-        def plane(x, v0, faces):
-            uv = {}
-            if "west" in faces: uv["west"] = {"uv": [c0, v0 + r0], "uv_size": [e1 - c0, r1 - r0]}
-            if "east" in faces: uv["east"] = {"uv": [e1, v0 + r0], "uv_size": [-(e1 - c0), r1 - r0]}      # mirrored, so the head is at the front from this side too
-            return {"origin": [x, round(Y(r1), 3), round(c0 * S, 3)], "size": [0, round((r1 - r0) * S, 3), round((e1 - c0) * S, 3)], "uv": uv}
-        cubes = [plane(0, 0, ("west", "east"))]
-        if foam[:, c0:c1].any(): cubes += [plane(-LAYER, H + 8, ("west",)), plane(LAYER, H + 8, ("east",))]
-        bones.append({"name": f"seg{i}", "parent": "dragon" if i == 0 else f"seg{i - 1}", "pivot": [0, round(py, 3), round(c0 * S, 3)], "cubes": cubes})
-        segs.append(dict(c0=c0, c1=c1, r0=r0, r1=r1, pivot=(py, c0 * S)))
+    assemble(); tex = texture(); rest = _rest(); bones = []; n = 0
+    for name, b in BONES.items():
+        d = {"name": name, "pivot": [round(float(v), 3) for v in b["pivot"]]}
+        if b["parent"]: d["parent"] = b["parent"]
+        if any(b["rot"]): d["rotation"] = list(b["rot"])
+        cubes = []
+        for q in b["cubes"]:
+            n += 1; q["faces"] = faces(q, rest[name], n); r = euler(q["F"])
+            e = {"origin": [round(float(v), 3) for v in q["c"] - q["s"] / 2], "size": [round(float(v), 3) for v in q["s"]],
+                 "uv": {nm: {"uv": [u, v], "uv_size": [fw, fh]} for nm, (u, v, fw, fh), _ in q["faces"]}}
+            if any(abs(v) > 0.01 for v in r): e["pivot"] = [round(float(v), 3) for v in q["c"]]; e["rotation"] = r
+            cubes.append(e)
+        if cubes: d["cubes"] = cubes
+        bones.append(d)
     geo = {"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": "geometry.bw.water_dragon", "texture_width": TEX_W, "texture_height": tex.shape[0],
-                        "visible_bounds_width": 34, "visible_bounds_height": 12, "visible_bounds_offset": [0, 1, 0]},
+        "description": {"identifier": "geometry.bw.water_dragon", "texture_width": TEX_W, "texture_height": TEX_H,
+                        "visible_bounds_width": 48, "visible_bounds_height": 16, "visible_bounds_offset": [0, 0, 0]},
         "bones": bones}]}
-    # the swim: a wave of small turns runs down the chain from head to tail - side to side (the cut-out bending in depth)
-    # and up and down - growing towards the tail. The root tilts the whole dragon to the pitch the script sets, and the
-    # model swells out of nothing in its first fifth of a second.
-    anim_bones = {"dragon": {"rotation": ["query.property('bw:pitch')", 0, 0], "scale": "math.min(1, 0.15 + query.life_time * 4.5)"}}
-    for i in range(1, SEGMENTS):
-        k = 0.5 + i / SEGMENTS
-        anim_bones[f"seg{i}"] = {"rotation": [f"math.cos(query.life_time * 300 - {i * 40}) * {2.6 * k:.2f}", f"math.sin(query.life_time * 380 - {i * 46}) * {5.5 * k:.2f}", 0]}
-    anim = {"format_version": "1.8.0", "animations": {"animation.bw.water_dragon.swim": {"loop": True, "bones": anim_bones}}}
-    return Image.fromarray(tex, "RGBA"), geo, anim, dict(segs=segs, S=S, H=H, ref=ref, art=art, foam=foam)
+    build.cubes = n
+    return Image.fromarray(tex, "RGBA"), geo, animation()
 
-def write(rp):
-    """Writes the model into a resource pack; returns the texture's size."""
-    tex, geo, anim, _ = build()
+# ---------------------------------------------------------------- how it moves
+MANE = ((0, 3), (1, 4), (2, 3)); TAILS = 9; BEARDS = 1
+COIL_Y, COIL_X = 1.0, -0.045
+def swim(t, coil=0.0, life=None):
+    """Rotations (degrees, added to each bone's rest rotation) at time t of the swim, wound by `coil` degrees a joint;
+    with `life`, also how far each part has grown that long after the dragon appeared. The animation file says the same in Molang."""
+    out = {}
+    for i in range(SEGS):
+        k = 0.5 + 0.8 * i / SEGS
+        wv = 1 - abs(coil) * 0.05
+        out[f"body{i}"] = (math.cos(math.radians(t * 260 - i * 24)) * 7.0 * k * wv + coil * COIL_X, math.sin(math.radians(t * 260 - i * 24)) * 9.0 * k * wv + coil * COIL_Y, 0)
+        if life is not None: out[("scale", f"body{i}")] = min(1, max(0.01, life * 40 - i * 0.3))
+        out[f"crest{i}"] = (math.sin(math.radians(t * 420 - i * 50)) * 6, 0, 0)
+    if life is not None: out[("scale", "head")] = min(1, max(0.01, life * 7))
+    out["jaw"] = (9 + math.sin(math.radians(t * 300)) * 5, 0, 0)
+    out["head"] = (-math.cos(math.radians(t * 190)) * 5, -math.sin(math.radians(t * 150)) * 3, 0)
+    return out
+def animation():
+    bones = {"dragon": {"rotation": ["query.property('bw:pitch')", 0, 0], "scale": "query.property('bw:size')"},
+             "head": {"rotation": ["-math.cos(query.life_time * 190) * 5", "-math.sin(query.life_time * 150) * 3", 0], "scale": "math.clamp(query.life_time * 7, 0.01, 1)"},
+             # the jaws work as it swims, and gape wide in its first second: the roar
+             "jaw": {"rotation": ["9 + math.sin(query.life_time * 300) * 5 + (query.life_time < 1.0 ? 20 * math.sin(query.life_time * 180) : 0)", 0, 0]}}
+    for i in range(SEGS):
+        k = 0.5 + 0.8 * i / SEGS
+        # a wave runs down the chain, up and down and side to side; and each segment swells out of nothing in turn, head
+        # first, in the dragon's first second - the body growing out of the gathered water
+        bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * {COIL_X}",
+                                          f"math.sin(query.life_time * 260 - {i * 24}) * {9.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * {COIL_Y}", 0],
+                             "scale": f"math.clamp(query.life_time * 40 - {i * 0.3:.2f}, 0.01, 1)"}
+        bones[f"crest{i}"] = {"rotation": [f"math.sin(query.life_time * 420 - {i * 50}) * 6", 0, 0]}
+        if i % 2 == 0 and 2 < i < SEGS - 3:
+            for n in "LR": bones[f"spray{n}{i}"] = {"rotation": [0, f"math.sin(query.life_time * 400 - {i * 40}) * {'-' if n == 'R' else ''}7", 0]}
+    for n in "LR":
+        for k in range(3): bones[f"whisker{n}{k}"] = {"rotation": [f"math.sin(query.life_time * 260 - {k * 70}) * 8", f"math.cos(query.life_time * 220 - {k * 65}) * {'-' if n == 'R' else ''}10", 0]}
+        bones[f"ear{n}"] = {"rotation": [0, f"math.sin(query.life_time * 330) * {'-' if n == 'R' else ''}8", 0]}
+        for leg in ("F", "H"):
+            bones[f"leg{leg}{n}"] = {"rotation": [f"math.sin(query.life_time * 190 - {60 if leg == 'H' else 0}) * 9", 0, 0]}
+            bones[f"shin{leg}{n}"] = {"rotation": [f"math.sin(query.life_time * 190 - {100 if leg == 'H' else 40}) * 7", 0, 0]}
+    for layer, count in MANE:
+        for k in range(count): bones[f"mane{layer}_{k}"] = {"rotation": [f"math.sin(query.life_time * 380 - {k * 47 + layer * 90}) * 5", f"math.cos(query.life_time * 340 - {k * 53}) * 5", 0]}
+    for k in range(TAILS): bones[f"tail{k}"] = {"rotation": [f"math.sin(query.life_time * 300 - {k * 40}) * 8", f"math.cos(query.life_time * 260 - {k * 33}) * 6", 0]}
+    for k in range(BEARDS): bones[f"beard{k}"] = {"rotation": [f"math.sin(query.life_time * 320 - {k * 50}) * 7", 0, 0]}
+    return {"format_version": "1.8.0", "animations": {"animation.bw.water_dragon.swim": {"loop": True, "bones": bones}}}
+
+def write(rp, blockbench=None):
+    tex, geo, anim = build()
     for sub in ("models/entity", "textures/entity", "animations"): os.makedirs(os.path.join(rp, sub), exist_ok=True)
     tex.save(os.path.join(rp, "textures", "entity", "bw_water_dragon.png"))
-    json.dump(geo, open(os.path.join(rp, "models", "entity", "bw_water_dragon.geo.json"), "w"), indent=1)
+    json.dump(geo, open(os.path.join(rp, "models", "entity", "bw_water_dragon.geo.json"), "w"), separators=(",", ":"))
     json.dump(anim, open(os.path.join(rp, "animations", "bw_water_dragon.animation.json"), "w"), indent=1)
-    return tex.size
+    if blockbench:
+        os.makedirs(blockbench, exist_ok=True); tex.save(os.path.join(blockbench, "water_dragon.png"))
+        json.dump(geo, open(os.path.join(blockbench, "water_dragon.geo.json"), "w"), indent=1); json.dump(anim, open(os.path.join(blockbench, "water_dragon.animation.json"), "w"), indent=1)
+    return tex.size, build.cubes
 
-def preview(path, t=0.4):
-    """The model posed as at time `t` of the swim, seen from the side (top) and from in front and above (bottom)."""
-    _, _, _, m = build(); art, foam, S, ref = m["art"], m["foam"], m["S"], m["ref"]; segs = m["segs"]
-    def rot(ax, deg):
-        c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-        return np.array([[1, 0, 0], [0, c, -s], [0, s, c]]) if ax == "x" else np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
-    pts, cols = [], []; M = np.eye(3); T = np.zeros(3)                  # each bone's transform: p -> M @ (p - pivot) + T
-    for i, sg in enumerate(segs):
-        piv = np.array([0.0, sg["pivot"][0], sg["pivot"][1]])
-        if i:
-            k = 0.5 + i / SEGMENTS
-            R = rot("y", math.sin(math.radians(t * 380 - i * 46)) * 5.5 * k) @ rot("x", math.cos(math.radians(t * 300 - i * 40)) * 2.6 * k)
-            T = M @ (piv - prev) + T; M = M @ R
-        prev = piv
-        sub = art[:, sg["c0"]:min(art.shape[1], sg["c1"] + 2)]; ys, xs = np.where(sub[..., 3] > 0)
-        for x_off, mask in ((0.0, None), (-LAYER, foam), (LAYER, foam)):
-            sel = np.ones(len(ys), bool) if mask is None else mask[ys, xs + sg["c0"]]
-            p = np.stack([np.full(sel.sum(), x_off), (ref - ys[sel]) * S + 8, (xs[sel] + sg["c0"]) * S], axis=1)
-            pts.append((M @ (p - piv).T).T + T); cols.append(sub[ys[sel], xs[sel], :3])
-    P = np.concatenate(pts); C = np.concatenate(cols)
-    W, H = 1500, 900; img = np.zeros((H, W, 3), np.uint8); img[:] = (14, 14, 22)
-    def view(yaw, pitch, ox, oy, scale):
-        V = rot("x", pitch) @ rot("y", yaw); q = (V @ P.T).T
-        order = np.argsort(q[:, 0])                                     # far side first
-        sx = (ox + q[order, 2] * scale).astype(int); sy = (oy - q[order, 1] * scale).astype(int); c = C[order]
-        for dx in (0, 1):
-            for dy in (0, 1):
-                ok = (sx + dx >= 0) & (sx + dx < W) & (sy + dy >= 0) & (sy + dy < H); img[sy[ok] + dy, sx[ok] + dx] = c[ok]
-    view(0, 0, 40, 260, 6.2)
-    view(-42, 14, 250, 700, 6.2)
-    Image.fromarray(img, "RGB").save(path)
+# ---------------------------------------------------------------- preview (the same bone mathematics as tools/rig.py)
+def _world(pose):
+    out = {}
+    def w(name):
+        if name in out: return out[name]
+        b = BONES[name]; p = flip(b["pivot"]); r = [a + c for a, c in zip(b["rot"], pose.get(name, (0, 0, 0)))]
+        M = _mat(np.eye(3), p) @ _mat(_rot(*r) * pose.get(("scale", name), 1.0), np.zeros(3)) @ _mat(np.eye(3), -p)
+        out[name] = (w(b["parent"]) @ M) if b["parent"] else M
+        return out[name]
+    for n in BONES: w(n)
+    return out
+CORN = {"north": ((-1, 1, -1), (1, 1, -1), (1, -1, -1), (-1, -1, -1)), "south": ((1, 1, 1), (-1, 1, 1), (-1, -1, 1), (1, -1, 1)), "east": ((1, 1, -1), (1, 1, 1), (1, -1, 1), (1, -1, -1)),
+        "west": ((-1, 1, 1), (-1, 1, -1), (-1, -1, -1), (-1, -1, 1)), "up": ((-1, 1, 1), (1, 1, 1), (1, 1, -1), (-1, 1, -1)), "down": ((-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1))}
+def posed(pose, only=None):
+    """Every face of the model as the game shows it in this pose: corner positions, texture coordinates (pixels), quads."""
+    Ms = _world(pose); V, UV, Q = [], [], []
+    for name, b in BONES.items():
+        if only and not only(name): continue
+        for q in b["cubes"]:
+            for nm, (u, v, fw, fh), _ in q["faces"]:
+                loc = np.array(CORN[nm], float) * q["s"] / 2; p = q["c"] + loc @ q["F"].T
+                h = np.concatenate([p * [-1, 1, 1], np.ones((4, 1))], axis=1); i0 = len(V) * 4
+                V.append((Ms[name] @ h.T).T[:, :3]); UV.append(np.array([[u, v], [u + fw, v], [u + fw, v + fh], [u, v + fh]]) + [[0.01, 0.01], [-0.01, 0.01], [-0.01, -0.01], [0.01, -0.01]]); Q.append([i0, i0 + 1, i0 + 2, i0 + 3])
+    return np.concatenate(V), np.concatenate(UV), np.array(Q)
+def render(V, UV, Q, tex, yaw_, pitch_, scale, size, centre, ss=2):
+    """A plain z-buffered rasteriser: the texture as painted, unlit (the game draws the dragon at full brightness too)."""
+    a, b = math.radians(yaw_), math.radians(pitch_)
+    Ry = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]); Rx = np.array([[1, 0, 0], [0, math.cos(b), -math.sin(b)], [0, math.sin(b), math.cos(b)]])
+    q = ((Rx @ Ry) @ (V - centre).T).T; W, H = size[0] * ss, size[1] * ss; sc = scale * ss
+    sx = W / 2 + q[:, 0] * sc; sy = H / 2 - q[:, 1] * sc; sz = q[:, 2]
+    img = np.zeros((H, W, 3), np.uint8); img[:] = (10, 16, 36); zb = np.full((H, W), -1e9); T = np.asarray(tex)
+    tris = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
+    for i0, i1, i2 in tris:
+        x0, y0, x1, y1, x2, y2 = sx[i0], sy[i0], sx[i1], sy[i1], sx[i2], sy[i2]
+        den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(den) < 1e-9: continue
+        xa, xb = max(0, int(min(x0, x1, x2))), min(W - 1, int(max(x0, x1, x2)) + 1); ya, yb = max(0, int(min(y0, y1, y2))), min(H - 1, int(max(y0, y1, y2)) + 1)
+        if xa > xb or ya > yb: continue
+        gx = np.arange(xa, xb + 1)[None, :] + 0.5; gy = np.arange(ya, yb + 1)[:, None] + 0.5
+        l0 = ((y1 - y2) * (gx - x2) + (x2 - x1) * (gy - y2)) / den; l1 = ((y2 - y0) * (gx - x2) + (x0 - x2) * (gy - y2)) / den; l2 = 1 - l0 - l1
+        z = l0 * sz[i0] + l1 * sz[i1] + l2 * sz[i2]; ok = (l0 >= -1e-4) & (l1 >= -1e-4) & (l2 >= -1e-4) & (z > zb[ya:yb + 1, xa:xb + 1])
+        if not ok.any(): continue
+        tu = np.clip((l0 * UV[i0, 0] + l1 * UV[i1, 0] + l2 * UV[i2, 0]).astype(int), 0, T.shape[1] - 1); tv = np.clip((l0 * UV[i0, 1] + l1 * UV[i1, 1] + l2 * UV[i2, 1]).astype(int), 0, T.shape[0] - 1)
+        tex_ = T[tv, tu]
+        if T.shape[2] == 4: ok &= tex_[..., 3] > 127                                    # cut-outs (the storyboard's strokes)
+        zb[ya:yb + 1, xa:xb + 1][ok] = z[ok]; img[ya:yb + 1, xa:xb + 1][ok] = tex_[ok][:, :3]
+    return Image.fromarray(img, "RGB").resize(size, Image.LANCZOS)
+def preview(path, t=0.6):
+    tex, _, _ = build(); V, UV, Q = posed(swim(t)); mid = np.array([0.0, 2.0, LEN / 2 - 14])
+    side = render(V, UV, Q, tex, 90, 0, 3.6, (1500, 380), mid + [0, -8, 14])
+    front = render(V, UV, Q, tex, 40, 16, 4.0, (1500, 600), mid + [0, -6, 10])
+    chest = render(V, UV, Q, tex, 48, 14, 9.5, (1500, 700), np.array([0.0, 0.0, 34.0])); back = render(V, UV, Q, tex, -140, 20, 4.0, (1500, 520), mid + [0, -6, 10])
+    near = lambda n: not n.startswith(("body", "crest", "spray", "leg", "shin", "foot", "tail")) or n in ("body0", "body1", "body2", "body3", "body4", "crest0", "crest1", "crest2", "crest3", "sprayL0", "sprayR0", "sprayL2", "sprayR2")
+    Vh, UVh, Qh = posed(swim(t), near)
+    head = render(Vh, UVh, Qh, tex, 62, 8, 11, (750, 560), np.array([0.0, 4.0, -8.0])); face = render(Vh, UVh, Qh, tex, 146, 10, 11, (750, 560), np.array([0.0, 4.0, -8.0]))
+    out = Image.new("RGB", (1500, 380 + 600 + 560), (10, 16, 36)); out.paste(side, (0, 0)); out.paste(front, (0, 380)); out.paste(head, (0, 980)); out.paste(face, (750, 980))
+    out.save(path)
+    more = Image.new("RGB", (1500, 700 + 520), (10, 16, 36)); more.paste(chest, (0, 0)); more.paste(back, (0, 700)); more.save(path.replace(".png", "_2.png"))
 
 if __name__ == "__main__":
     import sys
-    preview(sys.argv[1] if len(sys.argv) > 1 else "water_dragon_model_preview.png")
+    preview(sys.argv[1] if len(sys.argv) > 1 else "water_dragon_model_preview.png"); print(build.cubes, "cubes,", len(BONES), "bones")

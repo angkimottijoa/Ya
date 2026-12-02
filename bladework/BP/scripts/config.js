@@ -50,6 +50,7 @@ export const CFG = {
   BOSS_WINDUP: 4,             // bosses prepare this much longer still (half of it on the timed steps inside their strings)
   AIM_LOCK: 3,                // ticks before a blow lands at which its direction is fixed: a late sidestep makes it miss
   BOSS_ULT: true,             // the Blademaster and the Ravener charge up an ultimate below 70% health
+  DRAGON_COIL: 1,            // which way the water dragon winds round its wielder (1 or -1): flip it if the dragon's body curls away from the player instead of round them
   ULT_COOLDOWN: 600,
   WEAR: false,                // weapons do not lose durability in combat (true: one point per move that hits)
   MOB_MOVES: true,            // humanoid mobs attack with wind-up animations instead of instant hits

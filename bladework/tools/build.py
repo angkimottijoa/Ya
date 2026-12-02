@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 22, 0]
-LABEL = "v4.22"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 23, 0]
+LABEL = "v4.23"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -893,10 +893,10 @@ write(os.path.join(RP, "animations", "bw_ravener.animation.json"), {"format_vers
 boss("ravener", "Ravener", "사완의 마수", 420, 9, 0.3, 40, 160, ("#3a284e", "#d63cff"), None,
      [("minecraft:netherite_scrap", 2, 3), ("minecraft:amethyst_shard", 8, 16), ("minecraft:diamond", 2, 5)], beast=("geometry.bw.ravener", (1.3, 2.9)))
 
-# The water dragon of the Tide Spear's art: a 2.5D model made from the pack author's own picture (tools/dragon3d.py).
+# The water dragon of the Tide Spear's art: a model of about a thousand cuboids with a pixel-art texture (tools/dragon3d.py).
 # It is an effect, not a creature: it has no body to hit, no gravity and no mind - the script moves it along its path.
 import dragon3d
-dragon3d.write(RP)
+dragon3d.write(RP, os.path.join(ROOT, "blockbench"))        # (and a copy for opening in Blockbench: File > Open Model, water_dragon.geo.json)
 LANG["entity.bw:water_dragon.name"] = ("Water Dragon", "수룡")
 write(os.path.join(RP, "entity", "bw_water_dragon.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
     "identifier": "bw:water_dragon", "materials": {"default": "entity_alphatest"},
@@ -908,7 +908,9 @@ write(os.path.join(RP, "render_controllers", "bw_water_dragon.render_controllers
                                           "ignore_lighting": True}}})        # it carries its own light: as bright at night as by day
 write(os.path.join(BP, "entities", "water_dragon.json"), {"format_version": "1.21.0", "minecraft:entity": {
     "description": {"identifier": "bw:water_dragon", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
-                    "properties": {"bw:pitch": {"type": "float", "range": [-90.0, 90.0], "default": 0.0, "client_sync": True}}},
+                    "properties": {"bw:pitch": {"type": "float", "range": [-90.0, 90.0], "default": 0.0, "client_sync": True},
+                                   "bw:size": {"type": "float", "range": [0.2, 2.0], "default": 0.7, "client_sync": True},
+                                   "bw:coil": {"type": "float", "range": [-20.0, 20.0], "default": 0.0, "client_sync": True}}},
     "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
     "components": {
         "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},
@@ -919,11 +921,8 @@ write(os.path.join(BP, "entities", "water_dragon.json"), {"format_version": "1.2
         "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
         "minecraft:timer": {"time": 8, "looping": False, "time_down_event": {"event": "bw:despawn"}}},      # a safety net: never left behind
     "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}})
-# the same model on its own, for opening in Blockbench (File > Open Model: the .geo.json; the texture loads from beside it)
-os.makedirs(os.path.join(ROOT, "blockbench"), exist_ok=True)
-for a_, b_ in (("models/entity/bw_water_dragon.geo.json", "water_dragon.geo.json"), ("textures/entity/bw_water_dragon.png", "water_dragon.png"),
-               ("animations/bw_water_dragon.animation.json", "water_dragon.animation.json")):
-    shutil.copyfile(os.path.join(RP, a_), os.path.join(ROOT, "blockbench", b_))
+with zipfile.ZipFile(os.path.join(ROOT, "water_dragon_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
+    for f_ in ("water_dragon.geo.json", "water_dragon.png", "water_dragon.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)
 
 # ---------------------------------------------------------------- camera preset (dynamic third person)
 for name, radius, offset in (("orbit", 4.2, [0.5, 0.2]), ("orbit_far", 5.2, [0.6, 0.25]), ("orbit_near", 3.3, [0.45, 0.15])):

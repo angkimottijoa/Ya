@@ -74,7 +74,7 @@ export function strokeArc(dimension, centre, n, radius, life, rate, theme) {
  * water with foam, a crescent of flame, jagged lightning, a spiked blade of ice - drawn and wiped the same way, with a
  * fainter copy turning a little behind it.
  */
-export function elementStroke(dimension, el, centre, n, radius, life, rate) {
+export function elementStroke(dimension, el, centre, n, radius, life, rate, rot = 0) {
   const id = "bw:el_stroke_" + el;
   if (el === "storm") {             // the storm's cut is two pictures: a toothed crescent of solid light, and the jagged lines riding on it
     quad(dimension, "bw:el_stroke_storm_body", centre, n, radius * 1.0, life * 1.55, rate * 0.72, [0.5, 0.55, 0.8], -18);
@@ -82,8 +82,8 @@ export function elementStroke(dimension, el, centre, n, radius, life, rate) {
     quad(dimension, id, centre, n, radius * 1.1, life * 1.1, rate, [1, 1, 1]);
     return;
   }
-  quad(dimension, id, centre, n, radius * 0.98, life * 1.5, rate * 0.7, [0.55, 0.55, 0.6], -18);
-  quad(dimension, id, centre, n, radius * 1.1, life * 1.2, rate, [1, 1, 1]);
+  quad(dimension, id, centre, n, radius * 0.98, life * 1.5, rate * 0.7, [0.55, 0.55, 0.6], rot - 18);
+  quad(dimension, id, centre, n, radius * 1.1, life * 1.2, rate, [1, 1, 1], rot);
 }
 /**
  * One strand of a dust trail: an emitter that travels along the arc shedding the game's dust puffs (see bw:dust).

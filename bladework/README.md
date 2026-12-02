@@ -91,7 +91,7 @@ of their own to the weapon art (`BP/scripts/elements.js`). Each player receives 
 
 | Weapon | Recipe | Moves | Every hit | Weapon art |
 |---|---|---|---|---|
-| **Tide Spear** (8) | spear shape with prismarine shards | spear | soaks: slows the foe, puts out fire | *Dragon Tide* - streams of water gather into a dragon that dives on the foe ahead |
+| **Tide Spear** (8) | spear shape with prismarine shards | spear | soaks: slows the foe, puts out fire | *Dragon Tide* - the currents its cuts leave behind gather into a dragon that charges at the wielder's side |
 | **Ember Dagger** (5) | dagger shape with blaze powder | dagger | sets the foe alight | *Blazing Fangs* - the last stab bursts into flame all around |
 | **Storm Blade** (9) | blade shape with copper ingots | sword | a spark jumps on to two nearby foes (35% damage each) | *Thunder Wheel* - lightning strikes up to six foes in reach |
 | **Frost Greatsword** (10) | `MMM / M / S` with packed ice | greatsword (two slow, heavy blows) | chills; the third hit in a row freezes solid | *Glacier Verdict* - freezes everything in a wide ring |
@@ -138,15 +138,31 @@ with crystals on its flanks that shoots out, stands a moment and breaks up; the 
 Everything of the water's is drawn in that one style: the breaking wave, the geyser (a striped stream on end, with a
 crown of foam), the droplets (white, dark-lined) and the bubbles (little curls of foam).
 
-**The Tide Spear's art, Dragon Tide.** As the spear is swung round, streams of water coil up about the wielder;
-they gather into a dragon, which climbs out of the coil, arches high over the ground ahead and comes down, jaws
-first, on the nearest foe in front (or ten blocks out), striking whatever it passes through and bursting into geysers
-where it lands. The dragon is an entity with a 2.5D model (`bw:water_dragon`), made by `tools/dragon3d.py` from the
-pack author's own picture of it (`tools/vendor/user_water_dragon_full.png`): the picture stays flat, like a paper
-cut-out, but is cut into 16 segments on a chain of bones so that it ripples as it flies, with its foam lifted onto a
-layer of its own a little to each side. The same model is in `blockbench/` for opening in Blockbench
-(File > Open Model: `water_dragon.geo.json`). If the entity cannot be summoned the dragon is drawn with sprites
-instead (from the author's earlier drawing of its head, `tools/dragonart.py`).
+**The Tide Spear's art, Dragon Tide.** Every cut of the Tide Spear leaves its water behind: a *current*, a flat stroke
+of water that goes on turning round the wielder (six at most, for twelve seconds after the last cut). The art gathers
+them. (1) The currents level out, tighten, sink into one band and thicken, closing up into a single rope of water
+turning round the wielder - still flat strokes. (2) At the head of that rope a dragon comes out - a model in the round,
+`bw:water_dragon` - and its body swells out along the rope, segment after segment, while it runs once round the
+wielder, wound in a ring about them; the rope ahead of its growing tail is still water, running into it. (3) As the
+wielder lunges the ring opens out into a line, and the two charge side by side, the dragon weaving and riding up and
+down, drawing ahead, striking and carrying along whatever its jaws meet, with cuts of water leaping along beside it and
+waves thrown up at its flanks. (4) At the end of the run it breaks over whatever is ahead and is gone into spray. It
+never climbs: it stays at the wielder's side. The more currents were stored, the larger (0.5 to 0.85 of full size) and
+stronger the dragon.
+
+The model (`tools/dragon3d.py`) is built Minecraft-fashion from about 1,700 small cuboids, chunky and layered: a body
+of 30 jointed segments (core, shingled back plates, shoulder and flank plates, a broad band of bright cyan with a line
+of light down it, belly plates), a head of stacked blocks with brow ridges over lit eyes, a hinged jaw with teeth and
+a glowing tongue, antlers, a mane, whiskers, crests of foam along the back shaped like breaking waves, waves rolling
+off the flanks, curls of foam and drops riding beside it, four clawed legs tucked back, a fan for a tail. Its texture
+is pixel art at Minecraft's own density in the colours of the pack author's picture of the dragon (azure, cyan, white
+foam with ice-blue shade); each face takes a swatch whose brightness suits the way it faces, so the model carries its
+own light and is drawn at full brightness. Entity properties drive it: `bw:size`, `bw:pitch`, and `bw:coil`, which
+bends every joint by the same angle and so winds the body into a ring. `blockbench/` (and
+`water_dragon_blockbench.zip`) hold the same model for Blockbench (File > Open Model: `water_dragon.geo.json`).
+`tools/dragon_story.py` draws a storyboard of the whole art offline. If the dragon winds away from the wielder instead
+of round them, set `DRAGON_COIL` to -1 in `BP/scripts/config.js`. If the entity cannot be summoned the dragon is drawn
+with sprites instead (the author's own drawing of it, prepared by `tools/dragonart.py`).
 
 Fire behaves like fire: tongues of flame stream off the edge of every Ember Dagger cut the way the blade travels, and
 the cut goes on burning for most of a second - flames flaring up again along it, smaller each time, then only sparks.

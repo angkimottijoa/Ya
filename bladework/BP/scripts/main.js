@@ -13,6 +13,7 @@ import "./bow.js";
 import { CLASSES } from "./moves.js";
 import { tickMasters } from "./master.js";
 import { tickBeasts } from "./beast.js";
+import { tickElements } from "./elements.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
@@ -28,6 +29,7 @@ system.runInterval(() => {
   guarded("status", tickStatus)();
   guarded("masters", tickMasters)(t);
   guarded("beasts", tickBeasts)(t);
+  guarded("elements", tickElements)(t);
   for (const player of world.getAllPlayers()) {
     guarded("tick", () => {
       if (!alive(player)) return;

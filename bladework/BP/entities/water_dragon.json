@@ -15,6 +15,24 @@
      ],
      "default": 0.0,
      "client_sync": true
+    },
+    "bw:size": {
+     "type": "float",
+     "range": [
+      0.2,
+      2.0
+     ],
+     "default": 0.7,
+     "client_sync": true
+    },
+    "bw:coil": {
+     "type": "float",
+     "range": [
+      -20.0,
+      20.0
+     ],
+     "default": 0.0,
+     "client_sync": true
     }
    }
   },

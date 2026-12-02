@@ -1,6 +1,6 @@
 import { world, EntityDamageCause } from "@minecraft/server";
 import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
-import { ELEMENTS, SWING, elementHit, elementSkill, elementArc, elementLine, elementDash, crackle } from "./elements.js";
+import { ELEMENTS, SWING, elementHit, elementSkill, elementArc, elementLine, elementDash, crackle, tideCurrent } from "./elements.js";
 import { CLASSES, SHIELD_BASH, kindOf } from "./moves.js";
 import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
@@ -427,6 +427,7 @@ export function startAttack(player, st, w) {
   if (!cur.exec && !cur.frenzy) duelistsReact(player, t);
   swingSound(player, cur);
   if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));
+  else if (w.el === "tide" && !cur.exec) tideCurrent(player, t);          // every cut of the Tide Spear leaves a current behind
   if (cur.exec) {                                        // the showpiece: shoulder camera, power gathering on the sword arm
     const hitAt = move.hits[0].t;
     holdStun(cur.exec, hitAt + 4);                       // the victim stays stunned at least until the blade arrives
