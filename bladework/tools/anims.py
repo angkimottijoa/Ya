@@ -515,10 +515,10 @@ def build_elemental(DUR):
     # crescent cut and the dash; spin on spin, carried forward, the dragon forming; the last great thrust.
     draw = P(S, ra=[64, 0, 22], rf=-104, it=[44, 0, 0], grip=True, **torso(64, 2), **legs(-0.3, 0.95))
     sweep = P(S, ra=[-62, -40, -30], rf=-10, it=[82, 0, 0], grip=True, **torso(-46, 18), **legs(1.0, 0.6))
-    k = [(0, S), (0.22, P(draw, **legs(-0.2, 0.7))), (0.55, draw), (0.66, sweep), (0.86, P(sweep, **legs(1.1, 0.5)))]
-    k += whirl(S, 0.95, 3.15, 6, two=True, low=0.45)
-    k += [(3.3, turned(P(back, **legs(0.0, 0.75)), 6)), (3.42, turned(P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6], **legs(1.1, 0.5)), 6)),
-          (3.85, turned(P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6]), 6)), (4.15, turned(S, 6))]
+    k = [(0, S), (0.2, P(draw, **legs(-0.2, 0.7))), (0.45, draw), (0.55, sweep), (0.8, P(sweep, **legs(1.1, 0.5)))]
+    k += whirl(S, 0.95, 4.6, 8, two=True, low=0.45)                                  # (the long charge, turning as it drives on)
+    k += [(5.05, turned(P(back, **legs(0.0, 0.75)), 8)), (5.45, turned(P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6], **legs(1.1, 0.5)), 8)),
+          (5.65, turned(P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6]), 8)), (5.9, turned(S, 8))]
     anim("azure.art", k)
     # ---- Ember Dagger: stab, high stab, cut, backhand, spinning upward rip
     S = STANCE["dagger"]

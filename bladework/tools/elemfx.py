@@ -917,7 +917,7 @@ def stroke_azure_streak(frame=2, kind="cut"):
     out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
     return out
 
-STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
+STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 128, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
 def strokes(folder):
     global SN
     for el, paint in (("azure", stroke_azure), ("azure_great", lambda k: stroke_azure(k, "great")), ("azure_twin", lambda k: stroke_azure(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("azure_streak", stroke_azure_streak), ("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
@@ -1051,7 +1051,8 @@ def build(rp, particle):
     # the same mechanics as the ordinary stroke (bw:stroke_body), but a picture of its own for each element, in full colour
     strokes(folder)
     import waterstyle; waterstyle.save(waterstyle.flood_frames(), os.path.join(folder, "bw_el_stroke_azure_flood.png"))     # (the flood spreading over the ground)
-    for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "azure_streak", "azure_flood", "tide", "ember", "storm", "storm_body", "frost"):
+    waterstyle.save(waterstyle.wall_frames(), os.path.join(folder, "bw_el_stroke_azure_wall.png"))                          # (and its breaking wave, standing up)
+    for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "azure_streak", "azure_flood", "azure_wall", "tide", "ember", "storm", "storm_body", "frost"):
         particle("bw:el_stroke_" + el, dict(one, **{
             "minecraft:particle_motion_dynamic": {},
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},

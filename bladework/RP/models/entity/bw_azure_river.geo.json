@@ -1,0 +1,108 @@
+{
+ "format_version": "1.12.0",
+ "minecraft:geometry": [
+  {
+   "description": {
+    "identifier": "geometry.bw.azure_river",
+    "texture_width": 176,
+    "texture_height": 128,
+    "visible_bounds_width": 4,
+    "visible_bounds_height": 4,
+    "visible_bounds_offset": [
+     0,
+     1,
+     0
+    ]
+   },
+   "bones": [
+    {
+     "name": "root",
+     "pivot": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "twist",
+     "parent": "root",
+     "pivot": [
+      0,
+      14,
+      0
+     ],
+     "cubes": [
+      {
+       "origin": [
+        -12,
+        14,
+        -17.0
+       ],
+       "size": [
+        24,
+        0,
+        34
+       ],
+       "uv": {
+        "up": {
+         "uv": [
+          0,
+          0
+         ],
+         "uv_size": [
+          48,
+          128
+         ]
+        },
+        "down": {
+         "uv": [
+          0,
+          128
+         ],
+         "uv_size": [
+          48,
+          -128
+         ]
+        }
+       }
+      },
+      {
+       "origin": [
+        0,
+        2,
+        -17.0
+       ],
+       "size": [
+        0,
+        24,
+        34
+       ],
+       "uv": {
+        "east": {
+         "uv": [
+          48,
+          0
+         ],
+         "uv_size": [
+          128,
+          48
+         ]
+        },
+        "west": {
+         "uv": [
+          176,
+          0
+         ],
+         "uv_size": [
+          -128,
+          48
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

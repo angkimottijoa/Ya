@@ -72,5 +72,5 @@ export const UNSTOPPABLE = new Set([
 // Never hit by arc sweeps (only by a direct, deliberate hit).
 export const SWEEP_SAFE = new Set([
   "minecraft:villager_v2", "minecraft:villager", "minecraft:wandering_trader", "minecraft:iron_golem",
-  "minecraft:snow_golem", "minecraft:allay", "minecraft:armor_stand", "minecraft:npc", "bw:water_dragon", "bw:azure_dragon",      // (the summoned dragons are the player's own: never struck)
+  "minecraft:snow_golem", "minecraft:allay", "minecraft:armor_stand", "minecraft:npc", "bw:water_dragon", "bw:azure_dragon", "bw:azure_flood", "bw:azure_river",      // (the summoned dragons are the player's own: never struck)
 ]);

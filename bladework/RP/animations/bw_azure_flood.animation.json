@@ -1,0 +1,31 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.azure_flood.grow": {
+   "loop": true,
+   "bones": {
+    "root": {
+     "scale": [
+      "query.property('bw:r')",
+      1,
+      "query.property('bw:r')"
+     ]
+    },
+    "walls": {
+     "scale": [
+      1,
+      "query.property('bw:h')",
+      1
+     ]
+    },
+    "skirt": {
+     "scale": [
+      1,
+      "0.6 + query.property('bw:h') * 0.5",
+      1
+     ]
+    }
+   }
+  }
+ }
+}

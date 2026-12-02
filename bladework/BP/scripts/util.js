@@ -76,6 +76,7 @@ export function strokeArc(dimension, centre, n, radius, life, rate, theme) {
  */
 export function elementStroke(dimension, el, centre, n, radius, life, rate, rot = 0, kind = "cut") {
   const id = "bw:el_stroke_" + el;
+  if (kind === "wall") { quad(dimension, "bw:el_stroke_azure_wall", centre, n, radius, life, 0, [1, 1, 1], rot); return; }   // the flood's wave, standing upright facing out
   if (kind === "flood") { quad(dimension, "bw:el_stroke_azure_flood", centre, n, radius, life, rate, [1, 1, 1], rot); return; }   // the flood spreading over the ground: one picture, lying flat
   if (el === "azure" || el === "tide") {             // the Azure Dragon's cut (the Tide Spear's water is drawn the same way, without the lightning): water breaking like a wave (of three kinds), with the Storm Blade's lightning riding it
     const pic = kind === "cut" ? "bw:el_stroke_azure" : "bw:el_stroke_azure_" + kind, k = kind === "great" ? 1.12 : 1;

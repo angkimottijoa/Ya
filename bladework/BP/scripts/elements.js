@@ -275,10 +275,14 @@ function waterDragon(player, st, cur, h, th, base) {
 function azureDragon(player, st, cur, h, th, base) {
   const dim = player.dimension, live = () => alive(player) && st.cur === cur;
   const f = facing(player), side = rightOf(f), F3 = { x: f.x, y: 0, z: f.z };
-  const S1 = 18, S2 = 30, S3 = 64, LUNGE = 68, HIT = 71;                 // (ticks: the ends of the stages; the lunge; the blow)
-  st.busyUntil = Math.max(st.busyUntil, h.t + 84);
-  let dragon = null, done = false, prev = null, size = 0.45;
+  const S1 = 20, S2 = 36, S3 = 92, LUNGE = 101, HIT = 109;                 // (ticks: summoned and whipped; to its side; the charge; the leap's peak; the swallow)
+  st.busyUntil = Math.max(st.busyUntil, h.t + 118);
+  let dragon = null, done = false, prev = null, size = 0.2, rel = [0, 0, 1];
   const P = (lead, lat, y) => { const l = player.location; return { x: l.x + f.x * lead + side.x * lat, y: l.y + y, z: l.z + f.z * lead + side.z * lat }; };
+  const at = (lead, lat, y, pitch = 0) => { rel = [lead, lat, y]; steer(P(lead, lat, y), pitch); };
+  const toRel = q => { const l = player.location, d = { x: q.x - l.x, z: q.z - l.z }; return [d.x * f.x + d.z * f.z, d.x * side.x + d.z * side.z, q.y - l.y]; };
+  const ease = v => v * v * (3 - 2 * v), lerp3 = (a, b, e) => [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
+  const path = [];                                                                            // where the wielder has been, tick by tick
   const steer = (p, pitch = 0) => {
     const d = prev ? { x: p.x - prev.x, y: p.y - prev.y, z: p.z - prev.z } : F3, hl = Math.hypot(d.x, d.z) || 1;
     prev = p;
@@ -298,104 +302,113 @@ function azureDragon(player, st, cur, h, th, base) {
   const cutAt = (c, n, r, life, rate, kind) => elementStroke(dim, "azure", c, n, r, life, rate, 0, kind);
   const tilt = (k, a) => { const v = { x: side.x * a, y: 1, z: side.z * a }, l = Math.hypot(v.x, v.y, v.z); return { x: v.x / l, y: v.y / l, z: v.z / l }; };
   // 1. drawn back and low: water wells from the blade's point, lightning crackles on it
-  effect(player, "slowness", 12, 3);
+  effect(player, "slowness", 10, 3);
   sfx(player, "bw.el_bubble", 0.9, 0.7); sfx(player, "bw.el_zap", 0.6, 0.8);
-  for (let k = 1; k <= 11; k++) after(k, () => {
+  for (let k = 1; k <= 10; k++) after(k, () => {
     if (!live()) return;
     const tip = P(-1.6, 0.6, 0.7 + k * 0.03);                                               // (the point of the spear, drawn back behind the hip)
     sprite(dim, k % 3 ? "bw:el_drop" : "bw:el_bubble", tip, 0.8 + k * 0.08, 0.4);
-    directed(dim, "bw:el_rope", P(-0.9 - k * 0.04, 0.5, 0.8), { x: -f.x, y: 0.05, z: -f.z }, 0.6 + k * 0.12, 0.25);
     if (k % 3 === 0) { sprite(dim, "bw:el_static", tip, 1.2, 0.3); sprite(dim, "bw:el_bolt", tip, 0.9 + k * 0.08, 0.2); }
   });
-  after(12, () => {                                                                          // the crescent cut (the move's own stroke lands with it) - and the dash
+  // the cut: the dragon is born small at the blade's point and whipped across the front with the swing, a short lunge
+  const WHIP = 10, SP = k => k < S1 ? 0 : k < S2 ? 0.44 + 0.78 * (k - S1) / (S2 - S1) : 1.22;   // (the knock each tick: building up to a full charge)
+  after(WHIP, () => {
     if (!live()) return;
-    sfx(player, "bw.el_wave", 1, 0.9); sfx(player, "bw.el_zap", 0.9, 1.1); shake(player, 0.5, 0.2);
+    sfx(player, "bw.el_wave", 1, 0.9); sfx(player, "bw.el_zap", 0.9, 1.1); sfx(player, "bw.el_roar", 0.7, 1.5); shake(player, 0.5, 0.2);
     cutAt(P(0.6, 0, 1.0), tilt(0, -0.25), 4.2, 0.55, 520, "great");
+    const p = P(1.3, -1.5, 1.0); rel = [1.3, -1.5, 1.0];
+    try { dragon = dim.spawnEntity("bw:azure_dragon", p); } catch { dragon = null; }
+    size = 0.15; prop("bw:size", size); prop("bw:sway", 1.5); prop("bw:gape", 0.25); prev = null; steer(p);
   });
-  for (let k = 13; k < S1; k++) after(k, () => {
+  for (let k = WHIP + 1; k < S1; k++) after(k, () => {                                       // whipped across the front: five blocks in six ticks, rising, overshooting - then easing to the side
     if (!live()) return;
-    knock(player, f, 1.25, 0.04);
-    const bend = (k % 2 ? 1 : -1);                                                           // the water flows after it in bends, left and right
-    cutAt(P(-0.4, bend * 0.5, 0.9 + 0.12 * bend), tilt(k, bend * 0.55), 2.6, 0.45, 420 * bend, "cut");
-    sprite(dim, "bw:el_wave", P(-1.2, bend * 0.9, 0.4), 1.8, 0.45); sprite(dim, "bw:el_drop", P(-0.8, -bend, 0.9));
-    if (k % 2) cutAt(P(-1.0, -bend * 0.7, 1.2), tilt(k, -bend * 0.8), 3.0, 0.4, -500 * bend, "streak");          // streaming strands trailing the dash
-    if (k === 15) for (let j = 0; j < 4; j++) after(j, () => sprite(dim, "bw:el_bolt", P(-0.5 - j, (j % 2 ? 1 : -1) * 0.8, 1 + j * 0.2), 1.6, 0.2));
+    if (k < WHIP + 5) knock(player, f, 0.55, 0.02);                                          // (a one-block lunge with the cut)
+    if (k % 2) cutAt(P(-0.3, (k % 4 === 1 ? 1 : -1) * 0.4, 1.0), tilt(k, (k % 4 === 1 ? 1 : -1) * 0.5), 2.6, 0.45, 420, "cut");   // (the water flowing on after the cut)
+    const v = (k - WHIP) / (S1 - WHIP), e = 1 - Math.pow(1 - v, 1.6), a = -0.85 + 1.75 * e;       // (along the slash from the left to the right, fast then easing)
+    size = 0.15 + 0.2 * v; at(2.0 * Math.cos(a), 2.0 * Math.sin(a), 1.0 + 0.6 * Math.sin(v * Math.PI), -15 * Math.sin(a));
+    if (prev) sprite(dim, "bw:el_drop", prev, 0.6, 0.3);
   });
-  // 2. turning and driving on: a spiral of water round the waist and over the head; the dragon's head forms at its lead
-  const SPIN = 8;                                                                            // (ticks a turn, as the body animation turns)
-  const spiral = (k, from, to, life, thick) => {
-    for (let a = from; a < to; a += 0.55) {
-      const ang = a + k * (Math.PI * 2 / SPIN), y = 0.9 + (a - from) / (to - from) * 1.5, rad = 1.25 - 0.25 * (a - from) / (to - from), l = player.location;
-      const p = { x: l.x + Math.cos(ang) * rad, y: l.y + y, z: l.z + Math.sin(ang) * rad }, d = { x: -Math.sin(ang), y: 0.25, z: Math.cos(ang) };
-      directed(dim, "bw:el_rope", p, d, (0.8 + thick) * (0.6 + 0.4 * (a - from) / (to - from)), life);
-    }
-  };
+  let r2 = null;
+  const trailAt = k => { const b = path[Math.max(0, path.length - 5)] ?? player.location, o = -0.6 * bendAt(k - 4) / 0.3;
+    return toRel({ x: b.x + side.x * o, y: b.y + 1.4 + 0.4 * Math.sin((k - 4 - S1) / 30 * Math.PI * 2 + Math.PI / 2), z: b.z + side.z * o }); };
+  // 2. it swings round to the wielder's side, growing, as they gather speed
   for (let k = S1; k < S2; k++) after(k, () => {
-    if (!live()) return;
-    if (k % 2) knock(player, f, 0.55, 0.02);
-    spiral(k, 0, 2 + (k - S1) * 0.45, 0.22, (k - S1) / (S2 - S1));
-    if (k % 4 === 0) { sfx(player, "bw.el_swish", 0.8, 0.8 + (k - S1) * 0.03); cutAt(P(0, 0, 1.0), UP, 3.0, 0.4, 900, "twin"); }
-    if (k % 3 === 1) cutAt(P(0, 0, 1.0 + (k - S1) * 0.1), tilt(k, 0.3 * Math.sin(k)), 2.2 + (k - S1) * 0.06, 0.35, 1000, k % 2 ? "streak" : "mosaic");   // rings of water climbing the body
-    if (k === S2 - 4) {                                                                       // the head forms at the leading end of the spiral
-      const ang = (2 + (k - S1) * 0.45) + k * (Math.PI * 2 / SPIN), l = player.location, p = { x: l.x + Math.cos(ang) * 1.1, y: l.y + 2.3, z: l.z + Math.sin(ang) * 1.1 };
-      try { dragon = dim.spawnEntity("bw:azure_dragon", p); } catch { dragon = null; }
-      prop("bw:size", size); prop("bw:sway", 1.0); prop("bw:gape", 0.3);
-      prev = null; steer(p);
-      sfx(player, "bw.el_roar", 1, 1.05); sfx(player, "bw.el_geyser", 0.7, 0.9); shake(player, 0.6, 0.3); starburst(dim, p, 2.4, th.alt);
-    }
-    if (k > S2 - 4 && dragon) { const ang = (2 + (k - S1) * 0.45) + k * (Math.PI * 2 / SPIN), l = player.location; steer({ x: l.x + Math.cos(ang) * 1.3, y: l.y + 2.2, z: l.z + Math.sin(ang) * 1.3 }); }
+    if (!alive(player)) { dismiss(); return; }
+    const v = (k - S1) / (S2 - S1);
+    knock(player, sway(k), SP(k), 0.02); river(k);
+    size = 0.35 + 0.45 * v; prop("bw:sway", 1.2); prop("bw:gape", 0.2);
+    if (k === S1) r2 = rel.slice();
+    path.push({ ...player.location });
+    const side2 = lerp3(r2 ?? rel, [0.3 + 0.5 * v, 1.3, 1.2 + 0.3 * v], ease(Math.min(1, v * 1.4)));
+    at(...(k >= 32 ? lerp3(side2, trailAt(k), ease((k - 32) / 8)) : side2), 5 * Math.sin(v * 5));          // (from tick 32 it eases on to the trail)
+    if (k % 4 === 0) { sfx(player, "bw.el_swish", 0.8, 0.9 + v * 0.2); cutAt(P(0.8, 0.3, 1.0), tilt(k, 0.4 * (k % 8 ? 1 : -1)), 3.0, 0.4, (k % 8 ? 1 : -1) * 900, k % 8 ? "streak" : "mosaic"); }
+    if (k % 2 === 0 && prev) sprite(dim, "bw:el_drop", prev, 0.8, 0.35);
   });
-  // 3. spin after spin, advancing: the dragon follows the spear's path, swinging wide; thicker and wilder each turn
+  // 3. the charge: wielder and dragon race forward together for two seconds, the dragon weaving beside them in one long
+  //    smooth swell; it grows on as it goes
   const struck = new Map();
+  const bendAt = k => 0.3 * Math.sin((k - S1) / 30 * Math.PI * 2), sway = k => { const a = bendAt(k), c = Math.cos(a), s2 = Math.sin(a); return { x: f.x * c + side.x * s2, y: 0, z: f.z * c + side.z * s2 }; };
+  let trail = null, run = 0;
+  const river = k => {                                                                         // the stream left behind: lengths of twisted water (bw:azure_river) laid along the path
+    const l = player.location, here = { x: l.x, y: l.y, z: l.z };
+    if (!trail) { trail = here; return; }
+    const d = { x: here.x - trail.x, z: here.z - trail.z }, len = Math.hypot(d.x, d.z);
+    if (len < 1.9) return;                                                                     // (one length every two blocks)
+    const mid = { x: (here.x + trail.x) / 2, y: Math.min(here.y, trail.y) + 0.1, z: (here.z + trail.z) / 2 }, yaw = Math.atan2(-d.x / len, d.z / len) * 180 / Math.PI;
+    let seg = null;
+    try { seg = dim.spawnEntity("bw:azure_river", mid); seg.teleport(mid, { rotation: { x: 0, y: yaw } }); seg.setProperty("bw:phase", -run / 4.5 * 360); } catch { seg = null; }
+    run += len; trail = here;
+    if (seg) for (let q = 1; q <= 14; q++) after(q, () => { try { if (alive(seg)) { if (q === 14) seg.remove(); else seg.setProperty("bw:fade", 1 - Math.max(0, q - 6) / 8); } } catch { /* gone */ } });
+    if (k % 2 === 0) elementStroke(dim, "azure", { x: mid.x, y: l.y + 0.08, z: mid.z }, UP, 1.6, 0.6, 50, k * 41, "flood");
+  };
   for (let k = S2; k < S3; k++) after(k, () => {
     if (done) return;
-    if (!alive(player)) { dismiss(); return; }                                              // (once called, the dragon finishes its course even if the wielder is struck)
-    const turn = Math.floor((k - S2) / SPIN), ph = (k - S2) / SPIN * Math.PI * 2;
-    if (k % 2) knock(player, f, 0.6, 0.02);
-    size = Math.min(1.75, 0.55 + turn * 0.28 + (k - S2) * 0.004); prop("bw:sway", 1 + turn * 0.35); prop("bw:gape", 0.25);
-    const lead = 2.2 + 1.2 * Math.sin(ph * 0.5), lat = 2.6 * Math.sin(ph) * (0.7 + 0.1 * turn), y = 1.6 + 1.3 * Math.sin(ph * 2 + 1) + 0.2 * turn;
-    steer(P(lead, lat, y), 10 * Math.cos(ph * 2 + 1));
-    spiral(k, 0, 3.2, 0.2, 0.6 + turn * 0.2);
-    if (k % 4 === 0) cutAt(P(0, 0, 1.0), tilt(k, 0.35 * Math.sin(ph)), 3.2 + turn * 0.25, 0.42, 960, "twin");
-    if (k % SPIN === 0) {
-      sfx(player, "bw.el_swish", 0.9, 0.85 + turn * 0.05); sfx(player, "bw.el_zap", 0.5, 1.2);
-      for (let j = 0; j < 3; j++) cutAt(P(0, 0, 0.8 + j * 0.5), tilt(k + j * 3, (j - 1) * 0.6), 3.4 + turn * 0.3 + j * 0.3, 0.45, (j % 2 ? -1 : 1) * 980, ["mosaic", "streak", "great"][j]);   // a crown of cuts
-      const a = Math.random() * 6.283, l = player.location, g = { x: l.x + Math.cos(a) * 3.5, y: l.y, z: l.z + Math.sin(a) * 3.5 };
-      sprite(dim, "bw:el_greatbolt", { x: g.x, y: g.y + 4, z: g.z }, 6 + turn, 0.3); elementStroke(dim, "azure", { x: g.x, y: g.y + 0.1, z: g.z }, UP, 2.4 + turn * 0.5, 0.6, 30, 0, "flood");      // (the bolt splashes the ground)
-      ring(dim, { x: l.x, y: l.y + 0.15, z: l.z }, UP, 2.4 + turn * 0.7, 0.45, turn % 2 ? th.alt : th.main); sfx(player, "bw.el_thunder", 0.5, 1.3);
+    if (!alive(player)) { dismiss(); return; }
+    const v = (k - S2) / (S3 - S2), turn = Math.floor((k - S2) / 8), w = (k - S2) / 20 * Math.PI * 2;
+    knock(player, sway(k), SP(k), 0.02); river(k);
+    size = 0.8 + 0.05 * Math.min(1, (k - S2) / 44) + 0.15 * ease(Math.max(0, Math.min(1, (k - 80) / 16))); prop("bw:sway", 1.3 + v * 0.7); prop("bw:gape", 0.25);
+    path.push({ ...player.location });
+    const mix = ease(Math.min(1, (k - 32) / 8));                                                    // (still easing on to the trail until tick 40)
+    at(...lerp3([0.8, 1.3, 1.5], trailAt(k), mix), 10 * Math.cos(w + 0.8));
+    if (k % 4 === 0) cutAt(P(1.0, 0, 1.0), tilt(k, 0.35 * Math.sin(w)), 3.2 + v, 0.42, (k % 8 ? 1 : -1) * 960, ["cut", "streak", "mosaic"][turn % 3]);
+    if (k % 10 === 0) {
+      sfx(player, "bw.el_swish", 0.9, 0.85 + v * 0.3); sfx(player, "bw.el_zap", 0.5, 1.2);
+      const g = P(6, (turn % 2 ? 1 : -1) * 2, 0);                                              // lightning strikes the way ahead, splashing the ground
+      sprite(dim, "bw:el_greatbolt", { x: g.x, y: g.y + 4, z: g.z }, 6 + v * 4, 0.3); elementStroke(dim, "azure", { x: g.x, y: g.y + 0.1, z: g.z }, UP, 2.4 + v * 2, 0.6, 30, 0, "flood");
     }
-    if (prev && k % 4 === 0) elementStroke(dim, "azure", { x: prev.x, y: player.location.y + 0.1, z: prev.z }, UP, 1.6 + turn * 0.3, 0.5, 40, k * 37, "flood");   // the ground splashing under the dragon
-    for (let j = 0; j < 1 + turn; j++) {                                                     // the spray grows wilder turn by turn
-      const a = Math.random() * 6.283, rr = 1.6 + Math.random() * (1.5 + turn * 0.6), l = player.location;
-      sprite(dim, j % 2 ? "bw:el_wave" : "bw:el_drop", { x: l.x + Math.cos(a) * rr, y: l.y + 0.4 + Math.random() * 1.5, z: l.z + Math.sin(a) * rr }, 1.2 + turn * 0.35, 0.45);
-    }
-    if (k % 6 === 0 && prev) sprite(dim, "bw:el_bolt", prev, 1.4 + turn * 0.3, 0.2);
-    if (prev) for (const e of h.near(prev, 1.6 + size)) {                                    // what its head and the turning spear meet is struck, once a turn
+    if (prev) { sprite(dim, k % 2 ? "bw:el_drop" : "bw:el_bubble", prev, 0.8 + v, 0.4); if (k % 6 === 0) sprite(dim, "bw:el_bolt", prev, 1.4 + v, 0.2); }
+    if (prev) for (const e of h.near(prev, 1.6 + size)) {                                    // what its head and the spear meet is struck, once every turn
       if (struck.get(e.id) === turn) continue;
-      struck.set(e.id, turn); h.deal(e, base * (0.35 + 0.06 * turn)); effect(e, "slowness", 30, 2);
+      struck.set(e.id, turn); h.deal(e, base * (0.35 + 0.05 * turn)); effect(e, "slowness", 30, 2);
       sprite(dim, "bw:el_drop", { x: e.location.x, y: e.location.y + 1, z: e.location.z }); sfx(e, "bw.el_splash", 0.7, 1);
     }
   });
-  // 4. it rears, gapes and shoots forward; the last cut, and its head falls on the foe ahead in a burst of spray and lightning
+  // 4. a short leap: from where the charge left it, rising over nine ticks to about three blocks, three ahead, jaws
+  //    opening; a breath at the top; then down on the foe ahead, five and a half blocks on, swallowing it
+  let r0 = null;
   for (let k = S3; k < LUNGE; k++) after(k, () => {
     if (done) return;
-    if (!alive(player)) { dismiss(); return; }                                              // (once called, the dragon finishes its course even if the wielder is struck)
-    const v = (k - S3) / (LUNGE - S3); prop("bw:gape", 0.3 + 0.7 * v); prop("bw:sway", 1.6);
-    steer(P(0.5 - v * 0.8, 0.6 * (1 - v), 3.2 + v * 1.2), -35 * v);
+    if (!alive(player)) { dismiss(); return; }
+    if (!r0) r0 = rel.slice();
+    const v = Math.min(1, (k - S3) / 7), e = v * v * (3 - 2 * v); prop("bw:gape", 0.3 + 0.6 * e); prop("bw:sway", 1.6); size = 0.95 + 0.1 * e;
+    knock(player, f, 0.9, 0.02); river(k);
+    at(r0[0] + (3.0 - r0[0]) * e, r0[1] * (1 - e), r0[2] + (2.8 - r0[2]) * Math.sin(e * Math.PI * 0.5), -35 * (1 - v));
     if (k === S3) { sfx(player, "bw.el_roar", 1, 0.85); shake(player, 0.6, 0.3); }
-    if (prev) { ring(dim, prev, UP, 3.2 - v * 2.4, 0.3, k % 2 ? th.alt : th.main); sprite(dim, "bw:el_static", prev, 2 + v * 2, 0.25); if (k % 2) sprite(dim, "bw:el_bolt", prev, 2.4, 0.2); }
+    if (prev) { ring(dim, prev, UP, 2.6 - e * 1.8, 0.3, k % 2 ? th.alt : th.main); sprite(dim, "bw:el_static", prev, 2 + e * 2, 0.25); }
   });
   for (let k = LUNGE; k <= HIT; k++) after(k, () => {
     if (done) return;
     if (!alive(player)) { dismiss(); return; }
     const v = (k - LUNGE) / (HIT - LUNGE); prop("bw:gape", 1);
-    steer(P(1 + v * 6.5, 0, 3.4 - v * 2.6), 30);
-    if (k === LUNGE) { sfx(player, "bw.el_wave", 1, 0.7); knock(player, f, 1.0, 0.0); cutAt(P(1.2, 0, 1.1), tilt(0, 0.2), 4.6, 0.5, 640, "great"); }
+    if (k < HIT - 2) knock(player, f, 0.7, 0.0);
+    river(k);
+    at(3.0 + 4.5 * v, 0, 2.8 * (1 - v * v) + 0.2, 45 + 10 * v);                                // the dive: on and down, through the foe
+    if (k === LUNGE) { sfx(player, "bw.el_wave", 1, 0.7); cutAt(P(1.2, 0, 1.1), tilt(0, 0.2), 4.6, 0.5, 640, "great"); }
   });
   after(HIT + 1, () => {
     if (done) return;
     if (!alive(player)) { dismiss(); return; }
-    const T = P(7.5, 0, 0), up = (q, y) => ({ x: q.x, y: q.y + y, z: q.z });
+    const T = P(5.5, 0, 0), up = (q, y) => ({ x: q.x, y: q.y + y, z: q.z });
     sfx(player, "bw.el_wave", 1, 0.55); sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_thunder", 1, 0.9); sfx(player, "bw.thud", 1, 0.55); shake(player, 1.0, 0.6);
     starburst(dim, up(T, 1), 7, th.alt); sprite(dim, "bw:el_greatbolt", up(T, 4), 8, 0.35);
     cutAt(up(T, 1.2), UP, 5.5, 0.6, 700, "great");
@@ -404,17 +417,19 @@ function azureDragon(player, st, cur, h, th, base) {
     const FLOOD = 16, REACH = 11, swept = new Set();
     // the flood itself: a ring of torn white foam racing out over the ground, pale water just inside it - and a second,
     // smaller one after it as the water slops back and out again
+    let flood = null;                                                                          // the flood: a model that stands up in the world - a ring of foam on the ground walled round by breaking water
+    try { flood = dim.spawnEntity("bw:azure_flood", up(T, 0.02)); } catch { flood = null; }
+    const grow = (r, hh) => { try { flood?.setProperty("bw:r", Math.max(0.05, r)); flood?.setProperty("bw:h", Math.max(0, hh)); } catch { /* gone */ } };
+    grow(0.6, 0.4);
+    after(FLOOD + 5, () => { try { if (alive(flood)) flood.remove(); } catch { /* gone */ } });
     elementStroke(dim, "azure", up(T, 0.08), UP, REACH * 1.12, FLOOD / 20 + 0.1, 25, 0, "flood");
     after(7, () => elementStroke(dim, "azure", up(T, 0.1), UP, REACH * 0.7, 0.75, -30, 90, "flood"));
     for (let k2 = 0; k2 <= FLOOD; k2++) after(k2, () => {
       if (!alive(player)) return;
       const rr = Math.max(0.8, (k2 / FLOOD) ** 0.75 * REACH * 0.92), hgt = 1 - rr / REACH;
-      const n = Math.round(6 + rr * 1.8);                                                     // the toothed wall of spray standing up off its edge
-      for (let q = 0; q < n; q++) {
-        const a = (q + (k2 % 2) * 0.5) / n * 6.283, g = { x: T.x + Math.cos(a) * rr, y: T.y, z: T.z + Math.sin(a) * rr };
-        if (k2 % 2 === 0 || q % 2) sprite(dim, "bw:el_wave", up(g, 0.4 + 0.5 * hgt), 1.3 + 2.0 * hgt, 0.35);
-        if ((q + k2) % 4 === 0) sprite(dim, k2 % 2 ? "bw:el_drop" : "bw:el_bubble", up(g, 0.9 + 1.4 * hgt), 0.9 + hgt, 0.5);
-      }
+      const rise = Math.min(1, k2 / 4), fall = 1 - Math.max(0, (k2 - FLOOD * 0.55) / (FLOOD * 0.45));
+      grow(rr + 0.5, 3.2 * rise * fall * (1 - 0.35 * k2 / FLOOD));                              // the walls rear up as it spreads, then crash down
+      if (k2 % 3 === 0) for (let q = 0; q < 8; q++) { const a = q * 0.785 + k2, g = { x: T.x + Math.cos(a) * rr, y: T.y, z: T.z + Math.sin(a) * rr }; sprite(dim, k2 % 2 ? "bw:el_drop" : "bw:el_bubble", up(g, 1 + 2 * hgt), 1 + hgt, 0.5); }
       // the Azure Dragon's own touch: lightning runs round the front of the flood as it spreads, and the ground it has
       // passed over flickers with static, like scales of light on the water
       if (k2 % 2 === 0) for (let q = 0; q < 4; q++) {

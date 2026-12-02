@@ -252,3 +252,64 @@ def flood_frames(S=256, N=7):
         img[:3, :, 3] = 0; img[-3:, :, 3] = 0; img[:, :3, 3] = 0; img[:, -3:, 3] = 0
         out.append(img)
     return _sheet(out)
+
+
+def wall_frames(S=128, N=7):
+    """A wall of water seen from the front, its foot on the ground (the bottom of the picture): it rears up, its crest
+    tears into white foam and teeth, then it crashes down into a spread of foam. Set up in a ring of upright pictures
+    facing outward, round the blow, it is the flood's breaking wave standing up off the ground as it races out."""
+    out = []
+    HGT = [0.3, 0.55, 0.78, 0.9, 0.82, 0.5, 0.25]
+    for k in range(N):
+        cv = Canvas(S, S); xx, yy = cv.xx, cv.yy; h = HGT[k] * S
+        top = S - 2 - h * (0.82 + 0.1 * np.sin(xx / S * math.tau * 1.5 + k) + 0.06 * np.sin(xx / S * math.tau * 4 - k))
+        side = np.clip(np.minimum(xx, S - 1 - xx) / (S * 0.12), 0, 1)                          # its ends fall away, so walls side by side blend
+        top = S - 2 - (S - 2 - top) * side ** 0.7
+        m = (yy >= top) & (yy < S - 1)
+        g = 1 - (yy - top) / np.maximum(S - 1 - top, 1)
+        ink = (np.abs(yy - (top + (S - top) * 0.45 + 2 * np.sin(xx * 0.2 + k))) < 0.7) & (np.sin(xx * 0.09 + k) > -0.2)
+        cv.water(m & (k < N - 1 or True), g, ink)
+        r_ = random.Random(1300 + k); crest = 5 + 3 * (k >= 3)                                    # the crest tearing into foam
+        for q in range(9):
+            x = (q + 0.5) / 9 * S + r_.uniform(-4, 4); t_ = float(np.interp(x, xx[0], top[0]))
+            if t_ > S - 6: continue
+            cv.clump(x, t_ + 2 + (k >= 4) * (S - t_) * 0.25, (crest + r_.random() * 3) * (1.3 if k == 4 else 1), 1400 + q + 17 * k)
+        tooth = (yy < top + 2) & (yy > top - 7 - 5 * (k in (2, 3))) & (np.abs(np.sin(xx * 0.55 + k)) > 0.8 - 0.1 * k / N) & (side > 0.5)
+        cv.put(tooth, WHITE); cv.level[tooth] = 9
+        for q in range(6 if k < N - 1 else 3):                                                     # spray flung up off it
+            x = r_.uniform(10, S - 10); t_ = float(np.interp(x, xx[0], top[0]))
+            cv.ball(x + r_.uniform(-4, 4), t_ - 8 - r_.random() * 14, 1.8 + r_.random() * 2.4, tail=(0, -1))
+        img = cv.finish(); img[:2, :, 3] = 0; img[:, :2, 3] = 0; img[:, -2:, 3] = 0
+        out.append(img)
+    return _sheet(out)
+
+
+def braid(L=128, W=48, seed=0):
+    """A flat painting of the stream (2.5D): two strands of banded water twisting over and under each other along its
+    length (left to right), foam where they cross, ink round it - for flat cards laid along the path."""
+    cv = Canvas(L, W); xx, yy = cv.xx, cv.yy; c = W / 2
+    for strand, ph in ((0, 0.0), (1, math.pi)):
+        mid = c + 13 * np.sin(xx / L * math.tau * 2 + ph)
+        th = 6.5 + 3 * np.cos(xx / L * math.tau * 2 + ph)                            # (thicker where it comes over the other)
+        front = np.cos(xx / L * math.tau * 2 + ph) > 0
+        m = (np.abs(yy - mid) < th) & ((front) | (cv.level < 0))
+        g = 1 - (yy - (mid - th)) / np.maximum(2 * th, 1)
+        cv.water(m, g, (np.abs(yy - mid - th * 0.3) < 0.6) & front)
+    r_ = random.Random(77 + seed)
+    for q in range(4):                                                             # foam where they cross
+        x = (q + 0.25) / 4 * L + r_.uniform(-3, 3); cv.clump(x, c + r_.uniform(-3, 3), 4.5 + r_.random() * 1.5, 1700 + q + seed)
+    for q in range(6): cv.ball(r_.uniform(4, L - 4), r_.choice((4.0, W - 4.0)), 1.6 + r_.random(), tail=(-1, 0))
+    img = cv.finish(open_sides="x"); return img
+
+
+def skirt(W=128, H=64, seed=0):
+    """The white foam thrown out round the foot of the flood's wall, folded like paper: a band of torn white foam with
+    a ragged inked top, crack lines, and a strip of the pale water it rose from along its foot."""
+    cv = Canvas(W, H); xx, yy = cv.xx, cv.yy
+    top = 6 + 10 * _noise(xx * 0.12, seed, 61) + 6 * np.abs(np.sin(xx * 0.31 + seed))
+    side = np.clip(np.minimum(xx, W - 1 - xx) / 10, 0, 1); top = H - 1 - (H - 1 - top) * side ** 0.6
+    m = (yy >= top) & (yy < H - 1)
+    cv.put(m, WHITE); cv.level[m] = 9; cv.put(m & (yy > H - 14), FOAMSH)
+    cv.put(m & (np.abs(_noise(xx * 0.1 + seed, yy * 0.1, 62) - 0.5) < 0.025), INK)
+    cv.water((yy >= H - 7) & (yy < H - 1) & (side > 0.2), 0.75 + 0.2 * np.sin(xx * 0.2))
+    return cv.finish()
