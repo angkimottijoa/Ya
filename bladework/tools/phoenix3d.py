@@ -12,7 +12,7 @@ import dragon3d as D
 from dragon3d import box, chain, rod, bone, frame_of, pitch, yaw, roll, I3, sides2, X, BONES
 
 MATS = {"core": ((255, 168, 36), (255, 198, 62), (255, 222, 100), (255, 240, 156), (255, 250, 210)),
-        "gold": ((240, 120, 12), (255, 160, 20), (255, 196, 40), (255, 212, 70), (255, 228, 110)),
+        "gold": ((240, 116, 10), (252, 146, 16), (255, 176, 30), (255, 192, 50), (255, 206, 72)),
         "amber": ((176, 40, 6), (214, 66, 8), (246, 100, 12), (255, 126, 22), (255, 150, 36)),
         "flame": ((128, 12, 8), (172, 22, 10), (216, 38, 12), (236, 58, 16), (250, 84, 26)),
         "crimson": ((76, 4, 10), (110, 8, 12), (150, 14, 16), (188, 28, 20), (224, 56, 30)),
@@ -87,18 +87,16 @@ def assemble():
             zz_ = z * float(rnd.choice([0.3, 0.3, 0.45, 0.45, 0.65, 0.9])) * (1 - q * 0.15); box(b, p_, (zz_,) * 3, frame_of(unit(d + [0.3, 0.2, 0.1]), (1, 0, 0)), ("amber", "amber", "flame")[int(rnd.integers(0, 3))], sg)
     def rise(b, root, L, sg=1, lean=(0, 0, 0.45), w=2.8):
         """Fire goes up: a tongue of flame standing off the bird, wavering, with embers leaving its tip."""
-        d = unit(np.array([float(rnd.uniform(-0.25, 0.25)), 1.0, 0.0]) + lean); lick(b, root, d, (1, 0, 0), L, w, first=(1.0 if rnd.random() < 0.15 else 1.6), last=5.0, sg=sg, n=5)
+        d = unit(np.array([float(rnd.uniform(-0.25, 0.25)), 1.0, 0.0]) + lean); lick(b, root, d, (1, 0, 0), L, w, first=1.6, last=5.0, sg=sg, n=5)
         if rnd.random() < 0.2: sparks(b, np.asarray(root, float) + d * L * 1.05, d, 2, sg, 1.3)
     # the body: lean, a raptor's - a chest no broader than it must be, tapering long to the tail; flames lie down it like feathers
     mass(B, C + ax * 4, (14.5, 15, 18), Fb, "amber"); mass(B, C - ax * 6, (11.5, 11.5, 17), Fb, "amber"); mass(B, C - ax * 15, (8, 8, 14), Fb, "amber")
     mass(B, C + ax * 8 - up * 10.0, (12, 13, 18), Fb, "amber")
-    for q in range(5):                                                                                                                  # the heart of the fire, seen through it: a few hot tongues rising up the breast
-        feather(B, C + ax * (1.5 + q * 1.3) - up * 12.6 + [(q % 3 - 1) * 2.4, 0, 0], unit(ax + [(q % 3 - 1) * 0.12, 0, 0]), (1, 0, 0), float(rnd.choice([6, 9, 12])), 2.6, first=0.6, n=3, t=0.6, last=2.2, curl=float(rnd.uniform(-6, 6)))                                                                          # the heart of the fire shows at the breast
     for row in range(9):
         s = 10.5 - row * 3.1; rad = (6.8, 7.8, 8.0, 7.5, 6.7, 6.0, 5.3, 4.6, 3.9)[row]; first = 1.2 + row * 0.2
         for j in range(-4, 5):
             a = j * 0.66 + (row % 2) * 0.33 + float(rnd.uniform(-0.1, 0.1)); out = unit(math.sin(a) * np.array([1.0, 0, 0]) - math.cos(a) * up)
-            feather(B, C + ax * (s + float(rnd.uniform(-1.6, 1.6))) + out * rad * (0.92 + 0.45 * max(0, math.cos(a)) * (row < 4)), unit(-ax * 0.92 + out * 0.36), np.cross(ax, out), float(rnd.choice([9, 13, 17])), 3.8, first=(1.0 if abs(a) < 0.36 and row < 6 else first + 0.3 + 1.1 * min(1.0, abs(a) / 2.2)), n=4, t=0.7, last=(first + 1.0 if abs(a) < 1.3 and row < 6 else 5.0), curl=float(rnd.uniform(-10, 10)), bend=float(rnd.uniform(-9, 1)))
+            feather(B, C + ax * (s + float(rnd.uniform(-1.6, 1.6))) + out * rad * (0.92 + 0.45 * max(0, math.cos(a)) * (row < 4)), unit(-ax * 0.92 + out * 0.36), np.cross(ax, out), float(rnd.choice([9, 13, 17])), 3.8, first=(1.0 if abs(a) < 0.3 and 1 <= row < 5 else 1.5 + 0.25 * row * (abs(a) < 0.9) + (0.3 + 1.1 * min(1.0, abs(a) / 2.2)) * (abs(a) >= 0.9)), n=4, t=0.7, last=(first + 1.0 if abs(a) < 1.3 and row < 6 else 5.0), curl=float(rnd.uniform(-10, 10)), bend=float(rnd.uniform(-9, 1)))
     for k in range(9):                                                                                                                  # fire streams back off its spine
         lick(B, C + ax * (8 - k * 3.0) + up * (5.4 - k * 0.3) + [float(rnd.uniform(-1.5, 1.5)), 0, 0], unit(up * 0.55 - ax * 0.85), (1, 0, 0), float(rnd.uniform(9, 16)), 3.0, first=2.4, last=5.0)
         rise(B, C + ax * (9 - k * 3.2) + up * (5.0 - k * 0.3) + [float(rnd.uniform(-3, 3)), 0, 0], float(rnd.uniform(8, 15)))
@@ -145,7 +143,7 @@ def assemble():
             L = ((54 - 6 * u) * (1 + 0.14 * math.sin(i * 2.1)) if not prim else (50 + 16 * math.sin((u - 1) * math.pi * 0.7))) * float(rnd.uniform(0.72, 1.16)) * 1.75
             feather(b, p + [0, 0, 3.0], d, wd, L, 7.6 if prim else 9.4, first=1.5 + 0.8 * u, sg=sg, n=6, curl=-2.2 + float(rnd.uniform(-8, 8)), bend=-6 + float(rnd.uniform(-8, 6)), last=5.0)       # flight feathers (behind)
             feather(b, p + [0, 0, 0.0], d + [0, 0, -0.2], wd, L * (0.52 if prim else 0.62), float(rnd.uniform(6.4, 8.4)), first=1.6 + 0.9 * u, sg=sg, n=4, curl=float(rnd.uniform(-9, 7)), bend=-5 + float(rnd.uniform(-5, 4)), last=4.6)     # greater coverts
-            feather(b, p + [0, 0, -3.0], d + [0, 0, -0.9], wd, L * float(rnd.uniform(0.26, 0.38)), float(rnd.uniform(5.8, 7.6)), first=(1.0 if u < 0.16 else 1.6 + 0.9 * u), sg=sg, n=3, curl=float(rnd.uniform(-8, 8)), bend=-4 + float(rnd.uniform(-5, 3)), last=3.4 + 0.8 * uu)   # lesser coverts
+            feather(b, p + [0, 0, -3.0], d + [0, 0, -0.9], wd, L * float(rnd.uniform(0.26, 0.38)), float(rnd.uniform(5.8, 7.6)), first=1.6 + 0.9 * u, sg=sg, n=3, curl=float(rnd.uniform(-8, 8)), bend=-4 + float(rnd.uniform(-5, 3)), last=3.4 + 0.8 * uu)   # lesser coverts
             if i % 2: rise(b, p + [0, 1.0, -1.0], float(rnd.uniform(9, 16)), sg, lean=(0.15, 0, 0.6))                              # fire standing off the wing's upper edge
             if i % 3 == 0: sparks(b, p + unit(d) * L * 1.02 + [0, 0, 3.0], d, 2, sg, 1.6 if prim else 1.3)                                    # embers leaving the feather tips
         for i in range(6):                                                                # loose flames trailing off the hind edge by the body
