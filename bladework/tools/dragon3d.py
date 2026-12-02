@@ -108,7 +108,7 @@ FOAM = ("wet", "ice", "foam", "foam", "foam")
 # behind that the body rides a slow wave
 _SLOPE = [0, -11, -22, -32, -22, -11, 0] + [-17 * math.sin((i - 5) * 0.5) for i in range(6, SEGS)]          # each segment's slope; a bone turns by the difference
 REST = [_SLOPE[i + 1] - _SLOPE[i] for i in range(SEGS)]
-_SWAY = [0, 0, 0] + [24 * math.sin((i - 2) * 0.46) * min(1, (i - 2) / 4) for i in range(3, SEGS + 1)]          # (and each one's turn to the side)
+_SWAY = [0, 0, 0] + [9 * math.sin((i - 2) * 0.46) * min(1, (i - 2) / 4) for i in range(3, SEGS + 1)]          # (and each one's turn to the side)
 REST_Y = [_SWAY[i + 1] - _SWAY[i] for i in range(SEGS)]
 def bump(s, at, w): return math.exp(-((s - at) / w) ** 2)
 
@@ -138,7 +138,7 @@ def assemble():
         box(H, (7.6, 7.3, -14.6), (2.8, 0.9, 3.4), yaw(10) @ pitch(17), "foam", sg)
         box(H, (6.25, 3.2, -10.6), (1.0, 4.4, 8.2), pitch(14), "deep", sg)              # the eye, set back under it: a dark socket,
         box(H, (6.55, 3.1, -10.6), (1.0, 2.5, 6.6), pitch(14), "seam", sg)              # a narrowed, slanting iris,
-        box(H, (6.85, 3.1, -10.3), (0.8, 2.5, 2.2), pitch(14), "pupil", sg)             # one dark pupil,
+        box(H, (6.85, 3.1, -11.2), (0.8, 2.5, 1.4), pitch(14), "pupil", sg)             # one dark pupil,
         box(H, (6.95, 3.9, -12.4), (0.7, 0.9, 1.0), I3, "glow", sg)                     # one glint
         box(H, (6.7, 0.7, -10.6), (0.9, 0.8, 6.4), I3, "seam", sg)                      # (and its light on the cheek below)
         box(H, (7.4, -1.8, -2), (2.4, 7, 10.5), yaw(12), "mid", sg)                    # cheek plates, layered
@@ -220,7 +220,7 @@ def assemble():
             k = (0.34 + 0.4 * surge) * fade; sd = 1 if (i * 7) % 3 else -1
             chain(c, (sd * 0.8, h / 2 + 1.6, z + (i % 3)), (sd * 0.12, 0.5, 0.86), (0, 0.86, -0.5), np.array([7, 6, 4.4, 2.6]) * k ** 0.7, (2.2, 1.9, 1.5, 1.0), np.array([5, 4.6, 4, 3.4]) * k, 26, 0, FOAM)
         if i % 3 == 0 and 2 < i < SEGS - 2:                                             # foam breaking away under the belly
-            for sg in (1, -1): chain(b, (sg * w * 0.26, -h / 2 - 0.9, z + 2), (sg * 0.22, -0.45, 0.86), (0, -0.86, -0.45), (5, 4.4, 3.2, 1.9), (1.6, 1.4, 1.1, 0.8), (4.2, 3.8, 3.4, 2.8), 20, 0, ("ice", "foam"))
+            for sg in (1, -1): chain(b, (sg * w * 0.26, -h / 2 - 0.9, z + 2), (sg * 0.3, -0.3, 0.9), (0, -0.9, -0.3), (5, 4.4, 3.2, 1.9), (1.6, 1.4, 1.1, 0.8), (4.2, 3.8, 3.4, 2.8), -24, 0, ("ice", "foam"))
         if i % 3 == 1 and i < SEGS - 2:                                                 # white wave ornaments riding beside the dragon: curls of foam, and drops flung off them
             for sg in (1, -1):
                 up = 1 if (i // 3 + (sg > 0)) % 2 else -1; gap = 4.5 + 2.5 * (i % 2); y0 = up * (h / 2 + gap + (3 if up > 0 else 0))
@@ -327,10 +327,10 @@ def current_sheet():
 ROPE_PX, ROPE_FRAMES = (80, 24), 6
 def rope_sheet():
     """bw_el_rope: a length of the rope of water, its foam running along it (6 frames)."""
-    W, H = ROPE_PX; yy, xx = np.mgrid[0:H, 0:W]; u = (xx + 0.5) / W; th = 7.0 * np.clip(np.minimum(u, 1 - u) / 0.04, 0.55, 1); sheet = np.zeros((H, W * ROPE_FRAMES, 4), np.uint8)
+    W, H = ROPE_PX; yy, xx = np.mgrid[0:H, 0:W]; u = (xx + 0.5) / W; th = 7.0 * np.clip(np.minimum(u, 1 - u) / 0.1, 0.0, 1) ** 0.5; sheet = np.zeros((H, W * ROPE_FRAMES, 4), np.uint8)
     for f in range(ROPE_FRAMES):
-        v = (13.5 - (yy + 0.5)) / np.maximum(th, 0.01); bump = 1 + 0.3 * np.maximum(0, np.sin(xx * 0.42 - f * 2.1)) + 0.22 * np.maximum(0, np.sin(xx * 0.97 + 1.3 - f * 3.3)); out = (v > 1) & (v <= bump)
-        sheet[:, f * W:(f + 1) * W] = _water(v, out)
+        v = (13.5 - (yy + 0.5)) / np.maximum(th, 0.01); bump = 1 + 0.16 * np.maximum(0, np.sin(xx * 0.42 - f * 2.1)) + 0.12 * np.maximum(0, np.sin(xx * 0.97 + 1.3 - f * 3.3)); out = (v > 1) & (v <= bump)
+        fr = _water(v * 1.0 - 0.28 * (v > -0.7) * (v < 1), out); fr[(np.abs(v) > 1) & ~out] = 0; sheet[:, f * W:(f + 1) * W] = fr
     return Image.fromarray(sheet, "RGBA")
 
 # ---------------------------------------------------------------- faces
@@ -388,7 +388,7 @@ def swim(t, coil=0.0, life=None):
     for i in range(SEGS):
         k = 0.5 + 0.8 * i / SEGS
         wv = 1 - abs(coil) * 0.05
-        out[f"body{i}"] = (math.cos(math.radians(t * 260 - i * 24)) * 7.0 * k * wv + coil * COIL_X, math.sin(math.radians(t * 260 - i * 24)) * 13.0 * k * wv + coil * COIL_Y, 0)
+        out[f"body{i}"] = (math.cos(math.radians(t * 260 - i * 24)) * 7.0 * k * wv + coil * COIL_X, math.sin(math.radians(t * 260 - i * 24)) * 17.0 * k * wv + coil * COIL_Y, 0)
         if life is not None: out[("scale", f"body{i}")] = min(1, max(0.01, (life * 40 - i * 0.3) / 3))
         out[f"crest{i}"] = (math.sin(math.radians(t * 420 - i * 50)) * 6, 0, 0)
     if life is not None: out[("scale", "head")] = min(1, max(0.3, life * 3.5))
@@ -405,7 +405,7 @@ def animation():
         # a wave runs down the chain, up and down and side to side; and each segment swells out of nothing in turn, head
         # first, in the dragon's first second - the body growing out of the gathered water
         bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * {COIL_X}",
-                                          f"math.sin(query.life_time * 260 - {i * 24}) * {13.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * {COIL_Y}", 0],
+                                          f"math.sin(query.life_time * 260 - {i * 24}) * {17.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * {COIL_Y}", 0],
                              "scale": f"math.clamp((query.life_time * 40 - {i * 0.3:.2f}) / 3, 0.01, 1)"}
         bones[f"crest{i}"] = {"rotation": [f"math.sin(query.life_time * 420 - {i * 50}) * 6", 0, 0]}
         if i % 2 == 0 and 2 < i < SEGS - 3:
