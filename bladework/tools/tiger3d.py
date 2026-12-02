@@ -28,8 +28,8 @@ def swatch(mat, rnd):
 class _as_tiger:
     """Lends the dragon module this model's materials for the length of a build."""
     def __enter__(s):
-        s.keep = (D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP); D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = MATS, list(MATS), PALE, LIT, swatch, 0.36, (1.15, 1.45, 0.55); s.w = D.TEX_W; D.TEX_W = 1024
-    def __exit__(s, *a): D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = s.keep; D.TEX_W = s.w
+        s.keep = (D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP); D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = MATS, list(MATS), PALE, LIT, swatch, 0.5, (1.15, 1.45, 0.55); s.w = (D.TEX_W, D.TEX_H); D.TEX_W, D.TEX_H = 1024, 1024
+    def __exit__(s, *a): D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = s.keep; D.TEX_W, D.TEX_H = s.w
 
 def grow(root, k):
     """Makes a bone and everything that hangs from it k times as large, about that bone's pivot."""
@@ -38,10 +38,12 @@ def grow(root, k):
     for n in kids:
         b = BONES[n]; b["pivot"] = c + (b["pivot"] - c) * k
         for q in b["cubes"]: q["c"] = c + (q["c"] - c) * k; q["s"] = q["s"] * k
-def mass(b, c, s, frame=I3, mat="fur", sg=1, k=0.68):
-    """A rounded mass: three cuboids about the same centre - broad, tall and one between - bevelled along its own z."""
+def mass(b, c, s, frame=I3, mat="fur", sg=1, k=0.68, ends=False):
+    """A rounded mass: five cuboids about one centre, stepping from broad-and-low to narrow-and-tall, so that its
+    section is nearly round and each step catches its own light. `ends`: its two ends are rounded off as well."""
     w, h, l = s
-    box(b, c, (w, h * k, l), frame, mat, sg); box(b, c, (w * k, h, l), frame, mat, sg); box(b, c, (w * 0.9, h * 0.9, l * 1.04), frame, mat, sg)
+    for fw, fh, fl in ((1.0, 0.44, 1.0), (0.93, 0.68, 1.01), (0.8, 0.86, 1.02), (0.62, 0.96, 1.01), (0.42, 1.0, 1.0)): box(b, c, (w * fw, h * fh, l * fl), frame, mat, sg)
+    if ends: box(b, c, (w * 0.8, h * 0.8, l * 1.12), frame, mat, sg); box(b, c, (w * 0.56, h * 0.56, l * 1.2), frame, mat, sg)
 def tuft(b, root, d, wide, k=1.0, mats=("fur", "white"), sg=1, n=3):
     """A lock of fur standing off the body."""
     chain(b, root, d, wide, np.array([3.2, 2.4, 1.4][:n]) * k, np.array([1.8, 1.4, 1.0][:n]) * k, np.array([3.0, 2.6, 2.2][:n]) * k, 0, 8, mats, sg=sg)
@@ -123,7 +125,7 @@ def assemble():
     # neck and head: the head hangs low, in front of and below the shoulders
     N = bone("neck", B, (0, 15, -12)); c0 = count(); mass(N, (0, 16, -15.5), (13.5, 15, 10), pitch(-20), "fur"); painted(c0)
     H = bone("head", N, (0, 11, -20))
-    mass(H, (0, 10.5, -24.5), (17, 14, 12.5), I3, "fur", 1, 0.74); box(H, (0, 5.4, -24.5), (14, 3, 12), I3, "shade"); box(H, (0, 16.4, -26), (11, 2.6, 8), pitch(8), "fur"); box(H, (0, 13.6, -30.2), (7, 4.4, 2.2), pitch(-10), "fur")                      # the skull, broad
+    mass(H, (0, 10.5, -24.5), (17, 14, 12.5), I3, "fur", 1, 0.74, ends=True); box(H, (0, 15.6, -19.6), (12.5, 3.6, 4.4), pitch(38), "fur"); box(H, (0, 6.0, -19.4), (12, 4, 4), pitch(-36), "fur"); box(H, (0, 12.9, -18.6), (14, 6, 3), I3, "fur");     # (the back of the skull rounding into the neck) box(H, (0, 5.4, -24.5), (14, 3, 12), I3, "shade"); box(H, (0, 16.4, -26), (11, 2.6, 8), pitch(8), "fur"); box(H, (0, 13.6, -30.2), (7, 4.4, 2.2), pitch(-10), "fur")                      # the skull, broad
     box(H, (0, 7.6, -33.5), (7.2, 5, 6.4), I3, "white"); box(H, (0, 9.8, -33.2), (5.6, 1.6, 6), I3, "white"); box(H, (0, 11.0, -32.6), (5, 2.4, 5.4), pitch(-14), "fur")                    # muzzle; the bridge of the nose, wrinkled in a snarl
     for zq in (-31.6, -33.4): box(H, (0, 12.5 + (zq + 31.6) * 0.25, zq), (3.6, 0.5, 0.6), pitch(-14), "shade")
     box(H, (0, 9.9, -36.8), (2.8, 1.5, 0.8), I3, "nose"); box(H, (0, 8.9, -36.8), (1.4, 0.8, 0.8), I3, "nose"); box(H, (0, 8.2, -36.75), (0.5, 0.7, 0.6), I3, "dark")
@@ -200,11 +202,11 @@ def coat_face(tex, q, face, pack):
     if face[0] in ("north", "south"): return face                                 # (the ends of a slice are hidden, or plain fur)
     name, (u, v, fw, fh), nl = face; tw, th = int(math.ceil(fw * 2)), int(math.ceil(fh * 2)); level = (int(v) % 256) // D.SW
     if pack[0] + tw > D.TEX_W: pack[0], pack[1], pack[2] = 330, pack[1] + pack[2], 0
-    assert pack[1] + th <= D.TEX_H, "the tiger's coat does not fit its texture"
+    assert pack[1] + th <= 1024, "the tiger's coat does not fit its texture"
     x0, y0 = pack[0], pack[1]; pack[0] += tw; pack[2] = max(pack[2], th)
     c = np.array(D.CORN[name], float) * q["s"] / 2; a = (np.arange(tw) + 0.5)[None, :, None] / tw; b = (np.arange(th) + 0.5)[:, None, None] / th
     loc = c[0] + (c[1] - c[0]) * a + (c[3] - c[0]) * b; pos = q["c"] + loc @ q["F"].T
-    k = 1 - (1 - D.SHADES[level]) * 0.32; fur = np.array(FUR) * np.array([k ** 1.15, k ** 1.45, k ** 0.55]); tile = np.zeros((th, tw, 4), np.uint8); tile[..., :3] = fur; tile[..., 3] = 255
+    k = 1 - (1 - D.SHADES[level]) * 0.5; fur = np.array(FUR) * np.array([k ** 1.15, k ** 1.45, k ** 0.55]); tile = np.zeros((th, tw, 4), np.uint8); tile[..., :3] = fur; tile[..., 3] = 255
     low = ((pos[..., 1] - LIFT) < COAT["bot"](np.clip(pos[..., 2], -14, 34)) + 1.6) & (np.abs(pos[..., 0]) < COAT["wid"](np.clip(pos[..., 2], -14, 34)) * 0.5 + 0.3); tile[low, :3] = (np.array(SHADE) * np.array([k ** 1.15, k ** 1.45, k ** 0.55])).astype(np.uint8)    # lavender along the belly
     if name not in ("north", "south"): tile[striped(pos), :3] = DARK
     tex[y0:y0 + th, x0:x0 + tw] = tile
@@ -226,7 +228,7 @@ def build():
                 cubes.append(e)
             if cubes: d["cubes"] = cubes
             bones.append(d)
-    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.bw.white_tiger", "texture_width": 1024, "texture_height": D.TEX_H,
+    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.bw.white_tiger", "texture_width": 1024, "texture_height": 1024,
            "visible_bounds_width": 6, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]}
     build.cubes = n
     return Image.fromarray(tex, "RGBA"), geo, animation()
