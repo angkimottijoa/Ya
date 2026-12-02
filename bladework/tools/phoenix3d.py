@@ -82,54 +82,54 @@ def assemble():
         p_ = np.asarray(root, float); d = unit(d)
         for q in range(n):
             p_ = p_ + d * float(rnd.uniform(2.2, 4.2)) + np.array([float(rnd.uniform(-1.2, 1.2)), float(rnd.uniform(0.2, 1.8)), float(rnd.uniform(-1.2, 1.2))])
-            box(b, p_, (z * (1 - q * 0.25),) * 3, frame_of(unit(d + [0.3, 0.2, 0.1]), (1, 0, 0)), ("amber", "gold", "flame")[int(rnd.integers(0, 3))], sg)
+            zz_ = z * float(rnd.uniform(0.5, 1.5)) * (1 - q * 0.2); box(b, p_, (zz_,) * 3, frame_of(unit(d + [0.3, 0.2, 0.1]), (1, 0, 0)), ("amber", "amber", "flame")[int(rnd.integers(0, 3))], sg)
     def rise(b, root, L, sg=1, lean=(0, 0, 0.45), w=2.8):
         """Fire goes up: a tongue of flame standing off the bird, wavering, with embers leaving its tip."""
-        d = unit(np.array([float(rnd.uniform(-0.25, 0.25)), 1.0, 0.0]) + lean); lick(b, root, d, (1, 0, 0), L, w, first=1.0, last=5.0, sg=sg, n=5)
-        if rnd.random() < 0.6: sparks(b, np.asarray(root, float) + d * L * 1.05, d, 2, sg, 1.3)
+        d = unit(np.array([float(rnd.uniform(-0.25, 0.25)), 1.0, 0.0]) + lean); lick(b, root, d, (1, 0, 0), L, w, first=1.6, last=5.0, sg=sg, n=5)
+        if rnd.random() < 0.3: sparks(b, np.asarray(root, float) + d * L * 1.05, d, 2, sg, 1.3)
     # the body: lean, a raptor's - a chest no broader than it must be, tapering long to the tail; flames lie down it like feathers
-    mass(B, C + ax * 4, (11, 11.5, 15), Fb, "amber"); mass(B, C - ax * 5.5, (9, 9, 14), Fb, "flame"); mass(B, C - ax * 14, (6.5, 6.5, 12), Fb, "crimson")
-    box(B, C + ax * 6 - up * 5.9, (3.6, 1.2, 6.5), Fb, "core")                                                                          # the heart of the fire shows at the breast
+    mass(B, C + ax * 4, (11, 11.5, 15), Fb, "amber"); mass(B, C - ax * 5.5, (9, 9, 14), Fb, "amber"); mass(B, C - ax * 14, (6.5, 6.5, 12), Fb, "flame")
+    mass(B, C + ax * 6.5 - up * 4.6, (7.5, 7, 13), Fb, "gold")                                                                          # the heart of the fire shows at the breast
     for row in range(9):
-        s = 10.5 - row * 3.1; rad = (5.2, 6.0, 6.2, 5.8, 5.2, 4.7, 4.2, 3.7, 3.2)[row]; first = 1.5 + row * 0.38
+        s = 10.5 - row * 3.1; rad = (5.2, 6.0, 6.2, 5.8, 5.2, 4.7, 4.2, 3.7, 3.2)[row]; first = 1.3 + row * 0.3
         for j in range(-4, 5):
             a = j * 0.66 + (row % 2) * 0.33 + float(rnd.uniform(-0.1, 0.1)); out = unit(math.sin(a) * np.array([1.0, 0, 0]) - math.cos(a) * up)
-            feather(B, C + ax * (s + float(rnd.uniform(-0.7, 0.7))) + out * rad * 0.92, unit(-ax * 0.92 + out * 0.36), np.cross(ax, out), float(rnd.uniform(8, 14)), 3.0, first=first - 0.4, n=4, t=0.7, last=5.0, curl=float(rnd.uniform(-10, 10)), bend=float(rnd.uniform(-9, 1)))
+            feather(B, C + ax * (s + float(rnd.uniform(-1.6, 1.6))) + out * rad * (0.92 + 0.45 * max(0, math.cos(a)) * (row < 4)), unit(-ax * 0.92 + out * 0.36), np.cross(ax, out), float(rnd.choice([7, 10, 14])), 3.0, first=first + 1.1 * min(1.0, abs(a) / 2.2), n=4, t=0.7, last=5.0, curl=float(rnd.uniform(-10, 10)), bend=float(rnd.uniform(-9, 1)))
     for k in range(9):                                                                                                                  # fire streams back off its spine
-        lick(B, C + ax * (8 - k * 3.0) + up * (5.4 - k * 0.3) + [float(rnd.uniform(-1.5, 1.5)), 0, 0], unit(up * 0.55 - ax * 0.85), (1, 0, 0), float(rnd.uniform(9, 16)), 3.0, first=1.0, last=5.0)
+        lick(B, C + ax * (8 - k * 3.0) + up * (5.4 - k * 0.3) + [float(rnd.uniform(-1.5, 1.5)), 0, 0], unit(up * 0.55 - ax * 0.85), (1, 0, 0), float(rnd.uniform(9, 16)), 3.0, first=2.4, last=5.0)
         rise(B, C + ax * (9 - k * 3.2) + up * (5.0 - k * 0.3) + [float(rnd.uniform(-3, 3)), 0, 0], float(rnd.uniform(8, 15)))
     # the neck: long, an S; a mane of flame streaming back from it. The head small and fierce: a flat crown, a heavy brow over a
     # burning eye, a great hooked beak
-    N = bone("neck", B, C + ax * 9); path = [C + ax * 5, (0, 60, -9.5), (0, 67, -13), (0, 73, -13.5), (0, 78.5, -11.5)]
-    rod(N, path, 9, (9.5, 5.0), (9.5, 5.0), (1, 0, 0), ("amber", "amber", "amber", "amber", "amber", "amber", "amber", "amber", "amber"))
+    N = bone("neck", B, C + ax * 9); path = [C + ax * 5, (0, 60, -10.5), (0, 66.5, -15), (0, 72, -18.5), (0, 76.5, -20.5)]
+    rod(N, path, 9, (10.5, 5.4), (10.5, 5.4), (1, 0, 0), ("amber", "amber", "amber", "amber", "amber", "amber", "amber", "amber", "amber"))
     PN = D.spline(path, 9)
     for k in range(1, 8):
         p = PN[k]; d = unit(PN[k] - PN[k + 1]); r = 4.4 - k * 0.3
         for a in (-2.5, -1.7, -0.9, 0.0, 0.9, 1.7, 2.5, 3.14):
             out = np.array([math.sin(a), 0, -math.cos(a)]); behind = abs(a) > 2
-            if behind: lick(N, p + out * r, unit(d * 0.7 + out * 0.6), np.cross(d, out), 13 - k * 0.6, 2.8, first=1.8, last=4.8)
-            else: feather(N, p + out * r, unit(d + out * 0.3), np.cross(d, out), 7.5 - k * 0.4, 3.2, first=2.0 - k * 0.08, n=3, t=0.7, last=3.4 - k * 0.1, curl=0)
-    H = bone("head", N, (0, 78.5, -11.5), (10, 14, 0)); hc = np.array([0.0, 79.8, -14.2])
+            if behind: lick(N, p + out * r, unit(d * 0.7 + out * 0.6), np.cross(d, out), 14 - k * 0.6, 2.8, first=2.2, last=5.0)
+            else: lick(N, p + out * r, unit(d + out * 0.34), np.cross(d, out), float(rnd.choice([6, 8.5, 11.5])) - k * 0.3, 2.8, first=1.7, last=4.2, n=4)
+    H = bone("head", N, (0, 76.5, -20.5), (10, 14, 0)); hc = np.array([0.0, 77.8, -23.2])
     mass(H, hc, (6.0, 5.0, 8.6), I3, "amber"); box(H, hc + [0, -0.4, -4.4], (4.6, 4.2, 2.6), I3, "amber"); box(H, hc + [0, 1.9, -0.4], (4.6, 1.6, 7.0), pitch(-5), "flame")              # the skull, long and flat-crowned
-    box(H, hc + [0, 0.2, -6.6], (3.2, 3.3, 3.2), pitch(-8), "gold"); box(H, hc + [0, -0.3, -8.9], (2.6, 2.9, 2.8), pitch(-28), "gold")                 # the beak: deep, its top line stepping down
-    box(H, hc + [0, -1.6, -10.4], (2.0, 2.4, 2.0), pitch(-62), "beak"); box(H, hc + [0, -3.0, -10.6], (1.2, 1.5, 1.2), pitch(-82), "flame")           # into a great hook, dark at the point;
-    box(H, hc + [0, -2.1, -6.8], (2.1, 1.0, 3.8), pitch(4), "beak"); box(H, hc + [0, -1.45, -7.2], (2.9, 0.4, 4.0), pitch(-2), "ember"); box(H, hc + [1.0, 1.0, -7.4], (0.9, 0.4, 0.7), I3, "ember")   # the lower mandible, the line of the mouth, a nostril
+    box(H, hc + [0, 0.3, -6.9], (2.8, 2.6, 4.6), pitch(-8), "beak"); box(H, hc + [0, -0.2, -10.2], (2.3, 2.2, 3.8), pitch(-20), "beak")               # the beak: long, its top line stepping down
+    box(H, hc + [0, -1.5, -12.6], (1.8, 2.1, 2.6), pitch(-58), "flame"); box(H, hc + [0, -3.3, -13.1], (1.1, 1.8, 1.1), pitch(-84), "ember")          # into a hook that drops below the jaw, dark as a coal;
+    box(H, hc + [0, -1.75, -7.6], (2.0, 0.9, 4.8), pitch(3), "flame"); box(H, hc + [0, -1.2, -8.2], (2.6, 0.35, 5.4), pitch(-4), "ember"); box(H, hc + [1.0, 0.9, -8.0], (0.9, 0.4, 0.7), I3, "ember")   # the lower mandible, the line of the mouth, a nostril
     def face(sg, n):
-        box(H, hc + [2.9, 0.6, -2.2], (0.5, 2.4, 4.4), pitch(10), "ember", sg)                                                                 # the eye deep in a dark socket,
-        box(H, hc + [3.05, 0.5, -2.6], (0.4, 1.2, 2.0), I3, "eye", sg); box(H, hc + [3.15, 0.5, -2.9], (0.4, 0.8, 0.6), I3, "dark", sg)          # small and burning,
-        box(H, hc + [2.3, 1.75, -2.8], (2.6, 1.4, 6.0), pitch(-20), "crimson", sg)                                                             # under a heavy raked brow
+        box(H, hc + [2.9, 0.6, -2.2], (0.5, 2.4, 4.6), pitch(10), "ember", sg)                                                                 # the eye: a white-hot slit deep in a dark socket,
+        box(H, hc + [3.05, 0.65, -2.5], (0.4, 0.7, 2.6), pitch(-14), "eye", sg); box(H, hc + [3.1, 0.75, -3.2], (0.4, 0.4, 0.8), pitch(-14), "core", sg)
+        box(H, hc + [2.5, 1.7, -2.8], (1.8, 1.3, 6.2), pitch(-20), "flame", sg); box(H, hc + [1.6, 1.9, -1.0], (2.6, 1.2, 5.0), pitch(-12), "flame", sg)   # under a heavy raked brow that is part of the skull
         box(H, hc + [2.5, -1.3, -1.4], (1.4, 2.4, 3.6), I3, "amber", sg)
-        for k in range(3): lick(H, hc + [2.6, 0.6 - k * 1.3, 2.6], (0.3, 0.25 - k * 0.3, 1), (0, 1, 0), 12 - k * 2, 2.2, first=2.0, last=4.8, sg=sg, n=5)     # flame streaming back from the cheek
+        for k in range(3): lick(H, hc + [2.8, 0.9 - k * 1.3, 0.6], (0.3, 0.3 - k * 0.3, 1), (0, 1, 0), 13 - k * 2, 2.2, first=2.2, last=5.0, sg=sg, n=5)     # flame trailing back from the eye and cheek
     sides2(face)
     for k, (sx, L, ris, zz) in enumerate(((0, 26, 0.34, 0.5), (-1.4, 21, 0.22, 1.0), (1.4, 22, 0.2, 1.0), (-2.4, 16, 0.05, 1.8), (2.4, 17, 0.08, 1.8), (0, 17, 0.6, -0.8), (-0.9, 13, 0.48, -1.6), (0.9, 12, 0.5, -1.6))):   # the crest: flames laid back along the crown and streaming behind
-        feather(H, hc + [sx, 2.4, zz], (sx * 0.12, ris, 1), (1, 0, 0), L, 2.3, first=1.0, n=6, t=0.6, curl=float(rnd.uniform(-5, 5)), bend=-4.5, last=5.0)
+        feather(H, hc + [sx, 2.4, zz], (sx * 0.12, ris, 1), (1, 0, 0), L * float(rnd.uniform(0.75, 1.15)), 3.6, first=2.0, n=6, t=0.7, curl=float(rnd.uniform(-7, 7)), bend=-9.5, last=5.0)
         sparks(H, hc + np.array([sx, 2.4, zz]) + unit((sx * 0.12, ris + 0.5, 1)) * L * 0.8, (0, 0.5, 1), 2, 1, 0.9)
     grow("head", 1.42)
     # the wings: great and long, an eagle's - a deep inner wing, and primaries spread like fingers, every one a tongue of flame
     def wing(sg, n):
         S, E, Wr, T = np.array([6.0, 55.0, 1.0]), np.array([22.0, 64.0, 7.0]), np.array([39.0, 78.0, 3.0]), np.array([52.0, 93.0, 14.0])
         wa = bone(f"wing{n}", B, X(sg, S)); wb = bone(f"wingB{n}", wa, X(sg, E)); wc = bone(f"wingC{n}", wb, X(sg, Wr))
-        rod(wa, [S, E], 4, (6.4, 5.4), (5.8, 5.0), (0, 0, 1), "amber", sg=sg); rod(wb, [E, Wr], 4, (5.4, 4.2), (5.0, 4.0), (0, 0, 1), "flame", sg=sg); rod(wc, [Wr, T], 4, (4.2, 2.2), (4.0, 2.0), (0, 0, 1), "flame", sg=sg)
+        rod(wa, [S, E], 4, (6.4, 5.4), (5.8, 5.0), (0, 0, 1), "amber", sg=sg); rod(wb, [E, Wr], 4, (5.4, 4.2), (5.0, 4.0), (0, 0, 1), "amber", sg=sg); rod(wc, [Wr, T], 4, (4.2, 2.2), (4.0, 2.0), (0, 0, 1), "flame", sg=sg)
         mass(B, S + [-1.0, -1.5, 0.5], (9, 9, 10), roll(-30), "amber", sg)                                                                 # the shoulder
         def at(u): return (S + (E - S) * u * 2) if u < 0.5 else (E + (Wr - E) * (u - 0.5) * 2) if u < 1 else Wr + (T - Wr) * (u - 1)
         NS, NP = 12, 10
@@ -139,9 +139,9 @@ def assemble():
             back = 0.9 - 0.3 * min(1.0, u) + 0.4 * max(0.0, u - 1)                                                                        # how far the feather trails behind the wing's plane
             d = np.array([math.cos(th), math.sin(th), back]); wd = np.array([-math.sin(th), math.cos(th), 0.0]); p = at(u); uu = min(1.0, u)
             L = ((34 - 6 * u) * (1 + 0.16 * math.sin(i * 2.1)) if not prim else (38 + 14 * math.sin((u - 1) * math.pi * 0.7))) * float(rnd.uniform(0.72, 1.16))
-            feather(b, p + [0, 0, 3.0], d, wd, L, 4.0 if prim else 4.6, first=1.8 + 0.3 * uu, sg=sg, n=6, curl=-2.2 + float(rnd.uniform(-8, 8)), bend=-6 + float(rnd.uniform(-6, 6)), last=5.0)       # flight feathers (behind)
-            feather(b, p + [0, 0, 0.0], d + [0, 0, -0.2], wd, L * (0.5 if prim else 0.6), float(rnd.uniform(3.8, 5.0)), first=1.6 + 0.5 * uu, sg=sg, n=4, curl=float(rnd.uniform(-9, 7)), bend=-5 + float(rnd.uniform(-5, 4)), last=4.6)     # greater coverts
-            feather(b, p + [0, 0, -3.0], d + [0, 0, -0.42], wd, L * float(rnd.uniform(0.24, 0.36)), float(rnd.uniform(3.4, 4.6)), first=1.2 + 0.9 * uu, sg=sg, n=3, curl=float(rnd.uniform(-8, 8)), bend=-4 + float(rnd.uniform(-5, 3)), last=3.6 + 0.6 * uu)   # lesser coverts
+            feather(b, p + [0, 0, 3.0], d, wd, L, 4.0 if prim else 4.6, first=1.7 + 0.7 * u, sg=sg, n=6, curl=-2.2 + float(rnd.uniform(-8, 8)), bend=-6 + float(rnd.uniform(-8, 6)), last=5.0)       # flight feathers (behind)
+            feather(b, p + [0, 0, 0.0], d + [0, 0, -0.2], wd, L * (0.5 if prim else 0.6), float(rnd.uniform(3.8, 5.0)), first=1.6 + 0.9 * u, sg=sg, n=4, curl=float(rnd.uniform(-9, 7)), bend=-5 + float(rnd.uniform(-5, 4)), last=4.6)     # greater coverts
+            feather(b, p + [0, 0, -3.0], d + [0, 0, -0.42], wd, L * float(rnd.uniform(0.24, 0.36)), float(rnd.uniform(3.4, 4.6)), first=1.6 + 0.9 * u, sg=sg, n=3, curl=float(rnd.uniform(-8, 8)), bend=-4 + float(rnd.uniform(-5, 3)), last=3.4 + 0.8 * uu)   # lesser coverts
             rise(b, p + [0, 1.0, -1.0], float(rnd.uniform(7, 13)) * (1 if i % 2 else 0.6), sg, lean=(0.15, 0, 0.6))                              # fire standing off the wing's upper edge
             if i % 2 == 0: sparks(b, p + unit(d) * L * 1.02 + [0, 0, 3.0], d, 3, sg, 1.6 if prim else 1.3)                                    # embers leaving the feather tips
         for i in range(6):                                                                # loose flames trailing off the hind edge by the body
@@ -154,11 +154,11 @@ def assemble():
         l = bone(f"leg{n}", B, X(sg, Hp)); mass(l, (Hp + K) / 2, (6.0, 6.6, 11), frame_of(K - Hp, (1, 0, 0)), "flame", sg); dk = unit(K - Hp)
         for a in np.arange(0, 6.2, 1.0):
             out = np.array([math.cos(a), 0, math.sin(a)]); feather(l, (Hp + K) / 2 + out * 2.8 + dk * 0.5, unit(dk + out * 0.3), np.cross(dk, out), 8.0, 3.0, first=2.6, sg=sg, n=3, t=0.5, last=4.6, curl=0)
-        s_ = bone(f"shank{n}", l, X(sg, K)); rod(s_, [K, A], 3, (2.8, 2.4), (2.8, 2.4), (1, 0, 0), "beak", sg=sg)
-        f = bone(f"foot{n}", s_, X(sg, A)); box(f, A + [0, -0.4, 0], (3.6, 2.6, 3.6), I3, "beak", sg)
+        s_ = bone(f"shank{n}", l, X(sg, K)); rod(s_, [K, A], 3, (2.8, 2.4), (2.8, 2.4), (1, 0, 0), "crimson", sg=sg)
+        f = bone(f"foot{n}", s_, X(sg, A)); box(f, A + [0, -0.4, 0], (3.6, 2.6, 3.6), I3, "crimson", sg)
         for a_, ln in ((-32, 9.0), (0, 10.0), (32, 9.0), (180, 7.0)):
             dd = np.array([math.sin(math.radians(a_)), -0.5, -math.cos(math.radians(a_))])
-            chain(f, A + [0, -0.6, 0], dd, (0, -1, 0), (2.0, 1.7, 1.2, 0.7), (2.0, 1.7, 1.2, 0.7), (ln * 0.36, ln * 0.3, ln * 0.26, ln * 0.26), 30, 0, ("beak", "flame", "crimson", "ember"), sg=sg)
+            chain(f, A + [0, -0.6, 0], dd, (0, -1, 0), (2.0, 1.7, 1.2, 0.7), (2.0, 1.7, 1.2, 0.7), (ln * 0.36, ln * 0.3, ln * 0.26, ln * 0.26), 30, 0, ("crimson", "crimson", "ember", "dark"), sg=sg)
     sides2(leg)
     # the tail: not a fan but fire - five long streams trailing straight behind, narrow, each with a hot quill, flames licking off
     # its edges, and a forked tip
@@ -166,11 +166,11 @@ def assemble():
     for i, sx in enumerate((-2, -1, 0, 1, 2)):
         a = abs(sx); t_ = bone(f"plume{i}", B, R + [sx * 0.7, 0, 0]); Lk = (1.0, 0.82, 0.6)[a] * (1.0 if sx <= 0 else 0.9); sgn = (1 if sx >= 0 else -1) * (1 if i % 2 else -1); ph = float(rnd.uniform(0, 1.5))
         def pt(t):
-            return np.array([sx * (0.8 + 4.6 * t ** 0.8) + sgn * 3.2 * math.sin(t * math.pi * 1.8 + ph) * t, R[1] - 92 * Lk * t, R[2] + 2 + (56 - a * 4) * t * (1.3 - 0.55 * t) + ((i * 37) % 7 - 3) * 1.4 * t])
-        path = [pt(t) for t in np.linspace(0, 1, 7)]; n_ = 16; wm = (7.6, 6.0, 4.8)[a]
+            return np.array([sx * (0.8 + 9.5 * t ** 0.9) + sgn * 3.6 * math.sin(t * math.pi * 1.8 + ph) * t, R[1] - 92 * Lk * t, R[2] + 2 + (56 - a * 4) * t * (1.3 - 0.55 * t) + ((i * 37) % 7 - 3) * 1.4 * t])
+        path = [pt(t) for t in np.linspace(0, 1, 7)]; n_ = 16; wm = (9.5, 7.5, 6.0)[a]
         grade = ("gold", "amber", "amber", "amber", "flame", "flame", "flame", "flame", "crimson", "crimson", "crimson", "crimson", "crimson", "ember", "ember", "ember")
         P = ribbon(t_, path, n_, wm, grade, t=(1.6, 0.9), w0=3.0, tw=(sx * 0.3, sgn * 1.0))
-        ribbon(t_, path[:3], 5, wm * 0.34, ("core", "gold", "gold", "amber", "amber"), t=(2.4, 1.8), w0=1.4, tw=(sx * 0.3, sgn * 0.3))                      # (a hot quill at its root only)
+        ribbon(t_, path, n_, wm * 0.3, ("gold", "gold", "amber", "amber", "amber", "amber", "amber", "amber", "amber", "flame", "flame", "flame", "flame", "crimson", "crimson", "crimson"), t=(2.4, 1.4), w0=1.4, tw=(sx * 0.3, sgn * 1.0))                      # (a hot quill at its root only)
         for k in range(3, n_ - 1, 2):                                                                                                    # flames licking off its edges
             d = unit(P[k + 1] - P[k]); side = unit(np.cross(d, (0, 0.3, 1)) + [1e-6, 0, 0]); s2 = 1 if (k // 2 + i) % 2 else -1
             lick(t_, P[k] + side * s2 * wm * 0.3, unit(d * 0.85 + side * s2 * 0.5), side * -s2, float(rnd.uniform(9, 15)), 2.8, first=min(4.0, 1.2 + k * 0.2), last=5.0)
@@ -236,7 +236,7 @@ def preview(path):
     for im, xy in ((a, (0, 0)), (b, (1000, 0)), (c, (0, 800)), (d, (1000, 800))): out.paste(im, xy)
     out.save(path)
 
-GL = [-135, -135, 0, 150, -40, -5, 50, 25]
+GL = [-55, 6, 0, 135, -40, -5, 50, 22, 40]
 def flight(path, frames=12, size=(640, 720)):
     """The phoenix in flight, as a looping picture: on the left it rises out of a bed of fire, beating its wings; on the right it
     flies, seen from the side. Around it the fire the game adds with particles, in the model's own square pixels: a banded
@@ -245,10 +245,17 @@ def flight(path, frames=12, size=(640, 720)):
     def pose(ph, glide):
         s_ = lambda a: math.sin(ph + math.radians(a)); P = {"neck": (s_(120) * 4, 0, 0), "head": (s_(170) * 5, 0, 0)}; amp = 26 if not glide else 12
         for n, sg in (("L", 1), ("R", -1)):
-            P[f"wing{n}"] = (0, sg * (s_(-40) * 6 + (GL[2] if glide else 0)), -sg * (s_(0) * amp - (6 if not glide else (GL[0] if sg > 0 else GL[1])))); P[f"wingB{n}"] = (0, 0, -sg * s_(-55) * 16); P[f"wingC{n}"] = (0, 0, -sg * s_(-110) * 14)
+            P[f"wing{n}"] = ((GL[8] if glide else 0), sg * (s_(-40) * 6 + (GL[2] if glide else 0)), -sg * (s_(0) * amp - (6 if not glide else (GL[0] if sg > 0 else GL[1])))); P[f"wingB{n}"] = (0, 0, -sg * s_(-55) * 16); P[f"wingC{n}"] = (0, 0, -sg * s_(-110) * 14)
             P[f"leg{n}"] = (s_(30) * 6 + (58 if glide else 0), 0, 0)
         for i in range(5): P[f"plume{i}"] = (s_(-60 - i * 23) * 7 + (4 if glide else 0), s_(-i * 51) * 6, s_(-i * 37) * 4)
-        if glide: P["body"] = (GL[6], 0, 0); P["neck"] = (GL[4] + s_(120) * 4, 0, 0); P["head"] = (GL[5] + s_(170) * 4, 0, 0)
+        if glide:                                                                         # an eagle's glide: the body level, the wings laid flat and swept a little back, beating slowly
+            P["body"] = (GL[6], 0, 0); P["neck"] = (GL[4] + s_(120) * 4, 0, 0); P["head"] = (GL[5] + s_(170) * 4, 0, 0)
+            Fl = np.diag([-1.0, 1, 1]); Rb = Fl @ D._rot(GL[6], 0, 0) @ Fl; a = math.radians(GL[0]); ca, sa = math.cos(a), math.sin(a)
+            for n, sg in (("L", 1), ("R", -1)):
+                dh = math.radians(GL[1] + 12 * s_(0)); e1 = np.array([math.cos(dh), math.sin(dh), 0.0]); e2 = np.array([0.0, 0.0, -1.0]); e3 = np.cross(e1, e2)
+                G = np.stack([e1, e2, e3], 1) @ np.array([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]])
+                if sg < 0: G = Fl @ G @ Fl
+                P[f"wing{n}"] = tuple(D.euler(Rb.T @ G)); P[f"wingB{n}"] = (0, 0, -sg * s_(-55) * 5); P[f"wingC{n}"] = (0, 0, -sg * s_(-110) * 6)
         return P
     views = ((False, 155, 8, 2.35, np.array([0.0, 66 + lift * 0.42, 14.0]), np.array([0.25, 1.0])), (True, GL[3], GL[7], 3.0, np.array([0.0, 50 + lift, 14.0]), np.array([1.0, 0.1])))    # (… and which way the fire trails)
     def heat(v):                                                                        # a flame's colour along its length: white-gold, gold, orange, red, crimson
@@ -274,11 +281,11 @@ def flight(path, frames=12, size=(640, 720)):
                 nx = cur | np.roll(cur, 1, 0) | np.roll(cur, -1, 0) | np.roll(cur, 1, 1) | np.roll(cur, -1, 1); dist[nx & ~cur] = it; cur = nx
             gy, gx = np.mgrid[0:m8.shape[0], 0:m8.shape[1]]; dist = dist + 1.6 * np.sin(gx * 0.9 + gy * 0.5 + ph) + 1.2 * np.sin(gy * 1.1 - gx * 0.3 - 2 * ph) - trail[0] * 0.0
             tx, ty = trail / max(abs(trail[0]), abs(trail[1])); base = dist.copy()
-            for st in range(1, 9):                                                                                                      # … drawn out behind its motion into tips of flame
+            for st in range(1, 7 if glide else 4):                                                                                                      # … drawn out behind its motion into tips of flame
                 sh = np.roll(base, (int(round(ty * st)), int(round(tx * st))), (0, 1)); pen = st * (0.42 + 0.3 * np.sin((gx * ty - gy * tx) * 1.3 + ph + st * 0.4) ** 2)
                 dist = np.minimum(dist, sh + pen)
-            band = np.where(base < 0.6, 4, np.where(dist < 2.6, 3, np.where(dist < 4.8, 2, np.where(dist < 7.4, 1, 0))))
-            pal = np.array([(12, 2, 9), (36, 3, 12), (76, 6, 10), (124, 12, 8), (236, 96, 14)], float)
+            band = np.where(base < 0.6, 4, np.where(dist < 1.7, 3, np.where(dist < 3.0, 2, np.where(dist < 4.4, 1, 0))))
+            pal = np.array([(12, 2, 9), (36, 3, 12), (76, 6, 10), (150, 22, 8), (62, 5, 10)], float)
             back = np.kron(pal[band], np.ones((C8, C8, 1)))[:H, :W]
             back = back * np.clip(1.2 - np.hypot((np.arange(W)[None, :] - W / 2) / W, (np.arange(H)[:, None] - H / 2) / H) * 0.8, 0.5, 1)[..., None]
             for bt in ([] if glide else sorted(bedt[vi], key=lambda b_: not b_["far"])):                                                                 # the fire below: tongues of every height, leaning, in two depths
@@ -290,7 +297,7 @@ def flight(path, frames=12, size=(640, 720)):
                     for o in np.arange(-hw, hw + 1, 12):
                         v = min(1.0, f * 0.8 + abs(o) / max(12.0, bt["w"] * 0.5) * 0.55 + 0.12); xq = int(xc + o) // 12 * 12
                         if xq + 12 < W - 6: back[max(0, H - (q + 1) * 12):H - q * 12, max(0, xq):xq + 12] = heat(min(1.0, v + 0.38)) * 0.8 if bt["far"] else heat(v)
-            for tg in (tongues[vi] if glide else []):                                                                                                      # tongues of flame trailing off the feathers: broad at the root, stepped down to a point
+            for tg in (tongues[vi][:6] if glide else []):                                                                                                      # tongues of flame trailing off the feathers: broad at the root, stepped down to a point
                 i0 = int(tg["u"] * (len(xs) - 1)); x, y = float(xs[i0]), float(ys[i0])
                 while 0 <= int(y) < H and 0 <= int(x) < W and mask[int(y), int(x)]: x += trail[0] * 3; y += trail[1] * 3
                 x -= trail[0] * 14; y -= trail[1] * 14; Lt = tg["L"] * (0.82 + 0.18 * math.sin(ph * tg["sp"] + tg["ph"])) * (0.6 if not glide else 1.0); nq = int(min(Lt, (W - 40 - x) / max(0.3, trail[0])) // 8) if glide else int(Lt // 8)
@@ -299,15 +306,16 @@ def flight(path, frames=12, size=(640, 720)):
                     px = x + trail[0] * q * 8 - trail[1] * side; py = y + trail[1] * q * 8 + trail[0] * side
                     for o in np.arange(-hw, hw + 1, 8):
                         if f > 0.8 and (q + int(o)) % 3 == 0: continue                                                                  # (the tip breaks up)
-                        blk(back, px - trail[1] * o, py + trail[0] * o, 8, heat(min(1.0, f * 0.85 + abs(o) / max(8.0, tg["wd"] * 0.5) * 0.4)))
+                        blk(back, px - trail[1] * o, py + trail[0] * o, 8, heat(min(1.0, 0.3 + f * 0.7 + abs(o) / max(8.0, tg["wd"] * 0.5) * 0.3)) * 0.85)
             comp = np.clip(back, 0, 255); comp[mask] = im[mask]
             rim = mask & ~np.roll(mask, 2, 0); comp[rim] = np.clip(comp[rim] * 1.1 + 20, 0, 255)                                         # lit from within: its upper edges burn bright
             for e in embers[vi]:                                                                                                         # embers, large and small, thick about it and thinning away, each with a short tail
                 life = (k / frames * e["sp"] + e["ph"]) % 1.0
-                if glide: ex = cx + 30 + life * W * 0.62 + e["x"] * 60; ey = cy + e["y"] * H * (0.25 + 0.5 * life) + 40 * life + 10 * math.sin(life * 7 + e["ph"] * 9)       # streaming back along its trail,
-                else: ex = cx + e["x"] * W * (0.5 + 0.8 * life) + 14 * math.sin(life * 7 + e["ph"] * 9); ey = H * 0.92 - life * H * 0.85                                           # or rising from the bed in a plume
+                if glide: ex = cx + 30 + life * W * 0.5 + e["x"] * 60; ey = cy + (e["y"] - 0.12) * H * (0.12 + 0.3 * life) + 30 * life + 10 * math.sin(life * 7 + e["ph"] * 9)       # streaming back along its trail,
+                else: ex = cx + e["x"] * W * (1.6 + 0.8 * life) + 14 * math.sin(life * 7 + e["ph"] * 9); ey = H * 0.92 - life * H * 0.85                                           # or rising from the bed in a plume
                 if not e["front"] and 0 <= int(ey) < H and 0 <= int(ex) < W and mask[int(ey), int(ex)]: continue
-                c = heat(0.05 + life * 0.6) * (1 - life) ** 0.9 * (1.25 if e['z'] > 4 else 0.8)
+                c = heat(0.22 + life * 0.5) * (1 - life) ** 0.9 * (1.25 if e['z'] > 4 else 0.8)
+                if life > 0.75 or ex > W - 30 or (glide and e['ph'] > 0.55): continue
                 for q in range(3): blk(comp, ex - trail[0] * q * e["z"] * 1.1, ey + ((1 - trail[0]) * q * e["z"] * 1.1 if not glide else -trail[1] * q * e["z"]), e["z"] * (1 - q * 0.3), c * (1 - q * 0.36), add=True)
             frame[:, vi * (W + 12):vi * (W + 12) + W] = np.clip(comp, 0, 255).astype(np.uint8)
         out.append(Image.fromarray(frame))
