@@ -8,14 +8,14 @@ import numpy as np
 from PIL import Image
 import dragon3d as D
 
-SEG_B, COIL, GATHER, TURN, UNWIND, RUN = 9 / 16, 10, 6, 5, 4, 9
+SEG_B, COIL, GATHER, TURN, UNWIND, RUN = 9 / 16, 10, 6, 8, 6, 28
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 F, SIDE, UP = np.array([0, 0, -1.0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
 FLAT = {"skin": (214, 170, 138), "shirt": (64, 128, 116), "legs": (46, 48, 84), "spear": (190, 196, 206), "ground": (24, 28, 42), "line": (36, 42, 62), "tip": (120, 220, 255)}
 
 def story_texture():
     tex, _, _ = D.build(); A = np.asarray(tex); T = np.zeros((768, 512, 4), np.uint8); T[:512] = A
-    st = np.asarray(D.current_sheet()); T[512:576, 0:64] = st[:, 128:192]
+    st = np.asarray(D.current_sheet()); T[512:608, 0:96] = st[:, 192:288]
     for i, c in enumerate(FLAT.values()): T[512:544, 256 + i * 32:288 + i * 32] = (*c, 255)
     su = np.asarray(D.rope_sheet()); T[544:592, 256:336] = su[:, 160:240]
     return T
@@ -38,11 +38,11 @@ def lean(k, t):
 def stroke(sc, centre, n, radius, rot):
     n = n / np.linalg.norm(n); a1 = np.cross(n, [0.3, 0.1, 0.95]); a1 /= np.linalg.norm(a1); a2 = np.cross(n, a1); r = math.radians(rot)
     b1, b2 = a1 * math.cos(r) + a2 * math.sin(r), a2 * math.cos(r) - a1 * math.sin(r)
-    sc.quad([centre + (-b1 + b2) * radius, centre + (b1 + b2) * radius, centre + (b1 - b2) * radius, centre + (-b1 - b2) * radius], (0.5, 512.5, 63.5, 575.5))
+    sc.quad([centre + (-b1 + b2) * radius, centre + (b1 + b2) * radius, centre + (b1 - b2) * radius, centre + (-b1 - b2) * radius], (0.5, 512.5, 95.5, 607.5))
 
 def frame(tick, stored, T, view):
     size = 0.5 + 0.35 * stored / 6; r = SEG_B * size / math.radians(COIL); off = 1.3 + 0.9 * size; sc = Scene()
-    adv = 0 if tick < 10 else 3.0 * min(1, (tick - 10) / 5) ** 0.7 + max(0, tick - 15) * 0.45; C = F * adv
+    adv = 0 if tick < 10 else 3.0 * min(1, (tick - 10) / 5) ** 0.7 + min(5, max(0, tick - 20)) * 0.45; C = F * adv
     for gx in range(-9, 10): sc.quad([(gx - .03, 0, -16), (gx + .03, 0, -16), (gx + .03, 0, 8), (gx - .03, 0, 8)], flat("line"))
     for gz in range(-16, 9): sc.quad([(-9, 0, gz - .03), (9, 0, gz - .03), (9, 0, gz + .03), (-9, 0, gz + .03)], flat("line"))
     x, z = C[0], C[2]                                                                   # the wielder, as a lay figure with a spear
@@ -70,16 +70,16 @@ def frame(tick, stored, T, view):
     if tick >= GATHER:
         life = (tick - GATHER) / 20 + 0.02; k = tick - GATHER
         if tick <= GATHER + TURN:
-            deg = 90 + (TURN - k) * 50; p, d = on_ring(deg); coil = COIL; grown = max(0, min(30, (40 * k / 20 - 1.5) / 0.3)) * COIL
+            deg = 90 + (TURN - k) * 250 / TURN; p, d = on_ring(deg); coil = COIL; grown = max(0, min(30, (25 * k / 20 - 1.5) / 0.3)) * COIL
             if grown < 300: stream(deg + grown + 20, deg + 340, GATHER + k)
         elif tick <= GATHER + TURN + UNWIND:
             u = (1 - math.cos(math.pi * (tick - GATHER - TURN) / UNWIND)) / 2; p = C + F * 0.9 * u + SIDE * (r + (off - r) * u) + UP * (RING_Y + 0.35 * u); d = F; coil = COIL * (1 - u)
         else:
-            k = min(RUN, tick - GATHER - TURN - UNWIND); lead = 0.9 + 3.6 * (k / RUN) ** 2
+            k = min(RUN, tick - GATHER - TURN - UNWIND); lead = 0.9 + 12 * (k / RUN) ** 1.3
             p = C + F * lead + SIDE * (off + math.sin(k * 0.6) * 0.3) + UP * (1.25 + math.sin(k * 0.7) * 0.4); d = F; coil = 0
             for k2 in range(max(1, k - 5), k + 1):                                    # the cuts of water thrown off beside it
                 lat = (0.5 if k2 % 4 == 1 else 1.7) * off; back = 1.5 + (k2 % 3) * 1.6 + 2 * size; out_ = -0.35 if k2 % 4 == 1 else 0.35
-                lead2 = 0.9 + 3.6 * (k2 / RUN) ** 2; base = C + F * lead2 + SIDE * off
+                lead2 = 0.9 + 12 * (k2 / RUN) ** 1.3; base = C + F * lead2 + SIDE * off
                 stroke(sc, np.array([base[0], 0.5, base[2]]) - F * back + SIDE * (lat - off), SIDE * out_ - F * 0.35 + UP * 0.87, 1.2 + (k2 % 3) * 0.4 + 0.6 * size, k2 * 70 + (k - k2) * 9.5)
         V, UV, Q = D.posed(D.swim(tick / 20, coil, life)); a = math.atan2(-d[0], -d[2]); Ry = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
         sc.mesh(p + (V / 16 * size) @ Ry.T, UV, Q)
@@ -87,12 +87,12 @@ def frame(tick, stored, T, view):
     return D.render(V, UV, Q, T, yaw, pitch, scale, wh, C * 0.7 + look)
 
 def storyboard(path, stored=4):
-    T = story_texture(); ticks = (-1, 3, 5, 7, 9, 11, 13, 15, 19, 23); W, H = 600, 470
+    T = story_texture(); ticks = (-1, 3, 5, 7, 10, 14, 18, 24, 32, 44); W, H = 600, 470
     out = Image.new("RGB", (W * 5, H * 2), (10, 16, 36))
-    for i, t in enumerate(ticks): out.paste(frame(t, stored, T, (205, 30, 62 if t < 12 else 40, (W, H), np.array([0.3, 1.0, -0.6]) if t < 12 else np.array([1.2, 1.0, 1.5]))), ((i % 5) * W, (i // 5) * H))
+    for i, t in enumerate(ticks): out.paste(frame(t, stored, T, (205, 30, 62 if t < 16 else 34, (W, H), np.array([0.3, 1.0, -0.6]) if t < 16 else np.array([1.2, 1.0, -1.5 - (t - 16) * 0.12]))), ((i % 5) * W, (i // 5) * H))
     out.save(path)
     top = Image.new("RGB", (W * 5, H), (10, 16, 36))                                    # the same, from straight above
-    for i, t in enumerate((4, 7, 9, 13, 20)): top.paste(frame(t, stored, T, (180, 89, 50 if t < 12 else 34, (W, H), np.array([0.4, 1.0, -1.2]) if t < 12 else np.array([1.0, 1.0, 1.0]))), (i * W, 0))
+    for i, t in enumerate((4, 8, 12, 18, 34)): top.paste(frame(t, stored, T, (180, 89, 50 if t < 16 else 30, (W, H), np.array([0.4, 1.0, -1.2]) if t < 12 else np.array([1.0, 1.0, 1.0]))), (i * W, 0))
     top.save(path.replace(".png", "_top.png"))
 
 if __name__ == "__main__":

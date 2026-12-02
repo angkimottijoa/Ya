@@ -310,19 +310,38 @@ def _water(v, out):
     for lo, col in ((-9, ROYAL), (-0.62, AZ), (-0.15, CY), (0.05, LCY), (0.24, CY), (0.42, ICE2), (0.6, WHITE)): c[v >= lo] = (*col, 255)
     c[out] = (*WHITE, 255); c[(np.abs(v) > 1) & ~out] = 0
     return c
-CURRENT_REVEAL = ((0.0, 0.3), (0.0, 0.62), (0.0, 1.0), (0.2, 1.0), (0.48, 1.0), (0.74, 1.0), (0.9, 1.0)); CURRENT_PX = 64
+CURRENT_REVEAL = ((0.0, 0.3), (0.0, 0.62), (0.0, 1.0), (0.2, 1.0), (0.48, 1.0), (0.74, 1.0), (0.9, 1.0)); CURRENT_PX = 96
+LINE = (10, 34, 120)
+def _stripes(v):
+    """A ribbon of water in stripes: v from -1 (inner edge) to 1 (outer edge)."""
+    c = np.zeros(v.shape + (4,), np.uint8)
+    for lo, col in ((-9, LINE), (-0.88, COBALT), (-0.6, LINE), (-0.52, ROYAL), (-0.3, AZ), (-0.12, WHITE), (-0.04, CY), (0.22, LINE), (0.3, LCY), (0.5, AZ2), (0.72, WHITE), (0.88, LINE)): c[v >= lo] = (*col, 255)
+    c[np.abs(v) > 1] = 0
+    return c
+def _foam(img, cx, cy, rad, curl=True):
+    """A ball of foam at (cx, cy): white, outlined, with the curl of the wave drawn inside it."""
+    H, W = img.shape[:2]; yy, xx = np.mgrid[0:H, 0:W]; d = np.hypot(xx + 0.5 - cx, yy + 0.5 - cy); a = np.degrees(np.arctan2(cy - yy - 0.5, xx + 0.5 - cx)) % 360
+    img[(d <= rad + 1) & (d > rad)] = (*LINE, 255); img[d <= rad] = (*WHITE, 255)
+    if curl and rad >= 3: img[(np.abs(d - rad * 0.5) < 0.6) & (a > 40) & (a < 300)] = (*PERI, 255); img[(d < 0.8)] = (*PERI, 255)
 def current_sheet():
     """bw_el_current: a crescent of water, drawn from its tail to its breaking head and then wiped from the tail (7 frames)."""
     N = CURRENT_PX; yy, xx = np.mgrid[0:N, 0:N]; dx, dy = xx + 0.5 - N / 2, N / 2 - (yy + 0.5); rad = np.hypot(dx, dy); ang = np.degrees(np.arctan2(dy, dx)) % 360
-    t = np.clip((300 - ang) / 240, -1, 2); t = np.where((ang > 300) | (ang < 60), np.where(ang > 300, (300 - ang) / 240, -1), t)       # the stroke runs clockwise from 300 deg to 60 deg
-    th = np.where(t < 0.86, 1.3 + 5.0 * np.clip(t, 0, 1) ** 1.1, (1.3 + 5.0 * 0.86 ** 1.1) * np.clip((1 - t) / 0.14, 0, 1) ** 0.5); d = rad - 22.5
-    v = d / np.maximum(th, 0.01); bump = 1 + (0.42 * np.maximum(0, np.sin(np.radians(ang * 9))) + 1.1 * np.clip((t - 0.78) / 0.14, 0, 1) * np.clip((1.0 - t) / 0.08, 0, 1)) * np.clip(t * 3, 0, 1); out = (v > 1) & (v <= bump)
-    img = _water(v, out); img[(t < 0) | (t > 1)] = 0
+    t = np.where((ang <= 300) & (ang >= 60), (300 - ang) / 240, -1.0)                    # the stroke runs clockwise from 300 deg to 60 deg
+    R0 = 30.0; thick = lambda q: np.where(q < 0.9, 1.6 + 6.4 * np.clip(q, 0, 1) ** 1.1, (1.6 + 6.4 * 0.9 ** 1.1) * np.clip((1 - q) / 0.1, 0, 1) ** 0.6)
+    v = (rad - R0) / np.maximum(thick(t), 0.01); img = _stripes(v); img[(t < 0) | (t > 1)] = 0
+    tt = np.full((N, N), -1.0); tt[:] = t
+    rnd = np.random.default_rng(3)
+    band = (v > 0.88) & (v <= 1.38) & (t > 0.16) & (t < 0.97); img[(v > 1.38) & (v <= 1.55) & (t > 0.15) & (t < 0.98)] = (*LINE, 255); img[band] = (*WHITE, 255)      # a rim of foam along the outer edge
+    tj = 0.2; j = 0
+    while tj < 0.97:                                                                      # and on it, clumps of foam of all sizes, each with its curl, larger towards the head
+        a = math.radians(300 - 240 * tj); rj = (1.8 + 3.8 * tj) * rnd.uniform(0.7, 1.25); rr = R0 + float(thick(np.array(tj))) * 1.2 + rj * 0.5
+        for (da, dr, kr) in ((0.0, 0.0, 1.0), (rnd.uniform(0.05, 0.09), rj * 0.9, 0.62)):
+            cx, cy = N / 2 + math.cos(a - da) * (rr + dr), N / 2 - math.sin(a - da) * (rr + dr); _foam(img, cx, cy, rj * kr); tt[np.hypot(xx + 0.5 - cx, yy + 0.5 - cy) <= rj * kr + 1] = tj
+        if j % 2: ox, oy = N / 2 + math.cos(a + 0.12) * (rr + rj * 2 + rnd.uniform(1, 4)), N / 2 - math.sin(a + 0.12) * (rr + rj * 2 + rnd.uniform(1, 4)); _foam(img, ox, oy, 1.1, False); tt[np.hypot(xx + 0.5 - ox, yy + 0.5 - oy) <= 2.2] = tj
+        tj += rnd.uniform(0.07, 0.14); j += 1
     sheet = np.zeros((N, N * len(CURRENT_REVEAL), 4), np.uint8)
     for i, (lo, hi) in enumerate(CURRENT_REVEAL):
-        fr = img.copy(); fr[(t < lo) | (t > hi + 0.02)] = 0
-        if hi < 1: fr[:14, 40:] = np.where(((t < lo) | (t > hi + 0.02))[:14, 40:, None], 0, fr[:14, 40:])
-        sheet[:, i * N:(i + 1) * N] = fr
+        fr = img.copy(); fr[(tt < lo) | (tt > hi + 0.02)] = 0; sheet[:, i * N:(i + 1) * N] = fr
     return Image.fromarray(sheet, "RGBA")
 ROPE_PX, ROPE_FRAMES = (80, 48), 6
 def rope_sheet():
@@ -333,7 +352,10 @@ def rope_sheet():
         v = (27.0 - (yy + 0.5)) / np.maximum(th, 0.01)
         clump = np.maximum(0, np.sin(u * 4 * math.pi - ph * 2)) * np.maximum(0, np.sin(u * 14 * math.pi + 1.3 - ph)) + 0.5 * np.maximum(0, np.sin(u * 6 * math.pi + 0.7 - ph * 3)) ** 3
         out = (v > 1) & (v <= 1 + 0.3 * clump)
-        fr = _water(v - 0.3 * (v > -0.7) * (v < 1) + 0.25 * clump * (v > 0.3), out); fr[(np.abs(v) > 1) & ~out] = 0; sheet[:, f * W:(f + 1) * W] = fr
+        fr = _stripes(v)
+        for j in range(5):
+            x0 = ((j + 0.5) / 5 + f / (5.0 * ROPE_FRAMES) * 2) % 1 * W; rj = 2.6 + 1.6 * ((j * 3 + f) % 3) / 2; top = 27.0 - float(th[0, int(x0) % W]); _foam(fr, x0, top - rj * 0.3, rj)
+        sheet[:, f * W:(f + 1) * W] = fr
     return Image.fromarray(sheet, "RGBA")
 
 # ---------------------------------------------------------------- faces
@@ -392,7 +414,7 @@ def swim(t, coil=0.0, life=None):
         k = 0.5 + 0.8 * i / SEGS
         wv = 1 - abs(coil) * 0.085
         out[f"body{i}"] = (math.cos(math.radians(t * 260 - i * 24)) * 7.0 * k * wv + coil * COIL_X, math.sin(math.radians(t * 260 - i * 16)) * 15.0 * k * wv + coil * COIL_Y, 0)
-        if life is not None: out[("scale", f"body{i}")] = min(1, max(0.01, (life * 40 - i * 0.3) / 3))
+        if life is not None: out[("scale", f"body{i}")] = min(1, max(0.01, (life * 25 - i * 0.3) / 3))
         out[f"crest{i}"] = (math.sin(math.radians(t * 420 - i * 50)) * 6, 0, 0)
     if life is not None: out[("scale", "head")] = min(1, max(0.3, life * 3.5))
     out["jaw"] = (9 + math.sin(math.radians(t * 300)) * 5, 0, 0)
@@ -409,7 +431,7 @@ def animation():
         # first, in the dragon's first second - the body growing out of the gathered water
         bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}",
                                           f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}", 0],
-                             "scale": f"math.clamp((query.life_time * 40 - {i * 0.3:.2f}) / 3, 0.01, 1)"}
+                             "scale": f"math.clamp((query.life_time * 25 - {i * 0.3:.2f}) / 3, 0.01, 1)"}
         bones[f"crest{i}"] = {"rotation": [f"math.sin(query.life_time * 420 - {i * 50}) * 6", 0, 0]}
         if i % 2 == 0 and 2 < i < SEGS - 3:
             for n in "LR": bones[f"spray{n}{i}"] = {"rotation": [0, f"math.sin(query.life_time * 400 - {i * 40}) * {'-' if n == 'R' else ''}7", 0]}
