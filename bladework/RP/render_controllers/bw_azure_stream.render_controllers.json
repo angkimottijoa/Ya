@@ -1,0 +1,26 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.bw.azure_stream": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Texture.default"
+   ],
+   "uv_anim": {
+    "offset": [
+     0,
+     "math.mod(query.anim_time * 1.6, 1.0)"
+    ],
+    "scale": [
+     1,
+     1
+    ]
+   }
+  }
+ }
+}

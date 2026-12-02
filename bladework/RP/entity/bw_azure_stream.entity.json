@@ -1,0 +1,28 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:azure_stream",
+   "materials": {
+    "default": "entity_alphatest_one_sided"
+   },
+   "textures": {
+    "default": "textures/entity/bw_azure_stream"
+   },
+   "geometry": {
+    "default": "geometry.bw.azure_stream"
+   },
+   "animations": {
+    "flow": "animation.bw.azure_stream.flow"
+   },
+   "scripts": {
+    "animate": [
+     "flow"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.azure_stream"
+   ]
+  }
+ }
+}

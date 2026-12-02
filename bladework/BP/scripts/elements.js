@@ -294,7 +294,7 @@ function azureDragon(player, st, cur, h, th, base) {
   };
   const prop = (k, v) => { try { dragon?.setProperty(k, v); } catch { /* an older definition */ } };
   const dismiss = () => {
-    if (done) return; done = true;
+    if (done) return; done = true; streamAway();
     try { if (alive(dragon)) dragon.remove(); } catch { /* gone */ }
     if (prev) for (let j = 0; j < 8; j++) sprite(dim, j % 3 ? "bw:el_drop" : "bw:el_bubble", add(prev, F3, -j * 1.8 * size));
     dragon = null;
@@ -326,7 +326,6 @@ function azureDragon(player, st, cur, h, th, base) {
     if (k % 2) cutAt(P(-0.3, (k % 4 === 1 ? 1 : -1) * 0.4, 1.0), tilt(k, (k % 4 === 1 ? 1 : -1) * 0.5), 2.6, 0.45, 420, "cut");   // (the water flowing on after the cut)
     const v = (k - WHIP) / (S1 - WHIP), e = 1 - Math.pow(1 - v, 1.6), a = -0.85 + 1.75 * e;       // (along the slash from the left to the right, fast then easing)
     size = 0.15 + 0.2 * v; at(2.0 * Math.cos(a), 2.0 * Math.sin(a), 1.0 + 0.6 * Math.sin(v * Math.PI), -15 * Math.sin(a));
-    if (prev) sprite(dim, "bw:el_drop", prev, 0.6, 0.3);
   });
   let r2 = null;
   const trailAt = k => { const b = path[Math.max(0, path.length - 5)] ?? player.location, o = -0.6 * bendAt(k - 4) / 0.3;
@@ -342,25 +341,33 @@ function azureDragon(player, st, cur, h, th, base) {
     const side2 = lerp3(r2 ?? rel, [0.3 + 0.5 * v, 1.3, 1.2 + 0.3 * v], ease(Math.min(1, v * 1.4)));
     at(...(k >= 32 ? lerp3(side2, trailAt(k), ease((k - 32) / 8)) : side2), 5 * Math.sin(v * 5));          // (from tick 32 it eases on to the trail)
     if (k % 4 === 0) { sfx(player, "bw.el_swish", 0.8, 0.9 + v * 0.2); cutAt(P(0.8, 0.3, 1.0), tilt(k, 0.4 * (k % 8 ? 1 : -1)), 3.0, 0.4, (k % 8 ? 1 : -1) * 900, k % 8 ? "streak" : "mosaic"); }
-    if (k % 2 === 0 && prev) sprite(dim, "bw:el_drop", prev, 0.8, 0.35);
   });
   // 3. the charge: wielder and dragon race forward together for two seconds, the dragon weaving beside them in one long
   //    smooth swell; it grows on as it goes
   const struck = new Map();
   const bendAt = k => 0.3 * Math.sin((k - S1) / 30 * Math.PI * 2), sway = k => { const a = bendAt(k), c = Math.cos(a), s2 = Math.sin(a); return { x: f.x * c + side.x * s2, y: 0, z: f.z * c + side.z * s2 }; };
   let trail = null, run = 0;
-  const river = k => {                                                                         // the stream left behind: lengths of twisted water (bw:azure_river) laid along the path
-    const l = player.location, here = { x: l.x, y: l.y, z: l.z };
+  let stream = null, heading = null;
+  const river = k => {                                                                         // the stream (2.5D): one continuous twisting band of water (bw:azure_stream) trailing from the
+    const l = player.location, here = { x: l.x, y: l.y, z: l.z };                                //   wielder's back, bending behind them along the curve of the way they have run
     if (!trail) { trail = here; return; }
     const d = { x: here.x - trail.x, z: here.z - trail.z }, len = Math.hypot(d.x, d.z);
-    if (len < 1.9) return;                                                                     // (one length every two blocks)
-    const mid = { x: (here.x + trail.x) / 2, y: Math.min(here.y, trail.y) + 0.1, z: (here.z + trail.z) / 2 }, yaw = Math.atan2(-d.x / len, d.z / len) * 180 / Math.PI;
-    let seg = null;
-    try { seg = dim.spawnEntity("bw:azure_river", mid); seg.teleport(mid, { rotation: { x: 0, y: yaw } }); seg.setProperty("bw:phase", -run / 4.5 * 360); } catch { seg = null; }
+    if (len < 0.05) return;
+    const yaw = Math.atan2(-d.x / len, d.z / len) * 180 / Math.PI;
+    let turn = heading === null ? 0 : yaw - heading; turn = ((turn + 540) % 360) - 180; heading = yaw;
     run += len; trail = here;
-    if (seg) for (let q = 1; q <= 14; q++) after(q, () => { try { if (alive(seg)) { if (q === 14) seg.remove(); else seg.setProperty("bw:fade", 1 - Math.max(0, q - 6) / 8); } } catch { /* gone */ } });
-    if (k % 2 === 0) elementStroke(dim, "azure", { x: mid.x, y: l.y + 0.08, z: mid.z }, UP, 1.6, 0.6, 50, k * 41, "flood");
+    if (!stream) { try { stream = dim.spawnEntity("bw:azure_stream", here); } catch { stream = null; } }
+    try {
+      stream?.teleport({ x: here.x, y: here.y - 0.15, z: here.z }, { rotation: { x: 0, y: yaw } });
+      stream?.setProperty("bw:bend", Math.max(-30, Math.min(30, -turn / Math.max(len, 0.1) * 0.25 * 1.0)));   // (degrees per link: how fast the path turned, per quarter block behind)
+    } catch { /* gone */ }
+    if (k % 3 === 0) elementStroke(dim, "azure", { x: here.x, y: l.y + 0.08, z: here.z }, UP, 1.8, 0.6, 50, k * 41, "flood");   // (splashes on the ground where it runs)
+    if (Math.abs(turn) > 0.6 && k % 2 === 0) for (let q = 0; q < 3; q++) {                     // spray off the outside of the bends
+      const back = 1 + q * 2, side_ = turn > 0 ? -1 : 1, rx = Math.cos((yaw + 90 * side_) * Math.PI / 180), rz = Math.sin((yaw + 90 * side_) * Math.PI / 180);
+      sprite(dim, q % 2 ? "bw:el_drop" : "bw:el_bubble", { x: here.x + Math.sin(yaw * Math.PI / 180) * back + rx * 1.3, y: here.y + 1 + Math.random() * 0.8, z: here.z - Math.cos(yaw * Math.PI / 180) * back + rz * 1.3 }, 0.8 + Math.random() * 0.6, 0.45);
+    }
   };
+  const streamAway = () => { const sg = stream; stream = null; if (sg) for (let q = 1; q <= 10; q++) after(q, () => { try { if (alive(sg)) { if (q === 10) sg.remove(); else sg.setProperty("bw:fade", 1 - q / 10); } } catch { /* gone */ } }); };
   for (let k = S2; k < S3; k++) after(k, () => {
     if (done) return;
     if (!alive(player)) { dismiss(); return; }
@@ -374,13 +381,12 @@ function azureDragon(player, st, cur, h, th, base) {
     if (k % 10 === 0) {
       sfx(player, "bw.el_swish", 0.9, 0.85 + v * 0.3); sfx(player, "bw.el_zap", 0.5, 1.2);
       const g = P(6, (turn % 2 ? 1 : -1) * 2, 0);                                              // lightning strikes the way ahead, splashing the ground
-      sprite(dim, "bw:el_greatbolt", { x: g.x, y: g.y + 4, z: g.z }, 6 + v * 4, 0.3); elementStroke(dim, "azure", { x: g.x, y: g.y + 0.1, z: g.z }, UP, 2.4 + v * 2, 0.6, 30, 0, "flood");
+      elementStroke(dim, "azure", { x: g.x, y: g.y + 0.1, z: g.z }, UP, 2.4 + v * 2, 0.6, 30, 0, "flood");
     }
-    if (prev) { sprite(dim, k % 2 ? "bw:el_drop" : "bw:el_bubble", prev, 0.8 + v, 0.4); if (k % 6 === 0) sprite(dim, "bw:el_bolt", prev, 1.4 + v, 0.2); }
     if (prev) for (const e of h.near(prev, 1.6 + size)) {                                    // what its head and the spear meet is struck, once every turn
       if (struck.get(e.id) === turn) continue;
       struck.set(e.id, turn); h.deal(e, base * (0.35 + 0.05 * turn)); effect(e, "slowness", 30, 2);
-      sprite(dim, "bw:el_drop", { x: e.location.x, y: e.location.y + 1, z: e.location.z }); sfx(e, "bw.el_splash", 0.7, 1);
+      sfx(e, "bw.el_splash", 0.7, 1);
     }
   });
   // 4. a short leap: from where the charge left it, rising over nine ticks to about three blocks, three ahead, jaws
@@ -407,6 +413,7 @@ function azureDragon(player, st, cur, h, th, base) {
   });
   after(HIT + 1, () => {
     if (done) return;
+    streamAway();
     if (!alive(player)) { dismiss(); return; }
     const T = P(5.5, 0, 0), up = (q, y) => ({ x: q.x, y: q.y + y, z: q.z });
     sfx(player, "bw.el_wave", 1, 0.55); sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_thunder", 1, 0.9); sfx(player, "bw.thud", 1, 0.55); shake(player, 1.0, 0.6);

@@ -4,11 +4,11 @@
   "animation.bw.azure_river.flow": {
    "loop": true,
    "bones": {
-    "twist": {
+    "orient": {
      "rotation": [
+      "query.property('bw:pitch')",
       0,
-      0,
-      "query.property('bw:phase') * 0.25 + math.sin(query.anim_time * 300) * 18"
+      "query.property('bw:phase')"
      ]
     },
     "root": {

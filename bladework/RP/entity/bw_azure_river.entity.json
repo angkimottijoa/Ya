@@ -4,7 +4,7 @@
   "description": {
    "identifier": "bw:azure_river",
    "materials": {
-    "default": "entity_alphatest"
+    "default": "entity_alphatest_one_sided"
    },
    "textures": {
     "default": "textures/entity/bw_azure_river"

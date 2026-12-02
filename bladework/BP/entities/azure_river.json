@@ -16,6 +16,15 @@
      "default": 0.0,
      "client_sync": true
     },
+    "bw:pitch": {
+     "type": "float",
+     "range": [
+      -90.0,
+      90.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
     "bw:fade": {
      "type": "float",
      "range": [

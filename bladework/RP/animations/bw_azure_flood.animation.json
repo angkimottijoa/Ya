@@ -11,13 +11,6 @@
       "query.property('bw:r')"
      ]
     },
-    "walls": {
-     "scale": [
-      1,
-      "query.property('bw:h')",
-      1
-     ]
-    },
     "skirt": {
      "scale": [
       1,

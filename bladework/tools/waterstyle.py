@@ -313,3 +313,71 @@ def skirt(W=128, H=64, seed=0):
     cv.put(m & (np.abs(_noise(xx * 0.1 + seed, yy * 0.1, 62) - 0.5) < 0.025), INK)
     cv.water((yy >= H - 7) & (yy < H - 1) & (side > 0.2), 0.75 + 0.2 * np.sin(xx * 0.2))
     return cv.finish()
+
+
+def ribbon(W=64, L=96, back=False):
+    """One length of the 2.5D stream (as the anime draws it): a broad flat band of water, its width across the picture
+    and its length up it - deep blue to pale in bands across, ink lines running along, torn white foam along both edges,
+    seamless at both ends so lengths join into one twisting ribbon. `back`: the band's underside, darker."""
+    cv = Canvas(W, L); xx, yy = cv.xx, cv.yy; t = yy / L * math.tau
+    e0 = 6 + 3 * np.sin(t * 2 + 0.7) + 2 * np.sin(t * 5); e1 = W - 7 - 3 * np.sin(t * 3 + 1.9) - 2 * np.sin(t * 4)   # (periodic along its length: it joins up)
+    m = (xx >= e0) & (xx <= e1)
+    g = (xx - e0) / np.maximum(e1 - e0, 1)
+    g = 1 - np.abs(g - 0.62) * 1.9 if not back else 0.45 - np.abs(g - 0.5) * 0.8
+    cv.water(m, np.clip(g, 0, 1), ((np.abs(xx - (W * 0.42 + 4 * np.sin(t * 2))) < 0.7) | (np.abs(xx - (W * 0.7 + 3 * np.sin(t * 3 + 1))) < 0.6)))
+    foam = ((xx < e0 + 4) & (xx > e0 - 3 - 3 * np.abs(np.sin(t * 7)))) | ((xx > e1 - 4) & (xx < e1 + 3 + 3 * np.abs(np.sin(t * 6 + 1))))
+    cv.put(foam & (yy > -1), WHITE); cv.level[foam] = 9
+    cv.put(foam & (np.abs(np.sin(t * 9)) < 0.12), FOAMSH)
+    img = cv.finish(); img[0, :, :] = img[1, :, :]; img[-1, :, :] = img[-2, :, :]          # (no ink across its ends: lengths run on into each other)
+    return img
+
+
+def band(W=48, L=256):
+    """The stream's band: deep blue at both edges shading in bands to pale cyan along the middle, a continuous white rim
+    of foam on both sides with a soft wavy inner edge, a thin ink line along both outer edges - seamless along its
+    length (it scrolls)."""
+    img = np.zeros((L, W, 4)); yy, xx = np.mgrid[0:L, 0:W].astype(float); t = yy / L * math.tau
+    x0 = 2.0 + 0.6 * np.sin(t * 4); x1 = W - 3.0 - 0.6 * np.sin(t * 4 + 2)
+    inside = (xx >= x0) & (xx <= x1); g = (xx - x0) / np.maximum(x1 - x0, 1); c = np.abs(g - 0.5) * 2      # (0 in the middle, 1 at the edges)
+    g2 = g + 0.04 * np.sin(t * 2)                                                              # (one low, slow waver along it; otherwise shaded across only)
+    col = np.where((np.abs(g2 - 0.38) < 0.05)[..., None], np.array(NAVY), np.where((g2 < 0.5)[..., None], np.array(HI), np.array(BASE)))
+    img[inside, :3] = col[inside]; img[inside, 3] = 255
+    rim = 0.12 + 0.035 * np.sin(t * 5) + 0.02 * np.sin(t * 11 + 1)                              # (the foam rim, its inner edge softly waving)
+    foam = inside & ((g < rim) | (g > 1 - rim - 0.02 * np.sin(t * 6 + 2))); img[foam, :3] = WHITE
+    img[foam & ((g < rim - 0.07) | (g > 1 - rim + 0.05)) & (np.sin(t * 9) > 0.3), :3] = FOAMSH
+    edge = inside & ~(np.roll(inside, 1, 1) & np.roll(inside, -1, 1)); img[edge, :3] = INK          # (a thin ink line along both edges)
+    return img
+
+
+def band_streak(W=48, L=320, seed=11):
+    """The stream's band in the brushed-strands style of the Azure cut: dozens of strands of different widths running
+    along it - white along one side, then sky and cyan, then blue, deep navy along the other side - each of its own
+    length, starting and ending at its own places and thinning out into specks at its ends (dithered, so it frays
+    rather than stops square); the outermost strands break into dashes and specks; a few long thin black threads.
+    Seamless along its length (it scrolls)."""
+    img = np.zeros((L, W, 4)); yy, xx = np.mgrid[0:L, 0:W].astype(float); t = yy / L * math.tau
+    r_ = random.Random(seed); SKY_ = (170, 238, 255); CY = (64, 224, 255); BL = (30, 110, 255); DP = (26, 70, 210)
+    dith = np.array(Image.effect_noise((W, L), 64)).astype(float) / 255.0 if hasattr(Image, "effect_noise") else np.random.default_rng(3).random((L, W))
+    def colour(g):
+        q = r_.random()
+        if g < 0.25: return (WHITE, WHITE, SKY_)[int(q * 3)]
+        if g < 0.5: return (SKY_, CY, CY, WHITE)[int(q * 4)]
+        if g < 0.78: return (BL, BL, CY, DP)[int(q * 4)]
+        return (NAVY, DP, NAVY)[int(q * 3)]
+    strands = []
+    for k in range(52):
+        g = r_.random(); edge = min(g, 1 - g)
+        strands.append((g, colour(g), r_.uniform(0.5, 1.6), r_.randint(1, 3), r_.uniform(0, 6.3), r_.uniform(0.6, 1.0), edge))
+    order = {NAVY: 0, DP: 0, BL: 1, CY: 2, SKY_: 3, WHITE: 4}
+    strands.sort(key=lambda s_: order.get(s_[1], 2))
+    for g, col, w, n, ph, frac, edge in strands:
+        x = 3 + g * (W - 6) + 0.9 * np.sin(t * n + ph)
+        cyc = ((t * n / (2 * math.pi) + ph / 6.3) % 1.0)                                       # (where along its own run each point is: 0..1, n runs round the band)
+        on = cyc < frac; fade = np.clip(np.minimum(cyc / 0.2, (frac - cyc) / (0.28 * frac)), 0, 1)
+        if edge < 0.08: on &= np.sin(t * 23 + ph * 3) > -0.1                                    # (the outermost break into dashes and specks)
+        m = (np.abs(xx - x) < w) & on & (dith < fade)
+        img[m, :3] = col; img[m, 3] = 255
+    for k, (g, ph) in enumerate(((0.3, 0.4), (0.55, 2.1), (0.7, 4.0), (0.88, 1.2))):           # long thin black threads, unbroken
+        x = 3 + g * (W - 6) + 0.9 * np.sin(t * 1 + ph); m = (np.abs(xx - x) < 0.45) & (img[..., 3] > 0)
+        img[m, :3] = INK
+    return img
