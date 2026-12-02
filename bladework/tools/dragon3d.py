@@ -32,6 +32,7 @@ MATS = {"dark": (COBALT, COBALT, ROYAL, AZ, AZ2), "deep": ((11, 37, 144), (12, 4
 PALEMATS = ("foam", "ice", "horn", "tooth", "belly"); LIT = ("glow", "seam", "band")
 ORDER = list(MATS); SW = 32; SHADES = (1.0, 0.9, 0.8, 0.7, 0.6); TEX_W, TEX_H = 512, 512
 LIGHT = np.array([0.0, 1.0, -0.35]) / math.hypot(1, 0.35)
+PALE_K, PALE_EXP = 0.2, (1.7, 1.1, 0.35)                # how far pale materials darken in shade, and towards which colour
 SEGS, Z0, SEG = 30, 4.0, 9.0
 LEN = SEGS * SEG
 
@@ -294,7 +295,7 @@ def texture():
         sw = swatch(mat, rnd).astype(float)
         for lv, sh in enumerate(SHADES):
             if mat in LIT: tint = np.ones(3) * (1 - (1 - sh) * 0.25)                     # the band and the eyes hardly darken
-            elif mat in PALEMATS: k = 1 - (1 - sh) * 0.2; tint = np.array([k ** 1.7, k ** 1.1, k ** 0.35])     # foam in shade: ice blue, never grey
+            elif mat in PALEMATS: k = 1 - (1 - sh) * PALE_K; tint = np.array([k ** PALE_EXP[0], k ** PALE_EXP[1], k ** PALE_EXP[2]])     # foam in shade: ice blue, never grey
             else: k = 1 - (1 - sh) * 0.55; tint = np.array([k ** 1.1, k ** 1.15, k ** 0.4])    # the body in shade stays a clear azure
             px = np.clip(sw * tint, 0, 255)
             atlas[lv * SW:(lv + 1) * SW, i * SW:(i + 1) * SW, :3] = px; atlas[256 + lv * SW:256 + (lv + 1) * SW, i * SW:(i + 1) * SW, :3] = px.transpose(1, 0, 2)
