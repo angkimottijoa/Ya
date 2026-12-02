@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 import dragon3d as D
 
-SEG_B, COIL, GATHER, TURN, UNWIND, RUN = 9 / 16, 10, 6, 8, 6, 28
+SEG_B, COIL, GATHER, TURN, UNWIND, RUN = 9 / 16, 10, 10, 12, 8, 44
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 F, SIDE, UP = np.array([0, 0, -1.0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
 FLAT = {"skin": (214, 170, 138), "shirt": (64, 128, 116), "legs": (46, 48, 84), "spear": (190, 196, 206), "ground": (24, 28, 42), "line": (36, 42, 62), "tip": (120, 220, 255)}
@@ -61,12 +61,12 @@ def frame(tick, stored, T, view):
         for k in range(stored): stroke(sc, C + UP * (0.6 + k * 0.26), lean(k, tick * 7), 1.2 + (k % 3) * 0.25, k * 61)
     else:
         for n in range(max(0, tick - 3), min(tick, GATHER)):                             # strokes drawn in the last few ticks are still there
-            e = min(1, ((n + 1) / GATHER) ** 1.3); laid = rings * n // (GATHER - 1); lead = min(340, n * 68)
+            e = min(1, ((n + 1) / GATHER) ** 1.3); laid = rings * n // (GATHER - 1); lead = min(340, n * 38)
             for k in range(laid, rings):
                 tl = lean(k, n * 3); nn = np.array([tl[0] * (1 - e), tl[1] + (1 - tl[1]) * e, tl[2] * (1 - e)])
                 stroke(sc, C + UP * ((0.45 + k / rings * 1.3) * (1 - e) + RING_Y * e), nn, 1.5 + (r - 1.5) * e * 0.8, k * 360 / rings - n * 45 + (tick - n) * 9.5)
             if n >= 1 and n >= tick - 2: stroke(sc, C + UP * RING_Y, UP, r * 1.05, -lead - 30 + (tick - n) * 9.5)
-        if 1 <= tick <= GATHER: n = tick - 1; stream(0, min(340, n * 68), n, 0.45 + 0.55 * n / (GATHER - 1))
+        if 1 <= tick <= GATHER: n = tick - 1; stream(0, min(340, n * 38), n, 0.45 + 0.55 * n / (GATHER - 1))
     if tick >= GATHER:
         life = (tick - GATHER) / 20 + 0.02; k = tick - GATHER
         if tick <= GATHER + TURN:
@@ -75,11 +75,11 @@ def frame(tick, stored, T, view):
         elif tick <= GATHER + TURN + UNWIND:
             u = (1 - math.cos(math.pi * (tick - GATHER - TURN) / UNWIND)) / 2; p = C + F * 0.9 * u + SIDE * (r + (off - r) * u) + UP * (RING_Y + 0.35 * u); d = F; coil = COIL * (1 - u)
         else:
-            k = min(RUN, tick - GATHER - TURN - UNWIND); lead = 0.9 + 12 * (k / RUN) ** 1.3
+            k = min(RUN, tick - GATHER - TURN - UNWIND); lead = 0.9 + 14 * (k / RUN) ** 1.3
             p = C + F * lead + SIDE * (off + math.sin(k * 0.6) * 0.3) + UP * (1.25 + math.sin(k * 0.7) * 0.4); d = F; coil = 0
             for k2 in range(max(1, k - 5), k + 1):                                    # the cuts of water thrown off beside it
                 lat = (0.5 if k2 % 4 == 1 else 1.7) * off; back = 1.5 + (k2 % 3) * 1.6 + 2 * size; out_ = -0.35 if k2 % 4 == 1 else 0.35
-                lead2 = 0.9 + 12 * (k2 / RUN) ** 1.3; base = C + F * lead2 + SIDE * off
+                lead2 = 0.9 + 14 * (k2 / RUN) ** 1.3; base = C + F * lead2 + SIDE * off
                 stroke(sc, np.array([base[0], 0.5, base[2]]) - F * back + SIDE * (lat - off), SIDE * out_ - F * 0.35 + UP * 0.87, 1.2 + (k2 % 3) * 0.4 + 0.6 * size, k2 * 70 + (k - k2) * 9.5)
         V, UV, Q = D.posed(D.swim(tick / 20, coil, life)); a = math.atan2(-d[0], -d[2]); Ry = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
         sc.mesh(p + (V / 16 * size) @ Ry.T, UV, Q)
@@ -87,7 +87,7 @@ def frame(tick, stored, T, view):
     return D.render(V, UV, Q, T, yaw, pitch, scale, wh, C * 0.7 + look)
 
 def storyboard(path, stored=4):
-    T = story_texture(); ticks = (-1, 3, 5, 7, 10, 14, 18, 24, 32, 44); W, H = 600, 470
+    T = story_texture(); ticks = (-1, 4, 7, 10, 14, 20, 26, 36, 50, 70); W, H = 600, 470
     out = Image.new("RGB", (W * 5, H * 2), (10, 16, 36))
     for i, t in enumerate(ticks): out.paste(frame(t, stored, T, (205, 30, 62 if t < 16 else 34, (W, H), np.array([0.3, 1.0, -0.6]) if t < 16 else np.array([1.2, 1.0, -1.5 - (t - 16) * 0.12]))), ((i % 5) * W, (i // 5) * H))
     out.save(path)

@@ -146,7 +146,7 @@ turning round the wielder - still flat strokes. (2) At the head of that rope a d
 wielder, wound in a ring about them; the rope ahead of its growing tail is still water, running into it. (3) As the
 wielder lunges the ring opens out into a line, and the two charge side by side, the dragon weaving and riding up and
 down, drawing ahead, striking and carrying along whatever its jaws meet, with cuts of water leaping along beside it and
-waves thrown up at its flanks. (4) At the end of the run it breaks over whatever is ahead and is gone into spray. It
+waves thrown up at its flanks. (4) At the end of the run it breaks over whatever is ahead and is gone into spray (about four seconds from the cut to the spray). It
 never climbs: it stays at the wielder's side. The more currents were stored, the larger (0.5 to 0.85 of full size) and
 stronger the dragon.
 

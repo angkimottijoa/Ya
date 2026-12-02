@@ -104,7 +104,7 @@ const SEG_BLOCKS = 9 / 16, COIL = 10, RING_Y = 0.6, GROW = 25;         // (from 
 function waterDragon(player, st, cur, h, th, base) {
   const dim = player.dimension, stored = currentsOf(player), power = stored / CURRENT_MAX, size = 0.5 + 0.35 * power;
   currents.delete(player.id);
-  const GATHER = 6, TURN = 8, UNWIND = 6, RUN = 28, STEP = 250 / TURN, FAR = 12, live = () => alive(player) && st.cur === cur;
+  const GATHER = 10, TURN = 12, UNWIND = 8, RUN = 44, STEP = 250 / TURN, FAR = 14, live = () => alive(player) && st.cur === cur;
   let anchor = null;                                                                  // once the wielder's own move is over the dragon runs on from where they stood
   const r = SEG_BLOCKS * size / (COIL * Math.PI / 180), off = 1.3 + 0.9 * size;        // the ring the wound dragon makes; how far to the side it runs
   let f = facing(player), side = rightOf(f), dragon = null, done = false, last = null, way = { x: f.x, y: 0, z: f.z };
@@ -152,7 +152,7 @@ function waterDragon(player, st, cur, h, th, base) {
   const rings = stored + 3;                                                             // (the art's own three cuts join them)
   for (let n = 0; n < GATHER; n++) after(n + 1, () => {
     if (!live()) return;
-    const e = Math.min(1, Math.pow((n + 1) / GATHER, 1.3)), l = player.location, laid = Math.floor(rings * n / (GATHER - 1)), lead = Math.min(340, n * 68);
+    const e = Math.min(1, Math.pow((n + 1) / GATHER, 1.3)), l = player.location, laid = Math.floor(rings * n / (GATHER - 1)), lead = Math.min(340, n * 38);
     for (let k = laid; k < rings; k++) {                                                // the strokes not yet in the rope
       const tl = lean(k, n * 3), nn = { x: tl.x * (1 - e), y: tl.y + (1 - tl.y) * e, z: tl.z * (1 - e) }, nl = Math.hypot(nn.x, nn.y, nn.z) || 1;
       current(dim, at(l, (0.45 + (k / rings) * 1.3) * (1 - e) + RING_Y * e), { x: nn.x / nl, y: nn.y / nl, z: nn.z / nl }, 1.5 + (r - 1.5) * e * 0.8, 0.3, k * 360 / rings - n * 45);
@@ -257,7 +257,7 @@ function waterDragon(player, st, cur, h, th, base) {
 export function elementSkill(player, st, cur, h) {
   const el = cur.w.el, th = ELEMENTS[el].palette[3], dim = player.dimension, base = cur.w.dmg;
   const live = () => alive(player) && st.cur === cur;
-  const climax = { tide: 6, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon takes shape as its currents have gathered)
+  const climax = { tide: 10, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon takes shape as its currents have gathered)
   const mote = { tide: "bw:el_bubble", ember: "bw:el_ash", storm: "bw:el_static", frost: "bw:el_snow" }[el];
   sfx(player, { tide: "bw.el_bubble", ember: "bw.el_burning", storm: "bw.el_zap", frost: "bw.el_chill" }[el], 0.8, 0.9);
   // 1. gathering: the element rises round the wielder, closer and thicker as the climax nears
