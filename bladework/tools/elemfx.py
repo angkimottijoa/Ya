@@ -934,10 +934,35 @@ def strokes(folder):
             f = src.copy(); f[~((t >= lo) & (t <= hi) & on)] = 0; frames.append(f)
         _save(sheet(frames), folder, "bw_el_stroke_" + el)
 
+
+def restyle_water(path):
+    """Repaints a water sprite (a PNG, frames side by side) in the Azure Dragon cut's drawing style: its tones gathered into
+    the cut's five blues and white - navy, deep, blue, pale and foam white - with a thin darker line where one tone meets
+    the next, and a black ink outline round it all."""
+    im = np.array(Image.open(path).convert("RGBA")).astype(float); a = im[..., 3] > 24
+    if not a.any(): return
+    lum = im[..., 0] * 0.3 + im[..., 1] * 0.59 + im[..., 2] * 0.11
+    q = np.percentile(lum[a], [14, 38, 66, 86]); lvl = np.digitize(lum, q)
+    PAL = np.array([(11, 58, 138), (10, 111, 194), (30, 174, 232), (127, 224, 255), (255, 255, 255)])
+    out = im.copy(); out[a, :3] = PAL[lvl[a]]
+    edge = np.zeros(a.shape, bool)
+    for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+        nl = np.roll(lvl, (dy, dx), (0, 1)); na = np.roll(a, (dy, dx), (0, 1))
+        edge |= a & na & (nl > lvl)                                                   # (the darker side of each meeting)
+    big = min(a.shape) >= 24
+    if big: out[edge, :3] = (out[edge, :3] * 0.6 + np.array([4, 30, 90]) * 0.4 * 0.6)
+    ring = np.zeros(a.shape, bool)
+    for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)): ring |= np.roll(a, (dy, dx), (0, 1))
+    ring &= ~a; out[ring, :3] = (4, 6, 16); out[ring, 3] = 255; out[a, 3] = np.maximum(out[a, 3], 200)
+    Image.fromarray(out.astype(np.uint8), "RGBA").save(path)
+
+WATER_SPRITES = ("bw_el_wave", "bw_el_geyser", "bw_el_surge", "bw_el_drop", "bw_el_bubble")
+
 def build(rp, particle):
     """Paints the sprites and writes the particles through the build script's own `particle(id, components, tex, material)`."""
     folder = os.path.join(rp, "textures", "particle")
     flame(folder); lick(folder); surge(folder); lance(folder); DRAGON = dragon(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
+    for n_ in WATER_SPRITES: restyle_water(os.path.join(folder, n_ + ".png"))          # (all the water drawn as the Azure Dragon's cut is)
     one = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
            "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0}
     late = f"math.clamp((1-{AGE})*3.5, 0, 1)"                    # fully visible, then gone over the last third

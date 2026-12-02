@@ -228,6 +228,16 @@ const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/** Which picture of the water cut to draw: as chosen in the Codex - all in turn, or always one style. */
+function strokeKind(st, cur, s, big) {
+  const pick = st.stroke ?? 0;
+  if (pick === 2) return "mosaic";
+  if (pick === 3) return "streak";
+  if (s.s > 300) return "twin";
+  if (big > 1) return "great";
+  return pick === 1 ? "cut" : ["cut", "mosaic", "streak"][(cur.step ?? 0) % 3];
+}
+
 /** A cut, drawn as the player chose in the Codex: the painted stroke ("picture"), a dust trail ("particles"), or both. */
 function drawArc(player, st, cur, s, theme) {
   const mode = st.fx ?? 2;
@@ -242,7 +252,7 @@ function drawArc(player, st, cur, s, theme) {
   }
   if (mode !== 1) {
     const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;
-    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, 0, s.s > 300 ? "twin" : big > 1 ? "great" : ["cut", "mosaic", "streak"][(cur.step ?? 0) % 3]);     // (the Azure Dragon's water has a picture for each kind of cut)      // a shape of its own
+    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, 0, strokeKind(st, cur, s, big));     // (the Azure Dragon's water has a picture for each kind of cut)      // a shape of its own
     else strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
   }
   if (mode !== 0) {

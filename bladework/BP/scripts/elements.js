@@ -318,6 +318,8 @@ function azureDragon(player, st, cur, h, th, base) {
     const bend = (k % 2 ? 1 : -1);                                                           // the water flows after it in bends, left and right
     cutAt(P(-0.4, bend * 0.5, 0.9 + 0.12 * bend), tilt(k, bend * 0.55), 2.6, 0.45, 420 * bend, "cut");
     sprite(dim, "bw:el_wave", P(-1.2, bend * 0.9, 0.4), 1.8, 0.45); sprite(dim, "bw:el_drop", P(-0.8, -bend, 0.9));
+    if (k % 2) cutAt(P(-1.0, -bend * 0.7, 1.2), tilt(k, -bend * 0.8), 3.0, 0.4, -500 * bend, "streak");          // streaming strands trailing the dash
+    if (k === 15) for (let j = 0; j < 4; j++) after(j, () => sprite(dim, "bw:el_bolt", P(-0.5 - j, (j % 2 ? 1 : -1) * 0.8, 1 + j * 0.2), 1.6, 0.2));
   });
   // 2. turning and driving on: a spiral of water round the waist and over the head; the dragon's head forms at its lead
   const SPIN = 8;                                                                            // (ticks a turn, as the body animation turns)
@@ -333,6 +335,7 @@ function azureDragon(player, st, cur, h, th, base) {
     if (k % 2) knock(player, f, 0.55, 0.02);
     spiral(k, 0, 2 + (k - S1) * 0.45, 0.22, (k - S1) / (S2 - S1));
     if (k % 4 === 0) { sfx(player, "bw.el_swish", 0.8, 0.8 + (k - S1) * 0.03); cutAt(P(0, 0, 1.0), UP, 3.0, 0.4, 900, "twin"); }
+    if (k % 3 === 1) cutAt(P(0, 0, 1.0 + (k - S1) * 0.1), tilt(k, 0.3 * Math.sin(k)), 2.2 + (k - S1) * 0.06, 0.35, 1000, k % 2 ? "streak" : "mosaic");   // rings of water climbing the body
     if (k === S2 - 4) {                                                                       // the head forms at the leading end of the spiral
       const ang = (2 + (k - S1) * 0.45) + k * (Math.PI * 2 / SPIN), l = player.location, p = { x: l.x + Math.cos(ang) * 1.1, y: l.y + 2.3, z: l.z + Math.sin(ang) * 1.1 };
       try { dragon = dim.spawnEntity("bw:azure_dragon", p); } catch { dragon = null; }
@@ -346,7 +349,7 @@ function azureDragon(player, st, cur, h, th, base) {
   const struck = new Map();
   for (let k = S2; k < S3; k++) after(k, () => {
     if (done) return;
-    if (!live()) { dismiss(); return; }
+    if (!alive(player)) { dismiss(); return; }                                              // (once called, the dragon finishes its course even if the wielder is struck)
     const turn = Math.floor((k - S2) / SPIN), ph = (k - S2) / SPIN * Math.PI * 2;
     if (k % 2) knock(player, f, 0.6, 0.02);
     size = Math.min(1.75, 0.55 + turn * 0.28 + (k - S2) * 0.004); prop("bw:sway", 1 + turn * 0.35); prop("bw:gape", 0.25);
@@ -354,7 +357,14 @@ function azureDragon(player, st, cur, h, th, base) {
     steer(P(lead, lat, y), 10 * Math.cos(ph * 2 + 1));
     spiral(k, 0, 3.2, 0.2, 0.6 + turn * 0.2);
     if (k % 4 === 0) cutAt(P(0, 0, 1.0), tilt(k, 0.35 * Math.sin(ph)), 3.2 + turn * 0.25, 0.42, 960, "twin");
-    if (k % SPIN === 0) { sfx(player, "bw.el_swish", 0.9, 0.85 + turn * 0.05); sfx(player, "bw.el_zap", 0.5, 1.2); }
+    if (k % SPIN === 0) {
+      sfx(player, "bw.el_swish", 0.9, 0.85 + turn * 0.05); sfx(player, "bw.el_zap", 0.5, 1.2);
+      for (let j = 0; j < 3; j++) cutAt(P(0, 0, 0.8 + j * 0.5), tilt(k + j * 3, (j - 1) * 0.6), 3.4 + turn * 0.3 + j * 0.3, 0.45, (j % 2 ? -1 : 1) * 980, ["mosaic", "streak", "great"][j]);   // a crown of cuts
+      const a = Math.random() * 6.283, l = player.location, g = { x: l.x + Math.cos(a) * 3.5, y: l.y, z: l.z + Math.sin(a) * 3.5 };
+      sprite(dim, "bw:el_greatbolt", { x: g.x, y: g.y + 4, z: g.z }, 6 + turn, 0.3); sprite(dim, "bw:el_geyser", { x: g.x, y: g.y + 2.2, z: g.z }, 4 + turn * 0.6, 0.7);
+      ring(dim, { x: l.x, y: l.y + 0.15, z: l.z }, UP, 2.4 + turn * 0.7, 0.45, turn % 2 ? th.alt : th.main); sfx(player, "bw.el_thunder", 0.5, 1.3);
+    }
+    if (prev && k % 3 === 0) sprite(dim, "bw:el_geyser", { x: prev.x, y: prev.y - 1.2, z: prev.z }, 2 + turn * 0.4, 0.5);
     for (let j = 0; j < 1 + turn; j++) {                                                     // the spray grows wilder turn by turn
       const a = Math.random() * 6.283, rr = 1.6 + Math.random() * (1.5 + turn * 0.6), l = player.location;
       sprite(dim, j % 2 ? "bw:el_wave" : "bw:el_drop", { x: l.x + Math.cos(a) * rr, y: l.y + 0.4 + Math.random() * 1.5, z: l.z + Math.sin(a) * rr }, 1.2 + turn * 0.35, 0.45);
@@ -369,10 +379,11 @@ function azureDragon(player, st, cur, h, th, base) {
   // 4. it rears, gapes and shoots forward; the last cut, and its head falls on the foe ahead in a burst of spray and lightning
   for (let k = S3; k < LUNGE; k++) after(k, () => {
     if (done) return;
-    if (!live()) { dismiss(); return; }
+    if (!alive(player)) { dismiss(); return; }                                              // (once called, the dragon finishes its course even if the wielder is struck)
     const v = (k - S3) / (LUNGE - S3); prop("bw:gape", 0.3 + 0.7 * v); prop("bw:sway", 1.6);
     steer(P(0.5 - v * 0.8, 0.6 * (1 - v), 3.2 + v * 1.2), -35 * v);
     if (k === S3) { sfx(player, "bw.el_roar", 1, 0.85); shake(player, 0.6, 0.3); }
+    if (prev) { ring(dim, prev, UP, 3.2 - v * 2.4, 0.3, k % 2 ? th.alt : th.main); sprite(dim, "bw:el_static", prev, 2 + v * 2, 0.25); if (k % 2) sprite(dim, "bw:el_bolt", prev, 2.4, 0.2); }
   });
   for (let k = LUNGE; k <= HIT; k++) after(k, () => {
     if (done) return;
@@ -395,6 +406,17 @@ function azureDragon(player, st, cur, h, th, base) {
       if (q % 2) sprite(dim, "bw:el_bolt", up(g, 2.2), 3, 0.3);
     });
     cutAt(up(T, 1.2), UP, 5.5, 0.6, 700, "great");
+    for (let j = 0; j < 5; j++) after(j, () => cutAt(up(T, 1 + j * 0.4), tilt(j * 2, (j - 2) * 0.45), 4.5 + j * 0.6, 0.55, (j % 2 ? -1 : 1) * 800, ["great", "streak", "mosaic", "streak", "great"][j]));   // a fan of cuts bursting from it
+    for (let j = 0; j < 3; j++) after(j * 2, () => { const a = j * 2.09 + 0.4; sprite(dim, "bw:el_greatbolt", { x: T.x + Math.cos(a) * 2, y: T.y + 4.5, z: T.z + Math.sin(a) * 2 }, 9, 0.35); sfx(player, "bw.el_thunder", 0.9, 0.8 + j * 0.15); });
+    for (let q = 0; q < 12; q++) after(4 + (q % 4), () => {                                     // a second, wider ring of geysers
+      const a = q * 0.5236, g = { x: T.x + Math.cos(a) * 6, y: T.y, z: T.z + Math.sin(a) * 6 };
+      sprite(dim, "bw:el_geyser", up(g, 2), 4, 0.7); sprite(dim, "bw:el_drop", up(g, 2.6));
+    });
+    for (let i = 0; i < 3; i++) after(6 + i * 2, () => ring(dim, up(T, 0.2), UP, 7 + i * 1.8, 0.5, i % 2 ? th.alt : th.main));
+    for (let k2 = 0; k2 < 10; k2++) after(4 + k2 * 3, () => {                                  // spray raining down after it
+      for (let j = 0; j < 6; j++) { const a = Math.random() * 6.283, rr = Math.random() * 6; sprite(dim, j % 3 ? "bw:el_drop" : "bw:el_bubble", { x: T.x + Math.cos(a) * rr, y: T.y + 2 + Math.random() * 3, z: T.z + Math.sin(a) * rr }, 0.8 + Math.random() * 0.6, 0.6); }
+      if (k2 % 3 === 0) sprite(dim, "bw:el_static", up(T, 1.5), 3, 0.3);
+    });
     for (const e of h.near(T, 4.5)) {
       h.deal(e, base * 1.6); effect(e, "slowness", 60, 2);
       const dx = e.location.x - T.x, dz = e.location.z - T.z, l = Math.hypot(dx, dz);

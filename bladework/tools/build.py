@@ -266,6 +266,8 @@ LANG.update({
  "bw.ui.body": ("Bladework combat system settings.", "Bladework 전투 시스템 설정."),
  "bw.ui.mode": ("Battle mode: %s", "전투 모드: %s"), "bw.ui.hud": ("HUD: %s", "HUD: %s"),
  "bw.ui.dodge": ("Dodge input: %s", "회피 입력: %s"),
+ "bw.ui.stroke": ("Water stroke style: %s", "물 검기 스타일: %s"), "bw.ui.stroke0": ("Mixed (all in turn)", "섞어서 (번갈아)"), "bw.ui.stroke1": ("Crashing wave", "부서지는 파도"),
+ "bw.ui.stroke2": ("Mosaic", "모자이크"), "bw.ui.stroke3": ("Streaming strands", "물결 붓질"),
  "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Sneak x2", "웅크리기 2연타"),
  "bw.ui.cam": ("Camera with the blade: %s", "검을 들었을 때 카메라: %s"),
  "bw.ui.cam0": ("As usual", "기본"), "bw.ui.cam1": ("Third person", "3인칭 고정"), "bw.ui.cam2": ("Dynamic third person", "역동 3인칭"),
@@ -906,6 +908,8 @@ dragon3d.write(RP, os.path.join(ROOT, "blockbench"))        # (and a copy for op
 LANG["entity.bw:water_dragon.name"] = ("Water Dragon", "수룡")
 # the water it is made from, as flat strokes in the dragon's own colours: a crescent (the currents) and a length of rope
 dragon3d.current_sheet().save(os.path.join(RP, "textures", "particle", "bw_el_current.png")); dragon3d.rope_sheet().save(os.path.join(RP, "textures", "particle", "bw_el_rope.png"))
+import elemfx as _efx
+for n_ in ("bw_el_current", "bw_el_rope"): _efx.restyle_water(os.path.join(RP, "textures", "particle", n_ + ".png"))   # (in the cut's drawing style too)
 for src_, id_, (fw_, fh_), frames_ in (("el_stroke_tide", "el_current", (dragon3d.CURRENT_PX, dragon3d.CURRENT_PX), len(dragon3d.CURRENT_REVEAL)), ("el_surge", "el_rope", dragon3d.ROPE_PX, dragon3d.ROPE_FRAMES)):
     d_ = json.load(open(os.path.join(RP, "particles", src_ + ".particle.json"))); e_ = d_["particle_effect"]
     e_["description"]["identifier"] = "bw:" + id_; e_["description"]["basic_render_parameters"]["texture"] = "textures/particle/bw_" + id_
@@ -930,8 +934,10 @@ write(os.path.join(BP, "entities", "water_dragon.json"), {"format_version": "1.2
     "components": {
         "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},
         "minecraft:collision_box": {"width": 0.1, "height": 0.1},
-        "minecraft:health": {"value": 1, "max": 1},
+        "minecraft:health": {"value": 1000, "max": 1000},                                                  # (nothing may kill it before its time)
         "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
+        "minecraft:physics": {"has_gravity": False, "has_collision": False},
+        "minecraft:breathable": {"breathes_air": True, "breathes_water": True, "breathes_lava": True, "breathes_solids": True, "suffocate_time": -1, "total_supply": 9999},
         "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
         "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
         "minecraft:timer": {"time": 8, "looping": False, "time_down_event": {"event": "bw:despawn"}}},      # a safety net: never left behind
@@ -954,8 +960,10 @@ write(os.path.join(BP, "entities", "azure_dragon.json"), {"format_version": "1.2
     "components": {
         "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},
         "minecraft:collision_box": {"width": 0.1, "height": 0.1},
-        "minecraft:health": {"value": 1, "max": 1},
+        "minecraft:health": {"value": 1000, "max": 1000},                                                  # (nothing may kill it before its time)
         "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
+        "minecraft:physics": {"has_gravity": False, "has_collision": False},
+        "minecraft:breathable": {"breathes_air": True, "breathes_water": True, "breathes_lava": True, "breathes_solids": True, "suffocate_time": -1, "total_supply": 9999},
         "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
         "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
         "minecraft:timer": {"time": 9, "looping": False, "time_down_event": {"event": "bw:despawn"}}},
