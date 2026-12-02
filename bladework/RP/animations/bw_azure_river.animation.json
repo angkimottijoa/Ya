@@ -9,13 +9,11 @@
       "query.property('bw:pitch')",
       0,
       "query.property('bw:phase')"
-     ]
-    },
-    "root": {
+     ],
      "scale": [
-      "query.property('bw:fade')",
-      "query.property('bw:fade')",
-      1
+      "query.property('bw:wid')",
+      1,
+      "query.property('bw:len')"
      ]
     }
    }

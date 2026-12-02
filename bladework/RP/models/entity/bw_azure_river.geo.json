@@ -4,8 +4,8 @@
   {
    "description": {
     "identifier": "geometry.bw.azure_river",
-    "texture_width": 128,
-    "texture_height": 96,
+    "texture_width": 96,
+    "texture_height": 320,
     "visible_bounds_width": 4,
     "visible_bounds_height": 4,
     "visible_bounds_offset": [
@@ -34,14 +34,14 @@
      "cubes": [
       {
        "origin": [
-        -10.5,
-        0,
-        -18
+        -13,
+        -0.05,
+        -8
        ],
        "size": [
-        21,
-        0,
-        36
+        26,
+        0.1,
+        16
        ],
        "uv": {
         "up": {
@@ -50,18 +50,18 @@
           0
          ],
          "uv_size": [
-          64,
-          96
+          48,
+          16
          ]
         },
         "down": {
          "uv": [
-          64,
+          48,
           0
          ],
          "uv_size": [
-          64,
-          96
+          48,
+          16
          ]
         }
        }

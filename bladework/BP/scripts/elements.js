@@ -347,27 +347,47 @@ function azureDragon(player, st, cur, h, th, base) {
   const struck = new Map();
   const bendAt = k => 0.3 * Math.sin((k - S1) / 30 * Math.PI * 2), sway = k => { const a = bendAt(k), c = Math.cos(a), s2 = Math.sin(a); return { x: f.x * c + side.x * s2, y: 0, z: f.z * c + side.z * s2 }; };
   let trail = null, run = 0;
-  let stream = null, heading = null;
-  const river = k => {                                                                         // the stream (2.5D): one continuous twisting band of water (bw:azure_stream) trailing from the
-    const l = player.location, here = { x: l.x, y: l.y, z: l.z };                                //   wielder's back, bending behind them along the curve of the way they have run
-    if (!trail) { trail = here; return; }
-    const d = { x: here.x - trail.x, z: here.z - trail.z }, len = Math.hypot(d.x, d.z);
-    if (len < 0.05) return;
-    const yaw = Math.atan2(-d.x / len, d.z / len) * 180 / Math.PI;
-    let turn = heading === null ? 0 : yaw - heading; turn = ((turn + 540) % 360) - 180; heading = yaw;
-    run += len; trail = here;
-    if (!stream) { try { stream = dim.spawnEntity("bw:azure_stream", here); } catch { stream = null; } }
-    try {
-      stream?.teleport({ x: here.x, y: here.y - 0.15, z: here.z }, { rotation: { x: 0, y: yaw } });
-      stream?.setProperty("bw:bend", Math.max(-30, Math.min(30, -turn / Math.max(len, 0.1) * 0.25 * 1.0)));   // (degrees per link: how fast the path turned, per quarter block behind)
-    } catch { /* gone */ }
-    if (k % 3 === 0) elementStroke(dim, "azure", { x: here.x, y: l.y + 0.08, z: here.z }, UP, 1.8, 0.6, 50, k * 41, "flood");   // (splashes on the ground where it runs)
-    if (Math.abs(turn) > 0.6 && k % 2 === 0) for (let q = 0; q < 3; q++) {                     // spray off the outside of the bends
-      const back = 1 + q * 2, side_ = turn > 0 ? -1 : 1, rx = Math.cos((yaw + 90 * side_) * Math.PI / 180), rz = Math.sin((yaw + 90 * side_) * Math.PI / 180);
-      sprite(dim, q % 2 ? "bw:el_drop" : "bw:el_bubble", { x: here.x + Math.sin(yaw * Math.PI / 180) * back + rx * 1.3, y: here.y + 1 + Math.random() * 0.8, z: here.z - Math.cos(yaw * Math.PI / 180) * back + rz * 1.3 }, 0.8 + Math.random() * 0.6, 0.45);
+  // the stream (river-bend dance, 2.5D): a band of water that grows behind the wielder as they run - each tick one more
+  // link (bw:azure_river) is laid from where the last one ended to a point winding round the path they have just run,
+  // so the band is drawn out along their real path, turning over and over itself; the newest links unfurl, the oldest
+  // narrow away; the painting runs on unbroken from link to link
+  const links = []; let lastH = null, head = 0, heading = null;
+  const river = k => {
+    const l = player.location;
+    if (!trail) { trail = { x: l.x, y: l.y, z: l.z }; return; }
+    const d = { x: l.x - trail.x, z: l.z - trail.z }, len = Math.hypot(d.x, d.z);
+    if (len < 0.08) return;
+    const u = { x: d.x / len, z: d.z / len }, n = { x: -u.z, z: u.x };
+    let turn = heading === null ? 0 : Math.atan2(u.x, u.z) - heading; heading = Math.atan2(u.x, u.z); turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    run += len; trail = { x: l.x, y: l.y, z: l.z };
+    const phi = run / 10 * Math.PI * 2, R0 = 0.6 + 0.2 * Math.sin(run * 0.4);                  // (round the path once every ten blocks, about half a block out)
+    const H = { x: l.x - u.x * 0.8 + n.x * Math.cos(phi) * R0, y: l.y + 0.9 + Math.sin(phi) * R0 * 0.8, z: l.z - u.z * 0.8 + n.z * Math.cos(phi) * R0 };
+    if (lastH) {
+      const dx = H.x - lastH.x, dy = H.y - lastH.y, dz = H.z - lastH.z, hl = Math.hypot(dx, dz), sl = Math.hypot(hl, dy);
+      if (sl > 0.05) {
+        const mid = { x: (H.x + lastH.x) / 2, y: (H.y + lastH.y) / 2, z: (H.z + lastH.z) / 2 };
+        let seg = null;
+        try {
+          seg = dim.spawnEntity("bw:azure_river", mid); seg.teleport(mid, { rotation: { x: 0, y: Math.atan2(-dx, dz) * 180 / Math.PI } });
+          seg.setProperty("bw:len", Math.min(8, sl * 1.12)); seg.setProperty("bw:pitch", Math.max(-80, Math.min(80, -Math.atan2(dy, hl) * 180 / Math.PI)));
+          seg.setProperty("bw:phase", (phi * 180 / Math.PI) % 360 - 90); seg.setProperty("bw:v", (run / 20) % 1); seg.setProperty("bw:wid", 0.35);
+        } catch { seg = null; }
+        if (seg) {
+          links.push(seg); head++;
+          for (let q = 1; q <= 26; q++) after(q, () => {                                    // unfurling, then narrowing away
+            try { if (!alive(seg)) return; if (q === 26) { seg.remove(); return; } seg.setProperty("bw:wid", Math.min(1, 0.35 + q * 0.16) * Math.min(1, (26 - q) / 10)); } catch { /* gone */ }
+          });
+        }
+      }
     }
+    lastH = H;
+    if (Math.abs(turn) > 0.05 && k % 2 === 0) {                                                  // spray off the outside of the bends
+      const side_ = turn > 0 ? 1 : -1;
+      sprite(dim, k % 4 ? "bw:el_drop" : "bw:el_bubble", { x: H.x + n.x * side_ * 0.9, y: H.y + 0.3, z: H.z + n.z * side_ * 0.9 }, 0.7 + Math.random() * 0.5, 0.4);
+    }
+    if (k % 3 === 0) elementStroke(dim, "azure", { x: l.x, y: l.y + 0.08, z: l.z }, UP, 1.6, 0.6, 50, k * 41, "flood");     // (splashes on the ground where it runs)
   };
-  const streamAway = () => { const sg = stream; stream = null; if (sg) for (let q = 1; q <= 10; q++) after(q, () => { try { if (alive(sg)) { if (q === 10) sg.remove(); else sg.setProperty("bw:fade", 1 - q / 10); } } catch { /* gone */ } }); };
+  const streamAway = () => {};
   for (let k = S2; k < S3; k++) after(k, () => {
     if (done) return;
     if (!alive(player)) { dismiss(); return; }

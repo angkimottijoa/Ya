@@ -29,7 +29,7 @@ def geometry():
     """One block = 16 units. Radius 1 block before scaling; the walls are 1 block tall before scaling."""
     bones = [{"name": "root", "pivot": [0, 0, 0]},
              {"name": "ground", "parent": "root", "pivot": [0, 0, 0],
-              "cubes": [{"origin": [-21, 0.05, -21], "size": [42, 0, 42],                    # (its foam lies at the walls' feet)
+              "cubes": [{"origin": [-21, 0.05, -21], "size": [42, 0.1, 42],                    # (its foam lies at the walls' feet)
                          "uv": {"up": {"uv": [256, 128], "uv_size": [-128, -128]}, "down": {"uv": [128, 0], "uv_size": [128, 128]}}}]},
              ]
     bones.append({"name": "skirt", "parent": "root", "pivot": [0, 0, 0]})
@@ -38,7 +38,7 @@ def geometry():
         ang = 360 * (i + 0.5) / FOLDS; tilt = (38 if i % 2 else 62) + 8 * math.sin(i * 1.7); twist = 14 if i % 2 else -14
         bones.append({"name": f"k{i}", "parent": "skirt", "pivot": [0, 0, 0], "rotation": [0, ang, 0]})
         bones.append({"name": f"f{i}", "parent": f"k{i}", "pivot": [0, 0, 16.5], "rotation": [tilt, twist, 0],
-                      "cubes": [{"origin": [-ws / 2, 0, 16.5], "size": [ws, 9, 0],
+                      "cubes": [{"origin": [-ws / 2, 0, 16.45], "size": [ws, 9, 0.1],
                                  "uv": {"south": {"uv": [0 if i % 2 else 128, 128], "uv_size": [128, 64]}, "north": {"uv": [128 if i % 2 else 256, 128], "uv_size": [-128, 64]}}}]})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.azure_flood", "texture_width": TEX_W, "texture_height": TEX_H,
@@ -59,7 +59,7 @@ def write(rp, bp, blockbench=None):
     tex.save(os.path.join(rp, "textures", "entity", "bw_azure_flood.png"))
     json.dump(animation(), open(os.path.join(rp, "animations", "bw_azure_flood.animation.json"), "w"), indent=1)
     json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": "bw:azure_flood", "materials": {"default": "entity_alphatest_one_sided"},
+        "identifier": "bw:azure_flood", "materials": {"default": "entity_alphatest"},
         "textures": {"default": "textures/entity/bw_azure_flood"}, "geometry": {"default": "geometry.bw.azure_flood"},
         "animations": {"grow": "animation.bw.azure_flood.grow"}, "scripts": {"animate": ["grow"]},
         "render_controllers": ["controller.render.bw.water_dragon"]}}}, open(os.path.join(rp, "entity", "bw_azure_flood.entity.json"), "w"), indent=1)
@@ -93,27 +93,37 @@ SEG_LEN, HELIX_R, PITCH, PARTS = 32, 11, 72, 16          # (units of 1/16 block:
 
 
 def river_texture():
-    """Atlas 128x96: the band's top side (64x96) and its underside (64x96)."""
-    tex = np.zeros((96, 128, 4)); tex[:, :64] = waterstyle.ribbon(); tex[:, 64:] = waterstyle.ribbon(back=True)
+    """The band's painting (the brushed strands of the cut), 48x320 per side: top side left, underside (navy) right."""
+    top = waterstyle.band_streak(); bot = top.copy(); a_ = bot[..., 3] > 0
+    bot[a_, :3] = (11, 42, 90); bot[a_ & ~(np.roll(a_, 3, 1) & np.roll(a_, -3, 1)), :3] = (127, 224, 255)
+    tex = np.zeros((320, 96, 4)); tex[:, :48] = top; tex[:, 48:] = bot
     return Image.fromarray(np.clip(tex, 0, 255).astype(np.uint8), "RGBA")
 
 
 def river_geometry():
-    """One flat length of the ribbon, 1.3 blocks wide and 1.6 long, centred on its pivot; the script turns it (bw:pitch,
-    bw:roll) so that lengths laid one after another make a single band twisting round the wielder's path."""
+    """One link of the stream: a flat piece of the band one block long (scaled to the span it covers, bw:len), 1.6
+    wide (bw:wid), turned about its length (bw:phase) and pitched (bw:pitch). The script lays one each tick from where
+    the last one ended along the wielder's path, so the band grows behind them as they run."""
     bones = [{"name": "root", "pivot": [0, 0, 0]}, {"name": "orient", "parent": "root", "pivot": [0, 0, 0],
-              "cubes": [{"origin": [-10.5, 0, -18], "size": [21, 0, 36],
-                         "uv": {"up": {"uv": [0, 0], "uv_size": [64, 96]}, "down": {"uv": [64, 0], "uv_size": [64, 96]}}}]}]
+              "cubes": [{"origin": [-13, -0.05, -8], "size": [26, 0.1, 16],
+                         "uv": {"up": {"uv": [0, 0], "uv_size": [48, 16]}, "down": {"uv": [48, 0], "uv_size": [48, 16]}}}]}]
     return {"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": "geometry.bw.azure_river", "texture_width": 128, "texture_height": 96,
+        "description": {"identifier": "geometry.bw.azure_river", "texture_width": 96, "texture_height": 320,
                         "visible_bounds_width": 4, "visible_bounds_height": 4, "visible_bounds_offset": [0, 0, 0]},
         "bones": bones}]}
 
 
 def river_animation():
     return {"format_version": "1.8.0", "animations": {"animation.bw.azure_river.flow": {"loop": True, "bones": {
-        "orient": {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:phase')"]},
-        "root": {"scale": ["query.property('bw:fade')", "query.property('bw:fade')", 1]}}}}}
+        "orient": {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:phase')"],
+                   "scale": ["query.property('bw:wid')", 1, "query.property('bw:len')"]}}}}}
+
+
+def river_controller():
+    """Each link shows its own stretch of the painting (bw:v), so the links read as one band painted end to end."""
+    return {"format_version": "1.8.0", "render_controllers": {"controller.render.bw.azure_river": {
+        "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
+        "uv_anim": {"offset": [0, "query.property('bw:v')"], "scale": [1, 1]}}}}
 
 
 def write_river(rp, bp, blockbench=None):
@@ -122,14 +132,18 @@ def write_river(rp, bp, blockbench=None):
     tex.save(os.path.join(rp, "textures", "entity", "bw_azure_river.png"))
     json.dump(river_animation(), open(os.path.join(rp, "animations", "bw_azure_river.animation.json"), "w"), indent=1)
     json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": "bw:azure_river", "materials": {"default": "entity_alphatest_one_sided"},
+        "identifier": "bw:azure_river", "materials": {"default": "entity_alphatest"},
         "textures": {"default": "textures/entity/bw_azure_river"}, "geometry": {"default": "geometry.bw.azure_river"},
         "animations": {"flow": "animation.bw.azure_river.flow"}, "scripts": {"animate": ["flow"]},
-        "render_controllers": ["controller.render.bw.water_dragon"]}}}, open(os.path.join(rp, "entity", "bw_azure_river.entity.json"), "w"), indent=1)
+        "render_controllers": ["controller.render.bw.azure_river"]}}}, open(os.path.join(rp, "entity", "bw_azure_river.entity.json"), "w"), indent=1)
+    json.dump(river_controller(), open(os.path.join(rp, "render_controllers", "bw_azure_river.render_controllers.json"), "w"), indent=1)
     json.dump({"format_version": "1.21.0", "minecraft:entity": {
         "description": {"identifier": "bw:azure_river", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
                         "properties": {"bw:phase": {"type": "float", "range": [-100000.0, 100000.0], "default": 0.0, "client_sync": True},
                                        "bw:pitch": {"type": "float", "range": [-90.0, 90.0], "default": 0.0, "client_sync": True},
+                                       "bw:len": {"type": "float", "range": [0.0, 8.0], "default": 1.0, "client_sync": True},
+                                       "bw:wid": {"type": "float", "range": [0.0, 2.0], "default": 1.0, "client_sync": True},
+                                       "bw:v": {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True},
                                        "bw:fade": {"type": "float", "range": [0.0, 2.0], "default": 1.0, "client_sync": True}}},
         "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
         "components": {
@@ -176,7 +190,7 @@ def stream_geometry():
     for i in range(LINKS):
         z0 = -i * LINK_LEN; w = BAND_W * taper(i)
         bones.append({"name": f"l{i}", "parent": "spin" if i == 0 else f"l{i - 1}", "pivot": [0, 16, z0], "rotation": [0, 0, TWIST / LINKS],
-                      "cubes": [{"origin": [-w / 2, 16, z0 - LINK_LEN - 0.15], "size": [w, 0, LINK_LEN + 0.3],
+                      "cubes": [{"origin": [-w / 2, 15.95, z0 - LINK_LEN - 0.15], "size": [w, 0.1, LINK_LEN + 0.3],
                                  "uv": {"up": {"uv": [0, i * vstep], "uv_size": [48, vstep]}, "down": {"uv": [48, i * vstep], "uv_size": [48, vstep]}}}]})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.azure_stream", "texture_width": 96, "texture_height": 320,
@@ -195,7 +209,7 @@ def stream_controller():
     """Its own render controller: the band's painting scrolls down it toward the tail, faster than the wielder runs."""
     return {"format_version": "1.8.0", "render_controllers": {"controller.render.bw.azure_stream": {
         "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
-        "uv_anim": {"offset": [0, "math.mod(query.anim_time * 1.6, 1.0)"], "scale": [1, 1]}}}}
+        }}}
 
 
 def write_stream(rp, bp, blockbench=None):
@@ -204,7 +218,7 @@ def write_stream(rp, bp, blockbench=None):
     tex.save(os.path.join(rp, "textures", "entity", "bw_azure_stream.png"))
     json.dump(stream_animation(), open(os.path.join(rp, "animations", "bw_azure_stream.animation.json"), "w"), indent=1)
     json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": "bw:azure_stream", "materials": {"default": "entity_alphatest_one_sided"},
+        "identifier": "bw:azure_stream", "materials": {"default": "entity_alphatest"},
         "textures": {"default": "textures/entity/bw_azure_stream"}, "geometry": {"default": "geometry.bw.azure_stream"},
         "animations": {"flow": "animation.bw.azure_stream.flow"}, "scripts": {"animate": ["flow"]},
         "render_controllers": ["controller.render.bw.azure_stream"]}}}, open(os.path.join(rp, "entity", "bw_azure_stream.entity.json"), "w"), indent=1)

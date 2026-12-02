@@ -4,7 +4,7 @@
   "description": {
    "identifier": "bw:azure_river",
    "materials": {
-    "default": "entity_alphatest_one_sided"
+    "default": "entity_alphatest"
    },
    "textures": {
     "default": "textures/entity/bw_azure_river"
@@ -21,7 +21,7 @@
     ]
    },
    "render_controllers": [
-    "controller.render.bw.water_dragon"
+    "controller.render.bw.azure_river"
    ]
   }
  }
