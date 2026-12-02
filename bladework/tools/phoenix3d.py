@@ -223,7 +223,7 @@ def flight(path, frames=12, size=(640, 720)):
             P[f"wing{n}"] = (0, sg * s_(-40) * 6, -sg * (s_(0) * amp - (6 if not glide else -30))); P[f"wingB{n}"] = (0, 0, -sg * s_(-55) * 16); P[f"wingC{n}"] = (0, 0, -sg * s_(-110) * 14)
             P[f"leg{n}"] = (s_(30) * 6 + (58 if glide else 0), 0, 0)
         for i in range(7): P[f"plume{i}"] = (s_(-60 - i * 23) * 7 + (4 if glide else 0), s_(-i * 51) * 6, s_(-i * 37) * 4)
-        if glide: P["body"] = (20, 0, 0); P["neck"] = (-4 + s_(120) * 4, 0, 0); P["head"] = (-18 + s_(170) * 4, 0, 0)
+        if glide: P["body"] = (50, 0, 0); P["neck"] = (-22 + s_(120) * 4, 0, 0); P["head"] = (-16 + s_(170) * 4, 0, 0)
         return P
     views = ((False, 155, 8, 3.7, np.array([0.0, 40 + lift * 0.42, 8.0]), np.array([0.25, 1.0])), (True, 112, 2, 3.6, np.array([0.0, 46 + lift, 24.0]), np.array([1.0, 0.12])))    # (… and which way the fire trails)
     def heat(v):                                                                        # a flame's colour along its length: white-gold, gold, orange, red, crimson
