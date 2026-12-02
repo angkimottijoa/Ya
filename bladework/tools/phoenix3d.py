@@ -45,12 +45,14 @@ def mass(b, c, s, frame=I3, mat="gold", sg=1):
 def ramp(first, n):
     """n materials running down the flame from `first` (0 = white-hot core) towards the dark ember."""
     return tuple(RAMP[min(len(RAMP) - 1, int(round(first + k * (len(RAMP) - 1 - first) / max(1, n - 0.2))))] for k in range(n))
+DETAIL = 0.67             # how finely each flame is cut: 1 is the full model, less is lighter for a phone or tablet to draw
 def feather(b, root, d, wide, L, w, first=1, sg=1, curl=3.0, bend=0.0, t=0.7, n=5, last=4.4):
     """One feather, a tongue of flame: a thin vane of n cuboids, broadest a third of the way out and pointed at the tip,
     hot at the quill and cooling to red at the tip."""
-    sh = np.array([0.8, 1.0, 0.92, 0.7, 0.42, 0.24][:n]); ln = np.array([0.24, 0.26, 0.24, 0.2, 0.16, 0.12][:n]); ln = ln / ln.sum() * L * 1.22
-    mats = tuple(RAMP[min(len(RAMP) - 1, int(round(first + k * (last - first) / (n - 1))))] for k in range(n))
-    chain(b, root, d, wide, sh * w, np.full(n, t), ln, curl, bend, mats, sg=sg)
+    m = max(2, int(round(n * DETAIL))); u = np.linspace(0, 1, m); u6 = np.linspace(0, 1, 6)                                   # (fewer, longer pieces keep the same outline: its width and its bends are resampled)
+    sh = np.interp(u, u6, [0.8, 1.0, 0.92, 0.7, 0.42, 0.24]) if m > 2 else np.array([1.0, 0.5]); ln = np.interp(u, u6, [0.24, 0.26, 0.24, 0.2, 0.16, 0.12]); ln = ln / ln.sum() * L * 1.22
+    mats = tuple(RAMP[min(len(RAMP) - 1, int(round(first + k * (last - first) / (m - 1))))] for k in range(m))
+    chain(b, root, d, wide, sh * w, np.full(m, t), ln, curl * n / m, bend * n / m, mats, sg=sg)
 
 def grow(root, k):
     """Makes a bone and everything that hangs from it k times as large, about that bone's pivot."""
@@ -86,7 +88,7 @@ def assemble():
     def rise(b, root, L, sg=1, lean=(0, 0, 0.45), w=2.8):
         """Fire goes up: a tongue of flame standing off the bird, wavering, with embers leaving its tip."""
         d = unit(np.array([float(rnd.uniform(-0.25, 0.25)), 1.0, 0.0]) + lean); lick(b, root, d, (1, 0, 0), L, w, first=1.6, last=5.0, sg=sg, n=5)
-        if rnd.random() < 0.3: sparks(b, np.asarray(root, float) + d * L * 1.05, d, 2, sg, 1.3)
+        if rnd.random() < 0.2: sparks(b, np.asarray(root, float) + d * L * 1.05, d, 2, sg, 1.3)
     # the body: lean, a raptor's - a chest no broader than it must be, tapering long to the tail; flames lie down it like feathers
     mass(B, C + ax * 4, (14.5, 15, 18), Fb, "amber"); mass(B, C - ax * 6, (11.5, 11.5, 17), Fb, "amber"); mass(B, C - ax * 15, (8, 8, 14), Fb, "amber")
     mass(B, C + ax * 8 - up * 10.0, (12, 13, 18), Fb, "amber")
@@ -144,8 +146,8 @@ def assemble():
             feather(b, p + [0, 0, 3.0], d, wd, L, 7.6 if prim else 9.4, first=1.5 + 0.8 * u, sg=sg, n=6, curl=-2.2 + float(rnd.uniform(-8, 8)), bend=-6 + float(rnd.uniform(-8, 6)), last=5.0)       # flight feathers (behind)
             feather(b, p + [0, 0, 0.0], d + [0, 0, -0.2], wd, L * (0.52 if prim else 0.62), float(rnd.uniform(6.4, 8.4)), first=1.6 + 0.9 * u, sg=sg, n=4, curl=float(rnd.uniform(-9, 7)), bend=-5 + float(rnd.uniform(-5, 4)), last=4.6)     # greater coverts
             feather(b, p + [0, 0, -3.0], d + [0, 0, -0.9], wd, L * float(rnd.uniform(0.26, 0.38)), float(rnd.uniform(5.8, 7.6)), first=1.6 + 0.9 * u, sg=sg, n=3, curl=float(rnd.uniform(-8, 8)), bend=-4 + float(rnd.uniform(-5, 3)), last=3.4 + 0.8 * uu)   # lesser coverts
-            rise(b, p + [0, 1.0, -1.0], float(rnd.uniform(7, 13)) * (1 if i % 2 else 0.6), sg, lean=(0.15, 0, 0.6))                              # fire standing off the wing's upper edge
-            if i % 2 == 0: sparks(b, p + unit(d) * L * 1.02 + [0, 0, 3.0], d, 3, sg, 1.6 if prim else 1.3)                                    # embers leaving the feather tips
+            if i % 2: rise(b, p + [0, 1.0, -1.0], float(rnd.uniform(9, 16)), sg, lean=(0.15, 0, 0.6))                              # fire standing off the wing's upper edge
+            if i % 3 == 0: sparks(b, p + unit(d) * L * 1.02 + [0, 0, 3.0], d, 2, sg, 1.6 if prim else 1.3)                                    # embers leaving the feather tips
         for i in range(6):                                                                # loose flames trailing off the hind edge by the body
             th = math.radians(-94 - i * 6); lick(wa, S + [0.5 + i * 0.5, -3 - i * 0.5, 3.0 + i * 0.6], (math.cos(th), math.sin(th), 0.7), (-math.sin(th), math.cos(th), 0), (14, 22, 16, 26, 18, 28)[i], 3.6, first=2.0, last=5.0, sg=sg)
     sides2(wing)
@@ -169,11 +171,11 @@ def assemble():
         a = abs(sx); t_ = bone(f"plume{i}", B, R + [sx * 0.7, 0, 0]); Lk = (1.0, 0.82, 0.6)[a] * (1.0 if sx <= 0 else 0.9); sgn = (1 if sx >= 0 else -1) * (1 if i % 2 else -1); ph = float(rnd.uniform(0, 1.5))
         def pt(t):
             return np.array([sx * (0.8 + 9.5 * t ** 0.9) + sgn * 3.6 * math.sin(t * math.pi * 1.8 + ph) * t, R[1] - 120 * Lk * t + ((i * 29) % 5 - 2) * 9.0 * t + sgn * 4 * math.sin(t * math.pi * 1.3 + ph) * t, R[2] + 2 + (72 - a * 4) * t * (1.3 - 0.55 * t) + ((i * 37) % 7 - 3) * 1.4 * t])
-        path = [pt(t) for t in np.linspace(0, 1, 7)]; n_ = 16; wm = (13.0, 10.0, 8.0)[a]
-        grade = ("gold", "amber", "amber", "amber", "flame", "flame", "flame", "flame", "crimson", "crimson", "crimson", "crimson", "crimson", "ember", "ember", "ember")
+        path = [pt(t) for t in np.linspace(0, 1, 7)]; n_ = 12; wm = (13.0, 10.0, 8.0)[a]
+        grade = ("gold", "amber", "amber", "flame", "flame", "flame", "crimson", "crimson", "crimson", "crimson", "ember", "ember")
         P = ribbon(t_, path, n_, wm, grade, t=(1.8, 0.9), w0=5.4, tw=(sx * 0.3, sgn * 1.0))
         for q in range(3): lick(B, R + ax * 5 + [sx * 1.6 + float(rnd.uniform(-1, 1)), float(rnd.uniform(-2, 2)), float(rnd.uniform(-2, 2))], unit(P[3] - P[0] + [float(rnd.uniform(-4, 4)), 0, float(rnd.uniform(-4, 4))]), (1, 0, 0), float(rnd.uniform(16, 26)), 4.6, first=1.8, last=4.6)
-        ribbon(t_, path, n_, wm * 0.3, ("amber", "amber", "amber", "amber", "amber", "amber", "amber", "amber", "amber", "flame", "flame", "flame", "flame", "crimson", "crimson", "crimson"), t=(2.4, 1.4), w0=1.4, tw=(sx * 0.3, sgn * 1.0))                      # (a hot quill at its root only)
+        ribbon(t_, path, n_, wm * 0.3, ("amber", "amber", "amber", "amber", "amber", "amber", "flame", "flame", "flame", "crimson", "crimson", "crimson"), t=(2.4, 1.4), w0=1.4, tw=(sx * 0.3, sgn * 1.0))                      # (a hot quill at its root only)
         for k in range(3, n_ - 1, 2):                                                                                                    # flames licking off its edges
             d = unit(P[k + 1] - P[k]); side = unit(np.cross(d, (0, 0.3, 1)) + [1e-6, 0, 0]); s2 = 1 if (k // 2 + i) % 2 else -1
             lick(t_, P[k] + side * s2 * wm * 0.3, unit(d * 0.85 + side * s2 * 0.5), side * -s2, float(rnd.uniform(9, 15)), 2.8, first=min(4.0, 1.2 + k * 0.2), last=5.0)
