@@ -143,10 +143,10 @@ of water stored up unseen (six at most are kept, for twelve seconds after the la
 them. (1) The currents level out, tighten, sink into one band and thicken, closing up into a single rope of water
 turning round the wielder - still flat strokes. (2) At the head of that rope a dragon comes out - a model in the round,
 `bw:water_dragon` - and its body swells out along the rope, segment after segment, while it runs once round the
-wielder, wound in a ring about them; the rope ahead of its growing tail is still water, running into it. (3) As the
-wielder lunges the ring opens out into a line, and the two charge side by side, the dragon weaving and riding up and
-down, drawing ahead, striking and carrying along whatever its jaws meet, with cuts of water leaping along beside it and
-waves thrown up at its flanks. (4) At the end of the run it breaks over whatever is ahead and is gone into spray (about four seconds from the cut to the spray). It
+wielder, wound in a ring about them; the rope ahead of its growing tail is still water, running into it. (3) The ring opens and the
+wielder leaps up out of it; for three seconds wielder and dragon charge side by side through the air, the dragon
+weaving and riding up and down, striking and carrying along whatever its jaws meet, with cuts of water leaping beside
+it and waves thrown up at its flanks, and at the end they dive down together. (4) At the end of the run it breaks over whatever is ahead and is gone into spray (about four seconds from the cut to the spray). It
 never climbs: it stays at the wielder's side. The more currents were stored, the larger (0.5 to 0.85 of full size) and
 stronger the dragon.
 

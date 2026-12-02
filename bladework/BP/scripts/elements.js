@@ -104,8 +104,10 @@ const SEG_BLOCKS = 9 / 16, COIL = 10, RING_Y = 0.6, GROW = 25;         // (from 
 function waterDragon(player, st, cur, h, th, base) {
   const dim = player.dimension, stored = currentsOf(player), power = stored / CURRENT_MAX, size = 0.5 + 0.35 * power;
   currents.delete(player.id);
-  const GATHER = 10, TURN = 12, UNWIND = 8, RUN = 44, STEP = 250 / TURN, FAR = 14, live = () => alive(player) && st.cur === cur;
-  let anchor = null;                                                                  // once the wielder's own move is over the dragon runs on from where they stood
+  const GATHER = 6, TURN = 8, UNWIND = 5, RUN = 60, DIVE = 16, STEP = 250 / TURN, live = () => alive(player) && st.cur === cur;
+  let anchor = null;                                                                  // should the wielder be stopped, the dragon runs on from where they were
+  // The wielder is given over to the art: no other move until it ends, and they fall slowly while they ride the leap
+  st.busyUntil = Math.max(st.busyUntil, h.t + GATHER + TURN + UNWIND + RUN + 2);
   const r = SEG_BLOCKS * size / (COIL * Math.PI / 180), off = 1.3 + 0.9 * size;        // the ring the wound dragon makes; how far to the side it runs
   let f = facing(player), side = rightOf(f), dragon = null, done = false, last = null, way = { x: f.x, y: 0, z: f.z };
   const F3 = () => ({ x: f.x, y: 0, z: f.z });
@@ -194,7 +196,7 @@ function waterDragon(player, st, cur, h, th, base) {
     if (done) return;
     if (!live()) { dismiss(); return; }
     const u = (1 - Math.cos(Math.PI * j / UNWIND)) / 2;
-    if (j % 2) knock(player, f, 0.9, 0);
+    if (j === 1) { knock(player, f, 0.5, 0.75); effect(player, "slow_falling", RUN + UNWIND + 10, 0); }      // the wielder leaps up out of the coil
     steer(beside(0.9 * u, r + (off - r) * u, RING_Y + 0.35 * u), F3(), COIL * (1 - u));
     if (j === 2) sfx(player, "bw.el_swish", 0.9, 0.7);
     leap(j + 2);
@@ -203,20 +205,22 @@ function waterDragon(player, st, cur, h, th, base) {
   const leap = k => {
     const lat = (k % 4 === 1 ? 0.5 : 1.7) * off, back = 1.5 + (k % 3) * 1.6 + 2 * size, out = k % 4 === 1 ? -0.35 : 0.35, n = { x: side.x * out - f.x * 0.35, y: 0.87, z: side.z * out - f.z * 0.35 }, nl = Math.hypot(n.x, n.y, n.z);      // (each stands aslant: seen from behind, from the side and from above)
     const base = last ?? player.location;
-    current(dim, { x: base.x - f.x * back + side.x * (lat - off), y: player.location.y + 0.5, z: base.z - f.z * back + side.z * (lat - off) }, { x: n.x / nl, y: n.y / nl, z: n.z / nl }, 1.2 + (k % 3) * 0.4 + 0.6 * size, 0.45, k * 70);
+    current(dim, { x: base.x - f.x * back + side.x * (lat - off), y: base.y - 0.5, z: base.z - f.z * back + side.z * (lat - off) }, { x: n.x / nl, y: n.y / nl, z: n.z / nl }, 1.2 + (k % 3) * 0.4 + 0.6 * size, 0.45, k * 70);
   };
   const struck = new Set(), T0 = GATHER + TURN + UNWIND;
   for (let k = 1; k <= RUN; k++) after(T0 + k, () => {
     if (done) return;
     if (!alive(player)) { dismiss(); return; }
-    if (!anchor && (!live() || T0 + k >= cur.move.dur - 1)) anchor = { x: player.location.x, y: player.location.y, z: player.location.z };
-    if (!anchor && k % 3 === 1) knock(player, f, 1.0, 0);                               // the wielder runs with it while their own move lasts
-    const p = beside(0.9 + FAR * (k / RUN) ** 1.3, off + Math.sin(k * 0.6) * 0.3, 1.25 + Math.sin(k * 0.7) * 0.4);      // it rides up and down and weaves as it goes
-    steer(p, F3(), 0, -Math.cos(k * 0.7) * 11);
+    if (!anchor && !live()) anchor = { x: player.location.x, y: player.location.y, z: player.location.z };
+    const diving = k > RUN - DIVE;
+    if (!anchor && k % 2 === 1) knock(player, f, diving ? 1.15 : 0.95, diving ? -0.45 : 0.08);    // carried along through the air beside it - and at the end, down
+    const lead = 1.4 + Math.min(1, k / 10) * 1.2;
+    const p = beside(lead, off + Math.sin(k * 0.45) * 0.35, (diving ? 0.6 : 1.0) + Math.sin(k * 0.5) * 0.35);       // it keeps level with the wielder, weaving and riding up and down
+    steer(p, F3(), 0, diving ? 24 : -Math.cos(k * 0.5) * 11);
     leap(k);
     if (k % 2) for (const sgn of [-1, 1]) {                                             // and waves thrown up on either side of it
       const back = (1.5 + (k % 4) * 1.4) * size, wide = sgn * (0.7 + 0.6 * size);
-      sprite(dim, "bw:el_wave", { x: p.x - f.x * back + side.x * wide, y: player.location.y + 0.8, z: p.z - f.z * back + side.z * wide }, 1.8 + 1.4 * size, 0.5);
+      sprite(dim, "bw:el_wave", { x: p.x - f.x * back + side.x * wide, y: p.y - 0.4, z: p.z - f.z * back + side.z * wide }, 1.8 + 1.4 * size, 0.5);
     }
     for (const e of h.near(add(p, F3(), 1.2 * size), 1.5 + 1.3 * size)) {               // what its jaws meet is struck and carried along
       if (struck.has(e.id)) continue;
@@ -229,7 +233,7 @@ function waterDragon(player, st, cur, h, th, base) {
   after(T0 + RUN + 1, () => {
     if (done) return;
     if (!alive(player)) { dismiss(); return; }
-    const end = beside(FAR + 2.4), T = { x: end.x - side.x * off * 0.5, y: (anchor ?? player.location).y, z: end.z - side.z * off * 0.5 };
+    const end = beside(3.0, off, 0.5), T = { x: end.x - side.x * off * 0.5, y: (anchor ?? player.location).y, z: end.z - side.z * off * 0.5 };      // where the two come down
     steer(end, F3(), 0);
     sfx(player, "bw.el_geyser", 1, 0.7); sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.thud", 1, 0.6); sfx(player, "bw.el_roar", 0.7, 1.25); shake(player, 0.9, 0.4);
     starburst(dim, at(T, 1), 6, th.alt);
@@ -244,7 +248,7 @@ function waterDragon(player, st, cur, h, th, base) {
       const dx = e.location.x - T.x, dz = e.location.z - T.z, l = Math.hypot(dx, dz);
       after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: dx / l, z: dz / l } : { x: f.x, z: f.z }, 0.9, 0.25); });
     }
-    for (let j = 1; j <= 4; j++) after(j, () => { if (dragon && !done) steer(beside(FAR + 2.4 + j * 1.1), F3(), 0); });     // it runs on a little way, and is gone into spray
+    for (let j = 1; j <= 4; j++) after(j, () => { if (dragon && !done) steer(beside(3.0 + j * 1.1, off, 0.4), F3(), 0, 10); });     // it runs on a little way, and is gone into spray
     after(5, dismiss);
   });
 }
@@ -257,7 +261,7 @@ function waterDragon(player, st, cur, h, th, base) {
 export function elementSkill(player, st, cur, h) {
   const el = cur.w.el, th = ELEMENTS[el].palette[3], dim = player.dimension, base = cur.w.dmg;
   const live = () => alive(player) && st.cur === cur;
-  const climax = { tide: 10, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon takes shape as its currents have gathered)
+  const climax = { tide: 6, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon takes shape as its currents have gathered)
   const mote = { tide: "bw:el_bubble", ember: "bw:el_ash", storm: "bw:el_static", frost: "bw:el_snow" }[el];
   sfx(player, { tide: "bw.el_bubble", ember: "bw.el_burning", storm: "bw.el_zap", frost: "bw.el_chill" }[el], 0.8, 0.9);
   // 1. gathering: the element rises round the wielder, closer and thicker as the climax nears
