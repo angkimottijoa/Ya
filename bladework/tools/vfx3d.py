@@ -105,7 +105,7 @@ def river_geometry():
     wide (bw:wid), turned about its length (bw:phase) and pitched (bw:pitch). The script lays one each tick from where
     the last one ended along the wielder's path, so the band grows behind them as they run."""
     bones = [{"name": "root", "pivot": [0, 0, 0]}, {"name": "orient", "parent": "root", "pivot": [0, 0, 0],
-              "cubes": [{"origin": [-13, -0.05, -8], "size": [26, 0.1, 16],
+              "cubes": [{"origin": [-14, -0.05, -8], "size": [28, 0.1, 16],
                          "uv": {"up": {"uv": [0, 0], "uv_size": [48, 16]}, "down": {"uv": [48, 0], "uv_size": [48, 16]}}}]}]
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.azure_river", "texture_width": 96, "texture_height": 320,

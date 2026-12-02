@@ -362,7 +362,7 @@ function azureDragon(player, st, cur, h, th, base) {
     let turn = heading === null ? 0 : Math.atan2(u.x, u.z) - heading; heading = Math.atan2(u.x, u.z); turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     run += len; trail = { x: l.x, y: l.y, z: l.z };
     const phi = run / 10 * Math.PI * 2, R0 = 0.6 + 0.2 * Math.sin(run * 0.4);                  // (round the path once every ten blocks, about half a block out)
-    const H = { x: l.x - u.x * 0.8 + n.x * Math.cos(phi) * R0, y: l.y + 0.9 + Math.sin(phi) * R0 * 0.8, z: l.z - u.z * 0.8 + n.z * Math.cos(phi) * R0 };
+    const H = { x: l.x - u.x * 0.4, y: l.y + 0.55 + 0.25 * Math.sin(phi * 2), z: l.z - u.z * 0.4 };       // (right on the track they ran, seen from above; it only rises and falls a little as it rolls)
     if (lastH) {
       const dx = H.x - lastH.x, dy = H.y - lastH.y, dz = H.z - lastH.z, hl = Math.hypot(dx, dz), sl = Math.hypot(hl, dy);
       if (sl > 0.05) {
