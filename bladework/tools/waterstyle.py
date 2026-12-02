@@ -1,0 +1,254 @@
+"""The small water effects, drawn in the Azure Dragon cut's own style (the mosaic cut the client chose): bodies of water as
+bands of navy, deep blue, blue and pale blue with a thin darker line where one band meets the next and a black ink brush
+line running through, torn cauliflower clumps of white foam with crack lines and a pale shade underneath, round foam
+balls flung ahead, and a black ink outline round it all. Every sprite keeps the size and frame count it had before, so the
+particles that show it need no change.
+
+    wave     6 frames  64x40   a hump of water rearing and curling over, foam riding its crest, balls flung off
+    geyser   6 frames  48x128  a column of water bursting up, a crown of foam at its top, clumps down its sides
+    surge    6 frames  160x48  a thrust of water on its side, head to the right, foam breaking at its point
+    rope     6 frames  80x48   a length of the dragon's water body, foam running along its back
+    current  7 frames  96x96   a crescent current (the cut itself, drawn small)
+    drop     16x16             a drop of water
+    bubble   16x16             a ball of foam
+"""
+import math, random
+import numpy as np
+from PIL import Image
+
+INK = (4, 6, 16); NAVY = (11, 58, 138); DARK = (10, 111, 194); BASE = (30, 174, 232); HI = (127, 224, 255)
+SKYC = (159, 228, 255); WHITE = (255, 255, 255); FOAMSH = (196, 236, 255)
+
+
+def _noise(x, y, seed=0):
+    xi, yi = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64); xf, yf = x - xi, y - yi
+    def h(a, b): v = (a * 374761393 + b * 668265263 + seed * 982451653) & 0xFFFFFFFF; v = (v ^ (v >> 13)) * 1274126177 & 0xFFFFFFFF; return (v & 0xFFFF) / 65535.0
+    sx, sy = xf * xf * (3 - 2 * xf), yf * yf * (3 - 2 * yf)
+    return (h(xi, yi) * (1 - sx) + h(xi + 1, yi) * sx) * (1 - sy) + (h(xi, yi + 1) * (1 - sx) + h(xi + 1, yi + 1) * sx) * sy
+
+
+class Canvas:
+    def __init__(self, w, h):
+        self.w, self.h = w, h; self.img = np.zeros((h, w, 4)); self.yy, self.xx = np.mgrid[0:h, 0:w].astype(float)
+        self.body = np.zeros((h, w), bool); self.level = np.full((h, w), -1)
+    def put(self, m, col):
+        self.img[m, :3] = col; self.img[m, 3] = 255
+
+    def water(self, m, g, ink=None):
+        """Fill `m` with banded water; `g` runs 0 (the shaded side) to 1 (the lit side). `ink`: a mask for a black brush line."""
+        lv = np.digitize(g, [0.14, 0.36, 0.7, 0.86])                                   # navy, deep, blue, pale, sky
+        pal = np.array([NAVY, DARK, BASE, HI, SKYC]); self.img[m, :3] = pal[lv[m]]; self.img[m, 3] = 255
+        self.level[m] = lv[m]; self.body |= m
+        if ink is not None: self.put(ink & m, INK)
+
+    def clump(self, cx, cy, rad, seed):
+        """A torn cauliflower clump of foam: white lobes, a pale shade underneath, a couple of crack lines."""
+        r_ = random.Random(seed); xx, yy = self.xx, self.yy; m = np.zeros(xx.shape, bool)
+        for q in range(r_.randint(4, 6)):
+            ox, oy, rq = (r_.random() - 0.5) * rad * 0.9, (r_.random() - 0.5) * rad * 0.7, rad * (0.42 + r_.random() * 0.38)
+            d = np.hypot(xx - cx - ox, yy - cy - oy); ang = np.arctan2(yy - cy - oy, xx - cx - ox)
+            m |= d < rq * (1 + 0.11 * np.sign(np.sin(ang * r_.randint(5, 7) + q)))
+        self.put(m, WHITE)
+        self.put(m & (yy > cy + rad * 0.25), FOAMSH)
+        if rad >= 3.5:
+            crack = m & (np.abs(_noise(xx * 0.3 + seed, yy * 0.3, seed) - 0.5) < 0.03) & (np.hypot(xx - cx, yy - cy) < rad * 0.8)
+            self.put(crack, INK)
+        self.level[m] = 9
+        return m
+
+    def ball(self, x, y, rad, tail=None):
+        """A foam ball; with `tail` (dx, dy) stretched into a teardrop flying that way."""
+        xx, yy = self.xx, self.yy
+        m = np.hypot(xx - x, yy - y) < rad
+        if tail:
+            dx, dy = tail; al = (xx - x) * -dx + (yy - y) * -dy; pe = (xx - x) * -dy - (yy - y) * -dx
+            m |= (al > 0) & (al < rad * 2.2) & (np.abs(pe) < rad * (1 - al / (rad * 2.2)))
+        self.put(m, WHITE); self.put(m & (yy > y + rad * 0.35), FOAMSH); self.level[m] = 9
+
+    def finish(self, open_sides=()):
+        """The darker line where one band meets the next, then the black outline."""
+        img, lv = self.img, self.level; a = img[..., 3] > 0
+        edge = np.zeros(a.shape, bool)
+        for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            nl = np.roll(lv, (dy, dx), (0, 1)); edge |= self.body & (nl > lv) & (nl < 9) & (lv >= 0)
+        img[edge, :3] = (img[edge, :3] * 0.62).astype(int)
+        ring = np.zeros(a.shape, bool)
+        for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)): ring |= np.roll(a, (dy, dx), (0, 1))
+        ring &= ~a
+        if "x" in open_sides: ring[:, 0] = False; ring[:, -1] = False
+        img[ring, :3] = INK; img[ring, 3] = 255
+        return img
+
+
+def _sheet(frames):
+    return np.concatenate(frames, axis=1)
+
+
+def wave_frames(W=64, H=40, N=6):
+    out = []
+    for f in range(N):
+        cv = Canvas(W, H); xx, yy = cv.xx, cv.yy; ph = f / N
+        px_ = 26 + 10 * ph                                                              # the crest rolls on to the right
+        top = H - 5 - 22 * np.exp(-((xx - px_) / 13) ** 2) - 4 * np.exp(-((xx - px_ - 9) / 6) ** 2) * min(1, ph * 2)
+        top = np.minimum(top, H - 3 - 2 * np.sin(xx * 0.3 + f))
+        m = (yy >= top) & (yy < H - 1) & (xx > 1) & (xx < W - 2)
+        g = 1 - (yy - top) / np.maximum(H - 1 - top, 1)
+        ink = np.abs(yy - (top + (H - top) * 0.55 + 1.5 * np.sin(xx * 0.25 + f))) < 0.6
+        ink &= (xx > px_ - 18) & (xx < px_ + 8)
+        cv.water(m, g, ink)
+        r_ = random.Random(40 + f)                                                     # foam riding the crest, and its lip curling over
+        for k, ox in enumerate((-12, -6, 0, 6)):
+            x = px_ + ox; cv.clump(x, float(np.interp(x, xx[0], top[0])) + 1, 4.2 + 1.2 * (k == 2) + 0.6 * math.sin(f + k), 300 + k + 7 * f)
+        cv.clump(px_ + 11, float(np.interp(px_ + 6, xx[0], top[0])) + 4 + 3 * ph, 3.6, 330 + f)
+        for k in range(3):                                                             # balls flung off ahead
+            cv.ball(px_ + 14 + k * 5 + f * 1.5, 6 + k * 2 - f * 0.6, 2.2 - k * 0.5, tail=(1, -0.3))
+        out.append(cv.finish())
+    return _sheet(out)
+
+
+def geyser_frames(W=48, H=128, N=6):
+    out = []
+    for f in range(N):
+        cv = Canvas(W, H); xx, yy = cv.xx, cv.yy
+        crown = 26 - 3 * math.sin(f * 1.05)                                             # the crown rises and falls
+        cx = 24 + 2.2 * np.sin(yy * 0.07 + f * 1.05)
+        hw = 6.5 + 4.5 * np.clip((crown + 20 - yy) / 20, 0, 1) + 1.5 * np.sin(yy * 0.2 - f)
+        m = (np.abs(xx - cx) < hw) & (yy > crown - 6) & (yy < H - 2)
+        g = 1 - np.abs(xx - cx - hw * 0.25) / np.maximum(hw, 1)                         # lit a little right of centre
+        ink = (np.abs(xx - cx + hw * 0.45) < 0.6) & (np.sin(yy * 0.18 + f) > -0.3)
+        cv.water(m, g, ink)
+        for k in range(5):                                                             # clumps climbing its sides
+            y = H - 14 - k * 19 - (f * 3) % 19; side = 1 if k % 2 else -1
+            cv.clump(float(24 + side * (7 + k * 0.6)), y, 3.6 + k * 0.3, 500 + k + 11 * f)
+        for k, (ox, oy, rad) in enumerate(((0, 0, 9.5), (-8, 5, 7), (8, 5, 7.5), (-4, -7, 6.5), (5, -6, 6))):   # the crown of foam
+            cv.clump(24 + ox + math.sin(f + k), crown + oy, rad * (1 + 0.07 * math.sin(f * 1.3 + k)), 600 + k + 13 * f)
+        r_ = random.Random(80 + f)
+        for k in range(5):                                                             # balls flung up and out
+            a = -math.pi / 2 + (k - 2) * 0.55; d = 14 + f * 2 + (k % 2) * 4
+            cv.ball(24 + math.cos(a) * d, crown + math.sin(a) * d, 2.4 - (k % 3) * 0.5, tail=(math.cos(a), math.sin(a)))
+        out.append(cv.finish())
+    return _sheet(out)
+
+
+def surge_frames(W=160, H=48, N=6):
+    out = []
+    for f in range(N):
+        cv = Canvas(W, H); xx, yy = cv.xx, cv.yy; u = xx / (W - 1); ph = f * math.tau / N
+        mid = 24 + 6 * np.sin(u * 7.5 - ph) * (1 - 0.6 * u)                              # it snakes, less towards the point
+        th = 4 + 13 * np.clip(u / 0.7, 0, 1) ** 0.9 * np.clip((1.0 - u) / 0.12, 0.3, 1)   # a needle at the tail, thick behind the head
+        m = (np.abs(yy - mid) < th) & (xx > 2) & (xx < W - 10)
+        g = 1 - (yy - (mid - th)) / np.maximum(2 * th, 1)
+        tines = (u < 0.18) & (np.abs(((g * 3) % 1) - 0.5) < 0.22 * (1 - u / 0.18))       # the tail frays into strands
+        ink = np.abs(yy - (mid + th * 0.15)) < 0.6
+        ink &= (u > 0.25) & (u < 0.85) & (np.sin(u * 30 + f) > -0.5)
+        cv.water(m & ~tines, g, ink)
+        for k in range(6):                                                             # clumps riding its back
+            uu = 0.3 + k * 0.1 + 0.02 * math.sin(f + k); x = uu * (W - 1)
+            cv.clump(x, float(np.interp(x, xx[0], (mid - th)[0])) + 1, 3.2 + k * 0.55, 700 + k + 9 * f)
+        hx = 0.9 * (W - 1); hy = float(np.interp(hx, xx[0], mid[0]))                      # the head breaking in foam
+        for k, (ox, oy, rad) in enumerate(((0, -4, 8), (5, 4, 6.5), (-6, 3, 6), (9, -2, 5))):
+            cv.clump(hx + ox, hy + oy, rad * (1 + 0.08 * math.sin(f + k)), 760 + k + 9 * f)
+        for k in range(3):
+            cv.ball(hx + 14 + k * 5, hy - 6 + k * 3 + math.sin(f + k), 2.6 - k * 0.6, tail=(1, 0.1))
+        out.append(cv.finish())
+    return _sheet(out)
+
+
+def rope_frames(W=80, H=48, N=6):
+    """Tiles end to end along the dragon's body: open at both ends, with the same profile there."""
+    out = []
+    for f in range(N):
+        cv = Canvas(W, H); xx, yy = cv.xx, cv.yy; ph = f * math.tau / N
+        mid = 24 + 3 * np.sin(xx / W * math.tau - ph)
+        th = 15 + 2 * np.sin(xx / W * math.tau * 2 - ph)
+        m = np.abs(yy - mid) < th
+        g = 1 - (yy - (mid - th)) / np.maximum(2 * th, 1)
+        ink = (np.abs(yy - (mid + th * 0.25)) < 0.6) & (np.sin(xx / W * math.tau * 3 - ph) > -0.4)
+        cv.water(m, g, ink)
+        for k in range(3):                                                             # foam running along its back
+            x = ((k + 0.5) / 3 * W + f / N * W / 3) % W
+            for xs in (x, x - W, x + W):
+                cv.clump(xs, float(np.interp(x, xx[0], (mid - th)[0])) + 1.5, 4.2 + 0.8 * math.sin(f + k), 900 + k)
+        out.append(cv.finish(open_sides="x"))
+    return _sheet(out)
+
+
+def current_frames():
+    import elemfx
+    old = elemfx.SN; elemfx.SN = 96
+    try:
+        xx, yy, r, a, t, on = elemfx._polar(); tt = (a + elemfx.SPAN / 2) / elemfx.SPAN; out = []
+        for k, (lo, hi) in enumerate(elemfx.REVEAL):
+            fr = elemfx.stroke_azure_mosaic(k)
+            if k < 5: fr[(tt < lo) | ((tt > hi + 0.02) & (hi < 1))] = 0
+            out.append(fr)
+    finally:
+        elemfx.SN = old
+    return _sheet(out)
+
+
+def drop():
+    cv = Canvas(16, 16); xx, yy = cv.xx, cv.yy
+    m = (np.hypot(xx - 7.5, yy - 10) < 4.4) | ((yy < 10) & (yy > 1.5) & (np.abs(xx - 7.5) < (yy - 1.5) * 0.48))
+    cv.water(m, 1 - (yy - 2) / 12, None)
+    cv.put((np.hypot(xx - 6, yy - 8.5) < 1.3), WHITE)
+    return cv.finish()
+
+
+def bubble():
+    cv = Canvas(16, 16); xx, yy = cv.xx, cv.yy
+    m = np.hypot(xx - 7.5, yy - 7.5) < 6.2
+    cv.put(m, WHITE); cv.put(m & (yy > 9), FOAMSH); cv.put(m & (np.abs(np.hypot(xx - 9, yy - 6) - 3.2) < 0.55) & (xx > 8), INK)
+    return cv.finish()
+
+
+def save(arr, path):
+    Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA").save(path)
+
+
+def write_all(folder):
+    import os
+    for name, fn in (("bw_el_wave", wave_frames), ("bw_el_geyser", geyser_frames), ("bw_el_surge", surge_frames),
+                     ("bw_el_rope", rope_frames), ("bw_el_current", current_frames), ("bw_el_drop", drop), ("bw_el_bubble", bubble)):
+        save(fn(), os.path.join(folder, name + ".png"))
+
+
+def flood_frames(S=256, N=7):
+    """The flood, seen from above, lying on the ground: a ring of white foam with a torn, toothed edge and crack lines,
+    a band of pale blue water just inside it, spreading outward frame by frame, foam balls thrown off its edge, and at
+    the end breaking up into clumps (as the references: the splash spreading out over the floor round the blow)."""
+    out = []; c = (S - 1) / 2
+    for k in range(N):
+        cv = Canvas(S, S); xx, yy = cv.xx, cv.yy; r = np.hypot(xx - c, yy - c); ang = np.arctan2(yy - c, xx - c)
+        prog = (k + 1) / N
+        R = (0.22 + 0.68 * prog ** 0.75) * c
+        teeth = 0.07 * c * (np.abs(np.sin(ang * 23 + k)) ** 3) + 0.05 * c * (_noise((ang + 3.2) * 9, k * 0.7, 21) - 0.5)
+        bw = (0.2 - 0.07 * prog) * c; wb = (0.07 + 0.03 * (1 - prog)) * c
+        outer = R + teeth; inner = R - bw + 0.04 * c * (_noise((ang + 3.2) * 6, k, 22) - 0.5)
+        water = (r < inner) & (r > inner - wb)
+        foam = (r >= inner) & (r < outer)
+        if k == 0: water = r < inner; foam = (r >= inner) & (r < outer)
+        if k >= N - 2:                                                                          # breaking up at the end
+            brk = _noise(xx * 0.06, yy * 0.06, 30 + k) > (0.42 if k == N - 2 else 0.55)
+            water &= brk; foam &= brk
+        g = (r - (inner - wb)) / np.maximum(wb, 1)
+        cv.water(water, 0.55 + 0.45 * g)
+        cv.put(foam, WHITE); cv.level[foam] = 9
+        cv.put(foam & (r < inner + bw * 0.35), FOAMSH)                                          # the shade on its inner side
+        crack = foam & (np.abs(_noise(xx * 0.09 + k, yy * 0.09, 40) - 0.5) < 0.018)               # crack lines
+        crack |= foam & (np.abs(np.sin(ang * 17 + k * 0.5)) < 0.05) & (r > inner + bw * 0.3) & (r < outer - 4)   # and the radial tears
+        cv.put(crack, INK)
+        rnd = random.Random(500 + k)
+        for q in range(int(14 + 10 * prog)):                                                    # cauliflower clumps riding the edge
+            a = rnd.random() * math.tau; rr = R + rnd.uniform(-0.3, 0.6) * bw
+            if k >= N - 2 and rnd.random() < 0.5: continue
+            cv.clump(c + math.cos(a) * rr, c + math.sin(a) * rr, (0.045 + 0.03 * rnd.random()) * c, 1000 + q + 37 * k)
+        for q in range(16 if k < N - 1 else 8):                                                 # foam balls flung off outward
+            a = rnd.random() * math.tau; rr = min(R + bw * 0.4 + (6 + rnd.random() * 18) * (0.5 + prog), c - 6)
+            cv.ball(c + math.cos(a) * rr, c + math.sin(a) * rr, 2 + rnd.random() * 3, tail=(math.cos(a), math.sin(a)))
+        img = cv.finish(); al_ = img[..., 3] > 0; ring2 = np.zeros(al_.shape, bool)
+        for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)): ring2 |= np.roll(al_, (dy, dx), (0, 1))
+        ring2 &= ~al_; img[ring2, :3] = INK; img[ring2, 3] = 255                                # (a heavier ink edge: it is drawn large)
+        img[:3, :, 3] = 0; img[-3:, :, 3] = 0; img[:, :3, 3] = 0; img[:, -3:, 3] = 0
+        out.append(img)
+    return _sheet(out)

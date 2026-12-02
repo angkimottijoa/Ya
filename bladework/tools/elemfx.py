@@ -917,7 +917,7 @@ def stroke_azure_streak(frame=2, kind="cut"):
     out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
     return out
 
-STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
+STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
 def strokes(folder):
     global SN
     for el, paint in (("azure", stroke_azure), ("azure_great", lambda k: stroke_azure(k, "great")), ("azure_twin", lambda k: stroke_azure(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("azure_streak", stroke_azure_streak), ("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
@@ -962,7 +962,9 @@ def build(rp, particle):
     """Paints the sprites and writes the particles through the build script's own `particle(id, components, tex, material)`."""
     folder = os.path.join(rp, "textures", "particle")
     flame(folder); lick(folder); surge(folder); lance(folder); DRAGON = dragon(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
-    for n_ in WATER_SPRITES: restyle_water(os.path.join(folder, n_ + ".png"))          # (all the water drawn as the Azure Dragon's cut is)
+    import waterstyle                                                                    # (all the water drawn as the Azure Dragon's cut is)
+    for n_, fn_ in (("bw_el_wave", waterstyle.wave_frames), ("bw_el_geyser", waterstyle.geyser_frames), ("bw_el_surge", waterstyle.surge_frames), ("bw_el_drop", waterstyle.drop), ("bw_el_bubble", waterstyle.bubble)):
+        waterstyle.save(fn_(), os.path.join(folder, n_ + ".png"))
     one = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
            "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0}
     late = f"math.clamp((1-{AGE})*3.5, 0, 1)"                    # fully visible, then gone over the last third
@@ -1048,7 +1050,8 @@ def build(rp, particle):
     # the cut: a painted arc lying in the plane of the cut (normal n), drawn tail to head and wiped, turning as it goes -
     # the same mechanics as the ordinary stroke (bw:stroke_body), but a picture of its own for each element, in full colour
     strokes(folder)
-    for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "azure_streak", "tide", "ember", "storm", "storm_body", "frost"):
+    import waterstyle; waterstyle.save(waterstyle.flood_frames(), os.path.join(folder, "bw_el_stroke_azure_flood.png"))     # (the flood spreading over the ground)
+    for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "azure_streak", "azure_flood", "tide", "ember", "storm", "storm_body", "frost"):
         particle("bw:el_stroke_" + el, dict(one, **{
             "minecraft:particle_motion_dynamic": {},
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},

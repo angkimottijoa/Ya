@@ -361,10 +361,10 @@ function azureDragon(player, st, cur, h, th, base) {
       sfx(player, "bw.el_swish", 0.9, 0.85 + turn * 0.05); sfx(player, "bw.el_zap", 0.5, 1.2);
       for (let j = 0; j < 3; j++) cutAt(P(0, 0, 0.8 + j * 0.5), tilt(k + j * 3, (j - 1) * 0.6), 3.4 + turn * 0.3 + j * 0.3, 0.45, (j % 2 ? -1 : 1) * 980, ["mosaic", "streak", "great"][j]);   // a crown of cuts
       const a = Math.random() * 6.283, l = player.location, g = { x: l.x + Math.cos(a) * 3.5, y: l.y, z: l.z + Math.sin(a) * 3.5 };
-      sprite(dim, "bw:el_greatbolt", { x: g.x, y: g.y + 4, z: g.z }, 6 + turn, 0.3); sprite(dim, "bw:el_geyser", { x: g.x, y: g.y + 2.2, z: g.z }, 4 + turn * 0.6, 0.7);
+      sprite(dim, "bw:el_greatbolt", { x: g.x, y: g.y + 4, z: g.z }, 6 + turn, 0.3); elementStroke(dim, "azure", { x: g.x, y: g.y + 0.1, z: g.z }, UP, 2.4 + turn * 0.5, 0.6, 30, 0, "flood");      // (the bolt splashes the ground)
       ring(dim, { x: l.x, y: l.y + 0.15, z: l.z }, UP, 2.4 + turn * 0.7, 0.45, turn % 2 ? th.alt : th.main); sfx(player, "bw.el_thunder", 0.5, 1.3);
     }
-    if (prev && k % 3 === 0) sprite(dim, "bw:el_geyser", { x: prev.x, y: prev.y - 1.2, z: prev.z }, 2 + turn * 0.4, 0.5);
+    if (prev && k % 4 === 0) elementStroke(dim, "azure", { x: prev.x, y: player.location.y + 0.1, z: prev.z }, UP, 1.6 + turn * 0.3, 0.5, 40, k * 37, "flood");   // the ground splashing under the dragon
     for (let j = 0; j < 1 + turn; j++) {                                                     // the spray grows wilder turn by turn
       const a = Math.random() * 6.283, rr = 1.6 + Math.random() * (1.5 + turn * 0.6), l = player.location;
       sprite(dim, j % 2 ? "bw:el_wave" : "bw:el_drop", { x: l.x + Math.cos(a) * rr, y: l.y + 0.4 + Math.random() * 1.5, z: l.z + Math.sin(a) * rr }, 1.2 + turn * 0.35, 0.45);
@@ -396,25 +396,44 @@ function azureDragon(player, st, cur, h, th, base) {
     if (done) return;
     if (!alive(player)) { dismiss(); return; }
     const T = P(7.5, 0, 0), up = (q, y) => ({ x: q.x, y: q.y + y, z: q.z });
-    sfx(player, "bw.el_geyser", 1, 0.65); sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_thunder", 1, 0.9); sfx(player, "bw.thud", 1, 0.55); shake(player, 1.0, 0.5);
-    starburst(dim, up(T, 1), 7, th.alt);
-    sprite(dim, "bw:el_geyser", up(T, 3.6), 9, 1.0); sprite(dim, "bw:el_greatbolt", up(T, 4), 8, 0.35);
-    for (let i = 0; i < 4; i++) after(1 + i * 2, () => ring(dim, up(T, 0.15), UP, 2.2 + i * 1.6, 0.55, i % 2 ? th.alt : th.main));
-    for (let q = 0; q < 8; q++) after(1 + (q % 3), () => {                                     // the burst: geysers, waves and lightning all round
-      const a = q * 0.785 + 0.3, g = { x: T.x + Math.cos(a) * 3.2, y: T.y, z: T.z + Math.sin(a) * 3.2 };
-      sprite(dim, "bw:el_geyser", up(g, 2.4), 5, 0.8); sprite(dim, "bw:el_wave", up(g, 0.9), 3.4); sprite(dim, "bw:el_drop", up(g, 3));
-      if (q % 2) sprite(dim, "bw:el_bolt", up(g, 2.2), 3, 0.3);
-    });
+    sfx(player, "bw.el_wave", 1, 0.55); sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_thunder", 1, 0.9); sfx(player, "bw.thud", 1, 0.55); shake(player, 1.0, 0.6);
+    starburst(dim, up(T, 1), 7, th.alt); sprite(dim, "bw:el_greatbolt", up(T, 4), 8, 0.35);
     cutAt(up(T, 1.2), UP, 5.5, 0.6, 700, "great");
-    for (let j = 0; j < 5; j++) after(j, () => cutAt(up(T, 1 + j * 0.4), tilt(j * 2, (j - 2) * 0.45), 4.5 + j * 0.6, 0.55, (j % 2 ? -1 : 1) * 800, ["great", "streak", "mosaic", "streak", "great"][j]));   // a fan of cuts bursting from it
-    for (let j = 0; j < 3; j++) after(j * 2, () => { const a = j * 2.09 + 0.4; sprite(dim, "bw:el_greatbolt", { x: T.x + Math.cos(a) * 2, y: T.y + 4.5, z: T.z + Math.sin(a) * 2 }, 9, 0.35); sfx(player, "bw.el_thunder", 0.9, 0.8 + j * 0.15); });
-    for (let q = 0; q < 12; q++) after(4 + (q % 4), () => {                                     // a second, wider ring of geysers
-      const a = q * 0.5236, g = { x: T.x + Math.cos(a) * 6, y: T.y, z: T.z + Math.sin(a) * 6 };
-      sprite(dim, "bw:el_geyser", up(g, 2), 4, 0.7); sprite(dim, "bw:el_drop", up(g, 2.6));
+    // the water floods out from where the head struck: a ring of breaking waves racing outward over the ground, wave after
+    // wave, sheets of water spreading flat beneath them, spray thrown up off their crests - the shock carried by the water
+    const FLOOD = 16, REACH = 11, swept = new Set();
+    // the flood itself: a ring of torn white foam racing out over the ground, pale water just inside it - and a second,
+    // smaller one after it as the water slops back and out again
+    elementStroke(dim, "azure", up(T, 0.08), UP, REACH * 1.12, FLOOD / 20 + 0.1, 25, 0, "flood");
+    after(7, () => elementStroke(dim, "azure", up(T, 0.1), UP, REACH * 0.7, 0.75, -30, 90, "flood"));
+    for (let k2 = 0; k2 <= FLOOD; k2++) after(k2, () => {
+      if (!alive(player)) return;
+      const rr = Math.max(0.8, (k2 / FLOOD) ** 0.75 * REACH * 0.92), hgt = 1 - rr / REACH;
+      const n = Math.round(6 + rr * 1.8);                                                     // the toothed wall of spray standing up off its edge
+      for (let q = 0; q < n; q++) {
+        const a = (q + (k2 % 2) * 0.5) / n * 6.283, g = { x: T.x + Math.cos(a) * rr, y: T.y, z: T.z + Math.sin(a) * rr };
+        if (k2 % 2 === 0 || q % 2) sprite(dim, "bw:el_wave", up(g, 0.4 + 0.5 * hgt), 1.3 + 2.0 * hgt, 0.35);
+        if ((q + k2) % 4 === 0) sprite(dim, k2 % 2 ? "bw:el_drop" : "bw:el_bubble", up(g, 0.9 + 1.4 * hgt), 0.9 + hgt, 0.5);
+      }
+      // the Azure Dragon's own touch: lightning runs round the front of the flood as it spreads, and the ground it has
+      // passed over flickers with static, like scales of light on the water
+      if (k2 % 2 === 0) for (let q = 0; q < 4; q++) {
+        const a = k2 * 0.9 + q * 1.571, g = { x: T.x + Math.cos(a) * rr, y: T.y, z: T.z + Math.sin(a) * rr };
+        sprite(dim, "bw:el_bolt", up(g, 0.7), 1.6 + hgt, 0.15);
+      }
+      if (k2 % 3 === 1) for (let q = 0; q < 5; q++) { const a = Math.random() * 6.283, d = Math.random() * rr; sprite(dim, "bw:el_static", { x: T.x + Math.cos(a) * d, y: T.y + 0.2, z: T.z + Math.sin(a) * d }, 0.8, 0.25); }
+      if (k2 % 4 === 0) { sfx(player, "bw.el_wave", 0.8, 0.7 + k2 * 0.02); sfx(player, "bw.el_zap", 0.4, 1.3); shake(player, 0.5 * (1 - k2 / FLOOD) + 0.1, 0.15); }
+      // what the flood reaches is swept outward
+      const rr0 = k2 / FLOOD * REACH;
+      for (const e of h.near(T, rr0 + 1)) {
+        const dx = e.location.x - T.x, dz = e.location.z - T.z, l = Math.hypot(dx, dz);
+        if (l < rr0 - 1.5 || l < 4.5 || swept.has(e.id)) continue;
+        swept.add(e.id); h.deal(e, base * 0.6); effect(e, "slowness", 40, 1);
+        if (alive(e)) hurl(e, l > 0.3 ? { x: dx / l, z: dz / l } : { x: f.x, z: f.z }, 0.8, 0.25);
+      }
     });
-    for (let i = 0; i < 3; i++) after(6 + i * 2, () => ring(dim, up(T, 0.2), UP, 7 + i * 1.8, 0.5, i % 2 ? th.alt : th.main));
-    for (let k2 = 0; k2 < 10; k2++) after(4 + k2 * 3, () => {                                  // spray raining down after it
-      for (let j = 0; j < 6; j++) { const a = Math.random() * 6.283, rr = Math.random() * 6; sprite(dim, j % 3 ? "bw:el_drop" : "bw:el_bubble", { x: T.x + Math.cos(a) * rr, y: T.y + 2 + Math.random() * 3, z: T.z + Math.sin(a) * rr }, 0.8 + Math.random() * 0.6, 0.6); }
+    for (let k2 = 0; k2 < 10; k2++) after(6 + k2 * 3, () => {                                  // spray raining down after it
+      for (let j = 0; j < 6; j++) { const a = Math.random() * 6.283, rr = Math.random() * 8; sprite(dim, j % 3 ? "bw:el_drop" : "bw:el_bubble", { x: T.x + Math.cos(a) * rr, y: T.y + 1.5 + Math.random() * 2.5, z: T.z + Math.sin(a) * rr }, 0.8 + Math.random() * 0.6, 0.6); }
       if (k2 % 3 === 0) sprite(dim, "bw:el_static", up(T, 1.5), 3, 0.3);
     });
     for (const e of h.near(T, 4.5)) {
