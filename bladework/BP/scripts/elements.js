@@ -345,7 +345,8 @@ function azureDragon(player, st, cur, h, th, base) {
   // 3. the charge: wielder and dragon race forward together for two seconds, the dragon weaving beside them in one long
   //    smooth swell; it grows on as it goes
   const struck = new Map();
-  const bendAt = k => 0.3 * Math.sin((k - S1) / 30 * Math.PI * 2), sway = k => { const a = bendAt(k), c = Math.cos(a), s2 = Math.sin(a); return { x: f.x * c + side.x * s2, y: 0, z: f.z * c + side.z * s2 }; };
+  const bendAt = k => 0.42 * Math.sin((k - S1) / 24 * Math.PI * 2),           // (the charge bends left and right like a river, a bend every 0.6 s)
+         sway = k => { const a = bendAt(k), c = Math.cos(a), s2 = Math.sin(a); return { x: f.x * c + side.x * s2, y: 0, z: f.z * c + side.z * s2 }; };
   let trail = null, run = 0;
   // the stream (river-bend dance, 2.5D): a band of water that grows behind the wielder as they run - each tick one more
   // link (bw:azure_river) is laid from where the last one ended to a point winding round the path they have just run,

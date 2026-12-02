@@ -516,9 +516,12 @@ def build_elemental(DUR):
     draw = P(S, ra=[64, 0, 22], rf=-104, it=[44, 0, 0], grip=True, **torso(64, 2), **legs(-0.3, 0.95))
     sweep = P(S, ra=[-62, -40, -30], rf=-10, it=[82, 0, 0], grip=True, **torso(-46, 18), **legs(1.0, 0.6))
     k = [(0, S), (0.2, P(draw, **legs(-0.2, 0.7))), (0.45, draw), (0.55, sweep), (0.8, P(sweep, **legs(1.1, 0.5)))]
-    k += whirl(S, 0.95, 4.6, 8, two=True, low=0.45)                                  # (the long charge, turning as it drives on)
-    k += [(5.05, turned(P(back, **legs(0.0, 0.75)), 8)), (5.45, turned(P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6], **legs(1.1, 0.5)), 8)),
-          (5.65, turned(P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6]), 8)), (5.9, turned(S, 8))]
+    run_ = P(sweep, ra=[-48, -26, -24], rf=-14, it=[70, 0, 0], grip=True)       # the charge: gliding on, spear low and trailing, leaning and turning into each bend of the river
+    for i in range(25):
+        t_ = 0.95 + i * 0.15; ph = ((t_ * 20 - 20) / 24) * 2 * math.pi; b = math.sin(ph)
+        k.append((t_, P(run_, root=[0, 24 * b, -9 * b], **torso(-30 + 14 * b, 16), **legs(0.95 if i % 2 else 0.35, 0.55))))
+    k += [(5.05, P(back, **legs(0.0, 0.75))), (5.45, P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6], **legs(1.1, 0.5))),
+          (5.65, P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6])), (5.9, S)]
     anim("azure.art", k)
     # ---- Ember Dagger: stab, high stab, cut, backhand, spinning upward rip
     S = STANCE["dagger"]
