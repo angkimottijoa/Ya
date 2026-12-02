@@ -316,7 +316,7 @@ def current_sheet():
     N = CURRENT_PX; yy, xx = np.mgrid[0:N, 0:N]; dx, dy = xx + 0.5 - N / 2, N / 2 - (yy + 0.5); rad = np.hypot(dx, dy); ang = np.degrees(np.arctan2(dy, dx)) % 360
     t = np.clip((300 - ang) / 240, -1, 2); t = np.where((ang > 300) | (ang < 60), np.where(ang > 300, (300 - ang) / 240, -1), t)       # the stroke runs clockwise from 300 deg to 60 deg
     th = np.where(t < 0.86, 1.3 + 5.0 * np.clip(t, 0, 1) ** 1.1, (1.3 + 5.0 * 0.86 ** 1.1) * np.clip((1 - t) / 0.14, 0, 1) ** 0.5); d = rad - 22.5
-    v = d / np.maximum(th, 0.01); bump = 1 + 0.42 * np.maximum(0, np.sin(np.radians(ang * 9))) * np.clip(t * 3, 0, 1); out = (v > 1) & (v <= bump)
+    v = d / np.maximum(th, 0.01); bump = 1 + (0.42 * np.maximum(0, np.sin(np.radians(ang * 9))) + 1.1 * np.clip((t - 0.78) / 0.14, 0, 1) * np.clip((1.0 - t) / 0.08, 0, 1)) * np.clip(t * 3, 0, 1); out = (v > 1) & (v <= bump)
     img = _water(v, out); img[(t < 0) | (t > 1)] = 0
     sheet = np.zeros((N, N * len(CURRENT_REVEAL), 4), np.uint8)
     for i, (lo, hi) in enumerate(CURRENT_REVEAL):
@@ -327,7 +327,7 @@ def current_sheet():
 ROPE_PX, ROPE_FRAMES = (80, 48), 6
 def rope_sheet():
     """bw_el_rope: a length of the rope of water, as thick as the dragon's body: its crest rises and falls and its foam runs along it (6 frames)."""
-    W, H = ROPE_PX; yy, xx = np.mgrid[0:H, 0:W]; u = (xx + 0.5) / W; sheet = np.zeros((H, W * ROPE_FRAMES, 4), np.uint8); ends = np.clip(np.minimum(u, 1 - u) / 0.12, 0.0, 1) ** 0.5
+    W, H = ROPE_PX; yy, xx = np.mgrid[0:H, 0:W]; u = (xx + 0.5) / W; sheet = np.zeros((H, W * ROPE_FRAMES, 4), np.uint8); ends = np.clip(np.minimum(u, 1 - u) / 0.05, 0.6, 1)
     for f in range(ROPE_FRAMES):
         ph = f * 2 * math.pi / ROPE_FRAMES; swell = 1 + 0.16 * np.sin(u * 2 * math.pi - ph); th = 15.0 * ends * swell
         v = (27.0 - (yy + 0.5)) / np.maximum(th, 0.01)
@@ -391,7 +391,7 @@ def swim(t, coil=0.0, life=None):
     for i in range(SEGS):
         k = 0.5 + 0.8 * i / SEGS
         wv = 1 - abs(coil) * 0.085
-        out[f"body{i}"] = (math.cos(math.radians(t * 260 - i * 24)) * 7.0 * k * wv + coil * COIL_X, math.sin(math.radians(t * 260 - i * 24)) * 23.0 * k * wv + coil * COIL_Y, 0)
+        out[f"body{i}"] = (math.cos(math.radians(t * 260 - i * 24)) * 7.0 * k * wv + coil * COIL_X, math.sin(math.radians(t * 260 - i * 16)) * 15.0 * k * wv + coil * COIL_Y, 0)
         if life is not None: out[("scale", f"body{i}")] = min(1, max(0.01, (life * 40 - i * 0.3) / 3))
         out[f"crest{i}"] = (math.sin(math.radians(t * 420 - i * 50)) * 6, 0, 0)
     if life is not None: out[("scale", "head")] = min(1, max(0.3, life * 3.5))
@@ -408,7 +408,7 @@ def animation():
         # a wave runs down the chain, up and down and side to side; and each segment swells out of nothing in turn, head
         # first, in the dragon's first second - the body growing out of the gathered water
         bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}",
-                                          f"math.sin(query.life_time * 260 - {i * 24}) * {23.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}", 0],
+                                          f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}", 0],
                              "scale": f"math.clamp((query.life_time * 40 - {i * 0.3:.2f}) / 3, 0.01, 1)"}
         bones[f"crest{i}"] = {"rotation": [f"math.sin(query.life_time * 420 - {i * 50}) * 6", 0, 0]}
         if i % 2 == 0 and 2 < i < SEGS - 3:
