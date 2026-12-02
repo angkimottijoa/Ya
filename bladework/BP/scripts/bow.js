@@ -30,8 +30,8 @@ world.afterEvents.itemReleaseUse.subscribe(ev => {
     const boosted = t < st.buffUntil;                      // loosed right after a just dodge
     st.bowShot = { t, boosted };
     const drawn = ev.useDuration === undefined ? true : Math.abs(ev.useDuration) > 8;
-    if (!player.isSneaking || st.gauge < CLASSES.bow.cost || !drawn) return;
-    st.gauge -= CLASSES.bow.cost;
+    if (!player.isSneaking || (!st.free && st.gauge < CLASSES.bow.cost) || !drawn) return;
+    if (!st.free) st.gauge -= CLASSES.bow.cost;
     flash(st, "bw.skill.bow", t, 30);
     const v = player.getViewDirection(), dim = player.dimension, head = player.getHeadLocation();
     for (const deg of VOLLEY) {

@@ -30,6 +30,7 @@ export function openMenu(player) {
     .button(tr("bw.ui.cam", tr("bw.ui.cam" + st.cam)))
     .button(tr("bw.ui.just", onOff(st.just)))
     .button(tr("bw.ui.fx", tr("bw.ui.fx" + st.fx)))
+    .button(tr("bw.ui.free", onOff(st.free)))
     .button(tr("bw.ui.moves"))
     .button(tr("bw.ui.guide"));
   show(form, player, i => {
@@ -39,7 +40,8 @@ export function openMenu(player) {
     else if (i === 3) { saveSetting(player, st, "cam", (st.cam + 1) % 3); openMenu(player); }
     else if (i === 4) { saveSetting(player, st, "just", !st.just); openMenu(player); }
     else if (i === 5) { saveSetting(player, st, "fx", (st.fx + 1) % 3); openMenu(player); }
-    else if (i === 6) openMoves(player);
+    else if (i === 6) { saveSetting(player, st, "free", !st.free); openMenu(player); }
+    else if (i === 7) openMoves(player);
     else openGuide(player);
   });
 }

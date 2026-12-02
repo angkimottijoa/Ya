@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 26, 0]
-LABEL = "v4.26"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 27, 0]
+LABEL = "v4.27"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -264,6 +264,7 @@ LANG.update({
  "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Sneak x2", "웅크리기 2연타"),
  "bw.ui.cam": ("Camera with the blade: %s", "검을 들었을 때 카메라: %s"),
  "bw.ui.cam0": ("As usual", "기본"), "bw.ui.cam1": ("Third person", "3인칭 고정"), "bw.ui.cam2": ("Dynamic third person", "역동 3인칭"),
+ "bw.ui.free": ("Free arts (use every art without gauge): %s", "궁극기 무제한 (기력 없이 사용): %s"),
  "bw.ui.just": ("Just dodge (slow foes on a last-moment dodge): %s", "저스트 회피 (직전 회피 시 적 둔화): %s"),
  "bw.msg.just": ("§e§lJUST DODGE!", "§e§l저스트 회피!"),
  "bw.msg.stun": ("§4§lSTUNNED", "§4§l기절"), "bw.msg.stun.sub": ("§cYou cannot attack", "§c공격할 수 없습니다"),

@@ -367,8 +367,8 @@ function pickMove(player, st, w, t) {
     flash(st, "bw.skill.shield", t, 24);
     return { move: SHIELD_BASH, bash: true };
   }
-  if (player.isSneaking && cls.skill && st.gauge >= cls.cost) {
-    st.gauge -= cls.cost; st.combo = 0;
+  if (player.isSneaking && cls.skill && (st.free || st.gauge >= cls.cost)) {     // (free: the Codex option that lets every art be used without gauge)
+    if (!st.free) st.gauge -= cls.cost; st.combo = 0;
     flash(st, "bw.skill." + (w.el ?? w.cls), t, 30);
     return { move: cls.skill, isSkill: true };
   }
