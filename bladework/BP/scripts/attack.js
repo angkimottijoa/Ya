@@ -238,11 +238,11 @@ function drawArc(player, st, cur, s, theme) {
   if (cur.w.el) {                                 // an elemental blade leaves more than a coloured stroke
     const f0 = unit(s.from), k0 = dot(f0, axis), start = unit([f0[0] - axis[0] * k0, f0[1] - axis[1] * k0, f0[2] - axis[2] * k0]);
     elementArc(dim, cur.w.el, centre, world(start), world(cross(axis, start)), s.r * big, s.s, big > 1);
-    if (cur.w.el === "storm") crackle(dim, centre, s.r * big, big > 1 ? 14 : 9, player);          // and it keeps crackling there
+    if (cur.w.el === "storm" || cur.w.el === "azure") crackle(dim, centre, s.r * big, big > 1 ? 14 : cur.w.el === "azure" ? 6 : 9, cur.w.el === "storm" ? player : null);          // and it keeps crackling there
   }
   if (mode !== 1) {
     const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;
-    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life);      // a shape of its own
+    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, 0, s.s > 300 ? "twin" : big > 1 ? "great" : "cut");     // (the Azure Dragon's water has a picture for each kind of cut)      // a shape of its own
     else strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
   }
   if (mode !== 0) {
@@ -367,6 +367,11 @@ function pickMove(player, st, w, t) {
     flash(st, "bw.skill.shield", t, 24);
     return { move: SHIELD_BASH, bash: true };
   }
+  if (st.forceArt) {                                                     // sneaking twice with the Azure Dragon Spear: its art
+    if (!st.free) st.gauge -= cls.cost; st.combo = 0;
+    flash(st, "bw.skill." + (w.el ?? w.cls), t, 40);
+    return { move: cls.art, isSkill: true };
+  }
   if (player.isSneaking && cls.skill && (st.free || st.gauge >= cls.cost)) {     // (free: the Codex option that lets every art be used without gauge)
     if (!st.free) st.gauge -= cls.cost; st.combo = 0;
     flash(st, "bw.skill." + (w.el ?? w.cls), t, 30);
@@ -392,6 +397,14 @@ function swingSound(player, cur) {
   const heavy = m.heavy || (m.vfx?.[0]?.s ?? 0) > 300;
   const pitch = cur.frenzy ? 1.15 + Math.random() * 0.25 : m.thrust ? 1.25 : [1.0, 1.08, 0.95, 1.25, 0.85, 0.8][(cur.step ?? 0) % 6];
   sfx(player, heavy ? "bw.swing_heavy" : "bw.swing", heavy ? 1 : 0.8, pitch);
+}
+
+/** Sneaking twice with a weapon that has a sneak-twice art (the Azure Dragon Spear): starts it, if there is gauge for it. */
+export function startArt(player, st, w) {
+  const cls = CLASSES[w.cls];
+  if (!cls?.art || (!st.free && st.gauge < cls.cost)) return null;
+  st.forceArt = true;
+  try { return startAttack(player, st, w); } finally { st.forceArt = false; }
 }
 
 /** Starts a move if the player is free to act. Returns the running move when one started this tick. */

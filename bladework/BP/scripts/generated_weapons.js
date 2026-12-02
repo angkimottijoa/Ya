@@ -27,6 +27,11 @@ export const CUSTOM_WEAPONS = {
   "dmg": 9,
   "el": "storm"
  },
+ "bw:azure_spear": {
+  "cls": "azure",
+  "dmg": 9,
+  "el": "azure"
+ },
  "bw:frost_greatsword": {
   "cls": "frost",
   "dmg": 10,

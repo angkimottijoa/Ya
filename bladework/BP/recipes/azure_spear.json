@@ -1,0 +1,32 @@
+{
+ "format_version": "1.20.10",
+ "minecraft:recipe_shaped": {
+  "description": {
+   "identifier": "bw:azure_spear"
+  },
+  "tags": [
+   "crafting_table"
+  ],
+  "pattern": [
+   " MM",
+   " SM",
+   "S  "
+  ],
+  "key": {
+   "M": {
+    "item": "minecraft:prismarine_crystals"
+   },
+   "S": {
+    "item": "minecraft:stick"
+   }
+  },
+  "unlock": [
+   {
+    "item": "minecraft:prismarine_crystals"
+   }
+  ],
+  "result": {
+   "item": "bw:azure_spear"
+  }
+ }
+}

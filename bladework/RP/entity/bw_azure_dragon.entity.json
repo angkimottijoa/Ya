@@ -1,0 +1,28 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:azure_dragon",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_azure_dragon"
+   },
+   "geometry": {
+    "default": "geometry.bw.azure_dragon"
+   },
+   "animations": {
+    "swim": "animation.bw.azure_dragon.swim"
+   },
+   "scripts": {
+    "animate": [
+     "swim"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.water_dragon"
+   ]
+  }
+ }
+}

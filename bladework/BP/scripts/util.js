@@ -74,8 +74,15 @@ export function strokeArc(dimension, centre, n, radius, life, rate, theme) {
  * water with foam, a crescent of flame, jagged lightning, a spiked blade of ice - drawn and wiped the same way, with a
  * fainter copy turning a little behind it.
  */
-export function elementStroke(dimension, el, centre, n, radius, life, rate, rot = 0) {
+export function elementStroke(dimension, el, centre, n, radius, life, rate, rot = 0, kind = "cut") {
   const id = "bw:el_stroke_" + el;
+  if (el === "azure") {             // the Azure Dragon's cut: water breaking like a wave (of three kinds), with the Storm Blade's lightning riding it
+    const pic = kind === "cut" ? id : id + "_" + kind, k = kind === "great" ? 1.12 : 1;
+    quad(dimension, pic, centre, n, radius * 0.96 * k, life * 1.45, rate * 0.7, [0.75, 0.88, 1], rot - 16);
+    quad(dimension, pic, centre, n, radius * 1.1 * k, life * 1.25, rate, [1, 1, 1], rot);
+    quad(dimension, "bw:el_stroke_storm", centre, n, radius * 1.0 * k, life, rate, [0.7, 0.95, 1], rot + 6);
+    return;
+  }
   if (el === "storm") {             // the storm's cut is two pictures: a toothed crescent of solid light, and the jagged lines riding on it
     quad(dimension, "bw:el_stroke_storm_body", centre, n, radius * 1.0, life * 1.55, rate * 0.72, [0.5, 0.55, 0.8], -18);
     quad(dimension, "bw:el_stroke_storm_body", centre, n, radius * 1.12, life * 1.2, rate, [1, 1, 1]);

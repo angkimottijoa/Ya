@@ -4,7 +4,7 @@ import { CFG } from "./config.js";
 import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
 import { now, alive, shake } from "./util.js";
-import { onSwing, isInternal, HAS_BEFORE } from "./attack.js";
+import { onSwing, isInternal, HAS_BEFORE, startArt } from "./attack.js";
 import { tickStatus, STUN } from "./status.js";
 import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
 import { tickDynamicCamera } from "./cinema.js";
@@ -38,6 +38,7 @@ system.runInterval(() => {
       if (!st.mode) { if (st.living || st.camOn) release(player, st); tickDynamicCamera(player, st, null, t); return; }
       const w = classify(player);
       tickDefense(player, st, w, t, !HAS_BUTTONS);
+      if (st.artAsked === t && w) startArt(player, st, w);
       tickLiving(player, st, w, t);
       tickDynamicCamera(player, st, w, t);
       if (t % CFG.HUD_INTERVAL === 0) drawHud(player, st, w, t);
@@ -134,7 +135,7 @@ world.afterEvents.itemUse.subscribe(guarded("use", ev => {
 function giveElemental(player, box) {
   if (player.getDynamicProperty("bw:init5")) return;
   player.setDynamicProperty("bw:init5", true);
-  for (const id of ["bw:tide_spear", "bw:ember_dagger", "bw:storm_blade", "bw:frost_greatsword"]) box?.addItem(new ItemStack(id, 1));
+  for (const id of ["bw:azure_spear", "bw:tide_spear", "bw:ember_dagger", "bw:storm_blade", "bw:frost_greatsword"]) box?.addItem(new ItemStack(id, 1));
 }
 
 world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {

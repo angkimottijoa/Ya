@@ -20,6 +20,9 @@
   "bw_storm_blade": {
    "textures": "textures/items/bw_storm_blade"
   },
+  "bw_azure_spear": {
+   "textures": "textures/items/bw_azure_spear"
+  },
   "bw_frost_greatsword": {
    "textures": "textures/items/bw_frost_greatsword"
   },

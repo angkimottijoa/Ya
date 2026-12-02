@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 28, 0]
-LABEL = "v4.28"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 29, 0]
+LABEL = "v4.29"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -120,6 +120,8 @@ ELEMENTAL = {
               ("#fff2a8", "#ff9a2e", "#d2361a", "#4a0d06", "#3a2a2a", "#1c1414"), (1.0, 0.55, 0.2)),
     "storm": ("storm_blade", "longsword", "blade", "sword", 9, "Storm Blade", "번개의 장검", [" M ", " M ", "MSM"], "minecraft:copper_ingot",
               ("#ffffff", "#f6e66a", "#b99a1c", "#3d3206", "#8fd8ff", "#3f7fa8"), (1.0, 0.95, 0.5)),
+    "azure": ("azure_spear", "spear", "spear", "spear", 9, "Azure Dragon Spear", "청룡의 창", [" MM", " SM", "S  "], "minecraft:prismarine_crystals",
+              ("#ffffff", "#3ec8f0", "#1a6fc4", "#071c3c", "#fff7a0", "#9ff0ff"), (0.35, 0.8, 1.0)),
     "frost": ("frost_greatsword", "greatsword", "greatsword", "greatsword", 10, "Frost Greatsword", "서리의 대검", ["MMM", " M ", " S "], "minecraft:packed_ice",
               ("#ffffff", "#bfe9ff", "#6fa8d8", "#1c3a5c", "#dfe8f0", "#8a98a8"), (0.75, 0.92, 1.0)),
 }
@@ -227,6 +229,9 @@ write(os.path.join(BP, "scripts", "generated_weapons.js"),
 
 LANG.update({
  "bw.class.tide": ("Tide Spear", "바다의 창"), "bw.class.ember": ("Ember Dagger", "불의 단검"),
+ "bw.class.azure": ("Azure Dragon Spear", "청룡의 창"),
+ "bw.trait.azure": ("Thunder Tide - soaks foes and sparks leap between them; sneak twice for the Azure Dragon.", "뇌수 - 적을 적시고 전기가 튀며, 웅크리기 두 번으로 청룡궁."),
+ "bw.skill.azure": ("Azure Dragon Palace", "청룡궁"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
  "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
  "bw.trait.ember": ("Burn - sets foes alight; the art bursts into flame.", "연소 - 적을 불태우고, 스킬로 화염을 터뜨림."),
@@ -931,6 +936,31 @@ write(os.path.join(BP, "entities", "water_dragon.json"), {"format_version": "1.2
         "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
         "minecraft:timer": {"time": 8, "looping": False, "time_down_event": {"event": "bw:despawn"}}},      # a safety net: never left behind
     "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}})
+import subprocess
+subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dragon3d.py"), "--variant", "azure", RP], check=True, env=dict(os.environ, BW_DRAGON_SEGS="46"))
+write(os.path.join(RP, "entity", "bw_azure_dragon.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+    "identifier": "bw:azure_dragon", "materials": {"default": "entity_alphatest"},
+    "textures": {"default": "textures/entity/bw_azure_dragon"}, "geometry": {"default": "geometry.bw.azure_dragon"},
+    "animations": {"swim": "animation.bw.azure_dragon.swim"}, "scripts": {"animate": ["swim"]},
+    "render_controllers": ["controller.render.bw.water_dragon"]}}})
+write(os.path.join(BP, "entities", "azure_dragon.json"), {"format_version": "1.21.0", "minecraft:entity": {
+    "description": {"identifier": "bw:azure_dragon", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
+                    "properties": {"bw:pitch": {"type": "float", "range": [-90.0, 90.0], "default": 0.0, "client_sync": True},
+                                   "bw:size": {"type": "float", "range": [0.2, 3.0], "default": 0.7, "client_sync": True},
+                                   "bw:coil": {"type": "float", "range": [-20.0, 20.0], "default": 0.0, "client_sync": True},
+                                   "bw:sway": {"type": "float", "range": [0.0, 3.0], "default": 1.0, "client_sync": True},
+                                   "bw:gape": {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True}}},
+    "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
+    "components": {
+        "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},
+        "minecraft:collision_box": {"width": 0.1, "height": 0.1},
+        "minecraft:health": {"value": 1, "max": 1},
+        "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
+        "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+        "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
+        "minecraft:timer": {"time": 9, "looping": False, "time_down_event": {"event": "bw:despawn"}}},
+    "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}})
+LANG["entity.bw:azure_dragon.name"] = ("Azure Dragon", "청룡")
 with zipfile.ZipFile(os.path.join(ROOT, "water_dragon_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
     for f_ in ("water_dragon.geo.json", "water_dragon.png", "water_dragon.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)
 

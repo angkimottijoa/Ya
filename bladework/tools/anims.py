@@ -511,6 +511,15 @@ def build_elemental(DUR):
     k += [(0.52, turned(back, 1)), (0.60, turned(P(out, ra=[-88, 0, 0], it=[92, 0, 0], rp=[0, 0, -5]), 1)),
           (0.92, turned(P(out, ra=[-90, 0, 0], it=[92, 0, 0], rp=[0, 0, -5]), 1)), (1.2, turned(S, 1))]
     anim("tide.skill", k)
+    # ---- Azure Dragon Spear: its art, Azure Dragon Palace (sneak twice). It crouches and draws the spear far back; the
+    # crescent cut and the dash; spin on spin, carried forward, the dragon forming; the last great thrust.
+    draw = P(S, ra=[64, 0, 22], rf=-104, it=[44, 0, 0], grip=True, **torso(64, 2), **legs(-0.3, 0.95))
+    sweep = P(S, ra=[-62, -40, -30], rf=-10, it=[82, 0, 0], grip=True, **torso(-46, 18), **legs(1.0, 0.6))
+    k = [(0, S), (0.22, P(draw, **legs(-0.2, 0.7))), (0.55, draw), (0.66, sweep), (0.86, P(sweep, **legs(1.1, 0.5)))]
+    k += whirl(S, 0.95, 3.15, 6, two=True, low=0.45)
+    k += [(3.3, turned(P(back, **legs(0.0, 0.75)), 6)), (3.42, turned(P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6], **legs(1.1, 0.5)), 6)),
+          (3.85, turned(P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6]), 6)), (4.15, turned(S, 6))]
+    anim("azure.art", k)
     # ---- Ember Dagger: stab, high stab, cut, backhand, spinning upward rip
     S = STANCE["dagger"]
     thrust("ember.c1", S, 0.15, 0.36, power=0.8)

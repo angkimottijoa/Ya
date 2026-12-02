@@ -7,7 +7,7 @@ import { CLASSES } from "./moves.js";
 export const STYLE = {
   sword: "onehand", axe: "onehand", mace: "onehand", longsword: "twohand", greatsword: "heavy",
   spear: "spear", dagger: "dagger", saber: "saber", fist: "fist", bow: "onehand",
-  tide: "spear", ember: "dagger", storm: "onehand", frost: "heavy",          // the elemental weapons stand like their base class
+  tide: "spear", azure: "spear", ember: "dagger", storm: "onehand", frost: "heavy",          // the elemental weapons stand like their base class
 };
 
 function run(player, name, opts) {

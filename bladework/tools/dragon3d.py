@@ -14,7 +14,7 @@ Model space: 16 units to the block; the dragon faces north (-z): the head is at 
 
     python3 tools/dragon3d.py out.png      # a preview: the model posed mid-swim, rendered from four sides
 """
-import json, math, os
+import json, math, os, sys
 import numpy as np
 from PIL import Image
 from rig import _rot, _mat, flip
@@ -33,7 +33,8 @@ PALEMATS = ("foam", "ice", "horn", "tooth", "belly"); LIT = ("glow", "seam", "ba
 ORDER = list(MATS); SW = 32; SHADES = (1.0, 0.9, 0.8, 0.7, 0.6); TEX_W, TEX_H = 512, 512
 LIGHT = np.array([0.0, 1.0, -0.35]) / math.hypot(1, 0.35)
 PALE_K, PALE_EXP = 0.2, (1.7, 1.1, 0.35)                # how far pale materials darken in shade, and towards which colour
-SEGS, Z0, SEG = 30, 4.0, 9.0
+SEGS, Z0, SEG = int(os.environ.get("BW_DRAGON_SEGS", 30)), 4.0, 9.0           # (the Azure Dragon is the same beast, longer)
+NAME = "water_dragon"
 LEN = SEGS * SEG
 
 def unit(v):
@@ -398,7 +399,7 @@ def build():
         if cubes: d["cubes"] = cubes
         bones.append(d)
     geo = {"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": "geometry.bw.water_dragon", "texture_width": TEX_W, "texture_height": TEX_H,
+        "description": {"identifier": f"geometry.bw.{NAME}", "texture_width": TEX_W, "texture_height": TEX_H,
                         "visible_bounds_width": 48, "visible_bounds_height": 16, "visible_bounds_offset": [0, 0, 0]},
         "bones": bones}]}
     build.cubes = n
@@ -425,13 +426,14 @@ def animation():
     bones = {"dragon": {"rotation": ["query.property('bw:pitch')", 0, 0], "scale": "query.property('bw:size')"},
              "head": {"rotation": ["-math.cos(query.life_time * 190) * 5", "-math.sin(query.life_time * 150) * 3", 0], "scale": "math.clamp(query.life_time * 3.5, 0.3, 1)"},
              # the jaws work as it swims, and gape wide in its first second: the roar
-             "jaw": {"rotation": ["9 + math.sin(query.life_time * 300) * 5 + (query.life_time < 1.0 ? 20 * math.sin(query.life_time * 180) : 0)", 0, 0]}}
+             "jaw": {"rotation": ["9 + math.sin(query.life_time * 300) * 5 + (query.life_time < 1.0 ? 20 * math.sin(query.life_time * 180) : 0)" + (" + query.property('bw:gape') * 34" if NAME != "water_dragon" else ""), 0, 0]}}
     for i in range(SEGS):
         k = 0.5 + 0.8 * i / SEGS
         # a wave runs down the chain, up and down and side to side; and each segment swells out of nothing in turn, head
         # first, in the dragon's first second - the body growing out of the gathered water
-        bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}",
-                                          f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}", 0],
+        sw = " * query.property('bw:sway')" if NAME != "water_dragon" else ""                     # (the Azure Dragon's undulation can swell)
+        bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}",
+                                          f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}", 0],
                              "scale": f"math.clamp((query.life_time * 25 - {i * 0.3:.2f}) / 3, 0.01, 1)"}
         bones[f"crest{i}"] = {"rotation": [f"math.sin(query.life_time * 420 - {i * 50}) * 6", 0, 0]}
         if i % 2 == 0 and 2 < i < SEGS - 3:
@@ -446,17 +448,17 @@ def animation():
         for k in range(count): bones[f"mane{layer}_{k}"] = {"rotation": [f"math.sin(query.life_time * 380 - {k * 47 + layer * 90}) * 5", f"math.cos(query.life_time * 340 - {k * 53}) * 5", 0]}
     for k in range(TAILS): bones[f"tail{k}"] = {"rotation": [f"math.sin(query.life_time * 300 - {k * 40}) * 8", f"math.cos(query.life_time * 260 - {k * 33}) * 6", 0]}
     for k in range(BEARDS): bones[f"beard{k}"] = {"rotation": [f"math.sin(query.life_time * 320 - {k * 50}) * 7", 0, 0]}
-    return {"format_version": "1.8.0", "animations": {"animation.bw.water_dragon.swim": {"loop": True, "bones": bones}}}
+    return {"format_version": "1.8.0", "animations": {f"animation.bw.{NAME}.swim": {"loop": True, "bones": bones}}}
 
 def write(rp, blockbench=None):
     tex, geo, anim = build()
     for sub in ("models/entity", "textures/entity", "animations"): os.makedirs(os.path.join(rp, sub), exist_ok=True)
-    tex.save(os.path.join(rp, "textures", "entity", "bw_water_dragon.png"))
-    json.dump(geo, open(os.path.join(rp, "models", "entity", "bw_water_dragon.geo.json"), "w"), separators=(",", ":"))
-    json.dump(anim, open(os.path.join(rp, "animations", "bw_water_dragon.animation.json"), "w"), indent=1)
+    tex.save(os.path.join(rp, "textures", "entity", f"bw_{NAME}.png"))
+    json.dump(geo, open(os.path.join(rp, "models", "entity", f"bw_{NAME}.geo.json"), "w"), separators=(",", ":"))
+    json.dump(anim, open(os.path.join(rp, "animations", f"bw_{NAME}.animation.json"), "w"), indent=1)
     if blockbench:
-        os.makedirs(blockbench, exist_ok=True); tex.save(os.path.join(blockbench, "water_dragon.png"))
-        json.dump(geo, open(os.path.join(blockbench, "water_dragon.geo.json"), "w"), indent=1); json.dump(anim, open(os.path.join(blockbench, "water_dragon.animation.json"), "w"), indent=1)
+        os.makedirs(blockbench, exist_ok=True); tex.save(os.path.join(blockbench, f"{NAME}.png"))
+        json.dump(geo, open(os.path.join(blockbench, f"{NAME}.geo.json"), "w"), indent=1); json.dump(anim, open(os.path.join(blockbench, f"{NAME}.animation.json"), "w"), indent=1)
     return tex.size, build.cubes
 
 # ---------------------------------------------------------------- preview (the same bone mathematics as tools/rig.py)
@@ -518,6 +520,8 @@ def preview(path, t=0.6):
     out.save(path)
     more = Image.new("RGB", (1500, 700 + 520), (10, 16, 36)); more.paste(chest, (0, 0)); more.paste(back, (0, 700)); more.save(path.replace(".png", "_2.png"))
 
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "--variant":        # (build.py: the Azure Dragon, written straight into the pack)
+    NAME = sys.argv[2] + "_dragon"; print(NAME, write(sys.argv[3])); sys.exit(0)
 if __name__ == "__main__":
     import sys
     preview(sys.argv[1] if len(sys.argv) > 1 else "water_dragon_model_preview.png"); print(build.cubes, "cubes,", len(BONES), "bones")

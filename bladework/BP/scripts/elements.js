@@ -3,8 +3,9 @@
 //   tide  (Tide Spear)        - soaks and slows; its cuts leave currents turning round the wielder, and the art gathers them into a dragon that charges at the wielder's side
 //   ember (Ember Dagger)      - sets alight; the art ends in a burst of flame all around
 //   storm (Storm Blade)       - sparks jump to nearby foes; the art calls lightning down on everything in reach
+//   azure (Azure Dragon Spear) - the tide's water and the storm's lightning together; sneaking twice calls the Azure Dragon
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
-import { alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon } from "./util.js";
+import { alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke } from "./util.js";
 import { CFG } from "./config.js";
 
 const T = (main, alt, deep) => ({ main, alt, deep });
@@ -14,6 +15,7 @@ export const ELEMENTS = {
   tide:  { palette: [T([0.25, 0.75, 1], [0.7, 0.97, 1], [0.02, 0.2, 0.5]), T([0.15, 0.6, 1], [0.6, 1, 0.95], [0, 0.15, 0.5]), T([0.3, 0.9, 1], [1, 1, 1], [0.02, 0.25, 0.55]), T([0.2, 0.8, 1], [0.85, 1, 1], [0, 0.2, 0.6])] },
   ember: { palette: [T([1, 0.5, 0.1], [1, 0.85, 0.3], [0.5, 0.08, 0]), T([1, 0.35, 0.05], [1, 0.75, 0.2], [0.5, 0.05, 0]), T([1, 0.25, 0.05], [1, 0.9, 0.4], [0.55, 0.03, 0]), T([1, 0.4, 0.05], [1, 0.95, 0.5], [0.6, 0.05, 0])] },
   storm: { palette: [T([1, 0.95, 0.4], [0.75, 0.95, 1], [0.4, 0.35, 0.05]), T([0.9, 0.95, 1], [1, 1, 0.5], [0.2, 0.3, 0.5]), T([1, 1, 0.6], [1, 1, 1], [0.45, 0.4, 0.05]), T([1, 1, 0.55], [0.8, 0.97, 1], [0.4, 0.35, 0.1])] },
+  azure: { palette: [T([0.2, 0.8, 1], [0.85, 1, 1], [0.02, 0.25, 0.6]), T([0.3, 0.9, 1], [1, 1, 1], [0, 0.2, 0.55]), T([0.45, 0.95, 1], [1, 1, 1], [0.05, 0.3, 0.6]), T([0.3, 0.85, 1], [0.9, 1, 1], [0, 0.25, 0.65])] },
   frost: { palette: [T([0.7, 0.92, 1], [1, 1, 1], [0.15, 0.35, 0.6]), T([0.6, 0.88, 1], [0.95, 1, 1], [0.1, 0.3, 0.6]), T([0.85, 0.97, 1], [1, 1, 1], [0.2, 0.4, 0.65]), T([0.75, 0.95, 1], [1, 1, 1], [0.15, 0.35, 0.65])] },
 };
 const at = (l, y = 0) => ({ x: l.x, y: l.y + y, z: l.z });
@@ -24,9 +26,14 @@ const chill = new Map();        // target id -> { n, until }: Frost Greatsword h
  * h.deal(entity, amount) deals extra damage as the player, h.near(location, radius) lists the foes around a point.
  */
 /** The sound each element adds to a swing of its weapon. */
-export const SWING = { tide: "bw.el_swish", ember: "bw.el_flame", storm: "bw.el_zap", frost: "bw.el_chill" };
+export const SWING = { azure: "bw.el_swish", tide: "bw.el_swish", ember: "bw.el_flame", storm: "bw.el_zap", frost: "bw.el_chill" };
 
 export function elementHit(player, cur, target, dmg, h) {
+  if (cur.w.el === "azure") {                                     // water and lightning: it soaks, and a spark jumps on to the next foe
+    cur.asTide ??= { ...cur, w: { ...cur.w, el: "tide" } }; cur.asStorm ??= { ...cur, w: { ...cur.w, el: "storm" } };
+    elementHit(player, cur.asTide, target, dmg, h); elementHit(player, cur.asStorm, target, dmg * 0.8, h);
+    return;
+  }
   const el = cur.w.el, th = ELEMENTS[el].palette[2], dim = target.dimension, l = target.location, t = h.t;
   if (el === "tide") {
     effect(target, "slowness", 40, 1);
@@ -253,6 +260,150 @@ function waterDragon(player, st, cur, h, th, base) {
   });
 }
 
+
+/**
+ * Azure Dragon Palace (청룡궁) - the Azure Dragon Spear's art, called by sneaking twice. Four stages, each flowing into the next:
+ *  1. the wielder crouches and draws the spear far back; water wells from the blade's point and lightning crackles on
+ *     it; then the crescent cut, and a fast dash forward with the water flowing after it in bends.
+ *  2. turning, the wielder drives on: water winds round their waist and over their head in a spiral, and at its leading
+ *     end the dragon's head forms.
+ *  3. spin after spin, still advancing: the dragon follows the spear's path, swinging wide left and right and up and
+ *     down; with every turn its body thickens and the spray grows wilder.
+ *  4. it rears, opens its jaws wide and shoots forward; with the last cut its head falls on the foe ahead and the water
+ *     bursts in a great explosion of spray and lightning.
+ */
+function azureDragon(player, st, cur, h, th, base) {
+  const dim = player.dimension, live = () => alive(player) && st.cur === cur;
+  const f = facing(player), side = rightOf(f), F3 = { x: f.x, y: 0, z: f.z };
+  const S1 = 18, S2 = 30, S3 = 64, LUNGE = 68, HIT = 71;                 // (ticks: the ends of the stages; the lunge; the blow)
+  st.busyUntil = Math.max(st.busyUntil, h.t + 84);
+  let dragon = null, done = false, prev = null, size = 0.45;
+  const P = (lead, lat, y) => { const l = player.location; return { x: l.x + f.x * lead + side.x * lat, y: l.y + y, z: l.z + f.z * lead + side.z * lat }; };
+  const steer = (p, pitch = 0) => {
+    const d = prev ? { x: p.x - prev.x, y: p.y - prev.y, z: p.z - prev.z } : F3, hl = Math.hypot(d.x, d.z) || 1;
+    prev = p;
+    if (!dragon) return;
+    try {
+      dragon.teleport(p, { rotation: { x: 0, y: Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI } });
+      dragon.setProperty("bw:pitch", Math.max(-60, Math.min(60, pitch - Math.atan2(d.y, hl) * 57))); dragon.setProperty("bw:size", size);
+    } catch { /* gone */ }
+  };
+  const prop = (k, v) => { try { dragon?.setProperty(k, v); } catch { /* an older definition */ } };
+  const dismiss = () => {
+    if (done) return; done = true;
+    try { if (alive(dragon)) dragon.remove(); } catch { /* gone */ }
+    if (prev) for (let j = 0; j < 8; j++) sprite(dim, j % 3 ? "bw:el_drop" : "bw:el_bubble", add(prev, F3, -j * 1.8 * size));
+    dragon = null;
+  };
+  const cutAt = (c, n, r, life, rate, kind) => elementStroke(dim, "azure", c, n, r, life, rate, 0, kind);
+  const tilt = (k, a) => { const v = { x: side.x * a, y: 1, z: side.z * a }, l = Math.hypot(v.x, v.y, v.z); return { x: v.x / l, y: v.y / l, z: v.z / l }; };
+  // 1. drawn back and low: water wells from the blade's point, lightning crackles on it
+  effect(player, "slowness", 12, 3);
+  sfx(player, "bw.el_bubble", 0.9, 0.7); sfx(player, "bw.el_zap", 0.6, 0.8);
+  for (let k = 1; k <= 11; k++) after(k, () => {
+    if (!live()) return;
+    const tip = P(-1.6, 0.6, 0.7 + k * 0.03);                                               // (the point of the spear, drawn back behind the hip)
+    sprite(dim, k % 3 ? "bw:el_drop" : "bw:el_bubble", tip, 0.8 + k * 0.08, 0.4);
+    directed(dim, "bw:el_rope", P(-0.9 - k * 0.04, 0.5, 0.8), { x: -f.x, y: 0.05, z: -f.z }, 0.6 + k * 0.12, 0.25);
+    if (k % 3 === 0) { sprite(dim, "bw:el_static", tip, 1.2, 0.3); sprite(dim, "bw:el_bolt", tip, 0.9 + k * 0.08, 0.2); }
+  });
+  after(12, () => {                                                                          // the crescent cut (the move's own stroke lands with it) - and the dash
+    if (!live()) return;
+    sfx(player, "bw.el_wave", 1, 0.9); sfx(player, "bw.el_zap", 0.9, 1.1); shake(player, 0.5, 0.2);
+    cutAt(P(0.6, 0, 1.0), tilt(0, -0.25), 4.2, 0.55, 520, "great");
+  });
+  for (let k = 13; k < S1; k++) after(k, () => {
+    if (!live()) return;
+    knock(player, f, 1.25, 0.04);
+    const bend = (k % 2 ? 1 : -1);                                                           // the water flows after it in bends, left and right
+    cutAt(P(-0.4, bend * 0.5, 0.9 + 0.12 * bend), tilt(k, bend * 0.55), 2.6, 0.45, 420 * bend, "cut");
+    sprite(dim, "bw:el_wave", P(-1.2, bend * 0.9, 0.4), 1.8, 0.45); sprite(dim, "bw:el_drop", P(-0.8, -bend, 0.9));
+  });
+  // 2. turning and driving on: a spiral of water round the waist and over the head; the dragon's head forms at its lead
+  const SPIN = 8;                                                                            // (ticks a turn, as the body animation turns)
+  const spiral = (k, from, to, life, thick) => {
+    for (let a = from; a < to; a += 0.55) {
+      const ang = a + k * (Math.PI * 2 / SPIN), y = 0.9 + (a - from) / (to - from) * 1.5, rad = 1.25 - 0.25 * (a - from) / (to - from), l = player.location;
+      const p = { x: l.x + Math.cos(ang) * rad, y: l.y + y, z: l.z + Math.sin(ang) * rad }, d = { x: -Math.sin(ang), y: 0.25, z: Math.cos(ang) };
+      directed(dim, "bw:el_rope", p, d, (0.8 + thick) * (0.6 + 0.4 * (a - from) / (to - from)), life);
+    }
+  };
+  for (let k = S1; k < S2; k++) after(k, () => {
+    if (!live()) return;
+    if (k % 2) knock(player, f, 0.55, 0.02);
+    spiral(k, 0, 2 + (k - S1) * 0.45, 0.22, (k - S1) / (S2 - S1));
+    if (k % 4 === 0) { sfx(player, "bw.el_swish", 0.8, 0.8 + (k - S1) * 0.03); cutAt(P(0, 0, 1.0), UP, 3.0, 0.4, 900, "twin"); }
+    if (k === S2 - 4) {                                                                       // the head forms at the leading end of the spiral
+      const ang = (2 + (k - S1) * 0.45) + k * (Math.PI * 2 / SPIN), l = player.location, p = { x: l.x + Math.cos(ang) * 1.1, y: l.y + 2.3, z: l.z + Math.sin(ang) * 1.1 };
+      try { dragon = dim.spawnEntity("bw:azure_dragon", p); } catch { dragon = null; }
+      prop("bw:size", size); prop("bw:sway", 1.0); prop("bw:gape", 0.3);
+      prev = null; steer(p);
+      sfx(player, "bw.el_roar", 1, 1.05); sfx(player, "bw.el_geyser", 0.7, 0.9); shake(player, 0.6, 0.3); starburst(dim, p, 2.4, th.alt);
+    }
+    if (k > S2 - 4 && dragon) { const ang = (2 + (k - S1) * 0.45) + k * (Math.PI * 2 / SPIN), l = player.location; steer({ x: l.x + Math.cos(ang) * 1.3, y: l.y + 2.2, z: l.z + Math.sin(ang) * 1.3 }); }
+  });
+  // 3. spin after spin, advancing: the dragon follows the spear's path, swinging wide; thicker and wilder each turn
+  const struck = new Map();
+  for (let k = S2; k < S3; k++) after(k, () => {
+    if (done) return;
+    if (!live()) { dismiss(); return; }
+    const turn = Math.floor((k - S2) / SPIN), ph = (k - S2) / SPIN * Math.PI * 2;
+    if (k % 2) knock(player, f, 0.6, 0.02);
+    size = Math.min(1.75, 0.55 + turn * 0.28 + (k - S2) * 0.004); prop("bw:sway", 1 + turn * 0.35); prop("bw:gape", 0.25);
+    const lead = 2.2 + 1.2 * Math.sin(ph * 0.5), lat = 2.6 * Math.sin(ph) * (0.7 + 0.1 * turn), y = 1.6 + 1.3 * Math.sin(ph * 2 + 1) + 0.2 * turn;
+    steer(P(lead, lat, y), 10 * Math.cos(ph * 2 + 1));
+    spiral(k, 0, 3.2, 0.2, 0.6 + turn * 0.2);
+    if (k % 4 === 0) cutAt(P(0, 0, 1.0), tilt(k, 0.35 * Math.sin(ph)), 3.2 + turn * 0.25, 0.42, 960, "twin");
+    if (k % SPIN === 0) { sfx(player, "bw.el_swish", 0.9, 0.85 + turn * 0.05); sfx(player, "bw.el_zap", 0.5, 1.2); }
+    for (let j = 0; j < 1 + turn; j++) {                                                     // the spray grows wilder turn by turn
+      const a = Math.random() * 6.283, rr = 1.6 + Math.random() * (1.5 + turn * 0.6), l = player.location;
+      sprite(dim, j % 2 ? "bw:el_wave" : "bw:el_drop", { x: l.x + Math.cos(a) * rr, y: l.y + 0.4 + Math.random() * 1.5, z: l.z + Math.sin(a) * rr }, 1.2 + turn * 0.35, 0.45);
+    }
+    if (k % 6 === 0 && prev) sprite(dim, "bw:el_bolt", prev, 1.4 + turn * 0.3, 0.2);
+    if (prev) for (const e of h.near(prev, 1.6 + size)) {                                    // what its head and the turning spear meet is struck, once a turn
+      if (struck.get(e.id) === turn) continue;
+      struck.set(e.id, turn); h.deal(e, base * (0.35 + 0.06 * turn)); effect(e, "slowness", 30, 2);
+      sprite(dim, "bw:el_drop", { x: e.location.x, y: e.location.y + 1, z: e.location.z }); sfx(e, "bw.el_splash", 0.7, 1);
+    }
+  });
+  // 4. it rears, gapes and shoots forward; the last cut, and its head falls on the foe ahead in a burst of spray and lightning
+  for (let k = S3; k < LUNGE; k++) after(k, () => {
+    if (done) return;
+    if (!live()) { dismiss(); return; }
+    const v = (k - S3) / (LUNGE - S3); prop("bw:gape", 0.3 + 0.7 * v); prop("bw:sway", 1.6);
+    steer(P(0.5 - v * 0.8, 0.6 * (1 - v), 3.2 + v * 1.2), -35 * v);
+    if (k === S3) { sfx(player, "bw.el_roar", 1, 0.85); shake(player, 0.6, 0.3); }
+  });
+  for (let k = LUNGE; k <= HIT; k++) after(k, () => {
+    if (done) return;
+    if (!alive(player)) { dismiss(); return; }
+    const v = (k - LUNGE) / (HIT - LUNGE); prop("bw:gape", 1);
+    steer(P(1 + v * 6.5, 0, 3.4 - v * 2.6), 30);
+    if (k === LUNGE) { sfx(player, "bw.el_wave", 1, 0.7); knock(player, f, 1.0, 0.0); cutAt(P(1.2, 0, 1.1), tilt(0, 0.2), 4.6, 0.5, 640, "great"); }
+  });
+  after(HIT + 1, () => {
+    if (done) return;
+    if (!alive(player)) { dismiss(); return; }
+    const T = P(7.5, 0, 0), up = (q, y) => ({ x: q.x, y: q.y + y, z: q.z });
+    sfx(player, "bw.el_geyser", 1, 0.65); sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_thunder", 1, 0.9); sfx(player, "bw.thud", 1, 0.55); shake(player, 1.0, 0.5);
+    starburst(dim, up(T, 1), 7, th.alt);
+    sprite(dim, "bw:el_geyser", up(T, 3.6), 9, 1.0); sprite(dim, "bw:el_greatbolt", up(T, 4), 8, 0.35);
+    for (let i = 0; i < 4; i++) after(1 + i * 2, () => ring(dim, up(T, 0.15), UP, 2.2 + i * 1.6, 0.55, i % 2 ? th.alt : th.main));
+    for (let q = 0; q < 8; q++) after(1 + (q % 3), () => {                                     // the burst: geysers, waves and lightning all round
+      const a = q * 0.785 + 0.3, g = { x: T.x + Math.cos(a) * 3.2, y: T.y, z: T.z + Math.sin(a) * 3.2 };
+      sprite(dim, "bw:el_geyser", up(g, 2.4), 5, 0.8); sprite(dim, "bw:el_wave", up(g, 0.9), 3.4); sprite(dim, "bw:el_drop", up(g, 3));
+      if (q % 2) sprite(dim, "bw:el_bolt", up(g, 2.2), 3, 0.3);
+    });
+    cutAt(up(T, 1.2), UP, 5.5, 0.6, 700, "great");
+    for (const e of h.near(T, 4.5)) {
+      h.deal(e, base * 1.6); effect(e, "slowness", 60, 2);
+      const dx = e.location.x - T.x, dz = e.location.z - T.z, l = Math.hypot(dx, dz);
+      after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: dx / l, z: dz / l } : { x: f.x, z: f.z }, 0.95, 0.3); });
+    }
+    after(3, dismiss);
+  });
+}
+
 /**
  * Called when an elemental weapon's art starts: that element's own spectacle, on top of the move.
  * Every art has three beats: the element gathers round the wielder while the move winds up, the climax as its
@@ -261,9 +412,9 @@ function waterDragon(player, st, cur, h, th, base) {
 export function elementSkill(player, st, cur, h) {
   const el = cur.w.el, th = ELEMENTS[el].palette[3], dim = player.dimension, base = cur.w.dmg;
   const live = () => alive(player) && st.cur === cur;
-  const climax = { tide: 6, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon takes shape as its currents have gathered)
-  const mote = { tide: "bw:el_bubble", ember: "bw:el_ash", storm: "bw:el_static", frost: "bw:el_snow" }[el];
-  sfx(player, { tide: "bw.el_bubble", ember: "bw.el_burning", storm: "bw.el_zap", frost: "bw.el_chill" }[el], 0.8, 0.9);
+  const climax = { tide: 6, azure: 6, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon takes shape as its currents have gathered)
+  const mote = { azure: "bw:el_static", tide: "bw:el_bubble", ember: "bw:el_ash", storm: "bw:el_static", frost: "bw:el_snow" }[el];
+  sfx(player, { azure: "bw.el_zap", tide: "bw.el_bubble", ember: "bw.el_burning", storm: "bw.el_zap", frost: "bw.el_chill" }[el], 0.8, 0.9);
   // 1. gathering: the element rises round the wielder, closer and thicker as the climax nears
   for (let k = 0; k * 3 < climax; k++) after(k * 3, () => {
     if (!live()) return;
@@ -274,6 +425,7 @@ export function elementSkill(player, st, cur, h) {
   });
 
   if (el === "tide") waterDragon(player, st, cur, h, th, base);
+  else if (el === "azure") azureDragon(player, st, cur, h, th, base);
   else if (el === "ember") after(climax, () => {   // the last stab bursts into flame all around
     if (!live()) return;
     const l = at(player.location);
@@ -369,6 +521,7 @@ export function elementSkill(player, st, cur, h) {
  *   frost - the air freezes behind the blade: chips of ice and snow along the arc, crystals at its end
  */
 export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
+  if (el === "azure") el = "tide";                                  // (its lightning crackles on the cut separately)
   const th = ELEMENTS[el].palette[1], turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * (el === "ember" ? 2.0 : 1.1)));      // fire stands closer together
   const pt = (a, r = radius) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
   const tan = a => ({ x: -S.x * Math.sin(a) + T.x * Math.cos(a), y: -S.y * Math.sin(a) + T.y * Math.cos(a), z: -S.z * Math.sin(a) + T.z * Math.cos(a) });
@@ -428,6 +581,7 @@ export function crackle(dim, centre, radius, ticks = 10, sound = null) {
  * for the whole dash, a white line of speed, dust kicked up, and a crack of static at both ends.
  */
 export function elementDash(player, el, dir, f) {
+  if (el === "azure") { elementDash(player, "tide", dir, f); elementDash(player, "storm", dir, f * 0.6); return; }
   const dim = player.dimension, th = ELEMENTS[el].palette[1], side = rightOf(dir), reach = 1.5 + f * 2.2;
   const o = { x: player.location.x, y: player.location.y, z: player.location.z };
   if (el === "storm") {
@@ -476,6 +630,12 @@ export function elementDash(player, el, dir, f) {
  * Returns true when it has drawn the whole thrust itself (the caller then leaves out the ordinary streaks and rings).
  */
 export function elementLine(dim, el, from, n, len, big) {
+  if (el === "azure") {                                             // a thrust of water with the storm's lightning running down it
+    const done = elementLine(dim, "tide", from, n, len, big);
+    streak(dim, { x: from.x + n.x * len * 0.55, y: from.y + n.y * len * 0.55, z: from.z + n.z * len * 0.55 }, n, len * 1.05, [0.8, 0.97, 1]);
+    sprite(dim, "bw:el_bolt", { x: from.x + n.x * len, y: from.y + n.y * len, z: from.z + n.z * len }, big ? 2.6 : 1.8, 0.3);
+    return done;
+  }
   const th = ELEMENTS[el].palette[1], steps = Math.max(3, Math.round(len * 1.2)), size = big ? 1.3 : 1;
   const pt = k => ({ x: from.x + n.x * len * k, y: from.y + n.y * len * k, z: from.z + n.z * len * k });
   const mid = pt(0.5), tip = pt(1);

@@ -215,6 +215,13 @@ CLASSES.tide = {
     { lunge: { t: 10, f: 2.2 }, iframes: 10, heavy: true, thrust: true,
       vfx: [arc(3, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 4.2, 400), arc(6, [0.1, -1, 0], [-1, 0, 0], [0, 1.45, 0], 4.5, 400), line(11, [0.25, 1.2, 0.8], [0.25, 1.2, 6.4])] }),
 };
+// Azure Dragon Spear - the Tide Spear's flowing cuts, charged with lightning. Its art is not sneak + attack: sneaking
+// twice calls the Azure Dragon (elements.js: azureDragon), a long art of four stages.
+CLASSES.azure = {
+  ...CLASSES.tide, kind: "spear", skill: null,
+  art: m("azure.art", 83, [h(13, 1.0, 5.0, 150, 6, 0.6), h(56, 1.4, 5.6, 360, 10, 1.2), h(70, 2.4, 6.4, 90, 26, 2.4)],
+    { iframes: 20, heavy: true, vfx: [arc(12, RIGHT_TO_LEFT, [0.85, -0.1, -0.5], [0, 0.9, 0.3], 4.6, 200)] }),
+};
 // Ember Dagger - a flicker of stabs and cuts: stab, high stab, cut, backhand, and a spinning upward rip.
 CLASSES.ember = {
   ...CLASSES.dagger, kind: "dagger",
