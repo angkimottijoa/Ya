@@ -99,8 +99,8 @@ def head_marks(pos, front=False):
     dark = np.zeros(x.shape, bool)
     if front:                                                                            # the cheek seen from in front: the same stripes, fanning out from beside the eye
         r = x - 4.6
-        for y0, sl in ((11.3, 0.1), (9.3, -0.35), (7.2, -0.75), (5.2, -1.1)):
-            dark |= (r > 0) & (np.abs(y - (y0 + sl * r)) < 0.75 * (1 - np.clip(r / 11.0, 0, 0.7)) * math.sqrt(1 + sl * sl))
+        for y0, sl, far in ((11.3, 0.1, 12.0), (9.3, -0.35, 5.5), (7.2, -0.75, 12.0), (5.2, -1.1, 6.5)):
+            dark |= (r > 0) & (r < far) & (np.abs(y - (y0 + sl * r)) < 0.75 * (1 - np.clip(r / 11.0, 0, 0.7)) * math.sqrt(1 + sl * sl))
         brow = (y > 13.0 + 0.42 * x) & (x < 6.5)                                          # the forehead: the line down its middle, and chevrons rising out from it
         dark |= brow & (x < 0.38) & (y < 18.5)
         for y0 in (13.5, 15.0, 16.5): dark |= brow & (x > 0.8) & (np.abs(y - (y0 + 0.55 * x)) < 0.5 * (1 - x / 9.0))
@@ -172,9 +172,9 @@ def assemble():
         c1 = count(); box(H, (6.4, 8.4, -30.6), (4.6, 4.6, 3), I3, "fur", sg); painted(c1, "head")                                                  # the bulge of the cheek
         box(H, (2.4, 7.0, -36.6), (4.0, 3.6, 2.2), I3, "fur", sg); box(H, (2.2, 7.3, -36.9), (3.0, 2.6, 2.0), I3, "fur", sg); box(H, (3.3, 9.4, -31.75), (0.4, 1.7, 0.5), roll(-22), "dark", sg); box(H, (2.8, 5.4, -36.7), (4.2, 0.5, 0.9), roll(8), "dark", sg)            # whisker pad and the line of the lip
         for k in range(3):                                                               # rows of whisker roots
-            for m in range(2): box(H, (1.5 + m * 1.3 + (k % 2) * 0.3, 8.2 - k * 0.75, -38.0), (0.55, 0.28, 0.3), I3, "dark", sg)
+            for m in range(2 - (k == 2)): box(H, (1.5 + m * 1.4 + (k % 2) * 0.5, 8.2 - k * 0.8 - m * 0.25, -38.0), (0.5, 0.25, 0.3), roll(-12), "ear", sg)
         box(H, (0.25, 7.0, -37.7), (0.3, 2.8, 0.6), I3, "dark", sg); box(H, (2.6, 5.6, -37.3), (4.6, 0.6, 1.2), roll(8), "dark", sg)                   # the split of the lip, and its edge
-        box(H, (3.75, 5.5, -33.6), (0.3, 0.6, 6.4), I3, "dark", sg); box(H, (5.0, 5.3, -29.6), (2.6, 0.6, 0.6), yaw(-30), "dark", sg)                   # the lip along the jaw, to the corner of the mouth
+        box(H, (3.75, 5.5, -33.6), (0.3, 0.6, 6.4), I3, "dark", sg); box(H, (5.0, 5.3, -29.6), (2.6, 0.6, 0.6), yaw(-30), "dark", sg); box(H, (3.6, 4.3, -28.8), (1.4, 2.2, 2.8), I3, "mouth", sg)                   # the lip along the jaw, to the corner of the mouth
         box(H, (8.62, 11.4, -29.7), (0.3, 1.3, 2.2), I3, "dark", sg); box(H, (8.7, 11.4, -29.8), (0.3, 0.7, 1.2), I3, "eye", sg)                        # the eye, seen from the side
         box(H, (3.2, 4.3, -36.0), (1.2, 1.8, 1.2), pitch(5), "tooth", sg); box(H, (3.2, 3.1, -35.9), (0.8, 1.0, 0.8), pitch(5), "tooth", sg); box(H, (0.9, 4.75, -36.4), (0.6, 0.6, 0.6), I3, "tooth", sg)           # a short fang at the muzzle's edge, an incisor
         # the ruff: jagged tufts of cheek fur fanning sideways and down, longest at the jaw, each with its dark dashes and a lavender underside
@@ -187,7 +187,7 @@ def assemble():
         box(e, c + up * 0.25 - bk * 1.0, (3.0, 1.5, 0.5), Fe, "ear", sg); box(e, c + up * 1.25 - bk * 0.95, (1.9, 0.9, 0.5), Fe, "ear", sg); box(e, c + up * 0.6 + bk * 1.0, (2.2, 1.4, 0.4), Fe, "dark", sg)
     sides2(face)
     J = bone("jaw", H, (0, 5.6, -24.5), (25, 0, 0))                                        # the jaw, dropped in a snarl, within the head's outline
-    box(J, (0, 3.1, -28.6), (6.2, 3.0, 7), I3, "fur"); box(J, (0, 3.2, -32.4), (5.2, 2.4, 3.4), I3, "fur"); box(J, (0, 2.4, -33.4), (3.8, 1.8, 2.6), I3, "white"); box(J, (0, 4.4, -30.4), (5.0, 0.7, 6.0), I3, "mouth"); box(J, (0, 4.8, -30.2), (2.8, 0.7, 3.6), I3, "tongue")
+    box(J, (0, 3.1, -28.6), (6.2, 3.0, 7), I3, "shade"); box(J, (0, 3.2, -32.4), (5.2, 2.4, 3.4), I3, "fur"); box(J, (0, 2.4, -33.4), (3.8, 1.8, 2.6), I3, "white"); box(J, (0, 4.4, -30.4), (5.0, 0.7, 6.0), I3, "mouth"); box(J, (0, 4.8, -30.2), (2.8, 0.7, 3.6), I3, "tongue")
     box(J, (0, 1.6, -31.6), (2.6, 1.4, 2.2), pitch(20), "fur"); box(J, (0, 0.9, -30.4), (1.6, 1.0, 1.6), pitch(20), "white")                  # a tuft on the chin
     for sg in (1, -1): box(J, (2.6, 5.4, -33.0), (0.9, 1.6, 0.9), I3, "tooth", sg); box(J, (2.6, 6.6, -33.0), (0.5, 1.2, 0.5), I3, "tooth", sg)
     grow("head", 1.12); BONES["head"]["rot"] = (2, 0, 0)
@@ -212,7 +212,7 @@ def assemble():
         p = bone(f"pawF{n}", s, X(sg, Wr)); box(p, Wr + [0, -1.0, -0.8], (6.6, 4.4, 6), pitch(-18), "fur", sg); paw(p, Wr + [0, -3.6, -3.4], 10.6, sg)
         # hind legs: a great haunch, the knee forward, the hock back, the paw under it
         st = 8.0 if sg > 0 else -8.0
-        Hp = np.array([8.2, 21.5, 26.0]); K = np.array([9.4, 12.0, 19.5 + st * 0.5]); Hk = np.array([9.4, 12.2, 34.6 + st]); A = np.array([9.6, 4.4, 29.0 + st])
+        Hp = np.array([8.2, 21.5, 26.0]); K = np.array([9.4, 13.0, 19.5 + st * 0.5]); Hk = np.array([9.4, 10.0, 31.5 + st]); A = np.array([9.6, 4.4, 29.6 + st])
         l = bone(f"legH{n}", B, X(sg, Hp)); c1 = count(); mass(l, Hp + [0.0, -1, 0], (7, 16, 15), pitch(16), "fur", sg, 0.7); box(l, Hp + [2.9, -1.5, 0], (2.6, 12, 11), pitch(16), "fur", sg); limb(l, Hp, K, 8.4, 10.5, "fur", sg, extra=3); painted(c1, "leg")
         s = bone(f"shinH{n}", l, X(sg, K)); c1 = count(); limb(s, K, Hk, 7.4, 8.2, "fur", sg, extra=2.5); painted(c1, "leg"); tuft(s, Hk + [0, 1, 1.0], (0, 0.3, 1), (0, 1, 0), 0.6, ("fur", "fur"), sg, n=2)
         f = bone(f"footH{n}", s, X(sg, Hk)); c1 = count(); limb(f, Hk, A, 5.6, 6, "fur", sg, extra=2); painted(c1, "leg")
@@ -233,7 +233,7 @@ def animation():
 
 def coat_face(tex, q, face, pack):
     """Paints one face of a coated cuboid into a tile of its own: fur at that face's brightness, with the stripes that cross it."""
-    if face[0] == "south" or (face[0] == "north" and q["coat"] is True): return face                                 # (the ends of a slice are hidden, or plain fur)
+    if face[0] == "south": return face                                 # (the ends of a slice are hidden, or plain fur)
     name, (u, v, fw, fh), nl = face; tw, th = int(math.ceil(fw * 2)), int(math.ceil(fh * 2)); level = (int(v) % 256) // D.SW
     if pack[0] + tw > D.TEX_W: pack[0], pack[1], pack[2] = 330, pack[1] + pack[2], 0
     assert pack[1] + th <= 1024, "the tiger's coat does not fit its texture"
@@ -243,6 +243,9 @@ def coat_face(tex, q, face, pack):
     k = 1 - (1 - D.SHADES[level]) * 0.4; fur = np.array(FUR) * np.array([k ** 1.15, k ** 1.45, k ** 0.55]); tile = np.zeros((th, tw, 4), np.uint8); tile[..., :3] = fur; tile[..., 3] = 255
     head = q["coat"] == "head"
     if name == "up": tile[..., :3] = np.clip(np.array((253, 251, 255)) * k ** 0.6, 0, 255)
+    if head:                                                                             # the head darkens under the cheeks and the jaw
+        yh = pos[..., 1] - LIFT - 5.0; g = np.clip((9.5 - yh) / 6.0, 0, 1) * 0.5
+        tile[..., :3] = (tile[..., :3] * (1 - g[..., None]) + np.array(SHADE) * (k ** 1.2) * g[..., None]).astype(np.uint8)
     if not head:                                                                         # the flanks darken towards the belly, and the inner faces of the legs are in shade
         yb = (pos[..., 1] - LIFT) - COAT["bot"](np.clip(pos[..., 2], -14, 34)); g = np.clip((4.5 - yb) / 7.0, 0, 1) * 0.55
         if name == "down": g = np.maximum(g, 0.6)
