@@ -11,27 +11,18 @@ from PIL import Image
 import dragon3d as D
 from dragon3d import box, chain, rod, bone, frame_of, pitch, yaw, roll, I3, sides2, X, BONES
 
-WHITE, FUR, SHADE, LAV, DARK, INKY = (255, 255, 255), (244, 240, 252), (222, 214, 240), (196, 186, 224), (52, 44, 78), (30, 24, 50)
-MATS = {"fur": (LAV, SHADE, FUR, WHITE, WHITE), "stripe": (DARK, SHADE, FUR, WHITE, WHITE), "white": (SHADE, FUR, WHITE, WHITE, WHITE), "dark": (INKY, INKY, DARK, (80, 70, 110), (80, 70, 110)),
-        "nose": ((120, 60, 60), (160, 90, 84), (196, 118, 106), (220, 150, 136), (220, 150, 136)), "mouth": ((70, 24, 34), (110, 40, 48), (150, 66, 70), (180, 90, 90), (180, 90, 90)),
-        "tongue": ((150, 66, 70), (190, 96, 100), (222, 128, 128), (240, 160, 156), (240, 160, 156)), "tooth": ((200, 190, 160), (232, 224, 190), (252, 246, 220), WHITE, WHITE),
-        "eye": ((20, 110, 200), (40, 150, 235), (70, 190, 250), (150, 225, 255), WHITE), "ear": ((120, 104, 150), (150, 136, 180), (176, 164, 204), SHADE, SHADE), "claw": ((150, 140, 170), (190, 182, 208), (226, 220, 238), WHITE, WHITE)}
-PALE, LIT = ("fur", "stripe", "white", "tooth", "claw"), ("eye",)
+WHITE, FUR, SHADE, LAV, DARK, INKY = (255, 255, 255), (244, 240, 251), (207, 198, 230), (185, 173, 216), (43, 37, 64), (30, 24, 48)
+MATS = {"fur": (LAV, SHADE, FUR, WHITE, WHITE), "shade": (LAV, LAV, SHADE, FUR, FUR), "white": (SHADE, FUR, WHITE, WHITE, WHITE), "dark": (INKY, INKY, DARK, (70, 62, 100), (70, 62, 100)),
+        "nose": ((110, 56, 58), (140, 76, 74), (168, 96, 92), (196, 124, 116), (196, 124, 116)), "mouth": ((70, 22, 32), (96, 34, 44), (122, 47, 58), (150, 66, 72), (150, 66, 72)),
+        "tongue": ((150, 70, 74), (180, 90, 92), (201, 106, 106), (226, 140, 138), (226, 140, 138)), "tooth": ((200, 186, 150), (226, 212, 176), (243, 230, 196), (255, 248, 226), WHITE),
+        "eye": ((30, 130, 215), (48, 160, 235), (63, 180, 240), (143, 220, 255), WHITE), "ear": ((100, 94, 130), (122, 116, 150), (141, 134, 168), SHADE, SHADE)}
+PALE, LIT = ("fur", "shade", "white", "tooth"), ("eye",)
 
 def swatch(mat, rnd):
+    """Clean fur: the base colour with a few soft patches a shade lighter or darker - no speckle (the stripes are cuboids of their own)."""
     c = [np.array(v) for v in MATS[mat]]; S = D.SW; img = np.zeros((S, S, 3), np.uint8); img[:] = c[2]
-    if mat in ("fur", "stripe", "white"):                                                # fur: a soft grain of two close tones
-        g = rnd.integers(0, 7, (S, S)); img[g == 0] = c[1] if mat != "white" else c[1]; img[g == 1] = c[3]
-    if mat == "stripe":                                                                  # the tiger's stripes: thin dark bars across the body, well apart, each tapering to a point
-        x = int(rnd.integers(2, 5))
-        while x < S - 2:
-            w = int(rnd.integers(1, 3)); top = int(rnd.integers(0, 2)); ln = int(rnd.integers(S // 2, S * 3 // 2)); y0 = 0 if top else S - 1; sway = rnd.uniform(-0.1, 0.1)
-            for k in range(min(ln, S)):
-                y = y0 + k if top else y0 - k; ww = w if k < ln * 0.6 else 1; xs = int(round(x + sway * k)) % S
-                img[y, xs:xs + ww] = c[0]
-            x += w + int(rnd.integers(4, 7))
-    elif mat not in ("fur", "white"):
-        for _ in range(10): xx, yy = int(rnd.integers(0, S - 2)), int(rnd.integers(0, S)); img[yy, xx:xx + 2] = c[3]
+    for _ in range(5):
+        x, y, w, h = int(rnd.integers(0, S - 6)), int(rnd.integers(0, S - 3)), int(rnd.integers(3, 7)), int(rnd.integers(1, 3)); img[y:y + h, x:x + w] = (c[2] * 0.6 + c[1 if rnd.random() < 0.5 else 3] * 0.4).astype(np.uint8)
     return img
 
 class _as_tiger:
@@ -51,58 +42,82 @@ def limb(b, a, z, w, t, mat, sg, wide=(1, 0, 0), extra=1.5):
     """A cuboid from a to z (the piece of a leg between two joints)."""
     a, z = np.asarray(a, float), np.asarray(z, float); box(b, (a + z) / 2, (w, t, np.linalg.norm(z - a) + extra), frame_of(z - a, wide), mat, sg)
 
+def band(B, z, yc, w, h, slant=24, k=1.0):
+    """One stripe: a bar over the back and, down each flank, a wedge that slants back as it falls and thins to a point."""
+    sn, cs = math.sin(math.radians(slant)), math.cos(math.radians(slant))
+    box(B, (0, yc + h / 2 + 0.2, z - 1.0), (w * 0.8, 0.7, 2.0 * k), I3, "dark")
+    for sg in (1, -1):
+        box(B, (w / 2 + 0.2, yc + h * 0.22, z), (0.7, h * 0.52, 2.0 * k), pitch(slant), "dark", sg)
+        box(B, (w / 2 + 0.2, yc + h * 0.22 - h * 0.4 * cs, z + h * 0.4 * sn), (0.7, h * 0.3, 1.0 * k), pitch(slant), "dark", sg)
+
+def paw(p, c, w, sg, toes=4):
+    """A broad flat paw at c: a slab, toes, and a dark claw on each."""
+    box(p, c, (w, 3.4, w * 0.8), I3, "white", sg)
+    for i in range(toes):
+        dx = (i - (toes - 1) / 2) * w / toes
+        box(p, c + [dx, -0.3, -w * 0.4 - 1.0], (w / toes - 0.4, 2.8, 2.8), I3, "white", sg); box(p, c + [dx, -0.9, -w * 0.4 - 3.0], (0.9, 1.4, 2.2), pitch(-25), "dark", sg)
+
 def assemble():
     BONES.clear()
     bone("tiger", None, (0, 0, 0)); B = bone("body", "tiger", (0, 12, 4))
-    # the trunk: low at the chest, high at the hips - crouched to spring
-    box(B, (0, 10.5, -7), (13, 12.5, 14), pitch(-8), "stripe"); box(B, (0, 12, 4.5), (11.6, 11.4, 12), pitch(-6), "stripe"); box(B, (0, 13.6, 15), (13, 12.4, 12.5), I3, "stripe")
-    box(B, (0, 17.4, -6), (9.5, 3, 11), pitch(-10), "stripe"); box(B, (0, 19.6, 14), (9, 2.4, 11), pitch(4), "stripe")              # shoulders and rump standing proud
-    box(B, (0, 5.2, 3), (9, 2.2, 24), pitch(-8), "white")                                                                          # the pale belly
-    def flank(sg, n):
-        box(B, (6.9, 11, -7), (1.6, 9, 11), yaw(-4), "stripe", sg); box(B, (6.2, 12.5, 5), (1.4, 8, 10), I3, "stripe", sg); box(B, (6.9, 14, 15), (1.6, 9.5, 11), yaw(4), "stripe", sg)
-    sides2(flank)
-    # the neck and head, carried low and thrust forward
-    N = bone("neck", B, (0, 11, -13)); box(N, (0, 10.4, -16.5), (9.6, 9.6, 8), pitch(-12), "stripe"); box(N, (0, 14.6, -16), (7, 2, 7), pitch(-14), "stripe")
-    H = bone("head", N, (0, 10, -20))
-    box(H, (0, 9.6, -24), (12, 10, 9), I3, "stripe"); box(H, (0, 14.2, -23.5), (9, 1.8, 8), pitch(6), "stripe")                    # skull, striped brow
-    box(H, (0, 6.6, -30), (7.6, 5.4, 5.6), I3, "white"); box(H, (0, 9.4, -29.6), (4.4, 2.4, 5), pitch(-16), "fur")                 # muzzle, bridge of the nose
-    box(H, (0, 8.5, -33), (3.2, 2, 1.2), I3, "nose"); box(H, (0, 4.4, -29.8), (5.6, 0.9, 5.4), I3, "mouth")
+    # the trunk, crouched to spring: the shoulders a tall hump, the highest point; the back falls away to lower haunches
+    SEC = ((-7, 15.0, 15, 17, 14), (5, 13.0, 13, 13.5, 12), (16, 12.2, 14.5, 14, 12))          # (z, y, width, height, length)
+    for z, y, w, h, ln in SEC:
+        box(B, (0, y, z), (w, h, ln), I3, "fur"); box(B, (0, y - h * 0.36, z), (w + 0.5, h * 0.3, ln - 0.4), I3, "shade"); box(B, (0, y + h / 2 + 0.25, z), (0.9, 0.7, ln), I3, "dark")      # (lavender low down; the line of the spine)
+    box(B, (0, 21.5, -2), (11, 4, 8), pitch(-22), "fur")                                 # the slope behind the hump
+    for z in np.arange(-12.5, 22, 3.4):                                                   # ten stripes and more along the flank
+        zz, y, w, h, ln = min(SEC, key=lambda q: abs(q[0] - z)); band(B, float(z), y, w, h, 24, 1.0 if int(z * 10) % 2 else 0.8)
+    # neck and head: the head hangs low, in front of and below the shoulders
+    N = bone("neck", B, (0, 13, -13)); box(N, (0, 12.5, -16.5), (12, 12.5, 9), pitch(-18), "fur")
+    for z in (-14.5, -18): box(N, (0, 18.6 + (z + 14.5) * 0.3, z), (10, 0.7, 1.6), pitch(-18), "dark")
+    H = bone("head", N, (0, 11, -20))
+    box(H, (0, 10.5, -24.5), (17, 14, 12.5), I3, "fur"); box(H, (0, 5.2, -24.5), (17.4, 3.6, 12.2), I3, "shade")                      # the skull, broad
+    box(H, (0, 7.6, -33.5), (9.4, 5, 6.4), I3, "white"); box(H, (0, 11.0, -32.6), (5, 2.4, 5.4), pitch(-14), "fur")                    # muzzle; the bridge of the nose, wrinkled in a snarl
+    for z in (-31.6, -33.4): box(H, (0, 12.5 + (z + 31.6) * 0.25, z), (3.6, 0.5, 0.6), pitch(-14), "shade")
+    box(H, (0, 9.9, -36.8), (2.8, 1.5, 0.8), I3, "nose"); box(H, (0, 8.9, -36.8), (1.4, 0.8, 0.8), I3, "nose"); box(H, (0, 8.0, -36.75), (0.5, 1.2, 0.6), I3, "dark")
+    box(H, (0, 5.0, -33.2), (7.4, 0.9, 5.6), I3, "mouth")
+    box(H, (0, 15.2, -30.8), (0.7, 4.2, 0.5), I3, "dark"); box(H, (0, 17.6, -25), (0.8, 0.6, 10), I3, "dark")                          # the mark on the forehead: a line down the middle,
     def face(sg, n):
-        box(H, (3.5, 10.6, -28.7), (2.8, 1.5, 0.9), roll(16), "eye", sg); box(H, (2.9, 10.4, -29.0), (0.8, 1.5, 0.7), roll(16), "dark", sg)      # a slanting blue eye, its pupil
-        box(H, (3.6, 11.8, -28.9), (4.2, 1.2, 1.6), roll(24), "dark", sg)                                                                          # the brow drawn down over it
-        box(H, (3.0, 6.0, -32.6), (2.8, 3.2, 1.4), I3, "white", sg); box(H, (4.2, 6.6, -31.5), (1.4, 0.6, 1.6), I3, "dark", sg)                     # whisker pad
-        box(H, (6.9, 8.2, -23), (2.6, 8, 7), yaw(14), "stripe", sg)                                                                                 # cheek
-        for k, (y, ln, dn) in enumerate(((10.5, 1.0, -0.1), (7.5, 1.15, -0.45), (4.6, 0.9, -0.8))):                                                 # the ruff: tufts of fur flaring from the cheek
-            chain(H, (7.6, y, -22), (0.8, dn, 0.45), (0, 1, 0), np.array([3.6, 2.6, 1.4]) * ln, (1.8, 1.4, 1.0), np.array([3.4, 3, 2.6]) * ln, 0, 6, ("stripe", "white", "white"), sg=sg)
-        box(H, (2.5, 3.2, -32.2), (1.2, 3.4, 1.2), pitch(6), "tooth", sg); box(H, (1.0, 4.0, -32.6), (0.9, 1.2, 0.8), I3, "tooth", sg)              # fangs
-        e = bone(f"ear{n}", H, X(sg, (4.8, 14.4, -21.5))); box(e, (5, 16.4, -21.5), (3.8, 4.2, 1.8), roll(-12), "fur", sg); box(e, (5, 16.2, -22.4), (2.2, 2.6, 0.6), roll(-12), "ear", sg); box(e, (5, 16.6, -20.5), (3, 3, 0.6), roll(-12), "dark", sg)
+        for k in range(4):                                                               # with thin stripes fanning out and down from it,
+            box(H, (1.7 + k * 1.5, 15.6 - k * 0.5, -30.8), (0.6, 3.0 - k * 0.3, 0.5), roll(-(22 + k * 13)), "dark", sg)
+            box(H, (3.6, 17.6, -29.2 + k * 2.6), (4.6, 0.6, 0.7), yaw(-18), "dark", sg)
+        box(H, (4.3, 11.6, -30.9), (3.2, 1.3, 0.6), roll(14), "eye", sg); box(H, (4.2, 11.6, -31.1), (0.9, 1.3, 0.5), roll(14), "dark", sg)      # a narrow slanting eye, its pupil,
+        box(H, (4.3, 12.5, -30.9), (3.9, 0.5, 0.7), roll(14), "dark", sg); box(H, (4.3, 10.8, -30.9), (3.5, 0.4, 0.7), roll(14), "dark", sg)      # its dark rims,
+        box(H, (4.4, 13.5, -31.2), (5, 1.6, 1.6), roll(14), "shade", sg)                                                                        # under a heavy brow
+        for k in range(3): box(H, (7.3 + k * 0.5, 10.6 - k * 1.7, -30.8), (2.6, 0.5, 0.5), roll(-(8 + k * 16)), "dark", sg)                      # stripes from the eye's corner across the cheek
+        box(H, (2.7, 7.0, -36.75), (3.8, 3.0, 0.9), I3, "white", sg); box(H, (2.7, 5.4, -36.7), (4.0, 0.5, 0.9), roll(8), "dark", sg)            # whisker pad and the line of the lip
+        for k in range(3): box(H, (1.8 + k * 1.0, 7.4 - (k % 2) * 0.9, -37.25), (0.4, 0.4, 0.3), I3, "dark", sg)
+        box(H, (3.0, 3.5, -36.0), (1.4, 3.8, 1.4), pitch(5), "tooth", sg); box(H, (1.0, 4.5, -36.4), (0.8, 1.2, 0.7), I3, "tooth", sg)           # fang, incisor
+        # the ruff: tiers of cheek fur flaring out and down, each tipped with a stripe
+        box(H, (9.7, 8.6, -23.5), (3.2, 9.5, 8.5), roll(8), "fur", sg); box(H, (11.6, 6.4, -22.5), (2.6, 7.5, 6.5), roll(16), "fur", sg)
+        for k, (y, dn) in enumerate(((11.5, -0.25), (8.0, -0.6), (4.6, -0.95))):
+            chain(H, (11.2, y, -22.5), (0.85, dn, 0.3), (0, 1, 0), (3.8, 2.8, 1.5), (2.0, 1.6, 1.1), (3.2, 2.8, 2.4), 0, 5, ("fur", "dark", "white"), sg=sg)
+        for k in range(3): box(H, (8.75, 10 - k * 2.4, -25), (0.5, 0.6, 5.5), pitch(10), "dark", sg)
+        e = bone(f"ear{n}", H, X(sg, (6.8, 17, -22)))                                    # small round ears, set wide and laid back
+        box(e, (7, 18.3, -21.8), (3.8, 2.6, 2), roll(-18) @ pitch(22), "fur", sg); box(e, (7, 18.2, -22.7), (2.2, 1.5, 0.5), roll(-18) @ pitch(22), "ear", sg); box(e, (7.3, 19.6, -21.4), (3.6, 0.5, 2.1), roll(-18) @ pitch(22), "dark", sg)
     sides2(face)
-    J = bone("jaw", H, (0, 5.2, -26), (24, 0, 0))                                        # the jaw, dropped in a snarl
-    box(J, (0, 3.2, -29.6), (6.2, 2.2, 6.6), I3, "white"); box(J, (0, 4.3, -29.8), (4.8, 0.8, 5.6), I3, "mouth"); box(J, (0, 4.7, -30.4), (3, 0.7, 4), I3, "tongue")
-    for sg in (1, -1): box(J, (2.3, 5.2, -32.2), (1.0, 2.4, 1.0), I3, "tooth", sg)
-    grow("head", 1.45)
-    kids = {"head"}
-    for _ in range(4): kids |= {n for n, b in BONES.items() if b["parent"] in kids}
-    for n in kids:                                                                       # (and carried a little higher, clear of the ground)
-        BONES[n]["pivot"] = BONES[n]["pivot"] + [0, 3.5, 0]
-        for q in BONES[n]["cubes"]: q["c"] = q["c"] + [0, 3.5, 0]
-    # legs: the forelegs reach forward, low; the hind legs are gathered under the hips
+    J = bone("jaw", H, (0, 5.2, -27), (28, 0, 0))                                        # the jaw, dropped wide in a roar
+    box(J, (0, 2.6, -32), (7.6, 2.6, 8.4), I3, "white"); box(J, (0, 3.75, -32), (6.2, 0.8, 7.4), I3, "mouth"); box(J, (0, 4.2, -32.8), (3.6, 0.8, 5), I3, "tongue")
+    for sg in (1, -1): box(J, (2.7, 5.0, -35.3), (1.2, 2.8, 1.2), I3, "tooth", sg); box(J, (0.9, 4.3, -35.8), (0.8, 1.0, 0.7), I3, "tooth", sg)
+    # forelegs: massive, the elbow up beside the chest, the forearm reaching forward and down to a huge flat paw
     def legs(sg, n):
-        S0 = np.array([6.4, 10, -9.0]); E = S0 + [0.8, -5.2, -6.0]; Wr = E + [0.2, -2.6, -8.0]
-        l = bone(f"legF{n}", B, X(sg, S0)); box(l, S0 + [0.3, 0.5, 0], (7, 10, 9.5), pitch(-30), "stripe", sg); limb(l, S0, E, 6.6, 7, "stripe", sg)
-        s = bone(f"shinF{n}", l, X(sg, E)); limb(s, E, Wr, 5.8, 6, "stripe", sg)
-        p = bone(f"pawF{n}", s, X(sg, Wr)); box(p, Wr + [0, -0.2, -2.6], (8.4, 4, 8), I3, "white", sg)
-        for dx in (-3.1, -1.05, 1.05, 3.1): box(p, Wr + [dx, -0.8, -7.2], (1.9, 2.8, 2.6), I3, "white", sg); box(p, Wr + [dx, -1.6, -8.8], (0.9, 1.5, 2), pitch(-25), "claw", sg)
-        Hp = np.array([6.4, 13, 15.5]); K = Hp + [1.0, -6.0, -6.5]; Hk = K + [0, -3.4, 6.5]; A = Hk + [0, -2.0, -4.5]
-        l = bone(f"legH{n}", B, X(sg, Hp)); box(l, Hp + [0.4, -1.5, -2], (6, 11, 11), pitch(35), "stripe", sg); limb(l, Hp, K, 5.6, 7, "stripe", sg)
-        s = bone(f"shinH{n}", l, X(sg, K)); limb(s, K, Hk, 4.2, 4.6, "stripe", sg); limb(s, Hk, A, 3.8, 4, "stripe", sg)
-        p = bone(f"pawH{n}", s, X(sg, A)); box(p, A + [0, -0.3, -2.2], (5.8, 3, 6.4), I3, "white", sg)
-        for dx in (-2.0, -0.7, 0.7, 2.0): box(p, A + [dx, -0.8, -5.8], (1.3, 2, 2), I3, "white", sg); box(p, A + [dx, -1.3, -7.0], (0.7, 1.1, 1.5), pitch(-25), "claw", sg)
+        S0 = np.array([8.2, 13, -9.0]); E = np.array([10.4, 7.5, -7.0]); Wr = np.array([12.0, 3.2, -27.0 if sg > 0 else -23.0])
+        l = bone(f"legF{n}", B, X(sg, S0)); box(l, S0 + [0.6, 0, 0.5], (7.5, 11, 10), pitch(-12), "fur", sg); limb(l, S0, E, 7.4, 7.6, "fur", sg)
+        for k in range(3): box(l, S0 + [4.5, 2.5 - k * 3, -1 + k * 1.2], (0.6, 0.7, 7 - k), pitch(-18), "dark", sg)
+        s = bone(f"shinF{n}", l, X(sg, E)); limb(s, E, Wr, 7.2, 7.4, "fur", sg, extra=3)
+        for k in range(4): d = (Wr - E) / np.linalg.norm(Wr - E); c = E + (Wr - E) * (0.2 + k * 0.2); box(s, c + [3.75, 0.5, 0], (0.6, 5.4 - k * 0.5, 1.2), frame_of(d, (1, 0, 0)) @ pitch(20), "dark", sg); box(s, c + [0, 3.85, 0], (5 - k * 0.5, 0.6, 1.2), frame_of(d, (1, 0, 0)), "dark", sg)
+        p = bone(f"pawF{n}", s, X(sg, Wr)); paw(p, Wr + [0, -1.4, -4.5], 11, sg)
+        # hind legs: a great folded thigh, the paw planted forward under the belly
+        Hp = np.array([7.6, 11, 15.0]); Hk = np.array([9.0, 4.4, 20.0]); A = np.array([9.6, 3.0, 9.0])
+        l = bone(f"legH{n}", B, X(sg, Hp)); box(l, Hp + [0.9, -1.0, 0], (6.4, 13.5, 13.5), pitch(20), "fur", sg)
+        for k in range(4): box(l, Hp + [4.3, 3.6 - k * 2.6, -4.2 + k * 2.8], (0.6, 5.5 - k * 0.4, 1.5), pitch(48), "dark", sg)
+        s = bone(f"shinH{n}", l, X(sg, Hk)); limb(s, Hk, A, 4.8, 5, "fur", sg)
+        p = bone(f"pawH{n}", s, X(sg, A)); paw(p, A + [0, -1.3, -3.4], 9.5, sg)
     sides2(legs)
-    # the tail: ringed dark and white, curling up and over
-    path = [(0, 15.5, 21), (0, 17, 28), (0, 22, 33.5), (0, 29, 34.5), (0, 34.5, 30), (0, 35, 24.5)]; P = D.spline(path, 9); parent = B
+    # the tail: leaves the rump low, sweeps back and up into a hook; many narrow rings; its tip no higher than the shoulders
+    path = [(0, 15, 21.5), (0, 13.5, 29), (0, 16.5, 35.5), (0, 22.5, 37.5), (0, 26.5, 33.5), (0, 24.5, 29)]; P = D.spline(path, 15); parent = B
     for k in range(4):
-        t = bone(f"tail{k}", parent, P[k * 2]); rod(t, path, 8, (4.6, 3.4), (4.6, 3.4), (1, 0, 0), ("white", "dark", "white", "dark", "white", "dark", "white", "dark"), a=k * 2, z=k * 2 + 2); parent = t
+        a, z = k * 4, min(14, k * 4 + 4); t = bone(f"tail{k}", parent, P[a]); rod(t, path, 14, (3.8, 3.6), (3.8, 3.6), (1, 0, 0), ("white", "dark") * 7, a=a, z=z, overlap=0.3); parent = t
     return BONES
 
 def animation():
