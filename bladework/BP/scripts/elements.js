@@ -104,7 +104,7 @@ export function tickElements(t) {
  *  4. At the end of the run it breaks over what is ahead, and is gone into spray.
  * The more currents were stored, the larger and stronger the dragon.
  */
-const SEG_BLOCKS = 9 / 16, COIL = 12, RING_Y = 0.9, GROW = 40;         // (from tools/dragon3d.py: the length of a body segment, and the bend at each joint that winds the body into a ring)
+const SEG_BLOCKS = 9 / 16, COIL = 10, RING_Y = 0.6, GROW = 40;         // (from tools/dragon3d.py: the length of a body segment, and the bend at each joint that winds the body into a ring)
 function waterDragon(player, st, cur, h, th, base) {
   const dim = player.dimension, stored = currentsOf(player), power = stored / CURRENT_MAX, size = 0.5 + 0.35 * power;
   currents.delete(player.id);
@@ -147,9 +147,9 @@ function waterDragon(player, st, cur, h, th, base) {
     const e = Math.min(1, Math.pow((n + 1) / GATHER, 1.3)), l = player.location;
     for (let k = n % 2; k < rings; k += 2) {
       const tl = lean(k, n * 3), nn = { x: tl.x * (1 - e), y: tl.y + (1 - tl.y) * e, z: tl.z * (1 - e) }, nl = Math.hypot(nn.x, nn.y, nn.z) || 1;
-      const y = (0.45 + (k / rings) * 1.3) * (1 - e) + (RING_Y + (k % 3 - 1) * 0.14) * e;
+      const y = (0.45 + (k / rings) * 1.3) * (1 - e) + (RING_Y + (k % 3 - 1) * 0.05) * e;
       for (let j = 0; j <= Math.floor(e * 2.2); j++)                                    // each stroke doubles and trebles as it tightens: the rope thickens
-        current(dim, at(l, y), { x: nn.x / nl, y: nn.y / nl, z: nn.z / nl }, 1.7 + (r * 1.12 - 1.7) * e + j * 0.16, 0.3, k * 360 / rings - n * 45 - j * 40);
+        current(dim, at(l, y), { x: nn.x / nl, y: nn.y / nl, z: nn.z / nl }, 1.7 + (r * 1.12 - 1.7) * e + j * 0.07, 0.3, k * 360 / rings - n * 45 - j * 40);
     }
     if (n >= 3) stream(0, 330, 0.3);
     if (n % 3 === 0) sprite(dim, "bw:el_bubble", at(l, 0.4 + n * 0.2));
@@ -172,7 +172,7 @@ function waterDragon(player, st, cur, h, th, base) {
     if (done) return;
     if (!live()) { dismiss(); return; }
     const deg = 90 + (TURN - k) * 50, q = onRing(deg); steer(q.p, q.d, COIL);
-    const grown = Math.max(0, Math.min(30, (GROW * k / 20 - 1) / 0.3)) * COIL;        // how far round the ring its body has swelled out (as its animation grows it)
+    const grown = Math.max(0, Math.min(30, (GROW * k / 20 - 1.5) / 0.3)) * COIL;        // how far round the ring its body has swelled out (as its animation grows it)
     if (grown < 300) stream(deg + grown + 20, deg + 340, 0.2);                          // the rest of the ring is still the rope of water, running into it
     if (k % 2) sprite(dim, "bw:el_drop", q.p);
     for (const e of h.near(player.location, r + 1.2)) {                                 // the turning coils batter whoever stands close

@@ -150,7 +150,7 @@ waves thrown up at its flanks. (4) At the end of the run it breaks over whatever
 never climbs: it stays at the wielder's side. The more currents were stored, the larger (0.5 to 0.85 of full size) and
 stronger the dragon.
 
-The model (`tools/dragon3d.py`) is built Minecraft-fashion from about 1,700 small cuboids, chunky and layered: a body
+The model (`tools/dragon3d.py`) is built Minecraft-fashion from about 1,450 small cuboids, chunky and layered: a body
 of 30 jointed segments (core, shingled back plates, shoulder and flank plates, a broad band of bright cyan with a line
 of light down it, belly plates), a head of stacked blocks with brow ridges over lit eyes, a hinged jaw with teeth and
 a glowing tongue, antlers, a mane, whiskers, crests of foam along the back shaped like breaking waves, waves rolling

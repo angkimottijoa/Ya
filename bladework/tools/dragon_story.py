@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 import dragon3d as D
 
-SEG_B, COIL, GATHER, TURN, UNWIND, RUN = 9 / 16, 12, 6, 5, 4, 9
+SEG_B, COIL, GATHER, TURN, UNWIND, RUN = 9 / 16, 10, 6, 5, 4, 9
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 F, SIDE, UP = np.array([0, 0, -1.0]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
 FLAT = {"skin": (214, 170, 138), "shirt": (64, 128, 116), "legs": (46, 48, 84), "spear": (190, 196, 206), "ground": (24, 28, 42), "line": (36, 42, 62), "tip": (120, 220, 255)}
@@ -48,7 +48,7 @@ def frame(tick, stored, T, view):
     x, z = C[0], C[2]                                                                   # the wielder, as a lay figure with a spear
     sc.box((x - .25, 0, z - .13), (x - .02, .75, z + .13), "legs"); sc.box((x + .02, 0, z - .13), (x + .25, .75, z + .13), "legs"); sc.box((x - .27, .75, z - .14), (x + .27, 1.45, z + .14), "shirt")
     sc.box((x - .22, 1.45, z - .22), (x + .22, 1.9, z + .22), "skin"); sc.box((x + .3, 1.05, z - 1.9), (x + .37, 1.12, z + .7), "spear"); sc.box((x + .27, 1.02, z - 2.3), (x + .4, 1.15, z - 1.9), "tip")
-    rings = stored + 3; RING_Y = 0.9
+    rings = stored + 3; RING_Y = 0.6
     def on_ring(deg):
         a = math.radians(deg); return C + (F * math.cos(a) + SIDE * math.sin(a)) * r + UP * RING_Y, F * math.sin(a) - SIDE * math.cos(a)
     def stream(a0, a1):
@@ -61,13 +61,13 @@ def frame(tick, stored, T, view):
         for n in range(max(0, tick - 4), min(tick, GATHER)):                             # strokes drawn in the last few ticks are still there
             e = min(1, ((n + 1) / GATHER) ** 1.3)
             for k in range(n % 2, rings, 2):
-                tl = lean(k, n * 3); nn = np.array([tl[0] * (1 - e), tl[1] + (1 - tl[1]) * e, tl[2] * (1 - e)]); y = (0.45 + k / rings * 1.3) * (1 - e) + (RING_Y + (k % 3 - 1) * 0.14) * e
-                for j2 in range(int(e * 2.2) + 1): stroke(sc, C + UP * y, nn, 1.7 + (r * 1.12 - 1.7) * e + j2 * 0.16, k * 360 / rings - n * 45 - j2 * 40 + (tick - n) * 9.5)
+                tl = lean(k, n * 3); nn = np.array([tl[0] * (1 - e), tl[1] + (1 - tl[1]) * e, tl[2] * (1 - e)]); y = (0.45 + k / rings * 1.3) * (1 - e) + (RING_Y + (k % 3 - 1) * 0.05) * e
+                for j2 in range(int(e * 2.2) + 1): stroke(sc, C + UP * y, nn, 1.7 + (r * 1.12 - 1.7) * e + j2 * 0.07, k * 360 / rings - n * 45 - j2 * 40 + (tick - n) * 9.5)
         if 4 <= tick <= GATHER: stream(0, 330)
     if tick >= GATHER:
         life = (tick - GATHER) / 20 + 0.02; k = tick - GATHER
         if tick <= GATHER + TURN:
-            deg = 90 + (TURN - k) * 50; p, d = on_ring(deg); coil = COIL; grown = max(0, min(30, (40 * k / 20 - 1) / 0.3)) * COIL
+            deg = 90 + (TURN - k) * 50; p, d = on_ring(deg); coil = COIL; grown = max(0, min(30, (40 * k / 20 - 1.5) / 0.3)) * COIL
             if grown < 300: stream(deg + grown + 20, deg + 340)
         elif tick <= GATHER + TURN + UNWIND:
             u = (1 - math.cos(math.pi * (tick - GATHER - TURN) / UNWIND)) / 2; p = C + F * 0.9 * u + SIDE * (r + (off - r) * u) + UP * (RING_Y + 0.35 * u); d = F; coil = COIL * (1 - u)
