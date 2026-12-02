@@ -119,29 +119,42 @@ function waterDragon(player, cur, h, th, base) {
   let formed = -1;                                                                    // the point at which the streams become a dragon
   { let bestD = 1e9; const c = way[coilEnd]; path.forEach((q, i) => { const dd = Math.hypot(q.p.x - c.x, q.p.y - c.y, q.p.z - c.z); if (dd < bestD) { bestD = dd; formed = i; } }); }
   const struck = new Set(), swept = new Set();
+  // The dragon itself is an entity with a model (bw:water_dragon): summoned when the streams gather, carried along the
+  // path snout-first, tilted to the path's slope, and removed after it lands. Should it fail to appear, the dragon is
+  // drawn with sprites instead.
+  let dragon = null;
+  const steer = q => {
+    try {
+      dragon.teleport(q.p, { rotation: { x: 0, y: Math.atan2(-q.d.x, q.d.z) * 180 / Math.PI } });
+      dragon.setProperty("bw:pitch", Math.max(-90, Math.min(90, -Math.asin(Math.max(-1, Math.min(1, q.d.y))) * 180 / Math.PI)));
+    } catch { /* gone */ }
+  };
+  const dismiss = () => { try { if (alive(dragon)) dragon.remove(); } catch { /* gone */ } dragon = null; };
   sfx(player, "bw.el_wave", 1, 0.85); sfx(player, "bw.el_swish", 0.9, 0.8);
   const ticks = Math.ceil(path.length / speed);
   for (let n = 0; n < ticks; n++) after(n + 1, () => {
-    if (!alive(player)) return;
+    if (!alive(player)) { dismiss(); return; }
     const hi = Math.min(path.length - 1, (n + 1) * speed), head = path[hi], isDragon = hi >= formed;
     // the body is laid down behind the head, thinning as it ages. Before the dragon forms it is streams, slimmer and
     // short-lived; afterwards it starts a neck's length behind the snout, because the head's picture has its own neck.
     for (let i = n * speed + 1; i <= hi; i++) {
-      if (i < formed && i % 2 === 0) directed(dim, "bw:el_dragonbody", path[i].p, path[i].d, BODY_LEN * 0.8, 0.5);
+      if (i < formed && i % 2 === 0) directed(dim, "bw:el_surge", path[i].p, path[i].d, 3.4, 0.5);
       const j = i - NECK;
-      if (j >= 0 && i >= formed && j % 2 === 0) directed(dim, "bw:el_dragonbody", path[j].p, path[j].d, BODY_LEN, 0.62);
+      if (!dragon && j >= 0 && i >= formed && j % 2 === 0) directed(dim, "bw:el_dragonbody", path[j].p, path[j].d, BODY_LEN, 0.62);
       if (i % 3 === 0) sprite(dim, "bw:el_drop", path[i].p);
     }
     if (hi >= formed && hi - speed < formed) {                                        // the moment it takes shape
+      try { dragon = dim.spawnEntity("bw:water_dragon", head.p); } catch { dragon = null; }
       sfx(player, "bw.el_roar", 1, 1); sfx(player, "bw.el_geyser", 0.8, 0.8); shake(player, 0.7, 0.4);
       starburst(dim, head.p, 5, th.alt); ring(dim, head.p, head.d, 3, 0.4, th.main);
       for (let k = 0; k < 4; k++) sprite(dim, k % 2 ? "bw:el_drop" : "bw:el_bubble", add(head.p, { x: Math.cos(k * 1.6), y: 0.3, z: Math.sin(k * 1.6) }, 1.2));
     }
     if (isDragon) {
-      // the picture is laid along the stretch of path just behind the snout, with the snout itself a little past the head point
+      if (dragon) steer(head);
+      // (without the model:) the picture is laid along the stretch of path just behind the snout, with the snout itself a little past the head point
       const back = path[Math.max(0, hi - NECK)].p, dd = { x: head.p.x - back.x, y: head.p.y - back.y, z: head.p.z - back.z }, dl = Math.hypot(dd.x, dd.y, dd.z) || 1;
       const lie = dl > 0.5 ? { x: dd.x / dl, y: dd.y / dl, z: dd.z / dl } : head.d;
-      directed(dim, "bw:el_dragonhead", add(head.p, lie, 0.7 - HEAD_LEN * SNOUT), lie, HEAD_LEN, 0.13);
+      if (!dragon) directed(dim, "bw:el_dragonhead", add(head.p, lie, 0.7 - HEAD_LEN * SNOUT), lie, HEAD_LEN, 0.13);
       if (n % 4 === 0) sfx(player, "bw.el_swish", 0.7, 0.7);
       for (const e of h.near(head.p, 2.8)) {                                          // what it passes through is struck and carried along
         if (struck.has(e.id)) continue;
@@ -156,9 +169,10 @@ function waterDragon(player, cur, h, th, base) {
     }
   });
   after(ticks + 1, () => {                                                            // it comes down
-    if (!alive(player)) return;
+    if (!alive(player)) { dismiss(); return; }
     const end = path[path.length - 1];
-    directed(dim, "bw:el_dragonhead", add(end.p, end.d, 0.9 - HEAD_LEN * SNOUT), end.d, HEAD_LEN, 0.45);      // it stays on the spot for a moment
+    if (dragon) { steer(end); after(7, dismiss); }                                    // it stays on the spot for a moment, then is gone into the spray
+    else directed(dim, "bw:el_dragonhead", add(end.p, end.d, 0.9 - HEAD_LEN * SNOUT), end.d, HEAD_LEN, 0.45);
     sfx(player, "bw.el_geyser", 1, 0.7); sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.thud", 1, 0.6); sfx(player, "bw.el_roar", 0.7, 1.25); shake(player, 0.9, 0.4);
     starburst(dim, at(T, 1), 6, th.alt);
     for (let i = 0; i < 3; i++) after(1 + i * 2, () => ring(dim, at(T, 0.12), UP, 2 + i * 1.5, 0.5, i % 2 ? th.alt : th.main));

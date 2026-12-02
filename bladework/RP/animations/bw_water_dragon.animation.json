@@ -1,0 +1,123 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.water_dragon.swim": {
+   "loop": true,
+   "bones": {
+    "dragon": {
+     "rotation": [
+      "query.property('bw:pitch')",
+      0,
+      0
+     ],
+     "scale": "math.min(1, 0.15 + query.life_time * 4.5)"
+    },
+    "seg1": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 40) * 1.46",
+      "math.sin(query.life_time * 380 - 46) * 3.09",
+      0
+     ]
+    },
+    "seg2": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 80) * 1.62",
+      "math.sin(query.life_time * 380 - 92) * 3.44",
+      0
+     ]
+    },
+    "seg3": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 120) * 1.79",
+      "math.sin(query.life_time * 380 - 138) * 3.78",
+      0
+     ]
+    },
+    "seg4": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 160) * 1.95",
+      "math.sin(query.life_time * 380 - 184) * 4.12",
+      0
+     ]
+    },
+    "seg5": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 200) * 2.11",
+      "math.sin(query.life_time * 380 - 230) * 4.47",
+      0
+     ]
+    },
+    "seg6": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 240) * 2.27",
+      "math.sin(query.life_time * 380 - 276) * 4.81",
+      0
+     ]
+    },
+    "seg7": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 280) * 2.44",
+      "math.sin(query.life_time * 380 - 322) * 5.16",
+      0
+     ]
+    },
+    "seg8": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 320) * 2.60",
+      "math.sin(query.life_time * 380 - 368) * 5.50",
+      0
+     ]
+    },
+    "seg9": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 360) * 2.76",
+      "math.sin(query.life_time * 380 - 414) * 5.84",
+      0
+     ]
+    },
+    "seg10": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 400) * 2.93",
+      "math.sin(query.life_time * 380 - 460) * 6.19",
+      0
+     ]
+    },
+    "seg11": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 440) * 3.09",
+      "math.sin(query.life_time * 380 - 506) * 6.53",
+      0
+     ]
+    },
+    "seg12": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 480) * 3.25",
+      "math.sin(query.life_time * 380 - 552) * 6.88",
+      0
+     ]
+    },
+    "seg13": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 520) * 3.41",
+      "math.sin(query.life_time * 380 - 598) * 7.22",
+      0
+     ]
+    },
+    "seg14": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 560) * 3.58",
+      "math.sin(query.life_time * 380 - 644) * 7.56",
+      0
+     ]
+    },
+    "seg15": {
+     "rotation": [
+      "math.cos(query.life_time * 300 - 600) * 3.74",
+      "math.sin(query.life_time * 380 - 690) * 7.91",
+      0
+     ]
+    }
+   }
+  }
+ }
+}

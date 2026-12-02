@@ -141,9 +141,12 @@ crown of foam), the droplets (white, dark-lined) and the bubbles (little curls o
 **The Tide Spear's art, Dragon Tide.** As the spear is swung round, streams of water coil up about the wielder;
 they gather into a dragon, which climbs out of the coil, arches high over the ground ahead and comes down, jaws
 first, on the nearest foe in front (or ten blocks out), striking whatever it passes through and bursting into geysers
-where it lands. The dragon is the pack author's own drawing (`tools/vendor/user_water_dragon.png`);
-`tools/dragonart.py` cuts it out, turns it to face its direction of travel, and takes a straight length of body from
-its neck so the body behind it is in the same hand.
+where it lands. The dragon is an entity with a 2.5D model (`bw:water_dragon`), made by `tools/dragon3d.py` from the
+pack author's own picture of it (`tools/vendor/user_water_dragon_full.png`): the picture stays flat, like a paper
+cut-out, but is cut into 16 segments on a chain of bones so that it ripples as it flies, with its foam lifted onto a
+layer of its own a little to each side. The same model is in `blockbench/` for opening in Blockbench
+(File > Open Model: `water_dragon.geo.json`). If the entity cannot be summoned the dragon is drawn with sprites
+instead (from the author's earlier drawing of its head, `tools/dragonart.py`).
 
 Fire behaves like fire: tongues of flame stream off the edge of every Ember Dagger cut the way the blade travels, and
 the cut goes on burning for most of a second - flames flaring up again along it, smaller each time, then only sparks.
