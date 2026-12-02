@@ -324,13 +324,16 @@ def current_sheet():
         if hi < 1: fr[:14, 40:] = np.where(((t < lo) | (t > hi + 0.02))[:14, 40:, None], 0, fr[:14, 40:])
         sheet[:, i * N:(i + 1) * N] = fr
     return Image.fromarray(sheet, "RGBA")
-ROPE_PX, ROPE_FRAMES = (80, 24), 6
+ROPE_PX, ROPE_FRAMES = (80, 48), 6
 def rope_sheet():
-    """bw_el_rope: a length of the rope of water, its foam running along it (6 frames)."""
-    W, H = ROPE_PX; yy, xx = np.mgrid[0:H, 0:W]; u = (xx + 0.5) / W; th = 7.0 * np.clip(np.minimum(u, 1 - u) / 0.1, 0.0, 1) ** 0.5; sheet = np.zeros((H, W * ROPE_FRAMES, 4), np.uint8)
+    """bw_el_rope: a length of the rope of water, as thick as the dragon's body: its crest rises and falls and its foam runs along it (6 frames)."""
+    W, H = ROPE_PX; yy, xx = np.mgrid[0:H, 0:W]; u = (xx + 0.5) / W; sheet = np.zeros((H, W * ROPE_FRAMES, 4), np.uint8); ends = np.clip(np.minimum(u, 1 - u) / 0.12, 0.0, 1) ** 0.5
     for f in range(ROPE_FRAMES):
-        v = (13.5 - (yy + 0.5)) / np.maximum(th, 0.01); bump = 1 + 0.16 * np.maximum(0, np.sin(xx * 0.42 - f * 2.1)) + 0.12 * np.maximum(0, np.sin(xx * 0.97 + 1.3 - f * 3.3)); out = (v > 1) & (v <= bump)
-        fr = _water(v * 1.0 - 0.28 * (v > -0.7) * (v < 1), out); fr[(np.abs(v) > 1) & ~out] = 0; sheet[:, f * W:(f + 1) * W] = fr
+        ph = f * 2 * math.pi / ROPE_FRAMES; swell = 1 + 0.16 * np.sin(u * 2 * math.pi - ph); th = 15.0 * ends * swell
+        v = (27.0 - (yy + 0.5)) / np.maximum(th, 0.01)
+        clump = np.maximum(0, np.sin(u * 4 * math.pi - ph * 2)) * np.maximum(0, np.sin(u * 14 * math.pi + 1.3 - ph)) + 0.5 * np.maximum(0, np.sin(u * 6 * math.pi + 0.7 - ph * 3)) ** 3
+        out = (v > 1) & (v <= 1 + 0.3 * clump)
+        fr = _water(v - 0.3 * (v > -0.7) * (v < 1) + 0.25 * clump * (v > 0.3), out); fr[(np.abs(v) > 1) & ~out] = 0; sheet[:, f * W:(f + 1) * W] = fr
     return Image.fromarray(sheet, "RGBA")
 
 # ---------------------------------------------------------------- faces
@@ -387,8 +390,8 @@ def swim(t, coil=0.0, life=None):
     out = {}
     for i in range(SEGS):
         k = 0.5 + 0.8 * i / SEGS
-        wv = 1 - abs(coil) * 0.05
-        out[f"body{i}"] = (math.cos(math.radians(t * 260 - i * 24)) * 7.0 * k * wv + coil * COIL_X, math.sin(math.radians(t * 260 - i * 24)) * 17.0 * k * wv + coil * COIL_Y, 0)
+        wv = 1 - abs(coil) * 0.085
+        out[f"body{i}"] = (math.cos(math.radians(t * 260 - i * 24)) * 7.0 * k * wv + coil * COIL_X, math.sin(math.radians(t * 260 - i * 24)) * 23.0 * k * wv + coil * COIL_Y, 0)
         if life is not None: out[("scale", f"body{i}")] = min(1, max(0.01, (life * 40 - i * 0.3) / 3))
         out[f"crest{i}"] = (math.sin(math.radians(t * 420 - i * 50)) * 6, 0, 0)
     if life is not None: out[("scale", "head")] = min(1, max(0.3, life * 3.5))
@@ -404,8 +407,8 @@ def animation():
         k = 0.5 + 0.8 * i / SEGS
         # a wave runs down the chain, up and down and side to side; and each segment swells out of nothing in turn, head
         # first, in the dragon's first second - the body growing out of the gathered water
-        bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * {COIL_X}",
-                                          f"math.sin(query.life_time * 260 - {i * 24}) * {17.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * {COIL_Y}", 0],
+        bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}",
+                                          f"math.sin(query.life_time * 260 - {i * 24}) * {23.0 * k:.2f} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}", 0],
                              "scale": f"math.clamp((query.life_time * 40 - {i * 0.3:.2f}) / 3, 0.01, 1)"}
         bones[f"crest{i}"] = {"rotation": [f"math.sin(query.life_time * 420 - {i * 50}) * 6", 0, 0]}
         if i % 2 == 0 and 2 < i < SEGS - 3:

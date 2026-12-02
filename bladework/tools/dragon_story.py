@@ -17,7 +17,7 @@ def story_texture():
     tex, _, _ = D.build(); A = np.asarray(tex); T = np.zeros((768, 512, 4), np.uint8); T[:512] = A
     st = np.asarray(D.current_sheet()); T[512:576, 0:64] = st[:, 128:192]
     for i, c in enumerate(FLAT.values()): T[512:544, 256 + i * 32:288 + i * 32] = (*c, 255)
-    su = np.asarray(D.rope_sheet()); T[544:568, 256:336] = su[:, 160:240]
+    su = np.asarray(D.rope_sheet()); T[544:592, 256:336] = su[:, 160:240]
     return T
 def flat(name): i = list(FLAT).index(name); return (256 + i * 32 + 4, 516, 256 + i * 32 + 28, 540)
 
@@ -52,9 +52,9 @@ def frame(tick, stored, T, view):
     def on_ring(deg):
         a = math.radians(deg); return C + (F * math.cos(a) + SIDE * math.sin(a)) * r + UP * RING_Y, F * math.sin(a) - SIDE * math.cos(a)
     def stream(a0, a1):
-        for deg in np.arange(a0, a1 + 1, 15):
-            p, d = on_ring(deg); L = r * 0.62 + 0.5; sc.quad([p - d * L / 2 + UP * 0.15 * L, p + d * L / 2 + UP * 0.15 * L, p + d * L / 2 - UP * 0.15 * L, p - d * L / 2 - UP * 0.15 * L], (256.5, 544.5, 335.5, 567.5))
-            n2 = np.cross(d, UP); sc.quad([p - d * L / 2 + n2 * 0.15 * L, p + d * L / 2 + n2 * 0.15 * L, p + d * L / 2 - n2 * 0.15 * L, p - d * L / 2 - n2 * 0.15 * L], (256.5, 544.5, 335.5, 567.5))
+        for deg in np.arange(a0, a1 + 1, 20):
+            p, d = on_ring(deg); L = 1.3 + 1.5 * size; sc.quad([p - d * L / 2 + UP * 0.3 * L, p + d * L / 2 + UP * 0.3 * L, p + d * L / 2 - UP * 0.3 * L, p - d * L / 2 - UP * 0.3 * L], (256.5, 544.5, 335.5, 591.5))
+            n2 = np.cross(d, UP); sc.quad([p - d * L / 2 + n2 * 0.3 * L, p + d * L / 2 + n2 * 0.3 * L, p + d * L / 2 - n2 * 0.3 * L, p - d * L / 2 - n2 * 0.3 * L], (256.5, 544.5, 335.5, 591.5))
     if tick < 0:                                                                        # before the art: the stored currents, turning
         for k in range(stored): stroke(sc, C + UP * (0.6 + k * 0.26), lean(k, tick * 7), 1.2 + (k % 3) * 0.25, k * 61)
     else:
@@ -62,9 +62,9 @@ def frame(tick, stored, T, view):
             e = min(1, ((n + 1) / GATHER) ** 1.3)
             for k in range(n % 2, rings, 2):
                 tl = lean(k, n * 3); nn = np.array([tl[0] * (1 - e), tl[1] + (1 - tl[1]) * e, tl[2] * (1 - e)]); y = (0.45 + k / rings * 1.3) * (1 - e) + (RING_Y + (k % 3 - 1) * 0.05) * e
-                if n >= 3 and k % 3: continue
+                if n >= 4: continue
                 stroke(sc, C + UP * y, nn, 2.0 + (r * 1.05 - 2.0) * e, k * 360 / rings - n * 45 + (tick - n) * 9.5)
-        if 3 <= tick <= GATHER: stream(0, 345)
+        if 3 <= tick <= GATHER: stream(0, min(340, (tick - 2) * 100))
     if tick >= GATHER:
         life = (tick - GATHER) / 20 + 0.02; k = tick - GATHER
         if tick <= GATHER + TURN:
@@ -75,9 +75,10 @@ def frame(tick, stored, T, view):
         else:
             k = min(RUN, tick - GATHER - TURN - UNWIND); lead = 0.9 + 3.6 * (k / RUN) ** 2
             p = C + F * lead + SIDE * (off + math.sin(k * 0.6) * 0.3) + UP * (1.25 + math.sin(k * 0.7) * 0.4); d = F; coil = 0
-            for k2 in range(max(1, k - 5), k + 1):                                       # the cuts of water leaping along beside it
-                back = 1 + 3 * size + (k2 % 3) * 1.5; lat = (0.45 if k2 % 2 else 1.6) * off
-                stroke(sc, C - F * (back - 0.9 - 3.6 * (k2 / RUN) ** 2) + SIDE * lat + UP * 0.2, SIDE, 1.7 + size, k2 * 70 + (k - k2) * 9.5)
+            for k2 in range(max(1, k - 6), k + 1, 2):                                    # the cuts of water thrown off beside it
+                lat = (0.5 if k2 % 4 == 1 else 1.7) * off; back = 1.5 + (k2 % 3) * 1.6 + 2 * size; out_ = -0.55 if k2 % 4 == 1 else 0.55
+                lead2 = 0.9 + 3.6 * (k2 / RUN) ** 2; base = C + F * lead2 + SIDE * off
+                stroke(sc, np.array([base[0], 0.1, base[2]]) - F * back + SIDE * (lat - off), SIDE * out_ - F * 0.6 + UP * 0.55, 0.9 + (k2 % 3) * 0.35 + 0.5 * size, k2 * 70 + (k - k2) * 9.5)
         V, UV, Q = D.posed(D.swim(tick / 20, coil, life)); a = math.atan2(-d[0], -d[2]); Ry = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
         sc.mesh(p + (V / 16 * size) @ Ry.T, UV, Q)
     V, UV, Q = sc.arrays(); yaw, pitch, scale, wh, look = view

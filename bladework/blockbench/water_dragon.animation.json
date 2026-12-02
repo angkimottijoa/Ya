@@ -29,8 +29,8 @@
     },
     "body0": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 0) * 3.50 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 0) * 8.50 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 0) * 3.50 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 0) * 11.50 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 0.00) / 3, 0.01, 1)"
@@ -44,8 +44,8 @@
     },
     "body1": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 24) * 3.69 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 24) * 8.95 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 24) * 3.69 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 24) * 12.11 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 0.30) / 3, 0.01, 1)"
@@ -59,8 +59,8 @@
     },
     "body2": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 48) * 3.87 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 48) * 9.41 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 48) * 3.87 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 48) * 12.73 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 0.60) / 3, 0.01, 1)"
@@ -74,8 +74,8 @@
     },
     "body3": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 72) * 4.06 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 72) * 9.86 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 72) * 4.06 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 72) * 13.34 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 0.90) / 3, 0.01, 1)"
@@ -89,8 +89,8 @@
     },
     "body4": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 96) * 4.25 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 96) * 10.31 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 96) * 4.25 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 96) * 13.95 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 1.20) / 3, 0.01, 1)"
@@ -118,8 +118,8 @@
     },
     "body5": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 120) * 4.43 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 120) * 10.77 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 120) * 4.43 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 120) * 14.57 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 1.50) / 3, 0.01, 1)"
@@ -133,8 +133,8 @@
     },
     "body6": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 144) * 4.62 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 144) * 11.22 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 144) * 4.62 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 144) * 15.18 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 1.80) / 3, 0.01, 1)"
@@ -162,8 +162,8 @@
     },
     "body7": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 168) * 4.81 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 168) * 11.67 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 168) * 4.81 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 168) * 15.79 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 2.10) / 3, 0.01, 1)"
@@ -177,8 +177,8 @@
     },
     "body8": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 192) * 4.99 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 192) * 12.13 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 192) * 4.99 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 192) * 16.41 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 2.40) / 3, 0.01, 1)"
@@ -206,8 +206,8 @@
     },
     "body9": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 216) * 5.18 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 216) * 12.58 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 216) * 5.18 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 216) * 17.02 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 2.70) / 3, 0.01, 1)"
@@ -221,8 +221,8 @@
     },
     "body10": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 240) * 5.37 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 240) * 13.03 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 240) * 5.37 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 240) * 17.63 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 3.00) / 3, 0.01, 1)"
@@ -250,8 +250,8 @@
     },
     "body11": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 264) * 5.55 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 264) * 13.49 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 264) * 5.55 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 264) * 18.25 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 3.30) / 3, 0.01, 1)"
@@ -265,8 +265,8 @@
     },
     "body12": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 288) * 5.74 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 288) * 13.94 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 288) * 5.74 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 288) * 18.86 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 3.60) / 3, 0.01, 1)"
@@ -294,8 +294,8 @@
     },
     "body13": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 312) * 5.93 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 312) * 14.39 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 312) * 5.93 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 312) * 19.47 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 3.90) / 3, 0.01, 1)"
@@ -309,8 +309,8 @@
     },
     "body14": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 336) * 6.11 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 336) * 14.85 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 336) * 6.11 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 336) * 20.09 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 4.20) / 3, 0.01, 1)"
@@ -338,8 +338,8 @@
     },
     "body15": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 360) * 6.30 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 360) * 15.30 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 360) * 6.30 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 360) * 20.70 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 4.50) / 3, 0.01, 1)"
@@ -353,8 +353,8 @@
     },
     "body16": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 384) * 6.49 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 384) * 15.75 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 384) * 6.49 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 384) * 21.31 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 4.80) / 3, 0.01, 1)"
@@ -382,8 +382,8 @@
     },
     "body17": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 408) * 6.67 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 408) * 16.21 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 408) * 6.67 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 408) * 21.93 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 5.10) / 3, 0.01, 1)"
@@ -397,8 +397,8 @@
     },
     "body18": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 432) * 6.86 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 432) * 16.66 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 432) * 6.86 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 432) * 22.54 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 5.40) / 3, 0.01, 1)"
@@ -426,8 +426,8 @@
     },
     "body19": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 456) * 7.05 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 456) * 17.11 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 456) * 7.05 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 456) * 23.15 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 5.70) / 3, 0.01, 1)"
@@ -441,8 +441,8 @@
     },
     "body20": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 480) * 7.23 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 480) * 17.57 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 480) * 7.23 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 480) * 23.77 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 6.00) / 3, 0.01, 1)"
@@ -470,8 +470,8 @@
     },
     "body21": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 504) * 7.42 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 504) * 18.02 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 504) * 7.42 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 504) * 24.38 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 6.30) / 3, 0.01, 1)"
@@ -485,8 +485,8 @@
     },
     "body22": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 528) * 7.61 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 528) * 18.47 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 528) * 7.61 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 528) * 24.99 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 6.60) / 3, 0.01, 1)"
@@ -514,8 +514,8 @@
     },
     "body23": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 552) * 7.79 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 552) * 18.93 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 552) * 7.79 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 552) * 25.61 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 6.90) / 3, 0.01, 1)"
@@ -529,8 +529,8 @@
     },
     "body24": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 576) * 7.98 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 576) * 19.38 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 576) * 7.98 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 576) * 26.22 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 7.20) / 3, 0.01, 1)"
@@ -558,8 +558,8 @@
     },
     "body25": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 600) * 8.17 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 600) * 19.83 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 600) * 8.17 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 600) * 26.83 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 7.50) / 3, 0.01, 1)"
@@ -573,8 +573,8 @@
     },
     "body26": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 624) * 8.35 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 624) * 20.29 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 624) * 8.35 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 624) * 27.45 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 7.80) / 3, 0.01, 1)"
@@ -602,8 +602,8 @@
     },
     "body27": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 648) * 8.54 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 648) * 20.74 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 648) * 8.54 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 648) * 28.06 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 8.10) / 3, 0.01, 1)"
@@ -617,8 +617,8 @@
     },
     "body28": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 672) * 8.73 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 672) * 21.19 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 672) * 8.73 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 672) * 28.67 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 8.40) / 3, 0.01, 1)"
@@ -632,8 +632,8 @@
     },
     "body29": {
      "rotation": [
-      "math.cos(query.life_time * 260 - 696) * 8.91 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * -0.045",
-      "math.sin(query.life_time * 260 - 696) * 21.65 * (1 - math.abs(query.property('bw:coil')) * 0.05) + query.property('bw:coil') * 1.0",
+      "math.cos(query.life_time * 260 - 696) * 8.91 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * -0.045",
+      "math.sin(query.life_time * 260 - 696) * 29.29 * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * 1.0",
       0
      ],
      "scale": "math.clamp((query.life_time * 40 - 8.70) / 3, 0.01, 1)"

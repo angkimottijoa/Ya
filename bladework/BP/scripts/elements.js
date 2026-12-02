@@ -139,7 +139,7 @@ function waterDragon(player, st, cur, h, th, base) {
   };
   sfx(player, "bw.el_wave", 1, 0.85);
   // the rope of water on the ring, from one angle round to another: lengths of stream laid end to end, running the way the dragon will
-  const stream = (from, to, life) => { for (let a = from; a <= to; a += 15) { const q = onRing(a); directed(dim, "bw:el_rope", q.p, q.d, r * 0.62 + 0.5, life); } };       // (short lengths, close together: a round band)
+  const stream = (from, to, life) => { for (let a = from; a <= to; a += 20) { const q = onRing(a); directed(dim, "bw:el_rope", q.p, q.d, 1.3 + 1.5 * size, life); } };       // (short lengths, close together: a round cord as thick as the dragon)
   // 1. the currents are drawn in: they level out, tighten, sink into one band and thicken - and close up into a single rope of water turning round the wielder
   const rings = stored + 3;                                                             // (the art's own three cuts join them)
   for (let n = 0; n < GATHER; n++) after(n + 1, () => {
@@ -148,10 +148,10 @@ function waterDragon(player, st, cur, h, th, base) {
     for (let k = n % 2; k < rings; k += 2) {
       const tl = lean(k, n * 3), nn = { x: tl.x * (1 - e), y: tl.y + (1 - tl.y) * e, z: tl.z * (1 - e) }, nl = Math.hypot(nn.x, nn.y, nn.z) || 1;
       const y = (0.45 + (k / rings) * 1.3) * (1 - e) + (RING_Y + (k % 3 - 1) * 0.05) * e;
-      if (n >= 3 && k % 3) continue;                                                    // as the rope closes up the separate strokes are taken into it
+      if (n >= 4) continue;                                                             // by now the strokes are the rope
       current(dim, at(l, y), { x: nn.x / nl, y: nn.y / nl, z: nn.z / nl }, 2.0 + (r * 1.05 - 2.0) * e, 0.3, k * 360 / rings - n * 45);
     }
-    if (n >= 2) stream(0, 345, 0.3);
+    if (n >= 2) stream(0, Math.min(340, (n - 1) * 100), 0.3);                           // the rope is built out of them: a third of the ring, two thirds, all of it
     if (n % 3 === 0) sprite(dim, "bw:el_bubble", at(l, 0.4 + n * 0.2));
     if (n === 3) sfx(player, "bw.el_swish", 0.9, 0.8);
   });
@@ -188,7 +188,14 @@ function waterDragon(player, st, cur, h, th, base) {
     if (j % 2) knock(player, f, 0.9, 0);
     steer(beside(0.9 * u, r + (off - r) * u, RING_Y + 0.35 * u), F3(), COIL * (1 - u));
     if (j === 2) sfx(player, "bw.el_swish", 0.9, 0.7);
+    if (j >= 2) leap(j + 2);
   });
+  // cuts of water thrown off beside the charge: low arcs leaning forward into it, large and small, now nearer and now farther out
+  const leap = k => {
+    const lat = (k % 4 === 1 ? 0.5 : 1.7) * off, back = 1.5 + (k % 3) * 1.6 + 2 * size, out = k % 4 === 1 ? -0.55 : 0.55, n = { x: side.x * out - f.x * 0.6, y: 0.55, z: side.z * out - f.z * 0.6 }, nl = Math.hypot(n.x, n.y, n.z);      // (each stands aslant: seen from behind, from the side and from above)
+    const base = last ?? player.location;
+    current(dim, { x: base.x - f.x * back + side.x * (lat - off), y: player.location.y + 0.1, z: base.z - f.z * back + side.z * (lat - off) }, { x: n.x / nl, y: n.y / nl, z: n.z / nl }, 0.9 + (k % 3) * 0.35 + 0.5 * size, 0.4, k * 70);
+  };
   const struck = new Set(), T0 = GATHER + TURN + UNWIND;
   for (let k = 1; k <= RUN; k++) after(T0 + k, () => {
     if (done) return;
@@ -196,13 +203,7 @@ function waterDragon(player, st, cur, h, th, base) {
     if (k % 3 === 1) knock(player, f, 1.0, 0);                                          // the wielder runs with it
     const p = beside(0.9 + 3.6 * (k / RUN) ** 2, off + Math.sin(k * 0.6) * 0.3, 1.25 + Math.sin(k * 0.7) * 0.4);      // it rides up and down and weaves as it goes
     steer(p, F3(), 0, -Math.cos(k * 0.7) * 11);
-    {                                                                                   // and cuts of water leap along beside it, arching out of the ground and back like dolphins
-      const back = 1 + 3 * size + (k % 3) * 1.5, lat = (k % 2 ? 0.45 : 1.6) * off;
-      current(dim, { x: player.location.x - f.x * (back - 0.9 - 3.6 * (k / RUN) ** 2) + side.x * lat, y: player.location.y + 0.2, z: player.location.z - f.z * (back - 0.9 - 3.6 * (k / RUN) ** 2) + side.z * lat }, { x: side.x, y: 0, z: side.z }, 1.7 + size, 0.4, k * 70);
-    }
-    if (k % 4 === 0) sfx(player, "bw.el_swish", 0.7, 0.7);
-    if (k % 2 === 0) sprite(dim, k % 4 ? "bw:el_drop" : "bw:el_bubble", add(p, F3(), -(1 + (k % 5) * 1.6) * size));
-    if (k % 3 === 0) directed(dim, "bw:el_rope", { x: p.x, y: player.location.y + 0.25, z: p.z }, F3(), 3.4, 0.4);   // its wake over the ground
+    if (k % 2) leap(k);
     if (k % 2) for (const sgn of [-1, 1]) {                                             // and waves thrown up on either side of it
       const back = (1.5 + (k % 4) * 1.4) * size, wide = sgn * (0.7 + 0.6 * size);
       sprite(dim, "bw:el_wave", { x: p.x - f.x * back + side.x * wide, y: player.location.y + 0.8, z: p.z - f.z * back + side.z * wide }, 1.8 + 1.4 * size, 0.5);

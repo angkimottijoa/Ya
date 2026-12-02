@@ -905,6 +905,7 @@ for src_, id_, (fw_, fh_), frames_ in (("el_stroke_tide", "el_current", (dragon3
     e_["description"]["identifier"] = "bw:" + id_; e_["description"]["basic_render_parameters"]["texture"] = "textures/particle/bw_" + id_
     e_["components"]["minecraft:particle_appearance_billboard"]["uv"] = {"texture_width": fw_ * frames_, "texture_height": fh_, "flipbook": {
         "base_UV": [0, 0], "size_UV": [fw_, fh_], "step_UV": [fw_, 0], "max_frame": frames_, "stretch_to_lifetime": True}}
+    if id_ == "el_rope": e_["components"]["minecraft:particle_appearance_billboard"]["size"] = ["variable.size*0.5", "variable.size*0.3"]     # (as thick as the dragon's body)
     write(os.path.join(RP, "particles", id_ + ".particle.json"), d_)
 write(os.path.join(RP, "entity", "bw_water_dragon.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
     "identifier": "bw:water_dragon", "materials": {"default": "entity_alphatest"},
