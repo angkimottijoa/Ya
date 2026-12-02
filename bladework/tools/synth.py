@@ -63,6 +63,13 @@ def geyser(rng):                                                                
     x += band(white(n, rng), 60, 220) * env(n, 0.01, 0.12) * 1.2
     for _ in range(10): place(x, chirp(0.04, rng.uniform(500, 1100), rng.uniform(900, 1800), 0.015), rng.uniform(0.45, 1.0), 0.22)
     return x
+def roar(rng):                                                                          # the water dragon: a growl inside a rush of water
+    n = int(SR * 1.5); t = np.arange(n) / SR
+    growl = sweep(np.cumsum(white(n, rng)) * 0.02 + white(n, rng) * 0.3, 140, 900, 60, 420)
+    growl *= (0.55 + 0.45 * np.sin(2 * np.pi * (31 - 9 * t) * t) ** 2) * env(n, 0.06, 0.55, 0.25)       # a rattle that slows as it dies
+    voice = np.sin(2 * np.pi * np.cumsum(150 * np.exp(-t / 0.9) + 55) / SR) * env(n, 0.08, 0.5, 0.2) * 0.5
+    rush = sweep(white(n, rng), 500, 3000, 1200, 7000) * env(n, 0.1, 0.5, 0.2) * 0.45
+    return growl / (np.abs(growl).max() + 1e-9) + voice + rush
 # ---------------------------------------------------------------- fire
 def crackles(n, rng, rate):
     x = np.zeros(n)
@@ -117,7 +124,7 @@ def chill(rng):                                                                 
     return x
 
 SOUNDS = {   # name: (maker, variants)
-    "splash": (splash, 3), "swish": (swish, 3), "bubble": (bubble, 3), "wave": (wave_roll, 2), "geyser": (geyser, 2),
+    "splash": (splash, 3), "swish": (swish, 3), "bubble": (bubble, 3), "wave": (wave_roll, 2), "geyser": (geyser, 2), "roar": (roar, 2),
     "flame": (flame, 3), "fireblast": (fireblast, 2), "burning": (burning, 2),
     "zap": (zap, 3), "thunder": (thunder, 2),
     "ice": (ice_form, 3), "shatter": (shatter, 2), "chill": (chill, 3),

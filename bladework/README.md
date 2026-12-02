@@ -91,7 +91,7 @@ of their own to the weapon art (`BP/scripts/elements.js`). Each player receives 
 
 | Weapon | Recipe | Moves | Every hit | Weapon art |
 |---|---|---|---|---|
-| **Tide Spear** (8) | spear shape with prismarine shards | spear | soaks: slows the foe, puts out fire | *Tidal Surge* - a wave rolls nine blocks ahead, lifting and carrying off what it meets |
+| **Tide Spear** (8) | spear shape with prismarine shards | spear | soaks: slows the foe, puts out fire | *Dragon Tide* - streams of water gather into a dragon that dives on the foe ahead |
 | **Ember Dagger** (5) | dagger shape with blaze powder | dagger | sets the foe alight | *Blazing Fangs* - the last stab bursts into flame all around |
 | **Storm Blade** (9) | blade shape with copper ingots | sword | a spark jumps on to two nearby foes (35% damage each) | *Thunder Wheel* - lightning strikes up to six foes in reach |
 | **Frost Greatsword** (10) | `MMM / M / S` with packed ice | greatsword (two slow, heavy blows) | chills; the third hit in a row freezes solid | *Glacier Verdict* - freezes everything in a wide ring |
@@ -137,6 +137,13 @@ with crystals on its flanks that shoots out, stands a moment and breaks up; the 
 
 Everything of the water's is drawn in that one style: the breaking wave, the geyser (a striped stream on end, with a
 crown of foam), the droplets (white, dark-lined) and the bubbles (little curls of foam).
+
+**The Tide Spear's art, Dragon Tide.** As the spear is swung round, streams of water coil up about the wielder;
+they gather into a dragon, which climbs out of the coil, arches high over the ground ahead and comes down, jaws
+first, on the nearest foe in front (or ten blocks out), striking whatever it passes through and bursting into geysers
+where it lands. The dragon is the pack author's own drawing (`tools/vendor/user_water_dragon.png`);
+`tools/dragonart.py` cuts it out, turns it to face its direction of travel, and takes a straight length of body from
+its neck so the body behind it is in the same hand.
 
 Fire behaves like fire: tongues of flame stream off the edge of every Ember Dagger cut the way the blade travels, and
 the cut goes on burning for most of a second - flames flaring up again along it, smaller each time, then only sparks.

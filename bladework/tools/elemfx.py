@@ -153,6 +153,11 @@ def lance(folder):
             if rnd.random() < 0.25: img[y - 1, x] = img[y + 1, x] = img[y, x - 1] = img[y, x + 1] = LIGHT + (255,)
     _save(img, folder, "bw_el_lance")
 
+def dragon(folder):
+    """The water dragon of the Tide Spear's art: the pack author's own drawing, prepared by tools/dragonart.py."""
+    import dragonart
+    return dragonart.sheets(folder)
+
 def firepillar(folder):
     """6 frames, 48x128: a roaring column, flared at the foot, its edges torn into tongues, narrowing to a point."""
     W, H, N = 48, 128, 6; frames = []
@@ -545,7 +550,7 @@ def strokes(folder):
 def build(rp, particle):
     """Paints the sprites and writes the particles through the build script's own `particle(id, components, tex, material)`."""
     folder = os.path.join(rp, "textures", "particle")
-    flame(folder); lick(folder); surge(folder); lance(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
+    flame(folder); lick(folder); surge(folder); lance(folder); DRAGON = dragon(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
     one = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
            "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0}
     late = f"math.clamp((1-{AGE})*3.5, 0, 1)"                    # fully visible, then gone over the last third
@@ -601,6 +606,23 @@ def build(rp, particle):
             "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
             "uv": {"texture_width": 160, "texture_height": 48, "uv": [0, 0], "uv_size": [160, 48]}},
         "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex="bw_el_lance", material="particles_blend")
+    # the water dragon: the drawing of its head and neck, and a length of its body, each lying along (dx, dy, dz) with
+    # the head leading. `size` is the sprite's length in blocks.
+    hw, hh = DRAGON["head_size"]; bw_, bh = DRAGON["body_size"]
+    particle("bw:el_dragonhead", dict(one, **{
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size*0.5", f"variable.size*{0.5 * hh / hw:.4f}"], "facing_camera_mode": "lookat_direction",
+            "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
+            "uv": {"texture_width": hw, "texture_height": hh, "uv": [0, 0], "uv_size": [hw, hh]}},
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*5, 0, 1)"]}}), tex="bw_el_dragonhead", material="particles_blend")
+    particle("bw:el_dragonbody", dict(one, **{            # it thins away as it ages: the dragon's tail is simply its oldest part
+        "minecraft:particle_motion_dynamic": {},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size*0.5", f"variable.size*{0.5 * bh / bw_:.4f}*(1-0.75*math.pow({AGE},2))"], "facing_camera_mode": "lookat_direction",
+            "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
+            "uv": {"texture_width": bw_, "texture_height": bh, "uv": [0, 0], "uv_size": [bw_, bh]}},
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex="bw_el_dragonbody", material="particles_blend")
     # crawling lightning: a wire of light `size` blocks long, lying along (dx, dy, dz); six shapes crackle through `life` seconds
     particle("bw:el_wire", dict(one, **{
         "minecraft:particle_motion_dynamic": {},

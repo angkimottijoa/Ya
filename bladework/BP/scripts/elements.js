@@ -64,6 +64,118 @@ export function elementHit(player, cur, target, dmg, h) {
   }
 }
 
+const add = (p, v, k) => ({ x: p.x + v.x * k, y: p.y + (v.y ?? 0) * k, z: p.z + v.z * k });
+// The dragon's picture (head and neck) is HEAD_LEN blocks long; its snout is SNOUT of that length ahead of its centre;
+// NECK is how many path points (0.9 blocks each) lie between the snout and the end of the picture's own neck, which is
+// where the body behind has to meet it; BODY_LEN makes a length of body exactly as thick as that neck.
+// (These follow from the picture: tools/dragonart.py prints them.)
+const HEAD_LEN = 14, SNOUT = 0.4994, NECK = 15, BODY_LEN = 3.5;
+/** A smooth path through `pts` (Catmull-Rom), re-cut into points `step` blocks apart, each with the direction of travel. */
+function pathThrough(pts, step) {
+  const fine = [], P = i => pts[Math.max(0, Math.min(pts.length - 1, i))];
+  for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 8; k++) {
+    const t = k / 8, a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2), q = {};
+    for (const ax of ["x", "y", "z"]) q[ax] = 0.5 * (2 * b[ax] + (c[ax] - a[ax]) * t + (2 * a[ax] - 5 * b[ax] + 4 * c[ax] - d[ax]) * t * t + (3 * b[ax] - a[ax] - 3 * c[ax] + d[ax]) * t * t * t);
+    fine.push(q);
+  }
+  fine.push(pts[pts.length - 1]);
+  const out = [fine[0]]; let carry = 0;
+  for (let i = 1; i < fine.length; i++) {
+    const a = fine[i - 1], b = fine[i], len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    for (let s = step - carry; s <= len; s += step) out.push({ x: a.x + (b.x - a.x) * s / len, y: a.y + (b.y - a.y) * s / len, z: a.z + (b.z - a.z) * s / len });
+    carry = (carry + len) % step;
+  }
+  return out.map((p, i) => {
+    const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1;
+    return { p, d: { x: (b.x - a.x) / l, y: (b.y - a.y) / l, z: (b.z - a.z) / l } };
+  });
+}
+
+/**
+ * The Tide Spear's art. As the spear is swung round, streams of water coil up about the wielder; they gather into a
+ * dragon, which climbs out of the coil, arches high over the ground ahead, and comes down on the nearest foe in front
+ * (or ten blocks out), jaws first. It strikes whatever it passes through on the way, and where it lands the water
+ * bursts up in geysers and throws everything outward.
+ */
+function waterDragon(player, cur, h, th, base) {
+  const dim = player.dimension, f = facing(player), side = rightOf(f), o = at(player.location);
+  // the target: the nearest foe ahead, a few blocks off at least; else the ground ten blocks out
+  let T = add(o, f, 10), best = 99;
+  for (const e of h.near(add(o, f, 7.5), 7.5)) {
+    const dx = e.location.x - o.x, dz = e.location.z - o.z, d = Math.hypot(dx, dz);
+    if (d < 3 || d > 14 || (dx * f.x + dz * f.z) / d < 0.5 || d >= best) continue;
+    best = d; T = at(e.location);
+  }
+  const reach = Math.hypot(T.x - o.x, T.z - o.z);
+  // the path: a rising coil round the wielder, a climb, an arch, and the dive
+  const way = [];
+  for (let k = 0; k <= 9; k++) { const a = -1.9 + k * 0.78, r = 2.3 + k * 0.07; way.push({ x: o.x + (f.x * Math.cos(a) + side.x * Math.sin(a)) * r, y: o.y + 0.5 + k * 0.3, z: o.z + (f.z * Math.cos(a) + side.z * Math.sin(a)) * r }); }
+  const coilEnd = way.length - 1;
+  way.push({ x: o.x + f.x * 2.2 + side.x * 1.2, y: o.y + 5.6, z: o.z + f.z * 2.2 + side.z * 1.2 });
+  way.push({ x: o.x + f.x * reach * 0.55 - side.x * 0.8, y: o.y + 7.6, z: o.z + f.z * reach * 0.55 - side.z * 0.8 });
+  way.push({ x: T.x - f.x * 1.6, y: T.y + 5.4, z: T.z - f.z * 1.6 });
+  way.push({ x: T.x, y: T.y + 0.9, z: T.z });
+  const path = pathThrough(way, 0.9), speed = 2;                                       // the head covers two points (1.8 blocks) a tick
+  let formed = -1;                                                                    // the point at which the streams become a dragon
+  { let bestD = 1e9; const c = way[coilEnd]; path.forEach((q, i) => { const dd = Math.hypot(q.p.x - c.x, q.p.y - c.y, q.p.z - c.z); if (dd < bestD) { bestD = dd; formed = i; } }); }
+  const struck = new Set(), swept = new Set();
+  sfx(player, "bw.el_wave", 1, 0.85); sfx(player, "bw.el_swish", 0.9, 0.8);
+  const ticks = Math.ceil(path.length / speed);
+  for (let n = 0; n < ticks; n++) after(n + 1, () => {
+    if (!alive(player)) return;
+    const hi = Math.min(path.length - 1, (n + 1) * speed), head = path[hi], isDragon = hi >= formed;
+    // the body is laid down behind the head, thinning as it ages. Before the dragon forms it is streams, slimmer and
+    // short-lived; afterwards it starts a neck's length behind the snout, because the head's picture has its own neck.
+    for (let i = n * speed + 1; i <= hi; i++) {
+      if (i < formed && i % 2 === 0) directed(dim, "bw:el_dragonbody", path[i].p, path[i].d, BODY_LEN * 0.8, 0.5);
+      const j = i - NECK;
+      if (j >= 0 && i >= formed && j % 2 === 0) directed(dim, "bw:el_dragonbody", path[j].p, path[j].d, BODY_LEN, 0.62);
+      if (i % 3 === 0) sprite(dim, "bw:el_drop", path[i].p);
+    }
+    if (hi >= formed && hi - speed < formed) {                                        // the moment it takes shape
+      sfx(player, "bw.el_roar", 1, 1); sfx(player, "bw.el_geyser", 0.8, 0.8); shake(player, 0.7, 0.4);
+      starburst(dim, head.p, 5, th.alt); ring(dim, head.p, head.d, 3, 0.4, th.main);
+      for (let k = 0; k < 4; k++) sprite(dim, k % 2 ? "bw:el_drop" : "bw:el_bubble", add(head.p, { x: Math.cos(k * 1.6), y: 0.3, z: Math.sin(k * 1.6) }, 1.2));
+    }
+    if (isDragon) {
+      // the picture is laid along the stretch of path just behind the snout, with the snout itself a little past the head point
+      const back = path[Math.max(0, hi - NECK)].p, dd = { x: head.p.x - back.x, y: head.p.y - back.y, z: head.p.z - back.z }, dl = Math.hypot(dd.x, dd.y, dd.z) || 1;
+      const lie = dl > 0.5 ? { x: dd.x / dl, y: dd.y / dl, z: dd.z / dl } : head.d;
+      directed(dim, "bw:el_dragonhead", add(head.p, lie, 0.7 - HEAD_LEN * SNOUT), lie, HEAD_LEN, 0.13);
+      if (n % 4 === 0) sfx(player, "bw.el_swish", 0.7, 0.7);
+      for (const e of h.near(head.p, 2.8)) {                                          // what it passes through is struck and carried along
+        if (struck.has(e.id)) continue;
+        struck.add(e.id); h.deal(e, base * 0.8); effect(e, "slowness", 40, 2);
+        sprite(dim, "bw:el_drop", at(e.location, 1.2)); sfx(e, "bw.el_splash", 0.8, 1);
+        const fl = { x: head.d.x, z: head.d.z }, l = Math.hypot(fl.x, fl.z) || 1;
+        after(1, () => { if (alive(e)) hurl(e, { x: fl.x / l, z: fl.z / l }, 0.8, 0.45); });
+      }
+    } else if (n % 2 === 0) for (const e of h.near(o, 3.6)) {                          // the coiling streams batter whoever stands close
+      if (swept.has(e.id)) continue;
+      swept.add(e.id); h.deal(e, base * 0.4); sprite(dim, "bw:el_drop", at(e.location, 1));
+    }
+  });
+  after(ticks + 1, () => {                                                            // it comes down
+    if (!alive(player)) return;
+    const end = path[path.length - 1];
+    directed(dim, "bw:el_dragonhead", add(end.p, end.d, 0.9 - HEAD_LEN * SNOUT), end.d, HEAD_LEN, 0.45);      // it stays on the spot for a moment
+    sfx(player, "bw.el_geyser", 1, 0.7); sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.thud", 1, 0.6); sfx(player, "bw.el_roar", 0.7, 1.25); shake(player, 0.9, 0.4);
+    starburst(dim, at(T, 1), 6, th.alt);
+    for (let i = 0; i < 3; i++) after(1 + i * 2, () => ring(dim, at(T, 0.12), UP, 2 + i * 1.5, 0.5, i % 2 ? th.alt : th.main));
+    sprite(dim, "bw:el_geyser", at(T, 4.6), 9.2, 0.95);                                 // one great geyser where it struck, six round it
+    for (let k = 0; k < 6; k++) after(2 + (k % 3), () => {
+      const a = k * 1.047 + 0.4, g = { x: T.x + Math.cos(a) * 3, y: T.y, z: T.z + Math.sin(a) * 3 };
+      sprite(dim, "bw:el_geyser", at(g, 2.6), 5.2 + (k % 2) * 1.2, 0.75); sprite(dim, "bw:el_wave", at(g, 0.9), 3); sprite(dim, "bw:el_drop", at(g, 3));
+    });
+    for (let k = 0; k < 5; k++) sprite(dim, k % 2 ? "bw:el_drop" : "bw:el_bubble", { x: T.x + Math.cos(k * 1.3) * 1.6, y: T.y + 1 + k * 0.4, z: T.z + Math.sin(k * 1.3) * 1.6 });
+    for (const e of h.near(T, 4.3)) {
+      h.deal(e, base * 1.4); effect(e, "slowness", 60, 2);
+      const dx = e.location.x - T.x, dz = e.location.z - T.z, l = Math.hypot(dx, dz);
+      after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: dx / l, z: dz / l } : { x: f.x, z: f.z }, 1.1, 0.6); });
+    }
+  });
+}
+
 /**
  * Called when an elemental weapon's art starts: that element's own spectacle, on top of the move.
  * Every art has three beats: the element gathers round the wielder while the move winds up, the climax as its
@@ -72,7 +184,7 @@ export function elementHit(player, cur, target, dmg, h) {
 export function elementSkill(player, st, cur, h) {
   const el = cur.w.el, th = ELEMENTS[el].palette[3], dim = player.dimension, base = cur.w.dmg;
   const live = () => alive(player) && st.cur === cur;
-  const climax = { tide: 12, ember: 16, storm: 15, frost: 22 }[el];
+  const climax = { tide: 2, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon starts at once and takes the whole move)
   const mote = { tide: "bw:el_bubble", ember: "bw:el_ash", storm: "bw:el_static", frost: "bw:el_snow" }[el];
   sfx(player, { tide: "bw.el_bubble", ember: "bw.el_burning", storm: "bw.el_zap", frost: "bw.el_chill" }[el], 0.8, 0.9);
   // 1. gathering: the element rises round the wielder, closer and thicker as the climax nears
@@ -84,32 +196,7 @@ export function elementSkill(player, st, cur, h) {
     ring(dim, at(l, 0.12), UP, 2.4 - k * 0.3, 0.25, k % 2 ? th.alt : th.main);
   });
 
-  if (el === "tide") after(climax, () => {         // as the last thrust lands, a wave rolls on ahead
-    if (!live()) return;
-    const f = facing(player), side = rightOf(f), o = at(player.location), swept = new Set();
-    sfx(player, "bw.el_wave", 1, 1); sfx(player, "bw.el_splash", 0.8, 0.8); shake(player, 0.6, 0.3);
-    for (let i = 1; i <= 9; i++) after(i, () => {
-      const c = { x: o.x + f.x * (1.5 + i), y: o.y, z: o.z + f.z * (1.5 + i) }, w = 2.2 + i * 0.12, tall = 2.8 + i * 0.25;
-      // a wall of curling crests across the whole width, a second rank behind it, spray at both ends, bubbles in its wake
-      for (let k = -2; k <= 2; k++) sprite(dim, "bw:el_wave", { x: c.x + side.x * k * w * 0.42, y: c.y + tall * 0.3, z: c.z + side.z * k * w * 0.42 }, tall);
-      for (const k of [-1.5, -0.5, 0.5, 1.5]) sprite(dim, "bw:el_wave", { x: c.x - f.x * 0.9 + side.x * k * w * 0.42, y: c.y + tall * 0.22, z: c.z - f.z * 0.9 + side.z * k * w * 0.42 }, tall * 0.7);
-      for (const k of [-1, 1]) sprite(dim, "bw:el_drop", { x: c.x + side.x * k * w * 0.6, y: c.y + tall * 0.55, z: c.z + side.z * k * w * 0.6 });
-      if (i % 2) sprite(dim, "bw:el_bubble", { x: c.x - f.x * 1.6, y: c.y + 0.4, z: c.z - f.z * 1.6 });
-      streak(dim, at(c, 0.25), side, w * 2, th.alt); ring(dim, at(c, 0.12), UP, w, 0.3, th.main);
-      if (i === 9) {                                           // where the wave breaks, three geysers go up
-        for (const k of [-1, 0, 1]) after(1 + Math.abs(k) * 2, () => { const g = { x: c.x + side.x * k * 2, y: c.y, z: c.z + side.z * k * 2 }; sprite(dim, "bw:el_geyser", at(g, 3.4), 6.8 - Math.abs(k) * 1.5, 0.8); sprite(dim, "bw:el_drop", at(g, 4)); });
-        sfx(player, "bw.el_geyser", 1, 0.9); sfx(player, "bw.el_splash", 0.9, 0.7);
-      }
-      if (!alive(player)) return;
-      for (const e of h.near(c, w)) {
-        if (swept.has(e.id)) continue;
-        swept.add(e.id);
-        h.deal(e, base * 0.8); effect(e, "slowness", 60, 2);
-        sprite(dim, "bw:el_geyser", at(e.location, 2.4), 4.8, 0.6); sprite(dim, "bw:el_drop", at(e.location, 1.5)); sfx(e, "bw.el_geyser", 0.7, 1.25);      // the water bursts up under it
-        after(1, () => { if (alive(e)) hurl(e, f, 1.3, 0.55); });                                                        // lifted and carried along
-      }
-    });
-  });
+  if (el === "tide") after(climax, () => { if (live()) waterDragon(player, cur, h, th, base); });
   else if (el === "ember") after(climax, () => {   // the last stab bursts into flame all around
     if (!live()) return;
     const l = at(player.location);

@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 20, 0]
-LABEL = "v4.20"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 21, 0]
+LABEL = "v4.21"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -237,7 +237,7 @@ LANG.update({
  "bw.class.saber": ("Saber", "곡도"), "bw.class.mace": ("Mace", "철퇴"), "bw.class.fist": ("Bare Hands", "맨손"),
  "bw.skill.sword": ("Tempest Wheel", "회오리 베기"), "bw.skill.axe": ("Quake Cleaver", "지진 쪼개기"),
  "bw.skill.longsword": ("Rising Moon", "초승달 올려베기"), "bw.skill.greatsword": ("Titan's Verdict", "거인의 심판"),
- "bw.skill.tide": ("Tidal Surge", "해일"), "bw.skill.ember": ("Blazing Fangs", "화염 난무"),
+ "bw.skill.tide": ("Dragon Tide", "수룡격"), "bw.skill.ember": ("Blazing Fangs", "화염 난무"),
  "bw.skill.storm": ("Thunder Wheel", "뇌전 회오리"), "bw.skill.frost": ("Glacier Verdict", "빙하의 심판"),
  "bw.skill.spear": ("Skewer Rush", "관통 돌진"), "bw.skill.dagger": ("Hundred Fangs", "백아 난무"),
  "bw.skill.saber": ("Flash Step", "섬광 일섬"), "bw.skill.mace": ("Meteor Drop", "유성 강타"),

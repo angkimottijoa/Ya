@@ -211,6 +211,21 @@
     }
    ]
   },
+  "bw.el_roar": {
+   "category": "player",
+   "sounds": [
+    {
+     "name": "sounds/bw/el_roar1",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    },
+    {
+     "name": "sounds/bw/el_roar2",
+     "volume": 1.0,
+     "load_on_low_memory": true
+    }
+   ]
+  },
   "bw.el_shatter": {
    "category": "player",
    "sounds": [
