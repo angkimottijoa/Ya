@@ -623,7 +623,7 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = c
       } else if (el === "ember") {
         // the old fire's feel, a little quieter, just behind the picture's reveal: standing flames, tongues off the edge, a fleck of ash
         const lag = Math.max(0, Math.round(k / n * Math.round(((sweep > 300 ? 6 : 3) / 20 + 0.2) * 17.5)) - Math.floor(k * 3 / (n + 1))) + 1;   // once the picture has got there
-        if (k % 2 === 1) after(lag, () => sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.2, z: p.z }, (0.65 + (k % 3) * 0.18) * size, 0.3 + (k % 2) * 0.1));
+        if (k % (chain >= 3 ? 3 : 2) === 1 && Math.random() > 0.2) after(lag, () => { const f = pt(a + (Math.random() - 0.5) * turn / n * 1.6, radius * (0.95 + Math.random() * 0.1)); sprite(dim, "bw:el_flame", { x: f.x, y: f.y + 0.2, z: f.z }, (0.65 + (k % 3) * 0.18) * size, 0.3 + (k % 2) * 0.1); });
         if (k % 4 === 2) after(lag, () => lick(dim, pt(a, radius * 1.02), tan(a), (0.95 + (k % 3) * 0.2) * size, 0.26));
         if (k % 8 === 5) after(lag + 2, () => sprite(dim, "bw:el_ash", { x: p.x, y: p.y + 0.4, z: p.z }));
         // and the cut goes on burning: for most of a second flames flare up again along it, smaller each time
