@@ -1017,23 +1017,6 @@ def stroke_azure_tide(frame=0, kind="cut"):
     prof = np.sin(np.pi * np.clip(u, 0, 1)) ** 0.7 * np.clip((1.04 - u) / 0.1, 0, 1) * (0.75 + 0.85 * np.exp(-((u - 0.55) / 0.24) ** 2))   # (bulging in its middle third, to points at both ends)
     tt = (u * 5.0 + 0.3 * np.sin(u * 3)) % 1.0; tongue = tt ** 1.5 * np.clip((1 - tt) / 0.22, 0, 1)                    # (its outer edge broken into tongues leaning the way of the swing)
     prof = prof * (0.78 + 0.4 * tongue)
-    w = WAVE * prof; g = (R_ - RC) / np.maximum(w, 1e-4); body = span & (g >= 0) & (g <= 1) & (w > 0.008)
-    if WAVE > 0:
-        put(body, BLUE_); put(body & (g < 0.22 + 0.25 * np.exp(-((u - 0.55) / 0.22) ** 2) + 0.06 * np.sin(u * 7)), SHADOW)
-        rnd = random.Random(410 + frame)
-        for k, (cc, n, wd) in enumerate(((SHADOW, 2, 0.12), (BLUE_, 2, 0.1), (CYAN_, 3, 0.07), (WHITE, 3, 0.022))):   # long tapering streaks along the arc, overlapping
-            for q in range(n):
-                g0 = rnd.uniform(0.15, 0.85) if cc != SHADOW else rnd.uniform(0.1, 0.35); ua = rnd.uniform(0.05, 0.4); ub = ua + (rnd.uniform(0.5, 0.75) if cc == WHITE else rnd.uniform(0.35, 0.55))
-                v = np.clip((u - ua) / (ub - ua), 0, 1)
-                slope = rnd.uniform(-0.35, 0.35)                                             # (crossing at slight angles)
-                m = body & (u > ua) & (u < ub) & (np.abs(g - g0 - slope * (v - 0.5) - 0.04 * np.sin(u * 6 + k + q)) < wd * np.sin(np.pi * v) ** 0.9)
-                put(m, cc)
-        rim = body & (g < 0.06) & (np.sin(u * 60) > -0.3); put(rim, WHITE)                    # (a thin white rim on the inner edge, broken)
-        if frame == 6: tear = body & (waterstyle._noise(xx * 0.06, yy * 0.06, 33) > 0.68) & (u < 0.5); img[tear, 3] = 0   # (torn through as it breaks)
-    if LINE > 0:                                                                            # the blade line: a white core, a pale-blue edge, a cyan glow
-        d = np.abs(R_ - RC) * c; hl = span & (prof > 0.05) | (span & (u > 0.9))
-        glow = hl & (d < (4.0 + 4.0 * np.clip(u, 0, 1)) * LINE + 1.5) & (img[..., 3] == 0); img[glow, :3] = CYAN_; img[glow, 3] = (70 + 90 * np.clip(u, 0, 1)[glow] * LINE).astype(int)
-        put(hl & (d < 2.4 * LINE * big), PALE); put(hl & (d < 1.1 * LINE * big + 0.2), WHITE)
     CR = (14, 40, 96)
     def clump(x, y, rad, seed, n=7, mv=None):                                                         # big scalloped foam: a chain of round lobes, crack lines, a blue-grey shadow stroke
         r_ = random.Random(seed); m = np.zeros(xx.shape, bool)
@@ -1062,10 +1045,39 @@ def stroke_azure_tide(frame=0, kind="cut"):
             hx, hy = x + r_.uniform(-0.4, 0.4) * rad, y + r_.uniform(-0.3, 0.3) * rad
             hr = r_.uniform(1.3, 2.2); put(m & (np.hypot(xx - hx, yy - hy) < hr) & (np.hypot(xx - hx - 0.9, yy - hy + 0.6) > hr * 0.8), SHADOW)   # (crescents)
         cv.level[m] = 9
+    w = WAVE * prof; g = (R_ - RC) / np.maximum(w, 1e-4); body = span & (g >= 0) & (g <= 1) & (w > 0.008)
+    if WAVE > 0:
+        put(body, BLUE_); put(body & (g < 0.22 + 0.25 * np.exp(-((u - 0.55) / 0.22) ** 2) + 0.06 * np.sin(u * 7)), SHADOW)
+        rnd = random.Random(410 + frame)
+        for k, (cc, n, wd) in enumerate(((SHADOW, 2, 0.12), (BLUE_, 2, 0.1), (CYAN_, 4, 0.07), (WHITE, 3, 0.022))):   # long tapering streaks along the arc, overlapping
+            for q in range(n):
+                g0 = rnd.uniform(0.15, 0.85) if cc != SHADOW else rnd.uniform(0.1, 0.35); ua = rnd.uniform(0.05, 0.4); ub = ua + (rnd.uniform(0.5, 0.75) if cc == WHITE else rnd.uniform(0.35, 0.55))
+                v = np.clip((u - ua) / (ub - ua), 0, 1)
+                slope = rnd.uniform(-0.35, 0.35)                                             # (crossing at slight angles)
+                m = body & (u > ua) & (u < ub) & (np.abs(g - g0 - slope * (v - 0.5) - 0.04 * np.sin(u * 6 + k + q)) < wd * np.sin(np.pi * v) ** 0.9)
+                put(m, cc)
+        for k, uc in enumerate((0.5, 0.74)[: (2 if frame >= 4 else 1 if frame == 3 else 0)]):
+            ac = math.radians(A0 + uc * (A1 - A0)); wc = WAVE * float(np.interp(uc, np.linspace(0, 1, 200), np.sin(np.pi * np.linspace(0, 1, 200)) ** 0.7))
+            rcl = (0.09 + 0.03 * k) * c * big * (WAVE / 0.41) ** 0.5; rout = (RC + wc) * c
+            hx, hy = c + math.cos(ac) * (rout + rcl * 0.55), c - math.sin(ac) * (rout + rcl * 0.55)
+            dh = np.hypot(xx - hx, yy - hy); th = np.arctan2(-(yy - hy), xx - hx)
+            base = ac + math.pi                                                              # (from the side that joins the body, round over the top, falling back toward the blade)
+            sweep = np.mod(-(th - base), math.tau) / math.radians(250)                       # (0 at the body, 1 at the falling lip)
+            band = (sweep <= 1) & (dh > rcl * (0.45 + 0.25 * sweep)) & (dh < rcl * (1.05 - 0.2 * sweep))
+            pocket = (dh <= rcl * 0.5) & (sweep <= 1.15)
+            put(band, BLUE_); put(band & (dh < rcl * 0.66), SHADOW); put(band & (np.abs(dh - rcl * 0.88) < 0.9) & (sweep < 0.8), CYAN_); put(pocket, SHADOW)
+            body = body | band | pocket
+            la = base - math.radians(250); clump(hx + math.cos(la) * rcl * 0.7, hy - math.sin(la) * rcl * 0.7, rcl * 0.75, 880 + k + 7 * frame, 6, (math.cos(la - 1.4), -math.sin(la - 1.4)))
+        rim = body & (g < 0.06) & (np.sin(u * 60) > -0.3); put(rim, WHITE)                    # (a thin white rim on the inner edge, broken)
+        if frame == 6: tear = body & (waterstyle._noise(xx * 0.07, yy * 0.07, 33) > 0.6); img[tear, 3] = 0   # (torn through as it breaks)
+    if LINE > 0:                                                                            # the blade line: a white core, a pale-blue edge, a cyan glow
+        d = np.abs(R_ - RC) * c; hl = span & (prof > 0.05) | (span & (u > 0.9))
+        glow = hl & (d < (4.0 + 4.0 * np.clip(u, 0, 1)) * LINE + 1.5) & (img[..., 3] == 0); img[glow, :3] = CYAN_; img[glow, 3] = (70 + 90 * np.clip(u, 0, 1)[glow] * LINE).astype(int)
+        put(hl & (d < 3.2 * LINE * big), (191, 244, 255)); put(hl & (d < 1.1 * LINE * big + 0.2), WHITE)
     rnd = random.Random(520 + frame); tipa = math.radians(A0 + (A1 - A0) * 0.985)
     tx, ty = c + math.cos(tipa) * RC * c, c - math.sin(tipa) * RC * c; fx, fy = -math.sin(tipa), -math.cos(tipa)
     if COV > 0:
-        clump(tx + fx * 4, ty + fy * 4, [0, 9, 15, 20, 23, 23, 19][frame] * big, 700 + frame, 10, (fx, fy))     # the burst at the point
+        clump(tx + fx * 9, ty + fy * 9, [0, 9, 15, 20, 23, 23, 19][frame] * big, 700 + frame, 10, (fx, fy))     # the burst at the point
         n = [0, 0, 2, 3, 3, 3, 3][frame]
         for k in range(n):                                                                    # big uneven clumps on the crest, back along it, wrapping over the edge
             uu = 1 - COV * (k + 1) / (n + 0.6); wh = WAVE * math.sin(math.pi * uu) ** 0.7 if WAVE > 0 else 0
