@@ -31,7 +31,7 @@ DEBUG = False                                # (stage one: flat colours per laye
 
 # name, segments, radius x, width (blocks), phase (rad), offset along the loops' normal (blocks), time lag (s), start s, twists, spin (rev/s), colour row
 STRANDS = [
-    ("main",   84, 1.00, 0.46, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
+    ("main",   84, 1.00, 0.60, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
     ("second", 60, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
     ("thread", 56, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
 ]
@@ -226,11 +226,11 @@ def animation():
             dense = sorted({round(x * 0.005, 4) for x in range(int((ta + 0.21) / 0.005) + 1)} | set(TIMES))   # (it runs fast: keys closer)
             rot, pos, kt, w = _keys(F, lambda t: point(max(hs(t), s0 + 0.01), t, st), [t for t in dense if t <= END]); worst = max(worst, w)
             def scale(t):
-                if t < lag + 0.02 or t > ta + 0.2: return [0, 0, 0]
-                g = 0.6 + 0.4 * min((t - lag) / TH, 1.0) if t <= ta else 1.0 + 0.2 * min((t - ta) / 0.06, 1.0)
-                f = 1.0 if t <= ta + 0.06 else max(0.0, 1 - (t - ta - 0.06) / 0.14)
+                if t < lag + 0.02 or t >= ta + 0.1: return [0, 0, 0]
+                g = 0.6 + 0.4 * min((t - lag) / TH, 1.0) if t <= ta else 1.0 + 0.2 * min((t - ta) / 0.05, 1.0)
+                f = 1.0 if t <= ta else max(0.0, 1 - (t - ta) / 0.1)
                 return [round(g * f, 3), round(g * f, 3), round(g * (0.5 + 0.5 * f), 3)]
-            ts = sorted(set(kt) | {lag + 0.0199, lag + 0.02, ta, ta + 0.06, ta + 0.2, ta + 0.2001})
+            ts = sorted(set(kt) | {lag + 0.0199, lag + 0.02, ta, ta + 0.05, ta + 0.0999, ta + 0.1})
             bones[f"{name}_cap{k}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
     # main's crest: hinged on its outer edge, curling over
     st = SD["main"]
@@ -310,21 +310,34 @@ def _stroke(M, pts, H_, W):
     M[iy[ok], ix[ok]] = True
 
 
-def _shards(Wt, Hi_, cx, cy, sx, sy, n, rng, H_, W, back=1.0):
-    """Foam as the cut throws it: a cluster of thin jagged white splinters (no round blobs) scattered round (cx, cy),
-    spread sx out and sy back along the rim, each a short broken line two or three sharp segments long, cyan at its tail."""
-    for _ in range(n):
-        u = rng.gauss(0, 1); v = abs(rng.gauss(0, 1))
-        x = cx + sx * u * 0.6; y = cy - sy * v * back + rng.uniform(-0.6, 0.6)
-        a = math.atan2(-1.0, 0.35 * u + rng.uniform(-0.5, 0.5)) + rng.uniform(-0.5, 0.5)       # (pointing back and out)
-        pts = [(x, y)]; ln = rng.uniform(0.8, 2.6) * (1.3 if v < 0.6 else 1.0)
-        for k in range(rng.randint(1, 3)):
-            a += rng.uniform(-0.9, 0.9); pts.append((pts[-1][0] + ln * math.cos(a) * 0.5 + 0.5 * ln * math.sin(a) * 0, pts[-1][1] + ln * math.sin(a)))
-            pts[-1] = (pts[-1][0] + ln * 0.45 * math.cos(a), pts[-1][1]); ln *= 0.7
-        P = np.concatenate([np.linspace(pts[i], pts[i + 1], 40) for i in range(len(pts) - 1)])
-        cut = int(len(P) * 0.7); _stroke(Wt, P[:cut], H_, W); _stroke(Hi_, P[cut:], H_, W)
-        if rng.random() < 0.35:                                                                # (a splinter: a second line beside its root)
-            _stroke(Wt, P[:cut // 2] + [0.5, 0.0], H_, W)
+def _shard(M, x, y, ang, ln, wd, rng, H_, W, fork=True):
+    """One shard of shattered water: a filled wedge from a root wd wide to a sharp tip ln away, bent once or twice by
+    25-40 degrees, sometimes forking (the cut's own claw-fingers of foam)."""
+    from PIL import Image as _I, ImageDraw as _D
+    n = rng.randint(2, 3); pts = [(x, y)]; a = ang; seg = ln / n
+    for k in range(n):
+        if k: a += math.radians(rng.uniform(25, 40)) * rng.choice((-1, 1)) * 0.6
+        pts.append((pts[-1][0] + seg * math.cos(a), pts[-1][1] + seg * math.sin(a)))
+    L, R = [], []
+    for k, (px, py) in enumerate(pts):
+        j0, j1 = max(k - 1, 0), min(k + 1, n); dx, dy = pts[j1][0] - pts[j0][0], pts[j1][1] - pts[j0][1]; dl = math.hypot(dx, dy) or 1
+        w = wd / 2 * (1 - k / n) ** 0.8; L.append((px - dy / dl * w, py + dx / dl * w)); R.append((px + dy / dl * w, py - dx / dl * w))
+    im = _I.new("1", (W * K, H_ * K)); d = _D.Draw(im)
+    d.polygon([(u * K, v * K) for u, v in L + R[::-1]], fill=1)
+    M |= np.array(im, bool)
+    if fork and rng.random() < 0.3:
+        mx, my = pts[1]; _shard(M, mx, my, ang + math.radians(rng.uniform(25, 40)) * rng.choice((-1, 1)), ln * rng.uniform(0.4, 0.6), wd * 0.6, rng, H_, W, False)
+    return pts[-1]
+
+
+def _burst(F, x, y, axis, S, n, rng, H_, W, chips=True):
+    """A burst of shards from (x, y), all within 30 degrees of `axis`, sizes by S; a chip or two flung beyond."""
+    for i in range(n):
+        a = axis + math.radians(rng.uniform(-30, 30)); ln = rng.uniform(5, 12) * S; wd = rng.uniform(1.5, 2.5) * min(S, 1.3)
+        ox, oy = x + rng.uniform(-0.6, 0.6), y + rng.uniform(-1.5, 1.5) * S
+        tx, ty = _shard(F, ox, oy, a, ln, wd, rng, H_, W)
+        if chips and rng.random() < 0.4:
+            _shard(F, tx + 1.2 * math.cos(a), ty + 1.2 * math.sin(a), a + rng.uniform(-0.4, 0.4), rng.uniform(2, 4), 1.2, rng, H_, W, False)
 
 
 def _put(img, M, col, under=None):
@@ -347,14 +360,21 @@ def _strip(W, seed, nstr, front, kind):
     # where the water breaks: a curl every 20-30 along the rim, larger toward the head
     curls = []; v = 40 + rng.uniform(0, 10); big = W >= 16                           # (main curls; the narrow ribbon only throws spray)
     while v < H_ - 30:
-        curls.append((v, 1 + 0.6 * (v / H_) ** 2)); v += rng.uniform(28, 40) if big else rng.uniform(22, 34)
+        curls.append([v, 1 + 0.6 * (v / H_) ** 2, 0.0]); v += rng.uniform(28, 40) if big else rng.uniform(22, 34)
+    # the foam's rhythm: a few great bursts (two or three toward the head, one midway), small ones, and plain lips between
+    nc = len(curls); order = list(range(nc)); rng.shuffle(order)
+    for j, c in enumerate(curls):
+        c[2] = rng.choice((0.0, 0.0, 0.5, 0.6, 0.7, 0.8, 0.6, 0.0)) if big else rng.uniform(0.4, 0.7)
+    if big:
+        tail_ = [j for j in range(nc) if curls[j][0] > 0.65 * H_]; mid = [j for j in range(nc) if 0.35 * H_ < curls[j][0] < 0.6 * H_]
+        for j in rng.sample(tail_, min(3, len(tail_))) + rng.sample(mid, min(1, len(mid))): curls[j][2] = rng.uniform(1.15, 1.35)
     # the outer edge, wavering, leaving a band outside it for the water breaking over
-    EW = (0.68 if big else 0.8) * W
+    EW = (0.6 if big else 0.8) * W
     e = EW * (1 + 0.06 * np.sin(yy * 0.045 + seed) + 0.05 * (_noise(yy * 0.03, 3.0, seed) - 0.5))
     rel = xx / EW
     # the body: strands winding along it (some broad, most thin), bending up into each curl at the rim
     m = 0.6 * (_noise(yy * 0.018, xs * 2, seed) - 0.5) + 0.35 * np.sin(yy * 0.017 + xs * 2.0 + seed)
-    for vc, g in (curls if big else []): m = m + 0.8 * np.exp(-((yy - vc) / 6) ** 2) * np.clip((rel - 0.8) / 0.15, 0, 1)
+    for vc, g, _ in (curls if big else []): m = m + 0.8 * np.exp(-((yy - vc) / 6) ** 2) * np.clip((rel - 0.8) / 0.15, 0, 1)
     k0 = rel * nstr * 2 + m; k = k0 + 0.35 * np.sin(2 * np.pi * 0.37 * k0)
     b = np.floor(k).astype(int); fr = k - b
     water = (xx < e) & (yy > 2)
@@ -388,14 +408,14 @@ def _strip(W, seed, nstr, front, kind):
     # and from its tip a long thin line of spray trailing back
     Wt, Hi_, Dk, Ik, Sw, Sh, Fw, Fh = [np.zeros(yy.shape, bool) for _ in range(8)]
     def ex(y): return float(e[min(max(int(y * K), 0), H_ * K - 1), 0])
-    for vc, g in curls:
+    for vc, g, S in curls:
         ec = ex(vc)
         if not big:
             ln = rng.uniform(4, 7) * g; reach = W - ec - 0.8; tt = np.linspace(0, 1, 300)
             sp = np.stack([ec - 0.2 + max(reach, 0.3) * tt ** 1.5, vc - ln * tt], 1)
             _stroke(Sw, sp[:180], H_, W); _stroke(Sh, sp[180:], H_, W); _stroke(Ik, sp + [0.5, 0], H_, W)
-            _shards(Fw, Fh, ec, vc, 1.4, 3.0, 5, rng, H_, W); continue
-        r = min(rng.uniform(2.3, 3.0) * g, (W - ec - 1.0) / 1.4)
+            _burst(Fw, ec - 0.5, vc, math.radians(-60), S * 0.45, rng.randint(2, 3), rng, H_, W, False); continue
+        r = (W - ec - 0.6) * rng.uniform(0.7, 0.9) / 1.4
         # the lip: a long gentle back rising out of the rim, a steep front curling over a hollow, like a wave seen side on
         cx, cy, rc = ec + 0.7 * r, vc, 0.7 * r; y0r = vc - 4 * r
         hp = 1.4 * r * np.clip((yy - y0r) / (vc - y0r), 0, 1) ** 2
@@ -404,7 +424,7 @@ def _strip(W, seed, nstr, front, kind):
         eye_ = np.hypot(xx - (cx - 0.05 * r), yy - (cy + 0.12 * r)) < 0.3 * r
         lip = (ramp | curl) & ~(img[..., 3] > 0)
         img[lip, :3] = BASE if front else NAVY; img[lip, 3] = 255
-        img[lip & (xx > ec + 0.5 * hp) & ramp, :3] = NAVY if front else DARK                       # (the back of the wave in shade)
+        img[lip & ramp & (xx > ec + hp - 1.0), :3] = HI if front else BASE                        # (a light line along its back)
         img[lip & eye_, :3] = DEEP
         sol = lip | water
         lo = lip & ~(np.roll(sol, 1, 0) & np.roll(sol, -1, 0) & np.roll(sol, 1, 1) & np.roll(sol, -1, 1))
@@ -413,7 +433,8 @@ def _strip(W, seed, nstr, front, kind):
         th = np.radians(np.linspace(-50, 150, 300))
         hook = np.concatenate([np.stack([ec + rp - 0.5, ys], 1), np.stack([cx + (rc - 0.5) * np.cos(th), cy + (rc - 0.5) * np.sin(th)], 1)])
         _stroke(Wt, hook, H_, W)
-        _shards(Fw, Fh, cx + 0.3 * rc, cy - 0.2 * r, 1.6 * r, 2.2 * r, int(9 + 5 * g), rng, H_, W)        # (foam over the lip, trailing back)
+        if S > 0:                                                                                 # (foam bursting from the lip, flung out and back)
+            _burst(Fw, cx + rc - 0.8, cy, math.radians(-35 - 20), S, rng.randint(10, 13) if S > 1.1 else rng.randint(2, 4), rng, H_, W)
         th2 = np.radians(np.linspace(-20, 120, 200))
         _stroke(Hi_, np.stack([cx + (rc - 1.1) * np.cos(th2), cy + (rc - 1.1) * np.sin(th2)], 1), H_, W)
         ys = np.linspace(vc - 4 * r, vc - r, 120); _stroke(Dk, np.stack([np.array([ex(y) for y in ys]) - 1.25, ys], 1), H_, W)
@@ -424,11 +445,14 @@ def _strip(W, seed, nstr, front, kind):
         _stroke(Sw, sp[:180], H_, W); _stroke(Sh, sp[180:], H_, W); _stroke(Ik, sp + [0.5, 0], H_, W)
     # the foam's ink: one painted pixel on its outer side where it stands clear of the water
     solid = img[..., 3] > 0
-    Ik |= np.roll(Fw, 1, 1) & ~solid
-    Ik &= ~(Wt | Hi_ | Sw | Sh | Fw | Fh | solid)
+    Fw &= xx < W - 0.3
+    Ik &= ~(Wt | Hi_ | Sw | Sh | Fw | solid)
     _put(img, Ik, INK); _put(img, Dk & water, DEEP if front else NAVY)
     _put(img, Hi_, HI if front else BASE); _put(img, Sh, HI if front else BASE); _put(img, Sw | Wt, LITE)
-    _put(img, Fh & ~Fw, HI if front else BASE); _put(img, Fw, LITE)
+    FO = np.zeros_like(Fw)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): FO |= np.roll(np.roll(Fw, dy, 0), dx, 1)
+    _put(img, FO & ~Fw, INK); _put(img, Fw, WHITE if front else FOAMSH)
+    _put(img, Fw & ~np.roll(Fw, 1, 0) & np.roll(Fw, -1, 0), HI if front else BASE)
     # the head: thin lines running on out of the water, into the burst on the head's own cards
     for q in range(5):
         x0 = EW * (0.15 + 0.17 * q); P = np.zeros(yy.shape, bool)
@@ -439,22 +463,16 @@ def _strip(W, seed, nstr, front, kind):
 
 
 def _cap(W, seed):
-    """The head of a ribbon throwing itself forward: thin lines rooted in the water at the card's back edge, fanning toward
-    the rim side and curling back as they go, each a broad cyan root thinning to a white tip (front toward the top)."""
+    """The head of a ribbon bursting: four or five big shards rooted at the card's back edge, flung forward and out to
+    the rim side (front toward the top)."""
     import random as _r
-    rng = _r.Random(seed); img = np.zeros((W * K, W * K, 4)); cy = W - 0.5
-    for q in range(7):
-        x0 = W * (0.2 + 0.06 * q); a0 = math.radians(70 * q / 6 + rng.uniform(-5, 5)); ln = W * rng.uniform(0.55, 0.8) * (1 - 0.3 * q / 6)
-        tt = np.linspace(0, 1, 400); ang = a0 + 0.5 * tt ** 2
-        dx = np.cumsum(np.sin(ang)) * ln / 400; dy = -np.cumsum(np.cos(ang)) * ln / 400
-        pts = np.stack([x0 + dx, cy + dy], 1)
-        gap = (tt > 0.7 + 0.1 * rng.random()) & (tt < 0.76 + 0.1 * rng.random()) if q % 2 else np.zeros_like(tt, bool)
-        R, Wt, Ik = [np.zeros((W * K, W * K), bool) for _ in range(3)]
-        _stroke(R, pts[tt < 0.4], W, W); _stroke(R, pts[tt < 0.4] + [0.5, 0], W, W)
-        _stroke(Wt, pts[(tt >= 0.4) & ~gap], W, W); _stroke(Ik, pts[~gap] + [0.5 if tt.any() else 0, 0.5], W, W)
-        Ik &= ~(R | Wt) & ~(img[..., 3] > 0)
-        _put(img, Ik, INK); _put(img, R, BASE); R2 = np.zeros_like(R); _stroke(R2, pts[(tt < 0.4) & (tt > 0.1)], W, W); _put(img, R2, HI)
-        _put(img, Wt, WHITE)
+    rng = _r.Random(seed); img = np.zeros((W * K, W * K, 4)); F = np.zeros((W * K, W * K), bool)
+    for q in range(rng.randint(4, 5)):
+        a = math.radians(-90 + 10 + 55 * q / 4 + rng.uniform(-6, 6))
+        _shard(F, W * (0.3 + 0.08 * q), W - 1.0, a, W * rng.uniform(0.5, 0.75), W * 0.12, rng, W, W)
+    FO = np.zeros_like(F)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): FO |= np.roll(np.roll(F, dy, 0), dx, 1)
+    _put(img, FO & ~F, INK); _put(img, F, WHITE); _put(img, F & ~np.roll(F, 1, 1) & np.roll(F, -1, 1), HI)
     return img
 
 
