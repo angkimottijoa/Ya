@@ -107,21 +107,28 @@ def _tile_foam():
     a_ = img[..., 3] > 0; inner = a_.copy()                                          # (solid clouds: no dark holes inside, the ink only round the outside)
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): inner &= np.roll(np.roll(a_, dy * K, 0), dx * K, 1)
     dark = img[..., :3].sum(-1) < 400; img[a_ & dark, :3] = waterstyle.FOAMSH          # (no ink at all: it scribbles across the white crest)
+    yy = np.mgrid[0:img.shape[0], 0:img.shape[1]][0] / K
+    base = (yy > 22) & (img[..., 3] == 0); img[base, :3] = waterstyle.FOAMSH; img[base, 3] = 255   # (the clumps sitting on a foam bed: gaps open only upward, round)
     return img
 
 
 def _burst(seed):
-    """Spray bursting up at an end of the wave, 64 x 64: a mound of foam clouds, smaller ones thrown higher, balls flung off the top."""
-    cv = Canvas(64, 64); r_ = random.Random(seed)
-    for q in range(5): cv.clump(10 + q * 11 + r_.uniform(-2, 2), 54 + r_.uniform(-2, 2), 8 + r_.random() * 2, seed * 10 + q)
-    for q in range(4): cv.clump(15 + q * 11 + r_.uniform(-3, 3), 40 + r_.uniform(-3, 3), 7 + r_.random() * 2, seed * 10 + 20 + q)
-    for q in range(2): cv.clump(24 + q * 16 + r_.uniform(-3, 3), 27 + r_.uniform(-3, 3), 6 + r_.random() * 2, seed * 10 + 40 + q)
-    img = cv.finish()
-    yy = np.mgrid[0:img.shape[0], 0:img.shape[1]][0] / K
-    img[(img[..., 3] > 0) & (img[..., :3].sum(-1) > 600) & (yy > 44), :3] = waterstyle.FOAMSH     # (shade on its lower third)
-    a_ = img[..., 3] > 0; inner = a_.copy()
-    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): inner &= np.roll(np.roll(a_, dy * K, 0), dx * K, 1)
-    img[inner & (img[..., :3].sum(-1) < 400), :3] = waterstyle.FOAMSH
+    """Spray bursting up at an end of the wave, 64 x 64: a mound of round foam lobes (as the 2D foam clumps), smaller ones
+    thrown higher; white, shaded on its lower third, inked only round the outside."""
+    r_ = random.Random(seed); H_ = 64 * K; yy, xx = (np.mgrid[0:H_, 0:H_].astype(float) + 0.5) / K
+    lobes = [(13 + q * 9.5 + r_.uniform(-1, 1), 54 + r_.uniform(-2, 2), 9 + r_.random() * 2) for q in range(5)]
+    lobes += [(17 + q * 10 + r_.uniform(-1, 1), 40 + r_.uniform(-2, 2), 8 + r_.random() * 2) for q in range(4)]
+    lobes += [(22 + q * 18 + r_.uniform(-2, 2), 27 + r_.uniform(-2, 2), 6.5 + r_.random() * 1.5) for q in range(2)]
+    lobes += [(32 + r_.uniform(-3, 3), 15, 4.5)]
+    d = np.full((H_, H_), 1e9)
+    for x, y, r in lobes: d = np.minimum(d, np.hypot(xx - x, yy - y) - r)
+    d = np.maximum(d, yy - 62.5)                                                      # (sitting flat on the cut)
+    img = np.zeros((H_, H_, 4)); inside = d < 0; img[inside, 3] = 255; img[inside, :3] = WHITE
+    img[inside & (yy > 44), :3] = waterstyle.FOAMSH                                   # (shade on its lower third)
+    for x, y, r in lobes:                                                             # (each lobe's own soft shadow line round its lower edge)
+        ring = (np.abs(np.hypot(xx - x, yy - y) - r * 0.82) < 0.6) & (yy > y + r * 0.35) & inside & (d < -1.2)
+        img[ring, :3] = waterstyle.FOAMSH
+    img[inside & (d > -1.0), :3] = waterstyle.INK                                     # (1px ink round the outside only)
     return img
 
 
@@ -199,8 +206,8 @@ def geometry():
         zc = RB + 10
         bones.append({"name": nm, "parent": "root", "pivot": [0, 0, 0], "rotation": [0, 90, 0]})
         bones.append({"name": nm + "b", "parent": nm, "pivot": [0, 0, RB + 4], "cubes": [
-            {"origin": [-9, 0, zc], "size": [18, 20, 0.05], "uv": {"south": {"uv": [128, 64], "uv_size": [64, 64]}, "north": {"uv": [192, 64], "uv_size": [-64, 64]}}},
-            {"origin": [0, 0, zc - 9], "size": [0.05, 20, 18], "uv": {"east": {"uv": [192, 64], "uv_size": [64, 64]}, "west": {"uv": [256, 64], "uv_size": [-64, 64]}}}]})
+            {"origin": [-12, 0, zc], "size": [24, 22, 0.05], "uv": {"south": {"uv": [128, 64], "uv_size": [64, 64]}, "north": {"uv": [192, 64], "uv_size": [-64, 64]}}},
+            {"origin": [0, 0, zc - 12], "size": [0.05, 22, 24], "uv": {"east": {"uv": [192, 64], "uv_size": [64, 64]}, "west": {"uv": [256, 64], "uv_size": [-64, 64]}}}]})
     for i in range(N):
         th = theta(i); sl = (7 - i % 8) * 16; w = 2 * math.pi * RB / N * 1.06; dy = 0.25 * (i % 2)          # (neighbours a hair apart: no flicker where they overlap)
         bones.append({"name": f"s{i}", "parent": "root", "pivot": [0, 0, 0], "rotation": [0, 90 - th, 0]})       # (its +z runs outward at theta)
@@ -217,9 +224,9 @@ def geometry():
                 piece = PLEN.get(name, [LAYERS[li][3]] * n)[k]
                 wd = w * (z + piece / 2) / RB * 1.15                                 # (as wide as the arc is round there: no gaps)
                 nm = f"{name}{i}" if k == 0 else f"{name}{i}_{k}"
-                vh = 32 / n * ((piece + 1.5) / piece if k < n - 1 else 1)         # (the overlap onto the next piece painted as that piece starts: no steps at the folds)
+                vh = 32 / n * ((piece + 2.0) / piece if k < n - 1 else 1)         # (the overlap onto the next piece painted as that piece starts: no steps at the folds)
                 bones.append({"name": nm, "parent": par, "pivot": [0, 0, z],
-                              "cubes": [_flat(-wd / 2, z, wd, piece + 1.5, sl, row * 32 + 32 * k / n, 16, round(vh, 3), lift + dy * 0.2,
+                              "cubes": [_flat(-wd / 2, z, wd, piece + 2.0, sl, row * 32 + 32 * k / n, 16, round(vh, 3), lift + dy * 0.2,
                                                 OUTER.get(name, row) * 32 + 32 * k / n)]})
                 par = nm; z += piece
             tips[name] = (par, z)
@@ -271,8 +278,8 @@ def animation():
     END = math.degrees(math.asin(0.4)) / 180
     for nm, fr in (("cap0", END), ("cap1", 1 - END)):                                # (each bursting as the blade reaches its end, gone with the crest)
         tc = f"(math.min({fr:.4f} * query.property('bw:sweep'), 200) / 200 * {REVEAL})"
-        e_ = f"(query.anim_time < {tc} ? 0 : (0.6 + 0.4 * math.clamp((query.anim_time - {tc}) / 0.08, 0, 1)) * math.clamp((0.8 - query.anim_time) / 0.2, 0, 1))"
-        bones[nm + "b"] = {"scale": [e_, e_, e_]}
+        e_ = f"(query.anim_time < {tc} ? 0 : (0.6 + 0.4 * math.clamp((query.anim_time - {tc}) / 0.08, 0, 1)) * math.clamp((0.85 - query.anim_time) / 0.1, 0, 1))"
+        bones[nm + "b"] = {"scale": [e_, f"({e_}) * 1.35", e_]}                 # (as tall as the wave: covering its open end)
     for i in range(N):
         r_ = random.Random(900 + i); th = theta(i)
         t0 = min(th, 200) / 200 * REVEAL + 0.012 * math.sin(i * 1.3)               # (starts as the blade passes it)
