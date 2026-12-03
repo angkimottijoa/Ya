@@ -71,12 +71,13 @@ def _tile_lip():
     return cv.finish(open_sides="x")
 
 
-def _band(rows, ink_top=False, ink_bot=False, line=None, ragged=0.0, seed=0, wob=0.0):
+def _band(rows, ink_top=False, ink_bot=False, line=None, ragged=0.0, seed=0, wob=0.0, teeth=0.0):
     """One layer's painting, 128 x 32, tileable left to right: cel bands down its width (the top row at its hinge), an
     ink edge along both long edges, optionally a 1px light line and a ragged outer edge."""
     from waterstyle import INK
     H_, W_ = 32, 128; img = np.zeros((H_, W_, 4)); yy, xx = np.mgrid[0:H_, 0:W_].astype(float); tw = math.tau / W_
     bot = H_ - ragged * (1 + np.sin(xx * tw * 3 + seed)) - ragged * 0.6 * (1 + np.sin(xx * tw * 7 + 2 * seed))
+    if teeth: bot = bot - teeth * np.abs(((xx / 4.57) % 1.0) * 2 - 1)                   # (pointed teeth along the outer edge: spray, not steps)
     acc = 0
     for frac, col in rows:
         y0 = acc * H_ + wob * np.sin(xx * tw * 2 + acc * 5 + seed); acc += frac; y1 = acc * H_ + wob * np.sin(xx * tw * 2 + acc * 5 + seed)
@@ -106,9 +107,9 @@ from waterstyle import NAVY as _NV, DARK as _DK, BASE as _BS, HI as _HI, SKYC as
 LAYER_PAINT = [   # (few, flat values, as in the 2D cut: royal blue dominant, white and cyan only as the thin inner edge; ink only on the silhouette)
     lambda: _band([(0.06, WHITE), (0.14, _HI), (0.80, _BS)]),                                         # body: the face
     lambda: _band([(1.0, _NV)], ink_bot=True),                                                        # back: the far wall, in shadow, its top inked
-    lambda: _band([(1.0, _DK)]),                                                                      # strand: inside the tube
+    lambda: _band([(1.0, _BS)]),                                                                      # strand: inside the tube
     lambda: _band([(1.0, _NV)]),                                                                      # cord: the tube's underside
-    lambda: _band([(0.55, _BS), (0.25, _HI), (0.20, _SK)], ink_bot=True, line=(26, WHITE)),            # crest: lightening to its lip, inked
+    lambda: _band([(0.55, _BS), (0.30, _HI), (0.15, _SK)], teeth=2.5),            # crest: lightening to its lip, inked
 ]
 
 
@@ -144,11 +145,11 @@ def theta(i):
 # another, each hinged on the one below or on the blade's line, each curling out of the cut's plane at its own pace.
 #   name, start (out from the blade, 1/16 block), pieces (each `piece` long), lift off the plane, texture row, curl (total, per key)
 LAYERS = [   # name, parent (None: the blade's line; else hinged at the tip of that layer), pieces, piece length, texture row, curl (degrees, total, per key), scale (per key)
-    ("body",   None,   3, 7, 0, [12, 45, 75, 88, 75, 45, 14, 0],         None),                       # the face, rising out of the cut's plane
-    ("back",   "body", 2, 4, 1, [-12, -45, -80, -90, -85, -50, -15, 0], None),                       # a low wall curling to the far side
+    ("body",   None,   3, 7, 0, [10, 28, 70, 88, 75, 45, 14, 0],         None),                       # the face, rising out of the cut's plane
+    ("back",   "body", 2, 4, 1, [-12, -45, -80, -90, -85, -50, -15, 0], [1, 1, 1, 1, 1, 0.8, 0, 0]),                       # a low wall curling to the far side
     ("strand", "body", 3, 4, 2, [10, 40, 75, 110, 120, 75, 20, 0],       None),                       # sheets peeling up inside the tube
     ("cord",   "body", 3, 4, 3, [10, 40, 90, 130, 150, 90, 25, 0],       None),
-    ("crest",  "body", 4, 5, 4, [25, 80, 155, 190, 200, 195, 190, 190],  [1, 1, 1, 1, 1, 0.75, 0.35, 0]),   # the crest: rolling over, on past the break, collapsing
+    ("crest",  "body", 4, 5, 4, [25, 55, 130, 190, 200, 195, 190, 190],  [1, 1, 1, 1, 1, 0.75, 0, 0]),   # the crest: rolling over, on past the break, collapsing
 ]
 SHARE = {"crest": [0.12, 0.18, 0.3, 0.4]}                                            # (the tip taking the most: standing first, then pitching over)
 CURLSIGN = 1                                                                        # (positive curl in LAYERS = up, away from the cut plane)
