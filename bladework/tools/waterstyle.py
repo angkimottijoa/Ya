@@ -335,7 +335,7 @@ def crown_frames(W=48, H=48, N=6, V=3):
         out = []
         for f in range(N):
             cv = Canvas(W, H); ox, oy = W / 2 + r_.uniform(-2, 2) * 0, H - 5
-            grow = min(1.0, (f + 1) / 2.5); brk = max(0.0, (f - 2) / (N - 3)); m = np.zeros(cv.xx.shape, bool)
+            grow = min(1.0, (f + 2) / 3.0); brk = max(0.0, (f - 2) / (N - 3)); m = np.zeros(cv.xx.shape, bool)
             for k, (a, L, w) in enumerate(sp):
                 Lk = (H - 10) * L * grow * (1 - 0.5 * brk); ex, ey = ox + math.cos(a) * Lk * 0.8, oy + math.sin(a) * Lk
                 bend = 0.18 * (1 if math.cos(a) > 0 else -1) * Lk                               # (each one leans out as it rises)
@@ -358,8 +358,8 @@ def fan_frames(W=64, H=32, N=6, V=3):
     (to the right: the particle turns it to the way it flies) and thinning out."""
     rows = []
     for v in range(V):
-        r_ = random.Random(1400 + 23 * v); K = r_.randint(7, 10)
-        ln = [(math.radians(r_.uniform(-28, 28) * (0.4 if v == 2 and q_ % 2 else 1) + (14 if v == 2 else 0)), r_.choice((0.35, 0.55, 0.75, 1.0)), r_.uniform(0.5, 1.6), r_.random()) for q_ in range(K)]
+        r_ = random.Random(1400 + 23 * v); K = r_.randint(5, 7)
+        ln = [(math.radians(r_.uniform(-28, 28) * (0.4 if v == 2 and q_ % 2 else 1) + (14 if v == 2 else 0)), r_.choice((0.45, 0.6, 0.8, 1.0)), r_.uniform(1.3, 2.1), r_.random()) for q_ in range(K)]
         out = []
         for f in range(N):
             cv = Canvas(W, H); ox, oy = 4, H / 2; ph = f / (N - 1); m = np.zeros(cv.xx.shape, bool)
@@ -369,9 +369,10 @@ def fan_frames(W=64, H=32, N=6, V=3):
                 nj = 2 + int(q * 3)
                 for j in range(nj):                                                             # each streak broken in uneven pieces
                     u0, u1 = s0 + (Lk - s0) * (j / nj + 0.05 * q), s0 + (Lk - s0) * ((j + 1) / nj - 0.04 - 0.18 * ((j + q * 7) % 1))
-                    if u1 > u0 + 0.8: m |= _seg(cv, ox + ca * u0, oy + sa * u0, ox + ca * u1, oy + sa * u1 + 1.2 * ph * (u1 / W), w * (1 - 0.5 * ph) * (0.6 + 0.4 * j / 2), 0.3)
+                    if u1 > u0 + 0.8: m |= _seg(cv, ox + ca * u0, oy + sa * u0, ox + ca * u1, oy + sa * u1 + 1.2 * ph * (u1 / W), max(1.3, w * (1 - 0.4 * ph) * (0.75 + 0.25 * j / 2)), 0.6)
                 bx, by = ox + ca * (Lk + 3), oy + sa * (Lk + 3) + 2 * ph
                 if bx < W - 3 and 2 < by < H - 2: cv.ball(bx, by, w * (1.1 - 0.4 * ph), tail=(ca, sa))
+            m &= (cv.yy > 2) & (cv.yy < H - 2) & (cv.xx < W - 2)
             cv.put(m, WHITE); cv.level[m] = 9; cv.body |= m
             if ph < 0.5: cv.clump(ox + 3, oy, 3.8 * (1 - ph * 1.4), 1450 + 23 * v + f)                # (the white it tore from)
             out.append(cv.finish())
@@ -397,9 +398,11 @@ def _shard(cv, cx, cy, L, wid, ang, seed, pts=3):
         prof = np.where(inq, dd / np.maximum(np.cos(ths - mid), 0.05), prof)
     m = rr < np.minimum(prof, L * 1.05)
     for q in range(r_.randint(1, 2)):                                                   # thin spray tails
-        a = ang + cs[q] + r_.uniform(-0.3, 0.3); Lt = L * r_.uniform(0.6, 1.0)
+        a = ang + cs[q] + r_.uniform(-0.3, 0.3); Lt = L * r_.uniform(0.25, 0.45)
         al = xx * math.cos(a) + yy * math.sin(a); pe = -xx * math.sin(a) + yy * math.cos(a)
-        m |= (al > 0) & (al < L + Lt) & (np.abs(pe) < 0.9 * (1 - al / (L + Lt)) + 0.2)
+        m |= (al > 0) & (al < L * 0.8 + Lt) & (np.abs(pe) < 1.1 * (1 - al / (L * 0.8 + Lt)) + 0.25)
+        for j in range(2):                                                              # (and it breaks into droplets)
+            dj = L * 0.8 + Lt + 1.8 + j * 2.6; m |= np.hypot(xx - dj * math.cos(a), yy - dj * math.sin(a)) < 1.0 - 0.25 * j
     return m
 
 
@@ -426,19 +429,19 @@ def chunk_frames(W=32, H=32, N=6, V=3):
     return _rows(rows)
 
 
-def beads_frames(W=48, H=16, N=5, V=3):
+def beads_frames(W=48, H=24, N=5, V=3):
     """bw:azure_beads: a string of water flung off the cut - teardrops along a bending line, biggest in front (the
     particle turns it to the way it flies), uneven in size and gap, drawing apart as it goes."""
     rows = []
     for v in range(V):
-        r_ = random.Random(1600 + 13 * v); K = r_.randint(4, 7); bend = r_.choice((-1, 1)) * r_.uniform(6, 10)
-        sz = sorted([r_.uniform(0.9, 2.8) for _ in range(K)], reverse=True); sz[1] = min(sz[1], sz[0] * 0.6)   # (one big head)
+        r_ = random.Random(1600 + 13 * v); K = r_.randint(4, 7); bend = r_.choice((-1, 1)) * r_.uniform(8, 11)
+        sz = [3.0] + sorted([r_.uniform(0.8, 1.5) for _ in range(K - 1)], reverse=True)                    # (one big head, twice the rest)
         gaps = [r_.choice((3.2, 4.0, 5.5, 7.0)) for _ in range(K)]
         out = []
         for f in range(N):
             cv = Canvas(W, H); ph = f / (N - 1); x = W - 5
             for k in range(K):
-                u = (W - 5 - x) / (W - 8); y = H / 2 + bend * (u ** 2) * (1 + 0.5 * ph) + (k % 2 - 0.5) * r_.uniform(0, 1.2)
+                u = (W - 5 - x) / (W - 8); y = H / 2 - bend / 2 + bend * (u ** 1.6) * (1 + 0.3 * ph) + (k % 2 - 0.5) * r_.uniform(0, 1.2)
                 if x > 3 and 2 < y < H - 2: cv.ball(x, y, max(0.7, sz[k] * (1 - 0.25 * ph)), tail=(1, 2 * bend * u / W))
                 x -= gaps[k] * (1 + 0.4 * ph)
             out.append(cv.finish())
@@ -493,7 +496,7 @@ def lace_frames(W=64, H=24, N=6, V=2):
 
 DEBRIS = {  # name: (painter, frame w, h, frames, variants, facing)
     "crown": (crown_frames, 48, 48, 6, 3, "lookat_y"), "fan": (fan_frames, 64, 32, 6, 3, "lookat_direction"),
-    "chunk": (chunk_frames, 32, 32, 6, 3, "lookat_xyz"), "beads": (beads_frames, 48, 16, 5, 3, "lookat_direction"),
+    "chunk": (chunk_frames, 32, 32, 6, 3, "lookat_xyz"), "beads": (beads_frames, 48, 24, 5, 3, "lookat_direction"),
     "mist": (mist_frames, 48, 48, 6, 2, "lookat_xyz"), "lace": (lace_frames, 64, 24, 6, 2, "emitter_transform_xz")}
 
 

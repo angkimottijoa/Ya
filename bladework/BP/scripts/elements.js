@@ -606,7 +606,8 @@ export function elementSkill(player, st, cur, h) {
  *   frost - the air freezes behind the blade: chips of ice and snow along the arc, crystals at its end
  */
 export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = centre.y - 1.2) {
-  if (el === "azure") { azureDebris(dim, centre, S, T, radius, sweep, big, floorY); el = "tide"; }      // (its spray flies on its own; its lightning crackles on the cut separately)
+  let dry = false;
+  if (el === "azure") { azureDebris(dim, centre, S, T, radius, sweep, big, floorY); el = "tide"; dry = true; }      // (its white water is the debris: no blue drops of the Tide Spear's)      // (its spray flies on its own; its lightning crackles on the cut separately)
   const th = ELEMENTS[el].palette[1], turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * (el === "ember" ? 2.0 : 1.1)));      // fire stands closer together
   const pt = (a, r = radius) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
   const tan = a => ({ x: -S.x * Math.sin(a) + T.x * Math.cos(a), y: -S.y * Math.sin(a) + T.y * Math.cos(a), z: -S.z * Math.sin(a) + T.z * Math.cos(a) });
@@ -615,9 +616,9 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = c
     const a = turn * k / n, p = pt(a, radius * 0.95);
     after(Math.floor(k * 3 / (n + 1)), () => {                // laid down as the blade passes, not all at once
       if (el === "tide") {
-        if (k % 2 === 0) sprite(dim, "bw:el_drop", p);
+        if (k % 2 === 0 && !dry) sprite(dim, "bw:el_drop", p);
         streak(dim, p, tan(a), 1.3, k % 2 ? th.alt : [1, 1, 1]);
-        if (k === n) sprite(dim, "bw:el_bubble", p);
+        if (k === n && !dry) sprite(dim, "bw:el_bubble", p);
       } else if (el === "ember") {
         sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.25, z: p.z }, (0.9 + (k % 3) * 0.25) * size, 0.3 + (k % 2) * 0.15);
         if (k % 2 === 0) lick(dim, pt(a, radius * 1.02), tan(a), (1.7 + (k % 3) * 0.4) * size, 0.32);                  // tongues of fire streaming off the edge, the way it travels
@@ -703,7 +704,7 @@ export function azureDebris(dim, centre, S, T, radius, sweep, big, floorY) {
   };
   // The water breaks off in clusters - at the two tips and at one or two places along the way - and only thinly between.
   const knots = [turn, turn * rnd(0.04, 0.14), turn * rnd(0.35, 0.65)]; if (turn > 4) knots.push(turn * rnd(0.7, 0.85));
-  const heat = a => 0.22 + Math.max(...knots.map(q => Math.exp(-(((a - q) / (turn * 0.07)) ** 2))));
+  const heat = a => 0.12 + Math.max(...knots.map(q => Math.exp(-(((a - q) / (turn * 0.07)) ** 2))));
   const strike = (a, p, d, main) => {                        // the water striking the floor: one big crown leaning the way the cut goes, spray skidding off both sides
     piece("crown", { x: p.x, y: floorY + (main ? 2.6 : 1.4) * k_ * 0.4, z: p.z }, { x: 0, y: 1, z: 0 }, main ? rnd(2.4, 3.0) : rnd(1.2, 1.6), 0, main ? 0.6 : 0.45);
     if (!main) return;
@@ -713,8 +714,8 @@ export function azureDebris(dim, centre, S, T, radius, sweep, big, floorY) {
   const steps = Math.max(10, Math.round(turn * radius * 2.2)); let lastHit = -9, chunks = 0;
   for (let k = 0; k <= steps; k++) {
     const a = Math.min(turn, Math.max(0, turn * (k + (Math.random() - 0.5) * 0.8) / steps)), h = heat(a), [out, tan] = dirs(a), p = at(a, radius * 0.75), tk = tickAt(a);
-    after(Math.max(0, tk - (at(a, radius * 0.9).y < floorY + 0.3 ? 1 : 0)), () => {
-      if (Math.random() < 0.55 * h) piece("fan", at(a, radius * rnd(0.86, 0.98)), mix(tan, out, 0.85, 0.45, 0.12), rnd(0.8, 1.5), rnd(3, 5.5), rnd(0.3, 0.45));   // torn off the leading edge as it passes
+    after(Math.max(0, tk - (at(a, radius * 0.9).y < floorY + 0.3 ? 2 : 0)), () => {
+      if (Math.random() < 0.38 * h) piece("fan", at(a, radius * rnd(0.86, 0.98)), mix(tan, out, 0.85, 0.45, 0.12), rnd(0.8, 1.5), rnd(3, 5.5), rnd(0.3, 0.45));   // torn off the leading edge as it passes
       if (Math.random() < 0.12 * h) piece("beads", at(a, radius * rnd(0.88, 0.98)), mix(tan, out, 1, rnd(0.35, 0.7), 0.05, 0.1), rnd(0.8, 1.2), rnd(5, 7), rnd(0.22, 0.27));   // a string flung along the cut, a little out
       const g = at(a, radius * 0.9);
       if (g.y < floorY + 0.3 && k - lastHit >= 4) { lastHit = k; strike(a, { x: g.x, z: g.z }, tan, true); }   // the ribbon running into the floor
