@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 48, 0]
-LABEL = "v4.48"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 49, 0]
+LABEL = "v4.49"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -267,7 +267,7 @@ LANG.update({
  "bw.ui.mode": ("Battle mode: %s", "전투 모드: %s"), "bw.ui.hud": ("HUD: %s", "HUD: %s"),
  "bw.ui.dodge": ("Dodge input: %s", "회피 입력: %s"),
  "bw.ui.stroke": ("Water stroke style: %s", "물 검기 스타일: %s"), "bw.ui.stroke0": ("Mixed (all in turn)", "섞어서 (번갈아)"), "bw.ui.stroke1": ("Crashing wave", "부서지는 파도"),
- "bw.ui.stroke2": ("Mosaic", "모자이크"), "bw.ui.stroke3": ("Streaming strands", "물결 붓질"),
+ "bw.ui.stroke2": ("Mosaic", "모자이크"), "bw.ui.stroke3": ("Streaming strands", "물결 붓질"), "bw.ui.wdraw": ("Water cut drawing: %s", "물 검기 그리기: %s"), "bw.ui.wdraw0": ("Animated", "애니메이션"), "bw.ui.wdraw1": ("Whole picture", "전체 그림"),
  "bw.ui.eft": ("Epic Fight trail (trial, sword cut 1): %s", "에픽파이트 검기 시험 (검 1타): %s"), "bw.ui.eft0": ("Off", "끔"), "bw.ui.eft1": ("A: strands", "A: 파티클 가닥"), "bw.ui.eft2": ("B: swept model", "B: 궤적 모델"),
  "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Sneak x2", "웅크리기 2연타"),
  "bw.ui.cam": ("Camera with the blade: %s", "검을 들었을 때 카메라: %s"),
@@ -974,9 +974,6 @@ LANG["entity.bw:azure_dragon.name"] = ("Azure Dragon", "청룡")
 # the flood at the end of the Azure Dragon's art, built as a Blockbench model so it stands up in three dimensions (tools/vfx3d.py)
 import vfx3d
 vfx3d.write(RP, BP, os.path.join(ROOT, "blockbench")); vfx3d.write_river(RP, BP, os.path.join(ROOT, "blockbench"))
-# the Azure Dragon's cut as a breaking wave in three dimensions, laid along the cut (tools/wave3d.py)
-import wave3d
-wave3d.write(RP, BP, ROOT)
 LANG["entity.bw:azure_river.name"] = ("Azure Stream", "청룡의 물줄기")
 LANG["entity.bw:azure_flood.name"] = ("Azure Flood", "청룡의 물결")
 trails.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:trail_c1.name"] = ("Blade Trail", "검기 궤적")
