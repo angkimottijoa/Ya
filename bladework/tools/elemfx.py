@@ -369,8 +369,10 @@ def small(folder):
     snow = bands(np.where(((arm < 0.75) & (r < 7.2)) | barb | (r < 1.5), 1.0, 0), [(0.5, (240, 250, 255))])
     _save(outline(snow, (90, 150, 220, 200)), folder, "bw_el_snow")
     chip = np.zeros((N, N, 4)); _crystal(chip, 7.5, 1, 15, 4.2, 0.6, 9); _save(chip, folder, "bw_el_chip")
-    star = np.clip(1 - np.minimum(np.abs(x - c) * 1.6 + np.abs(y - c) * 0.35, np.abs(y - c) * 1.6 + np.abs(x - c) * 0.35) / 4.2, 0, 1)
-    _save(outline(bands(star, [(0.15, (255, 132, 22)), (0.45, (255, 214, 80)), (0.75, (255, 252, 210))]), (150, 30, 10)), folder, "bw_el_ash")
+    # a glowing speck torn off the fire: a lopsided lump, hot in the middle, not a star
+    ang_ = np.arctan2(y - c, x - c); rim_ = 3.4 + 0.9 * np.sin(ang_ * 2 + 0.7) + 0.5 * np.sin(ang_ * 3 + 2.1)
+    speck = np.clip(1 - np.hypot((x - c) / 1.25, (y - c) / 0.85) / rim_, 0, 1) * 1.15
+    _save(outline(bands(speck, [(0.08, (150, 34, 10)), (0.3, (232, 96, 18)), (0.55, (255, 176, 52)), (0.8, (255, 236, 160))]), (62, 8, 6)), folder, "bw_el_ash")
     _save(_bolt(16, 16, 7, 0.55, 0), folder, "bw_el_static")
 
 # ---------------------------------------------------------------- the cut itself: a different SHAPE for every element
@@ -1203,30 +1205,33 @@ def build(rp, particle):
     one = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
            "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0}
     late = f"math.clamp((1-{AGE})*3.5, 0, 1)"                    # fully visible, then gone over the last third
+    ch_ = f"math.clamp(({AGE}-0.5)*2.6, 0, 1)"                   # fire chars as it dies: dull red, then sooty, before it fades
+    CHAR = [f"1-0.58*{ch_}", f"1-0.76*{ch_}", f"1-0.78*{ch_}"]
     grow = f"math.clamp({AGE}*9, 0, 1)"
     def flip(w, h, n): return {"texture_width": w * n, "texture_height": h, "flipbook": {
         "base_UV": [0, 0], "size_UV": [w, h], "step_UV": [w, 0], "max_frame": n, "stretch_to_lifetime": True}}
-    def upright(pid, tex, material, size, uv, life="variable.life", motion=None):
+    def upright(pid, tex, material, size, uv, life="variable.life", motion=None, char=False):
         particle(pid, dict(one, **{
             "minecraft:particle_motion_dynamic": motion or {},
             "minecraft:particle_lifetime_expression": {"max_lifetime": life},
             "minecraft:particle_appearance_billboard": {"size": size, "facing_camera_mode": "lookat_y", "uv": uv},
-            "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex=tex, material=material)
-    def burst(n, speed, accel, drag, life, size, tex, material="particles_blend", radius=0.25):
-        particle("bw:" + tex[3:], {
+            "minecraft:particle_appearance_tinting": {"color": (CHAR if char else [1, 1, 1]) + [late]}}), tex=tex, material=material)
+    def burst(n, speed, accel, drag, life, size, tex, material="particles_blend", radius=0.25, char=False):
+        extra_ = {"minecraft:particle_initial_spin": {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-90, 90)"}} if char else {}
+        particle("bw:" + tex[3:], dict(extra_, **{
             "minecraft:emitter_rate_instant": {"num_particles": n}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
             "minecraft:emitter_shape_sphere": {"radius": radius, "direction": "outwards"},
             "minecraft:particle_lifetime_expression": {"max_lifetime": life}, "minecraft:particle_initial_speed": speed,
             "minecraft:particle_motion_dynamic": {"linear_acceleration": accel, "linear_drag_coefficient": drag},
             "minecraft:particle_appearance_billboard": {"size": [size, size], "facing_camera_mode": "lookat_xyz",
                                                         "uv": {"texture_width": 16, "texture_height": 16, "uv": [0, 0], "uv_size": [16, 16]}},
-            "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}, tex=tex, material=material)
+            "minecraft:particle_appearance_tinting": {"color": (CHAR if char else [1, 1, 1]) + [late]}}), tex=tex, material=material)
     # (billboard sizes are half-extents; `size` is always the sprite's full height or width in blocks)
     # the wave crest: `size` blocks wide; it swells as it comes and sinks as it goes
     upright("bw:el_wave", "bw_el_wave", "particles_blend", ["variable.size*0.5", f"variable.size*0.31*math.sin({AGE}*150+25)"], flip(64, 40, 6), life=0.55)
     # a flame `size` blocks tall that lives for `life` seconds and drifts upward
     upright("bw:el_flame", "bw_el_flame", "particles_blend", [f"variable.size*0.33*(1-0.35*{AGE})", f"variable.size*0.5*(1-0.2*{AGE})"], flip(32, 48, 8),
-            motion={"linear_acceleration": [0, 1.2, 0]})
+            motion={"linear_acceleration": [0, 1.2, 0]}, char=True)
     # pillars `size` blocks tall, centred where they are spawned: they shoot up, stand, and thin away
     for pid, tex, mat in (("bw:el_geyser", "bw_el_geyser", "particles_blend"), ("bw:el_firepillar", "bw_el_firepillar", "particles_blend")):
         upright(pid, tex, mat, [f"variable.size*0.19*(1-0.4*math.pow({AGE},3))", f"variable.size*0.5*math.clamp({AGE}*7, 0.1, 1)"], flip(48, 128, 6))
@@ -1239,7 +1244,7 @@ def build(rp, particle):
         "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
         "minecraft:particle_appearance_billboard": {"size": [f"variable.size*0.5*(1-0.25*{AGE})", f"variable.size*0.17*(1-0.3*{AGE})"], "facing_camera_mode": "lookat_direction",
             "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}, "uv": flip(96, 32, 6)},
-        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex="bw_el_lick", material="particles_blend")
+        "minecraft:particle_appearance_tinting": {"color": CHAR + [late]}}), tex="bw_el_lick", material="particles_blend")
     # a thrust of water, and a spear of ice: `size` blocks long, lying along (dx, dy, dz) with the point leading.
     # The water streams for `life` seconds; the ice shoots out to its full length at once, stands, and is gone.
     particle("bw:el_surge", dict(one, **{
@@ -1338,7 +1343,7 @@ def build(rp, particle):
                 "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, acc_, 0], "linear_drag_coefficient": drag_},
                 "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
                 "minecraft:particle_appearance_billboard": bb_,
-                "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*{3 if n_ == 'smoke' else 5}, 0, 1)*{0.7 if n_ == 'smoke' else 1}"]}}
+                "minecraft:particle_appearance_tinting": {"color": ([1, 1, 1] if n_ == "smoke" else CHAR) + [f"math.clamp((1-{AGE})*{3 if n_ == 'smoke' else 5}, 0, 1)*{0.7 if n_ == 'smoke' else 1}"]}}
             if n_ in ("ember", "cinder", "flare", "smoke"): comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-120, 120)" if n_ == "ember" else "math.random(-30, 30)"}
             particle(f"bw:vermilion_{n_}{v_}", comp_, tex=f"bw_el_f_{n_}{v_}", material="particles_alpha" if n_ == "smoke" else "particles_blend")
     # the cut's debris (see waterstyle.DEBRIS): thrown along (dx, dy, dz) at `speed`, `size` blocks across, for `life` s;
@@ -1372,5 +1377,5 @@ def build(rp, particle):
     burst(7, "math.random(0.3,1.2)", [0, 2.6, 0], 1.5, "math.random(0.5,1.0)", 0.1, "bw_el_bubble", radius=0.6)      # bubbles, rising
     burst(16, "math.random(1,3.5)", [0, -1.8, 0], 2.2, "math.random(0.6,1.3)", 0.1, "bw_el_snow", radius=0.4)        # snow, drifting down
     burst(22, "math.random(3,8)", [0, -14, 0], 1.0, "math.random(0.4,0.9)", 0.14, "bw_el_chip")                      # ice bursting apart
-    burst(14, "math.random(0.5,2.5)", [0, 5, 0], 1.2, "math.random(0.5,1.1)", 0.1, "bw_el_ash", radius=0.7)          # sparks carried up
+    burst(8, "math.random(0.4,1.6)", [0, 2.2, 0], 1.6, "math.random(0.7,1.4)", 0.085, "bw_el_ash", radius=0.6, char=True)          # specks carried up on the heat
     burst(12, "math.random(2,6)", [0, 0, 0], 4.0, "math.random(0.12,0.3)", 0.2, "bw_el_static", material="particles_add", radius=0.5)   # crackling static

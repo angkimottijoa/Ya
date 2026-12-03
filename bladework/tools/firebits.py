@@ -72,7 +72,7 @@ def cinder_frames(W=24, H=24, N=6, V=2):
             for a, d, s, q in pts:
                 if q < ph * 0.8: continue
                 x, y = W / 2 + math.cos(a) * d * (4 + 6 * ph), H / 2 + math.sin(a) * d * (4 + 6 * ph) - 3 * ph
-                field = np.maximum(field, np.where(np.hypot(xx - x, yy - y) < s * (1 - 0.3 * ph), 0.5 + 0.4 * q, 0))
+                field = np.maximum(field, np.where(np.hypot((xx - x) / (0.75 + 0.6 * q), (yy - y) / (1.3 - 0.5 * q)) < (s + 0.35) * (1 - 0.3 * ph), 0.5 + 0.4 * q, 0))
             out.append(_img(field, 0.6 * ph))
         rows.append(out)
     return _rows(rows)
