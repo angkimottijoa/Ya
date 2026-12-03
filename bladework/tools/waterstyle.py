@@ -38,7 +38,15 @@ class Canvas:
 
     def water(self, m, g, ink=None):
         """Fill `m` with banded water; `g` runs 0 (the shaded side) to 1 (the lit side). `ink`: a mask for a black brush line."""
-        lv = np.digitize(g, [0.3, 0.5, 0.86, 0.95])                                    # navy, deep, royal, cyan (thin), pale (thinner)
+        # strands, as the cut draws its water: navy on the shaded side, royal-blue strands above it, each with a navy gap
+        # under it and a broken 1px cyan line along its lit edge; the strands meander and end (gaps open, close) along x
+        xx, yy = self.xx, self.yy
+        k = g * 3.2 + 0.35 * (_noise(xx * 0.07, yy * 0.02, 5) - 0.5) + 0.25 * np.sin(xx * 0.09 + g * 2)
+        fr = k % 1.0
+        lv = np.where(g < 0.3, 0, 2)
+        lv = np.where((g >= 0.3) & (fr < 0.2) & (_noise(xx * 0.05, k, 6) > 0.35), 0, lv)          # (navy gaps between strands)
+        lv = np.where((fr > 0.88) & (g >= 0.3) & (_noise(xx * 0.12, k * 3, 7) > 0.45), 3, lv)    # (a broken cyan line on each strand)
+        top = m & ~np.roll(m, 1, 0); lv = np.where(top, 3, lv)                                    # (and 1px along the very top edge)
         pal = np.array([NAVY, DARK, BASE, HI, SKYC]); self.img[m, :3] = pal[lv[m]]; self.img[m, 3] = 255
         self.level[m] = lv[m]; self.body |= m
         if ink is not None: self.put(ink & m, INK)
@@ -149,9 +157,9 @@ def surge_frames(W=160, H=48, N=6):
         ink = np.abs(yy - (mid + th * 0.15)) < 0.6
         ink &= (u > 0.25) & (u < 0.85) & (np.sin(u * 30 + f) > -0.5)
         cv.water(m & ~tines, g, ink)
-        for k in range(6):                                                             # clumps riding its back
+        for k in range(2, 6, 1):                                                       # clumps riding its back, gathering toward the head
             uu = 0.3 + k * 0.1 + 0.02 * math.sin(f + k); x = uu * (W - 1)
-            cv.clump(x, float(np.interp(x, xx[0], (mid - th)[0])) + 1, 3.2 + k * 0.55, 700 + k + 9 * f)
+            cv.clump(x, float(np.interp(x, xx[0], (mid - th)[0])) + 1, 2.6 + k * 0.9, 700 + k + 9 * f)
         hx = 0.9 * (W - 1); hy = float(np.interp(hx, xx[0], mid[0]))                      # the head breaking in foam
         for k, (ox, oy, rad) in enumerate(((0, -4, 8), (5, 4, 6.5), (-6, 3, 6), (9, -2, 5))):
             cv.clump(hx + ox, hy + oy, rad * (1 + 0.08 * math.sin(f + k)), 760 + k + 9 * f)
@@ -175,7 +183,7 @@ def rope_frames(W=80, H=48, N=6):
         for k in range(3):                                                             # foam running along its back
             x = ((k + 0.5) / 3 * W + f / N * W / 3) % W
             for xs in (x, x - W, x + W):
-                cv.clump(xs, float(np.interp(x, xx[0], (mid - th)[0])) + 1.5, 4.2 + 0.8 * math.sin(f + k), 900 + k)
+                cv.clump(xs, float(np.interp(x, xx[0], (mid - th)[0])) + 1.5, 5.5 + 0.8 * math.sin(f + k), 900 + k)
         out.append(cv.finish(open_sides="x"))
     return _sheet(out)
 
@@ -186,8 +194,7 @@ def current_frames():
     try:
         xx, yy, r, a, t, on = elemfx._polar(); tt = (a + elemfx.SPAN / 2) / elemfx.SPAN; out = []
         for k, (lo, hi) in enumerate(elemfx.REVEAL):
-            fr = elemfx.stroke_azure_mosaic(k)
-            if k < 5: fr[(tt < lo) | ((tt > hi + 0.02) & (hi < 1))] = 0
+            fr = elemfx.stroke_azure_tide(k, "twin", 2)
             out.append(fr)
     finally:
         elemfx.SN = old
@@ -196,16 +203,17 @@ def current_frames():
 
 def drop():
     cv = Canvas(16, 16); xx, yy = cv.xx, cv.yy
-    m = (np.hypot(xx - 7.5, yy - 10) < 4.4) | ((yy < 10) & (yy > 1.5) & (np.abs(xx - 7.5) < (yy - 1.5) * 0.48))
-    cv.water(m, 1 - (yy - 2) / 12, None)
-    cv.put((np.hypot(xx - 6, yy - 8.5) < 1.3), WHITE)
+    m = (np.hypot(xx - 7.5, yy - 10.5) < 4.2) | ((yy < 10.5) & (yy > 0.5) & (np.abs(xx - 7.5) < (yy - 0.5) * 0.42))   # (tapering to a 1px point)
+    cv.put(m, BASE); cv.put(m & (yy > 11.5) & (xx > 7), NAVY); cv.put(m & (np.abs(xx - 7.5 + (yy - 10.5) * 0.0 - (-2.6)) < 0.6) & (yy > 7) & (yy < 12), HI)
+    cv.put(np.hypot(xx - 6, yy - 9) < 1.2, WHITE)
     return cv.finish()
 
 
 def bubble():
     cv = Canvas(16, 16); xx, yy = cv.xx, cv.yy
-    m = np.hypot(xx - 7.5, yy - 7.5) < 6.2
-    cv.put(m, WHITE); cv.put(m & (yy > 9), FOAMSH); cv.put(m & (np.abs(np.hypot(xx - 9, yy - 6) - 3.2) < 0.55) & (xx > 8), INK)
+    d = np.hypot(xx - 7.5, yy - 7.5); m = d < 6.2
+    cv.put(m, BASE); cv.put(m & (xx + yy > 17), NAVY); cv.put(m & (np.abs(d - 5.6) < 0.6), HI)        # (royal inside, navy shade, a 1px cyan rim)
+    cv.put(np.hypot(xx - 5.5, yy - 5.5) < 1.6, WHITE)                                                 # (the glint)
     return cv.finish()
 
 
@@ -272,7 +280,7 @@ def flood_frames(S=256, N=7):
         cv = Canvas(S, S); xx, yy = cv.xx, cv.yy; r = np.hypot(xx - c, yy - c); ang = np.arctan2(yy - c, xx - c)
         prog = (k + 1) / N
         R = (0.22 + 0.68 * prog ** 0.75) * c
-        teeth = 0.07 * c * (np.abs(np.sin(ang * 23 + k)) ** 3) + 0.05 * c * (_noise((ang + 3.2) * 9, k * 0.7, 21) - 0.5)
+        teeth = 0.05 * c * np.abs(np.sin(ang * 11 + k)) ** 0.35 + 0.08 * c * (1 - np.abs(np.sin(ang * 17 + 2 * k))) ** 6 + 0.02 * c * (_noise((ang + 3.2) * 9, k * 0.7, 21) - 0.5)
         bw = (0.2 - 0.07 * prog) * c; wb = (0.07 + 0.03 * (1 - prog)) * c
         outer = R + teeth; inner = R - bw + 0.04 * c * (_noise((ang + 3.2) * 6, k, 22) - 0.5)
         water = (r < inner) & (r > inner - wb)
@@ -284,15 +292,16 @@ def flood_frames(S=256, N=7):
         g = (r - (inner - wb)) / np.maximum(wb, 1)
         cv.water(water, 0.55 + 0.45 * g)
         cv.put(foam, WHITE); cv.level[foam] = 9
-        cv.put(foam & (r < inner + bw * 0.35), FOAMSH)                                          # the shade on its inner side
-        crack = foam & (np.abs(_noise(xx * 0.09 + k, yy * 0.09, 40) - 0.5) < 0.018)               # crack lines
-        crack |= foam & (np.abs(np.sin(ang * 17 + k * 0.5)) < 0.05) & (r > inner + bw * 0.3) & (r < outer - 4)   # and the radial tears
-        cv.put(crack, INK)
+        holes = foam & (np.abs(np.sin(ang * 13 + k)) > 0.93) & (np.abs(r - (inner + outer) / 2) < bw * 0.18)   # (royal-blue holes in the foam)
+        cv.put(holes, BASE)
+        ring_ = np.zeros(foam.shape, bool)
+        for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)): ring_ |= np.roll(foam, (dy, dx), (0, 1))
+        cv.put(ring_ & ~foam & water, NAVY)                                                     # (a navy line where it meets the water)
         rnd = random.Random(500 + k)
-        for q in range(int(14 + 10 * prog)):                                                    # cauliflower clumps riding the edge
+        for q in range(int(8 + 4 * prog)):                                                    # cauliflower clumps riding the edge
             a = rnd.random() * math.tau; rr = R + rnd.uniform(-0.3, 0.6) * bw
             if k >= N - 2 and rnd.random() < 0.5: continue
-            cv.clump(c + math.cos(a) * rr, c + math.sin(a) * rr, (0.045 + 0.03 * rnd.random()) * c, 1000 + q + 37 * k)
+            cv.clump(c + math.cos(a) * rr, c + math.sin(a) * rr, (0.05 + 0.035 * rnd.random()) * c, 1000 + q + 37 * k)
         for q in range(16 if k < N - 1 else 8):                                                 # foam balls flung off outward
             a = rnd.random() * math.tau; rr = min(R + bw * 0.4 + (6 + rnd.random() * 18) * (0.5 + prog), c - 6)
             cv.ball(c + math.cos(a) * rr, c + math.sin(a) * rr, 2 + rnd.random() * 3, tail=(math.cos(a), math.sin(a)))

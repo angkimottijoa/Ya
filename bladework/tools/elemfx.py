@@ -752,7 +752,8 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
         for q in range(rr_.randint(5, 8)):
             ox, oy, rq = (rr_.random() - 0.5) * rad * 0.9, (rr_.random() - 0.5) * rad * 0.7, rad * (0.4 + rr_.random() * 0.4)
             d = np.hypot(xx - cx - ox, yy - cy - oy); ang = np.arctan2(yy - cy - oy, xx - cx - ox)
-            m |= d < rq * (1 + 0.22 * np.sign(np.sin(ang * rr_.randint(5, 8) + q)) * 0.5)
+            sc = rr_.randint(6, 9); ph = rr_.uniform(0, 6); spk = (1 - np.abs(np.sin(ang * (sc + 3) / 2 + ph))) ** 6 * (np.sin(ang * 2.3 + ph * 2) > -0.2)
+            m |= d < rq * (0.82 + 0.18 * np.abs(np.sin(ang * sc / 2 + q)) ** 0.35 + 0.5 * spk)          # (the cut's foam: notched, points thrown out)
         return m
     foam = np.zeros(r.shape, bool)
     for j, uu in enumerate((0.36, 0.47, 0.57, 0.66, 0.75, 0.83)):
@@ -762,14 +763,14 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
         cx, cy = c + math.cos(ang_ + dt) * (ro + dr), c - math.sin(ang_ + dt) * (ro + dr)
         foam |= clump(cx, cy, thk * (0.32 + 0.16 * j / 5) * (1 + 0.08 * math.sin(frame * 1.7 + j)), 500 + j * 7 + 31 * (frame % 3))
     th_head = 0.3 * c
-    for q in range(7):
+    for q in range(0, 7, 3):
         v = q / 6; ang_ = math.radians(-SPAN / 2 + (0.9 + 0.09 * math.sin(v * 2.6)) * SPAN + 1.0 * frame * v); ro = (RM + 0.17 - 0.2 * v) * c + 0.8 * math.sin(frame * 1.5 + q)
-        foam |= clump(c + math.cos(ang_) * ro, c - math.sin(ang_) * ro, th_head * (0.42 - 0.2 * v) * (1 + 0.07 * math.sin(frame * 2.1 + q)), 900 + q + 17 * (frame % 3))
+        foam |= clump(c + math.cos(ang_) * ro, c - math.sin(ang_) * ro, th_head * (0.5 - 0.2 * v) * (1 + 0.07 * math.sin(frame * 2.1 + q)), 900 + q + 17 * (frame % 3))
     if frame < 2: foam &= tt <= REVEAL[frame][1] + 0.08
     shade = foam & (np.hypot(xx - c, yy - c) < (RM + 0.05) * c)
-    put(foam, WHITE); put(shade & (noise(xx * 0.2, yy * 0.2, 2 + frame) > 0.35), FOAMSH)
-    for q in range(4):
-        m = foam & (np.abs(noise(xx * 0.09, yy * 0.09, 40 + q) - 0.5) < 0.022); put(m & (noise(xx * 0.3, yy * 0.3, 41) > 0.3), INK)
+    put(foam, WHITE)
+    holes = foam & (noise(xx * 0.25, yy * 0.25, 2 + frame) > 0.78) & ~np.roll(~foam, 2, 0) & ~np.roll(~foam, -2, 0) & ~np.roll(~foam, 2, 1) & ~np.roll(~foam, -2, 1)
+    put(holes, BASE)                                                                                   # (royal-blue holes, as the cut's foam)
     for q in range(5):
         a0 = math.radians(SPAN / 2 - 8 + q * 7); d0 = (RM + 0.2 + 0.05 * q) * c + frame * 6 + q * 4; sz = 3 + (q * 5) % 6
         cx, cy = c + math.cos(a0) * d0 + frame * 3, c - math.sin(a0) * d0
