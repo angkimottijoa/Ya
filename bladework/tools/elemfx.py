@@ -1066,6 +1066,7 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0, grow=False):
     big = {"cut": 1.0, "great": 1.2, "twin": 0.7}[kind]
     R_ = np.hypot(xx - c, yy - c) / c; ang = np.degrees(np.arctan2(-(yy - c), xx - c))
     A0, A1, RC = -50.0, 100.0, 0.5
+    if grow: RC = [0.45, 0.46, 0.47, 0.5, 0.53, 0.55, 0.56][frame]                  # (the wave front pushing outward as it goes)
     if grow:                       # drawn as animation: the water is laid down afresh over just the part of the arc it has reached,
         lo_, hi_ = AZ_GROW[frame]; A0, A1 = A0 + lo_ * 150.0, A0 + hi_ * 150.0      # its ends re-tapered each frame (never a cut edge), the tip's foam riding the head
     u = (ang - A0) / (A1 - A0); span = (u >= 0) & (u <= 1.0)
@@ -1074,7 +1075,7 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0, grow=False):
     def put(m, col): img[m, :3] = col; img[m, 3] = 255
     LINE = [0.6, 1.0, 1.0, 1.0, 0.9, 0.75, 0.4][frame]
     U0 = 0.0 if grow else [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0][frame]                                         # (the first frame: a short line, at the point)
-    WAVE = ([0.0, 0.07, 0.15, 0.22, 0.27, 0.3, 0.28] if grow else [0.0, 0.0, 0.05, 0.17, 0.25, 0.3, 0.28])[frame] * big                             # the crescent's width at mid-arc
+    WAVE = ([0.0, 0.07, 0.17, 0.29, 0.23, 0.25, 0.22] if grow else [0.0, 0.0, 0.05, 0.17, 0.25, 0.3, 0.28])[frame] * big                             # the crescent's width at mid-arc
     uc = np.clip(u, 0, 1); w = WAVE * np.sin(np.pi * uc) ** 0.9                              # (a lens: widest at mid-arc, to points at both ends)
     g = (R_ - RC) / np.maximum(w, 1e-4)
     body = np.zeros(xx.shape, bool)
@@ -1085,7 +1086,10 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0, grow=False):
         for k, (g0, hw, ua, ub_, sl, col) in enumerate(STR):                                          # long strands along the arc, each tapering to a point
             ua = ua + rnd.uniform(0, 0.04); ub = ub_; v = np.clip((uc - ua) / (ub - ua), 0, 1)
             spread = (0.35 + 0.3 * k) * (1 - v) ** 3          # (only the strands reaching the tail fan out there)                                         # (the tail splitting into fingers)
-            gc = g0 + spread + sl * (v - 0.5) + 0.05 * np.sin(uc * 9 + k * 1.7 + ph_); hk = hw * np.sin(np.pi * v) ** 0.6 * (1 + 0.6 * (1 - v) ** 2)
+            gc = g0 + spread + sl * (v - 0.5) + 0.05 * np.sin(uc * 9 + k * 1.7 + ph_)
+            if grow and k >= 5 - [0, 0, 1, 3, 4, 5, 5][frame]:                                         # (strands peeling off one after another, outermost first, tips curling further each frame)
+                gc = gc + (0.25 + 0.2 * (frame - 2) + 0.1 * (4 - k)) * np.clip((v - 0.45) / 0.55, 0, 1) ** 2
+            hk = hw * np.sin(np.pi * v) ** 0.6 * (1 + 0.6 * (1 - v) ** 2)
             dk = g - gc; m = span & (uc > ua) & (uc < ub) & (np.abs(dk) < hk) & (w > 0.004)
             put(m, col); cv.level[m] = 0 if col == NAVY_ else 2; body |= m
             if col == ROYAL: seam = m & (dk < -hk + 2.0 / np.maximum(w * c, 1e-3)); put(seam, NAVY_)          # (a 2px navy seam under each)
@@ -1152,7 +1156,7 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0, grow=False):
     if TIP: foam(tx + fx * 12, ty + fy * 12, TIP, 700 + frame, (fx, fy))
     CREST = [0, 0, 1, 3, 4, 5, 4][frame]
     for k in range(CREST):                                                                    # breaking on the outer crest, a band of it
-        uu = 0.8 - 0.11 * k; a = math.radians(A0 + uu * (A1 - A0)); rr = RC + WAVE * math.sin(math.pi * uu) ** 0.9 * 1.02 + (0.05 if frame == 5 and k % 2 else 0)
+        uu = 0.8 - 0.11 * k + (0.06 * (frame - 2) if grow else 0); a = math.radians(A0 + uu * (A1 - A0)); rr = RC + WAVE * max(0.15, math.sin(math.pi * min(uu, 1.0))) ** 0.9 * 1.02 + (0.05 if frame == 5 and k % 2 else 0)
         foam(c + math.cos(a) * rr * c, c - math.sin(a) * rr * c, (12 - 1.2 * k + 2 * (frame >= 5)) * big, 710 + k + 13 * frame, (-math.sin(a), -math.cos(a)))
         fx_, fy_ = c + math.cos(a) * (rr + 0.08) * c, c - math.sin(a) * (rr + 0.08) * c
         for q in range(2): cv.ball(fx_ + rnd.uniform(-5, 5), fy_ + rnd.uniform(-5, 5), 1.0, tail=(-math.sin(a), -math.cos(a)))
