@@ -27,7 +27,7 @@ from waterstyle import Canvas, WHITE
 N = 30                                    # segments round the full circle (12 degrees each)
 RB = 32                                   # the blade's line: 2 blocks from the centre (scaled by bw:r / 2)
 REVEAL = 0.2                              # seconds for the blade to pass 200 degrees: when each segment starts
-T = [0.0, 0.08, 0.2, 0.36, 0.55, 0.75, 0.95, 1.1]                             # keyframe times after a segment starts (s)
+T = [0.0, 0.08, 0.2, 0.36, 0.55, 0.75, 0.85, 0.95]                             # keyframe times after a segment starts (s)
 OUT = [0, 3, 7, 11, 15, 18, 20, 21]                                          # the segment running outward (1/16 block)
 SHEET = [0.3, 0.8, 1.05, 1.1, 1.0, 0.8, 0.45, 0.15]                            # the sheet's length outward (x 16)
 CURL = [40, 75, 110, 135, 150, 155, 110, 40]                           # the lip rearing out of the plane and curling over
@@ -71,7 +71,7 @@ def _tile_lip():
     return cv.finish(open_sides="x")
 
 
-def _band(rows, ink_top=True, ink_bot=True, line=None, ragged=0.0, seed=0):
+def _band(rows, ink_top=False, ink_bot=False, line=None, ragged=0.0, seed=0, wob=0.0):
     """One layer's painting, 128 x 32, tileable left to right: cel bands down its width (the top row at its hinge), an
     ink edge along both long edges, optionally a 1px light line and a ragged outer edge."""
     from waterstyle import INK
@@ -79,7 +79,7 @@ def _band(rows, ink_top=True, ink_bot=True, line=None, ragged=0.0, seed=0):
     bot = H_ - ragged * (1 + np.sin(xx * tw * 3 + seed)) - ragged * 0.6 * (1 + np.sin(xx * tw * 7 + 2 * seed))
     acc = 0
     for frac, col in rows:
-        y0 = acc * H_ + 1.2 * np.sin(xx * tw * 2 + acc * 5 + seed); acc += frac; y1 = acc * H_ + 1.2 * np.sin(xx * tw * 2 + acc * 5 + seed)
+        y0 = acc * H_ + wob * np.sin(xx * tw * 2 + acc * 5 + seed); acc += frac; y1 = acc * H_ + wob * np.sin(xx * tw * 2 + acc * 5 + seed)
         m = (yy >= y0) & (yy < y1); img[m, :3] = col
     img[..., 3] = np.where(yy < bot, 255, 0)
     if line: img[(np.abs(yy - (line[0] + 1.0 * np.sin(xx * tw * 3 + seed))) < 0.6) & (yy < bot), :3] = line[1]
@@ -91,9 +91,9 @@ def _band(rows, ink_top=True, ink_bot=True, line=None, ragged=0.0, seed=0):
 def _tile_foam():
     """Torn white foam riding the crest, tileable: scalloped clumps strung along a wavy line, gaps between, drops above."""
     cv = Canvas(128, 64); tw = math.tau / 128; r_ = random.Random(57)
-    for q in range(22):
-        x = (q + 0.5) / 22 * 128 + r_.uniform(-2, 2); y = 40 + 6 * math.sin(x * tw * 2) + r_.uniform(-4, 4)
-        if r_.random() < 0.8: cv.clump(x % 128, y, 3 + r_.random() * 2.5, 5100 + q)
+    for q in range(11):
+        x = (q + 0.5) / 11 * 128 + r_.uniform(-3, 3); y = 32 + 6 * math.sin(x * tw * 2) + r_.uniform(-6, 6)
+        cv.clump(x % 128, y, 7 + r_.random() * 4, 5100 + q)
     for q in range(10): cv.ball(r_.uniform(4, 124), r_.uniform(8, 26), 1.1 + r_.random() * 0.9, tail=(0, 1))
     return cv.finish(open_sides="x")
 
@@ -103,12 +103,12 @@ FLAT_COLS = [(20, 40, 110), (90, 40, 140), (40, 120, 230), (60, 200, 200), (240,
 
 
 from waterstyle import NAVY as _NV, DARK as _DK, BASE as _BS, HI as _HI, SKYC as _SK
-LAYER_PAINT = [
-    lambda: _band([(0.12, WHITE), (0.13, _SK), (0.2, _HI), (0.3, _BS), (0.25, _NV)], ink_top=False, line=(16, _HI), ragged=1.5, seed=0),   # body: white at the blade, through to navy
-    lambda: _band([(0.5, _DK), (0.5, _NV)], line=(10, _BS), ragged=1.0, seed=1),                                                         # back: in shadow
-    lambda: _band([(0.18, _NV), (0.62, _BS), (0.2, _HI)], line=(22, _SK), seed=2),                                                       # strand: navy seam, royal, cyan edge
-    lambda: _band([(0.25, _DK), (0.55, _BS), (0.2, _SK)], seed=3),                                                                       # cord
-    lambda: _band([(0.3, _BS), (0.3, _HI), (0.25, _SK), (0.15, WHITE)], line=(12, WHITE), ragged=2.0, seed=4),                         # crest: lightening to white at its lip
+LAYER_PAINT = [   # (few, flat values, as in the 2D cut: royal blue dominant, white and cyan only as the thin inner edge; ink only on the silhouette)
+    lambda: _band([(0.06, WHITE), (0.14, _HI), (0.80, _BS)]),                                         # body: the face
+    lambda: _band([(1.0, _NV)], ink_bot=True),                                                        # back: the far wall, in shadow, its top inked
+    lambda: _band([(1.0, _DK)]),                                                                      # strand: inside the tube
+    lambda: _band([(1.0, _NV)]),                                                                      # cord: the tube's underside
+    lambda: _band([(0.55, _BS), (0.25, _HI), (0.20, _SK)], ink_bot=True, line=(26, WHITE)),            # crest: lightening to its lip, inked
 ]
 
 
@@ -120,9 +120,11 @@ def texture():
     else:
         for r, fn in enumerate(LAYER_PAINT): a[r * 32:(r + 1) * 32, 0:128] = fn()
         a[0:64, 128:256] = _tile_foam()
-    a[160:176, 0:16] = waterstyle.drop()
+    dr = waterstyle.drop(); rgb = dr[..., :3].copy()
+    for src, dst in ((waterstyle.DARK, waterstyle.BASE), (waterstyle.NAVY, waterstyle.DARK), (waterstyle.BASE, waterstyle.HI)): dr[(np.abs(rgb - src).sum(-1) < 8), :3] = dst   # (a shade lighter: read against the sky)
+    a[160:176, 0:16] = dr
     from waterstyle import INK, HI, SKYC
-    rib = np.zeros((8, 16, 4)); rib[..., 3] = 255; rib[:, :, :3] = INK; rib[1:7, :, :3] = HI; rib[2:6, :, :3] = SKYC; rib[3:5, :, :3] = WHITE
+    rib = np.zeros((8, 16, 4)); rib[..., 3] = 255; rib[:, :, :3] = HI; rib[2:6, :, :3] = WHITE
     a[160:168, 16:32] = rib; a[168:176, 16:32] = rib
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
 
@@ -143,12 +145,12 @@ def theta(i):
 #   name, start (out from the blade, 1/16 block), pieces (each `piece` long), lift off the plane, texture row, curl (total, per key)
 LAYERS = [   # name, parent (None: the blade's line; else hinged at the tip of that layer), pieces, piece length, texture row, curl (degrees, total, per key), scale (per key)
     ("body",   None,   3, 7, 0, [12, 45, 75, 88, 75, 45, 14, 0],         None),                       # the face, rising out of the cut's plane
-    ("back",   "body", 3, 4, 1, [-12, -50, -95, -120, -110, -60, -18, 0], None),                       # a low wall curling to the far side
-    ("strand", "body", 3, 4, 2, [10, 30, 55, 80, 95, 60, 15, 0],         None),                       # sheets peeling up inside the tube
+    ("back",   "body", 2, 4, 1, [-12, -45, -80, -90, -85, -50, -15, 0], None),                       # a low wall curling to the far side
+    ("strand", "body", 3, 4, 2, [10, 40, 75, 110, 120, 75, 20, 0],       None),                       # sheets peeling up inside the tube
     ("cord",   "body", 3, 4, 3, [10, 40, 90, 130, 150, 90, 25, 0],       None),
-    ("crest",  "body", 4, 5, 4, [25, 80, 150, 180, 190, 185, 180, 180],  [1, 1, 1, 1, 1, 0.75, 0.35, 0]),   # the crest: rolling over, on past the break, collapsing
+    ("crest",  "body", 4, 5, 4, [25, 80, 155, 190, 200, 195, 190, 190],  [1, 1, 1, 1, 1, 0.75, 0.35, 0]),   # the crest: rolling over, on past the break, collapsing
 ]
-SHARE = {"crest": [0.15, 0.2, 0.3, 0.35]}                                            # (the tip taking the most: standing first, then pitching over)
+SHARE = {"crest": [0.12, 0.18, 0.3, 0.4]}                                            # (the tip taking the most: standing first, then pitching over)
 CURLSIGN = 1                                                                        # (positive curl in LAYERS = up, away from the cut plane)
 LAG = 0.04                                                                           # (each piece a little behind the one before: a whip)
 ROWS = 5                                                                             # texture rows, one per layer (32 px each)
@@ -176,8 +178,7 @@ def geometry():
             tips[name] = (par, z)
             if name == "crest":                                                  # foam bursting off the crest's tip as it breaks: two crossed cards
                 bones.append({"name": f"c{i}", "parent": par, "pivot": [0, 0, z], "cubes": [
-                    {"origin": [-w * 0.9, -3, z - 0.5], "size": [w * 1.8, 6, 0.05], "uv": {"south": {"uv": [128 + sl, 0], "uv_size": [16, 32]}, "north": {"uv": [144 + sl, 0], "uv_size": [-16, 32]}}},
-                    {"origin": [-0.02, -3, z - 3], "size": [0.05, 6, 6], "uv": {"east": {"uv": [128 + sl, 32], "uv_size": [16, 32]}, "west": {"uv": [144 + sl, 32], "uv_size": [-16, 32]}}}]})
+                    {"origin": [-w * 0.9, -3, z - 0.5], "size": [w * 1.8, 6, 0.05], "uv": {"south": {"uv": [128 + sl, 0], "uv_size": [16, 32]}, "north": {"uv": [144 + sl, 0], "uv_size": [-16, 32]}}}]})
         for j in range(3 if i % 2 == 0 else 1):
             x = (j - 1) * w * 0.45; zz = RB + 10; yy_ = 26                                  # (from where the crest stands)
             bones.append({"name": f"d{i}_{j}", "parent": f"m{i}", "pivot": [x, yy_, zz],
@@ -207,7 +208,7 @@ def animation():
         bones[f"m{i}"] = {"position": _keys(t0, [[0, -3 if k == last else 0, o * amp] for k, o in enumerate(OUT)], [0, 0, 0]),
                           "scale": _keys(t0, [[(1 + o / RB) * (0 if k == last else (0.45 if k == last - 1 else 1)), 1, 1 if k < last - 1 else (0.6 if k < last else 0.3)] for k, o in enumerate(OUT)], hid)}
         u = (min(th, 400) % 200) / 200 if th < 400 else 1.0
-        ft = max(0.3, math.sin(math.pi * u)) ** 0.5                                   # (smaller towards both ends of the cut)
+        ft = max(0.3, math.sin(math.pi * u)) ** 0.7                                   # (smaller towards both ends of the cut)
         for li, (name, par0, n, piece, row, curl, scl) in enumerate(LAYERS):
             for k in range(n):                                                      # (each piece taking its share of the curl, a little behind the one before)
                 nm = f"{name}{i}" if k == 0 else f"{name}{i}_{k}"; lag = LAG * k + 0.015 * li
@@ -216,12 +217,12 @@ def animation():
                 for q, (t, c) in enumerate(zip(T, curl)): keys[f"{t0 + t + lag * (0 < q < last) + (0.1 if name == 'body' and 4 < q < last else 0):.3f}"] = [CURLSIGN * max(-200, min(c * amp * ft, 200)) * sh, 0, 0]
                 bones[nm] = {"rotation": keys, "scale": {f"{t0 + T[last] - 0.01:.3f}": [1, 1, 1], f"{t0 + T[last]:.3f}": [0, 0, 0]}}
                 if scl and k == 0: bones[nm]["scale"] = _keys(t0, [[v, v, v * ft] for v in scl], [1, 1, ft])   # (its last key: 0)
-        bones[f"c{i}"] = {"scale": _keys(t0, [[(2.0 if 4 <= q <= 5 else 1.3) * f * ft if f > 0 else 0] * 3 for q, f in enumerate(FOAM)], hid)}
+        bones[f"c{i}"] = {"scale": _keys(t0, [[(3.0 if 4 <= q <= 5 else 2.0) * f * ft if f > 0 else 0] * 3 for q, f in enumerate(FOAM)], hid)}
         for j in range(3 if i % 2 == 0 else 1):                                    # flung outward and up off the crest, falling back
-            ts = t0 + 0.36 + 0.07 * j + 0.05 * r_.random(); vz, vy = 45 + 25 * r_.random(), 40 + 25 * r_.random(); gr = 100 + 25 * r_.random()
+            ts = t0 + 0.36 + 0.07 * j + 0.05 * r_.random(); vz, vy = 45 + 25 * r_.random(), 40 + 25 * r_.random(); gr = 100 + 25 * r_.random(); ds = 0.6 + 0.6 * r_.random()
             pos, sca = {"0.000": [0, 0, 0], f"{ts - 0.01:.3f}": [0, 0, 0]}, {"0.000": hid, f"{ts - 0.01:.3f}": hid}
             for k in range(8):
-                tt = k * 0.07; pos[f"{ts + tt:.3f}"] = [0, vy * tt - 0.5 * gr * tt * tt, vz * tt]; sca[f"{ts + tt:.3f}"] = [1 - 0.08 * k] * 3 if k < 7 else hid
+                tt = k * 0.07; pos[f"{ts + tt:.3f}"] = [0, vy * tt - 0.5 * gr * tt * tt, vz * tt]; sca[f"{ts + tt:.3f}"] = [(1 - 0.08 * k) * ds] * 3 if k < 7 else hid
             bones[f"d{i}_{j}"] = {"position": pos, "scale": sca}
     place = {"root": {"rotation": ["query.property('bw:rx')", "query.property('bw:ry')", "query.property('bw:rz')"],
                       "scale": ["query.property('bw:r') * 0.5", "query.property('bw:r') * 0.6 * query.property('bw:up')", "query.property('bw:r') * 0.5"]}}
