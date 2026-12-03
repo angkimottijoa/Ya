@@ -621,12 +621,15 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = c
         streak(dim, p, tan(a), 1.3, k % 2 ? th.alt : [1, 1, 1]);
         if (k === n && !dry) sprite(dim, "bw:el_bubble", p);
       } else if (el === "ember") {
-        if (k % 4 === 1) after(Math.floor(k * 3 / (n + 1)) + 1, () => sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.15, z: p.z }, 0.6 * size, 0.25));   // (a few, behind the picture's reveal: its embers do the rest)
-        // and the cut goes on burning: for most of a second flames flare up again along it, smaller each time, then only sparks
-        for (const [wait, tall] of [[5, 0.6], [10, 0.4]]) if ((k + wait) % 5 === 0) after(wait, () => {
+        // the old fire's feel, a little quieter, just behind the picture's reveal: standing flames, tongues off the edge, a fleck of ash
+        const lag = Math.max(0, Math.round(k / n * Math.round(((sweep > 300 ? 6 : 3) / 20 + 0.2) * 17.5)) - Math.floor(k * 3 / (n + 1))) + 1;   // once the picture has got there
+        if (k % 2 === 1) after(lag, () => sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.2, z: p.z }, (0.65 + (k % 3) * 0.18) * size, 0.3 + (k % 2) * 0.1));
+        if (k % 4 === 2) after(lag, () => lick(dim, pt(a, radius * 1.02), tan(a), (0.95 + (k % 3) * 0.2) * size, 0.26));
+        if (k % 8 === 5) after(lag + 2, () => sprite(dim, "bw:el_ash", { x: p.x, y: p.y + 0.4, z: p.z }));
+        // and the cut goes on burning: for most of a second flames flare up again along it, smaller each time
+        for (const [wait, tall] of [[5, 0.65], [9, 0.5], [13, 0.35]]) if ((k + wait) % 4 === 0) after(wait + lag, () => {
           const q = pt(a + (Math.random() - 0.5) * 0.2, radius * (0.9 + Math.random() * 0.12));
           sprite(dim, "bw:el_flame", { x: q.x, y: q.y + 0.2, z: q.z }, tall * size * (0.8 + Math.random() * 0.5), 0.4);
-          if (wait === 13 && k % 2) embers(dim, q, th.main);
         });
       } else if (el === "storm") {
         const q = pt(turn * Math.min(n, k + 1) / n, radius * (0.82 + Math.random() * 0.3)), d = { x: q.x - p.x, y: q.y - p.y + (Math.random() - 0.5) * 0.5, z: q.z - p.z }, len = Math.hypot(d.x, d.y, d.z) || 1;
