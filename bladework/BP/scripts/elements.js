@@ -623,17 +623,20 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = c
         streak(dim, p, tan(a), 1.3, k % 2 ? th.alt : [1, 1, 1]);
         if (k === n && !dry) sprite(dim, "bw:el_bubble", p);
       } else if (el === "ember") {
-        // the old fire's feel, a little quieter, just behind the picture's reveal: standing flames, tongues off the edge, a fleck of ash
+        // the old Ember Dagger's fire, at full strength, just behind the picture's reveal: a row of flames standing along the
+        // whole cut, tongues streaming off its edge, the old flame varied in shape among them, and flares again and again
         const lag = Math.max(0, Math.round(k / n * Math.round(((sweep > 300 ? 6 : 3) / 20 + 0.2) * 17.5)) - Math.floor(k * 3 / (n + 1))) + 1;   // once the picture has got there
-        if (k % (chain >= 3 ? 3 : 2) === 1 && Math.random() > 0.2) after(lag, () => { const f = pt(a + (Math.random() - 0.5) * turn / n * 1.6, radius * (0.95 + Math.random() * 0.1)); sprite(dim, "bw:el_flame", { x: f.x, y: f.y + 0.2, z: f.z }, (0.65 + (k % 3) * 0.18) * size, 0.3 + (k % 2) * 0.1); });
-        if (k % (chain >= 3 ? 4 : 3) === 0 && Math.random() < 0.75) after(lag + Math.floor(Math.random() * 2), () => { const f = pt(a + (Math.random() - 0.5) * turn / n, radius * (0.9 + Math.random() * 0.14)); sprite(dim, ["bw:el_flamev0", "bw:el_flamev1", "bw:el_flamev2", "bw:el_flamev3"][Math.floor(Math.random() * 4)], { x: f.x, y: f.y + 0.15, z: f.z }, (0.55 + Math.random() * 0.35) * size, 0.35 + Math.random() * 0.2); });   // the old flame, varied in shape, among them
-        if (k % 4 === 2) after(lag, () => lick(dim, pt(a, radius * 1.02), tan(a), (0.95 + (k % 3) * 0.2) * size, 0.26));
-        if (k % 8 === 5) after(lag + 2, () => sprite(dim, "bw:el_ash", { x: p.x, y: p.y + 0.4, z: p.z }));
-        // and the cut goes on burning: for most of a second flames flare up again along it, smaller each time
-        for (const [wait, tall] of [[5, 0.65], [9, 0.5], [13, 0.35]]) if ((k + wait) % 4 === 0) after(wait + lag, () => {
+        after(lag, () => sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.25, z: p.z }, (0.9 + (k % 3) * 0.25) * size, 0.3 + (k % 2) * 0.15));
+        if (k % 2 === 0) after(lag, () => lick(dim, pt(a, radius * 1.02), tan(a), (1.7 + (k % 3) * 0.4) * size, 0.32));                  // tongues of fire streaming off the edge, the way it travels
+        if (k % 2 === 1 && Math.random() < 0.8) after(lag + Math.floor(Math.random() * 2), () => { const f = pt(a + (Math.random() - 0.5) * turn / n, radius * (0.9 + Math.random() * 0.14)); sprite(dim, ["bw:el_flamev0", "bw:el_flamev1", "bw:el_flamev2", "bw:el_flamev3"][Math.floor(Math.random() * 4)], { x: f.x, y: f.y + 0.15, z: f.z }, (0.7 + Math.random() * 0.4) * size, 0.35 + Math.random() * 0.2); });   // the old flame, varied in shape, among them
+        if (k % 6 === 3) after(lag, () => sprite(dim, "bw:el_ash", p));
+        // and the cut goes on burning: for most of a second flames flare up again along it, smaller each time, then only sparks
+        for (const [wait, tall] of [[5, 0.8], [9, 0.6], [13, 0.4]]) if ((k + wait) % 3 === 0) after(wait + lag, () => {
           const q = pt(a + (Math.random() - 0.5) * 0.2, radius * (0.9 + Math.random() * 0.12));
           sprite(dim, "bw:el_flame", { x: q.x, y: q.y + 0.2, z: q.z }, tall * size * (0.8 + Math.random() * 0.5), 0.4);
+          if (wait === 13 && k % 2) embers(dim, q, th.main);
         });
+        if (k === n) after(lag + 6, () => sprite(dim, "bw:el_ash", pt(turn * 0.5, radius * 0.9)));
       } else if (el === "storm") {
         const q = pt(turn * Math.min(n, k + 1) / n, radius * (0.82 + Math.random() * 0.3)), d = { x: q.x - p.x, y: q.y - p.y + (Math.random() - 0.5) * 0.5, z: q.z - p.z }, len = Math.hypot(d.x, d.y, d.z) || 1;
         streak(dim, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2 }, { x: d.x / len, y: d.y / len, z: d.z / len }, len * 1.3, k % 2 ? th.main : [1, 1, 1]);   // a jagged thread

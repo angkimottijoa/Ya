@@ -254,10 +254,10 @@ function drawArc(player, st, cur, s, theme) {
   if (mode !== 1) {
     const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;
     if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, 0, strokeKind(st, cur, s, big), (st.wdraw ?? 0) % 2);
-    if (cur.w.el === "ember" && (cur.step ?? 0) > 0) after(1, () => elementStroke(dim, "ember", centre, world(axis), s.r * (1.0 + 0.05 * Math.min(cur.step, 3)) * big, life * 1.6, s.s * 0.3 / life, -38, "echo"));   // (a run of cuts: a burning afterimage trails each one after the first)     // (the Azure Dragon's water has a picture for each kind of cut)      // a shape of its own
-    else strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
+    if (cur.w.el === "ember" && (cur.step ?? 0) > 0) after(1, () => elementStroke(dim, "ember", centre, world(axis), s.r * (1.0 + 0.05 * Math.min(cur.step, 3)) * big, life * 1.6, s.s * 0.3 / life, -38, "echo"));   // (a run of cuts: a burning afterimage trails each one after the first)
+    if (!cur.w.el) strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
   }
-  if (mode !== 0) {
+  if (mode === 1 || (mode === 2 && !cur.w.el)) {          // (an elemental blade's picture carries its own particles: no dust smoking over it)
     // dust shed along the blade's real path: start direction, and a quarter turn on about the cut's axis
     const f0 = unit(s.from), k0 = dot(f0, axis);
     const start = unit([f0[0] - axis[0] * k0, f0[1] - axis[1] * k0, f0[2] - axis[2] * k0]), side = cross(axis, start);
