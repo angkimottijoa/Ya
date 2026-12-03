@@ -24,8 +24,10 @@ TIMES = [round(k * DT, 3) for k in range(int(END / DT) + 1)]
 L = 6.0                                      # (length of the dash, blocks)
 LOOPS = 2.5
 BETA = math.radians(60)                      # (how far the loops lean out of the dash's vertical plane)
-TEX = 64
-DEBUG = True                                 # (stage one: flat colours per layer and face, to judge the shape alone)
+TEX = 64                                     # (the atlas, nominal: each ribbon painted as one long strip down it)
+TEXH = 512
+K = 2                                        # (painted at K x: finer lines)
+DEBUG = False                                # (stage one: flat colours per layer and face, to judge the shape alone)
 
 # name, segments, radius x, width (blocks), phase (rad), offset along the loops' normal (blocks), time lag (s), start s, twists, spin (rev/s), colour row
 STRANDS = [
@@ -107,6 +109,18 @@ def _segs(st):
     return [(s0 + (1 - s0) * i / n, (1 - s0) / n) for i in range(n)]
 
 
+COLS = {"main": (0, 16, 16), "second": (32, 40, 8), "thread": (48, 52, 4)}     # (front column, back column, width)
+
+
+def _uv(st, i, n):
+    """Card i of n takes the i-th stretch of its ribbon's strip (and the bit it overlaps its neighbours by): the painting
+    runs on unbroken from card to card. The up face is the front; its v runs from +z, so it is given flipped."""
+    if DEBUG:
+        row = st[10]; return {"up": {"uv": [0, row * 16], "uv_size": [16, 8]}, "down": {"uv": [16, row * 16], "uv_size": [16, 8]}}
+    fu, bu, w = COLS[st[0]]; vh = TEXH / n; v0 = max(0.0, i * vh - 0.08 * vh); v1 = min(TEXH, (i + 1) * vh + 0.08 * vh)
+    return {"up": {"uv": [fu, round(v1, 3)], "uv_size": [w, -round(v1 - v0, 3)]}, "down": {"uv": [bu, round(v0, 3)], "uv_size": [w, round(v1 - v0, 3)]}}
+
+
 def geometry():
     bones = [{"name": "root", "pivot": [0, 0, 0]}]
     for st in STRANDS:
@@ -116,9 +130,9 @@ def geometry():
             w = wid * 16 * (0.2 + 0.8 * math.sin(math.pi * (i + 0.5) / len(segs)) ** 0.4)   # (tapering to both ends)
             bones.append({"name": f"{name}{i}", "parent": "root", "pivot": [0, 0, 0], "cubes": [{
                 "origin": [-w / 2, -0.05, -0.08 * ln], "size": [w, 0.1, ln * 1.16],
-                "uv": {"up": {"uv": [0, row * 16], "uv_size": [16, 8]}, "down": {"uv": [16, row * 16], "uv_size": [16, 8]}}}]})
+                "uv": _uv(st, i, len(segs))}]})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
-        "description": {"identifier": "geometry.bw.azure_coil", "texture_width": TEX, "texture_height": TEX,
+        "description": {"identifier": "geometry.bw.azure_coil", "texture_width": TEX, "texture_height": TEX if DEBUG else TEXH,
                         "visible_bounds_width": 12, "visible_bounds_height": 7, "visible_bounds_offset": [0, 1.5, -4]},
         "bones": bones}]}
 
@@ -162,12 +176,79 @@ def animation():
 
 
 def texture():
+    return _debug_texture() if DEBUG else _paint()
+
+
+def _debug_texture():
     img = np.zeros((TEX, TEX, 4), np.uint8); img[..., 3] = 255
     cols = [((70, 200, 245), (16, 50, 140)), ((245, 150, 40), (130, 70, 20)), ((250, 250, 250), (150, 150, 160))]
     for r, (front, back) in enumerate(cols):
         img[r * 16:r * 16 + 8, 0:16, :3] = front; img[r * 16:r * 16 + 8, 16:32, :3] = back
         for c in (0, 15, 16, 31): img[r * 16:r * 16 + 8, c, :3] = 10   # (a dark line down each long edge: the ribbon's edges read)
     return Image.fromarray(img, "RGBA")
+
+
+# The painting, in the Azure Dragon cut's own manner (its palette, waterstyle.py), drawn afresh for a ribbon: across the
+# ribbon (x, 0 at its lit edge) an ink line, a white line, a cyan line, then strands of royal blue, deep blue and navy
+# running along it (y) side by side with thin dark gaps, meandering, starting and ending; at the far edge they fray and
+# peel off; white foam wraps round the ribbon here and there; its head breaks into foam, its tail splinters into strands.
+from waterstyle import INK, NAVY, DARK, BASE, HI, SKYC, WHITE, FOAMSH, _noise
+
+
+def _strip(W, seed, nstr, front, edge_white=True, wraps=True, fray=0.3):
+    H_ = TEXH; yy, xx = (np.mgrid[0:H_ * K, 0:W * K].astype(float) + 0.5) / K
+    img = np.zeros((H_ * K, W * K, 4)); xs = xx / W                                   # (0 the lit edge, 1 the far edge)
+    pal = [BASE, DARK, BASE, NAVY, DARK] if front else [DARK, NAVY, DARK, NAVY, NAVY]
+    k = xs * nstr + 0.45 * (_noise(yy * 0.025, xs * 3, seed) - 0.5) + 0.25 * np.sin(yy * 0.021 + seed)   # (strands meandering along)
+    b = np.floor(k).astype(int); fr = k - b
+    col = np.array(pal)[np.mod(b + seed, len(pal))]
+    img[..., :3] = col; img[..., 3] = 255
+    gap = (fr < 0.16) & (b > 0) & (_noise(yy * 0.04, b * 1.7, seed + 1) > 0.32)          # (thin dark gaps between strands, opening and closing)
+    img[gap, :3] = NAVY if front else INK
+    hl = (fr > 0.82) & (_noise(yy * 0.06, b * 2.3, seed + 2) > 0.55) & front            # (a broken cyan glint on a strand's lit side)
+    img[hl, :3] = HI
+    # the lit edge: ink, white, cyan (on the back: ink, cyan)
+    e = xx
+    if edge_white:
+        img[(e >= 0.5) & (e < 1.5), :3] = WHITE if front else HI
+        img[(e >= 1.5) & (e < 2.5), :3] = HI if front else BASE
+    else:
+        img[(e >= 0.5) & (e < 1.5), :3] = HI if front else BASE
+    img[e < 0.5, :3] = INK
+    # the far edge frays: strands peel away into splinters, gaps go through
+    rag = W * (1 - fray * _noise(yy * 0.05, 1.3, seed + 3) ** 1.5)
+    cut = (xx > rag) | ((xs > 1 - fray) & gap & (_noise(yy * 0.03, b * 0.9, seed + 4) > 0.5))
+    # the tail splinters, the head breaks into foam
+    tailcut = yy < 10 * (1 - xs) * _noise(xx * 0.4, 7.7, seed + 5) + 2 * xs * 10 * _noise(xx * 0.9, 3.1, seed + 6)
+    cut |= tailcut
+    img[cut, 3] = 0
+    if wraps:                                                                          # foam wrapping round the ribbon here and there
+        for q, y0 in enumerate((70, 190, 300, 410)):
+            y0 += 20 * (_noise(np.array([q * 3.1]), np.array([1.0]), seed + 7)[0] - 0.5); hw = 4 + 3 * _noise(np.array([q * 1.7]), np.array([2.0]), seed + 8)[0]
+            dy = yy - y0 - 3 * np.sin(xs * math.pi * 1.5 + q) ; m = (np.abs(dy) < hw) & (img[..., 3] > 0)
+            img[m, :3] = WHITE if front else FOAMSH
+            img[m & (dy > hw * 0.45), :3] = FOAMSH if front else (170, 205, 240)
+            img[m & (_noise(xx * 0.5, yy * 0.5, seed + 9 + q) > 0.82), :3] = BASE           # (blue holes in it, as the cut's foam)
+            img[(np.abs(np.abs(dy) - hw) < 0.5) & (img[..., 3] > 0), :3] = INK
+    head = yy > H_ - 26 + 8 * np.sin(xs * math.pi * 2.3 + seed) - 6 * _noise(xx * 0.3, 5.5, seed + 10)
+    hm = head & (img[..., 3] > 0) | (head & (yy < H_ - 4 - 5 * np.abs(np.sin(xx * 0.7 + seed))))
+    img[hm, 3] = 255; img[hm, :3] = WHITE if front else FOAMSH
+    img[hm & (_noise(xx * 0.45, yy * 0.45, seed + 11) > 0.8), :3] = BASE
+    img[head & ~hm, 3] = 0
+    # ink round every edge where the water meets nothing
+    a = img[..., 3] > 0; edge = a & ~(np.roll(a, 1, 0) & np.roll(a, -1, 0) & np.roll(a, 1, 1) & np.roll(a, -1, 1))
+    edge[:, 0] = a[:, 0]; edge[:, -1] = a[:, -1]
+    img[edge, :3] = INK
+    return img
+
+
+def _paint():
+    a = np.zeros((TEXH * K, TEX * K, 4))
+    for name, nstr, ew, fray, seed in (("main", 5, True, 0.35, 1), ("second", 3, True, 0.3, 2), ("thread", 1, True, 0.0, 3)):
+        fu, bu, w = COLS[name]
+        a[:, fu * K:(fu + w) * K] = _strip(w, seed, nstr, True, ew, name != "thread", fray)
+        a[:, bu * K:(bu + w) * K] = _strip(w, seed, nstr, False, ew, name != "thread", fray)
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
 
 
 def write(rp, bp, root=None):
