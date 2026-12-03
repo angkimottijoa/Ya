@@ -24,9 +24,9 @@ from PIL import Image
 import waterstyle
 from waterstyle import Canvas, WHITE
 
-N = 30                                    # segments round the full circle (12 degrees each)
+N = 40                                    # segments round the full circle (9 degrees each)
 RB = 32                                   # the blade's line: 2 blocks from the centre (scaled by bw:r / 2)
-REVEAL = 0.2                              # seconds for the blade to pass 200 degrees: when each segment starts
+REVEAL = 0.14                              # seconds for the blade to pass 200 degrees: when each segment starts
 T = [0.0, 0.08, 0.2, 0.36, 0.55, 0.75, 0.85, 0.95]                             # keyframe times after a segment starts (s)
 OUT = [0, 3, 7, 11, 15, 18, 20, 21]                                          # the segment running outward (1/16 block)
 SHEET = [0.3, 0.8, 1.05, 1.1, 1.0, 0.8, 0.45, 0.15]                            # the sheet's length outward (x 16)
@@ -35,6 +35,7 @@ BACK = [-5, -20, -40, -60, -75, -70, -50, -40]                                  
 FOAM = [0.0, 0.0, 0.0, 0.9, 1.3, 1.1, 0.5, 0.0]                              # foam bursting as it breaks
 LENGTH = REVEAL * 360 / 200 + T[-1]
 TEX = 256
+K = 4                                     # (the painting drawn at K x its UV size: smooth curves, not pixel steps; the UVs are fractions of texture_width, so they hold)
 
 
 def _tile_sheet():
@@ -71,30 +72,32 @@ def _tile_lip():
     return cv.finish(open_sides="x")
 
 
-def _band(rows, ink_top=False, ink_bot=False, line=None, ragged=0.0, seed=0, wob=0.0, teeth=0.0):
+def _band(rows, ink_top=False, ink_bot=False, line=None, ragged=0.0, seed=0, wob=1.5, teeth=0.0, arc=2.0):
     """One layer's painting, 128 x 32, tileable left to right: cel bands down its width (the top row at its hinge), an
     ink edge along both long edges, optionally a 1px light line and a ragged outer edge."""
     from waterstyle import INK
-    H_, W_ = 32, 128; img = np.zeros((H_, W_, 4)); yy, xx = np.mgrid[0:H_, 0:W_].astype(float); tw = math.tau / W_
+    H_, W_ = 32, 128; img = np.zeros((H_ * K, W_ * K, 4)); yy, xx = (np.mgrid[0:H_ * K, 0:W_ * K].astype(float) + 0.5) / K; tw = math.tau / W_
     bot = H_ - ragged * (1 + np.sin(xx * tw * 3 + seed)) - ragged * 0.6 * (1 + np.sin(xx * tw * 7 + 2 * seed))
-    if teeth: bot = bot - teeth * np.abs(((xx / 4.57) % 1.0) * 2 - 1)                   # (pointed teeth along the outer edge: spray, not steps)
-    acc = 0
+    if teeth:                                                                         # (each segment's slice ending in a rounded tongue: its edge a scallop, not a step)
+        f = ((xx % 16) - 8) / 8; bot = bot - teeth * (1 - np.sqrt(np.clip(1 - f * f, 0, 1)))
+    acc = 0; img[..., :3] = rows[0][1]
     for frac, col in rows:
-        y0 = acc * H_ + wob * np.sin(xx * tw * 2 + acc * 5 + seed); acc += frac; y1 = acc * H_ + wob * np.sin(xx * tw * 2 + acc * 5 + seed)
-        m = (yy >= y0) & (yy < y1); img[m, :3] = col
+        cv_ = lambda a_: a_ * H_ + wob * np.sin(xx * tw * 2 + a_ * 5 + seed) + arc * (1 - np.sqrt(np.clip(1 - (((xx % 16) - 8) / 8) ** 2, 0, 1)))   # (curved: a long swell, and each segment's slice bowed)
+        y0 = cv_(acc); acc += frac; y1 = cv_(acc)
+        m = (yy >= y0) & ((yy < y1) | (acc > 0.999)); img[m, :3] = col
     img[..., 3] = np.where(yy < bot, 255, 0)
     if line: img[(np.abs(yy - (line[0] + 1.0 * np.sin(xx * tw * 3 + seed))) < 0.6) & (yy < bot), :3] = line[1]
     if ink_top: img[yy < 1, :3] = INK
-    if ink_bot: img[(yy >= bot - 1.2) & (yy < bot), :3] = INK
+    if ink_bot: img[(yy >= bot - 1.0) & (yy < bot), :3] = INK
     return img
 
 
 def _tile_foam():
     """Torn white foam riding the crest, tileable: scalloped clumps strung along a wavy line, gaps between, drops above."""
     cv = Canvas(128, 64); tw = math.tau / 128; r_ = random.Random(57)
-    for q in range(11):
-        x = (q + 0.5) / 11 * 128 + r_.uniform(-3, 3); y = 32 + 6 * math.sin(x * tw * 2) + r_.uniform(-6, 6)
-        cv.clump(x % 128, y, 7 + r_.random() * 4, 5100 + q)
+    for q in range(8):                                                                # (big round clouds, merging into one line of foam)
+        x = (q + 0.5) / 8 * 128 + r_.uniform(-3, 3); y = 34 + 5 * math.sin(x * tw * 2) + r_.uniform(-4, 4)
+        cv.clump(x % 128, y, 11 + r_.random() * 3, 5100 + q)
     for q in range(10): cv.ball(r_.uniform(4, 124), r_.uniform(8, 26), 1.1 + r_.random() * 0.9, tail=(0, 1))
     return cv.finish(open_sides="x")
 
@@ -106,27 +109,33 @@ FLAT_COLS = [(20, 40, 110), (90, 40, 140), (40, 120, 230), (60, 200, 200), (240,
 from waterstyle import NAVY as _NV, DARK as _DK, BASE as _BS, HI as _HI, SKYC as _SK
 LAYER_PAINT = [   # (few, flat values, as in the 2D cut: royal blue dominant, white and cyan only as the thin inner edge; ink only on the silhouette)
     lambda: _band([(0.06, WHITE), (0.14, _HI), (0.80, _BS)]),                                         # body: the face
-    lambda: _band([(1.0, _NV)], ink_bot=True),                                                        # back: the far wall, in shadow, its top inked
-    lambda: _band([(1.0, _BS)]),                                                                      # strand: inside the tube
-    lambda: _band([(1.0, _NV)]),                                                                      # cord: the tube's underside
-    lambda: _band([(0.55, _BS), (0.30, _HI), (0.15, _SK)], teeth=2.5),            # crest: lightening to its lip, inked
+    lambda: _band([(1.0, _DK)], teeth=3.0),                                                        # back: the far wall, in shadow, its top inked
+    lambda: _band([(1.0, _BS)], teeth=3.0),                                                                      # strand: inside the tube
+    lambda: _band([(1.0, _DK)]),                                                                      # cord: the tube's underside
+    lambda: _band([(0.62, _BS), (0.38, _HI)], teeth=3.5),            # crest: lightening to its lip, inked
 ]
 
 
 def texture():
-    a = np.zeros((TEX, TEX, 4))
+    waterstyle.SCALE = K
+    try: return _texture()
+    finally: waterstyle.SCALE = 1
+
+
+def _texture():
+    a = np.zeros((TEX * K, TEX * K, 4))
     if FLAT:
-        for r, col in enumerate(FLAT_COLS): a[r * 32:(r + 1) * 32, 0:128, :3] = col; a[r * 32:(r + 1) * 32, 0:128, 3] = 255
-        a[0:64, 128:256, :3] = (255, 140, 40); a[0:64, 128:256, 3] = 255
+        for r, col in enumerate(FLAT_COLS): a[r * 32 * K:(r + 1) * 32 * K, 0:128 * K, :3] = col; a[r * 32 * K:(r + 1) * 32 * K, 0:128 * K, 3] = 255
+        a[0:64 * K, 128 * K:256 * K, :3] = (255, 140, 40); a[0:64 * K, 128 * K:256 * K, 3] = 255
     else:
-        for r, fn in enumerate(LAYER_PAINT): a[r * 32:(r + 1) * 32, 0:128] = fn()
-        a[0:64, 128:256] = _tile_foam()
+        for r, fn in enumerate(LAYER_PAINT): a[r * 32 * K:(r + 1) * 32 * K, 0:128 * K] = fn()
+        a[0:64 * K, 128 * K:256 * K] = _tile_foam()
     dr = waterstyle.drop(); rgb = dr[..., :3].copy()
     for src, dst in ((waterstyle.DARK, waterstyle.BASE), (waterstyle.NAVY, waterstyle.DARK), (waterstyle.BASE, waterstyle.HI)): dr[(np.abs(rgb - src).sum(-1) < 8), :3] = dst   # (a shade lighter: read against the sky)
-    a[160:176, 0:16] = dr
+    a[160 * K:176 * K, 0:16 * K] = dr
     from waterstyle import INK, HI, SKYC
-    rib = np.zeros((8, 16, 4)); rib[..., 3] = 255; rib[:, :, :3] = HI; rib[2:6, :, :3] = WHITE
-    a[160:168, 16:32] = rib; a[168:176, 16:32] = rib
+    rib = np.zeros((8 * K, 16 * K, 4)); rib[..., 3] = 255; rib[:, :, :3] = HI; rib[2 * K:6 * K, :, :3] = WHITE
+    a[160 * K:168 * K, 16 * K:32 * K] = rib; a[168 * K:176 * K, 16 * K:32 * K] = rib
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
 
 
@@ -148,7 +157,6 @@ LAYERS = [   # name, parent (None: the blade's line; else hinged at the tip of t
     ("body",   None,   3, 7, 0, [10, 28, 70, 88, 75, 45, 14, 0],         None),                       # the face, rising out of the cut's plane
     ("back",   "body", 2, 4, 1, [-12, -45, -80, -90, -85, -50, -15, 0], [1, 1, 1, 1, 1, 0.8, 0, 0]),                       # a low wall curling to the far side
     ("strand", "body", 3, 4, 2, [10, 40, 75, 110, 120, 75, 20, 0],       None),                       # sheets peeling up inside the tube
-    ("cord",   "body", 3, 4, 3, [10, 40, 90, 130, 150, 90, 25, 0],       None),
     ("crest",  "body", 4, 5, 4, [25, 55, 130, 190, 200, 195, 190, 190],  [1, 1, 1, 1, 1, 0.75, 0, 0]),   # the crest: rolling over, on past the break, collapsing
 ]
 SHARE = {"crest": [0.12, 0.18, 0.3, 0.4]}                                            # (the tip taking the most: standing first, then pitching over)
@@ -171,7 +179,7 @@ def geometry():
         for li, (name, par0, n, piece, row, _, _s) in enumerate(LAYERS):
             par, z = tips[par0]; lift = 0.12 * li
             for k in range(n):
-                wd = w * (z + piece / 2) / RB * 1.2                                 # (as wide as the arc is round there: no gaps)
+                wd = w * (z + piece / 2) / RB * 1.5                                 # (as wide as the arc is round there: no gaps)
                 nm = f"{name}{i}" if k == 0 else f"{name}{i}_{k}"
                 bones.append({"name": nm, "parent": par, "pivot": [0, 0, z],
                               "cubes": [_flat(-wd / 2, z, wd, piece + 0.3, sl, row * 32 + (32 * k) // n, 16, 32 // n, lift + dy * 0.2)]})
@@ -180,7 +188,7 @@ def geometry():
             if name == "crest":                                                  # foam bursting off the crest's tip as it breaks: two crossed cards
                 bones.append({"name": f"c{i}", "parent": par, "pivot": [0, 0, z], "cubes": [
                     {"origin": [-w * 0.9, -3, z - 0.5], "size": [w * 1.8, 6, 0.05], "uv": {"south": {"uv": [128 + sl, 0], "uv_size": [16, 32]}, "north": {"uv": [144 + sl, 0], "uv_size": [-16, 32]}}}]})
-        for j in range(3 if i % 2 == 0 else 1):
+        for j in range(2 if i % 3 == 0 else (1 if i % 3 == 1 else 0)):
             x = (j - 1) * w * 0.45; zz = RB + 10; yy_ = 26                                  # (from where the crest stands)
             bones.append({"name": f"d{i}_{j}", "parent": f"m{i}", "pivot": [x, yy_, zz],
                           "cubes": [{"origin": [x - 3, yy_ - 3, zz], "size": [6, 6, 0.05], "uv": {"south": {"uv": [0, 160], "uv_size": [16, 16]}, "north": {"uv": [16, 160], "uv_size": [-16, 16]}}},
@@ -219,7 +227,7 @@ def animation():
                 bones[nm] = {"rotation": keys, "scale": {f"{t0 + T[last] - 0.01:.3f}": [1, 1, 1], f"{t0 + T[last]:.3f}": [0, 0, 0]}}
                 if scl and k == 0: bones[nm]["scale"] = _keys(t0, [[v, v, v * ft] for v in scl], [1, 1, ft])   # (its last key: 0)
         bones[f"c{i}"] = {"scale": _keys(t0, [[(3.0 if 4 <= q <= 5 else 2.0) * f * ft if f > 0 else 0] * 3 for q, f in enumerate(FOAM)], hid)}
-        for j in range(3 if i % 2 == 0 else 1):                                    # flung outward and up off the crest, falling back
+        for j in range(2 if i % 3 == 0 else (1 if i % 3 == 1 else 0)):                                    # flung outward and up off the crest, falling back
             ts = t0 + 0.36 + 0.07 * j + 0.05 * r_.random(); vz, vy = 45 + 25 * r_.random(), 40 + 25 * r_.random(); gr = 100 + 25 * r_.random(); ds = 0.6 + 0.6 * r_.random()
             pos, sca = {"0.000": [0, 0, 0], f"{ts - 0.01:.3f}": [0, 0, 0]}, {"0.000": hid, f"{ts - 0.01:.3f}": hid}
             for k in range(8):
