@@ -706,7 +706,7 @@ export function azureDebris(dim, centre, S, T, radius, sweep, big, floorY) {
   const knots = [turn, turn * rnd(0.04, 0.14), turn * rnd(0.35, 0.65)]; if (turn > 4) knots.push(turn * rnd(0.7, 0.85));
   const heat = a => 0.12 + Math.max(...knots.map(q => Math.exp(-(((a - q) / (turn * 0.07)) ** 2))));
   const strike = (a, p, d, main) => {                        // the water striking the floor: one big crown leaning the way the cut goes, spray skidding off both sides
-    piece("crown", { x: p.x, y: floorY + (main ? 2.6 : 1.4) * k_ * 0.4, z: p.z }, { x: 0, y: 1, z: 0 }, main ? rnd(2.4, 3.0) : rnd(1.2, 1.6), 0, main ? 0.6 : 0.45);
+    piece("crown", { x: p.x + d.x * 0.2, y: floorY + (main ? 2.6 : 0.9) * k_ * 0.4, z: p.z + d.z * 0.2 }, { x: 0, y: 1, z: 0 }, main ? rnd(2.4, 3.0) : rnd(0.75, 1.0), 0, main ? 0.6 : 0.4);
     if (!main) return;
     for (const sd of [-1, 1]) piece("fan", { x: p.x, y: floorY + 0.2, z: p.z }, { x: d.x * 0.6 + sd * d.z * 0.9, y: 0.06, z: d.z * 0.6 - sd * d.x * 0.9 }, rnd(1.2, 1.7), rnd(4, 6), 0.35);   // skidding along the floor
     after(1, () => piece("lace", { x: p.x + d.x * 0.4, y: floorY + 0.04, z: p.z + d.z * 0.4 }, { x: 1, y: 0, z: 0 }, rnd(1.0, 1.4), 0, 0.9));

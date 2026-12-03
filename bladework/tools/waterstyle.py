@@ -397,7 +397,7 @@ def _shard(cv, cx, cy, L, wid, ang, seed, pts=3):
         mid = math.atan2(-nrm[1], -nrm[0]) if nrm @ c0 < 0 else math.atan2(nrm[1], nrm[0])
         prof = np.where(inq, dd / np.maximum(np.cos(ths - mid), 0.05), prof)
     m = rr < np.minimum(prof, L * 1.05)
-    for q in range(r_.randint(1, 2)):                                                   # thin spray tails
+    for q in range(1):                                                                  # one thin spray tail
         a = ang + cs[q] + r_.uniform(-0.3, 0.3); Lt = L * r_.uniform(0.25, 0.45)
         al = xx * math.cos(a) + yy * math.sin(a); pe = -xx * math.sin(a) + yy * math.cos(a)
         m |= (al > 0) & (al < L * 0.8 + Lt) & (np.abs(pe) < 1.1 * (1 - al / (L * 0.8 + Lt)) + 0.25)
