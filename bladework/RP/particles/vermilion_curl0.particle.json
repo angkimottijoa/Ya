@@ -71,9 +71,9 @@
    },
    "minecraft:particle_appearance_tinting": {
     "color": [
-     "1-0.58*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
-     "1-0.76*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
-     "1-0.78*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
+     "1-0.3*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
+     "1-0.5*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
+     "1-0.6*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
      "math.clamp((1-variable.particle_age/variable.particle_lifetime)*5, 0, 1)*1"
     ]
    }

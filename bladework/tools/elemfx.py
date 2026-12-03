@@ -1206,7 +1206,8 @@ def build(rp, particle):
            "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0}
     late = f"math.clamp((1-{AGE})*3.5, 0, 1)"                    # fully visible, then gone over the last third
     ch_ = f"math.clamp(({AGE}-0.5)*2.6, 0, 1)"                   # fire chars as it dies: dull red, then sooty, before it fades
-    CHAR = [f"1-0.58*{ch_}", f"1-0.76*{ch_}", f"1-0.78*{ch_}"]
+    CHAR = [f"1-0.45*{ch_}", f"1-0.78*{ch_}", f"1-0.88*{ch_}"]       # to a deep red-brown: dying embers, not dirt
+    CHAR_L = [f"1-0.3*{ch_}", f"1-0.5*{ch_}", f"1-0.6*{ch_}"]        # the small pieces only dim a little
     grow = f"math.clamp({AGE}*9, 0, 1)"
     def flip(w, h, n): return {"texture_width": w * n, "texture_height": h, "flipbook": {
         "base_UV": [0, 0], "size_UV": [w, h], "step_UV": [w, 0], "max_frame": n, "stretch_to_lifetime": True}}
@@ -1230,7 +1231,7 @@ def build(rp, particle):
     # the wave crest: `size` blocks wide; it swells as it comes and sinks as it goes
     upright("bw:el_wave", "bw_el_wave", "particles_blend", ["variable.size*0.5", f"variable.size*0.31*math.sin({AGE}*150+25)"], flip(64, 40, 6), life=0.55)
     # a flame `size` blocks tall that lives for `life` seconds and drifts upward
-    upright("bw:el_flame", "bw_el_flame", "particles_blend", [f"variable.size*0.33*(1-0.35*{AGE})", f"variable.size*0.5*(1-0.2*{AGE})"], flip(32, 48, 8),
+    upright("bw:el_flame", "bw_el_flame", "particles_blend", [f"variable.size*0.33*(1-0.35*{AGE})", f"variable.size*0.5*(1-0.4*{AGE})"], flip(32, 48, 8),
             motion={"linear_acceleration": [0, 1.2, 0]}, char=True)
     # pillars `size` blocks tall, centred where they are spawned: they shoot up, stand, and thin away
     for pid, tex, mat in (("bw:el_geyser", "bw_el_geyser", "particles_blend"), ("bw:el_firepillar", "bw_el_firepillar", "particles_blend")):
@@ -1343,7 +1344,7 @@ def build(rp, particle):
                 "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, acc_, 0], "linear_drag_coefficient": drag_},
                 "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
                 "minecraft:particle_appearance_billboard": bb_,
-                "minecraft:particle_appearance_tinting": {"color": ([1, 1, 1] if n_ == "smoke" else CHAR) + [f"math.clamp((1-{AGE})*{3 if n_ == 'smoke' else 5}, 0, 1)*{0.7 if n_ == 'smoke' else 1}"]}}
+                "minecraft:particle_appearance_tinting": {"color": ([1, 1, 1] if n_ == "smoke" else CHAR_L) + [f"math.clamp((1-{AGE})*{3 if n_ == 'smoke' else 5}, 0, 1)*{0.7 if n_ == 'smoke' else 1}"]}}
             if n_ in ("ember", "cinder", "flare", "smoke"): comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-120, 120)" if n_ == "ember" else "math.random(-30, 30)"}
             particle(f"bw:vermilion_{n_}{v_}", comp_, tex=f"bw_el_f_{n_}{v_}", material="particles_alpha" if n_ == "smoke" else "particles_blend")
     # the cut's debris (see waterstyle.DEBRIS): thrown along (dx, dy, dz) at `speed`, `size` blocks across, for `life` s;

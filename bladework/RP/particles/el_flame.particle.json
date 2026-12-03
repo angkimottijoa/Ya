@@ -30,7 +30,7 @@
    "minecraft:particle_appearance_billboard": {
     "size": [
      "variable.size*0.33*(1-0.35*variable.particle_age/variable.particle_lifetime)",
-     "variable.size*0.5*(1-0.2*variable.particle_age/variable.particle_lifetime)"
+     "variable.size*0.5*(1-0.4*variable.particle_age/variable.particle_lifetime)"
     ],
     "facing_camera_mode": "lookat_y",
     "uv": {
@@ -56,9 +56,9 @@
    },
    "minecraft:particle_appearance_tinting": {
     "color": [
-     "1-0.58*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
-     "1-0.76*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
+     "1-0.45*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
      "1-0.78*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
+     "1-0.88*math.clamp((variable.particle_age/variable.particle_lifetime-0.5)*2.6, 0, 1)",
      "math.clamp((1-variable.particle_age/variable.particle_lifetime)*3.5, 0, 1)"
     ]
    }

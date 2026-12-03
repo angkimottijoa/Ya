@@ -729,7 +729,7 @@ export function azureDebris(dim, centre, S, T, radius, sweep, big, floorY) {
       after(Math.min(12, tk + 3 + Math.round(fall * 0.45 + Math.random() * 2)), () => strike(a, { x: q.x, z: q.z }, tan, false));
     }
   }
-  for (const q of knots) after(tickAt(q) + 1, () => {        // at the tips and knots, the water bursts apart: a handful of shards as wide as the ribbon, and a fan
+  for (const q of knots) if (q < turn) after(tickAt(q) + 1, () => {      // (the end has its own, below)        // at the tips and knots, the water bursts apart: a handful of shards as wide as the ribbon, and a fan
     const [o, t] = dirs(q);
     for (let j = 0, m = 3 + Math.floor(Math.random() * 3); j < m; j++) piece("chunk", at(q + rnd(-0.12, 0.05), radius * rnd(0.82, 1.02)), mix(o, t, 1, rnd(-0.2, 0.7), 0.25, 0.5), rnd(0.6, 0.9), rnd(1.5, 3.5), rnd(0.45, 0.65));
     piece("fan", at(q, radius * 0.95), mix(t, o, 0.8, 0.6, 0.1), rnd(1.4, 1.9), rnd(4, 6), 0.4);
@@ -792,24 +792,25 @@ export function emberDebris(dim, centre, S, T, radius, sweep, big, floorY, chain
       if (gp.y < floorY + 0.3 && k - lastFire >= 3) { lastFire = k; burning(gp.x, gp.z, rnd(0.9, 1.3), rnd(0.9, 1.4)); }
     });
     if (Math.random() < 0.25 * h) after(tk + 1 + Math.floor(Math.random() * 2), () => piece("cinder", at(a - 0.08, radius * rnd(0.6, 0.8)), mix(out, tan, -0.2, -0.2, 0.8, 0.4), rnd(0.42, 0.62), rnd(0.3, 0.7), rnd(1.0, 1.5)));
-    if (Math.random() < 0.06 * h) after(tk + 3, () => piece("smoke", (q_ => ({ x: q_.x, y: q_.y + 0.5, z: q_.z }))(at(a - 0.1, radius * 0.8)), { x: 0, y: 1, z: 0 }, rnd(0.7, 1.0), 0.8, rnd(0.8, 1.1)));
+    if (a > turn * 0.2 && Math.random() < 0.06 * h) after(tk + 3, () => piece("smoke", (q_ => ({ x: q_.x, y: q_.y + 0.5, z: q_.z }))(at(a - 0.1, radius * 0.8)), { x: 0, y: 1, z: 0 }, rnd(0.7, 1.0), 0.8, rnd(0.8, 1.1)));
     const q = at(a, radius * rnd(0.75, 0.95));
     if (q.y >= floorY + 0.3 && Math.random() < 0.12 * h) {     // embers it threw come down and catch
       const fall = Math.sqrt(2 * (q.y - floorY) / 9) * 20;
       after(Math.min(14, tk + 3 + Math.round(fall * 0.5 + Math.random() * 3)), () => burning(q.x, q.z, rnd(0.6, 0.9), rnd(0.6, 1.0)));
     }
   }
-  for (const q of knots) after(tickAt(q) + 1, () => {        // at the tips and knots, the fire bursts: a flare, tongues and sparks together
+  for (const q of knots) if (q < turn) after(tickAt(q) + 1, () => {      // (the end has its own, below)        // at the tips and knots, the fire bursts: a flare, tongues and sparks together
     const [o, t] = dirs(q), p = at(q, radius * 0.95);
     piece("flare", p, mix(o, t, 0.3, 0, 0.2), rnd(0.8, 1.05), 0.5, 0.35);
     piece("curl", p, mix(o, t, 1, rnd(-0.6, 0.3), 0.3, 0.4), rnd(0.75, 1.0), rnd(2.5, 4), 0.4);
-    for (let j = 0; j < (chain > 0 ? 3 : 1); j++) piece("spark", p, mix(t, o, 0.8, rnd(0.2, 0.9), 0.3, 0.5), 0.6, rnd(6, 9), 0.3);
+    for (let j = 0; j < (chain > 0 ? 2 : 1); j++) piece("spark", p, mix(t, o, 1, rnd(0.1, 0.4), 0.25, 0.25), 0.6, rnd(4.5, 6.5), 0.3);
   });
-  const [oE, tE] = dirs(turn), e = at(turn, radius * 0.9);   // where it ends: flung on ahead
+  const [oE, tE] = dirs(turn), e = at(turn, radius * 0.9);   // where it ends: the fire carries on the way the blade went - a narrow fan forward, not a burst
   after(span, () => {
-    for (const w of [-0.4, 0.5]) piece("spark", e, mix(tE, oE, 1, w, 0.2), 0.7, rnd(7, 10), 0.32);
-    piece("curl", e, mix(tE, oE, 1, 0.3, 0.2), 1.0, 4, 0.42 * (1 + 0.15 * Math.min(chain, 3))); piece("flare", e, tE, 1.0, 1, 0.38);
-    for (let j = 0; j < 2; j++) piece("ember", e, mix(tE, oE, 0.8, 0.5, 0.6, 0.7), rnd(0.3, 0.5), rnd(3, 5), rnd(0.6, 0.9));
+    piece("flare", e, mix(tE, oE, 1, 0.1, 0.3, 0.1), 0.95, 0.8, 0.36);
+    piece("curl", e, mix(tE, oE, 1, rnd(-0.15, 0.25), 0.25, 0.2), 1.0, 3.2, 0.42 * (1 + 0.15 * Math.min(chain, 3)));
+    piece("spark", e, mix(tE, oE, 1, rnd(-0.1, 0.3), 0.2, 0.2), 0.7, rnd(5, 7), 0.3);
+    for (let j = 0; j < (chain > 0 ? 2 : 1); j++) piece("ember", e, mix(tE, oE, 1, rnd(0, 0.35), 0.5, 0.3), rnd(0.3, 0.45), rnd(2, 3.5), rnd(0.7, 1.0));
   });
   if (chain > 0) after(0, () => {                            // the fire the last cut left flares up where this one begins
     const [o0, t0] = dirs(0), p0 = at(0, radius * 0.9);
