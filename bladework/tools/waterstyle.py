@@ -84,7 +84,7 @@ class Canvas:
         xx, yy = self.xx, self.yy
         m = np.hypot(xx - x, yy - y) < rad
         if tail:
-            dx, dy = tail; al = (xx - x) * -dx + (yy - y) * -dy; pe = (xx - x) * -dy - (yy - y) * -dx
+            dx, dy = tail; l_ = math.hypot(dx, dy) or 1; dx, dy = dx / l_, dy / l_; al = (xx - x) * -dx + (yy - y) * -dy; pe = (xx - x) * -dy - (yy - y) * -dx
             m |= (al > 0) & (al < rad * 2.2) & (np.abs(pe) < rad * (1 - al / (rad * 2.2)))
         self.put(m, WHITE); self.put(m & (yy > y + rad * 0.35), FOAMSH); self.level[m] = 9
 
@@ -307,6 +307,187 @@ def breaker_frames(W=64, H=48, N=6):
             if by > 2: cv.ball(bx, by, 1.3 - 0.15 * k, tail=(0.3, -1))
         out.append(cv.finish())
     return _sheet(out)
+
+
+# --- the cut's debris: pieces of white water, each its own shape, placed by the script where and when the cut throws them ---
+
+def _seg(cv, x0, y0, x1, y1, w0, w1=None):
+    """A tapered stroke from (x0, y0) (width w0) to (x1, y1) (width w1)."""
+    xx, yy = cv.xx, cv.yy; dx, dy = x1 - x0, y1 - y0; L2 = dx * dx + dy * dy or 1
+    u = np.clip(((xx - x0) * dx + (yy - y0) * dy) / L2, 0, 1)
+    d = np.hypot(xx - x0 - u * dx, yy - y0 - u * dy)
+    return d < w0 + ((w0 if w1 is None else w1) - w0) * u
+
+
+def _rows(rows):
+    return np.concatenate([_sheet(r) for r in rows], axis=0)
+
+
+def crown_frames(W=48, H=48, N=6, V=3):
+    """bw:azure_crown: where the cut's water strikes the ground - a crown of white spikes thrown up and out from one
+    point, their tips breaking off into beads that fall away. Upright; three different crowns."""
+    rows = []
+    for v in range(V):
+        r_ = random.Random(1300 + 17 * v); K = r_.randint(6, 9)
+        tilt = (-24, 0, 24)[v % 3]                                                      # (leaning the way the water was going)
+        sp = [(math.radians(r_.uniform(-165, -15) + tilt * 0.6), r_.choice((0.35, 0.5, 0.7, 0.9, 1.0)), r_.uniform(1.1, 2.4)) for _ in range(K)]
+        sp.append((math.radians(-90 + tilt + r_.uniform(-8, 8)), 1.1, 2.6))                     # (one tall spike near the middle)
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); ox, oy = W / 2 + r_.uniform(-2, 2) * 0, H - 5
+            grow = min(1.0, (f + 1) / 2.5); brk = max(0.0, (f - 2) / (N - 3)); m = np.zeros(cv.xx.shape, bool)
+            for k, (a, L, w) in enumerate(sp):
+                Lk = (H - 10) * L * grow * (1 - 0.35 * brk); ex, ey = ox + math.cos(a) * Lk * 0.8, oy + math.sin(a) * Lk
+                bend = 0.18 * (1 if math.cos(a) > 0 else -1) * Lk                               # (each one leans out as it rises)
+                mx, my = (ox + ex) / 2 + bend * 0.4, (oy + ey) / 2
+                m |= _seg(cv, ox + math.cos(a) * 2, oy, mx, my, w * 1.25, w * 0.8) | _seg(cv, mx, my, ex, ey, w * 0.8, 0.35)
+                if brk > 0:                                                                     # its tip breaks off and flies on
+                    dd = 4 + 9 * brk; bx, by = ex + math.cos(a) * dd + bend * 0.3, ey + math.sin(a) * dd + 10 * brk ** 2
+                    if 2 < bx < W - 2 and 2 < by < H - 2: cv.ball(bx, by, max(0.9, w * 0.7 * (1 - 0.4 * brk)), tail=(math.cos(a), math.sin(a) + brk))
+            m |= (np.hypot((cv.xx - ox) / 1.9, cv.yy - oy) < 5.5 - 1.5 * brk) & (cv.yy < oy + 2)    # the white mound at its foot
+            m &= ~((np.abs(cv.xx - ox - 3 + 2 * v) < 0.7) & (cv.yy > oy - 2))                      # (split at its foot)
+            m &= cv.yy < H - 2
+            cv.put(m, WHITE); cv.level[m] = 9; cv.body |= m
+            rh = random.Random(1390 + v)
+            for k in range(3):                                                                # (a few royal holes in the white, low in it)
+                hx, hy = ox + rh.uniform(-5, 5), oy - rh.uniform(1, 6) * grow
+                cv.put(m & (np.hypot(cv.xx - hx, (cv.yy - hy) * 1.7) < 1.1 - 0.4 * brk), BASE)
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
+def fan_frames(W=64, H=32, N=6, V=3):
+    """bw:azure_fan: a fan of spray torn off the cut's leading edge - broken white streaks and beads spreading forward
+    (to the right: the particle turns it to the way it flies) and thinning out."""
+    rows = []
+    for v in range(V):
+        r_ = random.Random(1400 + 23 * v); K = r_.randint(7, 10)
+        ln = [(math.radians(r_.uniform(-28, 28)), r_.choice((0.35, 0.55, 0.75, 1.0)), r_.uniform(0.5, 1.6), r_.random()) for _ in range(K)]
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); ox, oy = 4, H / 2; ph = f / (N - 1); m = np.zeros(cv.xx.shape, bool)
+            for a, L, w, q in ln:
+                Lk = (W - 10) * L * (0.45 + 0.55 * min(1.0, ph * 1.6)); s0 = Lk * min(0.85, ph * 0.9)      # (the near end lets go first)
+                ca, sa = math.cos(a), math.sin(a)
+                nj = 2 + int(q * 3)
+                for j in range(nj):                                                             # each streak broken in uneven pieces
+                    u0, u1 = s0 + (Lk - s0) * (j / nj + 0.05 * q), s0 + (Lk - s0) * ((j + 1) / nj - 0.04 - 0.18 * ((j + q * 7) % 1))
+                    if u1 > u0 + 0.8: m |= _seg(cv, ox + ca * u0, oy + sa * u0, ox + ca * u1, oy + sa * u1 + 1.2 * ph * (u1 / W), w * (1 - 0.5 * ph) * (0.6 + 0.4 * j / 2), 0.3)
+                bx, by = ox + ca * (Lk + 3), oy + sa * (Lk + 3) + 2 * ph
+                if bx < W - 3 and 2 < by < H - 2: cv.ball(bx, by, w * (1.1 - 0.4 * ph), tail=(ca, sa))
+            cv.put(m, WHITE); cv.level[m] = 9; cv.body |= m
+            if ph < 0.5: cv.clump(ox + 3, oy, 3.8 * (1 - ph * 1.4), 1450 + 23 * v + f)                # (the white it tore from)
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
+def _shard(cv, cx, cy, L, wid, ang, seed, pts=3):
+    """An angular shard of foam: a broken polygon with `pts` long points, no round edge anywhere."""
+    r_ = random.Random(seed); xx, yy = cv.xx - cx, cv.yy - cy
+    th = np.arctan2(yy, xx) - ang; rr = np.hypot(xx, yy)
+    prof = np.full(th.shape, wid * 0.55)
+    for q in range(pts):                                                                # long points, each at its own angle and length
+        a0 = r_.uniform(-1.4, 1.4) + (math.pi if q == 1 else 0); Lq = L * r_.uniform(0.45, 0.9) if q else L     # (uneven: not a propeller)
+        d = np.abs(np.angle(np.exp(1j * (th - a0))))
+        prof = np.maximum(prof, Lq * np.clip(1 - d / r_.uniform(0.6, 1.0), 0, 1) ** 0.8)
+    prof *= 1 - 0.18 * (np.sin(th * 5 + r_.uniform(0, 6)) > 0.7) + 0.12 * (np.sin(th * 11 + r_.uniform(0, 6)) > 0.8)   # (notches and nicks)
+    return rr < prof
+
+
+def chunk_frames(W=32, H=32, N=6, V=3):
+    """bw:azure_chunk: a shard of foam broken off the wave's edge - angular, two or three long points - tumbling and
+    splitting into smaller shards and beads. Three different shards."""
+    rows = []
+    for v in range(V):
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); ph = f / (N - 1); r_ = random.Random(1500 + 31 * v)
+            m = np.zeros(cv.xx.shape, bool)
+            if ph < 0.8:
+                m |= _shard(cv, W / 2 - 2 * ph, H / 2, 11 * (1 - 0.3 * ph), 7.5 * (1 - 0.3 * ph), 0.4 * v + 0.3 * f, 1500 + 31 * v, 2 + v % 2)
+                if ph > 0.25: m |= _shard(cv, W / 2 + 4 + 6 * ph, H / 2 + 5 * ph, 5 * (1 - 0.4 * ph), 2.4, 1.3 + v, 1520 + v, 2)
+            cv.put(m, WHITE); cv.level[m] = 9; cv.body |= m
+            cv.put(m & (np.abs(cv.yy - H / 2 - 0.4 * (cv.xx - W / 2)) < 0.45) & (cv.xx > W / 2 + 1) & (cv.xx < W / 2 + 5), SKYC)   # (a short pale crack, off-centre)
+            for k in range(int(5 * ph)):
+                a = r_.uniform(0, math.tau); d = 7 + 8 * ph * r_.uniform(0.6, 1.2)
+                bx, by = W / 2 + math.cos(a) * d, H / 2 + math.sin(a) * d * 0.8
+                if 2 < bx < W - 2 and 2 < by < H - 2: cv.ball(bx, by, max(0.8, 1.6 - ph), tail=(math.cos(a), math.sin(a)))
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
+def beads_frames(W=48, H=16, N=5, V=3):
+    """bw:azure_beads: a string of water flung off the cut - teardrops along a bending line, biggest in front (the
+    particle turns it to the way it flies), uneven in size and gap, drawing apart as it goes."""
+    rows = []
+    for v in range(V):
+        r_ = random.Random(1600 + 13 * v); K = r_.randint(4, 7); bend = r_.uniform(-3.5, 3.5)
+        sz = sorted([r_.uniform(0.9, 2.8) for _ in range(K)], reverse=True); sz[1] = min(sz[1], sz[0] * 0.6)   # (one big head)
+        gaps = [r_.uniform(3.5, 7.0) for _ in range(K)]
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); ph = f / (N - 1); x = W - 5
+            for k in range(K):
+                u = (W - 5 - x) / (W - 8); y = H / 2 + bend * (u ** 2) * (1 + 0.5 * ph) + (k % 2 - 0.5) * r_.uniform(0, 1.2)
+                if x > 3 and 2 < y < H - 2: cv.ball(x, y, max(0.7, sz[k] * (1 - 0.25 * ph)), tail=(1, 2 * bend * u / W))
+                x -= gaps[k] * (1 + 0.4 * ph)
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
+def mist_frames(W=48, H=48, N=6, V=2):
+    """bw:azure_mist: the fine spray hanging where the water passed - white specks and short dashes, a few royal-blue
+    ones among them, spreading and going out."""
+    rows = []
+    for v in range(V):
+        r_ = random.Random(1700 + 7 * v)
+        pts = [(r_.uniform(0, math.tau), r_.uniform(0.15, 1.0), r_.choice((0.8, 1.0, 1.0, 1.3, 1.6)), r_.random()) for _ in range(26)]
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); ph = f / (N - 1); m = np.zeros(cv.xx.shape, bool); mb = np.zeros(cv.xx.shape, bool)
+            for a, d, sz, q in pts:
+                if q < ph * 0.7: continue                                                       # (going out a few at a time)
+                R = (W / 2 - 4) * d * (0.45 + 0.55 * ph); x, y = W / 2 + math.cos(a) * R, H / 2 + math.sin(a) * R * 0.8 + 3 * ph * d
+                r0 = sz * (1 - 0.4 * ph) * 0.75
+                mk = _seg(cv, x, y, x + math.cos(a) * sz * 1.6, y + math.sin(a) * sz * 1.6, r0, 0.2) if q > 0.6 else (np.hypot(cv.xx - x, cv.yy - y) < r0)
+                if q < 0.18: mb |= mk
+                else: m |= mk
+            cv.put(m, WHITE); cv.put(mb & ~m, BASE); cv.level[m] = 9; cv.level[mb & ~m] = 2; cv.body |= m | mb
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
+def lace_frames(W=64, H=24, N=6, V=2):
+    """bw:azure_lace: foam left lying where the water came down - an open, jagged crescent of white, a few pale holes in
+    it, tearing into pieces and going. Lies flat on the ground."""
+    rows = []
+    for v in range(V):
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); xx, yy = cv.xx, cv.yy; ph = f / (N - 1)
+            u = np.clip((xx - 4) / (W - 8), 0, 1); mid = H - 6 - (H - 12) * np.sin(u * math.pi) * (0.8 + 0.2 * v)
+            wid = (2.6 + 1.6 * np.sin(u * math.pi)) * (1 - 0.35 * ph) * (1 + 0.35 * np.sin(xx * 0.9 + v * 2) * (np.sin(xx * 0.37) > 0))
+            band = (np.abs(yy - mid) < wid) & (xx > 4) & (xx < W - 4)
+            pk = _noise(xx * 0.35, v * 9.0 + 0 * yy, 1870 + v)
+            band |= (yy < mid) & (yy > mid - wid - 4.5 * np.clip((pk - 0.72) / 0.28, 0, 1)) & (xx > 6) & (xx < W - 6)   # (a few uneven points thrown up off it)
+            gone = band & (_noise(xx * 0.2, yy * 0.3 + v * 3, 1850 + v) > 0.97 - 0.8 * ph ** 1.2)
+            band &= ~gone
+            cv.put(band, WHITE); cv.level[band] = 9; cv.body |= band
+            holes = band & (_noise(xx * 0.4, yy * 0.6 + v * 7, 1800 + v) > 0.82) & (np.abs(yy - mid) < wid * 0.6); cv.put(holes, SKYC)
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
+DEBRIS = {  # name: (painter, frame w, h, frames, variants, facing)
+    "crown": (crown_frames, 48, 48, 6, 3, "lookat_y"), "fan": (fan_frames, 64, 32, 6, 3, "lookat_direction"),
+    "chunk": (chunk_frames, 32, 32, 6, 3, "lookat_xyz"), "beads": (beads_frames, 48, 16, 5, 3, "lookat_direction"),
+    "mist": (mist_frames, 48, 48, 6, 2, "lookat_xyz"), "lace": (lace_frames, 64, 24, 6, 2, "emitter_transform_xz")}
 
 
 def save(arr, path):

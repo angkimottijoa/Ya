@@ -605,8 +605,8 @@ export function elementSkill(player, st, cur, h) {
  *   storm - a broken, jagged arc: short bolts and threads of light jumping from point to point, static at both ends
  *   frost - the air freezes behind the blade: chips of ice and snow along the arc, crystals at its end
  */
-export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
-  if (el === "azure") { azureSpray(dim, centre, S, T, radius, sweep, big); azureBreakers(dim, centre, S, T, radius, sweep, big); el = "tide"; }      // (its spray flies on its own; its lightning crackles on the cut separately)
+export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = centre.y - 1.2) {
+  if (el === "azure") { azureDebris(dim, centre, S, T, radius, sweep, big, floorY); el = "tide"; }      // (its spray flies on its own; its lightning crackles on the cut separately)
   const th = ELEMENTS[el].palette[1], turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * (el === "ember" ? 2.0 : 1.1)));      // fire stands closer together
   const pt = (a, r = radius) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
   const tan = a => ({ x: -S.x * Math.sin(a) + T.x * Math.cos(a), y: -S.y * Math.sin(a) + T.y * Math.cos(a), z: -S.z * Math.sin(a) + T.z * Math.cos(a) });
@@ -670,6 +670,69 @@ export function azureSpray(dim, centre, S, T, radius, sweep, big) {
     after(Math.floor(k * 3 / (n + 1)), () => burst(a + (Math.random() - 0.5) * 0.15, radius * (1.0 + Math.random() * 0.15), (0.7 + Math.random() * 0.5) * k_, 3 + Math.random() * 3, 0.55 + Math.random() * 0.3));
     if (k % 2 === 0) after(4 + Math.floor(Math.random() * 4), () => burst(a, radius * (0.85 + Math.random() * 0.3), (0.45 + Math.random() * 0.3) * k_, 1.5 + Math.random() * 2, 0.5 + Math.random() * 0.25));
   }
+}
+
+/**
+ * The white water the Azure Dragon's cut throws off, apart from its painted picture: pieces of different shapes
+ * (waterstyle.DEBRIS: crown, fan, chunk, beads, mist, lace), each put where that kind of water would come off the cut
+ * and when, as the blade passes along the arc in its three ticks:
+ *  - at the leading edge, as it passes each point: a fan of spray torn forward and out, and now and then a string of beads;
+ *  - off the wave's outer edge, a little behind: clumps of foam peeling away and tumbling;
+ *  - on the inner side, after it: fine mist left hanging;
+ *  - wherever the cut runs along the ground: a crown of white thrown up there, and foam lace left lying;
+ *  - where the cut ends: the water it carried flung on ahead - fans, beads, a clump, a breaking wave;
+ *  - and a few ticks later, under the parts of the cut that were in the air: that water landing, small crowns and lace.
+ */
+export function azureDebris(dim, centre, S, T, radius, sweep, big, floorY) {
+  const turn = Math.min(sweep, 360) * Math.PI / 180, k_ = big ? 1.25 : 1, rnd = (a, b) => a + Math.random() * (b - a);
+  const span = Math.round(((sweep > 300 ? 6 : 3) / 20 + 0.2) * 1.25 * 20 * 0.7);          // the ticks the picture takes to sweep the arc (elementStroke's life, to its peak)
+  const tickAt = a => Math.min(span, Math.round(span * a / turn));                           // when the blade's edge reaches angle `a`: nothing comes off before it
+  const V = { crown: 3, fan: 3, chunk: 3, beads: 3, mist: 2, lace: 2 };
+  const at = (a, r) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
+  const dirs = a => { const c = Math.cos(a), s = Math.sin(a); return [{ x: S.x * c + T.x * s, y: S.y * c + T.y * s, z: S.z * c + T.z * s }, { x: -S.x * s + T.x * c, y: -S.y * s + T.y * c, z: -S.z * s + T.z * c }]; };
+  const mix = (o, t, wo, wt, up = 0, j = 0.3) => ({ x: o.x * wo + t.x * wt + (Math.random() - 0.5) * j, y: o.y * wo + t.y * wt + up + (Math.random() - 0.5) * j, z: o.z * wo + t.z * wt + (Math.random() - 0.5) * j });
+  const piece = (kind, p, d, size, speed, life) => {
+    const l = Math.hypot(d.x, d.y, d.z) || 1;
+    try {
+      const v = new MolangVariableMap();
+      v.setFloat("variable.dx", d.x / l); v.setFloat("variable.dy", d.y / l); v.setFloat("variable.dz", d.z / l);
+      v.setFloat("variable.speed", speed); v.setFloat("variable.size", size * k_); v.setFloat("variable.life", life);
+      dim.spawnParticle(`bw:azure_${kind}${Math.floor(Math.random() * V[kind])}`, p, v);
+    } catch { /* particle unavailable */ }
+  };
+  // The water breaks off in clusters - at the two tips and at one or two places along the way - and only thinly between.
+  const knots = [turn, turn * rnd(0.04, 0.14), turn * rnd(0.35, 0.65)]; if (turn > 4) knots.push(turn * rnd(0.7, 0.85));
+  const heat = a => 0.22 + Math.max(...knots.map(q => Math.exp(-(((a - q) / (turn * 0.07)) ** 2))));
+  const strike = (a, p, d, main) => {                        // the water striking the floor: one big crown leaning the way the cut goes, spray skidding off both sides
+    piece("crown", { x: p.x, y: floorY + (main ? 2.6 : 1.4) * k_ * 0.4, z: p.z }, { x: 0, y: 1, z: 0 }, main ? rnd(2.4, 3.0) : rnd(1.2, 1.6), 0, main ? 0.6 : 0.45);
+    if (!main) return;
+    for (const sd of [-1, 1]) piece("fan", { x: p.x, y: floorY + 0.25, z: p.z }, { x: d.x * 0.8 + sd * d.z * 0.7, y: 0.25, z: d.z * 0.8 - sd * d.x * 0.7 }, rnd(1.2, 1.7), rnd(4, 6), 0.4);
+    after(1, () => piece("lace", { x: p.x + d.x * 0.4, y: floorY + 0.04, z: p.z + d.z * 0.4 }, { x: 1, y: 0, z: 0 }, rnd(1.0, 1.4), 0, 0.9));
+  };
+  const steps = Math.max(10, Math.round(turn * radius * 2.2)); let lastHit = -9, chunks = 0;
+  for (let k = 0; k <= steps; k++) {
+    const a = Math.min(turn, Math.max(0, turn * (k + (Math.random() - 0.5) * 0.8) / steps)), h = heat(a), [out, tan] = dirs(a), p = at(a, radius * 0.75), tk = tickAt(a);
+    after(tk, () => {
+      if (Math.random() < 0.55 * h) piece("fan", at(a, radius * rnd(0.86, 0.98)), mix(tan, out, 0.85, 0.45, 0.12), rnd(0.8, 1.5), rnd(3, 5.5), rnd(0.3, 0.45));   // torn off the leading edge as it passes
+      if (Math.random() < 0.22 * h) piece("beads", at(a, radius * rnd(0.88, 0.98)), mix(tan, out, 0.55, 0.75, 0.35), rnd(0.7, 1.2), rnd(5, 7.5), rnd(0.45, 0.6));
+      const g = at(a, radius * 0.9);
+      if (g.y < floorY + 0.45 && k - lastHit >= 4) { lastHit = k; strike(a, { x: g.x, z: g.z }, tan, true); }   // the ribbon running into the floor
+    });
+    if (Math.random() < 0.3 * h && chunks < 10) { chunks++; after(tk + 1, () => piece("chunk", at(a - 0.06, radius * rnd(0.85, 1.0)), mix(out, tan, 1, 0.3, 0.3), rnd(0.35, 0.55), rnd(1.6, 3), rnd(0.5, 0.7))); }   // foam peeling off its outer edge, just behind the blade
+    if (Math.random() < 0.28 * h) after(tk + 1 + Math.floor(Math.random() * 2), () => piece("mist", at(a - 0.1, radius * rnd(0.5, 0.7)), mix(out, tan, -0.3, -0.3, 0.1, 0.5), rnd(0.8, 1.3), rnd(0.3, 0.8), rnd(0.6, 0.85)));   // hanging behind it
+    const q = at(a, radius * rnd(0.72, 0.92));
+    if (q.y >= floorY + 0.45 && Math.random() < 0.2 * h) {    // what it carried through the air comes down under it, a little later
+      const fall = Math.sqrt(2 * (q.y - floorY) / 9) * 20;
+      after(Math.min(12, tk + 3 + Math.round(fall * 0.45 + Math.random() * 2)), () => strike(a, { x: q.x, z: q.z }, tan, false));
+    }
+  }
+  const [oE, tE] = dirs(turn), e = at(turn, radius * 0.8);  // where it ends: the water it carried, flung on ahead
+  after(span, () => {
+    for (const w of [-0.5, 0.1, 0.6]) piece("fan", e, mix(tE, oE, 1, w, 0.15), rnd(1.3, 1.8), rnd(4, 6), rnd(0.4, 0.5));
+    piece("beads", e, mix(tE, oE, 1, 0.3, 0.4), 1.2, 7, 0.6); piece("beads", e, mix(tE, oE, 1, -0.4, 0.25), 1.0, 6, 0.55);
+    piece("chunk", e, mix(tE, oE, 0.7, 0.6, 0.3), 0.5, 3, 0.6); piece("mist", e, mix(tE, oE, 0.4, 0, 0.1), 1.4, 1, 0.8);
+    if (e.y < floorY + 0.8) strike(turn, e, tE, true);
+  });
 }
 
 /**

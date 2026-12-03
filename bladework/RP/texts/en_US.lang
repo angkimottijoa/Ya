@@ -1,4 +1,4 @@
-pack.name=Bladework Combat v4.42
+pack.name=Bladework Combat v4.43
 pack.description=Combos, dodges, guards, parries and weapon arts.
 item.bw.iron_blade.name=Steel Blade
 item.bw.iron_spear.name=Steel Spear
@@ -59,7 +59,7 @@ bw.msg.mode_on=§aBattle mode ON
 bw.msg.mode_off=§7Battle mode OFF
 bw.msg.welcome=§6[Bladework]§r Use the §eCombat Codex§r to see the controls and settings.
 bw.msg.nostamina=§cNot enough stamina
-bw.ui.title=Combat Codex - v4.42
+bw.ui.title=Combat Codex - v4.43
 bw.ui.body=Bladework combat system settings.
 bw.ui.mode=Battle mode: %s
 bw.ui.hud=HUD: %s

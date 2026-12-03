@@ -1266,6 +1266,11 @@ def build(rp, particle):
     # the Azure Dragon's spray, apart from its cut: one burst of water thrown off along (dx, dy, dz) at `speed`, falling
     # back under gravity as it plays out - a crown of water fingers with foam on their tips, breaking into foam and drops
     waterstyle.SCALE = 2; waterstyle.save(waterstyle.spray_frames(), os.path.join(folder, "bw_el_spray.png")); waterstyle.SCALE = 1
+    waterstyle.SCALE = 2                                                                 # the cut's debris: each piece its own shape, and each in a few variants
+    for n_, (fn_, w_, h_, nf_, nv_, face_) in waterstyle.DEBRIS.items():
+        rows_ = fn_()
+        for v_ in range(nv_): waterstyle.save(rows_[v_ * h_ * 2:(v_ + 1) * h_ * 2], os.path.join(folder, f"bw_el_d_{n_}{v_}.png"))
+    waterstyle.SCALE = 1
     waterstyle.SCALE = 2; _bk = waterstyle.breaker_frames(); waterstyle.SCALE = 1
     waterstyle.save(_bk, os.path.join(folder, "bw_el_breaker.png"))
     waterstyle.save(np.concatenate([fr[:, ::-1] for fr in np.split(_bk, 6, axis=1)], axis=1), os.path.join(folder, "bw_el_breaker_l.png"))   # (the same, breaking the other way)
@@ -1278,6 +1283,24 @@ def build(rp, particle):
         "minecraft:particle_initial_spin": {"rotation": "math.random(-25, 25)", "rotation_rate": "math.random(-40, 40)"},
         "minecraft:particle_appearance_billboard": {"size": [f"variable.size*(0.75+0.5*{AGE})", f"variable.size*(0.75+0.5*{AGE})"], "facing_camera_mode": "lookat_xyz", "uv": flip(48, 48, 6)},
         "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}, tex="bw_el_spray", material="particles_alpha")
+    # the cut's debris (see waterstyle.DEBRIS): thrown along (dx, dy, dz) at `speed`, `size` blocks across, for `life` s;
+    # a fan and a string of beads point the way they are thrown, a crown stands upright, lace lies flat on the ground
+    for n_, (fn_, w_, h_, nf_, nv_, face_) in waterstyle.DEBRIS.items():
+        grav_ = {"crown": -2, "fan": -6, "chunk": -9, "beads": -10, "mist": -1.5, "lace": 0}[n_]
+        drag_ = {"crown": 4, "fan": 3, "chunk": 1.4, "beads": 1.2, "mist": 3.5, "lace": 6}[n_]
+        bb_ = {"size": ["variable.size*0.5", f"variable.size*{0.5 * h_ / w_:.4f}"], "facing_camera_mode": face_, "uv": flip(w_, h_, nf_)}
+        if face_ == "lookat_direction": bb_["direction"] = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
+        for v_ in range(nv_):
+            comp_ = {
+                "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+                "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+                "minecraft:particle_initial_speed": "variable.speed",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, grav_, 0], "linear_drag_coefficient": drag_},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+                "minecraft:particle_appearance_billboard": bb_,
+                "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}
+            if n_ in ("chunk", "mist"): comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-90, 90)"}
+            particle(f"bw:azure_{n_}{v_}", comp_, tex=f"bw_el_d_{n_}{v_}", material="particles_alpha")
     for pid_, tex_ in (("bw:azure_breaker", "bw_el_breaker"), ("bw:azure_breaker_l", "bw_el_breaker_l")):   # white waves breaking, thrown off the cut
         particle(pid_, {
             "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},

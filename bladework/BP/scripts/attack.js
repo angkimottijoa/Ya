@@ -248,7 +248,7 @@ function drawArc(player, st, cur, s, theme) {
   const axis = unit(s.n), big = cur.isSkill || cur.move.heavy ? 1.2 : 1;
   if (cur.w.el) {                                 // an elemental blade leaves more than a coloured stroke
     const f0 = unit(s.from), k0 = dot(f0, axis), start = unit([f0[0] - axis[0] * k0, f0[1] - axis[1] * k0, f0[2] - axis[2] * k0]);
-    elementArc(dim, cur.w.el, centre, world(start), world(cross(axis, start)), s.r * big, s.s, big > 1);
+    elementArc(dim, cur.w.el, centre, world(start), world(cross(axis, start)), s.r * big, s.s, big > 1, o.y);
     if (cur.w.el === "storm" || cur.w.el === "azure") crackle(dim, centre, s.r * big, big > 1 ? 14 : cur.w.el === "azure" ? 6 : 9, cur.w.el === "storm" ? player : null);          // and it keeps crackling there
   }
   if (mode !== 1) {
