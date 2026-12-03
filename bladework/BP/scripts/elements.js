@@ -606,7 +606,7 @@ export function elementSkill(player, st, cur, h) {
  *   frost - the air freezes behind the blade: chips of ice and snow along the arc, crystals at its end
  */
 export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
-  if (el === "azure") { azureSpray(dim, centre, S, T, radius, sweep, big); el = "tide"; }      // (its spray flies on its own; its lightning crackles on the cut separately)
+  if (el === "azure") { azureSpray(dim, centre, S, T, radius, sweep, big); azureBreakers(dim, centre, S, T, radius, sweep, big); el = "tide"; }      // (its spray flies on its own; its lightning crackles on the cut separately)
   const th = ELEMENTS[el].palette[1], turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * (el === "ember" ? 2.0 : 1.1)));      // fire stands closer together
   const pt = (a, r = radius) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
   const tan = a => ({ x: -S.x * Math.sin(a) + T.x * Math.cos(a), y: -S.y * Math.sin(a) + T.y * Math.cos(a), z: -S.z * Math.sin(a) + T.z * Math.cos(a) });
@@ -670,6 +670,46 @@ export function azureSpray(dim, centre, S, T, radius, sweep, big) {
     after(Math.floor(k * 3 / (n + 1)), () => burst(a + (Math.random() - 0.5) * 0.15, radius * (1.0 + Math.random() * 0.15), (0.7 + Math.random() * 0.5) * k_, 3 + Math.random() * 3, 0.55 + Math.random() * 0.3));
     if (k % 2 === 0) after(4 + Math.floor(Math.random() * 4), () => burst(a, radius * (0.85 + Math.random() * 0.3), (0.45 + Math.random() * 0.3) * k_, 1.5 + Math.random() * 2, 0.5 + Math.random() * 0.25));
   }
+}
+
+/**
+ * White waves breaking, apart from the painted cut (bw:azure_breaker, and _l breaking the other way): a lot of them,
+ * thrown every way from the arc as the blade passes - out from the cut, up off it, to both sides of its plane, and
+ * ahead along it - then a ring of them low around the swing as the water lands, and a big one off each end.
+ */
+export function azureBreakers(dim, centre, S, T, radius, sweep, big) {
+  const turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * 1.1)), k_ = big ? 1.35 : 1;
+  const N = { x: S.y * T.z - S.z * T.y, y: S.z * T.x - S.x * T.z, z: S.x * T.y - S.y * T.x };
+  const at = (a, r) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
+  const one = (p, d, size, speed, life) => {
+    const l = Math.hypot(d.x, d.y, d.z) || 1;
+    try {
+      const v = new MolangVariableMap();
+      v.setFloat("variable.dx", d.x / l); v.setFloat("variable.dy", d.y / l); v.setFloat("variable.dz", d.z / l);
+      v.setFloat("variable.speed", speed); v.setFloat("variable.size", size * k_); v.setFloat("variable.life", life);
+      dim.spawnParticle(Math.random() < 0.5 ? "bw:azure_breaker" : "bw:azure_breaker_l", p, v);
+    } catch { /* particle unavailable */ }
+  };
+  const jit = (d, j) => ({ x: d.x + (Math.random() - 0.5) * j, y: d.y + (Math.random() - 0.5) * j, z: d.z + (Math.random() - 0.5) * j });
+  for (let k = 0; k <= n; k++) {
+    const a = turn * k / n, c = Math.cos(a), s = Math.sin(a);
+    const out = { x: S.x * c + T.x * s, y: S.y * c + T.y * s, z: S.z * c + T.z * s }, tan = { x: -S.x * s + T.x * c, y: -S.y * s + T.y * c, z: -S.z * s + T.z * c };
+    after(Math.floor(k * 3 / (n + 1)), () => {
+      const p = at(a, radius * (0.95 + Math.random() * 0.15));
+      one(p, jit({ x: out.x, y: out.y + 0.4, z: out.z }, 0.4), 1.4 + Math.random() * 0.8, 2.5 + Math.random() * 2, 0.5 + Math.random() * 0.25);   // out from the cut
+      const side = k % 2 ? 1 : -1;                                                                                                                 // to one side of its plane, alternating
+      one(p, jit({ x: N.x * side + out.x * 0.4, y: N.y * side + out.y * 0.4 + 0.3, z: N.z * side + out.z * 0.4 }, 0.5), 1.1 + Math.random() * 0.7, 2 + Math.random() * 2, 0.45 + Math.random() * 0.25);
+      if (k % 2 === 0) one(p, jit({ x: tan.x, y: tan.y + 0.2, z: tan.z }, 0.5), 1.0 + Math.random() * 0.6, 3 + Math.random() * 2, 0.4 + Math.random() * 0.2);  // ahead along it
+      if (k % 3 === 1) one(p, jit({ x: 0, y: 1, z: 0 }, 0.6), 0.9 + Math.random() * 0.6, 2.5 + Math.random() * 1.5, 0.5 + Math.random() * 0.2);              // up off it
+    });
+  }
+  after(0, () => one(at(0, radius), jit({ x: -T.x, y: -T.y + 0.3, z: -T.z }, 0.3), 2.4, 2, 0.7));                                                  // a big one off each end
+  after(3, () => one(at(turn, radius), jit({ x: -S.x * Math.sin(turn) + T.x * Math.cos(turn), y: 0.3, z: -S.z * Math.sin(turn) + T.z * Math.cos(turn) }, 0.3), 2.6, 2.5, 0.75));
+  const ring = big ? 10 : 7;                                                                                                                         // and a ring of them low as the water lands
+  for (let k = 0; k < ring; k++) after(5 + Math.floor(Math.random() * 4), () => {
+    const b = k / ring * 6.283 + Math.random() * 0.4, r = radius * (0.7 + Math.random() * 0.4);
+    one({ x: centre.x + Math.cos(b) * r, y: centre.y - 0.9, z: centre.z + Math.sin(b) * r }, { x: Math.cos(b), y: 0.25, z: Math.sin(b) }, 1.2 + Math.random() * 0.7, 1.5 + Math.random() * 1.5, 0.5 + Math.random() * 0.25);
+  });
 }
 
 /**

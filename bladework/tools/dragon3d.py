@@ -19,15 +19,16 @@ import numpy as np
 from PIL import Image
 from rig import _rot, _mat, flip
 
-INK, NAVY, COBALT, ROYAL, AZ, AZ2, CY, SKYC, LCY, ICE, ICE2, PERI, WHITE = ((14, 42, 140), (14, 42, 140), (18, 80, 208), (22, 103, 224), (26, 134, 242), (30, 150, 255), (37, 196, 255),
-                                                                           (90, 208, 255), (143, 233, 255), (198, 224, 250), (214, 236, 255), (156, 192, 240), (255, 255, 255))
-MOUTH, GUM = (16, 54, 160), (22, 90, 210)
+# deep, as the water cut is drawn (elemfx.stroke_azure_tide): navy, royal blue, cyan kept for lines and the lit band
+INK, NAVY, COBALT, ROYAL, AZ, AZ2, CY, SKYC, LCY, ICE, ICE2, PERI, WHITE = ((8, 20, 54), (11, 31, 79), (16, 44, 112), (22, 66, 160), (31, 95, 208), (40, 118, 222), (63, 192, 240),
+                                                                           (120, 206, 246), (191, 244, 255), (206, 228, 250), (222, 240, 255), (150, 184, 232), (255, 255, 255))
+MOUTH, GUM = (11, 31, 79), (22, 66, 160)
 # material: (darkest, dark, base, light, highlight) - the colours of the author's own picture of the dragon: a body of
 # azure with a broad band of bright cyan along it, royal blue only low down and on the armour, and foam of pure white,
 # ice blue in its shade
-MATS = {"dark": (COBALT, COBALT, ROYAL, AZ, AZ2), "deep": ((11, 37, 144), (12, 46, 168), (12, 46, 168), COBALT, ROYAL), "mid": (ROYAL, ROYAL, AZ, AZ2, CY), "light": (AZ, AZ2, CY, SKYC, LCY),
-        "band": (AZ2, CY, CY, LCY, ICE2), "belly": (SKYC, LCY, ICE, ICE2, WHITE), "foam": (PERI, ICE, WHITE, WHITE, WHITE), "ice": (PERI, ICE, ICE2, WHITE, WHITE),
-        "wet": (AZ2, CY, SKYC, LCY, ICE2), "horn": (SKYC, LCY, ICE2, WHITE, WHITE), "glow": (LCY, ICE2, WHITE, WHITE, WHITE), "seam": (CY, (64, 204, 255), (111, 224, 255), (216, 248, 255), WHITE),
+MATS = {"dark": (COBALT, COBALT, ROYAL, AZ, AZ2), "deep": (NAVY, NAVY, NAVY, COBALT, ROYAL), "mid": (COBALT, COBALT, ROYAL, AZ, CY), "light": (ROYAL, ROYAL, AZ, AZ2, CY),
+        "band": (AZ, AZ2, AZ2, CY, LCY), "belly": (SKYC, LCY, ICE, ICE2, WHITE), "foam": (PERI, ICE, WHITE, WHITE, WHITE), "ice": (PERI, ICE, ICE2, WHITE, WHITE),
+        "wet": (ROYAL, AZ, AZ2, CY, LCY), "horn": (SKYC, LCY, ICE2, WHITE, WHITE), "glow": (LCY, ICE2, WHITE, WHITE, WHITE), "seam": (CY, (64, 204, 255), (111, 224, 255), (216, 248, 255), WHITE),
         "tooth": (ICE, ICE2, WHITE, WHITE, WHITE), "mouth": (INK, INK, MOUTH, GUM, GUM), "pupil": (NAVY, NAVY, COBALT, COBALT, ROYAL)}
 PALEMATS = ("foam", "ice", "horn", "tooth", "belly"); LIT = ("glow", "seam", "band")
 ORDER = list(MATS); SW = 32; SHADES = (1.0, 0.9, 0.8, 0.7, 0.6); TEX_W, TEX_H = 512, 512
@@ -285,6 +286,14 @@ def swatch(mat, rnd):
         for _ in range(count):
             ln = int(rnd.integers(4, 11)) if kind != 4 else int(rnd.integers(2, 5)); x, y = int(rnd.integers(0, SW)), int(rnd.integers(0, SW))
             for j in range(ln): img[y, (x + j) % SW] = c[kind]
+    if mat in ("dark", "deep", "mid", "light", "band", "wet"):                          # water running along it: undulating 1px lines, broken
+        for q in range(3):
+            y0, ph, amp = int(rnd.integers(0, SW)), float(rnd.uniform(0, 6.3)), float(rnd.uniform(1.0, 2.5))
+            for x in range(SW):
+                if math.sin(x * 0.5 + ph * 3) > -0.4: img[int(y0 + amp * math.sin(x / SW * 2 * math.pi + ph)) % SW, x] = c[4] if q == 0 else c[3]
+    if mat == "foam":                                                                    # royal-blue holes in the foam, as the cut's
+        for _ in range(3):
+            x, y = int(rnd.integers(2, SW - 4)), int(rnd.integers(2, SW - 3)); img[y:y + 2, x:x + 3] = AZ
     if mat in ("foam", "ice"):                                                           # sparse strokes of the foam's own shadow
         for _ in range(2 if mat == "ice" else 0): x, y = int(rnd.integers(0, SW - 5)), int(rnd.integers(0, SW)); img[y, x:x + int(rnd.integers(3, 6))] = c[0]
     if mat == "horn":

@@ -1160,8 +1160,10 @@ def build(rp, particle):
     folder = os.path.join(rp, "textures", "particle")
     flame(folder); lick(folder); surge(folder); lance(folder); DRAGON = dragon(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
     import waterstyle                                                                    # (all the water drawn as the Azure Dragon's cut is)
+    waterstyle.SCALE = 2                                                                 # (the small water sprites drawn at twice their size: finer lines)
     for n_, fn_ in (("bw_el_wave", waterstyle.wave_frames), ("bw_el_geyser", waterstyle.geyser_frames), ("bw_el_surge", waterstyle.surge_frames), ("bw_el_drop", waterstyle.drop), ("bw_el_bubble", waterstyle.bubble)):
         waterstyle.save(fn_(), os.path.join(folder, n_ + ".png"))
+    waterstyle.SCALE = 1
     one = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
            "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0}
     late = f"math.clamp((1-{AGE})*3.5, 0, 1)"                    # fully visible, then gone over the last third
@@ -1263,7 +1265,10 @@ def build(rp, particle):
     burst(12, "math.random(2.5,6)", [0, -13, 0], 1.2, "math.random(0.35,0.7)", 0.11, "bw_el_drop")                    # spray, falling back
     # the Azure Dragon's spray, apart from its cut: one burst of water thrown off along (dx, dy, dz) at `speed`, falling
     # back under gravity as it plays out - a crown of water fingers with foam on their tips, breaking into foam and drops
-    waterstyle.save(waterstyle.spray_frames(), os.path.join(folder, "bw_el_spray.png"))
+    waterstyle.SCALE = 2; waterstyle.save(waterstyle.spray_frames(), os.path.join(folder, "bw_el_spray.png")); waterstyle.SCALE = 1
+    waterstyle.SCALE = 2; _bk = waterstyle.breaker_frames(); waterstyle.SCALE = 1
+    waterstyle.save(_bk, os.path.join(folder, "bw_el_breaker.png"))
+    waterstyle.save(np.concatenate([fr[:, ::-1] for fr in np.split(_bk, 6, axis=1)], axis=1), os.path.join(folder, "bw_el_breaker_l.png"))   # (the same, breaking the other way)
     particle("bw:azure_spray", {
         "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
         "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
@@ -1273,6 +1278,16 @@ def build(rp, particle):
         "minecraft:particle_initial_spin": {"rotation": "math.random(-25, 25)", "rotation_rate": "math.random(-40, 40)"},
         "minecraft:particle_appearance_billboard": {"size": [f"variable.size*(0.75+0.5*{AGE})", f"variable.size*(0.75+0.5*{AGE})"], "facing_camera_mode": "lookat_xyz", "uv": flip(48, 48, 6)},
         "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}, tex="bw_el_spray", material="particles_alpha")
+    for pid_, tex_ in (("bw:azure_breaker", "bw_el_breaker"), ("bw:azure_breaker_l", "bw_el_breaker_l")):   # white waves breaking, thrown off the cut
+        particle(pid_, {
+            "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+            "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+            "minecraft:particle_initial_speed": "variable.speed",
+            "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, -4, 0], "linear_drag_coefficient": 2.2},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+            "minecraft:particle_initial_spin": {"rotation": "math.random(-12, 12)", "rotation_rate": "math.random(-15, 15)"},
+            "minecraft:particle_appearance_billboard": {"size": [f"variable.size*(0.8+0.45*{AGE})", f"variable.size*0.75*(0.8+0.45*{AGE})"], "facing_camera_mode": "lookat_xyz", "uv": flip(64, 48, 6)},
+            "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*3.5, 0, 1)"]}}, tex=tex_, material="particles_alpha")
     burst(7, "math.random(0.3,1.2)", [0, 2.6, 0], 1.5, "math.random(0.5,1.0)", 0.1, "bw_el_bubble", radius=0.6)      # bubbles, rising
     burst(16, "math.random(1,3.5)", [0, -1.8, 0], 2.2, "math.random(0.6,1.3)", 0.1, "bw_el_snow", radius=0.4)        # snow, drifting down
     burst(22, "math.random(3,8)", [0, -14, 0], 1.0, "math.random(0.4,0.9)", 0.14, "bw_el_chip")                      # ice bursting apart

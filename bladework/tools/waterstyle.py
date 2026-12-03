@@ -29,10 +29,14 @@ def _noise(x, y, seed=0):
     return (h(xi, yi) * (1 - sx) + h(xi + 1, yi) * sx) * (1 - sy) + (h(xi, yi + 1) * (1 - sx) + h(xi + 1, yi + 1) * sx) * sy
 
 
+SCALE = 1          # drawn at SCALE x the sprite's nominal size (same shapes, finer lines); the particle's UVs are fractions, so they hold
+
+
 class Canvas:
     def __init__(self, w, h):
-        self.w, self.h = w, h; self.img = np.zeros((h, w, 4)); self.yy, self.xx = np.mgrid[0:h, 0:w].astype(float)
-        self.body = np.zeros((h, w), bool); self.level = np.full((h, w), -1)
+        k = SCALE; self.w, self.h = w, h; H, W = int(h * k), int(w * k)
+        self.img = np.zeros((H, W, 4)); self.yy, self.xx = np.mgrid[0:H, 0:W].astype(float) / k
+        self.body = np.zeros((H, W), bool); self.level = np.full((H, W), -1)
     def put(self, m, col):
         self.img[m, :3] = col; self.img[m, 3] = 255
 
@@ -60,12 +64,16 @@ class Canvas:
             th = np.arctan2(yy - cy - oy, xx - cx - ox); sc = r_.randint(6, 9); ph = r_.uniform(0, 6)
             spk = (1 - np.abs(np.sin(th * (sc + 3) / 2 + ph))) ** 6 * (np.sin(th * 2.3 + ph * 2) > -0.2)
             m |= np.hypot(xx - cx - ox, yy - cy - oy) < rq * (0.82 + 0.18 * np.abs(np.sin(th * sc / 2 + q)) ** 0.35 + 0.5 * spk)
+        for q in range(r_.randint(1, 2)):                                               # (sharp tongues thrown off it, so even small ones aren't round)
+            a = r_.uniform(0, math.tau); L = rad * r_.uniform(0.55, 0.85); bx, by = cx + math.cos(a) * rad * 0.4, cy + math.sin(a) * rad * 0.4
+            al = (xx - bx) * math.cos(a) + (yy - by) * math.sin(a); pe = -(xx - bx) * math.sin(a) + (yy - by) * math.cos(a)
+            m |= (al > 0) & (al < L) & (np.abs(pe) < rad * 0.26 * (1 - al / L) + 0.25)
         under = self.img[..., 3] > 0
         self.put(m, WHITE)
         ring = np.zeros(m.shape, bool)
         for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)): ring |= np.roll(m, (dy, dx), (0, 1))
         ring &= ~m & under; self.put(ring, NAVY); self.level[ring] = 0
-        for q in range(r_.randint(1, 3) if rad >= 3.5 else 0):
+        for q in range(r_.randint(1, 3) if rad >= 3.5 else 1 if rad >= 2.5 else 0):
             hx, hy = cx + r_.uniform(-0.4, 0.4) * rad, cy + r_.uniform(-0.25, 0.25) * rad
             hole = m & (np.hypot(xx - hx, (yy - hy) * 1.6) < max(0.8, rad * r_.uniform(0.12, 0.22))); self.put(hole, BASE)
         self.level[m] = 9
@@ -87,8 +95,11 @@ class Canvas:
         for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)):
             nl = np.roll(lv, (dy, dx), (0, 1)); edge |= self.body & (nl > lv) & (nl < 9) & (lv >= 0)
         img[edge, :3] = (img[edge, :3] * 0.62).astype(int)
-        ring = np.zeros(a.shape, bool)
-        for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)): ring |= np.roll(a, (dy, dx), (0, 1))
+        ring = a.copy()
+        for _ in range(max(1, int(SCALE))):                                            # (the outline keeps its weight when drawn finer)
+            r2 = ring.copy()
+            for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)): r2 |= np.roll(ring, (dy, dx), (0, 1))
+            ring = r2
         ring &= ~a
         if "x" in open_sides: ring[:, 0] = False; ring[:, -1] = False
         img[ring, :3] = INK; img[ring, 3] = 255
@@ -111,10 +122,17 @@ def wave_frames(W=64, H=40, N=6):
         ink = np.abs(yy - (top + (H - top) * 0.55 + 1.5 * np.sin(xx * 0.25 + f))) < 0.6
         ink &= (xx > px_ - 18) & (xx < px_ + 8)
         cv.water(m, g, ink)
+        ct = float(np.interp(px_, xx[0], top[0])); rl = 6.0 + 1.5 * ph; hx, hy = px_ + 3, ct + rl            # (the lip: up over the crest and down in front)
+        dh = np.hypot(xx - hx, yy - hy); th = np.mod(np.arctan2(-(yy - hy), xx - hx) - math.pi * 0.95, math.tau)
+        prog = np.mod(-(np.arctan2(-(yy - hy), xx - hx) - math.pi * 0.95), math.tau) / math.radians(230)
+        lip = (prog <= 1) & (np.abs(dh - rl) < 2.4 * (1 - prog) + 0.6)
+        pocket = (dh < rl - 1.5) & (prog <= 1) & (yy > hy - rl * 0.3)
+        cv.put(pocket & ~m, NAVY); cv.put(lip, BASE); cv.put(lip & (dh > rl + 1.4 * (1 - prog)), HI)
+        cv.level[lip | (pocket & ~m)] = 2; cv.body |= lip | pocket
         r_ = random.Random(40 + f)                                                     # foam riding the crest, and its lip curling over
-        for k, ox in enumerate((-12, -6, 0, 6)):
+        for k, ox in enumerate((-13, -6, 0)):
             x = px_ + ox; cv.clump(x, float(np.interp(x, xx[0], top[0])) + 1, 4.2 + 1.2 * (k == 2) + 0.6 * math.sin(f + k), 300 + k + 7 * f)
-        cv.clump(px_ + 11, float(np.interp(px_ + 6, xx[0], top[0])) + 4 + 3 * ph, 3.6, 330 + f)
+        cv.clump(hx + rl * 0.6, hy + rl * 0.35, 3.2, 330 + f)                                 # (a foam cap where the lip falls)
         for k in range(3):                                                             # balls flung off ahead
             cv.ball(px_ + 14 + k * 5 + f * 1.5, 6 + k * 2 - f * 0.6, 2.2 - k * 0.5, tail=(1, -0.3))
         out.append(cv.finish())
@@ -127,14 +145,14 @@ def geyser_frames(W=48, H=128, N=6):
         cv = Canvas(W, H); xx, yy = cv.xx, cv.yy
         crown = 26 - 3 * math.sin(f * 1.05)                                             # the crown rises and falls
         cx = 24 + 2.2 * np.sin(yy * 0.07 + f * 1.05)
-        hw = 6.5 + 4.5 * np.clip((crown + 20 - yy) / 20, 0, 1) + 1.5 * np.sin(yy * 0.2 - f)
+        hw = 2.6 + 2.8 * np.clip((yy - crown) / (H - crown), 0, 1) + 4.0 * np.clip((crown + 10 - yy) / 10, 0, 1) + 0.5 * np.sin(yy * 0.2 - f)
         m = (np.abs(xx - cx) < hw) & (yy > crown - 6) & (yy < H - 2)
         g = 1 - np.abs(xx - cx - hw * 0.25) / np.maximum(hw, 1)                         # lit a little right of centre
         ink = (np.abs(xx - cx + hw * 0.45) < 0.6) & (np.sin(yy * 0.18 + f) > -0.3)
         cv.water(m, g, ink)
         for k in range(5):                                                             # clumps climbing its sides
             y = H - 14 - k * 19 - (f * 3) % 19; side = 1 if k % 2 else -1
-            cv.clump(float(24 + side * (7 + k * 0.6)), y, 3.6 + k * 0.3, 500 + k + 11 * f)
+            cv.clump(float(24 + side * (3.5 + k * 0.5)), y, 3.0 + k * 0.25, 500 + k + 11 * f)
         for k, (ox, oy, rad) in enumerate(((0, 0, 9.5), (-8, 5, 7), (8, 5, 7.5), (-4, -7, 6.5), (5, -6, 6))):   # the crown of foam
             cv.clump(24 + ox + math.sin(f + k), crown + oy, rad * (1 + 0.07 * math.sin(f * 1.3 + k)), 600 + k + 13 * f)
         r_ = random.Random(80 + f)
@@ -234,7 +252,7 @@ def spray_frames(W=48, H=48, N=6, seed=0):
             ex, ey = math.sin(a), -math.cos(a); Lk = reach * L
             al = (xx - bx) * ex + (yy - by) * ey; pe = (xx - bx) * -ey + (yy - by) * ex
             pe = pe - 0.12 * al * al / max(Lk, 1) * (1 if a > 0 else -1)                 # (each curling out a little)
-            hw = wd * 8 * np.clip(1 - al / max(Lk, 1), 0, 1) ** 0.8 * (1 - 0.35 * (f == 3)) + 0.4
+            hw = wd * 5 * np.clip(1 - al / max(Lk, 1), 0, 1) ** 0.8 * (1 - 0.35 * (f == 3)) + 0.4
             m = (al > 0) & (al < Lk) & (np.abs(pe) < hw)
             cv.put(m, ROYAL); cv.level[m] = 2; cv.body |= m
             cv.put(m & (pe > hw - 1.0) & (al > Lk * 0.2), CYAN_)
@@ -242,20 +260,51 @@ def spray_frames(W=48, H=48, N=6, seed=0):
             ex, ey = math.sin(a), -math.cos(a); d = reach * L * (1 + 0.2 * max(0, ph - 0.5))
             x, y = bx + ex * d, by + ey * d + (8 * (ph - 0.6) ** 2 if ph > 0.6 else 0)
             rad = (2.6 + 1.6 * wd * 3) * (1.15 - 0.6 * max(0, ph - 0.55)) * (0.75 if f == 0 else 1)
-            r_ = random.Random(300 + k * 7 + seed); m = np.zeros(xx.shape, bool)
-            for q in range(4):
-                ox, oy, rq = r_.uniform(-0.7, 0.7) * rad, r_.uniform(-0.5, 0.5) * rad, rad * r_.uniform(0.45, 0.7)
-                th = np.arctan2(yy - y - oy, xx - x - ox)
-                m |= np.hypot(xx - x - ox, yy - y - oy) < rq * (1 + 0.2 * (np.abs(np.sin(th * 3 + q)) ** 0.4 - 0.6))
-            cv.put(m, WHITE); cv.level[m] = 9
-            if rad > 3.5:
-                hx, hy = x + r_.uniform(-0.3, 0.3) * rad, y + r_.uniform(-0.2, 0.2) * rad
-                hole = m & (np.hypot(xx - hx, (yy - hy) * 1.5) < max(1.0, rad * 0.25)); cv.put(hole, ROYAL); cv.level[hole] = 2
+            cv.clump(x, y, rad, 300 + k * 7 + seed)
         if f >= 1:                                                                      # teardrops flung out
             for (a, L, rd) in drops[: 3 + f]:
                 ex, ey = math.sin(a), -math.cos(a); d = reach * L * (0.6 + 0.6 * ph)
                 x, y = bx + ex * d, by + ey * d + (10 * (ph - 0.5) ** 2 if ph > 0.5 else 0)
                 if 3 < x < W - 3 and 3 < y < H - 3: cv.ball(x, y, rd * (1.1 - 0.4 * ph), tail=(ex, ey))
+        out.append(cv.finish())
+    return _sheet(out)
+
+
+def breaker_frames(W=64, H=48, N=6):
+    """bw:azure_breaker: a white wave breaking, thrown off the cut on its own. A crest curls over (white, with a thin
+    royal-blue face under it), throws its lip forward and comes apart into clumps, teardrops and flying beads."""
+    out = []
+    for f in range(N):
+        cv = Canvas(W, H); xx, yy = cv.xx, cv.yy; ph = f / (N - 1); fade = max(0.0, (ph - 0.55) / 0.45)
+        hx, hy, R = 27 + 4 * ph, 31 - 2 * ph, 11 + 4 * ph
+        sweep = math.radians(150 + 95 * min(1.0, ph * 1.7))                            # it curls further over each frame
+        ap = np.arctan2(-(yy - hy), xx - hx); tp = np.mod(math.pi - ap, math.tau); tn = np.clip(tp / sweep, 0, 1)
+        r = np.hypot(xx - hx, yy - hy); Rt = R * (1 - 0.42 * tn ** 1.3)
+        th = (4.6 * (1 - tn) ** 1.2 + 0.9) * (1 - 0.45 * fade)
+        lip = (tp <= sweep) & (np.abs(r - Rt) < th)
+        if fade > 0: lip &= (np.sin(tp * 9 + f * 1.7) > -0.9 + 1.4 * fade * tn) | (tn < 0.3)      # (breaking apart from the front)
+        face = lip & (r < Rt - th * 0.3)                                                  # the water face under the white
+        bx0, by0, bx1, by1 = hx - R, hy, hx - R - 5 - 3 * ph, H - 3                    # the wave's back, falling away behind it into spray
+        u = np.clip(((xx - bx0) * (bx1 - bx0) + (yy - by0) * (by1 - by0)) / ((bx1 - bx0) ** 2 + (by1 - by0) ** 2), 0, 1)
+        dd = np.hypot(xx - bx0 - u * (bx1 - bx0), yy - by0 - u * (by1 - by0))
+        back = (dd < (4.4 * (1 - u) ** 0.7 + 0.4) * (1 - 0.5 * fade)) & (yy > hy) & (np.sin(u * 11 + xx * 0.4 + f) > -0.6 + 1.2 * u)
+        lip |= back; face |= back & (xx > bx0 + (bx1 - bx0) * u + 1.2)
+        cv.water(face, np.clip((Rt - r) / np.maximum(th, 1) * 0.9 + 0.1, 0, 1) * (tp <= sweep) + 0.45 * (tp > sweep))
+        cv.put(lip & ~face, WHITE); cv.level[lip & ~face] = 9; cv.body |= lip
+        hole = lip & ~face & (np.sin(tp * 13 + r * 0.9 + f) > 0.93) & (np.abs(r - Rt) < th * 0.5); cv.put(hole, BASE)
+        for k, q in enumerate((0.12, 0.38, 0.62)):                                      # clumps of foam riding its back
+            if q > 1 - fade * 0.8: continue
+            a = math.pi - q * sweep; R_ = R * (1 - 0.3 * q)
+            cv.clump(hx + math.cos(a) * (R_ + 1.5), hy - math.sin(a) * (R_ + 1.5), (4.6 - 1.0 * k) * (1 - 0.4 * fade), 700 + k + 11 * f)
+        ta = math.pi - sweep; tx, ty = hx + math.cos(ta) * R * 0.7, hy - math.sin(ta) * R * 0.7    # the lip's end, throwing forward
+        r_ = random.Random(760 + f)
+        for k in range(2 + int(5 * ph)):                                                 # beads and teardrops flung off it
+            d = 3 + k * 2.6 * (0.6 + ph); ang = -0.5 + r_.uniform(-0.5, 0.7)
+            bx, by = tx + 4 + d * math.cos(ang), ty + d * math.sin(ang) - 2
+            if 2 < bx < W - 3 and 2 < by < H - 3: cv.ball(bx, by, max(0.8, 2.1 - k * 0.22) * (1 - 0.3 * fade), tail=(math.cos(ang), math.sin(ang)))
+        for k in range(int(4 * ph)):                                                     # and spray off the crest, up
+            bx, by = hx - R * 0.4 + k * 4 + r_.uniform(-1, 1), hy - R - 3 - k * 1.5 - 4 * ph
+            if by > 2: cv.ball(bx, by, 1.3 - 0.15 * k, tail=(0.3, -1))
         out.append(cv.finish())
     return _sheet(out)
 

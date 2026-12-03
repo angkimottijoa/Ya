@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 41, 0]
-LABEL = "v4.41"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 42, 0]
+LABEL = "v4.42"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -911,7 +911,7 @@ LANG["entity.bw:water_dragon.name"] = ("Water Dragon", "수룡")
 # the water it is made from, as flat strokes in the dragon's own colours: a crescent (the currents) and a length of rope
 dragon3d.current_sheet().save(os.path.join(RP, "textures", "particle", "bw_el_current.png")); dragon3d.rope_sheet().save(os.path.join(RP, "textures", "particle", "bw_el_rope.png"))
 import waterstyle as _ws                                       # (drawn in the cut's own style, like all the water)
-_ws.save(_ws.current_frames(), os.path.join(RP, "textures", "particle", "bw_el_current.png")); _ws.save(_ws.rope_frames(), os.path.join(RP, "textures", "particle", "bw_el_rope.png"))
+_ws.save(_ws.current_frames(), os.path.join(RP, "textures", "particle", "bw_el_current.png")); _ws.SCALE = 2; _ws.save(_ws.rope_frames(), os.path.join(RP, "textures", "particle", "bw_el_rope.png")); _ws.SCALE = 1
 for src_, id_, (fw_, fh_), frames_ in (("el_stroke_tide", "el_current", (dragon3d.CURRENT_PX, dragon3d.CURRENT_PX), len(dragon3d.CURRENT_REVEAL)), ("el_surge", "el_rope", dragon3d.ROPE_PX, dragon3d.ROPE_FRAMES)):
     d_ = json.load(open(os.path.join(RP, "particles", src_ + ".particle.json"))); e_ = d_["particle_effect"]
     e_["description"]["identifier"] = "bw:" + id_; e_["description"]["basic_render_parameters"]["texture"] = "textures/particle/bw_" + id_
