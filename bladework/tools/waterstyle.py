@@ -202,6 +202,49 @@ def bubble():
     return cv.finish()
 
 
+def spray_frames(W=48, H=48, N=6, seed=0):
+    """bw:azure_spray: one burst of spray, drawn in the stroke's style. A crown of water fingers thrown up and out
+    (royal blue, a cyan line on each, ink outline) with flat white foam on their tips and blue holes in the foam (0-2);
+    the fingers thin and part (3); then only foam chunks and teardrops flying apart, shrinking (4-5)."""
+    out = []
+    ROYAL, CYAN_ = (31, 95, 208), (63, 192, 240)
+    r0 = random.Random(91 + seed); fingers = [(r0.uniform(-0.75, 0.75), r0.uniform(0.7, 1.0), r0.uniform(0.25, 0.45)) for _ in range(5)]
+    drops = [(r0.uniform(-0.9, 0.9), r0.uniform(0.6, 1.0), r0.uniform(1.0, 1.8)) for _ in range(7)]
+    for f in range(N):
+        cv = Canvas(W, H); xx, yy = cv.xx, cv.yy; ph = f / (N - 1)
+        bx, by = W / 2, H - 6                                                            # (the burst's root, low in the picture)
+        reach = (0.45 + 0.55 * min(1, ph * 2.2)) * (H - 20)
+        for k, (a, L, wd) in enumerate(fingers):                                        # water fingers fanning up and out
+            if f >= 4: break
+            ex, ey = math.sin(a), -math.cos(a); Lk = reach * L
+            al = (xx - bx) * ex + (yy - by) * ey; pe = (xx - bx) * -ey + (yy - by) * ex
+            pe = pe - 0.12 * al * al / max(Lk, 1) * (1 if a > 0 else -1)                 # (each curling out a little)
+            hw = wd * 8 * np.clip(1 - al / max(Lk, 1), 0, 1) ** 0.8 * (1 - 0.35 * (f == 3)) + 0.4
+            m = (al > 0) & (al < Lk) & (np.abs(pe) < hw)
+            cv.put(m, ROYAL); cv.level[m] = 2; cv.body |= m
+            cv.put(m & (pe > hw - 1.0) & (al > Lk * 0.2), CYAN_)
+        for k, (a, L, wd) in enumerate(fingers):                                        # foam caps on their tips, then flying free
+            ex, ey = math.sin(a), -math.cos(a); d = reach * L * (1 + 0.2 * max(0, ph - 0.5))
+            x, y = bx + ex * d, by + ey * d + (8 * (ph - 0.6) ** 2 if ph > 0.6 else 0)
+            rad = (2.6 + 1.6 * wd * 3) * (1.15 - 0.6 * max(0, ph - 0.55)) * (0.75 if f == 0 else 1)
+            r_ = random.Random(300 + k * 7 + seed); m = np.zeros(xx.shape, bool)
+            for q in range(4):
+                ox, oy, rq = r_.uniform(-0.7, 0.7) * rad, r_.uniform(-0.5, 0.5) * rad, rad * r_.uniform(0.45, 0.7)
+                th = np.arctan2(yy - y - oy, xx - x - ox)
+                m |= np.hypot(xx - x - ox, yy - y - oy) < rq * (1 + 0.2 * (np.abs(np.sin(th * 3 + q)) ** 0.4 - 0.6))
+            cv.put(m, WHITE); cv.level[m] = 9
+            if rad > 3.5:
+                hx, hy = x + r_.uniform(-0.3, 0.3) * rad, y + r_.uniform(-0.2, 0.2) * rad
+                hole = m & (np.hypot(xx - hx, (yy - hy) * 1.5) < max(1.0, rad * 0.25)); cv.put(hole, ROYAL); cv.level[hole] = 2
+        if f >= 1:                                                                      # teardrops flung out
+            for (a, L, rd) in drops[: 3 + f]:
+                ex, ey = math.sin(a), -math.cos(a); d = reach * L * (0.6 + 0.6 * ph)
+                x, y = bx + ex * d, by + ey * d + (10 * (ph - 0.5) ** 2 if ph > 0.5 else 0)
+                if 3 < x < W - 3 and 3 < y < H - 3: cv.ball(x, y, rd * (1.1 - 0.4 * ph), tail=(ex, ey))
+        out.append(cv.finish())
+    return _sheet(out)
+
+
 def save(arr, path):
     Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA").save(path)
 

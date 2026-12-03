@@ -5,6 +5,7 @@
 //   storm (Storm Blade)       - sparks jump to nearby foes; the art calls lightning down on everything in reach
 //   azure (Azure Dragon Spear) - the tide's water and the storm's lightning together; sneaking twice calls the Azure Dragon
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
+import { MolangVariableMap } from "@minecraft/server";
 import { alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke } from "./util.js";
 import { CFG } from "./config.js";
 
@@ -605,7 +606,7 @@ export function elementSkill(player, st, cur, h) {
  *   frost - the air freezes behind the blade: chips of ice and snow along the arc, crystals at its end
  */
 export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
-  if (el === "azure") el = "tide";                                  // (its lightning crackles on the cut separately)
+  if (el === "azure") { azureSpray(dim, centre, S, T, radius, sweep, big); el = "tide"; }      // (its spray flies on its own; its lightning crackles on the cut separately)
   const th = ELEMENTS[el].palette[1], turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * (el === "ember" ? 2.0 : 1.1)));      // fire stands closer together
   const pt = (a, r = radius) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
   const tan = a => ({ x: -S.x * Math.sin(a) + T.x * Math.cos(a), y: -S.y * Math.sin(a) + T.y * Math.cos(a), z: -S.z * Math.sin(a) + T.z * Math.cos(a) });
@@ -641,6 +642,33 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big) {
         if (k === n) sprite(dim, "bw:el_shard", { x: p.x, y: p.y - 0.6, z: p.z }, 1.2 * size, 0.6);
       }
     });
+  }
+}
+
+/**
+ * The Azure Dragon's spray, apart from its painted cut: bursts of water (bw:azure_spray) thrown off the arc as the blade
+ * passes - outward from the cut and up, a little the way it travels - each flying and falling on its own; and a second,
+ * smaller round a few ticks later as the water the cut threw comes down again. `S`, `T` as for elementArc.
+ */
+export function azureSpray(dim, centre, S, T, radius, sweep, big) {
+  const turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(4, Math.round(turn * radius * 0.9)), k_ = big ? 1.3 : 1;
+  const burst = (a, r, size, speed, life) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    const p = { x: centre.x + (S.x * c + T.x * s) * r, y: centre.y + (S.y * c + T.y * s) * r, z: centre.z + (S.z * c + T.z * s) * r };
+    const out = { x: S.x * c + T.x * s, y: S.y * c + T.y * s, z: S.z * c + T.z * s }, tan = { x: -S.x * s + T.x * c, y: -S.y * s + T.y * c, z: -S.z * s + T.z * c };
+    const d = { x: out.x * 0.75 + tan.x * 0.45 + (Math.random() - 0.5) * 0.4, y: out.y * 0.75 + tan.y * 0.45 + 0.55 + Math.random() * 0.3, z: out.z * 0.75 + tan.z * 0.45 + (Math.random() - 0.5) * 0.4 };
+    const l = Math.hypot(d.x, d.y, d.z) || 1;
+    try {
+      const v = new MolangVariableMap();
+      v.setFloat("variable.dx", d.x / l); v.setFloat("variable.dy", d.y / l); v.setFloat("variable.dz", d.z / l);
+      v.setFloat("variable.speed", speed); v.setFloat("variable.size", size); v.setFloat("variable.life", life);
+      dim.spawnParticle("bw:azure_spray", p, v);
+    } catch { /* particle unavailable */ }
+  };
+  for (let k = 0; k <= n; k++) {
+    const a = turn * k / n;
+    after(Math.floor(k * 3 / (n + 1)), () => burst(a + (Math.random() - 0.5) * 0.15, radius * (1.0 + Math.random() * 0.15), (0.7 + Math.random() * 0.5) * k_, 3 + Math.random() * 3, 0.55 + Math.random() * 0.3));
+    if (k % 2 === 0) after(4 + Math.floor(Math.random() * 4), () => burst(a, radius * (0.85 + Math.random() * 0.3), (0.45 + Math.random() * 0.3) * k_, 1.5 + Math.random() * 2, 0.5 + Math.random() * 0.25));
   }
 }
 
