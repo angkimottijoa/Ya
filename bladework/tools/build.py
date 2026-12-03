@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 38, 0]
-LABEL = "v4.38"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 39, 0]
+LABEL = "v4.39"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -268,6 +268,7 @@ LANG.update({
  "bw.ui.dodge": ("Dodge input: %s", "회피 입력: %s"),
  "bw.ui.stroke": ("Water stroke style: %s", "물 검기 스타일: %s"), "bw.ui.stroke0": ("Mixed (all in turn)", "섞어서 (번갈아)"), "bw.ui.stroke1": ("Crashing wave", "부서지는 파도"),
  "bw.ui.stroke2": ("Mosaic", "모자이크"), "bw.ui.stroke3": ("Streaming strands", "물결 붓질"),
+ "bw.ui.eft": ("Epic Fight trail (trial, sword cut 1): %s", "에픽파이트 검기 시험 (검 1타): %s"), "bw.ui.eft0": ("Off", "끔"), "bw.ui.eft1": ("A: strands", "A: 파티클 가닥"), "bw.ui.eft2": ("B: swept model", "B: 궤적 모델"),
  "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Sneak x2", "웅크리기 2연타"),
  "bw.ui.cam": ("Camera with the blade: %s", "검을 들었을 때 카메라: %s"),
  "bw.ui.cam0": ("As usual", "기본"), "bw.ui.cam1": ("Third person", "3인칭 고정"), "bw.ui.cam2": ("Dynamic third person", "역동 3인칭"),
@@ -320,6 +321,7 @@ moves_src = open(os.path.join(BP, "scripts", "moves.js"), encoding="utf-8").read
 DUR = {m.group(1): int(m.group(2)) for m in re.finditer(r'm\("([\w.]+)",\s*(\d+)', moves_src)}
 A.build_attacks(DUR)
 A.build_elemental(DUR)
+import trails                                                     # (Epic Fight-style sword trails: the trial on sword.c1, two ways)
 
 from rig import _rot, ground
 num = lambda v: round(float(v), 1) + 0.0
@@ -974,6 +976,7 @@ import vfx3d
 vfx3d.write(RP, BP, os.path.join(ROOT, "blockbench")); vfx3d.write_river(RP, BP, os.path.join(ROOT, "blockbench"))
 LANG["entity.bw:azure_river.name"] = ("Azure Stream", "청룡의 물줄기")
 LANG["entity.bw:azure_flood.name"] = ("Azure Flood", "청룡의 물결")
+trails.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:trail_c1.name"] = ("Blade Trail", "검기 궤적")
 with zipfile.ZipFile(os.path.join(ROOT, "water_dragon_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
     for f_ in ("water_dragon.geo.json", "water_dragon.png", "water_dragon.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)
 

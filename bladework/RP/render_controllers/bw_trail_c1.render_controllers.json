@@ -1,0 +1,26 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.bw.trail_c1": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Texture.default"
+   ],
+   "uv_anim": {
+    "offset": [
+     "0.5 - 0.5 * math.clamp((query.life_time - 0.05) / 0.350, 0, 1.35)",
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ]
+   }
+  }
+ }
+}

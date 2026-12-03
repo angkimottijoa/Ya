@@ -1,5 +1,6 @@
 import { world, EntityDamageCause } from "@minecraft/server";
 import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
+import { efTrail } from "./eftrail.js";
 import { ELEMENTS, SWING, elementHit, elementSkill, elementArc, elementLine, elementDash, crackle, tideCurrent } from "./elements.js";
 import { CLASSES, SHIELD_BASH, kindOf } from "./moves.js";
 import { classify } from "./weapons.js";
@@ -447,6 +448,7 @@ export function startAttack(player, st, w) {
   st.comboUntil = t + move.dur + CFG.COMBO_WINDOW;
   action(player, st, move.anim, t);
   scheduleTrail(player, st, cur);
+  efTrail(player, st, cur);                                       // (the Epic Fight-style trail trial, when chosen in the Codex)
   if (!cur.exec && !cur.frenzy) duelistsReact(player, t);
   swingSound(player, cur);
   if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));

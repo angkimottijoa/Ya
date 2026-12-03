@@ -32,6 +32,7 @@ export function openMenu(player) {
     .button(tr("bw.ui.fx", tr("bw.ui.fx" + st.fx)))
     .button(tr("bw.ui.free", onOff(st.free)))
     .button(tr("bw.ui.stroke", tr("bw.ui.stroke" + (st.stroke ?? 0))))
+    .button(tr("bw.ui.eft", tr("bw.ui.eft" + (st.eft ?? 0))))
     .button(tr("bw.ui.moves"))
     .button(tr("bw.ui.guide"));
   show(form, player, i => {
@@ -43,7 +44,8 @@ export function openMenu(player) {
     else if (i === 5) { saveSetting(player, st, "fx", (st.fx + 1) % 3); openMenu(player); }
     else if (i === 6) { saveSetting(player, st, "free", !st.free); openMenu(player); }
     else if (i === 7) { saveSetting(player, st, "stroke", ((st.stroke ?? 0) + 1) % 4); openMenu(player); }
-    else if (i === 8) openMoves(player);
+    else if (i === 8) { saveSetting(player, st, "eft", ((st.eft ?? 0) + 1) % 3); openMenu(player); }
+    else if (i === 9) openMoves(player);
     else openGuide(player);
   });
 }
