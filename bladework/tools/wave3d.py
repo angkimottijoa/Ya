@@ -202,7 +202,7 @@ def geometry():
         zc = RB + 10
         bones.append({"name": nm, "parent": "root", "pivot": [0, 0, 0], "rotation": [0, 90, 0]})
         bones.append({"name": nm + "b", "parent": nm, "pivot": [0, 0, zc]})
-        for q, ang in enumerate((0, 60, 120)):                                       # (three cards fanned round its centre: round from any side, no notch)
+        for q, ang in enumerate((0,)):                                                # (one card facing the arc's centre, where the player stands: no doubled lobes, no seam)
             u0 = 128 if q != 1 else 192
             bones.append({"name": f"{nm}f{q}", "parent": nm + "b", "pivot": [0, 0, zc], "rotation": [0, ang, 0], "cubes": [
                 {"origin": [-15, -1, zc], "size": [30, 16, 0.05], "uv": {"south": {"uv": [u0, 94], "uv_size": [64, 34]}, "north": {"uv": [u0 + 64, 94], "uv_size": [-64, 34]}}}]})
