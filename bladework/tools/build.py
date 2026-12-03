@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 43, 0]
-LABEL = "v4.43"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 44, 0]
+LABEL = "v4.44"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -116,7 +116,7 @@ sprites = {"iron_blade": sprite("longsword", "iron"), "iron_spear": sprite("spea
 ELEMENTAL = {
     "tide":  ("tide_spear", "spear", "spear", "spear", 8, "Tide Spear", "바다의 창", ["  M", " S ", "S  "], "minecraft:prismarine_shard",
               ("#d6fbff", "#4fc3e8", "#1f6fb0", "#0b2a4a", "#e8f6ff", "#7fa8c8"), (0.45, 0.85, 1.0)),
-    "ember": ("ember_dagger", "dagger", "dagger", "dagger", 5, "Ember Dagger", "불의 단검", [" M", "S "], "minecraft:blaze_powder",
+    "ember": ("ember_dagger", "dagger", "dagger", "dagger", 5, "Vermilion Bird", "주작", [" M", "S "], "minecraft:blaze_powder",
               ("#fff2a8", "#ff9a2e", "#d2361a", "#4a0d06", "#3a2a2a", "#1c1414"), (1.0, 0.55, 0.2)),
     "storm": ("storm_blade", "longsword", "blade", "sword", 9, "Storm Blade", "번개의 장검", [" M ", " M ", "MSM"], "minecraft:copper_ingot",
               ("#ffffff", "#f6e66a", "#b99a1c", "#3d3206", "#8fd8ff", "#3f7fa8"), (1.0, 0.95, 0.5)),
@@ -228,7 +228,7 @@ write(os.path.join(BP, "scripts", "generated_weapons.js"),
       + json.dumps(weapon_table, indent=1) + ";\n")
 
 LANG.update({
- "bw.class.tide": ("Tide Spear", "바다의 창"), "bw.class.ember": ("Ember Dagger", "불의 단검"),
+ "bw.class.tide": ("Tide Spear", "바다의 창"), "bw.class.ember": ("Vermilion Bird", "주작"),
  "bw.class.azure": ("Azure Dragon Spear", "청룡의 창"),
  "bw.trait.azure": ("Thunder Tide - soaks foes and sparks leap between them; sneak twice for the Azure Dragon.", "뇌수 - 적을 적시고 전기가 튀며, 웅크리기 두 번으로 청룡궁."),
  "bw.skill.azure": ("Azure Dragon Palace", "청룡궁"),

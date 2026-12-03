@@ -440,20 +440,48 @@ def stroke_tide():
             if rnd.random() < 0.4: img[y, x + 1] = WHITE + (255,)
     return outline(img, NAVY)
 
+def fire_tongue(x, y, ang, L, wid, bend=0.0, hot=0.0, shape=None):
+    """A tongue of flame in the cut's own fire bands: fat at its root, a long point, curving by `bend` - as a field
+    (0 outside) over a picture `shape` (h, w)."""
+    h, w = shape; yy, xx = np.mgrid[0:h, 0:w].astype(float); xx -= x; yy -= y
+    al = xx * math.cos(ang) + yy * math.sin(ang); pe = -xx * math.sin(ang) + yy * math.cos(ang)
+    u = np.clip(al / L, 0, 1); cpe = pe - bend * L * u * u
+    wd = wid * (1 - u) ** 1.1 * np.clip((al + wid * 0.5) / (wid * 1.2 + 1e-6), 0, 1) ** 0.5 + 0.3
+    m = (al > -wid * 0.6) & (al < L) & (np.abs(cpe) < wd)
+    return np.where(m, np.clip((1 - np.abs(cpe) / wd) * (0.95 - 0.55 * u) + hot, 0.11, 1), 0)
+
+
 def stroke_ember():
-    """A crescent of fire: a white-hot leading edge, the inner side torn into tongues that trail back towards the tail."""
-    xx, yy, r, a, t, on = _polar()
+    """A crescent of fire: a white-hot leading edge, the inner side torn into tongues that trail back towards the tail;
+    off its outer edge a few long tongues of flame sweep back and curl out, a flourish of flame rises off its head, and
+    flecks of flame are flung off it - each with a dark line round it."""
+    xx, yy, r, a, t, on = _polar(); sc = SN / 160.0; K_ = 0.84; r = r / K_; _xy_ = globals()["_xy"]
+    _xy = lambda rr, tt: _xy_(rr * K_, tt)                                   # (drawn at 84% to leave room for the tongues; elementStroke draws it larger to match)
     depth = SR_ - r                                                       # > 0 inside the outer edge
     tongues = noise(t * 46 - depth * 30, depth * 9, 31) * 0.6 + noise(t * 96 - depth * 52, depth * 20, 33) * 0.4      # many narrow tongues, close together
     width = 0.36 * _taper(t) * (0.45 + 1.0 * tongues) + 1e-6
     d = depth / width                                                     # 0 at the rim .. 1 at the flame tips
     field = np.where((d >= 0) & (d <= 1) & on, np.clip(1 - d, 0, 1) ** 0.85 * (0.55 + 0.6 * np.clip(t * 1.4, 0, 1)) + 0.12 * (tongues - 0.5), 0)
+    c = (SN - 1) / 2; rnd = random.Random(8); extra = np.zeros(field.shape)
+    for j in range(11):                                                   # long tongues swept back off the outer edge, curling out
+        tt = 0.22 + 0.74 * (j + rnd.uniform(-0.3, 0.3)) / 10; tp = float(_taper(np.array(tt)))
+        if tp < 0.25: continue
+        aa = math.radians(-SPAN / 2 + tt * SPAN); x, y = _xy(SR_ - 0.03, tt)
+        ang = math.atan2(-math.sin(aa) * 1.0 + math.cos(aa) * 0.55, math.cos(aa) * 1.0 + math.sin(aa) * 0.55)
+        extra = np.maximum(extra, fire_tongue(x, y, ang, c * rnd.uniform(0.16, 0.3) * tp, c * rnd.uniform(0.045, 0.07) * tp + sc, bend=rnd.uniform(0.5, 0.9), hot=0.2 * tt, shape=field.shape))
+    hx, hy = _xy(SR_ - 0.06, 0.985); ah = math.radians(-SPAN / 2 + 0.985 * SPAN)           # a flourish off the head
+    extra = np.maximum(extra, fire_tongue(hx, hy, math.atan2(-math.cos(ah) * 0.8 - math.sin(ah) * 0.6, -math.sin(ah) * 0.8 + math.cos(ah) * 0.6), c * 0.24, c * 0.07, bend=-0.8, hot=0.35, shape=field.shape))
+    field = np.where(field > 0, field, extra * (r > SR_ - 0.08))
+    for j in range(int(26 * sc)):                                         # flecks of flame flung off, each a little comma
+        tt = rnd.uniform(0.15, 1.0); rr = SR_ + rnd.uniform(0.04, 0.22); x, y = _xy(rr, tt)
+        aa = math.radians(-SPAN / 2 + tt * SPAN); ang = math.atan2(-math.sin(aa) * 0.6 + math.cos(aa) * 0.8, math.cos(aa) * 0.6 + math.sin(aa) * 0.8)
+        fl = fire_tongue(x, y, ang + math.pi, c * rnd.choice((0.02, 0.035, 0.05, 0.07)), c * rnd.uniform(0.012, 0.022) + 0.7, bend=rnd.choice((0.5, 0.9, -0.4)), hot=0.25, shape=field.shape)   # (commas and teardrops of every size)
+        field = np.where(field > 0, field, fl)
     img = bands(field, FIRE)
-    rnd = random.Random(8)
-    for _ in range(70):                                                   # sparks shed on the inner side
-        tt = rnd.random(); x, y = _xy(SR_ - 0.25 - rnd.random() * 0.3, tt); x, y = int(x), int(y)
+    for _ in range(int(22 * sc)):                                         # sparks shed just inside the inner edge (not out in the hollow)
+        tt = rnd.uniform(0.15, 1.0); x, y = _xy(SR_ - 0.36 * float(_taper(np.array(tt))) * 1.1 - rnd.random() * 0.06, tt); x, y = int(x), int(y)
         if img[y, x, 3] == 0: img[y, x] = rnd.choice([(255, 214, 90), (255, 132, 22)]) + (255,)
-    return outline(img, (96, 12, 8))
+    return outline(img, (62, 8, 6))
 
 def stroke_storm():
     """Not a smooth arc at all: two jagged lines of lightning chasing each other round the cut, forking outwards."""
@@ -1113,7 +1141,7 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0):
     out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
     return out
 
-STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 128, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
+STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 128, "tide": 256, "ember": 256, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
 def strokes(folder):
     global SN
     TIDE = ("azure", "azure_great", "azure_twin", "azure_streak", "tide")                 # (all drawn as the one water cut the owner chose)
@@ -1266,6 +1294,10 @@ def build(rp, particle):
     # the Azure Dragon's spray, apart from its cut: one burst of water thrown off along (dx, dy, dz) at `speed`, falling
     # back under gravity as it plays out - a crown of water fingers with foam on their tips, breaking into foam and drops
     waterstyle.SCALE = 2; waterstyle.save(waterstyle.spray_frames(), os.path.join(folder, "bw_el_spray.png")); waterstyle.SCALE = 1
+    import firebits                                                                      # the Vermilion Bird's embers: each piece its own shape, a few variants each
+    for n_, (fn_, w_, h_, nf_, nv_, face_) in firebits.EMBERS.items():
+        rows_ = fn_()
+        for v_ in range(nv_): _save(rows_[v_ * h_:(v_ + 1) * h_], folder, f"bw_el_f_{n_}{v_}")
     waterstyle.SCALE = 2                                                                 # the cut's debris: each piece its own shape, and each in a few variants
     for n_, (fn_, w_, h_, nf_, nv_, face_) in waterstyle.DEBRIS.items():
         rows_ = fn_()
@@ -1283,6 +1315,24 @@ def build(rp, particle):
         "minecraft:particle_initial_spin": {"rotation": "math.random(-25, 25)", "rotation_rate": "math.random(-40, 40)"},
         "minecraft:particle_appearance_billboard": {"size": [f"variable.size*(0.75+0.5*{AGE})", f"variable.size*(0.75+0.5*{AGE})"], "facing_camera_mode": "lookat_xyz", "uv": flip(48, 48, 6)},
         "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}, tex="bw_el_spray", material="particles_alpha")
+    # the Vermilion Bird's embers (see firebits.EMBERS), thrown like the water's debris: along (dx, dy, dz) at `speed`
+    import firebits
+    for n_, (fn_, w_, h_, nf_, nv_, face_) in firebits.EMBERS.items():
+        acc_ = {"spark": -7, "ember": 1.2, "cinder": 0.8, "afterflame": 0, "flare": 0.5, "curl": -1.5, "smoke": 1.6}[n_]
+        drag_ = {"spark": 1.4, "ember": 2.0, "cinder": 2.6, "afterflame": 9, "flare": 4, "curl": 2.4, "smoke": 2.2}[n_]
+        bb_ = {"size": ["variable.size*0.5", f"variable.size*{0.5 * h_ / w_:.4f}"], "facing_camera_mode": face_, "uv": flip(w_, h_, nf_)}
+        if face_ == "lookat_direction": bb_["direction"] = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
+        for v_ in range(nv_):
+            comp_ = {
+                "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+                "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+                "minecraft:particle_initial_speed": "variable.speed",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, acc_, 0], "linear_drag_coefficient": drag_},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+                "minecraft:particle_appearance_billboard": bb_,
+                "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*{3 if n_ == 'smoke' else 5}, 0, 1)*{0.7 if n_ == 'smoke' else 1}"]}}
+            if n_ in ("ember", "cinder", "flare", "smoke"): comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-120, 120)" if n_ == "ember" else "math.random(-30, 30)"}
+            particle(f"bw:vermilion_{n_}{v_}", comp_, tex=f"bw_el_f_{n_}{v_}", material="particles_alpha" if n_ == "smoke" else "particles_blend")
     # the cut's debris (see waterstyle.DEBRIS): thrown along (dx, dy, dz) at `speed`, `size` blocks across, for `life` s;
     # a fan and a string of beads point the way they are thrown, a crown stands upright, lace lies flat on the ground
     for n_, (fn_, w_, h_, nf_, nv_, face_) in waterstyle.DEBRIS.items():

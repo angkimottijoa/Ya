@@ -91,8 +91,10 @@ export function elementStroke(dimension, el, centre, n, radius, life, rate, rot 
     quad(dimension, id, centre, n, radius * 1.1, life * 1.1, rate, [1, 1, 1]);
     return;
   }
-  quad(dimension, id, centre, n, radius * 0.98, life * 1.5, rate * 0.7, el === "tide" ? [0.8, 0.9, 1] : [0.55, 0.55, 0.6], rot - 18);
-  quad(dimension, id, centre, n, radius * 1.1, life * 1.2, rate, [1, 1, 1], rot);
+  const kk = el === "ember" ? 1.19 : 1;
+  if (kind === "echo") { quad(dimension, id, centre, n, radius * 1.1 * kk, life, rate, [0.6, 0.32, 0.2], rot); return; }   // (a burning afterimage, dimmer and slower)             // (the Vermilion Bird's cut is drawn smaller in its picture, to leave room for its tongues of flame)
+  quad(dimension, id, centre, n, radius * 0.98 * kk, life * 1.5, rate * 0.7, el === "tide" ? [0.8, 0.9, 1] : [0.55, 0.55, 0.6], rot - 18);
+  quad(dimension, id, centre, n, radius * 1.1 * kk, life * 1.2, rate, [1, 1, 1], rot);
 }
 /** One painted stroke lying in the plane with normal `n` (any of the stroke particles), with a fainter copy turning a little behind it. */
 export function ribbon(dimension, id, centre, n, radius, life, rate, rot = 0) {

@@ -605,7 +605,8 @@ export function elementSkill(player, st, cur, h) {
  *   storm - a broken, jagged arc: short bolts and threads of light jumping from point to point, static at both ends
  *   frost - the air freezes behind the blade: chips of ice and snow along the arc, crystals at its end
  */
-export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = centre.y - 1.2) {
+export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = centre.y - 1.2, chain = 0) {
+  if (el === "ember") emberDebris(dim, centre, S, T, radius, sweep, big, floorY, chain);
   let dry = false;
   if (el === "azure") { azureDebris(dim, centre, S, T, radius, sweep, big, floorY); el = "tide"; dry = true; }      // (its white water is the debris: no blue drops of the Tide Spear's)      // (its spray flies on its own; its lightning crackles on the cut separately)
   const th = ELEMENTS[el].palette[1], turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(5, Math.round(turn * radius * (el === "ember" ? 2.0 : 1.1)));      // fire stands closer together
@@ -620,11 +621,10 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = c
         streak(dim, p, tan(a), 1.3, k % 2 ? th.alt : [1, 1, 1]);
         if (k === n && !dry) sprite(dim, "bw:el_bubble", p);
       } else if (el === "ember") {
-        sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.25, z: p.z }, (0.9 + (k % 3) * 0.25) * size, 0.3 + (k % 2) * 0.15);
-        if (k % 2 === 0) lick(dim, pt(a, radius * 1.02), tan(a), (1.7 + (k % 3) * 0.4) * size, 0.32);                  // tongues of fire streaming off the edge, the way it travels
+        if (k % 4 === 1) after(Math.floor(k * 3 / (n + 1)) + 1, () => sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.15, z: p.z }, 0.6 * size, 0.25));   // (a few, behind the picture's reveal: its embers do the rest)
         if (k % 6 === 3) sprite(dim, "bw:el_ash", p);
         // and the cut goes on burning: for most of a second flames flare up again along it, smaller each time, then only sparks
-        for (const [wait, tall] of [[5, 0.8], [9, 0.6], [13, 0.4]]) if ((k + wait) % 3 === 0) after(wait, () => {
+        for (const [wait, tall] of [[5, 0.6], [10, 0.4]]) if ((k + wait) % 5 === 0) after(wait, () => {
           const q = pt(a + (Math.random() - 0.5) * 0.2, radius * (0.9 + Math.random() * 0.12));
           sprite(dim, "bw:el_flame", { x: q.x, y: q.y + 0.2, z: q.z }, tall * size * (0.8 + Math.random() * 0.5), 0.4);
           if (wait === 13 && k % 2) embers(dim, q, th.main);
@@ -739,6 +739,81 @@ export function azureDebris(dim, centre, S, T, radius, sweep, big, floorY) {
     piece("beads", e, mix(tE, oE, 1, 0.45, 0.05, 0.1), 1.2, 7, 0.26);
     piece("chunk", e, mix(tE, oE, 0.7, 0.6, 0.3), 0.5, 3, 0.6); piece("mist", e, mix(tE, oE, 0.4, 0, 0.1), 1.4, 1, 0.8);
     if (e.y < floorY + 0.3) strike(turn, e, tE, true);
+  });
+}
+
+/**
+ * The Vermilion Bird's embers, apart from its painted cut: pieces of fire of different shapes (firebits.EMBERS: spark,
+ * ember, cinder, afterflame, flare, curl, smoke), each put where that kind would come off the cut and when, as the blade
+ * passes along the arc:
+ *  - at the leading edge as it passes: sparks shot on ahead, embers thrown out and up, tongues of flame torn off and
+ *    curling away behind;
+ *  - behind it: cinders drifting up off the inner side, and a wisp of smoke or two;
+ *  - wherever it runs along the ground: fire left burning there, and a flare as it catches;
+ *  - in clusters at the tips and one or two places along the way: a flare, tongues and sparks bursting out together;
+ *  - where it ends: a flare, sparks and tongues flung on ahead;
+ *  - and a few ticks later, under the parts that were in the air: embers landing and catching as small fires.
+ * `chain` is how far into a run of cuts this one is: each cut in a row burns hotter (more of everything, bigger, faster,
+ * longer), and from the second on the fire the last cut left flares up again where this one begins.
+ */
+export function emberDebris(dim, centre, S, T, radius, sweep, big, floorY, chain = 0) {
+  const turn = Math.min(sweep, 360) * Math.PI / 180, g = 1 + 0.12 * Math.min(chain, 3), k_ = (big ? 1.25 : 1) * (1 + 0.06 * Math.min(chain, 3)), rnd = (a, b) => a + Math.random() * (b - a);
+  const span = Math.round(((sweep > 300 ? 6 : 3) / 20 + 0.2) * 1.25 * 20 * 0.7), tickAt = a => Math.min(span, Math.round(span * a / turn));
+  const V = { spark: 3, ember: 3, cinder: 2, afterflame: 3, flare: 2, curl: 3, smoke: 2 };
+  const at = (a, r) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
+  const dirs = a => { const c = Math.cos(a), s = Math.sin(a); return [{ x: S.x * c + T.x * s, y: S.y * c + T.y * s, z: S.z * c + T.z * s }, { x: -S.x * s + T.x * c, y: -S.y * s + T.y * c, z: -S.z * s + T.z * c }]; };
+  const mix = (o, t, wo, wt, up = 0, j = 0.3) => ({ x: o.x * wo + t.x * wt + (Math.random() - 0.5) * j, y: o.y * wo + t.y * wt + up + (Math.random() - 0.5) * j, z: o.z * wo + t.z * wt + (Math.random() - 0.5) * j });
+  const piece = (kind, p, d, size, speed, life) => {
+    if (p.y < floorY + 0.6 && d.y < 0.05) d = { x: d.x, y: 0.05, z: d.z };
+    const l = Math.hypot(d.x, d.y, d.z) || 1;
+    try {
+      const v = new MolangVariableMap();
+      v.setFloat("variable.dx", d.x / l); v.setFloat("variable.dy", d.y / l); v.setFloat("variable.dz", d.z / l);
+      v.setFloat("variable.speed", speed * (1 + 0.12 * Math.min(chain, 3))); v.setFloat("variable.size", size * k_); v.setFloat("variable.life", life * (1 + 0.1 * Math.min(chain, 3)));
+      dim.spawnParticle(`bw:vermilion_${kind}${Math.floor(Math.random() * V[kind])}`, p, v);
+    } catch { /* particle unavailable */ }
+  };
+  const burning = (x, z, size, life) => {                     // fire left burning on the ground (the picture's foot is low in it), a flare as it catches
+    piece("afterflame", { x, y: floorY + size * k_ * 0.5, z }, { x: 0, y: 1, z: 0 }, size, 0, life);
+    if (Math.random() < 0.5) piece("flare", { x, y: floorY + 0.3, z }, { x: 0, y: 1, z: 0 }, size * 0.8, 0.3, 0.3);
+    if (Math.random() < 0.35) after(Math.round(life * 12), () => piece("smoke", { x, y: floorY + 0.5, z }, { x: 0, y: 1, z: 0 }, rnd(0.8, 1.2), 0.6, rnd(0.8, 1.1)));
+  };
+  const knots = [turn, turn * rnd(0.05, 0.15), turn * rnd(0.35, 0.65)]; if (turn > 4) knots.push(turn * rnd(0.7, 0.85));
+  const heat = a => 0.15 + Math.max(...knots.map(q => Math.exp(-(((a - q) / (turn * 0.07)) ** 2))));
+  const steps = Math.max(10, Math.round(turn * radius * 2.2)); let lastFire = -9;
+  for (let k = 0; k <= steps; k++) {
+    const a = Math.min(turn, Math.max(0, turn * (k + (Math.random() - 0.5) * 0.8) / steps)), h = heat(a) * g, [out, tan] = dirs(a), tk = tickAt(a);
+    after(tk, () => {
+      if (Math.random() < 0.5 * h) piece("spark", at(a, radius * rnd(0.9, 1.05)), mix(tan, out, 1, 0.45, 0.2), rnd(0.45, 0.75), rnd(6, 9), rnd(0.22, 0.32));    // shot on ahead
+      if (Math.random() < 0.4 * h) piece("ember", at(a, radius * rnd(0.85, 1.0)), mix(out, tan, 0.8, 0.4, 0.6, 0.5), rnd(0.3, 0.5), rnd(2, 4.5), rnd(0.9, 1.4));   // thrown out and up, drifting long after
+      if (Math.random() < 0.16 * h + (a < turn * 0.5 ? 0.06 * Math.min(chain, 3) : 0)) piece("curl", at(a, radius * rnd(0.88, 1.0)), mix(out, tan, 1, -0.45, 0.25), rnd(0.7, 1.0), rnd(2, 3.2), rnd(0.32, 0.42) * (1 + 0.15 * Math.min(chain, 3)));   // torn off, curling back (in a run: more, longer, along the back half)
+      const gp = at(a, radius * 0.9);
+      if (gp.y < floorY + 0.3 && k - lastFire >= 3) { lastFire = k; burning(gp.x, gp.z, rnd(0.9, 1.3), rnd(0.9, 1.4)); }
+    });
+    if (Math.random() < 0.25 * h) after(tk + 1 + Math.floor(Math.random() * 2), () => piece("cinder", at(a - 0.08, radius * rnd(0.6, 0.8)), mix(out, tan, -0.2, -0.2, 0.8, 0.4), rnd(0.6, 0.9), rnd(0.3, 0.7), rnd(1.0, 1.5)));
+    if (Math.random() < 0.06 * h) after(tk + 3, () => piece("smoke", at(a - 0.1, radius * 0.8), { x: 0, y: 1, z: 0 }, rnd(0.9, 1.3), 0.8, rnd(0.8, 1.1)));
+    const q = at(a, radius * rnd(0.75, 0.95));
+    if (q.y >= floorY + 0.3 && Math.random() < 0.12 * h) {     // embers it threw come down and catch
+      const fall = Math.sqrt(2 * (q.y - floorY) / 9) * 20;
+      after(Math.min(14, tk + 3 + Math.round(fall * 0.5 + Math.random() * 3)), () => burning(q.x, q.z, rnd(0.6, 0.9), rnd(0.6, 1.0)));
+    }
+  }
+  for (const q of knots) after(tickAt(q) + 1, () => {        // at the tips and knots, the fire bursts: a flare, tongues and sparks together
+    const [o, t] = dirs(q), p = at(q, radius * 0.95);
+    piece("flare", p, mix(o, t, 0.3, 0, 0.2), rnd(0.8, 1.05), 0.5, 0.35);
+    piece("curl", p, mix(o, t, 1, rnd(-0.6, 0.3), 0.3, 0.4), rnd(0.75, 1.0), rnd(2.5, 4), 0.4);
+    for (let j = 0; j < 3; j++) piece("spark", p, mix(t, o, 0.8, rnd(0.2, 0.9), 0.3, 0.5), 0.6, rnd(6, 9), 0.3);
+  });
+  const [oE, tE] = dirs(turn), e = at(turn, radius * 0.9);   // where it ends: flung on ahead
+  after(span, () => {
+    for (const w of [-0.4, 0.5]) piece("spark", e, mix(tE, oE, 1, w, 0.2), 0.7, rnd(7, 10), 0.32);
+    piece("curl", e, mix(tE, oE, 1, 0.3, 0.2), 1.0, 4, 0.42 * (1 + 0.15 * Math.min(chain, 3))); piece("flare", e, tE, 1.0, 1, 0.38);
+    for (let j = 0; j < 2; j++) piece("ember", e, mix(tE, oE, 0.8, 0.5, 0.6, 0.7), rnd(0.3, 0.5), rnd(3, 5), rnd(0.6, 0.9));
+  });
+  if (chain > 0) after(0, () => {                            // the fire the last cut left flares up where this one begins
+    const [o0, t0] = dirs(0), p0 = at(0, radius * 0.9);
+    piece("flare", p0, { x: 0, y: 1, z: 0 }, 1.0 + 0.1 * Math.min(chain, 3), 0.4, 0.4);
+    for (let j = 0; j < 1 + Math.min(chain, 2); j++) piece("curl", p0, mix(t0, o0, 0.6, 0.7, 0.5, 0.6), rnd(0.75, 1.0), rnd(3, 4.5), 0.42);
   });
 }
 

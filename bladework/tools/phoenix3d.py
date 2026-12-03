@@ -243,9 +243,9 @@ GL = [-55, 2, 0, 150, -40, -5, 50, 34, 40]
 def _sprites():
     """The Ember Dagger's fire, as the pack already draws it (tools/elemfx.py): flames, licks, the crescent of its stroke, pillars."""
     base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "RP", "textures", "particle"); out = {}
-    for key, name, fw in (("flame", "bw_el_flame", 32), ("lick", "bw_el_lick", 96), ("stroke", "bw_el_stroke_ember", 160), ("pillar", "bw_el_firepillar", 48)):
+    for key, name, fw in (("flame", "bw_el_flame", 32), ("lick", "bw_el_lick", 96), ("stroke", "bw_el_stroke_ember", 0), ("pillar", "bw_el_firepillar", 48)):
         im = Image.open(os.path.join(base, name + ".png")).convert("RGBA"); a = np.asarray(im).astype(float); a[..., 1] = np.minimum(a[..., 1] * 0.66, 150); a[..., 2] *= 0.28          # (a little deeper, as this bird burns)
-        im = Image.fromarray(a.astype(np.uint8), "RGBA"); out[key] = [im.crop((x, 0, x + fw, im.size[1])) for x in range(0, im.size[0], fw)]
+        im = Image.fromarray(a.astype(np.uint8), "RGBA"); fw = fw or im.size[1]; out[key] = [im.crop((x, 0, x + fw, im.size[1])) for x in range(0, im.size[0], fw)]
     return out
 SPR = {}
 def stamp(dst, spr, x, y, scale, angle, alpha=1.0, anchor=(0.5, 0.5), flip=False):
