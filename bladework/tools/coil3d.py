@@ -310,6 +310,23 @@ def _stroke(M, pts, H_, W):
     M[iy[ok], ix[ok]] = True
 
 
+def _shards(Wt, Hi_, cx, cy, sx, sy, n, rng, H_, W, back=1.0):
+    """Foam as the cut throws it: a cluster of thin jagged white splinters (no round blobs) scattered round (cx, cy),
+    spread sx out and sy back along the rim, each a short broken line two or three sharp segments long, cyan at its tail."""
+    for _ in range(n):
+        u = rng.gauss(0, 1); v = abs(rng.gauss(0, 1))
+        x = cx + sx * u * 0.6; y = cy - sy * v * back + rng.uniform(-0.6, 0.6)
+        a = math.atan2(-1.0, 0.35 * u + rng.uniform(-0.5, 0.5)) + rng.uniform(-0.5, 0.5)       # (pointing back and out)
+        pts = [(x, y)]; ln = rng.uniform(0.8, 2.6) * (1.3 if v < 0.6 else 1.0)
+        for k in range(rng.randint(1, 3)):
+            a += rng.uniform(-0.9, 0.9); pts.append((pts[-1][0] + ln * math.cos(a) * 0.5 + 0.5 * ln * math.sin(a) * 0, pts[-1][1] + ln * math.sin(a)))
+            pts[-1] = (pts[-1][0] + ln * 0.45 * math.cos(a), pts[-1][1]); ln *= 0.7
+        P = np.concatenate([np.linspace(pts[i], pts[i + 1], 40) for i in range(len(pts) - 1)])
+        cut = int(len(P) * 0.7); _stroke(Wt, P[:cut], H_, W); _stroke(Hi_, P[cut:], H_, W)
+        if rng.random() < 0.35:                                                                # (a splinter: a second line beside its root)
+            _stroke(Wt, P[:cut // 2] + [0.5, 0.0], H_, W)
+
+
 def _put(img, M, col, under=None):
     img[M, :3] = col; img[M, 3] = 255
 
@@ -369,14 +386,15 @@ def _strip(W, seed, nstr, front, kind):
     img[water & ~out & (xx > e - 1.0) & (xx <= e - 0.5) & (_noise(yy * 0.09, 5.0, seed + 7) > 0.3), :3] = LITE
     # the curls: a thin hook rising out over the rim and tipping forward, a cyan line under it, a shadow along the rim,
     # and from its tip a long thin line of spray trailing back
-    Wt, Hi_, Dk, Ik, Sw, Sh = [np.zeros(yy.shape, bool) for _ in range(6)]
+    Wt, Hi_, Dk, Ik, Sw, Sh, Fw, Fh = [np.zeros(yy.shape, bool) for _ in range(8)]
     def ex(y): return float(e[min(max(int(y * K), 0), H_ * K - 1), 0])
     for vc, g in curls:
         ec = ex(vc)
         if not big:
             ln = rng.uniform(4, 7) * g; reach = W - ec - 0.8; tt = np.linspace(0, 1, 300)
             sp = np.stack([ec - 0.2 + max(reach, 0.3) * tt ** 1.5, vc - ln * tt], 1)
-            _stroke(Sw, sp[:180], H_, W); _stroke(Sh, sp[180:], H_, W); _stroke(Ik, sp + [0.5, 0], H_, W); continue
+            _stroke(Sw, sp[:180], H_, W); _stroke(Sh, sp[180:], H_, W); _stroke(Ik, sp + [0.5, 0], H_, W)
+            _shards(Fw, Fh, ec, vc, 1.4, 3.0, 5, rng, H_, W); continue
         r = min(rng.uniform(2.3, 3.0) * g, (W - ec - 1.0) / 1.4)
         # the lip: a long gentle back rising out of the rim, a steep front curling over a hollow, like a wave seen side on
         cx, cy, rc = ec + 0.7 * r, vc, 0.7 * r; y0r = vc - 4 * r
@@ -395,6 +413,7 @@ def _strip(W, seed, nstr, front, kind):
         th = np.radians(np.linspace(-50, 150, 300))
         hook = np.concatenate([np.stack([ec + rp - 0.5, ys], 1), np.stack([cx + (rc - 0.5) * np.cos(th), cy + (rc - 0.5) * np.sin(th)], 1)])
         _stroke(Wt, hook, H_, W)
+        _shards(Fw, Fh, cx + 0.3 * rc, cy - 0.2 * r, 1.6 * r, 2.2 * r, int(9 + 5 * g), rng, H_, W)        # (foam over the lip, trailing back)
         th2 = np.radians(np.linspace(-20, 120, 200))
         _stroke(Hi_, np.stack([cx + (rc - 1.1) * np.cos(th2), cy + (rc - 1.1) * np.sin(th2)], 1), H_, W)
         ys = np.linspace(vc - 4 * r, vc - r, 120); _stroke(Dk, np.stack([np.array([ex(y) for y in ys]) - 1.25, ys], 1), H_, W)
@@ -403,9 +422,13 @@ def _strip(W, seed, nstr, front, kind):
         tt = np.linspace(0, 1, 300); x0, y0 = cx + rc - 0.2, vc - 0.3 * r
         sp = np.stack([x0 + max(reach, 0.3) * tt ** 2, y0 - ln * tt], 1)
         _stroke(Sw, sp[:180], H_, W); _stroke(Sh, sp[180:], H_, W); _stroke(Ik, sp + [0.5, 0], H_, W)
-    Ik &= ~(Wt | Hi_ | Sw | Sh | (img[..., 3] > 0))
+    # the foam's ink: one painted pixel on its outer side where it stands clear of the water
+    solid = img[..., 3] > 0
+    Ik |= np.roll(Fw, 1, 1) & ~solid
+    Ik &= ~(Wt | Hi_ | Sw | Sh | Fw | Fh | solid)
     _put(img, Ik, INK); _put(img, Dk & water, DEEP if front else NAVY)
     _put(img, Hi_, HI if front else BASE); _put(img, Sh, HI if front else BASE); _put(img, Sw | Wt, LITE)
+    _put(img, Fh & ~Fw, HI if front else BASE); _put(img, Fw, LITE)
     # the head: thin lines running on out of the water, into the burst on the head's own cards
     for q in range(5):
         x0 = EW * (0.15 + 0.17 * q); P = np.zeros(yy.shape, bool)
