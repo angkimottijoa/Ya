@@ -29,9 +29,9 @@ DEBUG = True                                 # (stage one: flat colours per laye
 
 # name, segments, radius x, width (blocks), phase (rad), offset along the loops' normal (blocks), time lag (s), start s, twists, spin (rev/s), colour row
 STRANDS = [
-    ("main",   56, 1.00, 0.46, 0.0,  0.00,  0.00, 0.04, 1.0, 1.0, 0),
-    ("second", 40, 0.72, 0.22, 1.0,  0.45,  0.07, 0.06, 1.5, 1.3, 1),
-    ("thread", 40, 1.25, 0.12, -0.6, -0.45, 0.03, 0.12, 0.0, 1.6, 2),
+    ("main",   56, 1.00, 0.46, 0.0,  0.00,  0.00, 0.08, 1.0, 1.0, 0),
+    ("second", 44, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.5, 1.3, 1),
+    ("thread", 36, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
 ]
 TH = 0.42                                    # (the water's head reaches the end of the curve, s)
 TD = 0.5                                     # (the wielder's dash, s)
@@ -64,10 +64,10 @@ def point(s, t, st):
     f, u, n, d = axes(); tt = t - lag
     grow = 0.6 + 0.4 * _ease_out(tt / 0.3)                    # (the rings opening out as they form)
     dr = min(max((t - HOLD + 0.05) / (DRAIN + 0.05), 0.0), 1.0)  # (uncoiling: opening, drifting out, sagging, unwinding)
-    R = 1.15 * rx * grow * (0.8 + 0.2 * math.sin(math.pi * min(max(s, 0), 1)) ** 0.5) * (1 + 0.5 * dr)
+    R = 1.15 * rx * grow * (1 + 0.15 * _ease_out(tt / 0.4)) * (0.8 + 0.2 * math.sin(math.pi * min(max(s, 0), 1)) ** 0.5) * (1 + 0.5 * dr)
     phi = 2 * math.pi * LOOPS * (1 - 0.3 * dr) * s + ph - 2 * math.pi * spin * tt     # (the loops screwing on along the dash as they turn)
     kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2                                    # (flung up and out at the end)
-    c = f * (1.0 + L * s) + u * (1.05 + 0.85 * rx + 0.5 * kick - 0.6 * dr * dr)
+    c = f * (1.0 + L * s) + u * (1.15 + 0.85 * rx + 0.5 * kick - 0.6 * dr * dr)
     return c + R * (math.sin(phi) * d - math.cos(phi) * u) + n * (off + (0.5 * dr + 0.5 * kick) * (1 if off >= 0 else -1))
 
 
@@ -136,17 +136,17 @@ def animation():
             keys = []; prev = None
             for t in TIMES:
                 e = euler(frame(sm, t, st), prev); keys.append((t, e)); prev = e
-            for _ in range(4):
+            for _ in range(5):
                 out = [keys[0]]
                 for (t0, e0), (t1, e1) in zip(keys, keys[1:]):
                     tm = (t0 + t1) / 2; em = _lerp(e0, e1, 0.5)
-                    if _ang(_rot(*em), frame(sm, tm, st)) > 4 and t1 - t0 > 0.004: out.append((tm, euler(frame(sm, tm, st), em)))
+                    if _ang(_rot(*em), frame(sm, tm, st)) > 2 and t1 - t0 > 0.003: out.append((tm, euler(frame(sm, tm, st), em)))
                     out.append((t1, e1))
                 keys = out
             for (t0, e0), (t1, e1) in zip(keys, keys[1:]):
                 worst = max(worst, _ang(_rot(*_lerp(e0, e1, 0.5)), frame(sm, (t0 + t1) / 2, st)))
-            rot = {f"{t:.4f}": [round(x, 2) for x in e] for t, e in keys}
-            pos = {f"{t:.4f}": [round(x, 3) for x in point(s, t, st) * 16 * FX] for t, _ in keys}
+            rot = {f"{t:.4f}": [round(x, 1) for x in e] for t, e in keys}
+            pos = {f"{t:.4f}": [round(x, 2) for x in point(s, t, st) * 16 * FX] for t, _ in keys}
             # shown: growing from its back edge as the head runs past it, thinning away as the tail drains past it
             ln0 = np.linalg.norm(point(s + ds, 0.5, st) - point(s, 0.5, st))
             def scale(t):
