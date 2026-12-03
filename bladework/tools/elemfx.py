@@ -1021,7 +1021,7 @@ def stroke_azure_tide(frame=0, kind="cut"):
     if WAVE > 0:
         rnd = random.Random(410 + frame)
         env = span & (g >= 0.02) & (g <= 0.62) & (w > 0.006); put(env, NAVY_); cv.level[env] = 0; body |= env      # (navy depth, the inner part)
-        STR = ((0.17, 0.17, 0.0, 1.0, 0.0, NAVY_), (0.4, 0.12, 0.05, 0.93, 0.25, NAVY_), (0.6, 0.08, 0.14, 0.56, -0.3, ROYAL), (0.76, 0.13, 0.1, 0.98, 0.15, ROYAL), (0.95, 0.06, 0.3, 0.8, -0.2, ROYAL))   # (g, half-width, start, end, slope: uneven, some crossing)
+        STR = ((0.17, 0.17, 0.0, 1.0, 0.0, NAVY_), (0.4, 0.12, 0.05, 0.93, 0.25, NAVY_), (0.6, 0.08, 0.14, 0.56, -0.3, ROYAL), (0.76, 0.13, 0.1, 0.98, 0.15, ROYAL), (0.95, 0.12, 0.3, 0.8, -0.2, ROYAL))   # (g, half-width, start, end, slope: uneven, some crossing)
         for k, (g0, hw, ua, ub_, sl, col) in enumerate(STR):                                          # long strands along the arc, each tapering to a point
             ua = ua + rnd.uniform(0, 0.04); ub = ub_; v = np.clip((uc - ua) / (ub - ua), 0, 1)
             spread = (0.35 + 0.3 * k) * (1 - v) ** 3 * (1.0 if ua < 0.12 else 0.15)          # (only the strands reaching the tail fan out there)                                         # (the tail splitting into fingers)
@@ -1039,11 +1039,11 @@ def stroke_azure_tide(frame=0, kind="cut"):
         re_ = (RC + we * (g0_ + sl_ * 0.5 + 0.05 * math.sin(ub_ * 9 + 4 * 1.7))) * c; rh = max(5.0, 8.0 * big * WAVE / 0.3)
         px_, py_ = c + math.cos(ae) * re_, c - math.sin(ae) * re_; hx, hy = px_ - math.cos(ae) * rh, py_ + math.sin(ae) * rh
         th = np.mod(np.arctan2(-(yy - hy), xx - hx) - ae, math.tau); prog = th / math.radians(200)
-        dh = np.hypot(xx - hx, yy - hy); half = 1.5 * (1 - prog) + 0.5
+        dh = np.hypot(xx - hx, yy - hy); half = 1.6 * (1 - prog) + 0.6
         hook = (prog <= 1) & (np.abs(dh - rh * (1 - 0.15 * prog)) < half)
         put(hook, ROYAL); put(hook & (dh > rh * (1 - 0.25 * prog) + half - 1.0), CYAN_); cv.level[hook] = 2; body |= hook
         CURL = (hx + math.cos(ae + math.radians(200)) * rh * 0.85, hy - math.sin(ae + math.radians(200)) * rh * 0.85)
-        for k in range(2 if frame < 6 else 0):                                               # thin white speed lines
+        for k in range(0):                                                                   # (no white speed lines: they read as stray marks)
             g0 = rnd.uniform(0.45, 0.85); ua = rnd.uniform(0.15, 0.3); ub = ua + rnd.uniform(0.5, 0.6); v = np.clip((uc - ua) / (ub - ua), 0, 1)
             m = body & (uc > ua) & (uc < ub) & (np.abs(g - g0 - 0.04 * np.sin(uc * 7 + k)) < 0.7 / np.maximum(w * c, 1e-3) * np.sin(np.pi * v) ** 0.5 + 0.004)
             put(m, WHITE)
@@ -1059,11 +1059,12 @@ def stroke_azure_tide(frame=0, kind="cut"):
         """Flat white foam: an elongated mass of sharp-tipped scallops, a few hooks thrown off it, blue holes in it."""
         r_ = random.Random(seed); m = np.zeros(xx.shape, bool); ea = math.atan2(mv[1], mv[0])
         ca, sa = math.cos(ea), math.sin(ea)
-        for q in range(r_.randint(6, 9)):
+        for q in range(r_.randint(6, 9) + int(rad // 2)):
             px_, py_ = r_.uniform(-1, 1) * rad * 0.9 * long_, r_.uniform(-0.45, 0.45) * rad / long_
-            lx, ly = x + px_ * ca - py_ * sa, y + px_ * sa + py_ * ca; rr = rad * r_.uniform(0.25, 0.45)
-            th = np.arctan2(yy - ly, xx - lx); sc = r_.randint(5, 8)
-            m |= np.hypot(xx - lx, yy - ly) < rr * (1 + 0.32 * (np.abs(np.sin(th * sc / 2 + q)) ** 0.25 - 0.7))   # (scallops ending in points)
+            lx, ly = x + px_ * ca - py_ * sa, y + px_ * sa + py_ * ca; rr = rad * r_.uniform(0.18, 0.34)
+            th = np.arctan2(yy - ly, xx - lx); sc = r_.randint(7, 10)
+            ph_ = r_.uniform(0, 6); spk = (1 - np.abs(np.sin(th * (sc + 3) / 2 + ph_))) ** 6 * (np.sin(th * 2.3 + ph_ * 2) > -0.2)
+            m |= np.hypot(xx - lx, yy - ly) < rr * (0.82 + 0.18 * np.abs(np.sin(th * sc / 2 + q)) ** 0.35 + 0.55 * spk)   # (notched scallops, with sharp points thrown out of them)
         for q in range(r_.randint(3, 4) if rad > 9 else 0):                                  # spray tongues shot along the motion
             a = ea + r_.uniform(-0.35, 0.35); L = r_.uniform(6, 10) * max(1, rad / 12); bx_, by_ = x + math.cos(a) * rad * 0.7, y + math.sin(a) * rad * 0.7
             al = (xx - bx_) * math.cos(a) + (yy - by_) * math.sin(a); pe = -(xx - bx_) * math.sin(a) + (yy - by_) * math.cos(a)
@@ -1074,8 +1075,8 @@ def stroke_azure_tide(frame=0, kind="cut"):
             m |= (al > -1) & (al < L) & (np.abs(pe) < 1.6 * (1 - al / L) + 0.3)
             cv.ball(bx_ + math.cos(a) * (L + 3), by_ + math.sin(a) * (L + 3), 1.4, tail=(math.cos(a), math.sin(a)))
         side = r_.choice((-1, 1))
-        for q in range(r_.randint(1, 2)):                                                    # tongues flicked off, swept back, all to one side
-            a = ea + math.pi + side * r_.uniform(0.5, 0.8) + q * 0.3 * side; L = rad * r_.uniform(0.5, 0.9)
+        for q in range(2):                                                                   # tongues flicked off, swept back, all to one side
+            a = ea + math.pi + side * r_.uniform(0.5, 0.8) + q * 0.3 * side; L = max(8.0, rad * r_.uniform(0.6, 0.9))
             bx_, by_ = x + math.cos(a) * rad * 0.6, y + math.sin(a) * rad * 0.6
             al = (xx - bx_) * math.cos(a) + (yy - by_) * math.sin(a); pe = -(xx - bx_) * math.sin(a) + (yy - by_) * math.cos(a)
             m |= (al > 0) & (al < L) & (np.abs(pe - 0.35 * al * al / L) < rad * 0.13 * (1 - al / L) + 0.45)
@@ -1092,17 +1093,16 @@ def stroke_azure_tide(frame=0, kind="cut"):
     TIP = [0, 7, 11, 14, 16, 17, 14][frame] * big                                              # the burst at the point (early), then the crest
     if TIP: foam(tx + fx * 14, ty + fy * 14, TIP, 700 + frame, (fx, fy), 1.5 if frame >= 3 else 1.0, frame >= 3)
     if WAVE > 0:                                                                              # one big mass breaking on the crest, one small one mid-arc
-        for (uu, rad_, sd, lg) in ((0.7, [0, 0, 0, 13, 17, 20, 18][frame], 0, 1.4), (0.42, [0, 0, 0, 0, 7, 8, 8][frame], 1, 1.2)):
+        for (uu, rad_, sd, lg) in ((0.7, [0, 0, 0, 15, 20, 24, 21][frame], 0, 1.6), (0.42, [0, 0, 0, 0, 7, 8, 8][frame], 1, 1.2)):
             if rad_ <= 0: continue
-            a = math.radians(A0 + uu * (A1 - A0)); rr = RC + WAVE * math.sin(math.pi * uu) ** 0.9 * 1.0 + (0.05 if frame == 6 else 0)
+            a = math.radians(A0 + uu * (A1 - A0)); rr = RC + WAVE * math.sin(math.pi * uu) ** 0.9 * 1.0 + (0.05 if sd == 0 else 0) + (0.05 if frame == 6 else 0)
             foam(c + math.cos(a) * rr * c, c - math.sin(a) * rr * c, rad_ * big, 710 + sd + 13 * frame, (-math.sin(a), -math.cos(a)), lg)
             fx_, fy_ = c + math.cos(a) * (rr + 0.1) * c, c - math.sin(a) * (rr + 0.1) * c
             for q in range(2):
                 bx2, by2 = fx_ + rnd.uniform(-6, 6), fy_ + rnd.uniform(-6, 6)
                 if 0 <= int(by2) < SN and 0 <= int(bx2) < SN and img[int(by2), int(bx2), 3] == 0: cv.ball(bx2, by2, 1.3, tail=(-math.sin(a), -math.cos(a)))
-    if WAVE > 0 and frame >= 3: foam(CURL[0], CURL[1], 2.5 * big, 790 + frame, (0, -1))
     if frame >= 3:                                                                            # and a burst at its tail
-        a = math.radians(A0 + 0.07 * (A1 - A0)); foam(c + math.cos(a) * (RC + 0.06) * c, c - math.sin(a) * (RC + 0.06) * c, [0, 0, 0, 7, 9, 10, 10][frame] * big, 760 + frame, (-math.sin(a) * 0.5 + math.cos(a), -math.cos(a) * 0.5 - math.sin(a)), 1.4)
+        a = math.radians(A0 + 0.07 * (A1 - A0)); foam(c + math.cos(a) * (RC + 0.06) * c, c - math.sin(a) * (RC + 0.06) * c, [0, 0, 0, 9, 12, 14, 13][frame] * big, 760 + frame, (-math.sin(a) * 0.5 + math.cos(a), -math.cos(a) * 0.5 - math.sin(a)), 1.4)
     if frame >= 1:                                                                            # teardrops flung the way it moves
         for k in range(4 + 3 * frame):
             spread = math.radians(rnd.gauss(0, 14)); dd = (18 + rnd.random() * 26) * (0.6 + 0.2 * frame)
