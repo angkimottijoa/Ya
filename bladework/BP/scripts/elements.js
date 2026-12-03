@@ -974,3 +974,23 @@ export function elementLine(dim, el, from, n, len, big) {
   sprite(dim, "bw:el_bolt", tip, 2.4 * size);
   return false;
 }
+
+/**
+ * The Azure Dragon's cut as a breaking wave in three dimensions (bw:azure_wave, tools/wave3d.py): one model laid along
+ * the cut - its plane turned onto the cut's (start direction S, direction of travel T), its blade line on the arc of
+ * `radius` round `centre`, only as far round as the blade swung, and its crest curling to the sky's side of the plane.
+ * The sums turning the model are those the generator's own placement check (scratchpad wavesim.py) holds to the arc.
+ */
+export function azureWave(dim, centre, S, T, radius, sweep) {
+  const Sp = [-S.x, S.y, -S.z], Tp = [-T.x, T.y, -T.z], Np = [Sp[1] * Tp[2] - Sp[2] * Tp[1], Sp[2] * Tp[0] - Sp[0] * Tp[2], Sp[0] * Tp[1] - Sp[1] * Tp[0]];
+  const R = (r, c) => [[-Sp[0], Np[0], Tp[0]], [-Sp[1], Np[1], Tp[1]], [-Sp[2], Np[2], Tp[2]]][r][c];   // (columns: where the model's x, y, z go)
+  const b = -Math.asin(Math.max(-1, Math.min(1, R(2, 0)))); let a, c;
+  if (Math.abs(R(2, 0)) < 0.9999) { c = Math.atan2(R(1, 0), R(0, 0)); a = Math.atan2(R(2, 1), R(2, 2)); } else { c = 0; a = Math.atan2(-R(1, 2), R(1, 1)); }   // (tipped straight up or down)
+  const deg = 180 / Math.PI, up = S.z * T.x - S.x * T.z >= 0 ? 1 : -1;   // ((S x T).y: which side of the plane is the sky's)
+  try {
+    const e = dim.spawnEntity("bw:azure_wave", centre);
+    try { e.teleport(centre, { rotation: { x: 0, y: 0 } }); } catch { /* fine as spawned */ }
+    e.setProperty("bw:rx", -a * deg); e.setProperty("bw:ry", -b * deg); e.setProperty("bw:rz", c * deg);
+    e.setProperty("bw:r", Math.max(0.5, Math.min(8, radius))); e.setProperty("bw:sweep", Math.max(0, Math.min(400, sweep))); e.setProperty("bw:up", up);
+  } catch { /* the model is unavailable: the painted cut alone */ }
+}

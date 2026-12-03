@@ -1,4 +1,4 @@
-pack.name=Bladework Combat v4.47
+pack.name=Bladework Combat v4.48
 pack.description=콤보, 회피, 가드, 패링, 무기 기술 전투 시스템.
 item.bw.iron_blade.name=강철 장검
 item.bw.iron_spear.name=강철 창
@@ -59,7 +59,7 @@ bw.msg.mode_on=§a전투 모드 켜짐
 bw.msg.mode_off=§7전투 모드 꺼짐
 bw.msg.welcome=§6[Bladework]§r §e전투 교본§r을 사용하면 조작법과 설정을 볼 수 있습니다.
 bw.msg.nostamina=§c기력이 부족합니다
-bw.ui.title=전투 교본 - v4.47
+bw.ui.title=전투 교본 - v4.48
 bw.ui.body=Bladework 전투 시스템 설정.
 bw.ui.mode=전투 모드: %s
 bw.ui.hud=HUD: %s

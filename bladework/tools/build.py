@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 47, 0]
-LABEL = "v4.47"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 48, 0]
+LABEL = "v4.48"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -974,6 +974,9 @@ LANG["entity.bw:azure_dragon.name"] = ("Azure Dragon", "청룡")
 # the flood at the end of the Azure Dragon's art, built as a Blockbench model so it stands up in three dimensions (tools/vfx3d.py)
 import vfx3d
 vfx3d.write(RP, BP, os.path.join(ROOT, "blockbench")); vfx3d.write_river(RP, BP, os.path.join(ROOT, "blockbench"))
+# the Azure Dragon's cut as a breaking wave in three dimensions, laid along the cut (tools/wave3d.py)
+import wave3d
+wave3d.write(RP, BP, ROOT)
 LANG["entity.bw:azure_river.name"] = ("Azure Stream", "청룡의 물줄기")
 LANG["entity.bw:azure_flood.name"] = ("Azure Flood", "청룡의 물결")
 trails.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:trail_c1.name"] = ("Blade Trail", "검기 궤적")
