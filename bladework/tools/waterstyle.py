@@ -16,8 +16,10 @@ import math, random
 import numpy as np
 from PIL import Image
 
-INK = (4, 6, 16); NAVY = (11, 58, 138); DARK = (10, 111, 194); BASE = (30, 174, 232); HI = (127, 224, 255)
-SKYC = (159, 228, 255); WHITE = (255, 255, 255); FOAMSH = (196, 236, 255)
+# the palette of the Azure Dragon's cut (elemfx.stroke_azure_tide), which every water picture follows: deep navy water,
+# royal blue, cyan only as thin lines, pale blue-white at the very edge; flat white foam with royal-blue holes
+INK = (4, 6, 16); NAVY = (11, 31, 79); DARK = (20, 56, 140); BASE = (31, 95, 208); HI = (63, 192, 240)
+SKYC = (191, 244, 255); WHITE = (255, 255, 255); FOAMSH = (214, 236, 252)
 
 
 def _noise(x, y, seed=0):
@@ -36,23 +38,28 @@ class Canvas:
 
     def water(self, m, g, ink=None):
         """Fill `m` with banded water; `g` runs 0 (the shaded side) to 1 (the lit side). `ink`: a mask for a black brush line."""
-        lv = np.digitize(g, [0.14, 0.36, 0.7, 0.86])                                   # navy, deep, blue, pale, sky
+        lv = np.digitize(g, [0.3, 0.5, 0.86, 0.95])                                    # navy, deep, royal, cyan (thin), pale (thinner)
         pal = np.array([NAVY, DARK, BASE, HI, SKYC]); self.img[m, :3] = pal[lv[m]]; self.img[m, 3] = 255
         self.level[m] = lv[m]; self.body |= m
         if ink is not None: self.put(ink & m, INK)
 
     def clump(self, cx, cy, rad, seed):
-        """A torn cauliflower clump of foam: white lobes, a pale shade underneath, a couple of crack lines."""
+        """A clump of foam as the cut draws it: notched scallops with sharp points thrown out of them, flat white,
+        royal-blue holes in it, a navy line where it lies over water (the outline elsewhere comes from finish())."""
         r_ = random.Random(seed); xx, yy = self.xx, self.yy; m = np.zeros(xx.shape, bool)
-        for q in range(r_.randint(4, 6)):
-            ox, oy, rq = (r_.random() - 0.5) * rad * 0.9, (r_.random() - 0.5) * rad * 0.7, rad * (0.42 + r_.random() * 0.38)
-            d = np.hypot(xx - cx - ox, yy - cy - oy); ang = np.arctan2(yy - cy - oy, xx - cx - ox)
-            m |= d < rq * (1 + 0.11 * np.sign(np.sin(ang * r_.randint(5, 7) + q)))
+        for q in range(r_.randint(4, 6) + int(rad // 3)):
+            ox, oy, rq = (r_.random() - 0.5) * rad * 1.1, (r_.random() - 0.5) * rad * 0.7, rad * (0.3 + r_.random() * 0.3)
+            th = np.arctan2(yy - cy - oy, xx - cx - ox); sc = r_.randint(6, 9); ph = r_.uniform(0, 6)
+            spk = (1 - np.abs(np.sin(th * (sc + 3) / 2 + ph))) ** 6 * (np.sin(th * 2.3 + ph * 2) > -0.2)
+            m |= np.hypot(xx - cx - ox, yy - cy - oy) < rq * (0.82 + 0.18 * np.abs(np.sin(th * sc / 2 + q)) ** 0.35 + 0.5 * spk)
+        under = self.img[..., 3] > 0
         self.put(m, WHITE)
-        self.put(m & (yy > cy + rad * 0.25), FOAMSH)
-        if rad >= 3.5:
-            crack = m & (np.abs(_noise(xx * 0.3 + seed, yy * 0.3, seed) - 0.5) < 0.03) & (np.hypot(xx - cx, yy - cy) < rad * 0.8)
-            self.put(crack, INK)
+        ring = np.zeros(m.shape, bool)
+        for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)): ring |= np.roll(m, (dy, dx), (0, 1))
+        ring &= ~m & under; self.put(ring, NAVY); self.level[ring] = 0
+        for q in range(r_.randint(1, 3) if rad >= 3.5 else 0):
+            hx, hy = cx + r_.uniform(-0.4, 0.4) * rad, cy + r_.uniform(-0.25, 0.25) * rad
+            hole = m & (np.hypot(xx - hx, (yy - hy) * 1.6) < max(0.8, rad * r_.uniform(0.12, 0.22))); self.put(hole, BASE)
         self.level[m] = 9
         return m
 

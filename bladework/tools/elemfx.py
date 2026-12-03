@@ -704,7 +704,7 @@ def stroke_azure_mosaic(frame=2, kind="cut"):
     leaves scraps and drops (6). `kind`: "cut", "great" (heavier) or "twin" (slimmer)."""
     xx, yy, r, a, t, on = _polar(); c = (SN - 1) / 2; px = 1 / c
     tt = (a + SPAN / 2) / SPAN
-    INK = (4, 6, 16); BASE, DARK, NAVY, HI, SKYC, WHITE, FOAMSH = (30, 174, 232), (10, 111, 194), (11, 58, 138), (127, 224, 255), (159, 228, 255), (255, 255, 255), (196, 236, 255)
+    from waterstyle import INK, BASE, DARK, NAVY, HI, SKYC, WHITE, FOAMSH                 # (the cut's palette, shared by all the water)
     BOLT, BOLTE, SPARK = (255, 255, 255), (159, 240, 255), (255, 247, 160)
     img = np.zeros((SN, SN, 4)); rnd = random.Random(23 + 101 * (frame % 3))
     def put(m, col): img[m, :3] = col; img[m, 3] = 255
@@ -997,7 +997,7 @@ def stroke_azure_surf(frame=2, kind="cut"):
     img[:4, :, 3] = 0; img[-4:, :, 3] = 0; img[:, :4, 3] = 0; img[:, -4:, 3] = 0
     return img
 
-def stroke_azure_tide(frame=0, kind="cut"):
+def stroke_azure_tide(frame=0, kind="cut", seed=0):
     """The Azure Dragon's cut as the anime draws water breathing (matched to the owner's video). A bright blade line
     (0-1, short then full); foam bursts at its point (1-2); then a crescent of water pours out of it, built of long
     tapering strands - navy nearest the blade, royal blue, a cyan line along each strand, thin white speed lines -
@@ -1019,7 +1019,7 @@ def stroke_azure_tide(frame=0, kind="cut"):
     g = (R_ - RC) / np.maximum(w, 1e-4)
     body = np.zeros(xx.shape, bool)
     if WAVE > 0:
-        rnd = random.Random(410 + frame)
+        rnd = random.Random(410 + frame + 97 * seed)
         env = span & (g >= 0.02) & (g <= 0.62) & (w > 0.006); put(env, NAVY_); cv.level[env] = 0; body |= env      # (navy depth, the inner part)
         STR = ((0.17, 0.17, 0.0, 1.0, 0.0, NAVY_), (0.4, 0.12, 0.05, 0.93, 0.25, NAVY_), (0.6, 0.08, 0.14, 0.56, -0.3, ROYAL), (0.76, 0.13, 0.1, 0.98, 0.15, ROYAL), (0.95, 0.06, 0.3, 0.8, -0.2, ROYAL))   # (g, half-width, start, end, slope: uneven, some crossing)
         for k, (g0, hw, ua, ub_, sl, col) in enumerate(STR):                                          # long strands along the arc, each tapering to a point
@@ -1086,7 +1086,7 @@ def stroke_azure_tide(frame=0, kind="cut"):
             hx = x + r_.uniform(-0.6, 0.6) * rad * ca; hy = y + r_.uniform(-0.6, 0.6) * rad * sa + r_.uniform(-0.2, 0.2) * rad
             e = np.hypot((xx - hx) * ca + (yy - hy) * sa, ((xx - hx) * -sa + (yy - hy) * ca) * 2.0)
             hole = m & (e < r_.uniform(1.0, 2.6) * max(1, rad / 9)); put(hole, ROYAL); cv.level[hole] = 2
-    rnd = random.Random(520 + frame); tipa = math.radians(A0 + (A1 - A0) * 0.985)
+    rnd = random.Random(520 + frame + 97 * seed); tipa = math.radians(A0 + (A1 - A0) * 0.985)
     tx, ty = c + math.cos(tipa) * RC * c, c - math.sin(tipa) * RC * c; fx, fy = -math.sin(tipa), -math.cos(tipa)
     TIP = [0, 7, 11, 14, 16, 17, 14][frame] * big                                              # the burst at the point (early), then the crest
     if TIP: foam(tx + fx * 12, ty + fy * 12, TIP, 700 + frame, (fx, fy))
@@ -1115,13 +1115,14 @@ def stroke_azure_tide(frame=0, kind="cut"):
 STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 128, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
 def strokes(folder):
     global SN
-    for el, paint in (("azure", stroke_azure), ("azure_great", lambda k: stroke_azure(k, "great")), ("azure_twin", lambda k: stroke_azure(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("azure_streak", stroke_azure_tide), ("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
+    TIDE = ("azure", "azure_great", "azure_twin", "azure_streak", "tide")                 # (all drawn as the one water cut the owner chose)
+    for el, paint in (("azure", stroke_azure_tide), ("azure_great", lambda k: stroke_azure_tide(k, "great")), ("azure_twin", lambda k: stroke_azure_tide(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("azure_streak", stroke_azure_tide), ("tide", lambda k: stroke_azure_tide(k, "cut", 1)), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
         SN = STROKE_SIZE[el]; xx, yy, r, a, t, on = _polar()
-        if el.startswith("azure"):                              # (painted afresh for every frame: its foam churns and its spray flies)
+        if el.startswith("azure") or el == "tide":                              # (painted afresh for every frame: its foam churns and its spray flies)
             frames = []
             for k, (lo, hi) in enumerate(REVEAL):
                 f = paint(k); tt = (a + SPAN / 2) / SPAN
-                if k < 5 and el != "azure_streak": f[(tt < lo) | ((tt > hi + 0.02) & (hi < 1))] = 0       # (the streak draws its own sweep)           # (the last two frames are the torn-apart spray: all of it shown)
+                if k < 5 and el not in TIDE: f[(tt < lo) | ((tt > hi + 0.02) & (hi < 1))] = 0       # (the streak draws its own sweep)           # (the last two frames are the torn-apart spray: all of it shown)
                 frames.append(f)
             _save(sheet(frames), folder, "bw_el_stroke_" + el); continue
         src = paint(); frames = []
