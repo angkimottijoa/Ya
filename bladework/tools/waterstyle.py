@@ -494,10 +494,148 @@ def lace_frames(W=64, H=24, N=6, V=2):
     return _rows(rows)
 
 
+PALE = (228, 246, 255); SKY = (176, 224, 250); SKYD = (120, 186, 236)    # (foam's sky-blue shading, lit to shadowed)
+
+
+def drop_frames(W=28, H=18, N=4, V=6):
+    """bw:azure_drop: a glassy drop of water flung off the coil - inked round; royal blue along its shaded underside, sky
+    blue through it, the light caught bright low inside it (as through glass), a white glint along its lit top and a
+    fleck of white; pointing the way it flies (the particle turns it so), wobbling as it goes. Six: a long teardrop, a
+    round drop trailing a droplet, a thin streak, a fat bead, two drops pulling apart, a flattened wobbling drop."""
+    rows = []
+    for v in range(V):
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); xx, yy = cv.xx, cv.yy; wob = math.sin(f * 2.1 + v * 1.3)
+            r = (4.4, 3.8, 2.6, 5.0, 3.4, 4.6)[v]; hx, hy = W - r - 3, H / 2
+            tl = r * ((2.3, 1.1, 4.0, 0.45, 0.9, 0.7)[v] + 0.3 * wob)
+            sq = (1.0, 1.0, 1.25, 1.0, 1.0, 1.45 + 0.2 * wob)[v]                              # (squashed across its flight)
+            sx = (1.0, 1.0, 1.0, 1.0, 1.0, 0.8 - 0.1 * wob)[v]
+            m = np.hypot((xx - hx) / sx, (yy - hy) * sq) < r
+            al = hx - xx; pe = yy - hy
+            m |= (al > 0) & (al < r + tl) & (np.abs(pe) < r / sq * np.clip(1 - al / (r + tl), 0, 1) ** 0.8)
+            if v == 1: m |= np.hypot(xx - (hx - r - tl - 2.4 - 0.5 * f), yy - hy - 0.4 * wob) < 1.3      # (a droplet coming after it)
+            if v == 4:                                                                       # (a second drop, pulling away behind on a thinning neck)
+                bx = hx - r * 2.1 - 0.6 * f; m |= np.hypot(xx - bx, yy - hy) < r * 0.72
+                m |= (xx > bx) & (xx < hx) & (np.abs(yy - hy) < max(0.4, r * (0.42 - 0.08 * f)))
+            g = np.clip((hy + r / sq * 0.9 - yy) / (2 * r / sq), 0, 1)                        # (0 its shaded underside, 1 its lit top)
+            cv.put(m, BASE); cv.put(m & (g > 0.28), HI); cv.put(m & (g > 0.52), SKYC)
+            cv.put(m & (g < 0.12), DARK)
+            ins = m & np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1)
+            low = ins & ~(np.roll(ins, -2, 0)) & (g < 0.35) & (xx > hx - r * 0.9)            # (the light caught low inside it, along its underside)
+            cv.put(low, HI)
+            cau = m & (np.hypot((xx - (hx - r * 0.25)) * 0.8, yy - (hy + r / sq * 0.42)) < r * 0.28)
+            cv.put(cau, SKYC)
+            gl = m & (np.hypot(xx - (hx + r * 0.12), yy - (hy - r * 0.12 / sq)) < r * 0.66) & ~(np.hypot(xx - (hx - r * 0.12), yy - (hy + r * 0.08 / sq)) < r * 0.64)
+            cv.put(gl & (yy < hy), WHITE)                                                    # (the glint: a crescent along its lit top)
+            if v not in (2,): cv.put(m & (np.hypot(xx - (hx - r * 0.5), yy - (hy - r * 0.25 / sq)) < 0.7), WHITE)   # (a fleck)
+            if al.size and v in (0, 2): cv.put(m & (np.abs(pe + r * 0.15 * (1 - np.clip(al / (r + tl), 0, 1))) < 0.35) & (al > r * 0.6) & (al < r + tl * 0.7), SKYC)   # (a pale line down its tail)
+            cv.level[m] = 9; cv.body |= m
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
+def _splat(cv, cx, cy, R, r_, ph, arms=7, stretch=(1.0, 1.0), drift=(0.0, 0.0)):
+    """Foam splashed out: a flat white body with a jagged, notched edge, thin arms thrown out of it, each ending in a
+    bead, and bits of it torn off beyond. Returns (body, shade): shade is the sky-blue side of it, away from the light.
+    `ph` 0..1: the arms reach out and the body tears into pieces as it goes."""
+    xx, yy = cv.xx, cv.yy; sx, sy = stretch; body = np.zeros(xx.shape, bool)
+    for q in range(5 + int(R // 2)):                                              # (the body: a few overlapping, ragged blobs)
+        ox, oy = r_.uniform(-0.55, 0.55) * R * sx, r_.uniform(-0.4, 0.4) * R * sy; rq = R * r_.uniform(0.35, 0.6) * (1 - 0.35 * ph)
+        ox += (ox * 1.4 + drift[0]) * ph; oy += (oy * 1.4 + drift[1]) * ph
+        th = np.arctan2(yy - cy - oy, xx - cx - ox); k = r_.randint(5, 9); p0 = r_.uniform(0, 6)
+        rr = rq * (0.8 + 0.2 * np.abs(np.sin(th * k / 2 + p0)) ** 0.4 + 0.35 * (1 - np.abs(np.sin(th * (k + 2) / 2 + p0 * 2))) ** 8)
+        if ph > 0.55 and r_.random() < (ph - 0.55) * 1.6: continue                    # (pieces of it gone)
+        body |= np.hypot((xx - cx - ox) / sx, (yy - cy - oy) / sy) < rr
+    for q in range(arms):                                                         # (arms flung out of it, thinning, a bead at the end)
+        a = r_.uniform(0, math.tau); L = R * r_.uniform(0.7, 1.4) * (0.75 + 0.6 * ph); w0 = R * r_.uniform(0.12, 0.2) * (1 - 0.4 * ph)
+        bx, by = cx + math.cos(a) * R * 0.4 * sx, cy + math.sin(a) * R * 0.4 * sy
+        ex, ey = bx + math.cos(a) * L * sx + drift[0] * ph * 3, by + math.sin(a) * L * sy + drift[1] * ph * 3
+        bend = r_.uniform(-0.35, 0.35) * L; mx, my = (bx + ex) / 2 - math.sin(a) * bend, (by + ey) / 2 + math.cos(a) * bend
+        if ph < 0.62 or (ph < 0.85 and r_.random() < 0.4):                         # (the arms snap as it comes apart)
+            body |= _seg(cv, bx, by, mx, my, w0, w0 * 0.55) | _seg(cv, mx, my, ex, ey, w0 * 0.55, 0.3)
+        bd = max(0.7, w0 * r_.uniform(0.7, 1.1)); gap = 1.2 + 2.5 * ph
+        body |= np.hypot(xx - ex - math.cos(a) * gap, yy - ey - math.sin(a) * gap) < bd    # (the bead, parting from it)
+    for q in range(int(3 + 6 * ph)):                                              # (bits torn off, out beyond it)
+        a = r_.uniform(0, math.tau); d = R * r_.uniform(1.1, 1.9) * (0.8 + 0.7 * ph)
+        px, py = cx + math.cos(a) * d * sx, cy + math.sin(a) * d * sy; rq = r_.uniform(0.6, 1.4) * (1 - 0.3 * ph)
+        if r_.random() < 0.5: body |= _seg(cv, px, py, px + math.cos(a) * rq * 2.2, py + math.sin(a) * rq * 2.2, rq * 0.7, 0.25)
+        else: body |= np.hypot(xx - px, yy - py) < rq
+    lit = (cx - xx) * 0.45 + (cy - yy) * 0.9
+    shade = body & (lit < -R * 0.25 + 1.2 * np.sin(xx * 0.7) * np.cos(yy * 0.5))      # (the side of it away from the light, raggedly)
+    return body, shade
+
+
+def puff_frames(W=48, H=48, N=6, V=6):
+    """bw:azure_foam: foam splashed off the water, as an animator draws it - flat white, notched and ragged, arms flung
+    out of it ending in beads, bits torn off it, sky blue on its shaded side and a pale line or two in it; flying apart as
+    it goes. Six: a splash, a streak flung sideways, a crescent, a scatter of small pieces, a heap dripping, a torn sheet."""
+    rows = []
+    for v in range(V):
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); ph = f / (N - 1); r_ = random.Random(2500 + 53 * v); m = np.zeros(cv.xx.shape, bool); sh = m.copy()
+            def add_(c):
+                nonlocal m, sh; b_, s_ = c; m |= b_; sh |= s_
+            if v == 0: add_(_splat(cv, W / 2, H / 2, 9, r_, ph, arms=8))
+            elif v == 1: add_(_splat(cv, W / 2 + 4, H / 2, 7, r_, ph, arms=6, stretch=(1.9, 0.7), drift=(-2.0, 0.3)))
+            elif v == 2:
+                for i, a in enumerate(np.linspace(0.3, math.pi - 0.3, 4)):
+                    add_(_splat(cv, W / 2 + math.cos(a) * 13, H / 2 + 7 - math.sin(a) * 12, 4.2 + 1.2 * math.sin(a), r_, ph, arms=3))
+            elif v == 3:
+                for i in range(6):
+                    a = i * 1.05 + r_.uniform(-0.3, 0.3); d = r_.uniform(5, 14)
+                    add_(_splat(cv, W / 2 + math.cos(a) * d * (1 + 0.4 * ph), H / 2 + math.sin(a) * d * (1 + 0.4 * ph), r_.uniform(2.2, 3.6), r_, ph, arms=2))
+            elif v == 4: add_(_splat(cv, W / 2, H / 2 - 4, 8, r_, ph, arms=9, drift=(0.0, 2.5)))
+            else:
+                for i in range(4): add_(_splat(cv, 8 + i * 10.5, H / 2 + r_.uniform(-3, 3), r_.uniform(3.5, 5), r_, ph, arms=3, stretch=(1.4, 0.8)))
+            m &= (cv.xx > 1.5) & (cv.xx < W - 1.5) & (cv.yy > 1.5) & (cv.yy < H - 1.5)
+            cv.put(m, WHITE); cv.put(sh & m, SKY)
+            ln = m & (np.abs(np.sin(cv.xx * 0.55 + cv.yy * 0.9 + v)) < 0.07) & ~sh & (_noise(cv.xx * 0.2, cv.yy * 0.2, 2600 + v) > 0.55)
+            cv.put(ln, PALE)                                                              # (a pale line or two drawn in it)
+            edge = sh & m & ~np.roll(sh, 1, 0); cv.put(edge, PALE)
+            cv.level[m] = 9; cv.body |= m
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
+def scatter_frames(W=48, H=48, N=6, V=4):
+    """bw:azure_scatter: a spray of water scattering - a burst of small glassy drops (inked, pale inside, a white fleck),
+    fine white splinters and a few flecks of foam, flying out from the middle and spreading as it goes, the drops
+    thinning out. Lit over everything else: the scattered spray round the coil."""
+    rows = []
+    for v in range(V):
+        r_ = random.Random(2700 + 29 * v); bias = r_.uniform(0, math.tau)
+        bits = [(bias + r_.gauss(0, 1.1) if v % 2 else r_.uniform(0, math.tau), r_.uniform(0.25, 1.0) ** 0.7, r_.random(), r_.uniform(0.7, 1.5)) for _ in range(22)]
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); xx, yy = cv.xx, cv.yy; ph = f / (N - 1); drops = np.zeros(xx.shape, bool); foam = drops.copy()
+            for a, d, q, sz in bits:
+                if q < ph * 0.6: continue                                               # (thinning out)
+                R = (W / 2 - 4) * d * (0.35 + 0.65 * ph ** 0.7); x, y = W / 2 + math.cos(a) * R, H / 2 + math.sin(a) * R + 4 * ph * ph * d
+                if q > 0.72:                                                            # (a fine splinter, pointing out)
+                    L = 2.5 + 2.5 * sz * (1 - 0.4 * ph); foam |= _seg(cv, x - math.cos(a) * L, y - math.sin(a) * L, x, y, 0.25, 0.55 * sz)
+                elif q > 0.55: foam |= np.hypot(xx - x, yy - y) < 0.7 * sz               # (a fleck of foam)
+                else: drops |= np.hypot((xx - x), (yy - y)) < 0.75 + 0.6 * sz             # (a drop)
+            cv.put(drops, SKYC)
+            ins = drops & np.roll(drops, 1, 0) & np.roll(drops, -1, 0) & np.roll(drops, 1, 1) & np.roll(drops, -1, 1)
+            cv.put(drops & ~ins & (yy > 0), HI)                                         # (a ring of blue round each drop, inside its ink)
+            fl = ins & ~np.roll(ins, 1, 0) & ~np.roll(ins, 1, 1); cv.put(fl, WHITE)       # (the fleck of light on it)
+            cv.put(foam, WHITE)
+            m = drops | foam; cv.level[m] = 9; cv.body |= m
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
 DEBRIS = {  # name: (painter, frame w, h, frames, variants, facing)
     "crown": (crown_frames, 48, 48, 6, 3, "lookat_y"), "fan": (fan_frames, 64, 32, 6, 3, "lookat_direction"),
     "chunk": (chunk_frames, 32, 32, 6, 3, "lookat_xyz"), "beads": (beads_frames, 48, 24, 5, 3, "lookat_direction"),
-    "mist": (mist_frames, 48, 48, 6, 2, "lookat_xyz"), "lace": (lace_frames, 64, 24, 6, 2, "emitter_transform_xz")}
+    "mist": (mist_frames, 48, 48, 6, 2, "lookat_xyz"), "lace": (lace_frames, 64, 24, 6, 2, "emitter_transform_xz"),
+    "drop": (drop_frames, 28, 18, 4, 6, "lookat_direction"), "puff": (puff_frames, 48, 48, 6, 6, "lookat_xyz"),
+    "scatter": (scatter_frames, 48, 48, 6, 4, "lookat_xyz")}
 
 
 def save(arr, path):

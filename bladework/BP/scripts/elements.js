@@ -6,6 +6,7 @@
 //   azure (Azure Dragon Spear) - the tide's water and the storm's lightning together; sneaking twice calls the Azure Dragon
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
 import { MolangVariableMap } from "@minecraft/server";
+import { azureCoil } from "./coil.js";
 import { alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke } from "./util.js";
 import { CFG } from "./config.js";
 
@@ -496,6 +497,7 @@ function azureDragon(player, st, cur, h, th, base) {
  */
 export function elementSkill(player, st, cur, h) {
   const el = cur.w.el, th = ELEMENTS[el].palette[3], dim = player.dimension, base = cur.w.dmg;
+  if (cur.move.coil) { sfx(player, "bw.el_wave", 0.9, 0.8); sfx(player, "bw.el_swish", 1, 0.7); azureCoil(player, st, cur, h, base); return; }   // (the Azure Spear's sneak + attack: its own water, tools/coil3d.py)
   const live = () => alive(player) && st.cur === cur;
   const climax = { tide: 6, azure: 6, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon takes shape as its currents have gathered)
   const mote = { azure: "bw:el_static", tide: "bw:el_bubble", ember: "bw:el_ash", storm: "bw:el_static", frost: "bw:el_snow" }[el];
