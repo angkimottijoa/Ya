@@ -106,7 +106,7 @@ def _tile_foam():
     img = cv.finish(open_sides="x")
     a_ = img[..., 3] > 0; inner = a_.copy()                                          # (solid clouds: no dark holes inside, the ink only round the outside)
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): inner &= np.roll(np.roll(a_, dy * K, 0), dx * K, 1)
-    dark = img[..., :3].sum(-1) < 400; img[inner & dark, :3] = waterstyle.FOAMSH
+    dark = img[..., :3].sum(-1) < 400; img[a_ & dark, :3] = waterstyle.FOAMSH          # (no ink at all: it scribbles across the white crest)
     return img
 
 
@@ -116,8 +116,9 @@ def _burst(seed):
     for q in range(5): cv.clump(10 + q * 11 + r_.uniform(-2, 2), 54 + r_.uniform(-2, 2), 8 + r_.random() * 2, seed * 10 + q)
     for q in range(4): cv.clump(15 + q * 11 + r_.uniform(-3, 3), 40 + r_.uniform(-3, 3), 7 + r_.random() * 2, seed * 10 + 20 + q)
     for q in range(2): cv.clump(24 + q * 16 + r_.uniform(-3, 3), 27 + r_.uniform(-3, 3), 6 + r_.random() * 2, seed * 10 + 40 + q)
-    for q in range(7): cv.ball(r_.uniform(8, 56), r_.uniform(4, 18), 1.2 + r_.random() * 1.3, tail=(r_.uniform(-0.5, 0.5), 1))
     img = cv.finish()
+    yy = np.mgrid[0:img.shape[0], 0:img.shape[1]][0] / K
+    img[(img[..., 3] > 0) & (img[..., :3].sum(-1) > 600) & (yy > 44), :3] = waterstyle.FOAMSH     # (shade on its lower third)
     a_ = img[..., 3] > 0; inner = a_.copy()
     for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): inner &= np.roll(np.roll(a_, dy * K, 0), dx * K, 1)
     img[inner & (img[..., :3].sum(-1) < 400), :3] = waterstyle.FOAMSH
@@ -131,11 +132,11 @@ FLAT_COLS = [(20, 40, 110), (90, 40, 140), (40, 120, 230), (60, 200, 200), (240,
 from waterstyle import NAVY as _NV, DARK as _DK, BASE as _BS, HI as _HI, SKYC as _SK
 LAYER_PAINT = [   # a breaking wave, cel-painted, two-sided: inside the curl (the face, the tube) in shadow, deepening up into the tube; outside the
                   # curl (the top and back of the lip) catching the light, cyan to white; a white foot on the blade; foam spilling as it breaks
-    lambda: _band([(0.04, WHITE), (0.06, _SK), (0.38, _BS), (0.52, _DK)], lace=[(0.3, _SK, 0.5)], ink_top=True, ink_w=0.25, seed=0, arc=0.0),   # body, inside: the face
+    lambda: _band([(0.04, WHITE), (0.05, _SK), (0.46, _BS), (0.33, _HI), (0.12, _SK)], ink_top=True, ink_w=0.25, seed=0, arc=0.0),   # body, inside: the face
     lambda: _band([(0.5, _BS), (0.5, _HI)], seed=1, arc=0.0),                                                                                  # body, outside: the back
     lambda: _band([(0.5, _HI), (0.3, _SK), (0.2, WHITE)], teeth=1.2, seed=2, arc=0.0),                                                        # crest, outside: the lit lip
-    lambda: _band([(0.7, WHITE), (0.3, waterstyle.FOAMSH)], teeth=6.0, ink_bot=True, ink_w=0.5, seed=3, arc=0.8),                             # spill: whitewater, lobed
-    lambda: _band([(0.45, _DK), (0.35, _BS), (0.12, _HI), (0.08, WHITE)], teeth=1.2, seed=4, arc=0.0),                                       # crest, inside: the tube's roof
+    lambda: _band([(0.7, WHITE), (0.3, waterstyle.FOAMSH)], teeth=6.0, seed=3, arc=0.8),                             # spill: whitewater, lobed
+    lambda: _band([(0.45, _DK), (0.3, _BS), (0.15, _HI), (0.1, WHITE)], teeth=1.2, seed=4, arc=0.0),                                       # crest, inside: the tube's roof
 ]
 
 
@@ -178,9 +179,9 @@ def theta(i):
 # another, each hinged on the one below or on the blade's line, each curling out of the cut's plane at its own pace.
 #   name, start (out from the blade, 1/16 block), pieces (each `piece` long), lift off the plane, texture row, curl (total, per key)
 LAYERS = [   # name, parent (None: the blade's line; else hinged at the tip of that layer), pieces, piece length, texture row, curl (degrees, total, per key), scale (per key)
-    ("body",   None,   3, 7, 0, [8, 22, 52, 70, 62, 38, 12, 0],          None),                       # the face, rising out of the cut's plane
+    ("body",   None,   3, 7, 0, [0, 14, 52, 70, 62, 38, 12, 0],          None),                       # the face, rising out of the cut's plane
     ("crest",  "body", 4, 6, 4, [25, 60, 120, 150, 195, 200, 195, 195],  [1, 1, 1, 1, 1, 0.4, 0, 0]),   # the crest: rolling over, on past the break, collapsing
-    ("spill",  "crest", 1, 10, 3, [0, 0, 0, 0, 0, 0, 0, 0],                  [0, 0, 0, 0.15, 1, 1, 0.3, 0]),    # whitewater spilling off the lip as it breaks
+    ("spill",  "crest", 1, 8, 3, [0, 0, 0, 0, 0, 0, 0, 0],                  [0, 0, 0, 0.15, 1, 1, 0.3, 0]),    # whitewater spilling off the lip as it breaks
 ]
 SHARE = {"crest": [0.22, 0.24, 0.26, 0.28], "body": [0.15, 0.35, 0.5]}
 OUTER = {"body": 1, "crest": 2}                                                       # (the painting of each layer's outer, convex side: the inner side is its own row)
@@ -197,15 +198,15 @@ def geometry():
         zc = RB + 10
         bones.append({"name": nm, "parent": "root", "pivot": [0, 0, 0], "rotation": [0, 90, 0]})
         bones.append({"name": nm + "b", "parent": nm, "pivot": [0, 0, RB + 4], "cubes": [
-            {"origin": [-13, -2, zc], "size": [26, 28, 0.05], "uv": {"south": {"uv": [128, 64], "uv_size": [64, 64]}, "north": {"uv": [192, 64], "uv_size": [-64, 64]}}},
-            {"origin": [0, -2, zc - 13], "size": [0.05, 28, 26], "uv": {"east": {"uv": [192, 64], "uv_size": [64, 64]}, "west": {"uv": [256, 64], "uv_size": [-64, 64]}}}]})
+            {"origin": [-9, 0, zc], "size": [18, 20, 0.05], "uv": {"south": {"uv": [128, 64], "uv_size": [64, 64]}, "north": {"uv": [192, 64], "uv_size": [-64, 64]}}},
+            {"origin": [0, 0, zc - 9], "size": [0.05, 20, 18], "uv": {"east": {"uv": [192, 64], "uv_size": [64, 64]}, "west": {"uv": [256, 64], "uv_size": [-64, 64]}}}]})
     for i in range(N):
-        th = theta(i); sl = (i % 8) * 16; w = 2 * math.pi * RB / N * 1.06; dy = 0.25 * (i % 2)          # (neighbours a hair apart: no flicker where they overlap)
+        th = theta(i); sl = (7 - i % 8) * 16; w = 2 * math.pi * RB / N * 1.06; dy = 0.25 * (i % 2)          # (neighbours a hair apart: no flicker where they overlap)
         bones.append({"name": f"s{i}", "parent": "root", "pivot": [0, 0, 0], "rotation": [0, 90 - th, 0]})       # (its +z runs outward at theta)
         bones.append({"name": f"tp{i}", "parent": f"s{i}", "pivot": [0, 0, RB]})                                 # (tapering the cut to points at both ends)
         bones.append({"name": f"e{i}", "parent": f"tp{i}", "pivot": [0, 0, RB],                                   # the blade's line: white core, cyan, inked, across the plane
-                      "cubes": [{"origin": [-w * 0.55, -1.0, RB - 0.5], "size": [w * 1.1, 4.0, 0.05], "uv": {"south": {"uv": [16, 160], "uv_size": [16, 8]}, "north": {"uv": [32, 160], "uv_size": [-16, 8]}}},
-                                _flat(-w * 0.55, RB - 1.0, w * 1.1, 2.0, 16, 168, 16, 8, dy)]})
+                      "cubes": [{"origin": [-w * 0.75, -1.0, RB - 0.5], "size": [w * 1.5, 4.0, 0.05], "uv": {"south": {"uv": [16, 160], "uv_size": [16, 8]}, "north": {"uv": [32, 160], "uv_size": [-16, 8]}}},
+                                _flat(-w * 0.75, RB - 1.0, w * 1.5, 2.0, 16, 168, 16, 8, dy)]})
         bones.append({"name": f"m{i}", "parent": f"tp{i}", "pivot": [0, 0, RB]})
         tips = {None: (f"m{i}", RB)}
         for li, (name, par0, n, piece, row, _, _s) in enumerate(LAYERS):
@@ -214,9 +215,10 @@ def geometry():
                 piece = PLEN.get(name, [LAYERS[li][3]] * n)[k]
                 wd = w * (z + piece / 2) / RB * 1.15                                 # (as wide as the arc is round there: no gaps)
                 nm = f"{name}{i}" if k == 0 else f"{name}{i}_{k}"
+                vh = 32 / n * ((piece + 1.5) / piece if k < n - 1 else 1)         # (the overlap onto the next piece painted as that piece starts: no steps at the folds)
                 bones.append({"name": nm, "parent": par, "pivot": [0, 0, z],
-                              "cubes": [_flat(-wd / 2, z, wd, piece + 1.5, sl, row * 32 + (32 * k) // n, 16, 32 // n, lift + dy * 0.2,
-                                                OUTER.get(name, row) * 32 + (32 * k) // n)]})
+                              "cubes": [_flat(-wd / 2, z, wd, piece + 1.5, sl, row * 32 + 32 * k / n, 16, round(vh, 3), lift + dy * 0.2,
+                                                OUTER.get(name, row) * 32 + 32 * k / n)]})
                 par = nm; z += piece
             tips[name] = (par, z)
             if name == "crest":                                                  # foam bursting off the crest's tip as it breaks: two crossed cards
@@ -267,6 +269,7 @@ def animation():
     END = math.degrees(math.asin(0.4)) / 180
     for nm, fr in (("cap0", END), ("cap1", 1 - END)):                                # (each bursting as the blade reaches its end, gone with the crest)
         tc = f"(math.min({fr:.4f} * query.property('bw:sweep'), 200) / 200 * {REVEAL})"
+        tc = f"({tc} + 0.04)"
         e_ = f"(query.anim_time < {tc} ? 0 : (0.3 + 0.7 * math.clamp((query.anim_time - {tc}) / 0.25, 0, 1)) * math.clamp((0.8 - query.anim_time) / 0.2, 0, 1))"
         bones[nm + "b"] = {"scale": [e_, e_, e_]}
     for i in range(N):
@@ -274,10 +277,10 @@ def animation():
         t0 = min(th, 200) / 200 * REVEAL + 0.012 * math.sin(i * 1.3)               # (starts as the blade passes it)
         amp = 1 + 0.04 * math.sin(i * 0.9 + 1)                                       # (smoothly varying along the cut)
         hid = [0, 0, 0]; last = len(T) - 1
-        bones[f"e{i}"] = {"scale": _keys(t0, [[1, 1, 1] if k < 4 else ([0.6, 0.6, 0.6] if k < 5 else hid) for k in range(len(T))], hid)}
-        base = [[(1 + o / RB) * (1 if k < last else 0), 1 if k < last - 1 else (0.45 if k < last else 0), 1 if k < last - 1 else (0.7 if k < last else 0.3)] for k, o in enumerate(OUT)]   # (sinking down into the cut, never shrinking along it: no gaps)
-        grow = 0.15; sc_ = {"0.000": hid, f"{max(t0 - 0.005, 0.001):.3f}": hid}             # (on the shared clock, revealed as the blade passes: rising out of the cut over `grow`)
-        for f_, tt in ((0.15, t0), (1.0, t0 + grow)): v = _at(base, tt - TSYNC); sc_[f"{tt:.3f}"] = [v[0], v[1] * f_, v[2] * f_]
+        bones[f"e{i}"] = {"scale": _keys(t0, [[1, 1, 1] if k < 3 else ([1, 0.5, 0.5] if k < 4 else hid) for k in range(len(T))], hid)}
+        base = [[(1 + o / RB) * (1 if k < last else 0), 1 if k < last - 1 else 0, 1 if k < last - 1 else (0.7 if k < last else 0.3)] for k, o in enumerate(OUT)]   # (sinking down into the cut, never shrinking along it: no gaps)
+        grow = 0.04; sc_ = {"0.000": hid, f"{max(t0 - 0.005, 0.001):.3f}": hid}             # (on the shared clock, revealed as the blade passes: rising out of the cut over `grow`)
+        for f_, tt in ((0.0, t0), (1.15, t0 + grow)): v = _at(base, tt - TSYNC); sc_[f"{tt:.3f}"] = [v[0] * f_, v[1], v[2]]   # (opening sideways at its full shape: no steps)
         for k, v in enumerate(base):
             if TSYNC + T[k] > t0 + grow + 0.005: sc_[f"{TSYNC + T[k]:.3f}"] = v
         bones[f"m{i}"] = {"position": _keys(TSYNC, [[0, -3 if k == last else 0, o] for k, o in enumerate(OUT)], [0, 0, 0]), "scale": sc_}
