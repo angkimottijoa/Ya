@@ -329,7 +329,7 @@ def _shard(x, y, ang, ln, wd, rng, H_, W, fork=True):
     if fork and rng.random() < 0.3 and n >= 2:
         fa = ang + math.radians(rng.uniform(25, 40)) * rng.choice((-1, 1)); fl = ln * rng.uniform(0.4, 0.6); mx, my = pts[1]
         poly([(mx, my), (mx + fl / 2 * math.cos(fa), my + fl / 2 * math.sin(fa)), (mx + fl * math.cos(fa), my + fl * math.sin(fa))], wd * 0.6)
-    return np.array(im, bool), pts[-1]
+    return np.array(im, bool), pts[-1], (x, y)
 
 
 def _burst(roots, axis, S, n, rng, H_, W, chips=True):
@@ -343,29 +343,34 @@ def _burst(roots, axis, S, n, rng, H_, W, chips=True):
         if any(math.hypot(rx - u, ry - v) < 1.5 for u, v in used_r): continue
         a = axis + math.radians(rng.uniform(-30, 30))
         if any(abs(a - b) < math.radians(8) for b in used_a): continue
-        long_ = rng.random() < 0.4
-        ln = (rng.uniform(9, 14) * S / 1.3) if long_ else rng.uniform(3, 6) * max(S, 0.6)
-        wd = rng.uniform(1.0, 1.5) if S <= 1 else rng.uniform(1.4, 2.0)
-        M, tip = _shard(rx, ry, a, ln, wd, rng, H_, W)
+        long_ = rng.random() < (0.7 if S > 1 else 1.0)                                       # (small fins: long shards only)
+        ln = (rng.uniform(9, 14) * max(S, 0.8) / 1.3) if long_ else rng.uniform(5, 7)
+        wd = rng.uniform(2.0, 2.4) if S <= 1 else rng.uniform(2.5, 3.0)
+        M, tip, rt = _shard(rx, ry, a, ln, wd, rng, H_, W)
         if not M.any(): continue
         if union is not None and (M & union).sum() > 0.35 * M.sum(): continue
         U = M if union is None else (union | M)
         ys, xs_ = np.nonzero(U)
         if len(out) >= 2 and U.sum() > 0.45 * (np.ptp(ys) + 1) * (np.ptp(xs_) + 1): continue
-        union = U; out.append(M); used_r.append((rx, ry)); used_a.append(a)
-        if chips and long_ and rng.random() < 0.6:
-            c, _ = _shard(tip[0] + 1.3 * math.cos(a), tip[1] + 1.3 * math.sin(a), a + rng.uniform(-0.4, 0.4), rng.uniform(2, 4), 1.0, rng, H_, W, False)
-            chip.append(c)
+        union = U; out.append((M, rt)); used_r.append((rx, ry)); used_a.append(a)
+        if chips and long_ and len(chip) < 2 and rng.random() < 0.6:
+            c, _, crt = _shard(tip[0] + 1.3 * math.cos(a), tip[1] + 1.3 * math.sin(a), a + rng.uniform(-0.4, 0.4), rng.uniform(2.5, 4), 1.6, rng, H_, W, False)
+            chip.append((c, None))
     return out, chip
 
 
 def _paint_shards(img, masks, front):
     """Each shard in turn, its own ink outline drawn after its fill, so every one stays separate over those before it."""
-    for M in masks:
+    for M, rt in masks:
         O = np.zeros_like(M)
         for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): O |= np.roll(np.roll(M, dy, 0), dx, 1)
-        _put(img, M, WHITE if front else FOAMSH); _put(img, M & ~np.roll(M, 1, 0) & np.roll(M, -1, 0), HI if front else BASE)
-        _put(img, O & ~M, INK)
+        O &= ~M
+        O &= np.roll(M, 1, 1) | np.roll(M, -1, 0) | np.roll(np.roll(M, 1, 1), -1, 0)               # (ink on its outward and downstream sides only)
+        if rt is not None:                                                                  # (its root left open, joining the crest line)
+            H2, W2 = M.shape; yy_, xx_ = (np.mgrid[0:H2, 0:W2] + 0.5) / K
+            O &= np.hypot(xx_ - rt[0], yy_ - rt[1]) > 1.6
+        _put(img, M, WHITE if front else FOAMSH); _put(img, M & ~np.roll(M, 1, 0) & np.roll(M, -1, 0) & ~np.roll(M, -2, 0), HI if front else BASE)
+        _put(img, O, INK)
 
 
 def _put(img, M, col, under=None):
@@ -447,12 +452,13 @@ def _strip(W, seed, nstr, front, kind):
             SH += sh; continue
         Hh = (W - ec - 0.6) * rng.uniform(0.78, 0.9); rh = min(2.6, 0.55 * Hh) * min(g, 1.2); Lb = rng.uniform(18, 26) * g
         Cx = ec + Hh - rh
-        tb = np.clip((yy - (vc - Lb)) / Lb, 0, 1)
+        tb = np.clip((yy - (vc - Lb)) / Lb, 0, 1) + 0.04 * (_noise(yy * 0.3, vc, seed) - 0.5)
         back = (yy >= vc - Lb) & (yy <= vc) & (xx >= ec - 1.5) & (xx <= ec + (Hh - rh) * np.sin(tb * np.pi / 2) + rh * tb ** 3)
         d = np.hypot(xx - Cx, yy - vc); thc = np.degrees(np.arctan2(yy - vc, xx - Cx))
-        ring = (d < rh) & (d >= rh - 1.2) & (((thc >= -90) & (thc <= 140)))
-        hollow = (d < rh - 1.2) & (yy >= vc - 0.4 * rh) & (xx >= ec - 1.0)
-        fill_ = (back | ring | (d < rh - 1.2) & (yy < vc - 0.4 * rh) | hollow) & ~water
+        ring = (d < rh) & (d >= rh - 1.0) & (((thc >= -90) & (thc <= 150)))
+        inner = np.hypot(xx - (Cx - 0.3), yy - (vc + 1.4)) < 0.8 * rh                                  # (the curl's mouth, open downstream)
+        hollow = (d < rh - 1.0) & (yy >= vc - 0.4 * rh) & (xx >= ec - 1.0) & ~inner
+        fill_ = (back | ring | (d < rh - 1.0) & (yy < vc - 0.4 * rh) & ~inner | hollow) & ~water
         img[fill_, :3] = col[fill_]; img[fill_, 3] = 255                                          # (the strands running on up into it)
         img[fill_ & st_, :3] = HI if front else BASE
         img[fill_ & back & (xx > ec + (Hh - rh) * np.sin(tb * np.pi / 2) + rh * tb ** 3 - 1.0) & (yy < vc - 0.5 * rh), :3] = HI if front else BASE   # (a light line along its back)
@@ -460,13 +466,13 @@ def _strip(W, seed, nstr, front, kind):
         sol = fill_ | water
         lo = fill_ & ~(np.roll(sol, 1, 0) & np.roll(sol, -1, 0) & np.roll(sol, 1, 1) & np.roll(sol, -1, 1))
         img[lo, :3] = INK
-        hi_in = hollow & fill_ & ~(np.roll(hollow, 1, 0) & np.roll(hollow, -1, 0) & np.roll(hollow, 1, 1) & np.roll(hollow, -1, 1))
-        img[hi_in & ~water, :3] = INK                                                              # (ink inside the hollow)
-        th = np.radians(np.linspace(-90, 140, 300))
+        cav = ring & fill_ & (np.roll(hollow, 1, 0) | np.roll(hollow, -1, 0) | np.roll(hollow, 1, 1) | np.roll(hollow, -1, 1))
+        img[cav, :3] = INK                                                                         # (ink along the hook's inner edge only)
+        th = np.radians(np.linspace(-90, 115, 300))
         hook = np.stack([Cx + (rh - 0.45) * np.cos(th), vc + (rh - 0.45) * np.sin(th)], 1)
         ys = np.linspace(vc - 0.45 * Lb, vc - rh, 120); tb_ = (ys - (vc - Lb)) / Lb
         crest = np.concatenate([np.stack([ec + (Hh - rh) * np.sin(tb_ * np.pi / 2) + rh * tb_ ** 3 - 0.45, ys], 1), hook])
-        _stroke(Wt, crest, H_, W)
+        _stroke(Wt, crest, H_, W); _stroke(Wt, crest[:120] - [0.5, 0], H_, W)                     # (a two-pixel crest along the back)
         if S > 0:                                                                                 # (foam bursting from the hook, flung out and back)
             roots = [tuple(p) for p in hook[::12]]
             sh, ch = _burst(roots, math.radians(-55), S, rng.randint(10, 13) if S > 1.1 else rng.randint(2, 4), rng, H_, W)
