@@ -337,21 +337,17 @@ def crown_frames(W=48, H=48, N=6, V=3):
             cv = Canvas(W, H); ox, oy = W / 2 + r_.uniform(-2, 2) * 0, H - 5
             grow = min(1.0, (f + 1) / 2.5); brk = max(0.0, (f - 2) / (N - 3)); m = np.zeros(cv.xx.shape, bool)
             for k, (a, L, w) in enumerate(sp):
-                Lk = (H - 10) * L * grow * (1 - 0.35 * brk); ex, ey = ox + math.cos(a) * Lk * 0.8, oy + math.sin(a) * Lk
+                Lk = (H - 10) * L * grow * (1 - 0.5 * brk); ex, ey = ox + math.cos(a) * Lk * 0.8, oy + math.sin(a) * Lk
                 bend = 0.18 * (1 if math.cos(a) > 0 else -1) * Lk                               # (each one leans out as it rises)
                 mx, my = (ox + ex) / 2 + bend * 0.4, (oy + ey) / 2
                 m |= _seg(cv, ox + math.cos(a) * 2, oy, mx, my, w * 1.25, w * 0.8) | _seg(cv, mx, my, ex, ey, w * 0.8, 0.35)
                 if brk > 0:                                                                     # its tip breaks off and flies on
                     dd = 4 + 9 * brk; bx, by = ex + math.cos(a) * dd + bend * 0.3, ey + math.sin(a) * dd + 10 * brk ** 2
                     if 2 < bx < W - 2 and 2 < by < H - 2: cv.ball(bx, by, max(0.9, w * 0.7 * (1 - 0.4 * brk)), tail=(math.cos(a), math.sin(a) + brk))
-            m |= (np.hypot((cv.xx - ox) / 1.9, cv.yy - oy) < 5.5 - 1.5 * brk) & (cv.yy < oy + 2)    # the white mound at its foot
-            m &= ~((np.abs(cv.xx - ox - 3 + 2 * v) < 0.7) & (cv.yy > oy - 2))                      # (split at its foot)
+            rimw = (10 + 2 * v) * (0.6 + 0.4 * grow) * (1 + 0.25 * brk); top = oy - 1.2 - 2.4 * _noise(cv.xx * 0.45, 3.0 * v + 0 * cv.yy, 1330 + v) * (1 - 0.4 * brk)
+            m |= (np.abs(cv.xx - ox) < rimw * np.clip(1 - ((cv.yy - oy - 1) / 3.5) ** 2, 0, 1) ** 0.5) & (cv.yy > top) & (cv.yy < oy + 2)   # a low ragged rim of splash, wider than tall
             m &= cv.yy < H - 2
             cv.put(m, WHITE); cv.level[m] = 9; cv.body |= m
-            rh = random.Random(1390 + v)
-            for k in range(3):                                                                # (a few royal holes in the white, low in it)
-                hx, hy = ox + rh.uniform(-5, 5), oy - rh.uniform(1, 6) * grow
-                cv.put(m & (np.hypot(cv.xx - hx, (cv.yy - hy) * 1.7) < 1.1 - 0.4 * brk), BASE)
             out.append(cv.finish())
         rows.append(out)
     return _rows(rows)
@@ -363,7 +359,7 @@ def fan_frames(W=64, H=32, N=6, V=3):
     rows = []
     for v in range(V):
         r_ = random.Random(1400 + 23 * v); K = r_.randint(7, 10)
-        ln = [(math.radians(r_.uniform(-28, 28)), r_.choice((0.35, 0.55, 0.75, 1.0)), r_.uniform(0.5, 1.6), r_.random()) for _ in range(K)]
+        ln = [(math.radians(r_.uniform(-28, 28) * (0.4 if v == 2 and q_ % 2 else 1) + (14 if v == 2 else 0)), r_.choice((0.35, 0.55, 0.75, 1.0)), r_.uniform(0.5, 1.6), r_.random()) for q_ in range(K)]
         out = []
         for f in range(N):
             cv = Canvas(W, H); ox, oy = 4, H / 2; ph = f / (N - 1); m = np.zeros(cv.xx.shape, bool)
@@ -384,16 +380,27 @@ def fan_frames(W=64, H=32, N=6, V=3):
 
 
 def _shard(cv, cx, cy, L, wid, ang, seed, pts=3):
-    """An angular shard of foam: a broken polygon with `pts` long points, no round edge anywhere."""
+    """An angular shard of foam: a broken polygon of 3-5 corners at uneven reach (straight edges between them), and one
+    or two thin spray tails pulled off it."""
     r_ = random.Random(seed); xx, yy = cv.xx - cx, cv.yy - cy
-    th = np.arctan2(yy, xx) - ang; rr = np.hypot(xx, yy)
-    prof = np.full(th.shape, wid * 0.55)
-    for q in range(pts):                                                                # long points, each at its own angle and length
-        a0 = r_.uniform(-1.4, 1.4) + (math.pi if q == 1 else 0); Lq = L * r_.uniform(0.45, 0.9) if q else L     # (uneven: not a propeller)
-        d = np.abs(np.angle(np.exp(1j * (th - a0))))
-        prof = np.maximum(prof, Lq * np.clip(1 - d / r_.uniform(0.6, 1.0), 0, 1) ** 0.8)
-    prof *= 1 - 0.18 * (np.sin(th * 5 + r_.uniform(0, 6)) > 0.7) + 0.12 * (np.sin(th * 11 + r_.uniform(0, 6)) > 0.8)   # (notches and nicks)
-    return rr < prof
+    th = np.mod(np.arctan2(yy, xx) - ang, math.tau); rr = np.hypot(xx, yy)
+    nv = r_.randint(3, 5); cs = [(q + r_.uniform(-0.3, 0.3)) * math.tau / nv for q in range(nv)]   # (no gap over half a turn: never a dome)
+    rad = [r_.uniform(0.45, 1.0) * L * (0.55 if q % 2 else 1.0) for q in range(nv)]; rad[0] = L
+    cs2, rad2 = cs + [cs[0] + math.tau], rad + [rad[0]]
+    ths = np.where(th < cs[0], th + math.tau, th); prof = np.zeros(th.shape)
+    for q in range(nv):                                                                 # straight edge from corner to corner
+        a0, a1, r0, r1 = cs2[q], cs2[q + 1], rad2[q], rad2[q + 1]
+        inq = (ths >= a0) & (ths < a1)
+        c0, c1 = np.array([r0 * math.cos(a0), r0 * math.sin(a0)]), np.array([r1 * math.cos(a1), r1 * math.sin(a1)])
+        nrm = np.array([c1[1] - c0[1], c0[0] - c1[0]]); dd = abs(nrm @ c0) / (np.linalg.norm(nrm) or 1)
+        mid = math.atan2(-nrm[1], -nrm[0]) if nrm @ c0 < 0 else math.atan2(nrm[1], nrm[0])
+        prof = np.where(inq, dd / np.maximum(np.cos(ths - mid), 0.05), prof)
+    m = rr < np.minimum(prof, L * 1.05)
+    for q in range(r_.randint(1, 2)):                                                   # thin spray tails
+        a = ang + cs[q] + r_.uniform(-0.3, 0.3); Lt = L * r_.uniform(0.6, 1.0)
+        al = xx * math.cos(a) + yy * math.sin(a); pe = -xx * math.sin(a) + yy * math.cos(a)
+        m |= (al > 0) & (al < L + Lt) & (np.abs(pe) < 0.9 * (1 - al / (L + Lt)) + 0.2)
+    return m
 
 
 def chunk_frames(W=32, H=32, N=6, V=3):
@@ -406,8 +413,8 @@ def chunk_frames(W=32, H=32, N=6, V=3):
             cv = Canvas(W, H); ph = f / (N - 1); r_ = random.Random(1500 + 31 * v)
             m = np.zeros(cv.xx.shape, bool)
             if ph < 0.8:
-                m |= _shard(cv, W / 2 - 2 * ph, H / 2, 11 * (1 - 0.3 * ph), 7.5 * (1 - 0.3 * ph), 0.4 * v + 0.3 * f, 1500 + 31 * v, 2 + v % 2)
-                if ph > 0.25: m |= _shard(cv, W / 2 + 4 + 6 * ph, H / 2 + 5 * ph, 5 * (1 - 0.4 * ph), 2.4, 1.3 + v, 1520 + v, 2)
+                m |= _shard(cv, W / 2 - 2 * ph, H / 2, 9 * (1 - 0.3 * ph), 7.5 * (1 - 0.3 * ph), 0.4 * v + 0.3 * f, 1500 + 31 * v, 2 + v % 2)
+                if ph > 0.25: m |= _shard(cv, W / 2 + 5 + 6 * ph, H / 2 + 5 * ph, 4.5 * (1 - 0.4 * ph), 2.4, 1.3 + v, 1520 + v, 2)
             cv.put(m, WHITE); cv.level[m] = 9; cv.body |= m
             cv.put(m & (np.abs(cv.yy - H / 2 - 0.4 * (cv.xx - W / 2)) < 0.45) & (cv.xx > W / 2 + 1) & (cv.xx < W / 2 + 5), SKYC)   # (a short pale crack, off-centre)
             for k in range(int(5 * ph)):
@@ -424,9 +431,9 @@ def beads_frames(W=48, H=16, N=5, V=3):
     particle turns it to the way it flies), uneven in size and gap, drawing apart as it goes."""
     rows = []
     for v in range(V):
-        r_ = random.Random(1600 + 13 * v); K = r_.randint(4, 7); bend = r_.uniform(-3.5, 3.5)
+        r_ = random.Random(1600 + 13 * v); K = r_.randint(4, 7); bend = r_.choice((-1, 1)) * r_.uniform(6, 10)
         sz = sorted([r_.uniform(0.9, 2.8) for _ in range(K)], reverse=True); sz[1] = min(sz[1], sz[0] * 0.6)   # (one big head)
-        gaps = [r_.uniform(3.5, 7.0) for _ in range(K)]
+        gaps = [r_.choice((3.2, 4.0, 5.5, 7.0)) for _ in range(K)]
         out = []
         for f in range(N):
             cv = Canvas(W, H); ph = f / (N - 1); x = W - 5
