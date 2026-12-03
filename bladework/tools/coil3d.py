@@ -24,16 +24,16 @@ TIMES = [round(k * DT, 3) for k in range(int(END / DT) + 1)]
 L = 6.0                                      # (length of the dash, blocks)
 LOOPS = 2.5
 BETA = math.radians(60)                      # (how far the loops lean out of the dash's vertical plane)
-TEX = 64                                     # (the atlas, nominal: each ribbon painted as one long strip down it)
+TEX = 112                                    # (the atlas, nominal: each ribbon painted as one long strip down it)
 TEXH = 512
 K = 2                                        # (painted at K x: finer lines)
 DEBUG = False                                # (stage one: flat colours per layer and face, to judge the shape alone)
 
 # name, segments, radius x, width (blocks), phase (rad), offset along the loops' normal (blocks), time lag (s), start s, twists, spin (rev/s), colour row
 STRANDS = [
-    ("main",   56, 1.00, 0.46, 0.0,  0.00,  0.00, 0.08, 1.0, 1.0, 0),
-    ("second", 44, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.5, 1.3, 1),
-    ("thread", 36, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
+    ("main",   84, 1.00, 0.46, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
+    ("second", 60, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.5, 1.3, 1),
+    ("thread", 56, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
 ]
 TH = 0.42                                    # (the water's head reaches the end of the curve, s)
 TD = 0.5                                     # (the wielder's dash, s)
@@ -73,12 +73,15 @@ def point(s, t, st):
     return c + R * (math.sin(phi) * d - math.cos(phi) * u) + n * (off + (0.5 * dr + 0.5 * kick) * (1 if off >= 0 else -1))
 
 
+TILT = {}                 # (main leans its face in toward the rings' axis: its bends run partly out of its plane, so its joins don't kink)
+
+
 def frame(s, t, st):
     """The card's axes at s: across the ribbon (x), its face (y), along the curve (z); turning over along the ribbon."""
     e = 1e-3; T = point(s + e, t, st) - point(s - e, t, st); T /= np.linalg.norm(T)
     _, u, n, _ = axes()
     N0 = n - (n @ T) * T; N0 /= np.linalg.norm(N0)
-    tw = 2 * math.pi * st[8] * s + math.radians(25) * math.sin(2 * math.pi * 1.3 * s + st[4])
+    tw = 2 * math.pi * st[8] * s + math.radians(25) * math.sin(2 * math.pi * 1.3 * s + st[4]) + TILT.get(st[0], 0.0)
     N = math.cos(tw) * N0 + math.sin(tw) * np.cross(T, N0)
     X = np.cross(N, T)
     return np.stack([X, N, T], axis=1)
@@ -117,7 +120,7 @@ def _uv(st, i, n):
     runs on unbroken from card to card. The up face is the front; its v runs from +z, so it is given flipped."""
     if DEBUG:
         row = st[10]; return {"up": {"uv": [0, row * 16], "uv_size": [16, 8]}, "down": {"uv": [16, row * 16], "uv_size": [16, 8]}}
-    fu, bu, w = COLS[st[0]]; vh = TEXH / n; v0 = max(0.0, i * vh - 0.08 * vh); v1 = min(TEXH, (i + 1) * vh + 0.08 * vh)
+    fu, bu, w = COLS[st[0]]; vh = TEXH / n; v0 = max(0.0, i * vh - 0.04 * vh); v1 = min(TEXH, (i + 1) * vh + 0.04 * vh)
     return {"up": {"uv": [fu, round(v1, 3)], "uv_size": [w, -round(v1 - v0, 3)]}, "down": {"uv": [bu, round(v0, 3)], "uv_size": [w, round(v1 - v0, 3)]}}
 
 
@@ -127,10 +130,23 @@ def geometry():
         name, _, _, wid = st[:4]; row = st[10]; segs = _segs(st)
         for i, (s, ds) in enumerate(segs):
             ln = np.linalg.norm(point(s + ds, 0.5, st) - point(s, 0.5, st)) * 16      # (a card as long as its stretch of curve)
-            w = wid * 16 * (0.2 + 0.8 * math.sin(math.pi * (i + 0.5) / len(segs)) ** 0.4)   # (tapering to both ends)
+            w = wid * 16                                                                 # (one width all along, so the strands run on unbroken from card to card: the painting narrows its ends)
             bones.append({"name": f"{name}{i}", "parent": "root", "pivot": [0, 0, 0], "cubes": [{
-                "origin": [-w / 2, -0.05, -0.08 * ln], "size": [w, 0.1, ln * 1.16],
+                "origin": [-w / 2, -0.05, -0.04 * ln], "size": [w, 0.1, ln * 1.08],
                 "uv": _uv(st, i, len(segs))}]})
+    for name, (u, v, cw) in CAPS.items():                                          # (the head breaking: two crossed cards of foam)
+        st = SD[name]; w = st[3] * 16 * 1.25; lc = 0.6 * 16
+        for k in range(2):
+            bones.append({"name": f"{name}_cap{k}", "parent": "root", "pivot": [0, 0, 0], "cubes": [{
+                "origin": [-w / 2, -0.05, -0.35 * lc], "size": [w, 0.1, lc],
+                "uv": {"up": {"uv": [u, v], "uv_size": [cw, cw]}, "down": {"uv": [u, v + 2 * cw], "uv_size": [cw, -cw]}}}]})
+    for j, (s0, ds, w) in enumerate(_crests()):                                    # (main's crest: a wall of water curling over its outer edge)
+        ln = np.linalg.norm(point(s0 + ds, 0.5, SD["main"]) - point(s0, 0.5, SD["main"])) * 16
+        n = len(_crests()); vh = TEXH / n; v0 = max(0.0, j * vh - 0.04 * vh); v1 = min(TEXH, (j + 1) * vh + 0.04 * vh); cw = CREST[2]
+        bones.append({"name": f"crest{j}", "parent": "root", "pivot": [0, 0, 0], "cubes": [{
+            "origin": [-CRW * 16, -0.05, -0.04 * ln], "size": [CRW * 16, 0.1, ln * 1.08],
+            "uv": {"up": {"uv": [CREST[0], round(v1, 3)], "uv_size": [cw, -round(v1 - v0, 3)]},
+                   "down": {"uv": [CREST[1], round(v0, 3)], "uv_size": [cw, round(v1 - v0, 3)]}}}]})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.azure_coil", "texture_width": TEX, "texture_height": TEX if DEBUG else TEXH,
                         "visible_bounds_width": 12, "visible_bounds_height": 7, "visible_bounds_offset": [0, 1.5, -4]},
@@ -140,37 +156,96 @@ def geometry():
 def _lerp(a, b, f): return [x + (y - x) * f for x, y in zip(a, b)]
 
 
+SD = {st[0]: st for st in STRANDS}
+CREST_ON = False                                                                # (a row of crest cards on main: tried; flat plates on a curve read as broken blocks, so its rim is painted as thin lines instead)
+CRW = 0.15                                                                      # (the crest's height, blocks)
+CREST = (96, 104, 8)                                                            # (its strip: front column, back column, width)
+
+
+def _crests():
+    st = SD["main"]; segs = _segs(st)
+    return [(segs[3 * j][0], 3 * segs[0][1], st[3]) for j in range(len(segs) // 3)] if CREST_ON else []
+
+
+def _keys(F, P, times=None):
+    """Rotation and position keys for a card whose turn is F(t) and place P(t): on the 0.05 grid, and between any two keys
+    whose straight blend strays from the true turn by over 2 degrees, a key more."""
+    keys = []; prev = None
+    for t in times or TIMES:
+        e = euler(F(t), prev); keys.append((t, e)); prev = e
+    for _ in range(5):
+        out = [keys[0]]
+        for (t0, e0), (t1, e1) in zip(keys, keys[1:]):
+            tm = (t0 + t1) / 2; em = _lerp(e0, e1, 0.5)
+            if _ang(_rot(*em), F(tm)) > 2 and t1 - t0 > 0.003: out.append((tm, euler(F(tm), em)))
+            out.append((t1, e1))
+        keys = out
+    w = max([_ang(_rot(*_lerp(e0, e1, 0.5)), F((t0 + t1) / 2)) for (t0, e0), (t1, e1) in zip(keys, keys[1:])])
+    rot = {f"{t:.4f}": [round(x, 1) for x in e] for t, e in keys}
+    pos = {f"{t:.4f}": [round(x, 2) for x in P(t) * 16 * FX] for t, _ in keys}
+    return rot, pos, [t for t, _ in keys], w
+
+
+def _curl(t, s):
+    """How far main's crest has curled over at s (degrees): rising as the head passes, holding, relaxing as it drains."""
+    t0 = head_inv(s) + 0.02; a = 20 + 80 * _ease_out((t - t0) / 0.15)
+    return a - 70 * min(max((t - HOLD) / DRAIN, 0.0), 1.0)
+
+
+def _crest_frame(s, t, w):
+    F = frame(s, t, SD["main"]); X, N, T = F[:, 0], F[:, 1], F[:, 2]; a = math.radians(_curl(t, s))
+    Xc = -X * math.cos(a) + N * math.sin(a); Nc = np.cross(T, Xc)
+    return np.stack([Xc, Nc, T], axis=1)
+
+
 def animation():
     bones = {}; worst = 0
     for st in STRANDS:
         name = st[0]; lag = st[6]
         for i, (s, ds) in enumerate(_segs(st)):
             sm = s + ds / 2
-            # place and turn: on the 0.05 grid, and between any two keys whose straight blend strays from the true turn, a key more
-            keys = []; prev = None
-            for t in TIMES:
-                e = euler(frame(sm, t, st), prev); keys.append((t, e)); prev = e
-            for _ in range(5):
-                out = [keys[0]]
-                for (t0, e0), (t1, e1) in zip(keys, keys[1:]):
-                    tm = (t0 + t1) / 2; em = _lerp(e0, e1, 0.5)
-                    if _ang(_rot(*em), frame(sm, tm, st)) > 2 and t1 - t0 > 0.003: out.append((tm, euler(frame(sm, tm, st), em)))
-                    out.append((t1, e1))
-                keys = out
-            for (t0, e0), (t1, e1) in zip(keys, keys[1:]):
-                worst = max(worst, _ang(_rot(*_lerp(e0, e1, 0.5)), frame(sm, (t0 + t1) / 2, st)))
-            rot = {f"{t:.4f}": [round(x, 1) for x in e] for t, e in keys}
-            pos = {f"{t:.4f}": [round(x, 2) for x in point(s, t, st) * 16 * FX] for t, _ in keys}
+            rot, pos, kt, w = _keys(lambda t: frame(sm, t, st), lambda t: point(s, t, st)); worst = max(worst, w)
             # shown: growing from its back edge as the head runs past it, thinning away as the tail drains past it
             ln0 = np.linalg.norm(point(s + ds, 0.5, st) - point(s, 0.5, st))
             def scale(t):
                 g = min(max((head(t - lag) - s) / ds, 0.0), 1.0); th = min(max((s - tail(t - lag)) / 0.12, 0.0), 1.0)
                 k = np.linalg.norm(point(s + ds, t, st) - point(s, t, st)) / ln0               # (as long as its stretch of curve is now: no gaps as the rings open)
                 return [round(th, 3), 1, round(g * k, 3)] if g > 0 and th > 0 else [0, 0, 0]
-            ts = sorted({t for t, _ in keys} | {head_inv(s) + lag, head_inv(s + ds) + lag, tail_inv(s - 0.12) + lag, tail_inv(s) + lag,
+            ts = sorted(set(kt) | {head_inv(s) + lag, head_inv(s + ds) + lag, tail_inv(s - 0.12) + lag, tail_inv(s) + lag,
                          head_inv(s) + lag - 0.001, tail_inv(s) + lag + 0.001})
-            sc = {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}
-            bones[f"{name}{i}"] = {"position": pos, "rotation": rot, "scale": sc}
+            bones[f"{name}{i}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
+    # the heads breaking: riding the head along the curve, growing as it runs, bursting and gone as it arrives
+    for name in CAPS:
+        st = SD[name]; lag = st[6]; s0 = st[7]
+        hs = lambda t: s0 + (1 - s0) * head(t - lag) - 0.004
+        ta = lag + TH
+        for k in range(2):
+            def F(t, k=k):
+                M = frame(max(hs(t), s0 + 0.01), t, st)
+                return M if k == 0 else np.stack([M[:, 1], -M[:, 0], M[:, 2]], axis=1)
+            dense = sorted({round(x * 0.005, 4) for x in range(int((ta + 0.21) / 0.005) + 1)} | set(TIMES))   # (it runs fast: keys closer)
+            rot, pos, kt, w = _keys(F, lambda t: point(max(hs(t), s0 + 0.01), t, st), [t for t in dense if t <= END]); worst = max(worst, w)
+            def scale(t):
+                if t < lag + 0.02 or t > ta + 0.2: return [0, 0, 0]
+                g = 0.6 + 0.4 * min((t - lag) / TH, 1.0) if t <= ta else 1.0 + 0.2 * min((t - ta) / 0.06, 1.0)
+                f = 1.0 if t <= ta + 0.06 else max(0.0, 1 - (t - ta - 0.06) / 0.14)
+                return [round(g * f, 3), round(g * f, 3), round(g * (0.5 + 0.5 * f), 3)]
+            ts = sorted(set(kt) | {lag + 0.0199, lag + 0.02, ta, ta + 0.06, ta + 0.2, ta + 0.2001})
+            bones[f"{name}_cap{k}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
+    # main's crest: hinged on its outer edge, curling over
+    st = SD["main"]
+    for j, (s, ds, wd) in enumerate(_crests()):
+        sm = s + ds / 2; hw = wd * 0.5 * 0.0
+        def P(t, s=s, sm=sm, wd=wd):
+            F = frame(sm, t, st); return point(s, t, st) - F[:, 0] * wd / 2 * 1.0
+        rot, pos, kt, w = _keys(lambda t: _crest_frame(sm, t, wd), P); worst = max(worst, w)
+        ln0 = np.linalg.norm(point(s + ds, 0.5, st) - point(s, 0.5, st))
+        def scale(t, s=s, ds=ds, ln0=ln0):
+            g = min(max((head(t) - s) / ds, 0.0), 1.0); th = min(max((s - tail(t)) / 0.12, 0.0), 1.0)
+            k = np.linalg.norm(point(s + ds, t, st) - point(s, t, st)) / ln0
+            return [round(th * (0.6 + 0.4 * g), 3), 1, round(g * k, 3)] if g > 0 and th > 0 else [0, 0, 0]
+        ts = sorted(set(kt) | {head_inv(s), head_inv(s + ds), tail_inv(s - 0.12), tail_inv(s), head_inv(s) - 0.001, tail_inv(s) + 0.001})
+        bones[f"crest{j}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
     animation.worst = worst
     return {"format_version": "1.8.0", "animations": {"animation.bw.azure_coil.coil": {"animation_length": END, "bones": bones}}}
 
@@ -189,65 +264,178 @@ def _debug_texture():
 
 
 # The painting, in the Azure Dragon cut's own manner (its palette, waterstyle.py), drawn afresh for a ribbon: across the
-# ribbon (x, 0 at its lit edge) an ink line, a white line, a cyan line, then strands of royal blue, deep blue and navy
-# running along it (y) side by side with thin dark gaps, meandering, starting and ending; at the far edge they fray and
-# peel off; white foam wraps round the ribbon here and there; its head breaks into foam, its tail splinters into strands.
+# ribbon (x, 0 at its lit edge) an ink line, a white line, a cyan line, then thin strands of royal blue and navy running
+# along it (y, toward the head) with deep-navy gaps between, a broken cyan glint here and there; past 0.7 of the width the
+# water splits into fingers that end at staggered points, and every so often a lip curls over downstream with a white
+# foam cap - the water breaking. Clumps of foam (the cut's own scalloped clumps, flat white, a blue hole or two, an ink
+# ring) wrap round it, closer together toward the head, which breaks into a mass of them; the tail splinters into strands.
 from waterstyle import INK, NAVY, DARK, BASE, HI, SKYC, WHITE, FOAMSH, _noise
+DEEP = (6, 19, 48)
 
 
-def _strip(W, seed, nstr, front, edge_white=True, wraps=True, fray=0.3):
-    H_ = TEXH; yy, xx = (np.mgrid[0:H_ * K, 0:W * K].astype(float) + 0.5) / K
-    img = np.zeros((H_ * K, W * K, 4)); xs = xx / W                                   # (0 the lit edge, 1 the far edge)
-    pal = [BASE, DARK, BASE, NAVY, DARK] if front else [DARK, NAVY, DARK, NAVY, NAVY]
-    k = xs * nstr + 0.45 * (_noise(yy * 0.025, xs * 3, seed) - 0.5) + 0.25 * np.sin(yy * 0.021 + seed)   # (strands meandering along)
-    b = np.floor(k).astype(int); fr = k - b
-    col = np.array(pal)[np.mod(b + seed, len(pal))]
-    img[..., :3] = col; img[..., 3] = 255
-    gap = (fr < 0.16) & (b > 0) & (_noise(yy * 0.04, b * 1.7, seed + 1) > 0.32)          # (thin dark gaps between strands, opening and closing)
-    img[gap, :3] = NAVY if front else INK
-    hl = (fr > 0.82) & (_noise(yy * 0.06, b * 2.3, seed + 2) > 0.55) & front            # (a broken cyan glint on a strand's lit side)
-    img[hl, :3] = HI
-    # the lit edge: ink, white, cyan (on the back: ink, cyan)
-    e = xx
-    if edge_white:
-        img[(e >= 0.5) & (e < 1.5), :3] = WHITE if front else HI
-        img[(e >= 1.5) & (e < 2.5), :3] = HI if front else BASE
+def _grid(W, H_):
+    yy, xx = (np.mgrid[0:H_ * K, 0:W * K].astype(float) + 0.5) / K
+    return yy, xx
+
+
+def _clump(xx, yy, cx, cy, r, sc, q):
+    d = np.hypot(xx - cx, yy - cy); th = np.arctan2(yy - cy, xx - cx)
+    return d < r * (0.82 + 0.18 * np.abs(np.sin(th * sc / 2 + q)) ** 0.35)
+
+
+def _ring(m):
+    g = m.copy()
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): g |= np.roll(np.roll(m, dy, 0), dx, 1)
+    return g & ~m
+
+
+def _foam(img, xx, yy, M, rng, holes=(1, 2), back=False):
+    """Lay a mass of foam (mask M): flat white, a pale shade only along its downstream rim, a blue hole or two, an ink ring."""
+    img[M, :3] = WHITE; img[M, 3] = 255
+    rim = M & ~np.roll(M, -1, 0); rim |= np.roll(rim, -1, 0) & M
+    img[rim, :3] = FOAMSH
+    ys, xs_ = np.nonzero(M)
+    if len(ys):
+        for _ in range(rng.randint(*holes)):
+            j = rng.randrange(len(ys)); hx, hy = xx[ys[j], xs_[j]], yy[ys[j], xs_[j]]; hr = 0.6 + 0.5 * rng.random()
+            h = (((xx - hx) / hr) ** 2 + ((yy - hy) / (hr * 1.6)) ** 2 < 1) & M & ~rim
+            img[h, :3] = BASE
+    R = _ring(M); img[R, :3] = INK; img[R, 3] = 255
+
+
+def _line(xx, yy, xc, wd=0.27):
+    """A line one painted pixel thin, running along y at x = xc (an array over the grid)."""
+    return np.abs(xx - xc) < wd
+
+
+def _spray(xx, yy, W, H_, y0, ln, x0, dx, rng, col_mask):
+    """A thin line of spray peeling off at (x0, y0), trailing back (toward the tail) and out by dx, broken into dashes."""
+    f = np.clip((y0 - yy) / ln, 0, 1); on = (yy <= y0) & (yy >= y0 - ln)
+    xc = x0 + dx * f ** 1.6
+    m = on & _line(xx, yy, xc) & (np.sin(f * (6 + 6 * rng.random()) * math.pi + rng.random() * 6) > -0.55 + 0.9 * f)
+    col_mask |= m
+
+
+def _strip(W, seed, nstr, front, kind):
+    import random as _r
+    rng = _r.Random(seed * 7 + (0 if front else 1)); H_ = TEXH; yy, xx = _grid(W, H_)
+    img = np.zeros(yy.shape + (4,)); xs = xx / W
+    LITE = WHITE if front else HI
+    if kind == "thread":                                                              # a thin stream: ink, white line, cyan, royal blue, navy, ink
+        img[..., 3] = 255
+        for x0, x1, c in ((0, 0.5, INK), (0.5, 1.0, LITE), (1.0, 1.5, HI if front else BASE), (1.5, 2.5, BASE if front else NAVY), (2.5, 3.5, NAVY), (3.5, 4.0, INK)):
+            img[(xx >= x0) & (xx < x1), :3] = c
+        img[(xx >= 0.5) & (xx < 1.0) & (_noise(yy * 0.08, 1.0, seed) < 0.35), :3] = HI if front else BASE   # (its white line broken)
+        img[(yy < 6 * _noise(xx * 0.5, 1.0, seed)) | (yy > H_ - 3), 3] = 0
     else:
-        img[(e >= 0.5) & (e < 1.5), :3] = HI if front else BASE
-    img[e < 0.5, :3] = INK
-    # the far edge frays: strands peel away into splinters, gaps go through
-    rag = W * (1 - fray * _noise(yy * 0.05, 1.3, seed + 3) ** 1.5)
-    cut = (xx > rag) | ((xs > 1 - fray) & gap & (_noise(yy * 0.03, b * 0.9, seed + 4) > 0.5))
-    # the tail splinters, the head breaks into foam
-    tailcut = yy < 10 * (1 - xs) * _noise(xx * 0.4, 7.7, seed + 5) + 2 * xs * 10 * _noise(xx * 0.9, 3.1, seed + 6)
-    cut |= tailcut
-    img[cut, 3] = 0
-    if wraps:                                                                          # foam wrapping round the ribbon here and there
-        for q, y0 in enumerate((70, 190, 300, 410)):
-            y0 += 20 * (_noise(np.array([q * 3.1]), np.array([1.0]), seed + 7)[0] - 0.5); hw = 4 + 3 * _noise(np.array([q * 1.7]), np.array([2.0]), seed + 8)[0]
-            dy = yy - y0 - 3 * np.sin(xs * math.pi * 1.5 + q) ; m = (np.abs(dy) < hw) & (img[..., 3] > 0)
-            img[m, :3] = WHITE if front else FOAMSH
-            img[m & (dy > hw * 0.45), :3] = FOAMSH if front else (170, 205, 240)
-            img[m & (_noise(xx * 0.5, yy * 0.5, seed + 9 + q) > 0.82), :3] = BASE           # (blue holes in it, as the cut's foam)
-            img[(np.abs(np.abs(dy) - hw) < 0.5) & (img[..., 3] > 0), :3] = INK
-    head = yy > H_ - 26 + 8 * np.sin(xs * math.pi * 2.3 + seed) - 6 * _noise(xx * 0.3, 5.5, seed + 10)
-    hm = head & (img[..., 3] > 0) | (head & (yy < H_ - 4 - 5 * np.abs(np.sin(xx * 0.7 + seed))))
-    img[hm, 3] = 255; img[hm, :3] = WHITE if front else FOAMSH
-    img[hm & (_noise(xx * 0.45, yy * 0.45, seed + 11) > 0.8), :3] = BASE
-    img[head & ~hm, 3] = 0
-    # ink round every edge where the water meets nothing
-    a = img[..., 3] > 0; edge = a & ~(np.roll(a, 1, 0) & np.roll(a, -1, 0) & np.roll(a, 1, 1) & np.roll(a, -1, 1))
-    edge[:, 0] = a[:, 0]; edge[:, -1] = a[:, -1]
-    img[edge, :3] = INK
+        # the outer edge, wavering; the water lies inside it
+        e = W * (0.84 + 0.05 * np.sin(yy * 0.045 + seed) + 0.04 * (_noise(yy * 0.03, 3.0, seed) - 0.5))
+        e = np.minimum(e, W * (0.25 + 0.75 * np.clip(yy / 40, 0, 1)))                # (narrowing to nothing at the tail)
+        e = np.minimum(e, W * (0.2 + 0.8 * np.clip((H_ - 6 - yy) / 26, 0, 1) ** 0.6))  # (and to a point at the head)
+        water = (xx < e) & (yy > 2) & (yy < H_ - 6)
+        img[..., 3] = np.where(water, 255, 0)
+        # the body: many thin strands winding along it, light at the lit edge, darkening outward, lit again under the rim
+        m = 0.6 * (_noise(yy * 0.018, xs * 2, seed) - 0.5) + 0.35 * np.sin(yy * 0.017 + xs * 2.0 + seed)
+        k = (xx / np.maximum(e, 1e-3)) * nstr * 2 + m
+        b = np.floor(k).astype(int); fr = k - b; rel = xx / np.maximum(e, 1e-3)
+        tone = np.where(rel < 0.18, 0, np.where(rel < 0.55, 1, np.where(rel < 0.85, 2, 1)))
+        pals = ([HI, BASE, BASE, BASE], [BASE, NAVY, BASE, NAVY, BASE], [NAVY, DARK, NAVY, BASE]) if front else \
+               ([BASE, NAVY, BASE], [NAVY, DARK, NAVY], [DARK, NAVY, DARK])
+        col = np.zeros(yy.shape + (3,))
+        for ti, pal in enumerate(pals):
+            sel = tone == ti; col[sel] = np.array(pal)[np.mod(b[sel] * 7 + seed, len(pal))]
+        img[..., :3] = col
+        # thin dark seams between strands, now and then
+        seam = (fr < 0.09 * nstr / 4) & (_noise(yy * 0.05, b * 1.9, seed + 1) > 0.42) & (rel > 0.15)
+        img[seam, :3] = DEEP
+        # thin cyan streaks running with the flow, broken into long dashes
+        st_ = (np.abs(fr - 0.55) < 0.07 * nstr / 4) & (_noise(yy * 0.07, b * 2.3, seed + 2) > 0.55) & (rel > 0.12) & (rel < 0.9)
+        img[st_, :3] = HI if front else BASE
+        # and here and there a short white glint on the lit side
+        gl = (np.abs(fr - 0.5) < 0.06 * nstr / 4) & (_noise(yy * 0.11, b * 3.1, seed + 6) > 0.78) & (rel < 0.45)
+        if front: img[gl, :3] = WHITE
+        # the lit edge: ink, a thin white line, cyan, and a broken cyan line a little further in
+        img[water & (xx >= 1.0) & (xx < 1.5), :3] = HI if front else BASE
+        img[water & (xx >= 0.5) & (xx < 1.0), :3] = LITE
+        img[water & (xx >= 2.0) & (xx < 2.5) & (_noise(yy * 0.06, 4.0, seed + 5) > 0.4), :3] = HI
+        # the outer rim breaking: a thin white line just inside it, broken, and thin lines of spray peeling off it
+        rim = water & (xx > e - 0.75) & (xx <= e - 0.25) & (_noise(yy * 0.09, 5.0, seed + 7) > 0.25)
+        img[rim, :3] = LITE
+        rim2 = water & _line(xx, yy, e - 1.6) & (_noise(yy * 0.07, 6.0, seed + 8) > 0.6)
+        img[rim2, :3] = LITE if front else HI
+        S = np.zeros(yy.shape, bool); y0 = 30 + rng.uniform(0, 10)
+        while y0 < H_ - 8:
+            big = 1 + 0.6 * (y0 / H_) ** 2
+            for q in range(rng.randint(1, 3)):
+                ye = int(min(max(y0, 2), H_ - 7)); x0 = float(e[int(ye * K), 0]) - 0.3 + 0.7 * q
+                _spray(xx, yy, W, H_, y0 - 2 * q, (10 + 10 * rng.random()) * big, x0, (0.06 + 0.06 * rng.random()) * W * big * (1 + 0.5 * q), rng, S)
+            y0 += (14 + 12 * rng.random()) / big
+        S &= xx < W - 0.3
+        img[S, :3] = LITE; img[S, 3] = 255
+        # the head: the water bursting into thin lines thrown forward and out
+        for q in range(7):
+            x0 = W * (0.15 + 0.1 * q + rng.uniform(-0.03, 0.03)); ln = 6 + 6 * rng.random()
+            f = np.clip((yy - (H_ - 14)) / ln, 0, 1); on = (yy >= H_ - 14) & (yy <= H_ - 14 + ln) & (yy < H_ - 0.5)
+            m_ = on & _line(xx, yy, x0 + (q - 3) * 0.35 * f * W * 0.12) & (f > 0.15 * rng.random())
+            img[m_, :3] = LITE; img[m_, 3] = 255
+    # an ink line wherever the painting meets nothing (not round the spray: it stands alone, thin and white)
+    a = img[..., 3] > 0; out = a & ~(np.roll(a, 1, 0) & np.roll(a, -1, 0) & np.roll(a, 1, 1) & np.roll(a, -1, 1))
+    thin = a & ~np.roll(a, 1, 1) & ~np.roll(a, -1, 1)
+    img[out & ~thin, :3] = INK
+    img[:, 0][a[:, 0], :3] = INK
     return img
+
+
+def _cap(W, seed):
+    """The head of a ribbon bursting: thin lines of water and spray fanning out forward from its root (front toward the top)."""
+    import random as _r
+    rng = _r.Random(seed); yy, xx = _grid(W, W); img = np.zeros(yy.shape + (4,))
+    cx, cy = W / 2, W * 0.95
+    for q in range(11):
+        ang = math.radians(-70 + 140 * q / 10 + rng.uniform(-6, 6)); ln = W * (0.45 + 0.4 * rng.random())
+        r = np.hypot(xx - cx, yy - cy); th = np.arctan2(xx - cx, cy - yy)
+        bend = ang + 0.25 * np.sign(ang) * (r / W) ** 2
+        m = (np.abs(th - bend) * r < 0.3 + 0.012 * r * (q % 3 == 0)) & (r < ln) & (r > W * 0.08 * rng.random())
+        m &= np.sin(r * (0.9 + 0.5 * rng.random()) + q) > -0.6 + 0.9 * (r / ln)          # (breaking up toward its tips)
+        c = WHITE if q % 3 else HI
+        img[m, :3] = c; img[m, 3] = 255
+    return img
+
+
+def _crest_strip(W, seed, front):
+    """Main's crest: the water's lip, its far edge (x 0) one thin broken white line, a cyan line under it, royal blue
+    darkening to navy at the hinge, thin spray lines peeling off its edge."""
+    import random as _r
+    rng = _r.Random(seed + (0 if front else 5)); yy, xx = _grid(W, TEXH); img = np.zeros(yy.shape + (4,))
+    edge = 1.6 + 0.9 * np.sin(yy * 0.19 + seed) + 0.6 * (_noise(yy * 0.05, 1.0, seed) - 0.5)
+    body = (xx > edge) & (yy > 6) & (yy < TEXH - 10)
+    img[body, 3] = 255
+    img[body, :3] = BASE if front else NAVY
+    img[body & (xx > 0.62 * W), :3] = NAVY if front else DARK
+    st = (np.floor((xx - edge) * 1.1 + 2 * _noise(yy * 0.03, 2.0, seed)).astype(int) % 3 == 0) & body & (xx > edge + 1.6)
+    img[st, :3] = NAVY if front else DARK
+    img[body & (xx > edge + 0.5) & (xx < edge + 1.0), :3] = HI
+    img[body & (xx <= edge + 0.5) & (_noise(yy * 0.1, 1.0, seed + 3) > 0.2), :3] = WHITE if front else HI
+    a = img[..., 3] > 0; out = a & ~(np.roll(a, 1, 0) & np.roll(a, -1, 0) & np.roll(a, 1, 1) & np.roll(a, -1, 1))
+    img[out & (xx > edge + 0.6), :3] = INK
+    return img
+
+
+CAPS = {"main": (64, 0, 32), "second": (64, 64, 24)}                                   # (head caps: u, v, size; front, the back below it)
 
 
 def _paint():
     a = np.zeros((TEXH * K, TEX * K, 4))
-    for name, nstr, ew, fray, seed in (("main", 5, True, 0.35, 1), ("second", 3, True, 0.3, 2), ("thread", 1, True, 0.0, 3)):
+    for name, nstr, seed in (("main", 8, 1), ("second", 4, 2), ("thread", 1, 3)):
         fu, bu, w = COLS[name]
-        a[:, fu * K:(fu + w) * K] = _strip(w, seed, nstr, True, ew, name != "thread", fray)
-        a[:, bu * K:(bu + w) * K] = _strip(w, seed, nstr, False, ew, name != "thread", fray)
+        a[:, fu * K:(fu + w) * K] = _strip(w, seed, nstr, True, name)
+        a[:, bu * K:(bu + w) * K] = _strip(w, seed, nstr, False, name)
+    a[:, CREST[0] * K:(CREST[0] + 8) * K] = _crest_strip(8, 5, True)
+    a[:, CREST[1] * K:(CREST[1] + 8) * K] = _crest_strip(8, 5, False)
+    for name, (u, v, w) in CAPS.items():
+        c = _cap(w, 11 + len(name)); a[v * K:(v + w) * K, u * K:(u + w) * K] = c
+        c2 = c.copy(); c2[(c2[..., :3] == WHITE).all(-1) & (c2[..., 3] > 0), :3] = FOAMSH   # (its back a shade darker)
+        a[(v + w) * K:(v + 2 * w) * K, u * K:(u + w) * K] = c2
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
 
 
