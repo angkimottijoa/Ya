@@ -168,7 +168,7 @@ def _flat(x0, z0, w, l, u, v, uw, vh, y=0.0, v2=None):
     """A thin card lying flat (in the cut's plane), spanning x (along the blade) and z (outward), painted on both sides:
     the painting's top row at z0 (the hinge side)."""
     return {"origin": [x0, y, z0], "size": [w, 0.1, l],
-            "uv": {"up": {"uv": [u, v], "uv_size": [uw, vh]}, "down": {"uv": [u, v if v2 is None else v2], "uv_size": [uw, vh]}}}
+            "uv": {"up": {"uv": [u, round(v + vh, 3)], "uv_size": [uw, -vh]}, "down": {"uv": [u, v if v2 is None else v2], "uv_size": [uw, vh]}}}
 
 
 def theta(i):
@@ -205,10 +205,10 @@ def geometry():
         th = theta(i); sl = (7 - i % 8) * 16; w = 2 * math.pi * RB / N * 1.06; dy = 0.25 * (i % 2)          # (neighbours a hair apart: no flicker where they overlap)
         bones.append({"name": f"s{i}", "parent": "root", "pivot": [0, 0, 0], "rotation": [0, 90 - th, 0]})       # (its +z runs outward at theta)
         bones.append({"name": f"tp{i}", "parent": f"s{i}", "pivot": [0, 0, RB]})                                 # (tapering the cut to points at both ends)
-        bones.append({"name": f"e{i}", "parent": f"tp{i}", "pivot": [0, 0, RB],                                   # the blade's line: white core, cyan, inked, across the plane
+        bones.append({"name": f"r{i}", "parent": f"tp{i}", "pivot": [REVX * w / 2, 0, RB]})                     # (revealed by wiping out from its neighbour's edge: no gaps)
+        bones.append({"name": f"e{i}", "parent": f"r{i}", "pivot": [0, 0, RB],                                   # the blade's line: white core, cyan, inked, across the plane
                       "cubes": [{"origin": [-w * 0.75, -1.0, RB - 0.5], "size": [w * 1.5, 4.0, 0.05], "uv": {"south": {"uv": [16, 160], "uv_size": [16, 8]}, "north": {"uv": [32, 160], "uv_size": [-16, 8]}}},
                                 _flat(-w * 0.75, RB - 1.0, w * 1.5, 2.0, 16, 168, 16, 8, dy)]})
-        bones.append({"name": f"r{i}", "parent": f"tp{i}", "pivot": [REVX * w / 2, 0, RB]})                     # (revealed by wiping out from its neighbour's edge: no gaps)
         bones.append({"name": f"m{i}", "parent": f"r{i}", "pivot": [0, 0, RB]})
         tips = {None: (f"m{i}", RB)}
         for li, (name, par0, n, piece, row, _, _s) in enumerate(LAYERS):
@@ -271,8 +271,7 @@ def animation():
     END = math.degrees(math.asin(0.4)) / 180
     for nm, fr in (("cap0", END), ("cap1", 1 - END)):                                # (each bursting as the blade reaches its end, gone with the crest)
         tc = f"(math.min({fr:.4f} * query.property('bw:sweep'), 200) / 200 * {REVEAL})"
-        tc = f"({tc} + 0.04)"
-        e_ = f"(query.anim_time < {tc} ? 0 : (0.3 + 0.7 * math.clamp((query.anim_time - {tc}) / 0.25, 0, 1)) * math.clamp((0.8 - query.anim_time) / 0.2, 0, 1))"
+        e_ = f"(query.anim_time < {tc} ? 0 : (0.6 + 0.4 * math.clamp((query.anim_time - {tc}) / 0.08, 0, 1)) * math.clamp((0.8 - query.anim_time) / 0.2, 0, 1))"
         bones[nm + "b"] = {"scale": [e_, e_, e_]}
     for i in range(N):
         r_ = random.Random(900 + i); th = theta(i)
