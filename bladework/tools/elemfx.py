@@ -1155,6 +1155,14 @@ def strokes(folder):
                 frames.append(f)
             _save(sheet(frames), folder, "bw_el_stroke_" + el); continue
         src = paint(); frames = []
+        if el == "ember":                                                             # (its ends come to a point as it is drawn and wiped, never a square cut)
+            pt_ = 0.16 * np.clip(np.abs(r / 0.84 - 0.72) / 0.18, 0, 1.4)
+            for lo, hi in REVEAL:
+                f = src.copy(); f[~((t >= lo + pt_ * (lo > 0)) & (t <= hi - pt_ * (hi < 1)) & on) & (r / 0.84 < SR_ + 0.02)] = 0
+                if lo > 0: f[(r / 0.84 >= SR_ + 0.02) & (t < lo - 0.05)] = 0                # (the tongues and flecks off it go with it)
+                if hi < 1: f[(r / 0.84 >= SR_ + 0.02) & (t > hi + 0.05)] = 0
+                frames.append(f)
+            _save(sheet(frames), folder, "bw_el_stroke_" + el); continue
         for lo, hi in REVEAL:
             f = src.copy(); f[~((t >= lo) & (t <= hi) & on)] = 0; frames.append(f)
         _save(sheet(frames), folder, "bw_el_stroke_" + el)

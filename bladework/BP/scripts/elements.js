@@ -622,14 +622,12 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = c
         if (k === n && !dry) sprite(dim, "bw:el_bubble", p);
       } else if (el === "ember") {
         if (k % 4 === 1) after(Math.floor(k * 3 / (n + 1)) + 1, () => sprite(dim, "bw:el_flame", { x: p.x, y: p.y + 0.15, z: p.z }, 0.6 * size, 0.25));   // (a few, behind the picture's reveal: its embers do the rest)
-        if (k % 6 === 3) sprite(dim, "bw:el_ash", p);
         // and the cut goes on burning: for most of a second flames flare up again along it, smaller each time, then only sparks
         for (const [wait, tall] of [[5, 0.6], [10, 0.4]]) if ((k + wait) % 5 === 0) after(wait, () => {
           const q = pt(a + (Math.random() - 0.5) * 0.2, radius * (0.9 + Math.random() * 0.12));
           sprite(dim, "bw:el_flame", { x: q.x, y: q.y + 0.2, z: q.z }, tall * size * (0.8 + Math.random() * 0.5), 0.4);
           if (wait === 13 && k % 2) embers(dim, q, th.main);
         });
-        if (k === n) after(6, () => sprite(dim, "bw:el_ash", pt(turn * 0.5, radius * 0.9)));
       } else if (el === "storm") {
         const q = pt(turn * Math.min(n, k + 1) / n, radius * (0.82 + Math.random() * 0.3)), d = { x: q.x - p.x, y: q.y - p.y + (Math.random() - 0.5) * 0.5, z: q.z - p.z }, len = Math.hypot(d.x, d.y, d.z) || 1;
         streak(dim, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2 }, { x: d.x / len, y: d.y / len, z: d.z / len }, len * 1.3, k % 2 ? th.main : [1, 1, 1]);   // a jagged thread
@@ -790,8 +788,8 @@ export function emberDebris(dim, centre, S, T, radius, sweep, big, floorY, chain
       const gp = at(a, radius * 0.9);
       if (gp.y < floorY + 0.3 && k - lastFire >= 3) { lastFire = k; burning(gp.x, gp.z, rnd(0.9, 1.3), rnd(0.9, 1.4)); }
     });
-    if (Math.random() < 0.25 * h) after(tk + 1 + Math.floor(Math.random() * 2), () => piece("cinder", at(a - 0.08, radius * rnd(0.6, 0.8)), mix(out, tan, -0.2, -0.2, 0.8, 0.4), rnd(0.6, 0.9), rnd(0.3, 0.7), rnd(1.0, 1.5)));
-    if (Math.random() < 0.06 * h) after(tk + 3, () => piece("smoke", at(a - 0.1, radius * 0.8), { x: 0, y: 1, z: 0 }, rnd(0.9, 1.3), 0.8, rnd(0.8, 1.1)));
+    if (Math.random() < 0.25 * h) after(tk + 1 + Math.floor(Math.random() * 2), () => piece("cinder", at(a - 0.08, radius * rnd(0.6, 0.8)), mix(out, tan, -0.2, -0.2, 0.8, 0.4), rnd(0.42, 0.62), rnd(0.3, 0.7), rnd(1.0, 1.5)));
+    if (Math.random() < 0.06 * h) after(tk + 3, () => piece("smoke", (q_ => ({ x: q_.x, y: q_.y + 0.5, z: q_.z }))(at(a - 0.1, radius * 0.8)), { x: 0, y: 1, z: 0 }, rnd(0.7, 1.0), 0.8, rnd(0.8, 1.1)));
     const q = at(a, radius * rnd(0.75, 0.95));
     if (q.y >= floorY + 0.3 && Math.random() < 0.12 * h) {     // embers it threw come down and catch
       const fall = Math.sqrt(2 * (q.y - floorY) / 9) * 20;
@@ -802,7 +800,7 @@ export function emberDebris(dim, centre, S, T, radius, sweep, big, floorY, chain
     const [o, t] = dirs(q), p = at(q, radius * 0.95);
     piece("flare", p, mix(o, t, 0.3, 0, 0.2), rnd(0.8, 1.05), 0.5, 0.35);
     piece("curl", p, mix(o, t, 1, rnd(-0.6, 0.3), 0.3, 0.4), rnd(0.75, 1.0), rnd(2.5, 4), 0.4);
-    for (let j = 0; j < 3; j++) piece("spark", p, mix(t, o, 0.8, rnd(0.2, 0.9), 0.3, 0.5), 0.6, rnd(6, 9), 0.3);
+    for (let j = 0; j < (chain > 0 ? 3 : 1); j++) piece("spark", p, mix(t, o, 0.8, rnd(0.2, 0.9), 0.3, 0.5), 0.6, rnd(6, 9), 0.3);
   });
   const [oE, tE] = dirs(turn), e = at(turn, radius * 0.9);   // where it ends: flung on ahead
   after(span, () => {

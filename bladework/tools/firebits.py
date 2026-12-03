@@ -55,7 +55,7 @@ def ember_frames(W=16, H=16, N=6, V=3):
                 fl = np.maximum(_tongue((H, W), x0, y0, ang + math.pi, L * 0.6, 2.3 - 0.5 * ph, bend=0.7, hot=0.35),
                                 _tongue((H, W), x0 - L * 0.55 * math.cos(ang) + 1.5 * math.sin(ang), y0 - L * 0.55 * math.sin(ang) - 1.5 * math.cos(ang), ang + math.pi + 0.5, L * 0.55, 1.4, bend=-0.8, hot=0.1))
             else:                                                                       # split: one head, two tips
-                fl = np.maximum(_tongue((H, W), x0, y0, ang + math.pi + 0.3, L * 0.9, 2.2 - 0.5 * ph, bend=0.3, hot=0.35), _tongue((H, W), x0, y0, ang + math.pi - 0.35, L * 0.65, 1.6, bend=-0.3, hot=0.25))
+                fl = np.maximum(_tongue((H, W), x0, y0, ang + math.pi + 0.25, L * 0.95, 2.2 - 0.5 * ph, bend=0.3, hot=0.35), _tongue((H, W), x0, y0, ang + math.pi - 0.3, L * 0.45, 1.5, bend=-0.2, hot=0.25))
             out.append(_img(fl, 0.7 * ph))
         rows.append(out)
     return _rows(rows)
