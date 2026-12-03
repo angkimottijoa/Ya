@@ -142,12 +142,14 @@ def theta(i):
 # another, each hinged on the one below or on the blade's line, each curling out of the cut's plane at its own pace.
 #   name, start (out from the blade, 1/16 block), pieces (each `piece` long), lift off the plane, texture row, curl (total, per key)
 LAYERS = [   # name, parent (None: the blade's line; else hinged at the tip of that layer), pieces, piece length, texture row, curl (degrees, total, per key), scale (per key)
-    ("body",   None,   3, 5, 0, [10, 35, 60, 72, 52, 22, 6, 0],          None),                       # the face, rising out of the cut's plane
-    ("back",   "body", 3, 3, 1, [-10, -40, -80, -100, -92, -50, -15, 0], None),                       # a low wall curling to the far side
-    ("strand", "body", 3, 4, 2, [10, 40, 70, 90, 80, 40, 10, 0],         None),                       # sheets peeling up inside the tube
-    ("cord",   "body", 3, 4, 3, [10, 55, 100, 130, 118, 70, 20, 0],      None),
-    ("crest",  "body", 4, 4, 4, [30, 95, 165, 215, 240, 250, 252, 252],  [1, 1, 1, 1, 1, 0.75, 0.35, 0]),   # the crest: rolling over, on past the break, collapsing
+    ("body",   None,   3, 7, 0, [12, 45, 75, 88, 75, 45, 14, 0],         None),                       # the face, rising out of the cut's plane
+    ("back",   "body", 3, 4, 1, [-12, -50, -95, -120, -110, -60, -18, 0], None),                       # a low wall curling to the far side
+    ("strand", "body", 3, 4, 2, [10, 30, 55, 80, 95, 60, 15, 0],         None),                       # sheets peeling up inside the tube
+    ("cord",   "body", 3, 4, 3, [10, 40, 90, 130, 150, 90, 25, 0],       None),
+    ("crest",  "body", 4, 5, 4, [25, 80, 150, 180, 190, 185, 180, 180],  [1, 1, 1, 1, 1, 0.75, 0.35, 0]),   # the crest: rolling over, on past the break, collapsing
 ]
+SHARE = {"crest": [0.15, 0.2, 0.3, 0.35]}                                            # (the tip taking the most: standing first, then pitching over)
+CURLSIGN = 1                                                                        # (positive curl in LAYERS = up, away from the cut plane)
 LAG = 0.04                                                                           # (each piece a little behind the one before: a whip)
 ROWS = 5                                                                             # texture rows, one per layer (32 px each)
 
@@ -166,7 +168,7 @@ def geometry():
         for li, (name, par0, n, piece, row, _, _s) in enumerate(LAYERS):
             par, z = tips[par0]; lift = 0.12 * li
             for k in range(n):
-                wd = w * (z + piece / 2) / RB * 1.08                                 # (as wide as the arc is round there: no gaps)
+                wd = w * (z + piece / 2) / RB * 1.2                                 # (as wide as the arc is round there: no gaps)
                 nm = f"{name}{i}" if k == 0 else f"{name}{i}_{k}"
                 bones.append({"name": nm, "parent": par, "pivot": [0, 0, z],
                               "cubes": [_flat(-wd / 2, z, wd, piece + 0.3, sl, row * 32 + (32 * k) // n, 16, 32 // n, lift + dy * 0.2)]})
@@ -175,9 +177,9 @@ def geometry():
             if name == "crest":                                                  # foam bursting off the crest's tip as it breaks: two crossed cards
                 bones.append({"name": f"c{i}", "parent": par, "pivot": [0, 0, z], "cubes": [
                     {"origin": [-w * 0.9, -3, z - 0.5], "size": [w * 1.8, 6, 0.05], "uv": {"south": {"uv": [128 + sl, 0], "uv_size": [16, 32]}, "north": {"uv": [144 + sl, 0], "uv_size": [-16, 32]}}},
-                    _flat(-w * 0.9, z - 3, w * 1.8, 6, 128 + sl, 32, 16, 32, 0.3)]})
+                    {"origin": [-0.02, -3, z - 3], "size": [0.05, 6, 6], "uv": {"east": {"uv": [128 + sl, 32], "uv_size": [16, 32]}, "west": {"uv": [144 + sl, 32], "uv_size": [-16, 32]}}}]})
         for j in range(3 if i % 2 == 0 else 1):
-            x = (j - 1) * w * 0.45; zz = RB + 14; yy_ = 9                                  # (from where the crest stands)
+            x = (j - 1) * w * 0.45; zz = RB + 10; yy_ = 26                                  # (from where the crest stands)
             bones.append({"name": f"d{i}_{j}", "parent": f"m{i}", "pivot": [x, yy_, zz],
                           "cubes": [{"origin": [x - 3, yy_ - 3, zz], "size": [6, 6, 0.05], "uv": {"south": {"uv": [0, 160], "uv_size": [16, 16]}, "north": {"uv": [16, 160], "uv_size": [-16, 16]}}},
                                     {"origin": [x - 3, yy_, zz - 3], "size": [6, 0.05, 6], "uv": {"up": {"uv": [0, 160], "uv_size": [16, 16]}, "down": {"uv": [0, 160], "uv_size": [16, 16]}}}]})
@@ -199,29 +201,30 @@ def animation():
     for i in range(N):
         r_ = random.Random(900 + i); th = theta(i)
         t0 = min(th, 200) / 200 * REVEAL + 0.012 * math.sin(i * 1.3)               # (starts as the blade passes it)
-        amp = 1 + 0.1 * math.sin(i * 0.9 + 1)                                       # (smoothly varying along the cut)
+        amp = 1 + 0.04 * math.sin(i * 0.9 + 1)                                       # (smoothly varying along the cut)
         hid = [0, 0, 0]; last = len(T) - 1
-        bones[f"e{i}"] = {"scale": _keys(t0, [[1, 1, 1] if k < 4 else ([0.6, 0.6, 0.6] if k < last else hid) for k in range(len(T))], hid)}
+        bones[f"e{i}"] = {"scale": _keys(t0, [[1, 1, 1] if k < 4 else ([0.6, 0.6, 0.6] if k < 6 else hid) for k in range(len(T))], hid)}
         bones[f"m{i}"] = {"position": _keys(t0, [[0, -3 if k == last else 0, o * amp] for k, o in enumerate(OUT)], [0, 0, 0]),
-                          "scale": _keys(t0, [[(1 + o / RB) * (0 if k == last else 1), 1, 1 if k < last else 0.3] for k, o in enumerate(OUT)], hid)}
+                          "scale": _keys(t0, [[(1 + o / RB) * (0 if k == last else (0.45 if k == last - 1 else 1)), 1, 1 if k < last - 1 else (0.6 if k < last else 0.3)] for k, o in enumerate(OUT)], hid)}
         u = (min(th, 400) % 200) / 200 if th < 400 else 1.0
-        ft = max(0.6, math.sin(math.pi * u)) ** 0.5                                   # (smaller towards both ends of the cut)
+        ft = max(0.3, math.sin(math.pi * u)) ** 0.5                                   # (smaller towards both ends of the cut)
         for li, (name, par0, n, piece, row, curl, scl) in enumerate(LAYERS):
             for k in range(n):                                                      # (each piece taking its share of the curl, a little behind the one before)
                 nm = f"{name}{i}" if k == 0 else f"{name}{i}_{k}"; lag = LAG * k + 0.015 * li
                 keys = {"0.000": [0, 0, 0]} if t0 > 0.001 else {}
-                for q, (t, c) in enumerate(zip(T, curl)): keys[f"{t0 + t + lag * (0 < q < last):.3f}"] = [c / n * amp * ft, 0, 0]
-                bones[nm] = {"rotation": keys}
-                if scl and k == 0: bones[nm]["scale"] = _keys(t0, [[v, v, v] for v in scl], [1, 1, 1])
-        bones[f"c{i}"] = {"scale": _keys(t0, [[1.5 * f * ft if f > 0 else 0] * 3 for f in FOAM], hid)}
+                sh = SHARE.get(name, [1 / n] * n)[k]
+                for q, (t, c) in enumerate(zip(T, curl)): keys[f"{t0 + t + lag * (0 < q < last) + (0.1 if name == 'body' and 4 < q < last else 0):.3f}"] = [CURLSIGN * max(-200, min(c * amp * ft, 200)) * sh, 0, 0]
+                bones[nm] = {"rotation": keys, "scale": {f"{t0 + T[last] - 0.01:.3f}": [1, 1, 1], f"{t0 + T[last]:.3f}": [0, 0, 0]}}
+                if scl and k == 0: bones[nm]["scale"] = _keys(t0, [[v, v, v * ft] for v in scl], [1, 1, ft])   # (its last key: 0)
+        bones[f"c{i}"] = {"scale": _keys(t0, [[(2.0 if 4 <= q <= 5 else 1.3) * f * ft if f > 0 else 0] * 3 for q, f in enumerate(FOAM)], hid)}
         for j in range(3 if i % 2 == 0 else 1):                                    # flung outward and up off the crest, falling back
-            ts = t0 + 0.25 + 0.07 * j + 0.05 * r_.random(); vz, vy = 30 + 26 * r_.random(), 30 + 26 * r_.random(); gr = 90 + 40 * r_.random()
+            ts = t0 + 0.36 + 0.07 * j + 0.05 * r_.random(); vz, vy = 45 + 25 * r_.random(), 40 + 25 * r_.random(); gr = 100 + 25 * r_.random()
             pos, sca = {"0.000": [0, 0, 0], f"{ts - 0.01:.3f}": [0, 0, 0]}, {"0.000": hid, f"{ts - 0.01:.3f}": hid}
             for k in range(8):
                 tt = k * 0.07; pos[f"{ts + tt:.3f}"] = [0, vy * tt - 0.5 * gr * tt * tt, vz * tt]; sca[f"{ts + tt:.3f}"] = [1 - 0.08 * k] * 3 if k < 7 else hid
             bones[f"d{i}_{j}"] = {"position": pos, "scale": sca}
     place = {"root": {"rotation": ["query.property('bw:rx')", "query.property('bw:ry')", "query.property('bw:rz')"],
-                      "scale": ["query.property('bw:r') * 0.5", "(0.7 + query.property('bw:r') * 0.15) * query.property('bw:up')", "query.property('bw:r') * 0.5"]}}
+                      "scale": ["query.property('bw:r') * 0.5", "query.property('bw:r') * 0.6 * query.property('bw:up')", "query.property('bw:r') * 0.5"]}}
     for i in range(N):
         th = theta(i); sw = "math.max(query.property('bw:sweep'), 1)"
         place[f"s{i}"] = {"scale": f"query.property('bw:sweep') >= {th - 6:.1f} ? 1 : 0"}
