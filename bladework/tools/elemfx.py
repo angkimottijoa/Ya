@@ -67,6 +67,30 @@ def flame(folder):
         frames.append(outline(img, (96, 12, 8)))
     _save(sheet(frames), folder, "bw_el_flame")
 
+def flame_variants(folder):
+    """The old standing flame, varied: four shapes of it, 8 frames each, 32x48 - leaning one way, leaning the other, forked
+    in two, and a low wide bed of it. Same soft banded fire, same draught tearing it; mixed in among the plain flames."""
+    W, H, N = 32, 48, 8
+    y, x = np.mgrid[0:H, 0:W].astype(float)
+    u, v = (x - 15.5) / 16, 1 - y / (H - 1)
+    for k in range(4):
+        frames = []
+        for f in range(N):
+            t = f / N; vv = v * (1.55 if k == 3 else 1.0)
+            width = (0.78 * np.sin(np.pi * np.minimum(1, vv * 1.12 + 0.1)) ** 0.8 * (1 - 0.62 * np.minimum(vv, 1)) + 0.04) * (1.35 if k == 3 else 1.0)
+            sway = 0.26 * vv * np.sin(t * math.tau + vv * 4.2 + k) + 0.08 * np.sin(t * math.tau * 2 + vv * 9)
+            if k < 2: sway = sway + (1 if k == 0 else -1) * (0.42 * vv ** 1.6)                  # (leaning in the draught)
+            if k == 2:                                                                          # (forked: two tongues from one root, one taller)
+                s1 = 1 - np.abs(u - sway - 0.24 * vv ** 0.8) / (width * 0.62)
+                s2 = 1 - np.abs(u - sway + 0.22 * vv ** 0.8) / (width * 0.6 * np.clip((1.25 - vv) / 0.4, 0, 1) + 1e-3)
+                shape = np.maximum(s1, s2)
+            else: shape = 1 - np.abs(u - sway) / width
+            shape = np.where(vv > 1.0, -1, shape)
+            field = shape * 0.95 + 0.5 * (noise(x * 0.17 + k * 3, y * 0.13 + t * 6, 3 + k) - 0.5) + 0.25 * (noise(x * 0.4, y * 0.3 + t * 11, 5 + k) - 0.5) - 0.3 * np.minimum(vv, 1)
+            img = bands(np.where(shape > 0, field, 0), FIRE)
+            frames.append(outline(img, (96, 12, 8)))
+        _save(sheet(frames), folder, f"bw_el_flamev{k}")
+
 def lick(folder):
     """6 frames, 96x32: a tongue of fire lying on its side - a hot head on the right, a long tail torn to ribbons behind it.
     Laid along a direction, it is fire streaming off a blade or blown back by a dash."""
@@ -379,6 +403,7 @@ def small(folder):
 # Each is painted in the same frame as the ordinary slash stroke (build.py: slash_art): a square, the cut an arc about its
 # centre with outer radius R, SPAN degrees long and centred on the +x axis, t = 0 at the tail and 1 at the leading point.
 SN, SR_, SPAN = 160, 0.88, 250.0
+AZ_GROW = [(0.0, 0.38), (0.0, 0.72), (0.0, 1.0), (0.04, 1.0), (0.16, 1.0), (0.32, 1.0), (0.5, 1.0)]   # the water cut as animation: how much of the arc each frame is drawn over
 REVEAL = [(0.0, 0.3), (0.0, 0.62), (0.0, 1.0), (0.2, 1.0), (0.48, 1.0), (0.74, 1.0), (0.9, 1.0)]     # drawn tail to head, then wiped from the tail
 
 def _polar():
@@ -1028,7 +1053,7 @@ def stroke_azure_surf(frame=2, kind="cut"):
     img[:4, :, 3] = 0; img[-4:, :, 3] = 0; img[:, :4, 3] = 0; img[:, -4:, 3] = 0
     return img
 
-def stroke_azure_tide(frame=0, kind="cut", seed=0):
+def stroke_azure_tide(frame=0, kind="cut", seed=0, grow=False):
     """The Azure Dragon's cut as the anime draws water breathing (matched to the owner's video). A bright blade line
     (0-1, short then full); foam bursts at its point (1-2); then a crescent of water pours out of it, built of long
     tapering strands - navy nearest the blade, royal blue, a cyan line along each strand, thin white speed lines -
@@ -1040,12 +1065,16 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0):
     c = (SN - 1) / 2; cv = waterstyle.Canvas(SN, SN); xx, yy = cv.xx, cv.yy; img = cv.img
     big = {"cut": 1.0, "great": 1.2, "twin": 0.7}[kind]
     R_ = np.hypot(xx - c, yy - c) / c; ang = np.degrees(np.arctan2(-(yy - c), xx - c))
-    A0, A1, RC = -50.0, 100.0, 0.5; u = (ang - A0) / (A1 - A0); span = (u >= 0) & (u <= 1.0)
+    A0, A1, RC = -50.0, 100.0, 0.5
+    if grow:                       # drawn as animation: the water is laid down afresh over just the part of the arc it has reached,
+        lo_, hi_ = AZ_GROW[frame]; A0, A1 = A0 + lo_ * 150.0, A0 + hi_ * 150.0      # its ends re-tapered each frame (never a cut edge), the tip's foam riding the head
+    u = (ang - A0) / (A1 - A0); span = (u >= 0) & (u <= 1.0)
+    ph_ = 0.9 * frame if grow else 0.0                                                     # (and its strands writhing from frame to frame)
     NAVY_, ROYAL, CYAN_, PALE = (11, 31, 79), (31, 95, 208), (63, 192, 240), (191, 244, 255)
     def put(m, col): img[m, :3] = col; img[m, 3] = 255
     LINE = [0.6, 1.0, 1.0, 1.0, 0.9, 0.75, 0.4][frame]
-    U0 = [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0][frame]                                         # (the first frame: a short line, at the point)
-    WAVE = [0.0, 0.0, 0.05, 0.17, 0.25, 0.3, 0.28][frame] * big                             # the crescent's width at mid-arc
+    U0 = 0.0 if grow else [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0][frame]                                         # (the first frame: a short line, at the point)
+    WAVE = ([0.0, 0.07, 0.15, 0.22, 0.27, 0.3, 0.28] if grow else [0.0, 0.0, 0.05, 0.17, 0.25, 0.3, 0.28])[frame] * big                             # the crescent's width at mid-arc
     uc = np.clip(u, 0, 1); w = WAVE * np.sin(np.pi * uc) ** 0.9                              # (a lens: widest at mid-arc, to points at both ends)
     g = (R_ - RC) / np.maximum(w, 1e-4)
     body = np.zeros(xx.shape, bool)
@@ -1056,7 +1085,7 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0):
         for k, (g0, hw, ua, ub_, sl, col) in enumerate(STR):                                          # long strands along the arc, each tapering to a point
             ua = ua + rnd.uniform(0, 0.04); ub = ub_; v = np.clip((uc - ua) / (ub - ua), 0, 1)
             spread = (0.35 + 0.3 * k) * (1 - v) ** 3          # (only the strands reaching the tail fan out there)                                         # (the tail splitting into fingers)
-            gc = g0 + spread + sl * (v - 0.5) + 0.05 * np.sin(uc * 9 + k * 1.7); hk = hw * np.sin(np.pi * v) ** 0.6 * (1 + 0.6 * (1 - v) ** 2)
+            gc = g0 + spread + sl * (v - 0.5) + 0.05 * np.sin(uc * 9 + k * 1.7 + ph_); hk = hw * np.sin(np.pi * v) ** 0.6 * (1 + 0.6 * (1 - v) ** 2)
             dk = g - gc; m = span & (uc > ua) & (uc < ub) & (np.abs(dk) < hk) & (w > 0.004)
             put(m, col); cv.level[m] = 0 if col == NAVY_ else 2; body |= m
             if col == ROYAL: seam = m & (dk < -hk + 2.0 / np.maximum(w * c, 1e-3)); put(seam, NAVY_)          # (a 2px navy seam under each)
@@ -1067,7 +1096,7 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0):
             m = body & (uc > ua) & (uc < ub) & (np.abs(g - g0 - sl * v - 0.04 * np.sin(uc * 8)) < ww / 2); put(m, ROYAL); put(m & (np.abs(g - g0 - sl * v - 0.04 * np.sin(uc * 8)) < ww / 5), CYAN_)
         g0_, sl_, ub_ = STR[-1][0], STR[-1][4], STR[-1][3]                                 # (the outermost strand, curling over at its end, back toward the blade)
         ae = math.radians(A0 + ub_ * (A1 - A0)); we = WAVE * math.sin(math.pi * ub_) ** 0.9
-        re_ = (RC + we * (g0_ + sl_ * 0.5 + 0.05 * math.sin(ub_ * 9 + 4 * 1.7))) * c; rh = max(5.0, 6.0 * big * WAVE / 0.3)
+        re_ = (RC + we * (g0_ + sl_ * 0.5 + 0.05 * math.sin(ub_ * 9 + 4 * 1.7 + ph_))) * c; rh = max(5.0, 6.0 * big * WAVE / 0.3)
         px_, py_ = c + math.cos(ae) * re_, c - math.sin(ae) * re_; hx, hy = px_ - math.cos(ae) * rh, py_ + math.sin(ae) * rh
         th = np.mod(np.arctan2(-(yy - hy), xx - hx) - ae, math.tau); prog = th / math.radians(220)
         dh = np.hypot(xx - hx, yy - hy); half = (STR[-1][1] * we * c * 0.6) * (1 - prog) + 0.6
@@ -1144,12 +1173,17 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0):
     return out
 
 STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 128, "tide": 256, "ember": 256, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
+AZ_ANIM = {"azure": lambda k: stroke_azure_tide(k, grow=True), "azure_great": lambda k: stroke_azure_tide(k, "great", grow=True),
+           "azure_twin": lambda k: stroke_azure_tide(k, "twin", grow=True), "azure_streak": lambda k: stroke_azure_tide(k, grow=True)}
 def strokes(folder):
     global SN
     TIDE = ("azure", "azure_great", "azure_twin", "azure_streak", "tide")                 # (all drawn as the one water cut the owner chose)
     for el, paint in (("azure", stroke_azure_tide), ("azure_great", lambda k: stroke_azure_tide(k, "great")), ("azure_twin", lambda k: stroke_azure_tide(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("azure_streak", stroke_azure_tide), ("tide", lambda k: stroke_azure_tide(k, "cut", 1)), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
         SN = STROKE_SIZE[el]; xx, yy, r, a, t, on = _polar()
         if el.startswith("azure") or el == "tide":                              # (painted afresh for every frame: its foam churns and its spray flies)
+            if el in AZ_ANIM:                                                           # (and the whole picture each frame, for the Codex's "no cutting" test)
+                _save(sheet([paint(k) for k in range(len(REVEAL))]), folder, "bw_el_stroke_" + el + "_full")
+                _save(sheet([AZ_ANIM[el](k) for k in range(len(REVEAL))]), folder, "bw_el_stroke_" + el); continue
             frames = []
             for k, (lo, hi) in enumerate(REVEAL):
                 f = paint(k); tt = (a + SPAN / 2) / SPAN
@@ -1196,7 +1230,7 @@ WATER_SPRITES = ("bw_el_wave", "bw_el_geyser", "bw_el_surge", "bw_el_drop", "bw_
 def build(rp, particle):
     """Paints the sprites and writes the particles through the build script's own `particle(id, components, tex, material)`."""
     folder = os.path.join(rp, "textures", "particle")
-    flame(folder); lick(folder); surge(folder); lance(folder); DRAGON = dragon(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
+    flame(folder); flame_variants(folder); lick(folder); surge(folder); lance(folder); DRAGON = dragon(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
     import waterstyle                                                                    # (all the water drawn as the Azure Dragon's cut is)
     waterstyle.SCALE = 2                                                                 # (the small water sprites drawn at twice their size: finer lines)
     for n_, fn_ in (("bw_el_wave", waterstyle.wave_frames), ("bw_el_geyser", waterstyle.geyser_frames), ("bw_el_surge", waterstyle.surge_frames), ("bw_el_drop", waterstyle.drop), ("bw_el_bubble", waterstyle.bubble)):
@@ -1233,6 +1267,9 @@ def build(rp, particle):
     # a flame `size` blocks tall that lives for `life` seconds and drifts upward
     upright("bw:el_flame", "bw_el_flame", "particles_blend", [f"variable.size*0.33*(1-0.35*{AGE})", f"variable.size*0.5*(1-0.4*{AGE})"], flip(32, 48, 8),
             motion={"linear_acceleration": [0, 1.2, 0]}, char=True)
+    for k in range(4):                                                    # (the old flame, varied: leaning, forked, a low bed)
+        upright(f"bw:el_flamev{k}", f"bw_el_flamev{k}", "particles_blend", [f"variable.size*0.33*(1-0.35*{AGE})", f"variable.size*0.5*(1-0.4*{AGE})"], flip(32, 48, 8),
+                motion={"linear_acceleration": [0, 1.0, 0]}, char=True)
     # pillars `size` blocks tall, centred where they are spawned: they shoot up, stand, and thin away
     for pid, tex, mat in (("bw:el_geyser", "bw_el_geyser", "particles_blend"), ("bw:el_firepillar", "bw_el_firepillar", "particles_blend")):
         upright(pid, tex, mat, [f"variable.size*0.19*(1-0.4*math.pow({AGE},3))", f"variable.size*0.5*math.clamp({AGE}*7, 0.1, 1)"], flip(48, 128, 6))
@@ -1293,15 +1330,15 @@ def build(rp, particle):
     strokes(folder)
     import waterstyle; waterstyle.save(waterstyle.flood_frames(), os.path.join(folder, "bw_el_stroke_azure_flood.png"))     # (the flood spreading over the ground)
     waterstyle.save(waterstyle.wall_frames(), os.path.join(folder, "bw_el_stroke_azure_wall.png"))                          # (and its breaking wave, standing up)
-    for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "azure_streak", "azure_flood", "azure_wall", "tide", "ember", "storm", "storm_body", "frost"):
+    for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "azure_streak", "azure_flood", "azure_wall", "tide", "ember", "storm", "storm_body", "frost", "azure_full", "azure_great_full", "azure_twin_full", "azure_streak_full"):
         particle("bw:el_stroke_" + el, dict(one, **{
             "minecraft:particle_motion_dynamic": {},
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
             "minecraft:particle_initial_spin": {"rotation": "variable.rot", "rotation_rate": "variable.rate"},
             "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "direction_z",
                 "direction": {"mode": "custom", "custom_direction": ["variable.nx", "variable.ny", "variable.nz"]},
-                "uv": {"texture_width": STROKE_SIZE[el] * len(REVEAL), "texture_height": STROKE_SIZE[el], "flipbook": {
-                    "base_UV": [0, 0], "size_UV": [STROKE_SIZE[el]] * 2, "step_UV": [STROKE_SIZE[el], 0], "max_frame": len(REVEAL), "stretch_to_lifetime": True}}},
+                "uv": {"texture_width": STROKE_SIZE[el.replace("_full", "")] * len(REVEAL), "texture_height": STROKE_SIZE[el.replace("_full", "")], "flipbook": {
+                    "base_UV": [0, 0], "size_UV": [STROKE_SIZE[el.replace("_full", "")]] * 2, "step_UV": [STROKE_SIZE[el.replace("_full", "")], 0], "max_frame": len(REVEAL), "stretch_to_lifetime": True}}},
             "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}),
             tex="bw_el_stroke_" + el, material="particles_add" if el == "storm" else "particles_blend")
     burst(12, "math.random(2.5,6)", [0, -13, 0], 1.2, "math.random(0.35,0.7)", 0.11, "bw_el_drop")                    # spray, falling back
