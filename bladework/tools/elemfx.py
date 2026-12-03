@@ -917,10 +917,169 @@ def stroke_azure_streak(frame=2, kind="cut"):
     out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
     return out
 
+def stroke_azure_surf(frame=2, kind="cut"):
+    """The Azure Dragon's cut in its final form: the brushed-strand sweep (stroke_azure_streak) with foam bursting at
+    its head as the water strikes - blocky cauliflower clumps of white foam with crack lines and a heavy ink outline
+    (the mosaic cut's foam) held on the blade's point, a fan of spray streaks and drops popping off it, and the last
+    stretch of the core flashing white. Over the frames the foam gathers on the point (0-2), bursts with spray (3-4),
+    and the clump shrinks and scatters where it is while flecks fly on (5-6)."""
+    import waterstyle
+    from waterstyle import INK, WHITE, FOAMSH
+    img = stroke_azure_streak(frame, kind); c = (SN - 1) / 2
+    A0, A1, RC = -55.0, 105.0, 0.7
+    HEAD = [0.3, 0.5, 0.72, 0.9, 1.0, 1.0, 1.0][frame]
+    big = {"cut": 1.0, "great": 1.25, "twin": 0.7}[kind]
+    a_ = math.radians(A0 + HEAD * (A1 - A0)); hx, hy = c + math.cos(a_) * RC * c, c - math.sin(a_) * RC * c
+    fx, fy = -math.sin(a_), -math.cos(a_)                                                    # (the way the head is travelling, on the picture)
+    ox, oy = math.cos(a_), -math.sin(a_)                                                     # (outward, away from the centre)
+    cv = waterstyle.Canvas(SN, SN); xx, yy = cv.xx, cv.yy; rnd = random.Random(70 + frame)
+    # the point flashes: the last stretch of the core drawn bright white with a thin cyan halo
+    CRACK = (14, 40, 96)
+    def clump(x, y, rad, seed, lobes=None):                                                  # cauliflower: overlapping round lobes of different sizes, a crack line where each meets the
+        r_ = random.Random(seed); m = np.zeros(xx.shape, bool)                                #   ones behind it, a crack or two inside, pale cyan on the side toward the stroke
+        n = lobes or r_.randint(3, 5)
+        for q in range(n):
+            ang0 = q / n * math.tau + r_.uniform(-0.4, 0.4); off = rad * (0.15 + 0.3 * r_.random()) * (q > 0)
+            lx, ly = x + math.cos(ang0) * off, y + math.sin(ang0) * off; lr = rad * (0.62 if q == 0 else r_.uniform(0.38, 0.55))
+            ang = np.arctan2(yy - ly, xx - lx); d = np.hypot(xx - lx, yy - ly)
+            lobe = d < lr * (1 + 0.09 * np.sign(np.sin(ang * r_.randint(5, 7) + q)))
+            if q > 0: cv.put(lobe & m & (np.abs(d - lr) < 0.9), CRACK)                       # (the line where this lobe lies over the ones behind it)
+            body = lobe & ~(m & (np.abs(d - lr) < 0.9))
+            cv.put(lobe & ~m, WHITE); cv.put(lobe & m & (d < lr - 0.9), WHITE); m |= lobe
+            cv.put(lobe & (((xx - lx) * -fx + (yy - ly) * -fy) > lr * 0.35) & (d < lr - 0.9), FOAMSH)   # (pale on the side toward the stroke)
+        cv.level[m] = 9
+        for q in range(r_.randint(1, 2) if rad > 5 else 0):                                  # a crack or two inside
+            ca = r_.uniform(0, math.tau); cx0, cy0 = x + math.cos(ca) * rad * 0.15, y + math.sin(ca) * rad * 0.15; L = r_.uniform(0.3, 0.5) * rad
+            al = (xx - cx0) * math.cos(ca + 0.8) + (yy - cy0) * math.sin(ca + 0.8); pe = -(xx - cx0) * math.sin(ca + 0.8) + (yy - cy0) * math.cos(ca + 0.8)
+            cv.put(m & (al > 0) & (al < L) & (np.abs(pe - 0.18 * al * al / max(L, 1)) < 0.6), CRACK)
+        return m
+    core = [0.75, 0.9, 1.1, 1.35, 1.3, 0.85, 0.5][frame] * big
+    def scallop(x, y, rad, seed, n):                                                         # a clump whose edge is a chain of round lobes of mixed sizes (the mosaic's cauliflower)
+        r_ = random.Random(seed); m = np.zeros(xx.shape, bool)
+        for q in range(n):
+            a0 = q / n * math.tau + r_.uniform(-0.3, 0.3); rr = rad * r_.uniform(0.32, 0.62); off = rad * 0.72 - rr * 0.35
+            lx, ly = x + math.cos(a0) * off, y + math.sin(a0) * off; d = np.hypot(xx - lx, yy - ly)
+            if q > 0: cv.put((d < rr) & m & (np.abs(d - rr) < 0.9), CRACK)
+            cv.put((d < rr - 0.9) | ((d < rr) & ~m), WHITE); m |= d < rr
+        d = np.hypot(xx - x, yy - y); fill = d < rad * 0.5; cv.put(fill & ~(np.abs(d - rad * 0.62) < 0.9), WHITE); m |= fill
+        cv.put(m & (((xx - x) * -fx + (yy - y) * -fy) > rad * 0.62) & (np.hypot(xx - x, yy - y) > rad * 0.8), (196, 236, 255))   # (a little pale shade at its back, toward the strands)
+        for q in range(2 if rad > 6 else 1):                                                 # a crack or two inside
+            ca = r_.uniform(0, math.tau); L = rad * 0.45; cx0, cy0 = x + math.cos(ca) * rad * 0.1, y + math.sin(ca) * rad * 0.1
+            al = (xx - cx0) * math.cos(ca + 0.9) + (yy - cy0) * math.sin(ca + 0.9); pe = -(xx - cx0) * math.sin(ca + 0.9) + (yy - cy0) * math.cos(ca + 0.9)
+            cv.put(m & (al > 0) & (al < L) & (np.abs(pe - 0.2 * al * al / L) < 0.6), CRACK)
+        cv.level[m] = 9; return m
+    if frame == 0:                                                                           # first no foam at all
+        pass
+    elif frame == 1:                                                                         # then a small clump of a few lobes
+        scallop(hx + fx * 2, hy + fy * 2, 7 * big, 3050, 4)
+    elif frame <= 5:
+        scallop(hx + fx * 6 * core, hy + fy * 6 * core, 13 * core, 3000 + frame, 7)            # the core clump, its back overlapping the strands' head, its edge all round lobes
+        for q in range(2):                                                                   # two lesser clumps beside it
+            spread = (q * 2 - 1) * 9 * core; d_ = 12 * core
+            scallop(hx + fx * d_ + ox * spread, hy + fy * d_ + oy * spread, 6.5 * core, 3010 + q + 7 * frame, 6)
+    else:                                                                                    # at the end it breaks into a few small lobes, fading out with the drops
+        for q in range(3): scallop(hx + fx * (4 + 7 * q) + ox * (q - 1) * 7, hy + fy * (4 + 7 * q) + oy * (q - 1) * 7, 3.5 * big, 3070 + q, 4)
+    if frame >= 2:                                                                           # spray: separate drops and dots flying off the foam, further each frame
+        gap = [0, 0, 3, 6, 10, 15, 21][frame]; sr = random.Random(91)
+        for q in range(9):
+            cone = 35 if q < 7 else 80                                                        # (most thrown forward, the way the blade travels)
+            ang = math.atan2(fy, fx) + math.radians(sr.uniform(-cone, cone)); d_ = 19 * core + 3 + gap * sr.uniform(0.7, 1.5) + 5 * (q % 3)
+            x, y = hx + math.cos(ang) * d_, hy + math.sin(ang) * d_
+            if not (6 < x < SN - 6 and 6 < y < SN - 6): continue
+            if q % 4 == 3:                                                                   # (a few short streaks)
+                L = 7 * big; al = (xx - x) * math.cos(ang) + (yy - y) * math.sin(ang); pe = -(xx - x) * math.sin(ang) + (yy - y) * math.cos(ang)
+                mm = (al > -L) & (al < 0) & (np.abs(pe) < 1.3 * (1 + al / L) + 0.3); cv.put(mm, WHITE); cv.level[mm] = 9
+            else: cv.ball(x, y, max(0.9, (4.2 - 0.07 * (d_ - 19 * core)) * sr.uniform(0.7, 1.0) * big * (1 - 0.12 * max(0, frame - 3))), tail=(math.cos(ang), math.sin(ang)))   # (smaller the further they fly)
+    foam = cv.finish(); a2 = foam[..., 3] > 0; ring = np.zeros(a2.shape, bool)
+    for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)): ring |= np.roll(a2, (dy, dx), (0, 1))
+    ring &= ~a2; foam[ring, :3] = INK; foam[ring, 3] = 255                                   # (a second ring: a heavy ink outline)
+    m = foam[..., 3] > 0; img[m] = foam[m]
+    img[:4, :, 3] = 0; img[-4:, :, 3] = 0; img[:, :4, 3] = 0; img[:, -4:, 3] = 0
+    return img
+
+def stroke_azure_tide(frame=0, kind="cut"):
+    """The Azure Dragon's cut as the anime draws water breathing (matched to the owner's video): a glowing blade line
+    (0); foam bursts at its point (1) and runs back along it (2); then a thick wave of water pours out of it - near-black
+    navy on its shadow side, saturated blue, bright cyan streaks and thin white speed lines, all long tapering brush
+    streaks along the arc - swelling (3-4) to its widest (5), big scalloped clumps of white foam with ink outlines
+    riding its crest and point, white splatter thrown forward; at the end it breaks into foam and streaks (6)."""
+    import waterstyle
+    from waterstyle import INK, WHITE
+    c = (SN - 1) / 2; cv = waterstyle.Canvas(SN, SN); xx, yy = cv.xx, cv.yy; img = cv.img
+    big = {"cut": 1.0, "great": 1.25, "twin": 0.7}[kind]
+    R_ = np.hypot(xx - c, yy - c) / c; ang = np.degrees(np.arctan2(-(yy - c), xx - c))
+    A0, A1, RC = -50.0, 100.0, 0.56; u = (ang - A0) / (A1 - A0); span = (u >= 0) & (u <= 1)
+    SHADOW, BLUE_, CYAN_, PALE, GREY = (10, 26, 74), (31, 95, 208), (63, 208, 255), (168, 228, 255), (120, 150, 190)
+    def put(m, col): img[m, :3] = col; img[m, 3] = 255
+    LINE = [1.0, 1.0, 1.0, 0.7, 0.35, 0.0, 0.0][frame]
+    COV = [0.0, 0.12, 0.7, 1.0, 1.0, 1.0, 0.9][frame]                                       # how far back from the point the foam has run
+    WAVE = [0.0, 0.0, 0.0, 0.16, 0.27, 0.34, 0.34][frame] * big                              # the wave's thickness (before its bulge)
+    prof = np.sin(np.pi * np.clip(u, 0, 1)) ** 0.7 * np.clip((1.04 - u) / 0.1, 0, 1) * (0.75 + 0.85 * np.exp(-((u - 0.55) / 0.24) ** 2))   # (bulging in its middle third, to points at both ends)
+    tongue = np.clip((u * 7.0 + 0.3 * np.sin(u * 3)) % 1.0, 0, 1) ** 1.8                    # (its outer edge broken into tongues leaning the way of the swing)
+    prof = prof * (0.88 + 0.22 * tongue)
+    w = WAVE * prof; g = (R_ - RC) / np.maximum(w, 1e-4); body = span & (g >= 0) & (g <= 1) & (w > 0.008)
+    if WAVE > 0:
+        put(body, BLUE_); put(body & (g < 0.42 + 0.12 * np.sin(u * 7)), SHADOW)
+        rnd = random.Random(410 + frame)
+        for k, (cc, n, wd) in enumerate(((SHADOW, 2, 0.12), (BLUE_, 2, 0.1), (CYAN_, 3, 0.07), (WHITE, 4, 0.02))):   # long tapering streaks along the arc, overlapping
+            for q in range(n):
+                g0 = rnd.uniform(0.15, 0.85) if cc != SHADOW else rnd.uniform(0.1, 0.35); ua = rnd.uniform(0.05, 0.4); ub = ua + (rnd.uniform(0.5, 0.75) if cc == WHITE else rnd.uniform(0.35, 0.55))
+                v = np.clip((u - ua) / (ub - ua), 0, 1)
+                slope = rnd.uniform(-0.35, 0.35)                                             # (crossing at slight angles)
+                m = body & (u > ua) & (u < ub) & (np.abs(g - g0 - slope * (v - 0.5) - 0.04 * np.sin(u * 6 + k + q)) < wd * np.sin(np.pi * v) ** 0.9)
+                put(m, cc)
+        rim = body & (g < 0.06) & (np.sin(u * 60) > -0.3); put(rim, WHITE)                    # (a thin white rim on the inner edge, broken)
+        if frame == 6: tear = body & (waterstyle._noise(xx * 0.06, yy * 0.06, 33) > 0.68) & (u < 0.5); img[tear, 3] = 0   # (torn through as it breaks)
+    if LINE > 0:                                                                            # the blade line: a white core, a pale-blue edge, a cyan glow
+        d = np.abs(R_ - RC) * c; hl = span & (prof > 0.05) | (span & (u > 0.9))
+        glow = hl & (d < (2.4 + 2.2 * np.clip(u, 0, 1)) * LINE + 1.5) & (img[..., 3] == 0); img[glow, :3] = PALE; img[glow, 3] = (60 + 90 * np.clip(u, 0, 1)[glow] * LINE).astype(int)
+        put(hl & (d < 2.4 * LINE * big), PALE); put(hl & (d < 1.1 * LINE * big + 0.2), WHITE)
+    CR = (14, 40, 96)
+    def clump(x, y, rad, seed, n=7):                                                         # big scalloped foam: a chain of round lobes, crack lines, a blue-grey shadow stroke
+        r_ = random.Random(seed); m = np.zeros(xx.shape, bool)
+        stretch = r_.uniform(1.2, 1.9); ea = r_.uniform(0, math.pi)                          # (an irregular mass, longer one way, its lobes scattered unevenly)
+        for q in range(n):
+            px_, py_ = r_.uniform(-1, 1) * stretch, r_.uniform(-0.7, 0.7); rr = rad * r_.uniform(0.28, 0.62) * (1.2 if q == 0 else 1)
+            lx = x + (px_ * math.cos(ea) - py_ * math.sin(ea)) * rad * 0.5; ly = y + (px_ * math.sin(ea) + py_ * math.cos(ea)) * rad * 0.5
+            d = np.hypot(xx - lx, yy - ly) * (1 + 0.08 * np.sign(np.sin(np.arctan2(yy - ly, xx - lx) * r_.randint(4, 7))))
+            if q > 0: put((d < rr) & m & (np.abs(d - rr) < 0.8) & (r_.random() < 0.75), CR)
+            put((d < rr - 0.8) | ((d < rr) & ~m), WHITE); m |= d < rr
+        for q in range(r_.randint(2, 4)):                                                    # small splashy flicks off its edge
+            sa = r_.uniform(0, math.tau); L = rad * r_.uniform(0.3, 0.55); bx_, by_ = x + math.cos(sa) * rad * 0.45, y + math.sin(sa) * rad * 0.45
+            al = (xx - bx_) * math.cos(sa) + (yy - by_) * math.sin(sa); pe = -(xx - bx_) * math.sin(sa) + (yy - by_) * math.cos(sa)
+            spike = (al > 0) & (al < L) & (np.abs(pe + 0.25 * al * al / L * (1 if q % 2 else -1)) < rad * 0.22 * (1 - al / L) + 0.3)
+            put(spike & ~m, WHITE); m |= spike
+        for q in range(2 if rad > 7 else 1):
+            ca = r_.uniform(0, math.tau); L = rad * 0.5; cx0, cy0 = x + math.cos(ca) * rad * 0.25, y + math.sin(ca) * rad * 0.25
+            al = (xx - cx0) * math.cos(ca + 1.2) + (yy - cy0) * math.sin(ca + 1.2); pe = -(xx - cx0) * math.sin(ca + 1.2) + (yy - cy0) * math.cos(ca + 1.2)
+            put(m & (al > 0) & (al < L) & (np.abs(pe - 0.15 * al * al / L) < 0.9), GREY)
+        under = m & ~np.roll(m, -3, axis=0) & ~np.roll(m, -3, axis=1); put(under, (150, 185, 225))        # (a blue-grey shade on its underside)
+        for q in range(r_.randint(1, 3) if rad > 6 else 0):                                  # (small dark holes in the foam)
+            hx, hy = x + r_.uniform(-0.4, 0.4) * rad, y + r_.uniform(-0.3, 0.3) * rad
+            put(m & (np.hypot(xx - hx, yy - hy) < r_.uniform(0.9, 1.6)), SHADOW)
+        cv.level[m] = 9
+    rnd = random.Random(520 + frame); tipa = math.radians(A0 + (A1 - A0) * 0.985)
+    tx, ty = c + math.cos(tipa) * RC * c, c - math.sin(tipa) * RC * c; fx, fy = -math.sin(tipa), -math.cos(tipa)
+    if COV > 0:
+        clump(tx + fx * 4, ty + fy * 4, [0, 8, 13, 17, 19, 19, 15][frame] * big, 700 + frame, 9)     # the burst at the point
+        n = [0, 0, 3, 4, 6, 6, 5][frame]
+        for k in range(n):                                                                    # big uneven clumps on the crest, back along it, wrapping over the edge
+            uu = 1 - COV * (k + 1) / (n + 0.6); wh = WAVE * math.sin(math.pi * uu) ** 0.7 if WAVE > 0 else 0
+            a = math.radians(A0 + uu * (A1 - A0)); rr = RC + wh * (0.85 if k % 3 else 0.5) + 0.01        # (on the crest, and some across the body)
+            clump(c + math.cos(a) * rr * c, c - math.sin(a) * rr * c, (17 - 12 * rnd.random()) * big * (0.6 + 0.5 * COV), 710 + k + 13 * frame, 7)
+    if frame >= 1:                                                                            # white splatter, mostly thrown forward from the point
+        for k in range(6 + 3 * frame):
+            spread = math.radians(rnd.uniform(-45, 45) if k % 4 else rnd.uniform(-110, 110)); dd = (14 + rnd.random() * 26) * (0.6 + 0.25 * frame)
+            a = math.atan2(fy, fx) + spread; x, y = tx + math.cos(a) * dd, ty + math.sin(a) * dd
+            if 6 < x < SN - 6 and 6 < y < SN - 6: cv.ball(x, y, rnd.uniform(0.9, 3.4) * big, tail=(math.cos(a), math.sin(a)))     # (sharp drops and flicks)
+    out = cv.finish()
+    out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
+    return out
+
 STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 128, "tide": 256, "ember": 160, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
 def strokes(folder):
     global SN
-    for el, paint in (("azure", stroke_azure), ("azure_great", lambda k: stroke_azure(k, "great")), ("azure_twin", lambda k: stroke_azure(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("azure_streak", stroke_azure_streak), ("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
+    for el, paint in (("azure", stroke_azure), ("azure_great", lambda k: stroke_azure(k, "great")), ("azure_twin", lambda k: stroke_azure(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("azure_streak", stroke_azure_tide), ("tide", stroke_tide), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
         SN = STROKE_SIZE[el]; xx, yy, r, a, t, on = _polar()
         if el.startswith("azure"):                              # (painted afresh for every frame: its foam churns and its spray flies)
             frames = []
