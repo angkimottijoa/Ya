@@ -32,7 +32,7 @@ DEBUG = False                                # (stage one: flat colours per laye
 # name, segments, radius x, width (blocks), phase (rad), offset along the loops' normal (blocks), time lag (s), start s, twists, spin (rev/s), colour row
 STRANDS = [
     ("main",   84, 1.00, 0.46, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
-    ("second", 60, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.5, 1.3, 1),
+    ("second", 60, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
     ("thread", 56, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
 ]
 TH = 0.42                                    # (the water's head reaches the end of the curve, s)
@@ -303,17 +303,15 @@ def _foam(img, xx, yy, M, rng, holes=(1, 2), back=False):
     R = _ring(M); img[R, :3] = INK; img[R, 3] = 255
 
 
-def _line(xx, yy, xc, wd=0.27):
-    """A line one painted pixel thin, running along y at x = xc (an array over the grid)."""
-    return np.abs(xx - xc) < wd
+def _stroke(M, pts, H_, W):
+    """Set the painted pixels a thin line through `pts` (texel x, y; densely sampled) passes over."""
+    ix = np.clip((pts[:, 0] * K).astype(int), 0, W * K - 1); iy = np.clip((pts[:, 1] * K).astype(int), 0, H_ * K - 1)
+    ok = (pts[:, 0] >= 0) & (pts[:, 0] < W) & (pts[:, 1] >= 0) & (pts[:, 1] < H_)
+    M[iy[ok], ix[ok]] = True
 
 
-def _spray(xx, yy, W, H_, y0, ln, x0, dx, rng, col_mask):
-    """A thin line of spray peeling off at (x0, y0), trailing back (toward the tail) and out by dx, broken into dashes."""
-    f = np.clip((y0 - yy) / ln, 0, 1); on = (yy <= y0) & (yy >= y0 - ln)
-    xc = x0 + dx * f ** 1.6
-    m = on & _line(xx, yy, xc) & (np.sin(f * (6 + 6 * rng.random()) * math.pi + rng.random() * 6) > -0.55 + 0.9 * f)
-    col_mask |= m
+def _put(img, M, col, under=None):
+    img[M, :3] = col; img[M, 3] = 255
 
 
 def _strip(W, seed, nstr, front, kind):
@@ -327,78 +325,113 @@ def _strip(W, seed, nstr, front, kind):
             img[(xx >= x0) & (xx < x1), :3] = c
         img[(xx >= 0.5) & (xx < 1.0) & (_noise(yy * 0.08, 1.0, seed) < 0.35), :3] = HI if front else BASE   # (its white line broken)
         img[(yy < 6 * _noise(xx * 0.5, 1.0, seed)) | (yy > H_ - 3), 3] = 0
-    else:
-        # the outer edge, wavering; the water lies inside it
-        e = W * (0.84 + 0.05 * np.sin(yy * 0.045 + seed) + 0.04 * (_noise(yy * 0.03, 3.0, seed) - 0.5))
-        e = np.minimum(e, W * (0.25 + 0.75 * np.clip(yy / 40, 0, 1)))                # (narrowing to nothing at the tail)
-        e = np.minimum(e, W * (0.2 + 0.8 * np.clip((H_ - 6 - yy) / 26, 0, 1) ** 0.6))  # (and to a point at the head)
-        water = (xx < e) & (yy > 2) & (yy < H_ - 6)
-        img[..., 3] = np.where(water, 255, 0)
-        # the body: many thin strands winding along it, light at the lit edge, darkening outward, lit again under the rim
-        m = 0.6 * (_noise(yy * 0.018, xs * 2, seed) - 0.5) + 0.35 * np.sin(yy * 0.017 + xs * 2.0 + seed)
-        k = (xx / np.maximum(e, 1e-3)) * nstr * 2 + m
-        b = np.floor(k).astype(int); fr = k - b; rel = xx / np.maximum(e, 1e-3)
-        tone = np.where(rel < 0.18, 0, np.where(rel < 0.55, 1, np.where(rel < 0.85, 2, 1)))
-        pals = ([HI, BASE, BASE, BASE], [BASE, NAVY, BASE, NAVY, BASE], [NAVY, DARK, NAVY, BASE]) if front else \
-               ([BASE, NAVY, BASE], [NAVY, DARK, NAVY], [DARK, NAVY, DARK])
-        col = np.zeros(yy.shape + (3,))
-        for ti, pal in enumerate(pals):
-            sel = tone == ti; col[sel] = np.array(pal)[np.mod(b[sel] * 7 + seed, len(pal))]
-        img[..., :3] = col
-        # thin dark seams between strands, now and then
-        seam = (fr < 0.09 * nstr / 4) & (_noise(yy * 0.05, b * 1.9, seed + 1) > 0.42) & (rel > 0.15)
-        img[seam, :3] = DEEP
-        # thin cyan streaks running with the flow, broken into long dashes
-        st_ = (np.abs(fr - 0.55) < 0.07 * nstr / 4) & (_noise(yy * 0.07, b * 2.3, seed + 2) > 0.55) & (rel > 0.12) & (rel < 0.9)
-        img[st_, :3] = HI if front else BASE
-        # and here and there a short white glint on the lit side
-        gl = (np.abs(fr - 0.5) < 0.06 * nstr / 4) & (_noise(yy * 0.11, b * 3.1, seed + 6) > 0.78) & (rel < 0.45)
-        if front: img[gl, :3] = WHITE
-        # the lit edge: ink, a thin white line, cyan, and a broken cyan line a little further in
-        img[water & (xx >= 1.0) & (xx < 1.5), :3] = HI if front else BASE
-        img[water & (xx >= 0.5) & (xx < 1.0), :3] = LITE
-        img[water & (xx >= 2.0) & (xx < 2.5) & (_noise(yy * 0.06, 4.0, seed + 5) > 0.4), :3] = HI
-        # the outer rim breaking: a thin white line just inside it, broken, and thin lines of spray peeling off it
-        rim = water & (xx > e - 0.75) & (xx <= e - 0.25) & (_noise(yy * 0.09, 5.0, seed + 7) > 0.25)
-        img[rim, :3] = LITE
-        rim2 = water & _line(xx, yy, e - 1.6) & (_noise(yy * 0.07, 6.0, seed + 8) > 0.6)
-        img[rim2, :3] = LITE if front else HI
-        S = np.zeros(yy.shape, bool); y0 = 30 + rng.uniform(0, 10)
-        while y0 < H_ - 8:
-            big = 1 + 0.6 * (y0 / H_) ** 2
-            for q in range(rng.randint(1, 3)):
-                ye = int(min(max(y0, 2), H_ - 7)); x0 = float(e[int(ye * K), 0]) - 0.3 + 0.7 * q
-                _spray(xx, yy, W, H_, y0 - 2 * q, (10 + 10 * rng.random()) * big, x0, (0.06 + 0.06 * rng.random()) * W * big * (1 + 0.5 * q), rng, S)
-            y0 += (14 + 12 * rng.random()) / big
-        S &= xx < W - 0.3
-        img[S, :3] = LITE; img[S, 3] = 255
-        # the head: the water bursting into thin lines thrown forward and out
-        for q in range(7):
-            x0 = W * (0.15 + 0.1 * q + rng.uniform(-0.03, 0.03)); ln = 6 + 6 * rng.random()
-            f = np.clip((yy - (H_ - 14)) / ln, 0, 1); on = (yy >= H_ - 14) & (yy <= H_ - 14 + ln) & (yy < H_ - 0.5)
-            m_ = on & _line(xx, yy, x0 + (q - 3) * 0.35 * f * W * 0.12) & (f > 0.15 * rng.random())
-            img[m_, :3] = LITE; img[m_, 3] = 255
-    # an ink line wherever the painting meets nothing (not round the spray: it stands alone, thin and white)
+        return img
+    sz = W / 16                                                                       # (sizes below are for main's 16 wide)
+    # where the water breaks: a curl every 20-30 along the rim, larger toward the head
+    curls = []; v = 40 + rng.uniform(0, 10); big = W >= 16                           # (main curls; the narrow ribbon only throws spray)
+    while v < H_ - 30:
+        curls.append((v, 1 + 0.6 * (v / H_) ** 2)); v += rng.uniform(28, 40) if big else rng.uniform(22, 34)
+    # the outer edge, wavering, leaving a band outside it for the water breaking over
+    EW = (0.68 if big else 0.8) * W
+    e = EW * (1 + 0.06 * np.sin(yy * 0.045 + seed) + 0.05 * (_noise(yy * 0.03, 3.0, seed) - 0.5))
+    rel = xx / EW
+    # the body: strands winding along it (some broad, most thin), bending up into each curl at the rim
+    m = 0.6 * (_noise(yy * 0.018, xs * 2, seed) - 0.5) + 0.35 * np.sin(yy * 0.017 + xs * 2.0 + seed)
+    for vc, g in (curls if big else []): m = m + 0.8 * np.exp(-((yy - vc) / 6) ** 2) * np.clip((rel - 0.8) / 0.15, 0, 1)
+    k0 = rel * nstr * 2 + m; k = k0 + 0.35 * np.sin(2 * np.pi * 0.37 * k0)
+    b = np.floor(k).astype(int); fr = k - b
+    water = (xx < e) & (yy > 2)
+    water &= yy > 90 * (1 - (1 - np.clip(rel, 0, 1)) ** 0.7) + 6 * _noise(b * 0.9 + 0.5, 2.0, seed + 4)          # (the tail: outer strands run out first)
+    water &= yy < H_ - 6 - 22 * np.clip(rel, 0, 1) ** 1.2 - 4 * _noise(b * 1.1, 3.0, seed + 9)              # (the head likewise)
+    img[..., 3] = np.where(water, 255, 0)
+    tone = np.where(rel < 0.18, 0, np.where(rel < 0.55, 1, np.where(rel < 0.85, 2, 1)))
+    pals = ([HI, BASE, BASE, BASE], [BASE, NAVY, BASE, BASE, NAVY, BASE], [NAVY, DARK, NAVY, BASE]) if front else \
+           ([BASE, NAVY, BASE], [NAVY, DARK, NAVY, BASE], [DARK, NAVY, DARK])
+    col = np.zeros(yy.shape + (3,))
+    for ti, pal in enumerate(pals):
+        sel = tone == ti; col[sel] = np.array(pal)[np.mod(b[sel] * 7 + seed, len(pal))]
+    img[..., :3] = col
+    seam = (fr < 0.16) & (_noise(yy * 0.05, b * 1.9, seed + 1) > 0.42) & (rel > 0.15) & water
+    img[seam, :3] = DEEP if front else NAVY
+    sn = _noise(yy * 0.07, b * 2.3, seed + 2)
+    st_ = (np.abs(fr - 0.55) < 0.13 * np.clip((sn - 0.55) / 0.12, 0, 1)) & (rel > 0.12) & (rel < 0.9) & water   # (streaks thinning to their ends)
+    img[st_, :3] = HI if front else BASE
+    gl = (np.abs(fr - 0.5) < 0.12) & (_noise(yy * 0.11, b * 3.1, seed + 6) > 0.8) & (rel < 0.45) & water
+    if front: img[gl, :3] = WHITE
+    # the calm inner edge: ink, a white line, cyan, a broken cyan line a little in (unbroken itself)
+    img[water & (xx >= 1.0) & (xx < 1.5), :3] = HI if front else BASE
+    img[water & (xx >= 0.5) & (xx < 1.0), :3] = LITE
+    img[water & (xx >= 2.0) & (xx < 2.5) & (_noise(yy * 0.06, 4.0, seed + 5) > 0.4), :3] = HI
+    # ink round the water
     a = img[..., 3] > 0; out = a & ~(np.roll(a, 1, 0) & np.roll(a, -1, 0) & np.roll(a, 1, 1) & np.roll(a, -1, 1))
-    thin = a & ~np.roll(a, 1, 1) & ~np.roll(a, -1, 1)
-    img[out & ~thin, :3] = INK
-    img[:, 0][a[:, 0], :3] = INK
+    img[out, :3] = INK; img[:, 0][a[:, 0], :3] = INK
+    # the outer rim: a broken thin line just inside it
+    img[water & ~out & (xx > e - 1.0) & (xx <= e - 0.5) & (_noise(yy * 0.09, 5.0, seed + 7) > 0.3), :3] = LITE
+    # the curls: a thin hook rising out over the rim and tipping forward, a cyan line under it, a shadow along the rim,
+    # and from its tip a long thin line of spray trailing back
+    Wt, Hi_, Dk, Ik, Sw, Sh = [np.zeros(yy.shape, bool) for _ in range(6)]
+    def ex(y): return float(e[min(max(int(y * K), 0), H_ * K - 1), 0])
+    for vc, g in curls:
+        ec = ex(vc)
+        if not big:
+            ln = rng.uniform(4, 7) * g; reach = W - ec - 0.8; tt = np.linspace(0, 1, 300)
+            sp = np.stack([ec - 0.2 + max(reach, 0.3) * tt ** 1.5, vc - ln * tt], 1)
+            _stroke(Sw, sp[:180], H_, W); _stroke(Sh, sp[180:], H_, W); _stroke(Ik, sp + [0.5, 0], H_, W); continue
+        r = min(rng.uniform(2.3, 3.0) * g, (W - ec - 1.0) / 1.4)
+        # the lip: a long gentle back rising out of the rim, a steep front curling over a hollow, like a wave seen side on
+        cx, cy, rc = ec + 0.7 * r, vc, 0.7 * r; y0r = vc - 4 * r
+        hp = 1.4 * r * np.clip((yy - y0r) / (vc - y0r), 0, 1) ** 2
+        ramp = (yy >= y0r) & (yy <= vc) & (xx >= ec - 1.5) & (xx <= ec + hp)
+        d = np.hypot(xx - cx, yy - cy); curl = (d < rc) & ~((xx < cx) & (yy > cy + 0.1 * r) & (np.arctan2(yy - cy, xx - cx) > np.radians(150)))
+        eye_ = np.hypot(xx - (cx - 0.05 * r), yy - (cy + 0.12 * r)) < 0.3 * r
+        lip = (ramp | curl) & ~(img[..., 3] > 0)
+        img[lip, :3] = BASE if front else NAVY; img[lip, 3] = 255
+        img[lip & (xx > ec + 0.5 * hp) & ramp, :3] = NAVY if front else DARK                       # (the back of the wave in shade)
+        img[lip & eye_, :3] = DEEP
+        sol = lip | water
+        lo = lip & ~(np.roll(sol, 1, 0) & np.roll(sol, -1, 0) & np.roll(sol, 1, 1) & np.roll(sol, -1, 1))
+        img[lo, :3] = INK
+        ys = np.linspace(vc - 2.2 * r, vc - 0.5 * r, 200); rp = 1.4 * r * ((ys - y0r) / (vc - y0r)) ** 2
+        th = np.radians(np.linspace(-50, 150, 300))
+        hook = np.concatenate([np.stack([ec + rp - 0.5, ys], 1), np.stack([cx + (rc - 0.5) * np.cos(th), cy + (rc - 0.5) * np.sin(th)], 1)])
+        _stroke(Wt, hook, H_, W)
+        th2 = np.radians(np.linspace(-20, 120, 200))
+        _stroke(Hi_, np.stack([cx + (rc - 1.1) * np.cos(th2), cy + (rc - 1.1) * np.sin(th2)], 1), H_, W)
+        ys = np.linspace(vc - 4 * r, vc - r, 120); _stroke(Dk, np.stack([np.array([ex(y) for y in ys]) - 1.25, ys], 1), H_, W)
+        # spray: from the crest's top, back along the rim and out from it
+        ln = rng.uniform(4, 8) * g; reach = W - 0.6 - (cx + rc)
+        tt = np.linspace(0, 1, 300); x0, y0 = cx + rc - 0.2, vc - 0.3 * r
+        sp = np.stack([x0 + max(reach, 0.3) * tt ** 2, y0 - ln * tt], 1)
+        _stroke(Sw, sp[:180], H_, W); _stroke(Sh, sp[180:], H_, W); _stroke(Ik, sp + [0.5, 0], H_, W)
+    Ik &= ~(Wt | Hi_ | Sw | Sh | (img[..., 3] > 0))
+    _put(img, Ik, INK); _put(img, Dk & water, DEEP if front else NAVY)
+    _put(img, Hi_, HI if front else BASE); _put(img, Sh, HI if front else BASE); _put(img, Sw | Wt, LITE)
+    # the head: thin lines running on out of the water, into the burst on the head's own cards
+    for q in range(5):
+        x0 = EW * (0.15 + 0.17 * q); P = np.zeros(yy.shape, bool)
+        ys = np.linspace(H_ - 6 - 22 * (x0 / EW) ** 1.2 - 2, H_ - 0.5, 80)
+        _stroke(P, np.stack([x0 + 0.35 * (q - 1) * ((ys - ys[0]) / 8) ** 2 * sz, ys], 1), H_, W)
+        _put(img, P, LITE)
     return img
 
 
 def _cap(W, seed):
-    """The head of a ribbon bursting: thin lines of water and spray fanning out forward from its root (front toward the top)."""
+    """The head of a ribbon throwing itself forward: thin lines rooted in the water at the card's back edge, fanning toward
+    the rim side and curling back as they go, each a broad cyan root thinning to a white tip (front toward the top)."""
     import random as _r
-    rng = _r.Random(seed); yy, xx = _grid(W, W); img = np.zeros(yy.shape + (4,))
-    cx, cy = W / 2, W * 0.95
-    for q in range(11):
-        ang = math.radians(-70 + 140 * q / 10 + rng.uniform(-6, 6)); ln = W * (0.45 + 0.4 * rng.random())
-        r = np.hypot(xx - cx, yy - cy); th = np.arctan2(xx - cx, cy - yy)
-        bend = ang + 0.25 * np.sign(ang) * (r / W) ** 2
-        m = (np.abs(th - bend) * r < 0.3 + 0.012 * r * (q % 3 == 0)) & (r < ln) & (r > W * 0.08 * rng.random())
-        m &= np.sin(r * (0.9 + 0.5 * rng.random()) + q) > -0.6 + 0.9 * (r / ln)          # (breaking up toward its tips)
-        c = WHITE if q % 3 else HI
-        img[m, :3] = c; img[m, 3] = 255
+    rng = _r.Random(seed); img = np.zeros((W * K, W * K, 4)); cy = W - 0.5
+    for q in range(7):
+        x0 = W * (0.2 + 0.06 * q); a0 = math.radians(70 * q / 6 + rng.uniform(-5, 5)); ln = W * rng.uniform(0.55, 0.8) * (1 - 0.3 * q / 6)
+        tt = np.linspace(0, 1, 400); ang = a0 + 0.5 * tt ** 2
+        dx = np.cumsum(np.sin(ang)) * ln / 400; dy = -np.cumsum(np.cos(ang)) * ln / 400
+        pts = np.stack([x0 + dx, cy + dy], 1)
+        gap = (tt > 0.7 + 0.1 * rng.random()) & (tt < 0.76 + 0.1 * rng.random()) if q % 2 else np.zeros_like(tt, bool)
+        R, Wt, Ik = [np.zeros((W * K, W * K), bool) for _ in range(3)]
+        _stroke(R, pts[tt < 0.4], W, W); _stroke(R, pts[tt < 0.4] + [0.5, 0], W, W)
+        _stroke(Wt, pts[(tt >= 0.4) & ~gap], W, W); _stroke(Ik, pts[~gap] + [0.5 if tt.any() else 0, 0.5], W, W)
+        Ik &= ~(R | Wt) & ~(img[..., 3] > 0)
+        _put(img, Ik, INK); _put(img, R, BASE); R2 = np.zeros_like(R); _stroke(R2, pts[(tt < 0.4) & (tt > 0.1)], W, W); _put(img, R2, HI)
+        _put(img, Wt, WHITE)
     return img
 
 
