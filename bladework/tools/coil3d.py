@@ -19,7 +19,7 @@ from rig import _rot
 
 FX = np.array([-1.0, 1.0, 1.0])
 DT = 0.05                                    # (key spacing)
-END = 1.1                                    # (the whole effect, seconds)
+END = 1.5                                    # (the whole effect, seconds)
 TIMES = [round(k * DT, 3) for k in range(int(END / DT) + 1)]
 L = 6.0                                      # (length of the dash, blocks)
 LOOPS = 2.5
@@ -37,8 +37,11 @@ STRANDS = [
 ]
 TH = 0.42                                    # (the water's head reaches the end of the curve, s)
 TD = 0.5                                     # (the wielder's dash, s)
-HOLD = 0.65                                  # (it holds, wound round, until here; then uncoils and drains)
-DRAIN = 0.45
+HOLD = 0.65                                  # (it holds, wound round and turning, until here)
+RISE = (0.6, 0.88)                           # (then lifts, still turning)
+GATHER = (0.72, 1.05)                        # (draws in on itself: the rings tighten and bunch together, turning faster)
+PLUNGE = (1.02, 1.3)                         # (and drives down into the ground, head first)
+DRAIN = (1.25, 0.22)                         # (what is left above ground runs out after it)
 
 
 def _ease_out(x): x = min(max(x, 0.0), 1.0); return 1 - (1 - x) ** 2
@@ -46,10 +49,11 @@ def _ease_in(x): x = min(max(x, 0.0), 1.0); return x * x
 
 
 def head(t): return _ease_out(t / TH)                      # (how far along the curve the water has run)
-def tail(t): return _ease_in((t - HOLD) / DRAIN)           # (how far it has drained from the start)
+def tail(t): return _ease_in((t - DRAIN[0]) / DRAIN[1])   # (how far it has drained from the start)
 def dash(t): return _ease_out(t / TD)                      # (how far the wielder has gone)
 def head_inv(h): return (1 - math.sqrt(max(0.0, 1 - min(h, 1.0)))) * TH
-def tail_inv(h): return HOLD + DRAIN * math.sqrt(min(max(h, 0.0), 1.0))
+def tail_inv(h): return DRAIN[0] + DRAIN[1] * math.sqrt(min(max(h, 0.0), 1.0))
+def _ph(t, a, b): return min(max((t - a) / (b - a), 0.0), 1.0)
 
 
 def axes():
@@ -65,12 +69,17 @@ def point(s, t, st):
     _, _, rx, _, ph, off, lag, _, _, spin, _ = st
     f, u, n, d = axes(); tt = t - lag
     grow = 0.6 + 0.4 * _ease_out(tt / 0.3)                    # (the rings opening out as they form)
-    dr = min(max((t - HOLD + 0.05) / (DRAIN + 0.05), 0.0), 1.0)  # (uncoiling: opening, drifting out, sagging, unwinding)
-    R = 1.15 * rx * grow * (1 + 0.15 * _ease_out(tt / 0.4)) * (0.8 + 0.2 * math.sin(math.pi * min(max(s, 0), 1)) ** 0.5) * (1 + 0.5 * dr)
-    phi = 2 * math.pi * LOOPS * (1 - 0.3 * dr) * s + ph - 2 * math.pi * spin * tt     # (the loops screwing on along the dash as they turn)
-    kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2                                    # (flung up and out at the end)
-    c = f * (1.0 + L * s) + u * (1.15 + 0.85 * rx + 0.5 * kick - 0.6 * dr * dr)
-    return c + R * (math.sin(phi) * d - math.cos(phi) * u) + n * (off + (0.5 * dr + 0.5 * kick) * (1 if off >= 0 else -1))
+    ri = _ease_out(_ph(t, *RISE)) ; gm = _ph(t, *GATHER); gm = gm * gm * (3 - 2 * gm); pl = _ph(t, *PLUNGE)
+    R = 1.15 * rx * grow * (1 + 0.15 * _ease_out(tt / 0.4)) * (0.8 + 0.2 * math.sin(math.pi * min(max(s, 0), 1)) ** 0.5)
+    R *= 1 - 0.55 * gm                                                                  # (tightening)
+    sg = s + (1.0 - s) * 0.7 * gm                                                       # (the loops bunching up toward one place)
+    phi = 2 * math.pi * LOOPS * s + ph - 2 * math.pi * spin * tt - 2 * math.pi * 0.6 * gm * gm     # (screwing on as they turn; faster as they gather)
+    kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)                          # (flung up and out at the end)
+    c = f * (1.0 + L * sg) + u * (1.15 + 0.85 * rx + 0.5 * kick + 0.9 * ri)
+    # driven down, head first: each stretch of it starting down as the one ahead of it has gone, and on into the ground
+    x_ = min(max(pl * 1.6 - 0.6 * (1 - s), 0.0), 1.0); dn = x_ * x_ * x_ * (10 - 15 * x_ + 6 * x_ * x_) * (4.6 + 1.2 * rx)   # (smooth at both ends: no kink)
+    c = c - u * dn
+    return c + R * (math.sin(phi) * d - math.cos(phi) * u) + n * (off * (1 - 0.6 * gm) + 0.5 * kick * (1 if off >= 0 else -1))
 
 
 TILT = {}                 # (main leans its face in toward the rings' axis: its bends run partly out of its plane, so its joins don't kink)
@@ -157,6 +166,7 @@ def _lerp(a, b, f): return [x + (y - x) * f for x, y in zip(a, b)]
 
 
 SD = {st[0]: st for st in STRANDS}
+FINE = sorted(set(TIMES) | {round(PLUNGE[0] + k * 0.02, 3) for k in range(int((PLUNGE[1] - PLUNGE[0]) / 0.02) + 1)})   # (closer keys while it drives down)
 CREST_ON = False                                                                # (a row of crest cards on main: tried; flat plates on a curve read as broken blocks, so its rim is painted as thin lines instead)
 CRW = 0.15                                                                      # (the crest's height, blocks)
 CREST = (96, 104, 8)                                                            # (its strip: front column, back column, width)
@@ -173,11 +183,11 @@ def _keys(F, P, times=None):
     keys = []; prev = None
     for t in times or TIMES:
         e = euler(F(t), prev); keys.append((t, e)); prev = e
-    for _ in range(5):
+    for _ in range(9):
         out = [keys[0]]
         for (t0, e0), (t1, e1) in zip(keys, keys[1:]):
             tm = (t0 + t1) / 2; em = _lerp(e0, e1, 0.5)
-            if _ang(_rot(*em), F(tm)) > 2 and t1 - t0 > 0.003: out.append((tm, euler(F(tm), em)))
+            if _ang(_rot(*em), F(tm)) > 2.5 and t1 - t0 > 0.0002: out.append((tm, euler(F(tm), em)))
             out.append((t1, e1))
         keys = out
     w = max([_ang(_rot(*_lerp(e0, e1, 0.5)), F((t0 + t1) / 2)) for (t0, e0), (t1, e1) in zip(keys, keys[1:])])
@@ -189,7 +199,7 @@ def _keys(F, P, times=None):
 def _curl(t, s):
     """How far main's crest has curled over at s (degrees): rising as the head passes, holding, relaxing as it drains."""
     t0 = head_inv(s) + 0.02; a = 20 + 80 * _ease_out((t - t0) / 0.15)
-    return a - 70 * min(max((t - HOLD) / DRAIN, 0.0), 1.0)
+    return a - 70 * _ph(t, *GATHER)
 
 
 def _crest_frame(s, t, w):
@@ -204,7 +214,7 @@ def animation():
         name = st[0]; lag = st[6]
         for i, (s, ds) in enumerate(_segs(st)):
             sm = s + ds / 2
-            rot, pos, kt, w = _keys(lambda t: frame(sm, t, st), lambda t: point(s, t, st)); worst = max(worst, w)
+            rot, pos, kt, w = _keys(lambda t: frame(sm, t, st), lambda t: point(s, t, st), FINE); worst = max(worst, w)
             # shown: growing from its back edge as the head runs past it, thinning away as the tail drains past it
             ln0 = np.linalg.norm(point(s + ds, 0.5, st) - point(s, 0.5, st))
             def scale(t):
@@ -373,6 +383,24 @@ def _paint_shards(img, masks, front):
         _put(img, O, INK)
 
 
+def _despeck(img, region, front):
+    """Ink left as lone specks, or swallowed in foam, taken out: a lone ink pixel takes the colour most of its lit
+    neighbours have; ink with five or more foam neighbours becomes foam."""
+    c = img[..., :3]; a = img[..., 3] > 0
+    ink = (c == INK).all(-1) & a; LT = WHITE if front else FOAMSH; lt = (c == LT).all(-1) & a
+    n8 = lambda M: sum(np.roll(np.roll(M, dy, 0), dx, 1).astype(int) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
+    ni, nl = n8(ink), n8(lt)
+    img[ink & region & (nl >= 5), :3] = LT
+    lone = ink & region & (ni <= 1) & (nl < 5)
+    if lone.any():
+        ys, xs = np.nonzero(lone)
+        for y, x in zip(ys, xs):
+            nb = [tuple(c[(y + dy) % c.shape[0], (x + dx) % c.shape[1]]) for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                  if (dy or dx) and a[(y + dy) % c.shape[0], (x + dx) % c.shape[1]] and tuple(c[(y + dy) % c.shape[0], (x + dx) % c.shape[1]]) != tuple(INK)]
+            if nb: img[y, x, :3] = max(set(nb), key=nb.count)
+            else: img[y, x, 3] = 0
+
+
 def _put(img, M, col, under=None):
     img[M, :3] = col; img[M, 3] = 255
 
@@ -491,6 +519,7 @@ def _strip(W, seed, nstr, front, kind):
     _put(img, Ik, INK); _put(img, Dk & water, DEEP if front else NAVY)
     _put(img, Hi_, HI if front else BASE); _put(img, Sh, HI if front else BASE); _put(img, Sw | Wt, LITE)
     _paint_shards(img, SH, front)
+    _despeck(img, xx > e - 1.0, front)
     # nothing floating free: whatever is painted in the band outside the rim but doesn't join the water goes
     al = img[..., 3] > 0; reach_ = water.copy()
     for _ in range(400):
