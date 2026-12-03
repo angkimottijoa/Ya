@@ -1031,24 +1031,24 @@ def stroke_azure_tide(frame=0, kind="cut"):
             if col == ROYAL: seam = m & (dk < -hk + 2.0 / np.maximum(w * c, 1e-3)); put(seam, NAVY_)          # (a 2px navy seam under each)
             line = m & (dk > hk - 0.9 / np.maximum(w * c, 1e-3)) & (v > 0.15)                # (a 1px cyan line along each strand's outer edge)
             put(line, CYAN_)
-        for (g0, sl, ua, ub, px) in ((0.12, 0.35, 0.18, 0.62, 3.0), (0.5, -0.45, 0.3, 0.88, 2.0), (0.3, 0.1, 0.55, 0.95, 1.2)):   # (three highlight ribbons, crossing, pinching)
+        for (g0, sl, ua, ub, px) in ((0.05, 0.85, 0.05, 0.42, 3.0), (0.5, -0.45, 0.3, 0.88, 2.0), (0.3, 0.1, 0.55, 0.95, 1.2)):   # (three highlight ribbons, crossing, pinching)
             v = np.clip((uc - ua) / (ub - ua), 0, 1); ww = (px * np.sin(np.pi * v) ** 0.8 + 0.3) / np.maximum(w * c, 1e-3)
             m = body & (uc > ua) & (uc < ub) & (np.abs(g - g0 - sl * v - 0.04 * np.sin(uc * 8)) < ww / 2); put(m, ROYAL); put(m & (np.abs(g - g0 - sl * v - 0.04 * np.sin(uc * 8)) < ww / 5), CYAN_)
         g0_, sl_, ub_ = STR[-1][0], STR[-1][4], STR[-1][3]                                 # (the outermost strand, curling over at its end, back toward the blade)
         ae = math.radians(A0 + ub_ * (A1 - A0)); we = WAVE * math.sin(math.pi * ub_) ** 0.9
         re_ = (RC + we * (g0_ + sl_ * 0.5 + 0.05 * math.sin(ub_ * 9 + 4 * 1.7))) * c; rh = max(5.0, 8.0 * big * WAVE / 0.3)
         px_, py_ = c + math.cos(ae) * re_, c - math.sin(ae) * re_; hx, hy = px_ - math.cos(ae) * rh, py_ + math.sin(ae) * rh
-        th = np.mod(np.arctan2(-(yy - hy), xx - hx) - ae, math.tau); prog = th / math.radians(220)
-        dh = np.hypot(xx - hx, yy - hy); half = (STR[-1][1] * we * c * 0.6) * (1 - prog) + 0.6
-        hook = (prog <= 1) & (np.abs(dh - rh * (1 - 0.25 * prog)) < half)
+        th = np.mod(np.arctan2(-(yy - hy), xx - hx) - ae, math.tau); prog = th / math.radians(200)
+        dh = np.hypot(xx - hx, yy - hy); half = 1.5 * (1 - prog) + 0.5
+        hook = (prog <= 1) & (np.abs(dh - rh * (1 - 0.15 * prog)) < half)
         put(hook, ROYAL); put(hook & (dh > rh * (1 - 0.25 * prog) + half - 1.0), CYAN_); cv.level[hook] = 2; body |= hook
-        CURL = (hx + math.cos(ae + math.radians(220)) * rh * 0.75, hy - math.sin(ae + math.radians(220)) * rh * 0.75)
-        for k in range(3 if frame < 6 else 1):                                               # thin white speed lines
-            g0 = rnd.uniform(0.45, 0.85); ua = rnd.uniform(0.15, 0.35); ub = ua + rnd.uniform(0.4, 0.6); v = np.clip((uc - ua) / (ub - ua), 0, 1)
+        CURL = (hx + math.cos(ae + math.radians(200)) * rh * 0.85, hy - math.sin(ae + math.radians(200)) * rh * 0.85)
+        for k in range(2 if frame < 6 else 0):                                               # thin white speed lines
+            g0 = rnd.uniform(0.45, 0.85); ua = rnd.uniform(0.15, 0.3); ub = ua + rnd.uniform(0.5, 0.6); v = np.clip((uc - ua) / (ub - ua), 0, 1)
             m = body & (uc > ua) & (uc < ub) & (np.abs(g - g0 - 0.04 * np.sin(uc * 7 + k)) < 0.7 / np.maximum(w * c, 1e-3) * np.sin(np.pi * v) ** 0.5 + 0.004)
             put(m, WHITE)
         if frame == 6:
-            tear = body & (np.abs(np.sin(uc * 4 * math.pi + 0.6 * np.sin(g * 3))) < 0.28) & (g > 0.1); img[tear, 3] = 0; body &= ~tear; cv.level[tear] = -1
+            tear = body & (((np.abs(np.sin(uc * 4 * math.pi + 0.6 * np.sin(g * 3))) < 0.22) & (g > 0.1)) | ((g > 0.66) & (g < 0.84))); img[tear, 3] = 0; body &= ~tear; cv.level[tear] = -1
         cv.body = body
     if LINE > 0:                                                                            # the blade line, drawn over the water: white core, cyan rim
         d = np.abs(R_ - RC) * c; hl = span & (u >= U0) & (u < 1.0)
@@ -1073,8 +1073,9 @@ def stroke_azure_tide(frame=0, kind="cut"):
             al = (xx - bx_) * math.cos(a) + (yy - by_) * math.sin(a); pe = -(xx - bx_) * math.sin(a) + (yy - by_) * math.cos(a)
             m |= (al > -1) & (al < L) & (np.abs(pe) < 1.6 * (1 - al / L) + 0.3)
             cv.ball(bx_ + math.cos(a) * (L + 3), by_ + math.sin(a) * (L + 3), 1.4, tail=(math.cos(a), math.sin(a)))
-        for q in range(r_.randint(3, 5)):                                                    # hooks flicked off, curving back
-            a = ea + r_.uniform(-1.2, 1.2) + (math.pi if q == 0 else 0); L = rad * r_.uniform(0.5, 0.9)
+        side = r_.choice((-1, 1))
+        for q in range(r_.randint(1, 2)):                                                    # tongues flicked off, swept back, all to one side
+            a = ea + math.pi + side * r_.uniform(0.5, 0.8) + q * 0.3 * side; L = rad * r_.uniform(0.5, 0.9)
             bx_, by_ = x + math.cos(a) * rad * 0.6, y + math.sin(a) * rad * 0.6
             al = (xx - bx_) * math.cos(a) + (yy - by_) * math.sin(a); pe = -(xx - bx_) * math.sin(a) + (yy - by_) * math.cos(a)
             m |= (al > 0) & (al < L) & (np.abs(pe - 0.35 * al * al / L) < rad * 0.13 * (1 - al / L) + 0.45)
@@ -1090,15 +1091,18 @@ def stroke_azure_tide(frame=0, kind="cut"):
     tx, ty = c + math.cos(tipa) * RC * c, c - math.sin(tipa) * RC * c; fx, fy = -math.sin(tipa), -math.cos(tipa)
     TIP = [0, 7, 11, 14, 16, 17, 14][frame] * big                                              # the burst at the point (early), then the crest
     if TIP: foam(tx + fx * 14, ty + fy * 14, TIP, 700 + frame, (fx, fy), 1.5 if frame >= 3 else 1.0, frame >= 3)
-    CREST = [0, 0, 1, 3, 4, 5, 4][frame]
-    for k in range(CREST):                                                                    # breaking on the outer crest, a band of it
-        uu = 0.7 - 0.11 * k; a = math.radians(A0 + uu * (A1 - A0)); rr = RC + WAVE * math.sin(math.pi * uu) ** 0.9 * 1.02 + (0.05 if frame == 5 and k % 2 else 0)
-        foam(c + math.cos(a) * rr * c, c - math.sin(a) * rr * c, (12 - 1.2 * k + 2 * (frame >= 5)) * big, 710 + k + 13 * frame, (-math.sin(a), -math.cos(a)))
-        fx_, fy_ = c + math.cos(a) * (rr + 0.08) * c, c - math.sin(a) * (rr + 0.08) * c
-        for q in range(2): cv.ball(fx_ + rnd.uniform(-5, 5), fy_ + rnd.uniform(-5, 5), 1.0, tail=(-math.sin(a), -math.cos(a)))
-    if WAVE > 0 and frame >= 3: foam(CURL[0], CURL[1], 3.5 * big, 790 + frame, (0, -1))
+    if WAVE > 0:                                                                              # one big mass breaking on the crest, one small one mid-arc
+        for (uu, rad_, sd, lg) in ((0.7, [0, 0, 0, 13, 17, 20, 18][frame], 0, 1.4), (0.42, [0, 0, 0, 0, 7, 8, 8][frame], 1, 1.2)):
+            if rad_ <= 0: continue
+            a = math.radians(A0 + uu * (A1 - A0)); rr = RC + WAVE * math.sin(math.pi * uu) ** 0.9 * 1.0 + (0.05 if frame == 6 else 0)
+            foam(c + math.cos(a) * rr * c, c - math.sin(a) * rr * c, rad_ * big, 710 + sd + 13 * frame, (-math.sin(a), -math.cos(a)), lg)
+            fx_, fy_ = c + math.cos(a) * (rr + 0.1) * c, c - math.sin(a) * (rr + 0.1) * c
+            for q in range(2):
+                bx2, by2 = fx_ + rnd.uniform(-6, 6), fy_ + rnd.uniform(-6, 6)
+                if 0 <= int(by2) < SN and 0 <= int(bx2) < SN and img[int(by2), int(bx2), 3] == 0: cv.ball(bx2, by2, 1.3, tail=(-math.sin(a), -math.cos(a)))
+    if WAVE > 0 and frame >= 3: foam(CURL[0], CURL[1], 2.5 * big, 790 + frame, (0, -1))
     if frame >= 3:                                                                            # and a burst at its tail
-        a = math.radians(A0 + 0.07 * (A1 - A0)); foam(c + math.cos(a) * (RC + 0.06) * c, c - math.sin(a) * (RC + 0.06) * c, [0, 0, 0, 7, 9, 10, 10][frame] * big, 760 + frame, (-math.sin(a) * 0.5 + math.cos(a), -math.cos(a) * 0.5 - math.sin(a)))
+        a = math.radians(A0 + 0.07 * (A1 - A0)); foam(c + math.cos(a) * (RC + 0.06) * c, c - math.sin(a) * (RC + 0.06) * c, [0, 0, 0, 7, 9, 10, 10][frame] * big, 760 + frame, (-math.sin(a) * 0.5 + math.cos(a), -math.cos(a) * 0.5 - math.sin(a)), 1.4)
     if frame >= 1:                                                                            # teardrops flung the way it moves
         for k in range(4 + 3 * frame):
             spread = math.radians(rnd.gauss(0, 14)); dd = (18 + rnd.random() * 26) * (0.6 + 0.2 * frame)
