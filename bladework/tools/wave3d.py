@@ -72,7 +72,7 @@ def _tile_lip():
     return cv.finish(open_sides="x")
 
 
-def _band(rows, ink_top=False, ink_bot=False, line=None, ragged=0.0, seed=0, wob=1.5, teeth=0.0, arc=2.0, lace=(), ink_w=1.0):
+def _band(rows, ink_top=False, ink_bot=False, line=None, ragged=0.0, seed=0, wob=0.75, teeth=0.0, arc=2.0, lace=(), ink_w=1.0):
     """One layer's painting, 128 x 32, tileable left to right: cel bands down its width (the top row at its hinge), an
     ink edge along both long edges, optionally a 1px light line and a ragged outer edge."""
     from waterstyle import INK
@@ -132,11 +132,11 @@ FLAT_COLS = [(20, 40, 110), (90, 40, 140), (40, 120, 230), (60, 200, 200), (240,
 from waterstyle import NAVY as _NV, DARK as _DK, BASE as _BS, HI as _HI, SKYC as _SK
 LAYER_PAINT = [   # a breaking wave, cel-painted, two-sided: inside the curl (the face, the tube) in shadow, deepening up into the tube; outside the
                   # curl (the top and back of the lip) catching the light, cyan to white; a white foot on the blade; foam spilling as it breaks
-    lambda: _band([(0.04, WHITE), (0.05, _SK), (0.46, _BS), (0.33, _HI), (0.12, _SK)], ink_top=True, ink_w=0.25, seed=0, arc=0.0),   # body, inside: the face
+    lambda: _band([(0.04, WHITE), (0.56, _BS), (0.4, _HI)], ink_top=True, ink_w=0.25, seed=0, arc=0.0),   # body, inside: the face
     lambda: _band([(0.5, _BS), (0.5, _HI)], seed=1, arc=0.0),                                                                                  # body, outside: the back
     lambda: _band([(0.5, _HI), (0.3, _SK), (0.2, WHITE)], teeth=1.2, seed=2, arc=0.0),                                                        # crest, outside: the lit lip
     lambda: _band([(0.7, WHITE), (0.3, waterstyle.FOAMSH)], teeth=6.0, seed=3, arc=0.8),                             # spill: whitewater, lobed
-    lambda: _band([(0.45, _DK), (0.3, _BS), (0.15, _HI), (0.1, WHITE)], teeth=1.2, seed=4, arc=0.0),                                       # crest, inside: the tube's roof
+    lambda: _band([(0.25, _HI), (0.4, _BS), (0.23, _SK), (0.12, WHITE)], teeth=1.2, seed=4, arc=0.0),                                       # crest, inside: the tube's roof
 ]
 
 
@@ -186,7 +186,8 @@ LAYERS = [   # name, parent (None: the blade's line; else hinged at the tip of t
 SHARE = {"crest": [0.22, 0.24, 0.26, 0.28], "body": [0.15, 0.35, 0.5]}
 OUTER = {"body": 1, "crest": 2}                                                       # (the painting of each layer's outer, convex side: the inner side is its own row)
 PLEN = {"body": [9, 7, 7]}                                                          # (a wide foot)                                            # (the tip taking the most: standing first, then pitching over)
-CURLSIGN = 1                                                                        # (positive curl in LAYERS = up, away from the cut plane)
+CURLSIGN = 1                                                                    # (positive curl in LAYERS = up, away from the cut plane)
+REVX = -1                                                                       # (which edge of a segment faces the one before it)
 TSYNC = 0.02                                                                         # (every segment curls on one clock: neighbours always at the same angle, so no steps; the blade's pass reveals them by scale)
 LAG = 0.04                                                                           # (each piece a little behind the one before: a whip)
 ROWS = 5                                                                             # texture rows, one per layer (32 px each)
@@ -207,7 +208,8 @@ def geometry():
         bones.append({"name": f"e{i}", "parent": f"tp{i}", "pivot": [0, 0, RB],                                   # the blade's line: white core, cyan, inked, across the plane
                       "cubes": [{"origin": [-w * 0.75, -1.0, RB - 0.5], "size": [w * 1.5, 4.0, 0.05], "uv": {"south": {"uv": [16, 160], "uv_size": [16, 8]}, "north": {"uv": [32, 160], "uv_size": [-16, 8]}}},
                                 _flat(-w * 0.75, RB - 1.0, w * 1.5, 2.0, 16, 168, 16, 8, dy)]})
-        bones.append({"name": f"m{i}", "parent": f"tp{i}", "pivot": [0, 0, RB]})
+        bones.append({"name": f"r{i}", "parent": f"tp{i}", "pivot": [REVX * w / 2, 0, RB]})                     # (revealed by wiping out from its neighbour's edge: no gaps)
+        bones.append({"name": f"m{i}", "parent": f"r{i}", "pivot": [0, 0, RB]})
         tips = {None: (f"m{i}", RB)}
         for li, (name, par0, n, piece, row, _, _s) in enumerate(LAYERS):
             par, z = tips[par0]; lift = -0.35 if name == "back" else 0.12 * li                  # (the far wall a hair behind the face, never through it)
@@ -278,12 +280,10 @@ def animation():
         amp = 1 + 0.04 * math.sin(i * 0.9 + 1)                                       # (smoothly varying along the cut)
         hid = [0, 0, 0]; last = len(T) - 1
         bones[f"e{i}"] = {"scale": _keys(t0, [[1, 1, 1] if k < 3 else ([1, 0.5, 0.5] if k < 4 else hid) for k in range(len(T))], hid)}
-        base = [[(1 + o / RB) * (1 if k < last else 0), 1 if k < last - 1 else 0, 1 if k < last - 1 else (0.7 if k < last else 0.3)] for k, o in enumerate(OUT)]   # (sinking down into the cut, never shrinking along it: no gaps)
-        grow = 0.04; sc_ = {"0.000": hid, f"{max(t0 - 0.005, 0.001):.3f}": hid}             # (on the shared clock, revealed as the blade passes: rising out of the cut over `grow`)
-        for f_, tt in ((0.0, t0), (1.15, t0 + grow)): v = _at(base, tt - TSYNC); sc_[f"{tt:.3f}"] = [v[0] * f_, v[1], v[2]]   # (opening sideways at its full shape: no steps)
-        for k, v in enumerate(base):
-            if TSYNC + T[k] > t0 + grow + 0.005: sc_[f"{TSYNC + T[k]:.3f}"] = v
-        bones[f"m{i}"] = {"position": _keys(TSYNC, [[0, -3 if k == last else 0, o] for k, o in enumerate(OUT)], [0, 0, 0]), "scale": sc_}
+        base = [[(1 + o / RB) * (1 if k < last else 0), 1 if k < last - 1 else 0, 1 if k < last - 1 else (0.15 if k < last else 0)] for k, o in enumerate(OUT)]   # (sinking down into the cut, never shrinking along it: no gaps)
+        grow = 0.04                                                                  # (on the shared clock, revealed as the blade passes: wiping out sideways at its full shape over `grow`)
+        bones[f"r{i}"] = {"scale": {"0.000": hid, f"{max(t0 - 0.002, 0.001):.3f}": hid, f"{t0:.3f}": [0, 1, 1], f"{t0 + grow:.3f}": [1, 1, 1]}}
+        bones[f"m{i}"] = {"position": _keys(TSYNC, [[0, -3 if k == last else 0, o] for k, o in enumerate(OUT)], [0, 0, 0]), "scale": _keys(TSYNC, base, hid)}
         u = (min(th, 400) % 200) / 200 if th < 400 else 1.0
         ft = max(0.3, math.sin(math.pi * u)) ** 0.7                                   # (smaller towards both ends of the cut: the foam only - the wave itself tapers by scale, tp)
         for li, (name, par0, n, piece, row, curl, scl) in enumerate(LAYERS):
@@ -309,7 +309,7 @@ def animation():
     for i in range(N):
         th = theta(i); sw = "math.max(query.property('bw:sweep'), 1)"
         place[f"s{i}"] = {"scale": f"query.property('bw:sweep') >= {th - 6:.1f} ? 1 : 0"}
-        tq = f"(math.sin(180 * math.min({th:.1f} / {sw}, 1)) < 0.4 ? 0 : 1)"; place[f"tp{i}"] = {"scale": [1, tq, tq]}     # (to points at both ends of the cut)
+        tq = f"(math.sin(180 * math.min({th:.1f} / {sw}, 1)) < 0.4 ? 0 : 1)"; place[f"tp{i}"] = {"scale": [tq, tq, tq]}     # (to points at both ends of the cut)
     return {"format_version": "1.8.0", "animations": {
         "animation.bw.azure_wave.spread": {"loop": "hold_on_last_frame", "animation_length": round(LENGTH, 3), "bones": bones},
         "animation.bw.azure_wave.place": {"loop": True, "bones": place}}}
