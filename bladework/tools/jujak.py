@@ -10,6 +10,7 @@ Writes:
                 (vx, vy, vz), slowing in the air, rising, shrinking and charring. The script lays them over the faces of
                 a Minecraft body (the afterimage), along the feathers of the bird's wings, round a ring...
   bw:jj_flake   the same, flakes of ember: what the afterimage crumbles into, scattering.
+  bw:jujak_ghost  the Ghost Afterimage (below): the body frozen in the blow, burning, dissolving side to side.
   bw:jj_cut     a cut of fire: a long thin diamond in the Ember Dagger's colours, a white-hot heart, drawn out in a
                 blink along (dx, dy, dz), held, and gone.
 """
@@ -85,13 +86,113 @@ def write(rp, bp):
             "facing_camera_mode": "lookat_direction", "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
             "uv": {"texture_width": 16, "texture_height": 64, "uv": [0, 0], "uv_size": [16, 64]}},
         "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"{AGE}<0.75"]}}, "bw_jj_blade")
-    # the old afterimage entity's files go
-    for p in (("animations", "bw_jujak_ghost.animation.json"), ("entity", "bw_jujak_ghost.entity.json"),
-              ("render_controllers", "bw_jujak_ghost.render_controllers.json"), ("textures", "entity", "bw_jujak_ghost.png")):
-        f = os.path.join(rp, *p)
-        if os.path.exists(f): os.remove(f)
-    f = os.path.join(bp, "entities", "jujak_ghost.json")
-    if os.path.exists(f): os.remove(f)
+    ghost(rp, bp)
     for f in ("bw_jj_puff.png", "bw_jj_feather.png"):
         f = os.path.join(tx, f)
         if os.path.exists(f): os.remove(f)
+
+
+# ---- the Ghost Afterimage -----------------------------------------------------------------------------------------------
+# A frozen copy of the wielder's body in the pose of the blow (geometry.bw.player held at the striking moment of an
+# attack animation), burning white and gold with streaks of motion like a body made of fire, translucent; it holds a
+# moment, then dissolves from one side to the other behind a white-hot burning edge. The dissolve is baked: FRAMES
+# copies of the texture, each texel gone once the front passes its place on the body (its x across the body in the
+# rest pose, a little of its height, and noise), in two directions (from the body's +x side, or its -x side). The script
+# picks the frame each tick (bw:f = direction * FRAMES + frame) and removes the ghost when it is gone.
+POSES = [("ember.c1", 0.12), ("ember.c3", 0.16), ("ember.c4", 0.16), ("ember.c5", 0.3), ("dagger.f1", 0.08), ("dagger.f2", 0.08),
+         ("dagger.f3", 0.1), ("ember.c2", 0.12)]
+FRAMES = 11                     # (frame 0 whole, the last gone; one a tick)
+GHOST_PAL = np.array([[255, 110, 25], [255, 168, 50], [255, 218, 110], [255, 246, 205], [255, 255, 250]], float)
+
+
+def _texel_map(geo_path):
+    """For every texel of the player texture: (x, y) on the body in the rest pose (model px), and whether it is on an
+    outer layer (the inflated overlays) and on a face's border."""
+    geo = json.load(open(geo_path))["minecraft:geometry"][0]
+    X = np.full((64, 64), np.nan); Y = np.full((64, 64), np.nan); outer = np.zeros((64, 64), bool); border = np.zeros((64, 64), bool)
+    for b in geo["bones"]:
+        for c in b.get("cubes", []):
+            (x0, y0, z0), (w, h, d), (u0, v0) = c["origin"], c["size"], c["uv"]
+            infl = bool(c.get("inflate"))
+            # box UV: top, bottom; then the strip: right (-x), front (+z), left (+x), back (-z)
+            faces = [((u0 + d, v0, w, d), lambda uu, vv: (x0 + uu, y0 + h)), ((u0 + d + w, v0, w, d), lambda uu, vv: (x0 + uu, y0)),
+                     ((u0, v0 + d, d, h), lambda uu, vv: (x0, y0 + h - vv)), ((u0 + d, v0 + d, w, h), lambda uu, vv: (x0 + uu, y0 + h - vv)),
+                     ((u0 + d + w, v0 + d, d, h), lambda uu, vv: (x0 + w, y0 + h - vv)), ((u0 + 2 * d + w, v0 + d, w, h), lambda uu, vv: (x0 + w - uu, y0 + h - vv))]
+            for (fu, fv, fw, fh), at in faces:
+                for j in range(fh):
+                    for i in range(fw):
+                        u, v = fu + i, fv + j
+                        if not (0 <= u < 64 and 0 <= v < 64): continue
+                        x, y = at(i + 0.5, j + 0.5)
+                        X[v, u], Y[v, u] = x, y; outer[v, u] = infl
+                        border[v, u] = i in (0, fw - 1) or j in (0, fh - 1)
+    return X, Y, outer, border
+
+
+def ghost_textures(geo_path, out_dir):
+    rng = np.random.default_rng(5)
+    X, Y, outer, border = _texel_map(geo_path)
+    used = ~np.isnan(X)
+    # the body of fire: streaks running across (the way it moved), hotter at every face's edge (a fresnel's rim)
+    streak = 0.2 + 0.5 * rng.random((64, 1)) ** 0.8 * (0.8 + 0.2 * np.sin(np.arange(64)[None, :] * 0.7 + rng.random((64, 1)) * 6))
+    heat = np.clip(streak + 0.45 * border + 0.3 * (rng.random((64, 64)) < 0.06), 0, 1)
+    idx = np.clip(heat * 3.999, 0, 3.999); lo = np.floor(idx).astype(int); fr = (idx - lo)[..., None]
+    rgb = GHOST_PAL[lo] * (1 - fr) + GHOST_PAL[lo + 1] * fr
+    alpha = np.where(outer, np.where(rng.random((64, 64)) < 0.35, 110, 0), 215).astype(float)   # (the overlays: a few wisps of halo)
+    alpha[~used] = 0
+    xn = (np.nan_to_num(X) + 8) / 16; yn = np.nan_to_num(Y) / 32
+    noise = rng.random((64, 64))
+    for dr in (0, 1):
+        s = (1 - xn if dr == 0 else xn) * 0.78 + (1 - yn) * 0.12 + noise * 0.18          # 0 goes first
+        s = (s - s[used].min()) / (s[used].max() - s[used].min())
+        for k in range(FRAMES):
+            p = -0.12 + 1.24 * k / (FRAMES - 1)                                       # the burning front
+            out = np.zeros((64, 64, 4)); out[..., :3] = rgb; out[..., 3] = alpha
+            gone = s < p; edge = (s >= p) & (s < p + 0.12)
+            out[edge, :3] = GHOST_PAL[4] * 0.6 + GHOST_PAL[2] * 0.4; out[edge & used, 3] = 255
+            out[gone, 3] = 0
+            Image.fromarray(out.astype(np.uint8), "RGBA").save(os.path.join(out_dir, f"bw_jj_ghost_{dr}_{k}.png"))
+
+
+def ghost(rp, bp):
+    ghost_textures(os.path.join(rp, "models", "entity", "bw_player.geo.json"), os.path.join(rp, "textures", "entity"))
+    old = os.path.join(rp, "textures", "entity", "bw_jujak_ghost.png")
+    if os.path.exists(old): os.remove(old)
+    src = json.load(open(os.path.join(rp, "animations", "bladework.animation.json")))["animations"]
+    anims = {}
+    for k, (name, at) in enumerate(POSES):
+        a = dict(src["animation.bw." + name]); a["loop"] = True; a["anim_time_update"] = str(at)       # (held at the blow)
+        anims[f"animation.bw.jujak_ghost.p{k}"] = a
+    anims["animation.bw.jujak_ghost.face"] = {"loop": True, "bones": {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}}}
+    json.dump({"format_version": "1.8.0", "animations": anims}, open(os.path.join(rp, "animations", "bw_jujak_ghost.animation.json"), "w"))
+    n = 2 * FRAMES
+    json.dump({"format_version": "1.8.0", "render_controllers": {"controller.render.bw.jujak_ghost": {
+        "arrays": {"textures": {"Array.frames": [f"Texture.f{k}" for k in range(n)]}},
+        "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
+        "textures": ["Array.frames[query.property('bw:f')]"], "ignore_lighting": True}}},
+        open(os.path.join(rp, "render_controllers", "bw_jujak_ghost.render_controllers.json"), "w"), indent=1)
+    animate = ["face"] + [{f"p{k}": f"query.property('bw:pose') == {k}"} for k in range(len(POSES))]
+    json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+        "identifier": "bw:jujak_ghost", "materials": {"default": "entity_alphablend"},
+        "textures": {f"f{dr * FRAMES + k}": f"textures/entity/bw_jj_ghost_{dr}_{k}" for dr in (0, 1) for k in range(FRAMES)},
+        "geometry": {"default": "geometry.bw.player"},
+        "animations": dict({"face": "animation.bw.jujak_ghost.face"}, **{f"p{k}": f"animation.bw.jujak_ghost.p{k}" for k in range(len(POSES))}),
+        "scripts": {"animate": animate}, "render_controllers": ["controller.render.bw.jujak_ghost"]}}},
+        open(os.path.join(rp, "entity", "bw_jujak_ghost.entity.json"), "w"), indent=1)
+    json.dump({"format_version": "1.21.0", "minecraft:entity": {
+        "description": {"identifier": "bw:jujak_ghost", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
+                        "properties": {"bw:pose": {"type": "int", "range": [0, len(POSES) - 1], "default": 0, "client_sync": True},
+                                       "bw:yaw": {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True},
+                                       "bw:f": {"type": "int", "range": [0, n - 1], "default": 0, "client_sync": True}}},
+        "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
+        "components": {
+            "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},
+            "minecraft:collision_box": {"width": 0.1, "height": 0.1},
+            "minecraft:health": {"value": 1000, "max": 1000},
+            "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
+            "minecraft:physics": {"has_gravity": False, "has_collision": False},
+            "minecraft:breathable": {"breathes_air": True, "breathes_water": True, "breathes_lava": True, "breathes_solids": True, "suffocate_time": -1, "total_supply": 9999},
+            "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+            "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
+            "minecraft:timer": {"time": 2.0, "looping": False, "time_down_event": {"event": "bw:despawn"}}},   # (a backstop: the script removes it)
+        "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}}, open(os.path.join(bp, "entities", "jujak_ghost.json"), "w"), indent=1)

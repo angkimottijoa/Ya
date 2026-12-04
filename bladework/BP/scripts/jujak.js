@@ -1,12 +1,12 @@
 // The Vermilion Bird's art (주작), in particles only - in the Ember Dagger's own fire (tools/jujak.py; the design and
 // its preview: tools/jujakfx.py, previews/jujak_fx.png). The wielder blinks round the foe, always to its far side, a cut
-// through it at every blink, and every blink leaves an afterimage behind: a Minecraft body (head, torso, arms, legs, in
-// the pose of the blow, each part apart) made of flames - the head a ball of white fire - that holds a moment, then
-// crumbles away from one side to the other into scattering flakes of ember. Then they are gone: lines of fire cut through the foe one after
+// through it at every blink, and every blink leaves a Ghost Afterimage behind: the body frozen in the blow, burning white
+// and gold, translucent, that holds a moment and then dissolves from one side to the other behind a white-hot edge,
+// shedding flakes of ember as it goes. Then they are gone: lines of fire cut through the foe one after
 // another, too fast to follow; the Vermilion Bird rises behind it, wings spread, beats once and bursts, and the
 // wielder is back, the fire racing out over the ground in a ring.
 import { system, MolangVariableMap } from "@minecraft/server";
-import { alive, sfx, shake, effect, hurl, starburst, glow } from "./util.js";
+import { alive, sfx, shake, effect, hurl, starburst } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const RED = [1, 0.23, 0.06];
@@ -48,49 +48,35 @@ function cut(dim, A, B, width = 0.16, life = 0.3) {
   } catch { /* */ }
 }
 
-// ---- the afterimage: a Minecraft body (1 px = 1/16 block), posed, made of flames -------------------------------------
-const PARTS = [   // size [x, y, z], pivot [x, y, z], box centre from the pivot, pitch of the blow (degrees; - swings forward)
-  [[0.5, 0.5, 0.5], [0, 1.5, 0], [0, 0.25, 0], 0],              // head
-  [[0.5, 0.75, 0.25], [0, 1.125, 0], [0, 0, 0], 0],             // torso
-  [[0.25, 0.75, 0.25], [0.375, 1.375, 0], [0, -0.25, 0], -100],  // the striking arm, thrown forward
-  [[0.25, 0.75, 0.25], [-0.375, 1.375, 0], [0, -0.25, 0], 45],   // the other, back
-  [[0.25, 0.75, 0.25], [0.125, 0.75, 0], [0, -0.375, 0], -30],   // legs in a lunge
-  [[0.25, 0.75, 0.25], [-0.125, 0.75, 0], [0, -0.375, 0], 30],
-];
+// the Ghost Afterimage (tools/jujak.py): the body frozen in the blow, burning, translucent; it holds HOLD ticks, then
+// dissolves from one side to the other a frame a tick (FRAMES - 1 of them), and the script removes it
+const POSES = 8, FRAMES = 11, HOLD = 2;
+const GHOST_S = (HOLD + FRAMES - 1) / 20;               // (s: the whole life of a ghost)
 
-const HOLD = 0.1, SWEEP = 0.42;                      // (s: the body holds, then slips away at SWEEP s a block)
-
-/** A body of fire where `at` stands facing `face`, crumbling away from the side it went (`motion`) to the other.
- *  Returns the flame calls made. */
-export function afterimage(dim, at, face, motion) {
+/** A Ghost Afterimage where `at` stood facing `face` (yaw `yaw`, the blow `pose`), dissolving from the side it went
+ *  (`motion`) to the other, shedding flakes of ember in step with the front. Returns the flame calls made. */
+export function afterimage(dim, at, face, motion, yaw = null, pose = 0) {
   const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), m = norm(V(motion.x, 0, motion.z));
-  const v = add(add(ZERO, m, -0.55), UP, 0.35);               // (the pieces drifting back the way they came, rising)
-  const when = p => HOLD + SWEEP * (0.9 - ((p.x - at.x) * m.x + (p.z - at.z) * m.z));   // the side ahead goes first
+  const dir = (m.x * r.x + m.z * r.z) >= 0 ? 0 : 1, side = dir === 0 ? 1 : -1;     // (r is the body's +x: dir 0 goes from there)
+  yaw ??= Math.atan2(-f.x, f.z) * 180 / Math.PI;
+  try {
+    const g = dim.spawnEntity("bw:jujak_ghost", at);
+    g.teleport(at, { rotation: { x: 0, y: yaw } });
+    g.setProperty("bw:pose", pose % POSES); g.setProperty("bw:yaw", yaw); g.setProperty("bw:f", dir * FRAMES);
+    for (let k = 1; k < FRAMES; k++) system.runTimeout(() => { try { g.setProperty("bw:f", dir * FRAMES + k); } catch { /* gone */ } }, HOLD + k - 1);
+    system.runTimeout(() => { try { g.remove(); } catch { /* gone */ } }, HOLD + FRAMES);
+  } catch { /* an older pack */ }
+  // flakes of ember shed as the front passes: from the body's faces, in step with it
+  const v = add(add(ZERO, m, -0.55), UP, 0.35);
+  const when = p => HOLD / 20 + ((FRAMES - 1) / 20) * Math.min(1, Math.max(0, 0.5 - side * ((p.x - at.x) * r.x + (p.z - at.z) * r.z)));
   let calls = 0;
-  PARTS.forEach(([size, piv, off, pitch], part) => {
-    const p = pitch * Math.PI / 180, c = Math.cos(p), s = Math.sin(p);
-    const W = (x, y, z) => {                              // a local point of the part (x right, y up, z forward), posed, in the world
-      x += off[0]; y += off[1]; z += off[2];
-      const yy = y * c + z * s, zz = -y * s + z * c;
-      return add(add(add(at, r, piv[0] + x), UP, piv[1] + yy), f, piv[2] + zz);
-    };
-    const [sx, sy, sz] = size.map(q => q * 0.42);        // (each part a little apart from the next)
-    const faces = [                                       // the six faces: a corner and the ends of its two edges
-      [W(-sx, -sy, sz), W(sx, -sy, sz), W(-sx, sy, sz)], [W(-sx, -sy, -sz), W(sx, -sy, -sz), W(-sx, sy, -sz)],
-      [W(sx, -sy, -sz), W(sx, -sy, sz), W(sx, sy, -sz)], [W(-sx, -sy, -sz), W(-sx, -sy, sz), W(-sx, sy, -sz)],
-      [W(-sx, sy, -sz), W(sx, sy, -sz), W(-sx, sy, sz)], [W(-sx, -sy, -sz), W(sx, -sy, -sz), W(-sx, -sy, sz)],
-    ];
-    for (const [o, A, B] of faces) {
-      const a = sub(A, o), b = sub(B, o), area = Math.hypot(a.x, a.y, a.z) * Math.hypot(b.x, b.y, b.z);
-      const d0 = when(o), da = when(A) - d0, db = when(B) - d0;
-      const T = { d0, da, db, v, j: 0.3, rise: 0.8 };
-      flames(dim, o, a, b, 1 + area * 11, { ...T, size: part === 0 ? 0.085 : 0.065, life: 0.38 });
-      flames(dim, o, a, b, 1 + area * 5, { ...T, kind: "flake", size: 0.08, life: 0.55, v: add(v, ZERO, 1.4), j: 0.6, rise: 0.3 });
-      calls += 2;
-    }
-  });
-  const head = add(at, UP, 1.75);                         // the head: a ball of white-hot fire
-  glow(dim, head, 0.75, HOLD + 0.2, [1, 0.78, 0.4]); glow(dim, head, 0.4, HOLD + 0.15, [1, 1, 0.9]);
+  for (const [y0, y1, half] of [[1.5, 2.0, 0.25], [0.75, 1.5, 0.3], [0.0, 0.75, 0.25]]) {      // head, torso and arms, legs
+    const o = add(add(at, r, -half), UP, y0), a = add(ZERO, r, 2 * half), b = V(0, y1 - y0, 0);
+    const d0 = when(o), da = when(add(o, a)) - d0;
+    flames(dim, o, a, b, 7, { kind: "flake", size: 0.08, life: 0.55, d0, da, db: 0, v: add(v, ZERO, 1.4), j: 0.6, rise: 0.3 });
+    flames(dim, o, a, b, 4, { size: 0.06, life: 0.4, d0, da, db: 0, v, j: 0.3, rise: 0.8 });
+    calls += 2;
+  }
   return calls;
 }
 
@@ -164,13 +150,13 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
     t += gap;
     system.runTimeout(() => {
       if (!live()) return;
-      const c = centre(), from = { ...player.location };
+      const c = centre(), from = { ...player.location }, fromYaw = player.getRotation().y;
       // to the far side of the foe, a little round from straight across; now and then from above
       ang += Math.PI + rnd(-0.9, 0.9);
       const high = k % 4 === 3, rr = high ? 1.1 : rnd(1.3, 1.8);
       let to = { x: c.x + Math.cos(ang) * rr, y: c.y + (high ? 1.8 : 0), z: c.z + Math.sin(ang) * rr };
       if (!free(to)) to = { x: c.x + Math.cos(ang) * 0.9, y: c.y + 2.2, z: c.z + Math.sin(ang) * 0.9 };
-      if (k % 2 === 0 || k >= GAPS.length - 2) afterimage(dim, from, sub(c, from), sub(to, from));   // a body of fire left behind (every other blink: room to see each go)
+      afterimage(dim, from, sub(c, from), sub(to, from), fromYaw, k + POSES - 1);   // the Ghost Afterimage of the blow just struck
       try { player.teleport(to, { keepVelocity: false, rotation: { x: high ? 30 : 0, y: yawTo(to, c) } }); } catch { /* blocked */ }
       play?.(BLOW[k % BLOW.length]);
       // the blow: a cut of fire across the foe, a burst of flame
@@ -194,7 +180,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
   t += 3;
   system.runTimeout(() => {
     if (!live()) return;
-    afterimage(dim, { ...player.location }, sub(centre(), player.location), UP);
+    afterimage(dim, { ...player.location }, sub(centre(), player.location), ahead, player.getRotation().y, 3);
     effect(player, "invisibility", 40, 0);
     sfx(player, "bw.el_fireblast", 0.7, 1.4);
   }, t);
