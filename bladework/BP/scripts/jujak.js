@@ -1,7 +1,7 @@
 // The Vermilion Bird's art (주작), in particles only - in the Ember Dagger's own fire (tools/jujak.py; the design and
 // its preview: tools/jujakfx.py, previews/jujak_fx.png). The wielder blinks round the foe, always to its far side, a cut
-// through it at every blink, and every blink leaves a Ghost Afterimage behind: the body frozen in the blow, burning white
-// and gold, translucent, that holds a moment and then dissolves from one side to the other behind a white-hot edge,
+// through it at every blink, and every blink leaves a Ghost Afterimage behind: the body frozen in the blow, burning, tongues
+// of flame rising over it, that holds a moment and then dissolves from one side to the other behind a white-hot edge,
 // shedding flakes of ember as it goes. Then they are gone: lines of fire cut through the foe one after
 // another, too fast to follow; the Vermilion Bird rises behind it, wings spread, beats once and bursts, and the
 // wielder is back, the fire racing out over the ground in a ring.
@@ -74,6 +74,7 @@ export function afterimage(dim, at, face, motion, yaw = null, pose = 0) {
     const o = add(add(at, r, -half), UP, y0), a = add(ZERO, r, 2 * half), b = V(0, y1 - y0, 0);
     const d0 = when(o), da = when(add(o, a)) - d0;
     flames(dim, o, a, b, 7, { kind: "flake", size: 0.08, life: 0.55, d0, da, db: 0, v: add(v, ZERO, 1.4), j: 0.6, rise: 0.3 });
+    flames(dim, o, a, b, 5, { size: 0.08, life: 0.4, d0: 0, v: V(0, 1.4, 0), j: 0.3, rise: 1.5 });   // flames licking up off it at once
     flames(dim, o, a, b, 4, { size: 0.06, life: 0.4, d0, da, db: 0, v, j: 0.3, rise: 0.8 });
     calls += 2;
   }

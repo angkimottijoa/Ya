@@ -94,7 +94,7 @@ def write(rp, bp):
 
 # ---- the Ghost Afterimage -----------------------------------------------------------------------------------------------
 # A frozen copy of the wielder's body in the pose of the blow (geometry.bw.player held at the striking moment of an
-# attack animation), burning white and gold with streaks of motion like a body made of fire, translucent; it holds a
+# attack animation), burning with tongues of flame rising over it, nearly opaque; it holds a
 # moment, then dissolves from one side to the other behind a white-hot burning edge. The dissolve is baked: FRAMES
 # copies of the texture, each texel gone once the front passes its place on the body (its x across the body in the
 # rest pose, a little of its height, and noise), in two directions (from the body's +x side, or its -x side). The script
@@ -102,7 +102,7 @@ def write(rp, bp):
 POSES = [("ember.c1", 0.12), ("ember.c3", 0.16), ("ember.c4", 0.16), ("ember.c5", 0.3), ("dagger.f1", 0.08), ("dagger.f2", 0.08),
          ("dagger.f3", 0.1), ("ember.c2", 0.12)]
 FRAMES = 11                     # (frame 0 whole, the last gone; one a tick)
-GHOST_PAL = np.array([[255, 110, 25], [255, 168, 50], [255, 218, 110], [255, 246, 205], [255, 255, 250]], float)
+GHOST_PAL = np.array([[150, 22, 4], [235, 72, 14], [255, 132, 30], [255, 202, 72], [255, 246, 196]], float)   # (the Ember Dagger's fire)
 
 
 def _texel_map(geo_path):
@@ -129,28 +129,42 @@ def _texel_map(geo_path):
     return X, Y, outer, border
 
 
+def _vnoise(rng, x, y, cell=1.0):
+    """Smooth value noise at body coordinates (x, y), wrapping."""
+    g = rng.random((40, 40)); x = x / cell; y = y / cell
+    x0, y0 = np.floor(x).astype(int), np.floor(y).astype(int); fx, fy = x - x0, y - y0
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    at = lambda i, j: g[(j % 40), (i % 40)]
+    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
+
+
 def ghost_textures(geo_path, out_dir):
+    """The body of fire: tongues of flame rising over it (value noise stretched upward, scrolling up a little every
+    frame so it burns), white-gold at the hottest, a darker rim of red where it is thin, nearly opaque; and the dissolve:
+    a white-hot edge, behind it a char of deep red, then nothing."""
     rng = np.random.default_rng(5)
     X, Y, outer, border = _texel_map(geo_path)
     used = ~np.isnan(X)
-    # the body of fire: streaks running across (the way it moved), hotter at every face's edge (a fresnel's rim)
-    streak = 0.2 + 0.5 * rng.random((64, 1)) ** 0.8 * (0.8 + 0.2 * np.sin(np.arange(64)[None, :] * 0.7 + rng.random((64, 1)) * 6))
-    heat = np.clip(streak + 0.45 * border + 0.3 * (rng.random((64, 64)) < 0.06), 0, 1)
-    idx = np.clip(heat * 3.999, 0, 3.999); lo = np.floor(idx).astype(int); fr = (idx - lo)[..., None]
-    rgb = GHOST_PAL[lo] * (1 - fr) + GHOST_PAL[lo + 1] * fr
-    alpha = np.where(outer, np.where(rng.random((64, 64)) < 0.35, 110, 0), 215).astype(float)   # (the overlays: a few wisps of halo)
-    alpha[~used] = 0
-    xn = (np.nan_to_num(X) + 8) / 16; yn = np.nan_to_num(Y) / 32
-    noise = rng.random((64, 64))
+    xs, ys = np.nan_to_num(X) + 20, np.nan_to_num(Y)
+    xn = (np.nan_to_num(X) + 8) / 16; yn = ys / 32
+    grain = rng.random((64, 64))
     for dr in (0, 1):
-        s = (1 - xn if dr == 0 else xn) * 0.78 + (1 - yn) * 0.12 + noise * 0.18          # 0 goes first
+        s = (1 - xn if dr == 0 else xn) * 0.78 + (1 - yn) * 0.12 + grain * 0.18          # 0 goes first
         s = (s - s[used].min()) / (s[used].max() - s[used].min())
         for k in range(FRAMES):
+            up = k * 1.6                                                                  # (the flames rise as it goes)
+            f1 = _vnoise(np.random.default_rng(1), xs * 0.5, (ys - up) * 0.18); f2 = _vnoise(np.random.default_rng(2), xs * 1.1, (ys - up * 1.5) * 0.4)
+            heat = np.clip(0.15 + 0.55 * f1 + 0.35 * f2 + 0.2 * border - 0.12 * outer, 0, 1)
+            idx = np.clip(heat * 3.999, 0, 3.999); lo = np.floor(idx).astype(int); fr = (idx - lo)[..., None]
+            rgb = GHOST_PAL[lo] * (1 - fr) + GHOST_PAL[lo + 1] * fr
+            alpha = np.where(outer, np.where(f2 > 0.55, 200, 0), 245).astype(float)    # (the overlays: licks of flame round it)
+            alpha[~used] = 0
             p = -0.12 + 1.24 * k / (FRAMES - 1)                                       # the burning front
             out = np.zeros((64, 64, 4)); out[..., :3] = rgb; out[..., 3] = alpha
-            gone = s < p; edge = (s >= p) & (s < p + 0.12)
-            out[edge, :3] = GHOST_PAL[4] * 0.6 + GHOST_PAL[2] * 0.4; out[edge & used, 3] = 255
-            out[gone, 3] = 0
+            char = (s >= p) & (s < p + 0.05); edge = (s >= p + 0.05) & (s < p + 0.14)
+            out[edge, :3] = GHOST_PAL[4]; out[edge & used, 3] = 255
+            out[char, :3] = GHOST_PAL[0]; out[char & used, 3] = 255
+            out[s < p, 3] = 0
             Image.fromarray(out.astype(np.uint8), "RGBA").save(os.path.join(out_dir, f"bw_jj_ghost_{dr}_{k}.png"))
 
 
