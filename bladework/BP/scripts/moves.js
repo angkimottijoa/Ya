@@ -217,10 +217,11 @@ CLASSES.tide = {
 };
 // Azure Dragon Spear - the Tide Spear's flowing cuts, charged with lightning. Sneaking twice calls the Azure Dragon
 // (elements.js: azureDragon), a long art of four stages. Sneak + attack is Coiling Tide (coil.js): the spear is driven
-// forward and the water winds round the dash after it, turns, lifts, draws in on itself and is driven into the ground.
+// through the air, its point wheeling round, and the water is left where the point has been - nothing at first, then one
+// great winding coil; it turns, lifts, draws in on itself and is driven into the ground.
 CLASSES.azure = {
   ...CLASSES.tide, kind: "spear",
-  skill: m("tide.skill", 30, [h(5, 0.9, 4.8, 120, 8, 0.4)], { lunge: { t: 3, f: 2.2 }, iframes: 12, heavy: true, thrust: true, coil: true }),
+  skill: m("tide.skill", 24, [h(5, 0.9, 4.8, 120, 8, 0.4)], { iframes: 22, heavy: true, coil: true }),     // (no lunge: the coil carries the wielder itself)
   art: m("azure.art", 118, [h(11, 1.0, 5.0, 150, 6, 0.6), h(64, 1.4, 5.6, 360, 10, 1.2), h(109, 2.4, 6.4, 90, 26, 2.4)],
     { iframes: 20, heavy: true, vfx: [arc(12, RIGHT_TO_LEFT, [0.85, -0.1, -0.5], [0, 0.9, 0.3], 4.6, 200)] }),
 };

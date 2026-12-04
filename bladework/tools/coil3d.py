@@ -19,10 +19,10 @@ from rig import _rot
 
 FX = np.array([-1.0, 1.0, 1.0])
 DT = 0.05                                    # (key spacing)
-END = 1.5                                    # (the whole effect, seconds)
+END = 2.1                                    # (the whole effect, seconds)
 TIMES = [round(k * DT, 3) for k in range(int(END / DT) + 1)]
-L = 6.0                                      # (length of the dash, blocks)
-LOOPS = 2.5
+L = 7.0                                      # (how far on the wielder flies while drawing it, blocks)
+LOOPS = 3.0
 BETA = math.radians(60)                      # (how far the loops lean out of the dash's vertical plane)
 TEX = 112                                    # (the atlas, nominal: each ribbon painted as one long strip down it)
 TEXH = 512
@@ -31,27 +31,34 @@ DEBUG = False                                # (stage one: flat colours per laye
 
 # name, segments, radius x, width (blocks), phase (rad), offset along the loops' normal (blocks), time lag (s), start s, twists, spin (rev/s), colour row
 STRANDS = [
-    ("main",   84, 1.00, 0.60, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
-    ("second", 60, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
-    ("thread", 56, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
+    ("main",   96, 1.00, 0.60, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
+    ("second", 68, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
+    ("thread", 60, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
 ]
-TH = 0.42                                    # (the water's head reaches the end of the curve, s)
-TD = 0.5                                     # (the wielder's dash, s)
-HOLD = 0.65                                  # (it holds, wound round and turning, until here)
-RISE = (0.6, 0.88)                           # (then lifts, still turning)
-GATHER = (0.72, 1.05)                        # (draws in on itself: the rings tighten and bunch together, turning faster)
-PLUNGE = (1.02, 1.3)                         # (and drives down into the ground, head first)
-DRAIN = (1.25, 0.22)                         # (what is left above ground runs out after it)
+TH = 1.0                                     # (drawn: the wielder flies on through the air, the spear's point wheeling round them, and
+                                             #  the water is left only where the point has been - nothing at first, the line running
+                                             #  on and on behind it until it is one great winding coil, done at TH)
+HOLD = 1.25                                  # (it holds, wound round and turning, until here)
+RISE = (1.2, 1.5)                            # (then lifts, still turning)
+GATHER = (1.3, 1.65)                         # (draws in on itself: the rings tighten and bunch together, turning faster)
+PLUNGE = (1.6, 1.9)                          # (and drives down into the ground, head first)
+DRAIN = (1.85, 0.25)                         # (what is left above ground runs out after it)
 
 
 def _ease_out(x): x = min(max(x, 0.0), 1.0); return 1 - (1 - x) ** 2
 def _ease_in(x): x = min(max(x, 0.0), 1.0); return x * x
 
 
-def head(t): return _ease_out(t / TH)                      # (how far along the curve the water has run)
+def _draw(x): x = min(max(x, 0.0), 1.0); return 0.75 * x + 0.25 * x * x * (3 - 2 * x)
+def head(t): return _draw(t / TH)                          # (how far along its way the spear's point has drawn it: near even, easing in and out a little)
 def tail(t): return _ease_in((t - DRAIN[0]) / DRAIN[1])   # (how far it has drained from the start)
-def dash(t): return _ease_out(t / TD)                      # (how far the wielder has gone)
-def head_inv(h): return (1 - math.sqrt(max(0.0, 1 - min(h, 1.0)))) * TH
+def head_inv(h):
+    h = min(max(h, 0.0), 1.0); a, b = 0.0, 1.0
+    for _ in range(40):
+        m = (a + b) / 2
+        if _draw(m) < h: a = m
+        else: b = m
+    return (a + b) / 2 * TH
 def tail_inv(h): return DRAIN[0] + DRAIN[1] * math.sqrt(min(max(h, 0.0), 1.0))
 def _ph(t, a, b): return min(max((t - a) / (b - a), 0.0), 1.0)
 
@@ -64,20 +71,31 @@ def axes():
     return f, u, n, d
 
 
-def point(s, t, st):
-    """Where strand `st` runs at curve parameter s (0 the spear, 1 the end of the dash) at time t, in blocks (render space)."""
-    _, _, rx, _, ph, off, lag, _, _, spin, _ = st
-    f, u, n, d = axes(); tt = t - lag
-    grow = 0.6 + 0.4 * _ease_out(tt / 0.3)                    # (the rings opening out as they form)
-    ri = _ease_out(_ph(t, *RISE)) ; gm = _ph(t, *GATHER); gm = gm * gm * (3 - 2 * gm); pl = _ph(t, *PLUNGE)
-    R = 1.15 * rx * grow * (1 + 0.15 * _ease_out(tt / 0.4)) * (0.8 + 0.2 * math.sin(math.pi * min(max(s, 0), 1)) ** 0.5)
-    R *= 1 - 0.55 * gm                                                                  # (tightening)
+def _soft(x, k=0.15): return 0.0 if x <= 0 else x * x / (2 * k) if x < k else x - k / 2     # (a start with no jolt)
+
+
+def centre(s, t):
+    """The middle of the rings at s, at time t: the way the wielder flies while drawing them (they ride it, at the head) -
+    on, up in a long arc and back down, swaying from side to side; later lifted, drawn together and driven down."""
+    f, u, _, _ = axes(); l = np.array([1.0, 0.0, 0.0])
+    ri = _ease_out(_ph(t, *RISE)); gm = _ph(t, *GATHER); gm = gm * gm * (3 - 2 * gm)
     sg = s + (1.0 - s) * 0.7 * gm                                                       # (the loops bunching up toward one place)
-    phi = 2 * math.pi * LOOPS * s + ph - 2 * math.pi * spin * tt - 2 * math.pi * 0.6 * gm * gm     # (screwing on as they turn; faster as they gather)
-    kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)                          # (flung up and out at the end)
-    c = f * (1.0 + L * sg) + u * (1.15 + 0.85 * rx + 0.5 * kick + 0.9 * ri)
+    kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)
+    return f * (1.0 + L * sg) + u * (2.0 + 1.6 * math.sin(math.pi * min(max(sg, 0), 1)) ** 0.9 + 0.5 * kick + 0.9 * ri) + l * 1.3 * math.sin(2 * math.pi * 0.75 * sg) * (1 - gm)
+
+
+def point(s, t, st):
+    """Where strand `st` runs at curve parameter s (0 where it was begun, 1 where the drawing ends) at time t, in blocks
+    (render space). Its stretch at s is laid down at head_inv(s), where the spear's point is then, and stays."""
+    _, _, rx, _, ph, off, lag, _, _, spin, _ = st
+    _, u, n, d = axes(); tt = t - lag
+    gm = _ph(t, *GATHER); gm = gm * gm * (3 - 2 * gm); pl = _ph(t, *PLUNGE)
+    R = 1.7 * rx * (0.8 + 0.2 * math.sin(math.pi * min(max(s, 0), 1)) ** 0.5) * (1 - 0.55 * gm)
+    phi = 2 * math.pi * LOOPS * s + ph - 2 * math.pi * spin * _soft(tt - TH) - 2 * math.pi * 0.6 * gm * gm     # (turning once it is drawn; faster as it gathers)
+    kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)
+    c = centre(s, t)
     # driven down, head first: each stretch of it starting down as the one ahead of it has gone, and on into the ground
-    x_ = min(max(pl * 1.6 - 0.6 * (1 - s), 0.0), 1.0); dn = x_ * x_ * x_ * (10 - 15 * x_ + 6 * x_ * x_) * (4.6 + 1.2 * rx)   # (smooth at both ends: no kink)
+    x_ = min(max(pl * 1.6 - 0.6 * (1 - s), 0.0), 1.0); dn = x_ * x_ * x_ * (10 - 15 * x_ + 6 * x_ * x_) * (5.6 + 1.2 * rx)   # (smooth at both ends: no kink)
     c = c - u * dn
     return c + R * (math.sin(phi) * d - math.cos(phi) * u) + n * (off * (1 - 0.6 * gm) + 0.5 * kick * (1 if off >= 0 else -1))
 
@@ -599,6 +617,7 @@ def table():
             lo = tail(t - lag) if t >= DRAIN[0] else 0.0; hi = head(t - lag) if t > lag else 0.0
             ticks.append({"lo": round(lo, 3), "hi": round(hi, 3), "p": pts})
         out["strands"][name] = {"lag": lag, "ticks": ticks}
+    out["rider"] = [rnd(centre(head(k / 20), k / 20)) for k in range(int(TH * 20) + 1)]      # (where the wielder is, flying it: the rings' middle at the head)
     return out
 
 
