@@ -307,7 +307,7 @@ export function azureCoil(player, st, cur, h, base) {
   //    the ground with it. Its body follows the way its head has gone, joint by joint, in both directions: no jerking.
   const sm = x => x * x * (3 - 2 * x), cl = x => Math.min(1, Math.max(0, x));
   const SPIN2 = x => 1080 * x + 288 * x * x;                                      // (coilpose.SPIN2)
-  const C0 = 5, C1 = 30, WU = 32, HIT = 37;                                       // (ticks into it: the spin starts, ends; up; down)
+  const C0 = 5, C1 = 30, WU = 32, HIT = 37, MEET = 24, DM = 28;                                       // (ticks into it: the spin starts, ends; up; down)
   // where its tail is still coming through: water turning there, out of which its body pours
   const gate = g => {
     for (let j = 0; j < 3; j++) {
@@ -318,19 +318,14 @@ export function azureCoil(player, st, cur, h, base) {
   };
   const flat = a => ({ x: r.x * Math.cos(a) + f.x * Math.sin(a), y: 0, z: r.z * Math.cos(a) + f.z * Math.sin(a) });
   const yawR = yaw * Math.PI / 180;
-  let from = null, last = null, Dd = 0, Dp = 0, vd = 1.4, vp = 0, caught = false, nextWave = 0, wave = 0, dove = null;
+  let from = null, last = null, Dp = 0, vp = 0, nextWave = 0, wave = 0, dove = null;
   for (let i = 0; i <= SWN + 3; i++) after(SW0 + i, () => {
     if (!alive(player) || st.cur !== cur) return;
     if (!from) from = { ...player.location };
-    // how far each has gone on: the dragon fast, then slower, waiting; the wielder after it, faster, until they meet
-    vd = i < 10 ? 1.4 : i < 18 ? 1.4 - 0.7 * (i - 10) / 8 : caught ? Math.min(1.35, vd + 0.08) : 0.7;
-    if (i >= HIT) vd = 0;
-    Dd += vd;
-    if (i < C0) vp = 0; else if (!caught) vp = Math.min(2.0, vp + 0.25);
-    if (!caught && Dp >= Dd - 1.2) caught = true;
-    if (caught) vp = i < C1 ? vd : Math.max(0.15, vp * 0.8);
-    if (i >= HIT) vp = 0;
-    Dp += vp;
+    // how far each has gone on, to where they meet (MEET ticks in, DM blocks on): the dragon away fast round a wide arc
+    // and getting there well first, slowing all the way; the wielder slow at first, then all at once fast, arriving with it
+    if (i <= MEET) { const x = i / MEET; Dp = (DM - 1.2) * (0.3 * x + 0.7 * x * x * x); vp = (DM - 1.2) * (0.3 + 2.1 * x * x) / MEET; }
+    else if (i < HIT) { Dp += vp * (1 - 0.75 * sm(cl((i - MEET) / (HIT - MEET)))); }
     const lp = i >= C0 && i < C1 ? 0.9 * Math.sin(2 * Math.PI * (i - C0) / 24) * Math.sin(Math.PI * (i - C0) / (C1 - C0)) : 0;     // (weaving a little: an S)
     const feet = { x: from.x + f.x * Dp + r.x * lp, y: from.y - Math.max(0, from.y - floorY) * sm(cl(i / HIT)), z: from.z + f.z * Dp + r.z * lp };
     if (flying && !solid(feet) && !solid({ x: feet.x, y: feet.y + 1.8, z: feet.z })) { try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { /* */ } } else flying = false;
@@ -338,15 +333,21 @@ export function azureCoil(player, st, cur, h, base) {
     // the dragon
     if (dragon) {
       dsz = 0.55 + 0.45 * sm(cl(i / 26)); dgape = i < 8 ? 0.7 * (1 - i / 8) : i > HIT - 9 ? cl((i - HIT + 9) / 6) : 0;     // (jaws shut as it runs; wide as it comes down)
-      const lat = i < 14 ? RK + (0.6 - RK) * sm(i / 14) : i < 22 ? 0.6 : 0.6 * (1 - sm(cl((i - 22) / 6)));
-      let y = from.y + 1.05 + 0.5 * Math.sin(Math.PI * cl(i / 22));
+      let lat, y, fd;
       const top = from.y + 1.05 + 3.4;
-      if (i >= 22) y = from.y + 1.05 + 3.4 * sm(cl((i - 22) / (WU - 22)));          // (up over the wielder's head, in one long easy rise)
+      if (i <= MEET) {                                                              // (round a wide arc out to the right and in again ahead)
+        const u = 1 - Math.pow(1 - i / MEET, 2.0);
+        fd = DM * u; lat = RK * (1 - u) + 0.5 * u + 2.3 * Math.sin(Math.PI * u) * (1 - 0.35 * u); y = from.y + 1.05 + 0.6 * Math.sin(Math.PI * u);
+      } else {                                                                      // (then together: drawing in over the wielder's head, rising)
+        const u = cl((i - MEET) / (WU - MEET));
+        fd = Dp + 1.2 - 0.9 * sm(u); lat = 0.5 * (1 - sm(u)); y = from.y + 1.05 + 3.4 * sm(u);
+        if (i >= WU) fd = Dp + 0.3 + 7 * Math.pow(cl((i - WU) / (HIT - WU)), 1.3);
+      }
       if (i >= WU) {                                                                // (then the dive: a little more, and down, fast, to the ground ahead)
         const u = cl((i - WU) / (HIT - WU));
         y = top + 0.6 * Math.sin(Math.PI * Math.min(1, u * 2.5)) * (1 - u) - (top - floorY - 0.2) * Math.pow(u, 1.8) - (i > HIT ? (i - HIT) * 0.8 : 0);
       }
-      const goal = { x: from.x + f.x * Dd + r.x * lat, y, z: from.z + f.z * Dd + r.z * lat };
+      const goal = { x: from.x + f.x * fd + r.x * lat, y, z: from.z + f.z * fd + r.z * lat };
       if (i > HIT) { goal.x = dhead.x + f.x * 0.6; goal.z = dhead.z + f.z * 0.6; }     // (and on into it, nose first)
       if (dprev && dway && dstep > 0) { const pr = add(dprev, dway, dstep); steer(add(pr, { x: goal.x - pr.x, y: goal.y - pr.y, z: goal.z - pr.z }, i >= WU ? 0.55 : 0.35), 0, 0.25); }
       else steer(goal, 0, 0.25);
