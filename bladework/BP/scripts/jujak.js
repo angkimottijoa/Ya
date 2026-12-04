@@ -4,13 +4,14 @@
 // air (tools/jujak.py) - and puts them a little way behind the nearest foe, facing its back, which is left dazed (with
 // none near, a dash ahead); and their blows come in a quick flurry while it burns.
 import { system, MolangVariableMap } from "@minecraft/server";
-import { alive, sfx, effect } from "./util.js";
+import { alive, sfx, effect, starburst, streak, hurl, elementStroke } from "./util.js";
 import { stun, isStunned } from "./status.js";
 import { UNSTOPPABLE } from "./config.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 // the blow each afterimage is frozen in, and the wielder's own
-const BLOW = ["ember.c1", "ember.c3", "ember.c4", "ember.c5", "dagger.f1", "dagger.f2", "dagger.f3", "ember.c2"];
+const BLOW = ["ember.c1", "ember.c3", "ember.c4", "ember.c5", "dagger.f1", "dagger.f2", "dagger.f3", "ember.c2", "dagger.air"];
+const AIR = 8;                                          // (the leaping cut, from above)
 
 const V = (x, y, z) => ({ x, y, z });
 const add = (a, b, k = 1) => V(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k);
@@ -38,18 +39,24 @@ export function flames(dim, o, a, b, n, { size = 0.12, life = 0.25, v = ZERO, j 
 
 // the Ghost Afterimage (tools/jujak.py): the body frozen in the blow, burning, solid; it holds HOLD ticks, then
 // dissolves from one side to the other a frame a tick (FRAMES - 1 of them), and the script removes it
-const POSES = 8, FRAMES = 11, HOLD = 2;
+const POSES = 9, FRAMES = 11, HOLD = 2;
 
 /** A Ghost Afterimage where `at` stood facing `face` (yaw `yaw`, the blow `pose`), dissolving from the side it went
  *  (`motion`) to the other, shedding flakes of ember in step with the front. Returns the flame calls made. */
-export function afterimage(dim, at, face, motion, yaw = null, pose = 0, { hold = HOLD, live = false } = {}) {
-  const HOLD = hold;
+export function afterimage(dim, at, face, motion, yaw = null, pose = 0, { hold = HOLD, live = false, rise = 0 } = {}) {
+  const HOLD = hold, foot = at;
+  at = add(at, UP, rise);                                   // (a leap: it springs up from `foot` to here over the hold)
   const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), m = norm(V(motion.x, 0, motion.z));
   const dir = (m.x * r.x + m.z * r.z) >= 0 ? 0 : 1, side = dir === 0 ? 1 : -1;     // (r is the body's +x: dir 0 goes from there)
   yaw ??= Math.atan2(-f.x, f.z) * 180 / Math.PI;
   try {
-    const g = dim.spawnEntity("bw:jujak_ghost", at);
-    g.teleport(at, { rotation: { x: 0, y: yaw } });
+    const g = dim.spawnEntity("bw:jujak_ghost", foot);
+    g.teleport(foot, { rotation: { x: 0, y: yaw } });
+    const UPT = Math.min(HOLD, 3);                          // (up in three ticks, then hanging there as it cuts)
+    if (rise > 0) for (let k = 1; k <= UPT; k++) {
+      const q = k / UPT, h = rise * (1 - (1 - q) * (1 - q));
+      system.runTimeout(() => { try { g.teleport(add(foot, UP, h), { rotation: { x: 0, y: yaw } }); } catch { /* gone */ } }, k);
+    }
     g.setProperty("bw:pose", pose % POSES); if (live) g.setProperty("bw:live", true); g.setProperty("bw:yaw", yaw); g.setProperty("bw:f", dir * FRAMES);
     for (let k = 1; k < FRAMES; k++) system.runTimeout(() => { try { g.setProperty("bw:f", dir * FRAMES + k); } catch { /* gone */ } }, HOLD + k - 1);
     system.runTimeout(() => { try { g.remove(); } catch { /* gone */ } }, HOLD + FRAMES);
@@ -71,6 +78,41 @@ export function afterimage(dim, at, face, motion, yaw = null, pose = 0, { hold =
   flames(dim, add(lo, UP, 0.1), add(ZERO, r, 1.4), V(0, 2.0, 0), 12, { kind: "flake", size: 0.06, life: 1.2, d0: HOLD / 20, v: add(UP, m, -0.3), j: 0.25, rise: 0.15 });
   flames(dim, add(add(at, r, -0.45), UP, 0.05), add(ZERO, r, 0.9), add(ZERO, m, -0.6), 4, { size: 0.07, life: 0.8, d0: 0.25, v: ZERO, j: 0.05, rise: 0.3 });
   return calls + 2;
+}
+
+/**
+ * A blow from an afterimage at `from` on `e`: the damage (the game swallows a second blow inside a foe's moment of
+ * hurt - the wielder's own blow lands at the same instant - so then it is taken off its health straight), and the
+ * blow felt: a hit-stop, a shove away, a burst of fire and the crack of it.
+ */
+function strike(help, e, from, amount) {
+  if (!alive(e)) return;
+  let ok = false;
+  try { ok = !!help?.deal(e, amount); } catch { /* */ }
+  if (!ok) {
+    try {
+      const h = e.getComponent("minecraft:health");
+      if (h) { if (h.currentValue - amount <= 0) e.kill(); else h.setCurrentValue(h.currentValue - amount); }
+    } catch { /* */ }
+  }
+  if (!alive(e)) return;
+  const l = e.location, at = V(l.x, l.y + 1, l.z), d = norm(V(l.x - from.x || 0.01, 0, l.z - from.z)), dim = e.dimension;
+  if (!UNSTOPPABLE.has(e.typeId)) {
+    effect(e, "slowness", 3, 255);
+    system.runTimeout(() => { if (alive(e)) hurl(e, d, 0.25, 0.08); }, 1);
+  }
+  try { e.dimension.spawnParticle("minecraft:critical_hit_emitter", at); } catch { /* */ }
+  starburst(dim, at, 2.2, [1, 0.85, 0.5]); starburst(dim, at, 1.5, [1, 0.35, 0.05]);
+  streak(dim, at, V(-d.z, rnd(-0.8, 0.8), d.x), 4.5, [1, 0.45, 0.1]);
+  flames(dim, add(at, V(-0.3, -0.3, -0.3)), V(0.6, 0, 0), V(0, 0.6, 0.6), 8, { size: 0.1, life: 0.35, v: add(d, UP, 0.8), j: 1.4, rise: 1 });
+  sfx(e, "bw.hit", 1, 0.9 + Math.random() * 0.3); sfx(e, "bw.el_flame", 0.7, 1.4);
+}
+
+/** The Ember Dagger's own painted cut of fire, swung by an afterimage at `at` towards `d`, at a slant `tilt` (rad). */
+function swing(dim, at, d, tilt = 0, size = 2.0) {
+  const r = V(-d.z, 0, d.x), n = norm(add(V(0, Math.cos(tilt), 0), r, Math.sin(tilt)));
+  const life = 0.3;
+  elementStroke(dim, "ember", add(add(at, UP, 1.05), d, 0.7), n, size, life, 220 * 0.45 / life, Math.atan2(-d.x, d.z) * 180 / Math.PI + rnd(-30, 30), "cut");
 }
 
 /** A long cut of fire through `c` along `d` (half `len` blocks each way), `width` across. */
@@ -109,17 +151,25 @@ export function finale(player, help, base = 6) {
       n++;
       system.runTimeout(() => {
         const c = centre(), at = V(c.x + Math.cos(A) * R, c.y, c.z + Math.sin(A) * R);
-        const d = norm(V(c.x - at.x, 0, c.z - at.z)), yaw = yawTo(at, c);
-        afterimage(dim, at, d, V(-d.z, 0, d.x), yaw, SLASH[(i * 2 + w) % SLASH.length], { hold: 3, live: true });
-        // the cut: from the afterimage through the foe and three blocks past, tilted its own way
-        const far = R + 3, mid = add(add(at, d, far / 2), UP, 1.1);
-        cut(dim, mid, norm(V(d.x, rnd(-0.5, 0.5), d.z)), far / 2 + 0.5, 0.45, 0.45);
-        flames(dim, add(at, UP, 1.1), add(ZERO, d, far), V(0, 0.3, 0), 12, { size: 0.09, life: 0.35, v: add(UP, d, 0.6), j: 0.5, rise: 1, da: 0.1 });
-        for (const e of help?.near(mid, far / 2 + 1.5) ?? []) {                 // whatever stands on the line is cut
-          const q = sub(e.location, at), along = q.x * d.x + q.z * d.z, off = Math.abs(q.x * d.z - q.z * d.x);
-          if (along > -0.5 && along < far + 0.5 && off < 1.3) { try { help.deal(e, Math.max(1, base * 0.45)); } catch { /* */ } }
-        }
-        sfx(player, "bw.el_swish", 1, 1.1 + Math.random() * 0.4); if (w === 0 && i % 2 === 0) sfx(player, "bw.el_flame", 0.8, 1.3);
+        const leap = (i + w) % 3 === 1, lift = leap ? rnd(1.3, 2.1) : 0;          // (some come leaping, to cut down from above)
+        const d = norm(V(c.x - at.x, 0, c.z - at.z)), yaw = yawTo(at, c), pose = leap ? AIR : SLASH[(i * 2 + w) % SLASH.length];
+        afterimage(dim, at, d, V(-d.z, 0, d.x), yaw, pose, { hold: 7, live: true, rise: lift });
+        flames(dim, add(at, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 6, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });
+        system.runTimeout(() => {                    // its blade comes round (the blow's own moment): the cut, and the blow
+          const tilt = leap ? rnd(1.1, 1.4) * (Math.random() < 0.5 ? -1 : 1) : rnd(-0.7, 0.7);
+          const top = add(at, UP, lift);
+          swing(dim, top, d, tilt, 2.3);
+          // and the cut flung on from it: through the foe and three blocks past, at the same slant (from above: down through it)
+          const far = R + 3, dy = leap ? -lift / R : Math.sin(tilt) * 0.6;
+          const mid = add(add(top, d, far / 2), V(0, 1.1 + dy * far / 2, 0));
+          cut(dim, mid, norm(V(d.x, dy, d.z)), far / 2 + 0.5, 0.45, 0.45);
+          flames(dim, add(at, UP, 1.1), add(ZERO, d, far), V(0, 0.3, 0), 12, { size: 0.09, life: 0.35, v: add(UP, d, 0.6), j: 0.5, rise: 1, da: 0.1 });
+          for (const e of help?.near(mid, far / 2 + 1.5) ?? []) {               // whatever stands on the line is cut
+            const q = sub(e.location, at), along = q.x * d.x + q.z * d.z, off = Math.abs(q.x * d.z - q.z * d.x);
+            if (along > -0.5 && along < far + 0.5 && off < 1.3) strike(help, e, at, Math.max(1, base * 0.45));
+          }
+          sfx(player, "bw.el_swish", 1, 1.1 + Math.random() * 0.4); if (w === 0 && i % 2 === 0) sfx(player, "bw.el_flame", 0.8, 1.3);
+        }, 3);
       }, when);
     }
   }
@@ -145,11 +195,10 @@ export function echo(player, cur, help) {
   afterimage(dim, at, sub(c, at), V(-w.z, 0, w.x), yawTo(at, c), pose, { hold: hitT + 5, live: true });
   flames(dim, add(at, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 8, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });
   system.runTimeout(() => {
-    if (!alive(foe)) return;
-    try { help.deal(foe, Math.max(1, (cur.w?.dmg ?? 6) * 0.6)); } catch { /* */ }
-    const f = foe.location, d = norm(sub(f, at));
-    flames(dim, add(add(V(f.x, f.y, f.z), d, -0.6), UP, 1.0), add(ZERO, d, 1.2), V(0, 0.5, 0), 10, { size: 0.1, life: 0.3, v: add(d, UP, 0.3), j: 0.6, rise: 1 });
-    sfx(foe, "bw.el_flame", 0.7, 1.4);
+    const d = norm(V(c.x - at.x, 0, c.z - at.z));
+    swing(dim, at, d, rnd(-0.6, 0.6));
+    sfx(player, "bw.el_swish", 0.9, 1.3 + Math.random() * 0.3);
+    if (alive(foe)) strike(help, foe, at, Math.max(1, (cur.w?.dmg ?? 6) * 0.6));
   }, hitT);
 }
 
@@ -200,7 +249,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
         yaw = player.getRotation().y;
       }
       afterimage(dim, at, V(to.x - at.x || 0.01, 0, to.z - at.z), sub(to, at), player.getRotation().y, k);
-      try { player.teleport(to, { keepVelocity: false, rotation: { x: 0, y: yaw } }); } catch { /* blocked */ }
+      try { player.teleport(to, { keepVelocity: false, rotation: { x: 20, y: yaw } }); } catch { /* blocked */ }      // (looking a little down at it)
       play?.(BLOW[k % BLOW.length]); k++;
       if (foe && !UNSTOPPABLE.has(foe.typeId) && !isStunned(foe.id)) { try { stun(foe, DAZE); } catch { /* gone */ } }   // (dazed: it never saw them go)
       flames(dim, add(to, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 8, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });

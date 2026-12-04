@@ -100,7 +100,7 @@ def write(rp, bp):
 # rest pose, a little of its height, and noise), in two directions (from the body's +x side, or its -x side). The script
 # picks the frame each tick (bw:f = direction * FRAMES + frame) and removes the ghost when it is gone.
 POSES = [("ember.c1", 0.12), ("ember.c3", 0.16), ("ember.c4", 0.16), ("ember.c5", 0.3), ("dagger.f1", 0.08), ("dagger.f2", 0.08),
-         ("dagger.f3", 0.1), ("ember.c2", 0.12)]
+         ("dagger.f3", 0.1), ("ember.c2", 0.12), ("dagger.air", 0.2)]
 FRAMES = 11                     # (frame 0 whole, the last gone; one a tick)
 GHOST_PAL = np.array([[150, 22, 4], [235, 72, 14], [255, 132, 30], [255, 202, 72], [255, 246, 196]], float)   # (the Ember Dagger's fire)
 
