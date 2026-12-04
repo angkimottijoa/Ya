@@ -546,7 +546,7 @@ def _fieldE(P):
     return S, D * -cs, P, L                                                                 # (D > 0 on the convex side, < 0 toothed)
 
 
-FIELD_E = {n: _fieldE(E_BASE + E_ACROSS * a * 1.75 * E_PEAK + E_ALONG * b * E_LEN + np.array([4, -2])) for n, (a, b) in E_SLASH.items()}
+FIELD_E = {n: _fieldE(E_BASE + E_ACROSS * a * 2.0 * E_PEAK + E_ALONG * b * E_LEN + np.array([4, -2])) for n, (a, b) in E_SLASH.items()}
 
 
 def clawE(name, t):
@@ -591,14 +591,17 @@ def clawE(name, t):
         for q in range(3):
             if ph < 0.25 * q * rng.uniform(0.5, 1.2): continue                                # (each its own moment)
             cx = P[-1][0] + rng.uniform(-6, 16) * (1 + 0.4 * q); cy = EGROUND + 1 + rng.uniform(-1, 2)   # (clustered under the fat end)
-            dx, dy = EX - cx, (EY - cy) * 2.0; rr = np.hypot(dx, dy); th = np.arctan2(dy, dx); r = rng.uniform(3.2, 5.6) * (0.8 + 0.4 * ph) * (1 - 0.7 * max(0, ph - 0.6) / 0.4)
+            dx, dy = EX - cx, (EY - cy) * 2.0; rr = np.hypot(dx, dy); th = np.arctan2(dy, dx); r = rng.uniform(4.8, 8.4) * (0.55 + 0.45 * min(1.0, ph * 9)) * (1 - 0.7 * max(0, ph - 0.6) / 0.4)
             (sw if (q + k) % 2 else sd)[...] |= (rr < r * (0.35 + 0.65 * np.abs(np.cos(th * 4 + q)) ** 4)) & (ph < 0.97)
     corner = l1 & (D < -dn + 2.0) & (u >= 0) & (u < n_t) & (f < 0.3)                       # (the notch corners, for the shade in colour)
     edge = l1 & (D < -dn + 1.0)                                                            # (the toothed edge itself, one texel)
     rim = l1 & (D > up - 1.0)                                                              # (the clean arc's outermost texel)
     streak = np.zeros_like(l1)                                                             # (broken 1-texel speed streaks along the arc, fat end and teeth)
-    for j, (c_, s0) in enumerate(((-0.15, 0.55), (0.15, 0.7))):
-        streak |= l1 & (np.abs(D - c_ * w) < 0.5) & (S > s0) & (S < 0.95) & (((S * E_LEN / 7 + j * 0.37 + k * 0.21) % 1) < 0.4)
+    fr_ = np.random.default_rng(120 + k)                                                  # (a few warm-grey flecks inside the core, near the teeth)
+    for _ in range(5):
+        sq = fr_.uniform(0.3, 0.8); i = min(int(np.searchsorted(L, sq)), len(P) - 1)
+        cxy = P[i] + E_ACROSS * E_PEAK * fr_.uniform(0.05, 0.25)
+        streak |= l1 & (np.abs(EX - cxy[0]) < 0.5) & (np.abs(EY - cxy[1]) < 0.5)
     return dict(D=D, S=S, streak=streak & ~edge, l1=l1, l2=l2, l3a=l3a, l3b=l3b, chips=bits & ~l1, sw=sw, sd=sd, corner=corner, edge=edge, rim=rim, glint=bits & ~l1 & (tt < 0.12))
 
 
@@ -694,7 +697,7 @@ def paintF(which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, back="dark"):
     if 1 in which:
         put(l1, F_WHITE)
     if 2 in which:
-        put(M("edge"), F_EDGE); put(M("corner"), F_CORNER)
+        put(M("streak") & ~M("edge"), (232, 228, 222)); put(M("edge"), F_EDGE); put(M("corner"), F_CORNER)
     if 4 in which:
         ch = M("chips"); put(ch, F_CHIP)
         e = (np.roll(ch, 1, 0) | np.roll(ch, -1, 1)) & ~ch & ~l1; put(e, F_CHIPE, 0.55)     # (an ice edge under each chip)
@@ -709,7 +712,7 @@ def sheetF(out):
         img = img.resize((tw, int(img.height * tw / img.width)), Image.NEAREST)
         im.paste(img, (x, y_ + 14)); d.text((x, y_), lab, fill=(0, 0, 0)); return img.height + 20
     d.text((pad, y), "1) detail & colour, built up (middle slash, t=0.3s): white core / + steel-ice shade on the notch corners & edge / + ice glow rim / + chips, glint, frost & soot splats", fill=(0, 0, 0)); y += 18
-    for k, (lab, wh) in enumerate((("L1 white core", (1,)), ("+L2 shade (corners, edge, streaks)", (1, 2)), ("+L3 bloom (additive)", (1, 2, 3)), ("+L4 bits", (1, 2, 3, 4)))):
+    for k, (lab, wh) in enumerate((("L1 white core", (1,)), ("+L2 shade (corners, edge, flecks)", (1, 2)), ("+L3 bloom (additive)", (1, 2, 3)), ("+L4 bits", (1, 2, 3, 4)))):
         hh = put(paintF(wh, ("mid",), 0.3), pad + k * (tw + pad), y, lab)
     y += hh + 6
     d.text((pad, y), "2) the swipe in colour, t=0.3s: on the night and over grass at dusk, next to the owner's reference", fill=(0, 0, 0)); y += 18
