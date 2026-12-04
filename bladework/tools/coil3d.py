@@ -215,8 +215,17 @@ def _ang(A, B): return math.degrees(math.acos(max(-1.0, min(1.0, (np.trace(A.T @
 # the knot: new threads of water winding in, each from well out, round and round, onto a ball by the spear's point -
 # each round a great circle whose axis drifts as it goes, so the turns cross every way, like thread wound into a ball
 KSTRANDS = [  # (name, cards, width, strip, delay, seed)
-    ("k0", 40, 0.55, "main", 0.00, 1), ("k1", 36, 0.45, "main", 0.08, 2), ("k2", 36, 0.34, "second", 0.15, 3), ("k3", 36, 0.34, "second", 0.22, 4),
-    ("k4", 32, 0.24, "second", 0.30, 5), ("k5", 32, 0.24, "second", 0.37, 6), ("k6", 28, 0.13, "thread", 0.44, 7), ("k7", 28, 0.13, "thread", 0.50, 8)]
+    ("k0", 48, 0.55, "main", 0.00, 1), ("k1", 36, 0.45, "main", 0.08, 2), ("k2", 44, 0.34, "second", 0.12, 3), ("k3", 36, 0.34, "second", 0.22, 4),
+    ("k4", 32, 0.24, "second", 0.30, 5), ("k5", 32, 0.24, "second", 0.37, 6), ("k6", 28, 0.13, "thread", 0.44, 7), ("k7", 28, 0.13, "thread", 0.50, 8),
+    ("kl0", 40, 0.42, "main", 0.05, 9), ("kl1", 36, 0.30, "second", 0.25, 10), ("kl2", 32, 0.15, "thread", 0.40, 11)]
+# (some of the horizontal waves run on into it: these threads begin where those waves ended, at the spear's point, and
+#  sweep round in front of the wielder into the knot - the rest of those waves breaking where they lie)
+FEED = {"k0": "hmain", "k2": "hsecond"}; UF = 0.3
+# (and not all of it is drawn tight: a few looser loops of it wheel round further out, slower)
+LOOSE = {"kl0": (2.4, 1.1), "kl1": (2.9, 0.9), "kl2": (2.2, 1.3)}           # (radius, turns)
+def kspinf(name): return 0.35 if name in LOOSE else 0.6 if name in FEED else 1.0
+def kdrift(t):                                  # (the whole of it moving on ahead a little as it gathers, the wielder with it)
+    f, _, _, _ = axes(); x = min(max((t - KNOT[0]) / (EMERGE[0] - KNOT[0]), 0.0), 1.0); return f * 1.8 * x * x * (3 - 2 * x)
 KDRAW = 0.8                                  # (how long each thread takes to wind in)
 def khub(): return hcentre(1.0)
 def kcentre():
@@ -230,7 +239,22 @@ def _kparams(seed):
 KP = {k[0]: _kparams(k[5]) for k in KSTRANDS}
 def _rotv(v, k, a): return v * math.cos(a) + np.cross(k, v) * math.sin(a) + k * (k @ v) * (1 - math.cos(a))
 def kpoint(name, u):
-    q = KP[name]; ax = _rotv(q["a0"], q["b"], q["prec"] * u)
+    if name in FEED and u < UF:                  # (from the end of the wave it runs on from, round into the knot)
+        st = HSD[FEED[name]]; P0 = hpoint(1.0, st); T0 = hpoint(1.0, st) - hpoint(0.995, st); T0 /= np.linalg.norm(T0)
+        P1 = _kspiral(name, UF); T1 = _kspiral(name, UF + 1e-4) - _kspiral(name, UF - 1e-4); T1 /= np.linalg.norm(T1)
+        c = np.linalg.norm(P1 - P0) * 1.3; x = u / UF
+        h00, h10, h01, h11 = 2 * x ** 3 - 3 * x ** 2 + 1, x ** 3 - 2 * x ** 2 + x, -2 * x ** 3 + 3 * x ** 2, x ** 3 - x ** 2
+        return h00 * P0 + h10 * c * T0 + h01 * P1 + h11 * c * T1
+    return _kspiral(name, u)
+def _kspiral(name, u):
+    q = KP[name]
+    if name in LOOSE:
+        R, tn = LOOSE[name]; ax = _rotv(q["a0"], q["b"], 0.5 * q["prec"] * u)
+        ref = np.array([0.0, 1.0, 0.0]) if abs(ax[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+        e1 = np.cross(ax, ref); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1); ph = q["ph"] + 2 * math.pi * tn * u
+        d = math.cos(ph) * e1 + math.sin(ph) * e2
+        return kcentre() + R * (1 + 0.25 * math.sin(2 * math.pi * 1.5 * u + q["wob"])) * klobe(d) * d + ax * 0.5 * math.sin(2 * math.pi * u)
+    ax = _rotv(q["a0"], q["b"], q["prec"] * u)
     ref = np.array([0.0, 1.0, 0.0]) if abs(ax[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
     e1 = np.cross(ax, ref); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
     ph = q["ph"] + 2 * math.pi * q["turns"] * u; w = 1 - min(u / 0.45, 1.0)
@@ -257,11 +281,18 @@ def kframe(name, u):
 def khi(name, t):
     d = [k[4] for k in KSTRANDS if k[0] == name][0]; return _draw((t - KNOT[0] - d) / KDRAW)
 def klo(name, t):                                # (the far end drawn in after it: the thread tightening onto the ball)
+    if name in LOOSE: return 0.0
     d = [k[4] for k in KSTRANDS if k[0] == name][0]; x = min(max((t - KNOT[0] - d - 0.3) / (KDRAW + 0.2), 0.0), 1.0); return 0.42 * x * x * (3 - 2 * x)
 def kspin(t):                                    # (the knot turning: faster as it tightens, slowing as the dragon comes out of it)
     x = max(0.0, t - KNOT[0]); return math.radians(150 * x + 40 * min(x, 1.4) ** 2)
-def kRy(t):
-    th = kspin(t); return np.array([[math.cos(th), 0, math.sin(th)], [0, 1, 0], [-math.sin(th), 0, math.cos(th)]])
+def kRy(t, k=1.0):
+    th = kspin(t) * k; return np.array([[math.cos(th), 0, math.sin(th)], [0, 1, 0], [-math.sin(th), 0, math.cos(th)]])
+def kxf(name, P, t, u=1.0):                      # (a point of the thread as drawn, where it is at t: turned, reshaped, moved on, flung out)
+    K = kcentre(); bb = kburst(t)
+    Q = K + kRy(t, kspinf(name)) @ kdeform(t) @ (P - K) * (1 + 1.6 * bb) + np.array([0.0, 0.6, 0.0]) * bb * bb + kdrift(t)
+    if name in FEED and u < UF:                  # (where it runs on from the wave it stays put: it is only the knot that turns)
+        w = (u / UF) ** 1.5; Q = P + (Q - P) * max(w, bb)
+    return Q
 def kburst(t): x = min(max((t - KBURST[0]) / KBURST[1], 0.0), 1.0); return 1 - (1 - x) ** 2
 
 
@@ -438,8 +469,11 @@ def animation():
             kt = [t for t in kt if t <= END]
             pos, rot = {"0.0000": [round(x, 2) for x in (K + P0) * 16 * FX]}, {}; prev = None
             for t in kt:
-                Ry = kRy(t); M = kdeform(t); bb = kburst(t); Q = K + Ry @ M @ P0 * (1 + 1.6 * bb) + np.array([0.0, 0.6, 0.0]) * bb * bb
-                ee = euler(Ry @ kframe_t(R0, M), prev); prev = ee
+                Q = kxf(name, K + P0, t, u0); Q1 = kxf(name, kpoint(name, u1), t, u1); Tq = Q1 - Q; Tq /= (np.linalg.norm(Tq) or 1.0)
+                Nq = kRy(t, kspinf(name)) @ kdeform(t) @ R0[:, 1]
+                if name in FEED and u0 < UF: w_ = max((u0 / UF) ** 1.5, kburst(t)); Nq = R0[:, 1] + (Nq - R0[:, 1]) * w_
+                Nq = Nq - (Nq @ Tq) * Tq; Nq /= (np.linalg.norm(Nq) or 1.0)
+                ee = euler(np.stack([np.cross(Nq, Tq), Nq, Tq], axis=1), prev); prev = ee
                 pos[f"{t:.4f}"] = [round(x, 2) for x in Q * 16 * FX]; rot[f"{t:.4f}"] = [round(x, 1) for x in ee]
             rot["0.0000"] = rot[f"{kt[0]:.4f}"]
             def scale(t, name=name, u0=u0, u1=u1):
@@ -883,12 +917,12 @@ def table():
     # the knot: its threads every tick it is there (points along each, turning with it, and how much of each shows)
     K = kcentre(); kt = []
     for k in range(int(KNOT[0] * 20), int((KBURST[0] + KBURST[1]) * 20) + 1):
-        t = k / 20; Ry = kRy(t) @ kdeform(t); bb = kburst(t); row = {}
+        t = k / 20; row = {}
         for name, *_ in KSTRANDS:
-            row[name] = {"lo": round(klo(name, t), 3), "hi": round(khi(name, t), 3), "p": [rnd(K + Ry @ (kpoint(name, j / 12) - K) * (1 + 1.6 * bb)) for j in range(13)]}
-        kt.append(row)
-    out["knot"] = {"t0": KNOT[0], "dur": KNOT[1], "at": rnd(K), "hub": rnd(khub()), "rk": RK, "psik": PSIK, "size": DSIZE, "emerge": EMERGE, "burst": KBURST, "ticks": kt}
-    out["rider"] = [rnd(rider(k / 20) if k / 20 <= TH else hcentre(hhead(k / 20)) - np.array([0.0, 0.25, 0.0])) for k in range(int(SWEEP[0] * 20) + 1)]      # (and held there, by the knot, until the charge)      # (where the wielder is, flying it: the rings' middle at the head)
+            row[name] = {"lo": round(klo(name, t), 3), "hi": round(khi(name, t), 3), "p": [rnd(kxf(name, kpoint(name, j / 12), t, j / 12)) for j in range(13)]}
+        kt.append({"c": rnd(K + kdrift(t)), "s": row})
+    out["knot"] = {"t0": KNOT[0], "dur": KNOT[1], "at": rnd(K + kdrift(9)), "hub": rnd(khub() + kdrift(9)), "rk": RK, "psik": PSIK, "size": DSIZE, "emerge": EMERGE, "burst": KBURST, "ticks": kt}
+    out["rider"] = [rnd(rider(k / 20) if k / 20 <= TH else hcentre(hhead(k / 20)) - np.array([0.0, 0.25, 0.0]) + kdrift(k / 20)) for k in range(int(SWEEP[0] * 20) + 1)]      # (and held there, by the knot, until the charge)      # (where the wielder is, flying it: the rings' middle at the head)
     return out
 
 

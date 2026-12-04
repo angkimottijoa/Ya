@@ -185,7 +185,7 @@ export function azureCoil(player, st, cur, h, base) {
   after(KT0, () => { if (live()) { sfx(player, "bw.el_swish", 1, 0.5); sfx(player, "bw.el_wave", 0.9, 0.7); } });
   for (let k = 0; k < KN.ticks.length; k++) after(KT0 + k, () => {
     if (!live()) return;
-    const T = KN.ticks[k], was = KN.ticks[Math.max(0, k - 1)], grow = Math.min(1, k / (KN.dur * 20));
+    const T = KN.ticks[k].s, was = KN.ticks[Math.max(0, k - 1)].s, Kw = W(KN.ticks[k].c), grow = Math.min(1, k / (KN.dur * 20));
     for (const name in T) {
       const R = T[name], R0 = was[name];
       if (R.hi > 0.01 && R.hi < 0.999) {                                             // (the end winding in: spray flung off it, along it and out)
