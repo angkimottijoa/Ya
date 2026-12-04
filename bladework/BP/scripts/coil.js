@@ -172,21 +172,15 @@ export function azureCoil(player, st, cur, h, base) {
     }
   });
 
-  // 3b. the horizontal waves, all drawn, are drawn in at once onto the spear's blade (coil3d.GATH): streams of water
-  //     torn off every ring rushing in to the point, and there a great mass of water gathers, churning, until the slashes
-  const G = COIL.h.gather, G0 = Math.round(G[0] * 20), GN = Math.round(G[1] * 20);
+  // 3b. the horizontal waves, all drawn, gather round the spear's blade (coil3d.GATH): ring on ring closing in on the
+  //     point into one tight knot of water turning there (the model) - spray and foam churning round it, drops flung
+  //     off its rims as it turns; then it bursts (coil3d.BURST), its strands flung out and unwinding on ahead, and out of
+  //     it the dragon comes (bw:azure_dragon) and charges, the wielder with it, the water rushing on with them
+  const G = COIL.h.gather, G0 = Math.round(G[0] * 20), GN = Math.round(G[1] * 20), B0 = Math.round(COIL.h.burst[0] * 20);
   after(G0, () => { if (alive(player) && st.cur === cur) { sfx(player, "bw.el_wave", 1, 0.6); sfx(player, "bw.el_swish", 1, 0.6); } });
-  for (let i = 0; i <= GN + 8; i++) after(G0 + i, () => {
+  for (let i = 0; i < B0 - G0; i++) after(G0 + i, () => {
     if (!alive(player) || st.cur !== cur) return;
     const me = player.location, a = (COIL.h.psi0) * Math.PI / 180, tip = { x: me.x + (r.x * Math.cos(a) + f.x * Math.sin(a)) * 2.1, y: me.y + 1.25, z: me.z + (r.z * Math.cos(a) + f.z * Math.sin(a)) * 2.1 };
-    if (i <= GN) for (const name of ["hmain", "hsecond", "hthread"]) {
-      const S = COIL.strands[name]; if (!S) continue;
-      for (let j = 0, c = Math.round(5 * W8[name]); j < c; j++) {
-        const Q = sample(S, 0, Math.random()), P = W(Q.p), dd = { x: tip.x - P.x, y: tip.y - P.y, z: tip.z - P.z }, dist = Math.hypot(dd.x, dd.y, dd.z);
-        const left = Math.max(0.12, (GN - i) / 20 + 0.05), roll = Math.random();
-        piece(roll < 0.4 ? "scatter" : roll < 0.7 ? "drop" : roll < 0.85 ? "fan" : "mist", P, dd, rnd(0.6, 1.2), Math.min(30, dist / left), rnd(0.2, 0.35));
-      }
-    }
     // the mass on the blade: churning water and foam round the point, growing as it gathers
     const grow = Math.min(1, i / GN), n = Math.round(2 + 4 * grow);
     for (let j = 0; j < n; j++) {
@@ -199,6 +193,38 @@ export function azureCoil(player, st, cur, h, base) {
     }
     if (i % 3 === 0) sfx(player, "bw.el_bubble", 0.6, 0.7 + grow * 0.3);
   });
+  // the burst: the knot flung apart all round in a great splash of white, and the dragon born out of it
+  let dragon = null, dsize = 0.3, dprev = null, knotAt = null;
+  const steer = (p, grow) => {
+    const d = dprev ? { x: p.x - dprev.x, y: p.y - dprev.y, z: p.z - dprev.z } : { x: f.x, y: 0, z: f.z }, hl = Math.hypot(d.x, d.z) || 1; dprev = p;
+    if (!dragon) return;
+    try {
+      dragon.teleport(p, { rotation: { x: 0, y: Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI } });
+      dragon.setProperty("bw:pitch", Math.max(-50, Math.min(50, -Math.atan2(d.y, hl) * 57))); dragon.setProperty("bw:size", grow);
+    } catch { /* gone */ }
+  };
+  after(B0, () => {
+    if (!alive(player) || st.cur !== cur) return;
+    const me = player.location, a = (COIL.h.psi0) * Math.PI / 180; knotAt = { x: me.x + (r.x * Math.cos(a) + f.x * Math.sin(a)) * 2.1, y: me.y + 1.25, z: me.z + (r.z * Math.cos(a) + f.z * Math.sin(a)) * 2.1 };
+    sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_wave", 1, 0.5); sfx(player, "bw.el_roar", 1, 0.9); shake(player, 0.8, 0.4);
+    for (let j = 0; j < 26; j++) {
+      const u = rnd(-1, 1), q = rnd(0, 6.283), d = { x: Math.sqrt(1 - u * u) * Math.cos(q), y: u * 0.7, z: Math.sqrt(1 - u * u) * Math.sin(q) }, roll = Math.random();
+      if (roll < 0.3) piece("dissolve", add(knotAt, d, 0.6), { x: -d.z, y: 0, z: d.x }, rnd(1.6, 2.6), rnd(4, 8), rnd(0.4, 0.6));
+      else if (roll < 0.55) piece("scatter", knotAt, d, rnd(1.3, 2.0), rnd(5, 9), rnd(0.4, 0.55));
+      else if (roll < 0.75) piece("puff", add(knotAt, d, 0.4), d, rnd(1.0, 1.6), rnd(3, 6), rnd(0.5, 0.7));
+      else piece("drop", knotAt, d, rnd(0.25, 0.45), rnd(7, 12), rnd(0.5, 0.8));
+    }
+    for (let j = 0; j < 3; j++) elementStroke(dim, "azure", knotAt, nrm({ x: rnd(-0.6, 0.6), y: 1, z: rnd(-0.6, 0.6) }), rnd(3.2, 4.4), 0.5, 360 * 0.45 / 0.5, j * 120, j ? "streak" : "great");
+    try { dragon = dim.spawnEntity("bw:azure_dragon", knotAt); dragon.setProperty("bw:sway", 1.1); dragon.setProperty("bw:gape", 0.6); } catch { dragon = null; }
+    dprev = null; steer(knotAt, dsize);
+  });
+  // out of the knot, before the charge: it rears up out of the unwinding water and turns on ahead, growing
+  for (let i = 1; i < SW0 - B0; i++) after(B0 + i, () => {
+    if (!dragon || !knotAt) return;
+    const v = i / (SW0 - B0); dsize = 0.3 + 0.5 * v;
+    steer({ x: knotAt.x + f.x * 2.5 * v + r.x * 1.2 * Math.sin(Math.PI * v), y: knotAt.y + 1.4 * Math.sin(Math.PI * v * 0.8), z: knotAt.z + f.z * 2.5 * v + r.z * 1.2 * Math.sin(Math.PI * v) }, dsize);
+  });
+  after(SW0 + SWN + 12, () => { try { if (alive(dragon)) dragon.remove(); } catch { /* gone */ } dragon = null; });
 
   // 4. the horizontal waves (횡 물결): as the coil breaks behind, the wielder goes on spinning flat in the air where it
   //    ended, drifting on and down, the spear's point sweeping round level (coilpose.spin_angle), and lays wave after
@@ -213,7 +239,21 @@ export function azureCoil(player, st, cur, h, base) {
     if (!alive(player) || st.cur !== cur) return;
     const x = i / SWN, sx = i / 20 - 0.06;
     if (!from) from = { ...player.location };
-    const feet = { x: from.x + f.x * 3.5 * x * (2 - x), y: from.y + 0.4 * Math.sin(Math.PI * x) - Math.max(0, x - 0.7) / 0.3 * Math.max(0, from.y - floorY) * 0.85, z: from.z + f.z * 3.5 * x * (2 - x) };
+    // the charge: on ahead at a tremendous speed alongside the dragon, coming down to the ground as it ends
+    const D = 26 * (1 - Math.pow(1 - x, 1.7)), dn = Math.max(0, from.y - floorY - 0.2) * x * x;
+    const feet = { x: from.x + f.x * D, y: from.y - dn, z: from.z + f.z * D };
+    if (dragon) {                                                        // (its head out ahead, weaving a little and rising and falling as it swims, not jerking)
+      dsize = Math.min(1.0, dsize + 0.02);
+      steer({ x: feet.x + f.x * 3.2 + r.x * 1.3 * Math.sin(2 * Math.PI * 0.9 * x), y: feet.y + 1.2 + 0.9 * Math.sin(Math.PI * x) - 0.6 * x * x, z: feet.z + f.z * 3.2 + r.z * 1.3 * Math.sin(2 * Math.PI * 0.9 * x) }, dsize);
+      if (dprev) {
+        const hd = dprev, back = { x: -f.x, y: 0, z: -f.z };
+        for (let q = 0; q < 2; q++) piece(q ? "scatter" : "puff", add(hd, { x: rnd(-0.8, 0.8), y: rnd(-0.6, 0.6), z: rnd(-0.8, 0.8) }), jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(1.0, 1.6), rnd(2, 5), rnd(0.4, 0.6));
+        piece("drop", hd, jit(add(back, { x: 0, y: 0.6, z: 0 }), 1.2), rnd(0.25, 0.4), rnd(5, 9), rnd(0.5, 0.8));
+        if (i % 2 === 0) elementStroke(dim, "azure", add(hd, back, 1.5), { x: r.x, y: 0, z: r.z }, rnd(2.4, 3.2), 0.45, 300 * 0.45 / 0.45, rnd(0, 360), "streak");   // (the water rushing on with it)
+        strike(hd, 2.6, base * 0.6, 6, e => { effect(e, "slowness", 40, 1); after(1, () => { if (alive(e)) hurl(e, { x: f.x, z: f.z }, 1.1, 0.45); }); });
+        if (i % 4 === 0) sfx(player, "bw.el_wave", 0.8, 1.1);
+      }
+    }
     if (flying && !solid(feet) && !solid({ x: feet.x, y: feet.y + 1.8, z: feet.z })) { try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { /* */ } } else flying = false;
     const me = player.location, c = { x: me.x, y: me.y + 1.45, z: me.z }, a = spinAt(Math.max(0, sx)), tip = add(c, flat(a), 1.5);
     // all the while: drops and spray flung off the point as it whirls, foam torn off it
@@ -252,7 +292,7 @@ export function azureCoil(player, st, cur, h, base) {
         strike(p, 1.7, base * 0.4, 5, e => { effect(e, "slowness", 30, 1); after(1, () => { if (alive(e)) hurl(e, nrm({ x: o_.x, y: 0, z: o_.z }), 0.35, 0.2); }); });
       });
     }
-    if (i + Math.max(3, Math.round(6 - 3 * x)) > SWN - 4) after(5, () => finale(c, 5.2));   // (the last of them)
+    if (i + Math.max(3, Math.round(6 - 3 * x)) > SWN - 4) after(5, () => { finale(dprev && dragon ? dprev : c, 5.2); try { if (alive(dragon)) dragon.remove(); } catch { /* gone */ } dragon = null; });   // (the last of them: the dragon crashes and is gone)
   });
 
   // the end of the horizontal waves: one great wave all the way round, flat, and it crashes into white all round

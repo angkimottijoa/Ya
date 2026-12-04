@@ -22,8 +22,9 @@ DT = 0.05                                    # (key spacing)
 C1END = 1.9                                  # (the coil itself, drawn to breaking, seconds)
 HT0, HDUR, HL = 0.95, 3.0, 16.0               # (then it is drawn on: the horizontal waves - from when, for how long, how far on, blocks)
 HD = (99.0, 1.0)                             # (no breaking in place: )
-GATH = (3.95, 0.4)                           # (then all at once they are drawn in onto the spear's blade, a great mass of water there: when, how long)
-END = 4.5                                   # (the whole effect, seconds)
+GATH = (3.95, 0.5)                           # (then they gather round the spear's blade: closing in, ring on ring, into one tight knot of water turning there: when, how long)
+BURST = (4.45, 0.35, 0.25)                   # (then the knot bursts: its strands flung out and unwinding on ahead, one long winding body - as the dragon's - that fades as the dragon comes: when, how long, fading)
+END = 5.1                                   # (the whole effect, seconds)
 TIMES = [round(k * DT, 3) for k in range(int(C1END / DT) + 1)]
 L = 12.0                                     # (how far on the wielder flies while drawing it, blocks)
 LOOPS = 5.0
@@ -46,7 +47,7 @@ HOLD = 1.05                                  # (it holds, wound round and turnin
 RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
-SWEEP = (4.37, 3.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
+SWEEP = (4.6, 1.5)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
 DRAIN = (1.05, 0.8)                          # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 
@@ -363,14 +364,35 @@ def animation():
                 return [round(th, 3), 1, round(g, 3)] if g > 0 and th > 0 else [0, 0, 0]
             a = HT0 + lag + s * HDUR; b = HD[0] + lag + s * HD[1]
             ts = sorted({0.0, a - 0.001, a, a + ds * HDUR * 0.5, a + ds * HDUR, b - 0.12 * HD[1], b - 0.06 * HD[1], b, b + 0.001, END})
-            # drawn in onto the blade: all at once, the far ones swept in fastest, shrinking into the mass there
-            G0, GD = GATH; T_ = htip()
-            def gg(t, s=s): x = min(max((t - G0 - 0.04 * (1 - s)) / (GD - 0.04), 0.0), 1.0); return x * x * (3 - 2 * x)
-            gk = [G0 + GD * q / 8 for q in range(9)]
-            pos = {f"{t:.4f}": [round(x, 2) for x in (P0 + (T_ - P0) * gg(t) ** 1.3) * 16 * FX] for t in [0.0] + gk}
+            # gathered round the blade: each ring keeps its shape and tilt but closes in on the point, its radius drawn down,
+            # every one centred there - ring on ring, crossing every way, one tight knot - and the knot turning; then it bursts,
+            # the strands flung out and unwinding on ahead as one long winding body, and fade
+            G0, GD = GATH; B0, BD, BF = BURST; T_ = htip(); f_, u_, _, _ = axes(); l_ = np.array([1.0, 0.0, 0.0])
+            off = P0 - hcentre(s); R0 = hframe(sm, st)
+            def knot(t, s=s, off=off):
+                x = min(max((t - G0) / GD, 0.0), 1.0); e = x * x * (3 - 2 * x); th = math.radians(200) * x + math.radians(160) * max(0.0, (t - G0 - GD) / BD)
+                Ry = np.array([[math.cos(th), 0, math.sin(th)], [0, 1, 0], [-math.sin(th), 0, math.cos(th)]])
+                k = 1 - 0.68 * e
+                return Ry, P0 + (T_ + Ry @ (off * k) - P0) * e
+            def unwind(t, s=s, off=off):
+                Ry, K = knot(t); x = min(max((t - B0) / BD, 0.0), 1.0); e = 1 - (1 - x) ** 2
+                a = 2 * math.pi * (1.6 * s + 0.15) ; w = math.sin(2 * math.pi * (0.9 * s + 0.2))
+                U = T_ + f_ * (0.8 + 11.0 * s) + (l_ * math.cos(a) + u_ * math.sin(a)) * (1.3 + 0.5 * w)    # (a long winding body on ahead)
+                return Ry, K + (U - K) * e
+            kt = sorted({0.0, G0} | {round(G0 + GD * q / 10, 4) for q in range(11)} | {round(B0 + BD * q / 7, 4) for q in range(8)} | {round(B0 + BD + BF * q / 3, 4) for q in range(4)})
+            kt = [t for t in kt if t <= END]
+            pos, rot = {}, {}; prev_e = None
+            for t in kt:
+                Ry, Q = unwind(t) if t > B0 else knot(t)
+                ee = euler(Ry @ R0, prev_e); prev_e = ee
+                pos[f"{t:.4f}"] = [round(x, 2) for x in Q * 16 * FX]; rot[f"{t:.4f}"] = [round(x, 1) for x in ee]
             sc = {f"{t:.4f}": scale(t) for t in ts if 0 <= t < G0}
-            for t in gk: v = scale(G0 - 0.001); sh = 1 - gg(t); sc[f"{t:.4f}"] = [round(v[0] * (0.4 + 0.6 * sh), 3), 1, round(v[2] * sh, 3)] if sh > 0.02 else [0, 0, 0]
-            bones[f"{name}{i}"] = {"position": pos, "rotation": [round(x, 1) for x in e], "scale": sc}
+            full = scale(G0 - 0.001)
+            for t in kt:
+                if t < G0: continue
+                fd = 1 - min(max((t - B0 - BD) / BF, 0.0), 1.0)
+                sc[f"{t:.4f}"] = [round(full[0] * fd, 3), 1, round(full[2] * (0.75 + 0.25 * fd), 3)] if fd > 0.02 and full[2] > 0 else [0, 0, 0]
+            bones[f"{name}{i}"] = {"position": pos, "rotation": rot, "scale": sc}
     animation.worst = worst
     # turned to face the way it was cast, whatever the entity's own body is turned to (a body turns slowly after a spawn,
     # so it can't be trusted): the root is set to the cast yaw less the body's
@@ -793,7 +815,7 @@ def table():
             pts.append(rnd(P) + rnd(o))
         ticks = [{"lo": 0.0 if k / 20 < GATH[0] else 1.0, "hi": round(hhead(k / 20 - lag), 3) if k / 20 < GATH[0] else 1.0} for k in range(int(END * 20) + 1)]
         out["strands"][name] = {"lag": lag, "static": pts, "ticks": ticks}
-    out["h"] = {"t0": HT0, "dur": HDUR, "psi0": PSI0, "gather": GATH, "tip": rnd(htip())}
+    out["h"] = {"t0": HT0, "dur": HDUR, "psi0": PSI0, "gather": GATH, "burst": BURST, "tip": rnd(htip())}
     out["rider"] = [rnd(rider(k / 20) if k / 20 <= TH else hcentre(hhead(k / 20)) - np.array([0.0, 0.25, 0.0])) for k in range(int((HT0 + HDUR) * 20) + 1)]      # (where the wielder is, flying it: the rings' middle at the head)
     return out
 
