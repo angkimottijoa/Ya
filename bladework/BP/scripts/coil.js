@@ -223,15 +223,15 @@ export function azureCoil(player, st, cur, h, base) {
     if (sAt <= hist[0].s) return hist[0];
     for (let j = hist.length - 1; j > 0; j--) if (hist[j - 1].s <= sAt) {
       const a = hist[j - 1], b = hist[j], q = (sAt - a.s) / Math.max(1e-6, b.s - a.s);
-      return { s: sAt, th: a.th + (b.th - a.th) * q, p: { x: a.p.x + (b.p.x - a.p.x) * q, y: a.p.y + (b.p.y - a.p.y) * q, z: a.p.z + (b.p.z - a.p.z) * q } };
+      return { s: sAt, th: a.th + (b.th - a.th) * q, el: a.el + (b.el - a.el) * q, p: { x: a.p.x + (b.p.x - a.p.x) * q, y: a.p.y + (b.p.y - a.p.y) * q, z: a.p.z + (b.p.z - a.p.z) * q } };
     }
     return hist[hist.length - 1];
   };
-  const bendAt = back => {                                                  // (degrees a joint, `back` blocks behind the head)
+  const bendAt = (back, key = "th") => {                                                  // (degrees a joint, `back` blocks behind the head)
     const L = hist[hist.length - 1].s, h = 0.7, span = L - hist[0].s;
     if (span < 0.3) return 0;
     const at = Math.min(back, Math.max(0, span - h)), sA = Math.max(hist[0].s, L - at - h), sB = Math.min(L, L - at + h);   // (beyond where it has been: still inside the knot, bent as it first came)
-    const k = (histAt(sB).th - histAt(sA).th) / (sB - sA);                  // (radians a block)
+    const k = (histAt(sB)[key] - histAt(sA)[key]) / (sB - sA);                  // (radians a block)
     return Math.max(-30, Math.min(30, k * 0.5625 * dsz * 57.3));
   };
   const steer = (p, coil, sway) => {
@@ -239,19 +239,19 @@ export function azureCoil(player, st, cur, h, base) {
     if (dprev && hl < 0.02) return;
     if (dprev && emerge < 99) { emerge += Math.hypot(d.x, d.y, d.z) / (0.5625 * dsz); if (emerge > 48) emerge = 99; }   // (its body through the gate as far as its head has gone: no more, no less)
     if (dprev) {
-      const rr = d.x * r.x + d.z * r.z, ff = d.x * f.x + d.z * f.z; let th = Math.atan2(ff, rr), ds = Math.hypot(d.x, d.y, d.z);
+      const rr = d.x * r.x + d.z * r.z, ff = d.x * f.x + d.z * f.z; let th = Math.atan2(ff, rr), ds = Math.hypot(d.x, d.y, d.z), el = Math.atan2(d.y, Math.hypot(d.x, d.z));
       if (hist.length) { const t0 = hist[hist.length - 1].th; while (th - t0 > Math.PI) th -= 2 * Math.PI; while (th - t0 < -Math.PI) th += 2 * Math.PI; }
-      if (!hist.length) hist.push({ s: 0, th, p: dprev });
-      hist.push({ s: hist[hist.length - 1].s + ds, th, p });
+      if (!hist.length) hist.push({ s: 0, th, el, p: dprev });
+      hist.push({ s: hist[hist.length - 1].s + ds, th, el, p });
     }
     if (dprev) dstep = Math.hypot(d.x, d.y, d.z);
     dprev = p; dhead = p; dway = { x: d.x / (Math.hypot(d.x, d.y, d.z) || 1), y: d.y / (Math.hypot(d.x, d.y, d.z) || 1), z: d.z / (Math.hypot(d.x, d.y, d.z) || 1) };
     if (!dragon) return;
     try {
       dragon.teleport(p, { rotation: { x: 0, y: Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI } });
-      dpitch += (Math.max(-14, Math.min(14, -Math.atan2(d.y, hl) * 57)) - dpitch) * 0.3;      // (a gentle tilt, eased: never a plunge)
+      dpitch += (Math.max(-70, Math.min(70, -Math.atan2(d.y, hl) * 57)) - dpitch) * 0.6;      // (its head's own tilt; the body behind follows the way it went)
       dragon.setProperty("bw:pitch", dpitch); dragon.setProperty("bw:gape", dgape); dragon.setProperty("bw:coil", 0); dragon.setProperty("bw:flat", 1);
-      if (hist.length > 1) for (let j = 0; j < 7; j++) dragon.setProperty(`bw:k${j}`, bendAt(j * SEGS / 6 * 0.5625 * dsz) * CFG.DRAGON_COIL);
+      if (hist.length > 1) for (let j = 0; j < 7; j++) { dragon.setProperty(`bw:k${j}`, bendAt(j * SEGS / 6 * 0.5625 * dsz) * CFG.DRAGON_COIL); dragon.setProperty(`bw:q${j}`, bendAt(j * SEGS / 6 * 0.5625 * dsz, "el")); }
       else for (let j = 0; j < 7; j++) dragon.setProperty(`bw:k${j}`, coil * CFG.DRAGON_COIL);
       dragon.setProperty("bw:emerge", Math.min(99, emerge)); dragon.setProperty("bw:sway", sway); dragon.setProperty("bw:size", dsz);
     } catch { /* gone */ }
@@ -300,72 +300,116 @@ export function azureCoil(player, st, cur, h, base) {
     steer({ x: from_.x + (to.x - from_.x) * u + f.x * 0.6 * Math.sin(Math.PI * u), y: from_.y + (to.y - from_.y) * u, z: from_.z + (to.z - from_.z) * u + f.z * 0.6 * Math.sin(Math.PI * u) }, 10 * dsz * (1 - u), 0.15 + 0.1 * u);
   });
 
-  // 4. the charge: the wielder and the dragon on ahead together at a tremendous speed - the dragon out in front, weaving
-  //    a little and rising and falling as it swims - and the water rushing on with them: waves curling up off both sides
-  //    of their way, rings of it wheeling round them, a wave running along the ground beneath; at the end of it the
-  //    dragon crashes down ahead into one great wave, and is gone
-  const sm = x => x * x * (3 - 2 * x);
+  // 4. the charge (coilpose the same). The dragon goes on ahead first, straight on from the ring and curving in to the
+  //    line ahead of the wielder; then the wielder goes after it, spinning flat and fast and laying horizontal wave on
+  //    wave round them as they go (SPIN2), weaving a little; they come up with it and the two go on together, the dragon
+  //    rising over their head - then it dives on ahead to the ground, and the wielder rises and drives the cut down into
+  //    the ground with it. Its body follows the way its head has gone, joint by joint, in both directions: no jerking.
+  const sm = x => x * x * (3 - 2 * x), cl = x => Math.min(1, Math.max(0, x));
+  const SPIN2 = x => 1080 * x + 288 * x * x;                                      // (coilpose.SPIN2)
+  const C0 = 5, C1 = 30, WU = 32, HIT = 37;                                       // (ticks into it: the spin starts, ends; up; down)
   // where its tail is still coming through: water turning there, out of which its body pours
   const gate = g => {
     for (let j = 0; j < 3; j++) {
-      const q = rnd(0, 6.283), o_ = { x: Math.cos(q) * r.x + Math.sin(q) * 0, y: Math.sin(q), z: Math.cos(q) * r.z }, P = add(g, o_, rnd(0.6, 1.0));
-      const tg = { x: -Math.sin(q) * r.x, y: Math.cos(q), z: -Math.sin(q) * r.z };
-      piece(["dissolve", "puff", "mist"][j], P, tg, rnd(1.0, 1.6), rnd(0.5, 1.5), rnd(0.3, 0.45));
+      const q = rnd(0, 6.283), o_ = { x: Math.cos(q) * r.x, y: Math.sin(q), z: Math.cos(q) * r.z }, P = add(g, o_, rnd(0.6, 1.0));
+      piece(["dissolve", "puff", "mist"][j], P, { x: -Math.sin(q) * r.x, y: Math.cos(q), z: -Math.sin(q) * r.z }, rnd(1.0, 1.6), rnd(0.5, 1.5), rnd(0.3, 0.45));
     }
     piece("drop", g, jit({ x: 0, y: 0.7, z: 0 }, 1.2), rnd(0.2, 0.35), rnd(3, 6), rnd(0.4, 0.6));
   };
-  let from = null, last = null;
-  for (let i = 0; i <= SWN; i++) after(SW0 + i, () => {
+  const flat = a => ({ x: r.x * Math.cos(a) + f.x * Math.sin(a), y: 0, z: r.z * Math.cos(a) + f.z * Math.sin(a) });
+  const yawR = yaw * Math.PI / 180;
+  let from = null, last = null, Dd = 0, Dp = 0, vd = 1.4, vp = 0, caught = false, nextWave = 0, wave = 0, dove = null;
+  for (let i = 0; i <= SWN + 3; i++) after(SW0 + i, () => {
     if (!alive(player) || st.cur !== cur) return;
-    const x = i / SWN;
     if (!from) from = { ...player.location };
-    const D = 40 * (0.3 * x + 0.7 * (1 - Math.pow(1 - x, 1.6))), dn = Math.max(0, from.y - floorY - 0.2) * sm(x);   // (on at speed to the end; down to the ground at a shallow slant)
-    const feet = { x: from.x + f.x * D, y: from.y - dn, z: from.z + f.z * D };
+    // how far each has gone on: the dragon fast, then slower, waiting; the wielder after it, faster, until they meet
+    vd = i < 10 ? 1.4 : i < 18 ? 1.4 - 0.7 * (i - 10) / 8 : caught ? Math.min(1.35, vd + 0.08) : 0.7;
+    if (i >= HIT) vd = 0;
+    Dd += vd;
+    if (i < C0) vp = 0; else if (!caught) vp = Math.min(2.0, vp + 0.25);
+    if (!caught && Dp >= Dd - 1.2) caught = true;
+    if (caught) vp = i < C1 ? vd : Math.max(0.15, vp * 0.8);
+    if (i >= HIT) vp = 0;
+    Dp += vp;
+    const lp = i >= C0 && i < C1 ? 0.9 * Math.sin(2 * Math.PI * (i - C0) / 24) * Math.sin(Math.PI * (i - C0) / (C1 - C0)) : 0;     // (weaving a little: an S)
+    const feet = { x: from.x + f.x * Dp + r.x * lp, y: from.y - Math.max(0, from.y - floorY) * sm(cl(i / HIT)), z: from.z + f.z * Dp + r.z * lp };
     if (flying && !solid(feet) && !solid({ x: feet.x, y: feet.y + 1.8, z: feet.z })) { try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { /* */ } } else flying = false;
     const me = player.location, c = { x: me.x, y: me.y + 1.1, z: me.z };
+    // the dragon
     if (dragon) {
-      dsz = 0.55 + 0.5 * sm(Math.min(1, x * 1.15)); dgape = x < 0.3 ? 0.7 * (1 - x / 0.3) : x > 0.7 ? Math.min(1, (x - 0.7) / 0.25) : 0;   // (jaws shut as it runs; wide open as it comes down on the end)
-      // (straight on from where it came round on the ring, at the wielder's right and heading on ahead: one long easy
-      //  curve in toward the line of the charge, out in front - the way it was turning round them, only opening out)
-      const lead = 3.7 * sm(Math.min(1, x * 2.2)), lat = RK * (1 - sm(Math.min(1, x * 1.6))) + 0.3 * Math.sin(Math.PI * x);
-      const goal = { x: me.x + f.x * lead + r.x * lat, y: me.y + 1.05 + 0.4 * Math.sin(Math.PI * x), z: me.z + f.z * lead + r.z * lat };
-      // (it keeps its way: each step carries on as the last went and only bends partway toward where it is going, so the
-      //  turn from the ring opens out smoothly, with no corner in it)
-      if (dprev && dway && dstep > 0) { const pr = add(dprev, dway, dstep); steer(add(pr, { x: goal.x - pr.x, y: goal.y - pr.y, z: goal.z - pr.z }, 0.35), 0, 0.25); }
+      dsz = 0.55 + 0.45 * sm(cl(i / 26)); dgape = i < 8 ? 0.7 * (1 - i / 8) : i > HIT - 9 ? cl((i - HIT + 9) / 6) : 0;     // (jaws shut as it runs; wide as it comes down)
+      const lat = i < 14 ? RK + (0.6 - RK) * sm(i / 14) : i < 22 ? 0.6 : 0.6 * (1 - sm(cl((i - 22) / 6)));
+      let y = from.y + 1.05 + 0.5 * Math.sin(Math.PI * cl(i / 22));
+      const top = from.y + 1.05 + 3.4;
+      if (i >= 22) y = from.y + 1.05 + 3.4 * sm(cl((i - 22) / (WU - 22)));          // (up over the wielder's head, in one long easy rise)
+      if (i >= WU) {                                                                // (then the dive: a little more, and down, fast, to the ground ahead)
+        const u = cl((i - WU) / (HIT - WU));
+        y = top + 0.6 * Math.sin(Math.PI * Math.min(1, u * 2.5)) * (1 - u) - (top - floorY - 0.2) * Math.pow(u, 1.8) - (i > HIT ? (i - HIT) * 0.8 : 0);
+      }
+      const goal = { x: from.x + f.x * Dd + r.x * lat, y, z: from.z + f.z * Dd + r.z * lat };
+      if (i > HIT) { goal.x = dhead.x + f.x * 0.6; goal.z = dhead.z + f.z * 0.6; }     // (and on into it, nose first)
+      if (dprev && dway && dstep > 0) { const pr = add(dprev, dway, dstep); steer(add(pr, { x: goal.x - pr.x, y: goal.y - pr.y, z: goal.z - pr.z }, i >= WU ? 0.55 : 0.35), 0, 0.25); }
       else steer(goal, 0, 0.25);
+      const hd = dhead, back = nrm({ x: -dway.x, y: -dway.y, z: -dway.z });
+      if (emerge < 99 && hist.length) { const g = histAt(hist[hist.length - 1].s - emerge * 0.5625 * dsz); if (g) gate(g.p); }
+      last = hd;
+      for (let q = 0; q < 2; q++) piece(q ? "scatter" : "puff", add(hd, { x: rnd(-0.6, 0.6), y: rnd(-0.4, 0.4), z: rnd(-0.6, 0.6) }), jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(1.0, 1.6), rnd(2, 5), rnd(0.4, 0.6));
+      piece("drop", hd, jit(add(back, { x: 0, y: 0.6, z: 0 }), 1.2), rnd(0.25, 0.4), rnd(5, 9), rnd(0.5, 0.8));
+      if (i % 3 === 0 && i < WU) elementStroke(dim, "azure", add(hd, back, 1.2), nrm({ x: r.x, y: rnd(-0.2, 0.2), z: r.z }), rnd(1.6, 2.2), 0.35, 260 * 0.45 / 0.35, rnd(0, 360), "streak");   // (the water rushing on with it)
+      strike(hd, 2.6, base * 0.6, 6, e => { effect(e, "slowness", 40, 1); after(1, () => { if (alive(e)) hurl(e, { x: f.x, z: f.z }, 1.1, 0.45); }); });
+      if (i === HIT) dove = { x: hd.x, y: floorY, z: hd.z };
+      if (i === HIT + 3) gone();
     }
-    const hd = dhead ?? add(c, f, 3), back = { x: -f.x, y: 0, z: -f.z };
-    if (dragon && emerge < 99 && hist.length) { const g = histAt(hist[hist.length - 1].s - emerge * 0.5625 * dsz); if (g) gate(g.p); }   // (where its tail still comes out: back along its way, at the knot)
-    last = hd;
-    // off the dragon's head: spray and drops streaming back, and it strikes
-    for (let q = 0; q < 2; q++) piece(q ? "scatter" : "puff", add(hd, { x: rnd(-0.7, 0.7), y: rnd(-0.5, 0.5), z: rnd(-0.7, 0.7) }), jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(1.0, 1.6), rnd(2, 5), rnd(0.4, 0.6));
-    piece("drop", hd, jit(add(back, { x: 0, y: 0.6, z: 0 }), 1.2), rnd(0.25, 0.4), rnd(5, 9), rnd(0.5, 0.8));
-    strike(hd, 2.6, base * 0.6, 6, e => { effect(e, "slowness", 40, 1); after(1, () => { if (alive(e)) hurl(e, { x: f.x, z: f.z }, 1.1, 0.45); }); });
-    strike(c, 2.2, base * 0.35, 6, e => effect(e, "slowness", 30, 1));
-    const rot = () => rnd(0, 360);
-    // waves curling up off both sides of the way, rolling on with them
-    if (i % 2 === 0) for (const sd of [1, -1]) {
-      const n = nrm({ x: r.x * sd + f.x * rnd(-0.15, 0.15), y: rnd(-0.25, 0.1), z: r.z * sd + f.z * rnd(-0.15, 0.15) }), cc = { x: c.x + r.x * sd * rnd(1.4, 2.0) + f.x * rnd(0.5, 2.5), y: c.y + rnd(-0.6, 0.2), z: c.z + r.z * sd * rnd(1.4, 2.0) + f.z * rnd(0.5, 2.5) };
-      elementStroke(dim, "azure", cc, n, rnd(1.7, 2.5), 0.35, 230 * 0.45 / 0.35 * sd, rot(), ["cut", "streak", "mosaic"][(i / 2 + (sd > 0 ? 0 : 1)) % 3]);
-      piece("scatter", add(cc, { x: 0, y: 1.2, z: 0 }), add(back, { x: r.x * sd, y: 0.8, z: r.z * sd }, 0.6), rnd(1.0, 1.5), rnd(2, 4), rnd(0.4, 0.55));
-    }
-    // rings of water wheeling round the two of them
-    if (i % 4 === 1) elementStroke(dim, "azure", add(c, f, rnd(0.5, 1.5)), nrm({ x: f.x + rnd(-0.2, 0.2), y: rnd(-0.2, 0.2), z: f.z + rnd(-0.2, 0.2) }), rnd(2.3, 2.9), 0.4, 300 * 0.45 / 0.4, rot(), i % 8 === 1 ? "twin" : "streak");
-    // and a wave running along the ground beneath them
-    if (i % 2 === 1 && me.y - floorY < 6) {
-      const g = { x: me.x + f.x * 1.5, y: floorY + 0.25, z: me.z + f.z * 1.5 };
-      elementStroke(dim, "azure", g, { x: 0, y: 1, z: 0 }, rnd(1.8, 2.4), 0.4, 200 * 0.45 / 0.4, rot(), "streak");
-      for (const sd of [1, -1]) {
-        const gp = { x: g.x + r.x * sd * rnd(1.0, 2.2), y: floorY + 0.05, z: g.z + r.z * sd * rnd(1.0, 2.2) };
-        piece("crown", gp, { x: 0, y: 1, z: 0 }, rnd(0.8, 1.3), 0, rnd(0.3, 0.4));
-        if (Math.random() < 0.5) piece("lace", gp, { x: r.x * sd, y: 0, z: r.z * sd }, rnd(1.2, 2), 0, rnd(0.9, 1.3));
-        piece("drop", gp, { x: r.x * sd - f.x * 0.5, y: 1.2, z: r.z * sd - f.z * 0.5 }, rnd(0.25, 0.4), rnd(4, 7), rnd(0.5, 0.7));
+    // the wielder spinning after it, laying horizontal waves flat round them as they go
+    if (i >= C0 && i <= C1) {
+      const sx = (i - C0) / 20, a = (COIL.h.psi0 + SPIN2(sx)) * Math.PI / 180, tip = add(c, flat(a), 1.6), tg = flat(a + Math.PI / 2);
+      for (let q = 0; q < 2; q++) piece("drop", tip, jit(add(tg, flat(a), 0.5), 0.4), rnd(0.2, 0.36), rnd(4, 7), rnd(0.4, 0.65));
+      if (Math.random() < 0.6) piece("scatter", tip, add(tg, flat(a), 0.4), rnd(0.9, 1.4), rnd(2, 3.5), rnd(0.4, 0.55));
+      if (Math.random() < 0.3) piece("puff", tip, jit(add(flat(a), { x: 0, y: 0.3, z: 0 }), 0.4), rnd(0.6, 1.0), rnd(1, 2), rnd(0.5, 0.7));
+      strike(tip, 1.6, base * 0.3, 6);
+      if (i >= nextWave) {
+        const x = (i - C0) / (C1 - C0); nextWave = i + (x < 0.5 ? 2 : 1) + (wave % 3 === 2 ? 1 : 0); wave++;
+        const big = wave % 4 === 0, sweep = big ? 360 : 260, rad = 2.8 + 1.4 * x + (big ? 0.5 : 0) + rnd(-0.2, 0.2);
+        const ta = rnd(-1, 1) * (0.1 + 0.16 * x), tb = rnd(0, 6.283), n = nrm({ x: Math.cos(tb) * Math.sin(ta), y: 1, z: Math.sin(tb) * Math.sin(ta) });
+        const S0 = flat(a), Sd = nrm(add(S0, n, -(S0.x * n.x + S0.z * n.z))), T = nrm({ x: n.y * Sd.z - n.z * Sd.y, y: n.z * Sd.x - n.x * Sd.z, z: n.x * Sd.y - n.y * Sd.x });
+        const life = (big ? 6 : 3) / 20 + 0.2, rot = -(yawR + a) * 180 / Math.PI;
+        elementStroke(dim, "azure", c, n, rad * 1.25, life, sweep * 0.45 / life, rot, big ? "twin" : ["cut", "mosaic", "streak"][wave % 3]);
+        if (wave % 2 === 1) { const n2 = nrm({ x: -n.x * 1.6, y: 1, z: -n.z * 1.6 }), c2 = { x: c.x, y: c.y - 0.3, z: c.z }; after(1, () => elementStroke(dim, "azure", c2, n2, rad * 1.6, life * 1.1, sweep * 0.42 / life, rot + 40, "streak")); }
+        sfx(player, "bw.el_swish", 0.9, 0.9 + x * 0.4); if (wave % 2 === 0) sfx(player, "bw.el_wave", 0.6, 1.0 + x * 0.2);
+        const turn = sweep * Math.PI / 180, m = Math.round(6 + 5 * x);
+        for (let j = 0; j < m; j++) {
+          const u = (j + Math.random()) / m, ang = turn * u, o_ = add({ x: Sd.x * Math.cos(ang), y: Sd.y * Math.cos(ang), z: Sd.z * Math.cos(ang) }, T, Math.sin(ang));
+          const p = add(c, o_, rad * 1.25), tq = add({ x: -Sd.x * Math.sin(ang), y: -Sd.y * Math.sin(ang), z: -Sd.z * Math.sin(ang) }, T, Math.cos(ang));
+          after(Math.round(u * 3), () => {
+            const roll = Math.random();
+            if (roll < 0.35) piece("puff", add(p, o_, 0.2), jit(add(o_, tq, 0.5), 0.5), rnd(0.7, 1.2), rnd(1, 2.5), rnd(0.5, 0.8));
+            else if (roll < 0.6) piece("fan", p, add(tq, o_, 0.5), rnd(1.0, 1.5), rnd(3, 5), rnd(0.3, 0.4));
+            else piece("scatter", p, add(o_, tq, 0.4), rnd(1.0, 1.5), rnd(2, 4), rnd(0.4, 0.55));
+            piece("drop", p, jit(add(o_, tq, 0.6), 0.6), rnd(0.2, 0.36), rnd(3, 6), rnd(0.45, 0.7));
+            if (p.y - floorY < 1.4) { piece("crown", { x: p.x, y: floorY + 0.05, z: p.z }, { x: 0, y: 1, z: 0 }, rnd(0.8, 1.3), 0, rnd(0.3, 0.4)); if (Math.random() < 0.4) piece("lace", { x: p.x, y: floorY + 0.05, z: p.z }, o_, rnd(1.2, 2), 0, rnd(0.9, 1.3)); }
+            strike(p, 1.7, base * 0.4, 5, e => { effect(e, "slowness", 30, 1); after(1, () => { if (alive(e)) hurl(e, nrm({ x: o_.x, y: 0, z: o_.z }), 0.35, 0.2); }); });
+          });
+        }
       }
     }
-    if (i % 3 === 0) sfx(player, "bw.el_swish", 0.8, 0.8 + x * 0.4);
-    if (i % 5 === 0) sfx(player, "bw.el_wave", 0.8, 1.0 + x * 0.2);
+    // up: water gathering on the spear held high
+    if (i >= WU && i < HIT) { const tp = { x: me.x, y: me.y + 3.2, z: me.z }; piece("puff", tp, jit({ x: 0, y: 0.4, z: 0 }, 1), rnd(0.8, 1.3), rnd(0.5, 1.5), rnd(0.3, 0.45)); piece("drop", tp, jit({ x: 0, y: 1, z: 0 }, 1.4), rnd(0.2, 0.35), rnd(2, 4), rnd(0.4, 0.6)); if (i === WU) sfx(player, "bw.el_swish", 1, 0.6); }
+    // down: the cut driven into the ground before them, the water bursting up and running out along it
+    if (i === HIT) {
+      sfx(player, "bw.el_splash", 1, 0.7); shake(player, 0.9, 0.4);
+      const g = { x: me.x + f.x * 1.8, y: floorY + 0.1, z: me.z + f.z * 1.8 };
+      elementStroke(dim, "azure", { x: me.x + f.x * 0.6, y: me.y + 1.6, z: me.z + f.z * 0.6 }, nrm({ x: r.x, y: 0, z: r.z }), 2.6, 0.35, -300 * 0.45 / 0.35, 180 + yaw, "great");
+      for (let j = 0; j < 4; j++) after(j, () => {
+        const p = add(g, f, j * 1.6);
+        piece("crown", p, { x: 0, y: 1, z: 0 }, rnd(1.2, 1.8), 0, rnd(0.32, 0.45)); piece("lace", p, f, rnd(1.6, 2.4), 0, rnd(1.1, 1.5));
+        for (const sd of [1, -1]) piece("scatter", p, { x: r.x * sd, y: 1.1, z: r.z * sd }, rnd(1.3, 2.0), rnd(3, 6), rnd(0.45, 0.6));
+        for (let q = 0; q < 3; q++) piece("drop", p, jit({ x: f.x * 0.4, y: 1.2, z: f.z * 0.4 }, 1.2), rnd(0.25, 0.45), rnd(5, 9), rnd(0.6, 0.9));
+        elementStroke(dim, "azure", { x: p.x, y: floorY + 0.25, z: p.z }, { x: 0, y: 1, z: 0 }, 1.4 + j * 0.4, 0.4, 260 * 0.45 / 0.4, rnd(0, 360), "streak");
+        strike(p, 2.0, base * 0.8, 10, e => { effect(e, "slowness", 50, 2); after(1, () => { if (alive(e)) hurl(e, { x: f.x, z: f.z }, 0.9, 0.5); }); });
+      });
+    }
   });
-  after(SW0 + SWN + 1, () => { if (!alive(player)) return; finale(last ?? { x: player.location.x, y: player.location.y + 1.1, z: player.location.z }, 4.6); gone(); });
+  after(SW0 + HIT, () => { if (!alive(player)) return; const d_ = dove ?? last; finale(d_ ? { x: d_.x, y: floorY + 1.0, z: d_.z } : { x: player.location.x, y: player.location.y + 1.1, z: player.location.z }, 4.6); });   // (where the dragon comes down)
 
   // the end of the horizontal waves: one great wave all the way round, flat, and it crashes into white all round
   function finale(c, rad) {

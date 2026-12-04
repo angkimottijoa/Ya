@@ -91,15 +91,30 @@ def keys(P, to_rig, S):
         x = i / 15; e = x ** 1.3
         out.append((round(e0 + ec * x, 3), P(spin, root=[0, turn - kk - (360 - kk) * e, 0], w=[12 - 4 * x, -10 * (1 - x), 0], ra=[-82, 0, -90])))
     turn -= 360
-    t0, dur = coil3d.SWEEP
-    charge = P(spin, root=[0, turn - 45, 0], w=[22, 25, 0], ra=[-70, 0, -100])
-    out.append((round(e0 + ec + 0.05, 3), charge))
-    n = int(round(dur / 0.1))
-    for i in range(1, n + 1):
-        out.append((round(t0 + i * 0.1, 3), P(charge, root=[2 * math.sin(i * 0.8), turn - 45 + 4 * math.sin(i * 0.6), 0], w=[22 + 3 * math.sin(i * 0.9), 25, 0])))
-    end = t0 + n * 0.1; land = turn
-    out += [(round(end + 0.15, 3), P(spin, root=[0, land, 0], w=[-6, 0, 0], ra=[-60, 0, -60])), (round(end + 0.45, 3), P(S, root=[0, land, 0]))]
+    # then the charge (coil3d.SWEEP; coil.js the same): the dragon goes on ahead first while the wielder makes ready;
+    # then they go after it spinning flat and fast (SPIN2), laying horizontal wave on wave; then, the two together, the
+    # dragon dives over their head to the ground ahead, and they rise and drive the cut down into the ground
+    t0, dur = coil3d.SWEEP; c0, c1, wu, hit = t0 + 0.25, t0 + 1.5, t0 + 1.62, t0 + 1.85
+    out.append((round(t0 + 0.12, 3), P(spin, root=[0, turn, 0], w=[14, 0, 0], ra=[-84, 0, -90])))
+    for i in range(1, int(round((c1 - c0) / 0.05)) + 1):
+        x = i * 0.05
+        out.append((round(c0 + x, 3), P(spin, root=[3 * math.sin(i * 0.7), turn - SPIN2(x), 0], w=[8 + 4 * math.sin(i * 0.45), 8 * math.sin(i * 0.3), 0], ra=[-90 + 6 * math.sin(i * 0.9), 0, -90])))
+    turn -= SPIN2(c1 - c0)                       # (five whole turns: facing on ahead as before)
+    g = dict(grip=True, it=[0, 0, 0])
+    air = dict(ll=[-70, 0, 0], ls=95, rl=[-30, 8, 0], rs=85); low = dict(ll=[-40, 0, 0], ls=30, rl=[20, 8, 0], rs=50)
+    out += [(round(wu, 3), P(S, root=[0, turn, 0], ra=[-205, 0, 10], rf=-72, w=[14, -16, 0], **air, **g)),                 # (up: the spear high over the head)
+            (round(hit - 0.08, 3), P(S, root=[0, turn, 0], ra=[-150, 0, 8], rf=-40, w=[6, -6, 0], **air, **g)),
+            (round(hit, 3), P(S, root=[0, turn, 0], ra=[-62, 0, 2], rf=-10, w=[-6, 24, 0], **low, **g)),                    # (and down, driven into the ground)
+            (round(hit + 0.06, 3), P(S, root=[0, turn, 0], ra=[-22, 0, 2], rf=-6, w=[-10, 34, 0], **low, **g)),
+            (round(hit + 0.35, 3), P(S, root=[0, turn, 0], ra=[-18, 0, 2], rf=-8, w=[-10, 34, 0], **low, **g)),
+            (round(hit + 0.7, 3), P(S, root=[0, turn, 0]))]
     return out
+
+
+def SPIN2(x):
+    """How far the body has turned (degrees) x seconds into the spin of the charge: two and a half turns a second rising
+    to over three, five whole turns in 1.25 s. coil.js reckons the same."""
+    return 1080 * x + 288 * x * x
 
 
 def spin_angle(x):
