@@ -1,11 +1,12 @@
-// The Vermilion Bird's art (주작), in particles only - anime cel fire (tools/jujak.py; the design and its preview:
-// tools/jujakfx.py, previews/jujak_fx.png). The wielder blinks round the foe, always to its far side, a cut through it
-// at every blink, and every blink leaves an afterimage behind: a Minecraft body (head, torso, arms, legs, in the pose of
-// the blow) made of flames, burning off in a moment. Then they are gone: lines of fire cut through the foe one after
+// The Vermilion Bird's art (주작), in particles only - in the Ember Dagger's own fire (tools/jujak.py; the design and
+// its preview: tools/jujakfx.py, previews/jujak_fx.png). The wielder blinks round the foe, always to its far side, a cut
+// through it at every blink, and every blink leaves an afterimage behind: a Minecraft body (head, torso, arms, legs, in
+// the pose of the blow, each part apart) made of flames - the head a ball of white fire - that holds a moment, then
+// crumbles away from one side to the other into scattering flakes of ember. Then they are gone: lines of fire cut through the foe one after
 // another, too fast to follow; the Vermilion Bird rises behind it, wings spread, beats once and bursts, and the
 // wielder is back, the fire racing out over the ground in a ring.
 import { system, MolangVariableMap } from "@minecraft/server";
-import { alive, sfx, shake, effect, hurl, starburst } from "./util.js";
+import { alive, sfx, shake, effect, hurl, starburst, glow } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const RED = [1, 0.23, 0.06];
@@ -20,18 +21,20 @@ const norm = a => { const n = Math.hypot(a.x, a.y, a.z) || 1; return V(a.x / n, 
 const UP = V(0, 1, 0), ZERO = V(0, 0, 0);
 
 /**
- * Flames of cel fire over the segment o..o+a (or the quad o, a, b): n of them, `size` half-width (blocks), living
- * `life` s, thrown off along v with a jitter j, rising by `rise`. hot: a white-hot heart (the cutting edge).
+ * Flames over the segment o..o+a (or the quad o, a, b): n of them, about `size` blocks across, living `life` s once
+ * they go, thrown off along v with a jitter j, rising by `rise`. Each holds still till d0 + da*r1 + db*r2 (s), r1 and r2
+ * its place along a and b - so the quad can crumble from one edge to the other. kind "flake": flakes of ember.
  */
-export function flames(dim, o, a, b, n, { size = 0.12, life = 0.25, v = ZERO, j = 0.15, rise = 2, hot = 0 } = {}) {
+export function flames(dim, o, a, b, n, { size = 0.12, life = 0.25, v = ZERO, j = 0.15, rise = 2, d0 = 0, da = 0, db = 0, kind = "flame" } = {}) {
   try {
     const m = new MolangVariableMap();
-    m.setFloat("variable.n", Math.max(1, Math.round(n))); m.setFloat("variable.size", size); m.setFloat("variable.life", life);
+    m.setFloat("variable.n", Math.max(1, Math.round(n))); m.setFloat("variable.size", size * (kind === "flake" ? 1.3 : 2.8)); m.setFloat("variable.life", life);
+    m.setFloat("variable.d0", d0); m.setFloat("variable.da", da); m.setFloat("variable.db", db);
     m.setFloat("variable.ax", a.x); m.setFloat("variable.ay", a.y); m.setFloat("variable.az", a.z);
     m.setFloat("variable.bx", b.x); m.setFloat("variable.by", b.y); m.setFloat("variable.bz", b.z);
     m.setFloat("variable.vx", v.x); m.setFloat("variable.vy", v.y); m.setFloat("variable.vz", v.z);
-    m.setFloat("variable.j", j); m.setFloat("variable.rise", rise); m.setFloat("variable.hot", hot);
-    dim.spawnParticle("bw:jj_flame", o, m);
+    m.setFloat("variable.j", j); m.setFloat("variable.rise", rise);
+    dim.spawnParticle(kind === "flake" ? "bw:jj_flake" : "bw:jj_flame", o, m);
   } catch { /* unloaded, or an older pack */ }
 }
 
@@ -55,18 +58,23 @@ const PARTS = [   // size [x, y, z], pivot [x, y, z], box centre from the pivot,
   [[0.25, 0.75, 0.25], [-0.125, 0.75, 0], [0, -0.375, 0], 30],
 ];
 
-/** A body of fire where `at` stands facing `face`, burning off away from `motion`. Returns the flame calls made. */
+const HOLD = 0.12, SWEEP = 0.3;                      // (s: the body holds, then crumbles away at SWEEP s a block)
+
+/** A body of fire where `at` stands facing `face`, crumbling away from the side it went (`motion`) to the other.
+ *  Returns the flame calls made. */
 export function afterimage(dim, at, face, motion) {
-  const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), m = norm(motion), v = add(V(0, 0.35, 0), m, -0.3);
+  const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), m = norm(V(motion.x, 0, motion.z));
+  const v = add(add(ZERO, m, -1.1), UP, 0.5);                 // (the pieces blown back the way they came, rising)
+  const when = p => HOLD + SWEEP * (0.9 - ((p.x - at.x) * m.x + (p.z - at.z) * m.z));   // the side ahead goes first
   let calls = 0;
-  for (const [size, piv, off, pitch] of PARTS) {
+  PARTS.forEach(([size, piv, off, pitch], part) => {
     const p = pitch * Math.PI / 180, c = Math.cos(p), s = Math.sin(p);
     const W = (x, y, z) => {                              // a local point of the part (x right, y up, z forward), posed, in the world
       x += off[0]; y += off[1]; z += off[2];
       const yy = y * c + z * s, zz = -y * s + z * c;
       return add(add(add(at, r, piv[0] + x), UP, piv[1] + yy), f, piv[2] + zz);
     };
-    const [sx, sy, sz] = size.map(q => q / 2);
+    const [sx, sy, sz] = size.map(q => q * 0.42);        // (each part a little apart from the next)
     const faces = [                                       // the six faces: a corner and the ends of its two edges
       [W(-sx, -sy, sz), W(sx, -sy, sz), W(-sx, sy, sz)], [W(-sx, -sy, -sz), W(sx, -sy, -sz), W(-sx, sy, -sz)],
       [W(sx, -sy, -sz), W(sx, -sy, sz), W(sx, sy, -sz)], [W(-sx, -sy, -sz), W(-sx, -sy, sz), W(-sx, sy, -sz)],
@@ -74,11 +82,16 @@ export function afterimage(dim, at, face, motion) {
     ];
     for (const [o, A, B] of faces) {
       const a = sub(A, o), b = sub(B, o), area = Math.hypot(a.x, a.y, a.z) * Math.hypot(b.x, b.y, b.z);
-      flames(dim, o, a, b, 3 + area * 40, { size: 0.085, life: 0.24, v, j: 0.06, rise: 1.5 }); calls++;
+      const d0 = when(o), da = when(A) - d0, db = when(B) - d0;
+      const T = { d0, da, db, v, j: 0.45, rise: 1.2 };
+      flames(dim, o, a, b, 3 + area * 34, { ...T, size: part === 0 ? 0.1 : 0.075, life: 0.28 });
+      flames(dim, o, a, b, 2 + area * 14, { ...T, kind: "flake", size: 0.1, life: 0.45, v: add(v, ZERO, 1.8), j: 1.4, rise: -1 });
+      calls += 2;
     }
-  }
-  flames(dim, add(at, UP, 0.9), V(0, 0.8, 0), ZERO, 6, { size: 0.12, life: 0.4, v: add(m, UP, -1.6), j: 0.5, rise: 3 });  // flames licking off
-  return calls + 1;
+  });
+  const head = add(at, UP, 1.75);                         // the head: a ball of white-hot fire
+  glow(dim, head, 0.75, HOLD + 0.2, [1, 0.78, 0.4]); glow(dim, head, 0.4, HOLD + 0.15, [1, 1, 0.9]);
+  return calls;
 }
 
 // ---- the bird ----------------------------------------------------------------------------------------------------------
@@ -88,12 +101,12 @@ function phoenix(dim, c, face, beat, span) {
   const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), O = { size: 0.13, life: 0.3, j: 0.08, rise: 0.8 };
   const head = add(add(c, UP, 1.15), f, 0.45);
   flames(dim, add(head, V(-0.15, -0.15, -0.15)), V(0.3, 0, 0), V(0, 0.3, 0), 6, O);
-  flames(dim, head, f, ZERO, 3, { ...O, hot: 1, size: 0.08 });                                        // beak
+  flames(dim, head, f, ZERO, 3, { ...O, size: 0.08 });                                        // beak
   flames(dim, add(head, UP, 0.15), add(UP, f, -1), ZERO, 5, { ...O, v: add(UP, f, -2) });             // crest, swept back
   flames(dim, add(head, UP, -0.15), add(V(0, -0.55, 0), f, -0.25), ZERO, 6, O);                       // neck
   const breast = add(c, UP, 0.35);
   flames(dim, add(add(breast, r, -0.28), UP, -0.4), add(r, ZERO, 0.56), V(0, 0.8, 0), 18, O);         // breast
-  flames(dim, add(breast, UP, -0.15), V(0, 0.3, 0), ZERO, 5, { ...O, hot: 1, size: 0.1 });           // its heart
+  flames(dim, add(breast, UP, -0.15), V(0, 0.3, 0), ZERO, 5, { ...O, size: 0.1 });           // its heart
   for (const side of [1, -1]) {
     // the leading edge: high by the shoulder, y = sin(pi*u) - u^2, raised by the beat; feathers hang from it in 3 rows
     const edge = u => add(add(add(add(c, UP, 0.6), r, side * span * u),
@@ -163,7 +176,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
       // the blow: a cut of fire across the foe, a burst of flame
       const hit = chest(), across = norm(add(V(-(c.z - to.z), 0, c.x - to.x), UP, rnd(-0.8, 0.8)));
       cut(dim, add(hit, across, -1.6), add(hit, across, 1.6), 0.18, 0.2);
-      flames(dim, hit, ZERO, ZERO, 10, { size: 0.1, life: 0.22, j: 3, rise: 1, hot: 1 });
+      flames(dim, hit, ZERO, ZERO, 10, { size: 0.1, life: 0.22, j: 3, rise: 1 });
       for (const e of help?.near(hit, 2.2) ?? []) {
         help.deal(e, base * 0.35);
         try { e.setOnFire(3, true); } catch { /* fire immune */ }
@@ -197,7 +210,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
       const A = add(mid, d, -7), B = add(mid, d, 7);
       cut(dim, A, B, 0.3, 0.5);
       flames(dim, add(mid, d, -1.5), add(ZERO, d, 3), ZERO, 8, { size: 0.1, life: 0.3, v: V(0, 1.6, 0), j: 0.4 });   // the cut burns
-      if (k === 0) { flames(dim, mid, ZERO, ZERO, 24, { size: 0.13, life: 0.25, j: 5, rise: 0, hot: 1 }); starburst(dim, mid, 2.2, RED); }
+      if (k === 0) { flames(dim, mid, ZERO, ZERO, 24, { size: 0.13, life: 0.25, j: 5, rise: 0 }); starburst(dim, mid, 2.2, RED); }
       const end = { x: B.x, y: Math.max(centre().y, B.y - 1), z: B.z };
       if (free(end)) try { player.teleport(end, { keepVelocity: false, rotation: { x: 0, y: yawTo(end, centre()) } }); } catch { /* */ }
       for (const e of help?.near(mid, 2.0) ?? []) help.deal(e, base * 0.3);
@@ -226,12 +239,12 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
     play?.("ember.c5");
     sfx(player, "bw.el_fireblast", 1, 0.9); sfx(player, "bw.clash", 1, 0.6); shake(player, 0.8, 0.4);
     flames(dim, birdAt(), ZERO, ZERO, 60, { size: 0.15, life: 0.35, j: 5, rise: 1 });
-    flames(dim, hit, ZERO, ZERO, 20, { size: 0.14, life: 0.25, j: 4, rise: 0, hot: 1 });
+    flames(dim, hit, ZERO, ZERO, 20, { size: 0.14, life: 0.25, j: 4, rise: 0 });
     starburst(dim, hit, 3, RED);
     for (let q = 0; q < 24; q++) {                                           // the ring
       const a = q / 24 * Math.PI * 2, a2 = (q + 1) / 24 * Math.PI * 2, d = V(Math.cos(a), 0, Math.sin(a));
       const p = add(add(c, d, 1.3), UP, 0.15), p2 = add(add(c, V(Math.cos(a2), 0, Math.sin(a2)), 1.3), UP, 0.15);
-      flames(dim, p, sub(p2, p), ZERO, 3, { size: 0.12, life: 0.35, v: add(ZERO, d, 7), j: 0.1, rise: 1.5, hot: q % 2 });
+      flames(dim, p, sub(p2, p), ZERO, 3, { size: 0.12, life: 0.35, v: add(ZERO, d, 7), j: 0.1, rise: 1.5 });
     }
     for (const e of help?.near(hit, 3.5) ?? []) {
       help.deal(e, base * 1.5);

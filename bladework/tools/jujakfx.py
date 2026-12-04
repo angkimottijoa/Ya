@@ -38,6 +38,8 @@ KINDS = {
     "edge":   dict(life=(0.16, 0.24), size=(0.06, 0.08), drag=4.0, grav=0.5, stretch=0.06, col=[(0, (255, 240, 190)), (0.25, (255, 120, 40)), (1, (255, 58, 16))], fade=1.5, blend=True),   # the 검기's white-hot cutting edge
     "blade":  dict(life=(0.20, 0.32), size=(0.14, 0.22), drag=4.0, grav=2.5, stretch=0.08, col=[(0, (255, 85, 22)), (0.5, (240, 45, 12)), (1, (200, 30, 0))], fade=1.3, blend=True),     # its body of flame
     "ghost":  dict(life=(0.18, 0.26), size=(0.08, 0.15), drag=9.0, grav=1.5, stretch=0.04, col=FIRE[1:], fade=2.2, blend=True),  # the afterimage body: holds, then shrinks away      # embers drifting up
+    "flake":  dict(life=(0.36, 0.54), size=(0.09, 0.17), drag=3.0, grav=-1.0, stretch=0, col=FIRE, fade=1.0, blend=True),
+    "bflame": dict(life=(0.22, 0.34), size=(0.065, 0.12), drag=3.0, grav=1.2, stretch=0, col=FIRE, fade=1.0, blend=True),
     "flare":  dict(life=(0.10, 0.14), size=(0.6, 0.9), drag=0, grav=0, stretch=0, col=[(0, (255, 140, 50)), (1, (220, 40, 15))], fade=1.0),
 }
 
@@ -47,10 +49,10 @@ class Sim:
         self.p = []          # [kind, pos(3), vel(3), age, life, size, seed]
         self.lines = []      # [a, b, t0, life, width, core]
 
-    def emit(self, kind, pos, vel, n=1, life_k=1.0):
+    def emit(self, kind, pos, vel, n=1, life_k=1.0, delay=0.0):
         K = KINDS[kind]
         for _ in range(n):
-            self.p.append([kind, np.array(pos, float), np.array(vel, float), 0.0, RNG.uniform(*K["life"]) * life_k, RNG.uniform(*K["size"])])
+            self.p.append([kind, np.array(pos, float), np.array(vel, float), -delay, RNG.uniform(*K["life"]) * life_k, RNG.uniform(*K["size"])])
 
     def line(self, a, b, life, width):
         self.lines.append([np.array(a, float), np.array(b, float), 0.0, life, width])
@@ -59,7 +61,9 @@ class Sim:
         for _ in range(sub):
             h = dt / sub
             for q in self.p:
-                K = KINDS[q[0]]; q[2] = q[2] * math.exp(-K["drag"] * h); q[2][1] += K["grav"] * h; q[1] = q[1] + q[2] * h; q[3] += h
+                q[3] += h
+                if q[3] < 0: continue                                    # (held still till its moment)
+                K = KINDS[q[0]]; q[2] = q[2] * math.exp(-K["drag"] * h); q[2][1] += K["grav"] * h; q[1] = q[1] + q[2] * h
         self.p = [q for q in self.p if q[3] < q[4]]
         for l in self.lines: l[2] += dt
         self.lines = [l for l in self.lines if l[2] < l[3]]
@@ -101,15 +105,32 @@ def body_points(at, face, reach=None, step=0.14, pose=STRIKE):
     return pts
 
 
+HOLD, SWEEP = 0.12, 0.3
+
+
 def afterimage(sim, at, face, motion):
-    """A body of fire left where they were: a dense outline of the pose (head, torso, arms, legs) that holds for a few
-    ticks and burns away, flames licking off it the way they went."""
-    m = np.array(motion, float); m = m / (np.linalg.norm(m) + 1e-9)
-    for p in body_points(at, face):
-        if RNG.random() < 0.2: continue                                  # gaps, so the boxes show through
-        sim.emit("ghost", p + RNG.normal(0, 0.015, 3), np.array([0, 0.35, 0]) - m * 0.3 + RNG.normal(0, 0.06, 3))
-        if RNG.random() < 0.12: sim.emit("flick", p, -m * RNG.uniform(1.0, 2.0) + np.array([0, 1.2, 0]) + RNG.normal(0, 0.3, 3))
-    sim.emit("flare", at + np.array([0, 1.0, 0]), [0, 0, 0])
+    """The game's afterimage (jujak.js): each part of a Minecraft body a little apart, its faces full of flames, the head
+    a ball of white fire; it holds, then crumbles away from the side it went to the other, into scattering flakes."""
+    f = np.array([face[0], 0, face[2]]); f /= np.linalg.norm(f); r = np.array([f[2], 0, -f[0]]); up = np.array([0, 1.0, 0])
+    m = np.array([motion[0], 0, motion[2]], float); m = m / (np.linalg.norm(m) + 1e-9) if np.linalg.norm(m) > 1e-6 else f
+    v = -m * 1.1 + up * 0.5
+    when = lambda p: HOLD + SWEEP * (0.9 - (p - at) @ m)
+    for (name, (size, piv, off)) in MC_PARTS.items():
+        a = math.radians(STRIKE.get(name, 0)); ca, sa = math.cos(a), math.sin(a)
+        def W(x, y, z):
+            x += off[0]; y += off[1]; z += off[2]; y, z = y * ca + z * sa, -y * sa + z * ca
+            return at + r * (piv[0] + x) + up * (piv[1] + y) + f * (piv[2] + z)
+        sx, sy, sz = (q * 0.42 for q in size)
+        faces = [(W(-sx, -sy, sz), W(sx, -sy, sz), W(-sx, sy, sz)), (W(-sx, -sy, -sz), W(sx, -sy, -sz), W(-sx, sy, -sz)),
+                 (W(sx, -sy, -sz), W(sx, -sy, sz), W(sx, sy, -sz)), (W(-sx, -sy, -sz), W(-sx, -sy, sz), W(-sx, sy, -sz)),
+                 (W(-sx, sy, -sz), W(sx, sy, -sz), W(-sx, sy, sz)), (W(-sx, -sy, -sz), W(sx, -sy, -sz), W(-sx, -sy, sz))]
+        for o, A, B in faces:
+            ea, eb = A - o, B - o; area = np.linalg.norm(ea) * np.linalg.norm(eb)
+            for kind, n, vv, j in (("bflame", 3 + area * 34, v, 0.45), ("flake", 2 + area * 14, v * 2.8, 1.4)):
+                for _ in range(int(round(n))):
+                    p = o + ea * RNG.random() + eb * RNG.random()
+                    sim.emit(kind, p, vv + RNG.normal(0, j * 0.6, 3), delay=when(p))
+    for _ in range(10): sim.emit("edge", at + up * 1.75 + RNG.normal(0, 0.12, 3), up * 0.2, delay=HOLD)   # the head's white fire
 
 
 def wings(sim, at, face, span=1.6, open_t=1.0, n=9, lift=1.35, life_k=1.0, beat=0.0):
@@ -279,26 +300,45 @@ def tongue(d, cx, cy, rad, tx, ty, fill):
     pts.append((cx + tx * rad * 2.6, cy + ty * rad * 2.6)); d.polygon(pts, fill=fill)
 
 
+_TEX = {}
+
+
+def tex(name, fw, fh, n):
+    if name not in _TEX:
+        im = Image.open(f"RP/textures/particle/{name}.png").convert("RGBA")
+        _TEX[name] = [im.crop((k * fw, 0, (k + 1) * fw, fh)) for k in range(n)]
+    return _TEX[name]
+
+
 def render(sim, S, cam, foe=True):
-    base = Image.fromarray(backdrop(cam).astype(np.uint8)); d = ImageDraw.Draw(base)
+    """The particles as the game draws them: the Ember Dagger's flame frames and ember flakes (alpha blended), charring
+    and shrinking as they burn out."""
+    base = Image.fromarray(backdrop(cam).astype(np.uint8)).convert("RGBA"); d = ImageDraw.Draw(base)
     if foe: figure(d, cam, FOE, START - FOE, (70, 120, 70))
     if S["vis"]: figure(d, cam, S["pos"], S["face"], (60, 70, 130))
-    cel = [q for q in sim.p if KINDS[q[0]].get("blend") or q[0] == "flare"]
-    cel.sort(key=lambda q: -cam.proj(q[1])[2])
-    for layer in range(3):                                        # all rims, then all bodies, then all hearts: flat cel bands
-        for q in cel:
-            kind, pos, vel, age, life, size = q; u = age / life
-            x, y, z = cam.proj(pos)
-            if z < 0.15 or not (-50 <= x < cam.W + 50 and -50 <= y < cam.H + 50): continue
-            keep = (1.0, 0.8, 0.35)[layer]
-            if u > keep: continue
-            px = size * (1 - 0.6 * u) * cam.F / z * (0.5 if kind == "flare" else 1)
-            if px < 1.5: continue
-            vx, vy, _ = cam.proj(pos + vel * 0.02); dx, dy = vx - x, vy - y; dn = math.hypot(dx, dy) + 1e-9
-            sp = min(1.0, np.linalg.norm(vel) / 4); tx, ty = 0 + dx / dn * sp, -1.0 * (1 - sp) + dy / dn * sp; tn = math.hypot(tx, ty) + 1e-9
-            pal = CEL_HOT if kind in ("edge", "flare") else CEL
-            sc = (1.0, 0.66, 0.24)[layer] * (0.6 + 0.8 * ((id(q) >> 4) % 97) / 96) * (1 - 0.5 * u if layer else 1)
-            tongue(d, x, y + px * 0.2 * layer, px / 2 * sc, tx / tn, ty / tn, pal[layer])
+    FL, FK = tex("bw_el_flame", 32, 48, 8), tex("bw_el_f_ember0", 16, 16, 6)
+    vis = [q for q in sim.p if q[3] > -9]
+    vis.sort(key=lambda q: -cam.proj(q[1])[2])
+    for q in vis:
+        kind, pos, vel, age, life, size = q
+        x, y, z = cam.proj(pos)
+        if z < 0.15 or not (-60 <= x < cam.W + 60 and -60 <= y < cam.H + 60): continue
+        c = min(1.0, max(0.0, age) / life); grow = (1 - 0.55 * c)
+        if kind == "flare":                                          # (a soft glow, as bw:trail is)
+            rad = size * 0.5 * cam.F / z * (1 - c); g = Image.new("RGBA", base.size, (0, 0, 0, 0))
+            ImageDraw.Draw(g).ellipse((x - rad, y - rad, x + rad, y + rad), fill=(255, 200, 110, int(150 * (1 - c))))
+            base.alpha_composite(g); continue
+        if kind == "flake":
+            fr = FK[id(q) % 6]; hpx = size * 1.3 * grow * cam.F / z; wpx = hpx
+        else:
+            fr = FL[(int(max(0, age) * 14) + id(q)) % 8]; hpx = size * 2.4 * grow * cam.F / z; wpx = hpx * 0.66
+        if hpx < 2: continue
+        im = fr.resize((max(1, int(wpx)), max(1, int(hpx))), Image.NEAREST)
+        ch = c ** 1.5; arr = np.asarray(im, float).copy()
+        arr[..., 0] *= 1 - 0.45 * ch; arr[..., 1] *= 1 - 0.78 * ch; arr[..., 2] *= 1 - 0.88 * ch; arr[..., 3] *= min(1, (1 - c) * 3)
+        im = Image.fromarray(arr.clip(0, 255).astype(np.uint8), "RGBA")
+        base.alpha_composite(im, (int(x - im.width / 2), int(y - im.height * 0.6)) if -im.width < x < cam.W + im.width else (0, 0))
+    d = ImageDraw.Draw(base)
     for (A, B, age, life, w) in sim.lines:                        # cel blade lines: a long thin diamond, red rim, white-hot heart
         u = age / life; draw_len = min(1.0, age / 0.05)
         if u > 0.75: continue
@@ -307,18 +347,9 @@ def render(sim, S, cam, foe=True):
         bx, by = ax + (bx - ax) * draw_len, ay + (by - ay) * draw_len
         L = math.hypot(bx - ax, by - ay) + 1e-9; nx, ny = -(by - ay) / L, (bx - ax) / L; mx, my = (ax + bx) / 2, (ay + by) / 2
         zm = cam.proj((A + B) / 2)[2]; hw = min(9.0, max(3.0, w * cam.F / max(zm, 2) * 0.9)) * (1 - u * 0.6)
-        for sc, cc in ((1.0, CEL_HOT[0]), (0.7, CEL_HOT[1]), (0.18, CEL_HOT[2])):
+        for sc, cc in ((1.0, (150, 22, 4)), (0.75, (255, 112, 20)), (0.45, (255, 212, 80)), (0.2, (255, 250, 225))):
             d.polygon([(ax, ay), (mx + nx * hw * sc, my + ny * hw * sc), (bx, by), (mx - nx * hw * sc, my - ny * hw * sc)], fill=cc)
-    img = np.asarray(base, float).copy(); add = np.zeros_like(img)
-    for q in sim.p:                                               # sparks and embers: small additive points
-        kind, pos, vel, age, life, size = q
-        if KINDS[kind].get("blend") or kind == "flare": continue
-        K = KINDS[kind]; u = age / life; x, y, z = cam.proj(pos)
-        if z < 0.15: continue
-        px = max(1.0, size * cam.F / z); h = px / 2
-        x0, x1, y0, y1 = max(int(x - h), 0), min(int(x + h + 1), cam.W), max(int(y - h), 0), min(int(y + h + 1), cam.H)
-        if x0 < x1 and y0 < y1: add[y0:y1, x0:x1] += np.array(grad(K["col"], u)) * (1 - u)
-    return Image.fromarray(np.clip(img + add, 0, 255).astype(np.uint8))
+    return base.convert("RGB")
 
 
 def run(frames_at, cams, W=480, H=320):
