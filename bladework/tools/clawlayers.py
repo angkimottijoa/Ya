@@ -24,10 +24,20 @@ from PIL import Image, ImageDraw
 SK = 0.6                                                   # (sketch pixels to sheet pixels)
 X0, Y0 = 560, 360                                          # (the sketch's corner the sheet starts at)
 W, H = 660, 450
-LINES = {   # traced from the front sketch, in its own pixels; the middle one leads
-    "top": [(665, 412), (780, 413), (880, 428), (990, 455), (1100, 483), (1220, 522), (1330, 568), (1420, 612), (1480, 640), (1540, 655), (1605, 670)],
-    "mid": [(628, 572), (665, 571), (760, 590), (860, 612), (960, 634), (1100, 668), (1200, 698), (1300, 735), (1420, 787), (1500, 830), (1550, 855), (1598, 873)],
-    "bot": [(640, 825), (665, 832), (760, 868), (900, 910), (1020, 937), (1150, 963), (1280, 998), (1400, 1028), (1500, 1058), (1570, 1082)]}
+def _design(x0, y0, length, fall, hook=6.0, n=12):
+    """One claw's line, designed (the sketch gives the feel, not the line): in from the left with a slight hook, nearly
+    level at first, then falling more and more steeply to the right - the same curve for all three, one paw."""
+    out = []
+    for i in range(n):
+        u = i / (n - 1)
+        out.append((x0 + length * u, y0 - hook * math.sin(min(u / 0.12, 1) * math.pi / 2) + fall * (0.35 * u + 0.65 * u ** 2.2)))
+    return out
+
+
+LINES = {   # in the sketch's frame (pixels): three marks of one paw, the middle one leading, longest and lowest-starting at left
+    "top": _design(650, 425, 930, 215, n=12),
+    "mid": _design(615, 585, 990, 265, n=12),
+    "bot": _design(650, 805, 900, 235, n=12)}
 FAT = {"top": 0.85, "mid": 1.0, "bot": 0.8}               # (the middle claw the fattest)
 DELAY = {"mid": 0.0, "top": 0.025, "bot": 0.05}
 UP, DN = 9.0, 28.0                                         # (half-widths above and below the line at the widest, sheet px)
@@ -181,7 +191,7 @@ def sheet(out):
     for k, (lab, wh) in enumerate((("L1 body", (1,)), ("L2 gash", (2,)), ("L3 edge", (3,)), ("L1+L2+L3", (1, 2, 3)))):
         hh = put(paint(None, wh, ("mid",), 0.3, cb), pad + k * (tw + pad), y, lab)
     y += hh + 6
-    d.text((pad, y), "2) the swipe: three marks of one paw, traced from the front sketch (middle leads and is fattest)", fill=(0, 0, 0)); y += 18
+    d.text((pad, y), "2) the swipe: three marks of one paw, designed from the feel of the front sketch (middle leads, longest and fattest)", fill=(0, 0, 0)); y += 18
     big = paint(None, (1, 2, 3, 4), t=0.3); im.paste(big, (pad, y)); sk = Image.open("/root/.claude/uploads/d0040987-1536-5be0-98ea-89f6e62f995a/8d7d9b93-image.png").convert("RGB").resize((2000, 1500))
     sk = sk.crop((X0, Y0, X0 + int(W / SK), Y0 + int(H / SK))).resize((W, H)); im.paste(sk.resize((W // 2, H // 2)), (pad + W + 20, y)); d.text((pad + W + 20, y + H // 2 + 4), "(the owner's front sketch)", fill=(0, 0, 0))
     big2 = paint(None, (1, 2, 3, 4), t=0.12); im.paste(big2.resize((W // 2, H // 2)), (pad + W + 20 + W // 2 + 20, y)); d.text((pad + W + 40 + W // 2, y + H // 2 + 4), "(at 0.12s: landing, L4 lines)", fill=(0, 0, 0))
@@ -196,5 +206,76 @@ def sheet(out):
     im.crop((0, 0, im.width, y)).save(out)
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and (len(sys.argv) < 3):
     sheet(sys.argv[1] if len(sys.argv) > 1 else "claw_layers.png")
+
+
+# ---- revision B: the feel of the owner's sword-qi example (a band of bright brushed strands, thin dark lines between them,
+# a fringe on its edge, the tail fanning out into dry-brush strands) - as three claw marks of one paw -------------------
+STRANDS = 6                                                # (strands across a mark)
+
+
+def profB(s):
+    """Thin where the claw came in (a fan of strands), swelling as it is dragged through, fullest near the end,
+    then a quick round-to-pointed end where the claw leaves."""
+    return np.clip(s / 0.78, 0, 1) ** 0.9 * np.where(s < 0.78, 1, np.clip((1 - s) / 0.22, 0, 1) ** 0.6)
+
+
+def clawB(name, t):
+    """Layers of one claw mark at time t, revision B: L1 band, L2 dark strand lines, L3 lit core, L4 fringe/flecks."""
+    S, D, P, L = FIELD[name]; k = list(LINES).index(name); fat = FAT[name]
+    tt = t - DELAY[name]
+    head = np.clip((tt - 0.02) / 0.1, 0, 1) ** 0.75                                       # (swept from its start to its end in 0.1 s)
+    grow = np.interp(tt, [0.02, 0.12, 0.16, 0.24, 0.5], [0.7, 1.25, 1.25, 1.0, 1.0])
+    gone = np.clip((tt - 0.45) / 0.35, 0, 1) ** 1.3                                        # (from 0.45 s the strands thin away, tail first)
+    HW = 24.0 * fat * grow                                                                 # (half-width at the fullest, sheet px)
+    w = HW * profB(S) * np.clip((head - S) / 0.06 + 0.35, 0.35, 1)                         # (the leading end still opening)
+    across = D / np.maximum(w, 1e-3)                                                       # (-1 upper edge .. +1 lower edge)
+    live = (S <= head) & (S > 0.0) & (np.abs(across) <= 1) & (w > 0.6)
+    # the strands: STRANDS lanes across; in the tail each lane is its own stroke, ending at its own place (dry brush)
+    lane = np.clip(((across + 1) / 2 * STRANDS).astype(int), 0, STRANDS - 1)
+    rng = np.random.default_rng(30 + k); start = rng.uniform(0.0, 0.3, STRANDS); start[STRANDS // 2] = 0.0
+    fade = np.clip(gone * 1.25 - rng.uniform(0, 0.25, STRANDS), 0, 1)                      # (each strand goes in its own time)
+    st = start[lane] + fade[lane] * (1.02 - start[lane])
+    inlane = np.abs(((across + 1) / 2 * STRANDS) % 1 - 0.5)                                  # (0 mid-lane .. 0.5 between lanes)
+    gap = np.clip(0.35 - (S - st) * 2.2, 0, 0.35)                                          # (near its tail a strand narrows to a hair)
+    l1 = live & (S >= st) & (inlane < 0.5 - gap)
+    # L2: thin dark lines between some lanes, long and broken, running from the tail most of the way to the end
+    l2 = np.zeros_like(l1)
+    for q in range(1, STRANDS):
+        if q % 2 == 0 and q != STRANDS // 2: continue
+        a0 = rng.uniform(0.05, 0.25); b0 = rng.uniform(0.6, 0.85)
+        brk = (np.sin(S * rng.uniform(30, 55) + q) > -0.75)
+        l2 |= l1 & (np.abs((across + 1) / 2 * STRANDS - q) < 0.28 + 0.25 * profB(S)) & (S > a0) & (S < b0) & brk
+    # L3: the lit core - the upper-middle lanes over the fullest part, brightest just behind the leading end
+    l3 = l1 & ~l2 & (across < 0.15) & (across > -0.75) & (S > 0.4) & (S < 0.97) & (gone < 0.6)
+    # L4: the fringe - short flecks off the lower edge and the ends of the strands, and a spray at the leading end
+    l4 = np.zeros_like(l1)
+    if tt > 0.02:
+        for q in range(10):
+            sq = rng.uniform(0.15, 0.95); side = 1 if q % 3 else -1
+            if sq > head: continue
+            ph = np.clip((tt - 0.02 - sq * 0.1) / 0.5, 0, 1)
+            i = int(np.searchsorted(L, sq)); c = P[min(i, len(P) - 1)]; T = P[min(i + 3, len(P) - 1)] - P[max(i - 3, 0)]; T = T / (np.linalg.norm(T) + 1e-9)
+            nrm = np.array([-T[1], T[0]]); base = c + nrm * side * (HW * profB(np.float64(sq)) + 3) + T * ph * 30 + nrm * side * ph * 14
+            ln_ = rng.uniform(6, 16) * (1 - ph); al = (XX - base[0]) * T[0] + (YY - base[1]) * T[1]; ac = -(XX - base[0]) * T[1] + (YY - base[1]) * T[0]
+            l4 |= (al > -ln_) & (al < ln_) & (np.abs(ac) < 1.6 * (1 - np.abs(al) / max(ln_, 1e-3)) + 0.2) & (ph < 1)
+    glint = np.zeros_like(l1); trail = np.zeros_like(l1)
+    if 0.0 < t < 0.03:                                                                     # (a hairline glint racing ahead first)
+        g0 = t / 0.03 * 0.15; v = np.clip((S - g0) / 0.15, 0, 1)
+        glint = (np.abs(D) < 0.4 + 1.4 * v) & (S > g0) & (S < g0 + 0.15)
+    if 0.02 < tt < 0.13 and head < 1:                                                      # (a flash at the leading end as it sweeps)
+        i = min(int(np.searchsorted(L, head)), len(P) - 1); c = P[i]
+        glint |= np.hypot((XX - c[0]) / 1.8, YY - c[1]) < HW * 0.8
+    heavy = np.zeros_like(l1)
+    return l1, l2, l3, l4 & ~l1, heavy, glint, trail
+
+
+def sheetB(out):
+    global claw
+    claw = clawB
+    sheet(out)
+
+
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "B":
+    sheetB(sys.argv[1])
