@@ -403,3 +403,113 @@ def sheetC(out):
 
 if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "C":
     sheetC(sys.argv[1])
+
+
+# ---- revision D: drawn on the texel grid itself (one Minecraft texel = PIX sheet px) --------------------------------
+# Each slash is an arc of ~70 deg: a needle where the claw enters, swelling steadily to a fat end that stops hard on a
+# slanted chisel cut. The outer (convex) edge is one clean arc; the inner (concave) edge is 5 deliberate lightning
+# teeth, each ramping back toward the fat end and dropping sheer, shrinking toward the needle.
+TW_, TH_ = W // PIX, (H - 2) // PIX                        # (165 x 112 texels)
+TY, TX = np.mgrid[0:TH_, 0:TW_].astype(float) + 0.5
+CEN = (54.0, 128.0)
+SL_D = {"top": (86.0, 118.0, 46.0, 0.9), "mid": (70.0, 112.0, 40.0, 1.0), "bot": (54.0, 106.0, 34.0, 0.85)}   # (radius, from, to deg, fat)
+_RR = np.hypot(TX - CEN[0], TY - CEN[1]); _PH = np.degrees(np.arctan2(CEN[1] - TY, TX - CEN[0]))
+GROUND = TH_ - 9                                            # (the ground line the splats lie on)
+
+
+def clawD(name, t):
+    R, a0, a1, fat = SL_D[name]; k = list(SL_D).index(name); tt = t - DELAY[name]
+    s = (a0 - _PH) / (a0 - a1)                              # (0 at the needle, 1 at the fat end)
+    off = _RR - R                                           # (+ outward, toward the clean arc; - inward, the teeth)
+    grow = np.interp(tt, [0.02, 0.11, 0.15, 0.22], [0.75, 1.3, 1.3, 1.0])
+    peak = 0.16 * R * np.radians(a0 - a1) * fat * grow    # (peak width ~13% of the length)
+    w = peak * np.clip(s, 0, 1) ** 1.15
+    up, dn0 = w * 0.42, w * 0.58
+    n_t = 5; u = (s - 0.18) / (1.02 - 0.18) * n_t; f = u % 1; idx = np.floor(u)
+    size = np.clip((idx + 1) / n_t, 0, 1) ** 0.7 * (0.4 + 0.2 * ((idx * 7 + k) % 3) / 2)   # (each tooth 40-60% deep, smaller to the needle)
+    dn = np.where((u >= 0) & (u < n_t), np.maximum(dn0 * (1 - 3.0 * size * f), 1.2 - up), dn0)                  # (ramp back to the fat end, then sheer)
+    across = np.clip(off / np.maximum(w, 1e-3), -1, 1)
+    head = np.clip((tt - 0.02) / 0.09, 0, 1) * 1.08
+    tail = np.clip((tt - 0.5) / 0.3, 0, 1) ** 1.4 * 1.1
+    body = (off < up) & (off > -dn) & (s > 0.06) & (s < 1.0 - 0.07 * (across + 1))       # (the chisel: a slanted hard cut)
+    front = s < head - 0.06 * (across + 1)                                                 # (a hard angled cut while it's drawn in)
+    back = s > tail + 0.06 * (1 - across)
+    l1 = body & front & back & (w > 0.6)
+    l2 = l1 & (off < -dn + 2.0)                                                            # (the shade, 2 texels on the jagged edge)
+    g1 = l1 | np.roll(l1, 1, 0) | np.roll(l1, -1, 0) | np.roll(l1, 1, 1) | np.roll(l1, -1, 1)
+    g2 = g1 | np.roll(g1, 1, 0) | np.roll(g1, -1, 0) | np.roll(g1, 1, 1) | np.roll(g1, -1, 1)
+    l3a, l3b = g1 & ~l1, g2 & ~g1                                                          # (glow: a bright texel ring, a dim one)
+    chips = np.zeros_like(l1); splat_w = np.zeros_like(l1); splat_d = np.zeros_like(l1); rng = np.random.default_rng(70 + k)
+    if 0 < tt < 0.03:                                                                      # (a hairline glint racing ahead)
+        g0 = tt / 0.03; chips |= (np.abs(off) < 0.6) & (s > g0 - 0.3) & (s < g0)
+    for q in range(n_t):                                                                    # (a chip or two shed from each tooth tip)
+        st = 0.18 + (q + 1) / n_t * 0.84 - 0.01
+        for m in range(2):
+            t0 = 0.02 + st * 0.09 + rng.uniform(0, 0.12); ph = (tt - t0) / 0.4
+            if not (0 < ph < 1) or st > head: continue
+            phi = np.radians(a0 - st * (a0 - a1)); dn_tip = 0.16 * R * np.radians(a0 - a1) * fat * st ** 1.15 * 0.58
+            rad = R - dn_tip - 1.5 - ph * rng.uniform(3, 8)
+            phi_c = phi + np.radians(ph * rng.uniform(6, 14))                              # (trailing back behind the swing)
+            cx, cy = CEN[0] + rad * np.cos(phi_c), CEN[1] - rad * np.sin(phi_c) + 6 * ph * ph
+            tx, ty = np.sin(phi_c), np.cos(phi_c); ln_ = rng.integers(1, 4) * (1 - 0.6 * ph) * 0.5 + 0.5
+            al = (TX - cx) * tx + (TY - cy) * ty; ac = -(TX - cx) * ty + (TY - cy) * tx
+            chips |= (np.abs(al) < ln_) & (np.abs(ac) < 0.5)
+    if 0.13 <= t < 0.6:                                                                    # (starburst splats lying on the ground beneath)
+        ph = (t - 0.13) / 0.47
+        for q in range(2):
+            cx = CEN[0] + R * np.cos(np.radians(a0 - (0.45 + 0.35 * q) * (a0 - a1))) + rng.uniform(-4, 4); cy = GROUND + rng.uniform(-2, 3)
+            dx, dy = (TX - cx), (TY - cy) * 1.8                                             # (flattened: it lies on the ground)
+            rr = np.hypot(dx, dy); th = np.arctan2(dy, dx); r = (3.5 + 2.0 * ph) * (1 - 0.7 * max(0, ph - 0.6) / 0.4)
+            star = rr < r * (0.35 + 0.65 * np.abs(np.cos(th * 4 + q)) ** 4)
+            (splat_w if (q + k) % 2 else splat_d)[...] |= star & (ph < 0.97)
+    return dict(l1=l1, l2=l2, l3a=l3a, l3b=l3b, chips=chips & ~l1, sw=splat_w, sd=splat_d)
+
+
+def paintD(which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, crop=None):
+    img = np.zeros((TH_, TW_, 3)); img[:] = BGC
+    img[GROUND - 1:] = (62, 68, 74)                                                        # (the ground, faintly)
+    ms = [clawD(n, t) for n in names]
+    def lay(key, col):
+        m = np.zeros((TH_, TW_), bool)
+        for c in ms: m |= c[key]
+        img[m] = col
+    if 4 in which: lay("sd", (22, 24, 30)); lay("sw", (236, 238, 242))
+    if 3 in which: lay("l3b", (96, 104, 116)); lay("l3a", (160, 168, 180))
+    if 1 in which: lay("l1", (252, 252, 252))
+    if 2 in which:
+        m = np.zeros((TH_, TW_), bool)
+        for c in ms: m |= c["l2"]
+        img[m] = (206, 212, 222)
+    if 4 in which: lay("chips", (244, 246, 250))
+    img = img[:, ::-1]                                                                     # (mirrored: fat end low on the left, needle up to the right, as in the reference)
+    im = Image.fromarray(np.repeat(np.repeat(img, PIX, 0), PIX, 1).astype(np.uint8))
+    return im.crop(crop) if crop else im
+
+
+def sheetD(out):
+    pad = 12; tw = 330; im = Image.new("RGB", (pad + 4 * (tw + pad), 1900), (245, 245, 245)); d = ImageDraw.Draw(im); y = 8
+    def put(img, x, y_, lab):
+        img = img.resize((tw, int(img.height * tw / img.width)), Image.NEAREST) if img.width != tw else img
+        im.paste(img, (x, y_ + 14)); d.text((x, y_), lab, fill=(0, 0, 0)); return img.height + 20
+    d.text((pad, y), "1) one claw slash (the middle one), t=0.3s: L1 slash / +L2 shade on the teeth / +L3 glow / +L4 chips & ground splats (particles)", fill=(0, 0, 0)); y += 18
+    hh = 0
+    for k, (lab, wh) in enumerate((("L1 slash", (1,)), ("L1+L2 shade", (1, 2)), ("L1+L2+L3 glow", (1, 2, 3)), ("all + L4 bits", (1, 2, 3, 4)))):
+        hh = put(paintD(wh, ("mid",), 0.3), pad + k * (tw + pad), y, lab)
+    y += hh + 6
+    d.text((pad, y), "2) the swipe: three claw slashes, one paw (t=0.3s), next to the owner's reference", fill=(0, 0, 0)); y += 18
+    full = paintD(t=0.3); im.paste(full, (pad, y))
+    ref = Image.open("/root/.claude/uploads/d0040987-1536-5be0-98ea-89f6e62f995a/de15d197-image.png").convert("RGB").crop((600, 400, 1250, 980)).resize((W // 2 + 60, H // 2 + 60))
+    im.paste(ref, (pad + W + 20, y)); d.text((pad + W + 20, y + H // 2 + 64), "(the owner's reference)", fill=(0, 0, 0))
+    y += full.height + 16
+    d.text((pad, y), "3) over time: glint, drawn in needle-first with a hard front (middle first), 1.3x on landing, splats on the ground, goes from the needle", fill=(0, 0, 0)); y += 18
+    times = [(0.012, "0.012s glint"), (0.05, "0.05s drawing in"), (0.09, "0.09s"), (0.13, "0.13s landed (1.3x)"), (0.22, "0.22s settled"),
+             (0.4, "0.40s hold"), (0.6, "0.60s going (from the needle)"), (0.72, "0.72s"), (0.85, "0.85s gone")]
+    rh = int(full.height * tw / full.width) + 22
+    for k, (t, lab) in enumerate(times):
+        put(paintD(t=t), pad + (k % 4) * (tw + pad), y + (k // 4) * rh, lab)
+    y += -(-len(times) // 4) * rh + 6
+    im.crop((0, 0, im.width, y)).save(out)
+
+
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "D":
+    sheetD(sys.argv[1])
