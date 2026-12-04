@@ -17,7 +17,7 @@ RNG = np.random.default_rng(11)
 TICK = 0.05
 
 # ---- palette: white-gold heart, gold, vermilion, crimson, gone --------------------------------------------------------
-FIRE = [(0.0, (255, 225, 140)), (0.15, (255, 150, 45)), (0.45, (255, 85, 20)), (0.8, (235, 50, 12)), (1.0, (200, 30, 0))]   # nothing darker than #C81E00: no smoke
+FIRE = [(0.0, (255, 205, 130)), (0.07, (255, 115, 35)), (0.35, (255, 58, 16)), (0.75, (228, 38, 8)), (1.0, (200, 30, 0))]   # nothing darker than #C81E00: no smoke
 
 
 def grad(stops, u):
@@ -35,8 +35,8 @@ KINDS = {
     "plume":  dict(life=(0.22, 0.34), size=(0.13, 0.19), drag=6.0, grav=0.8, stretch=0.09, col=FIRE, fade=1.0, blend=True),   # feathers of flame (wings, tail)
     "spark":  dict(life=(0.25, 0.55), size=(0.05, 0.08), drag=1.5, grav=-6.0, stretch=0.05, col=[(0, (255, 170, 70)), (1, (200, 40, 10))], fade=1.0),  # sparks
     "ember":  dict(life=(0.2, 0.3), size=(0.05, 0.08), drag=1.2, grav=1.4, stretch=0.0, col=FIRE, fade=0.8),
-    "edge":   dict(life=(0.16, 0.24), size=(0.10, 0.14), drag=4.0, grav=0.5, stretch=0.06, col=[(0, (255, 245, 200)), (0.4, (255, 190, 70)), (1, (255, 90, 20))], fade=1.5, blend=True),   # the 검기's white-hot cutting edge
-    "blade":  dict(life=(0.20, 0.32), size=(0.14, 0.22), drag=4.0, grav=2.5, stretch=0.08, col=[(0, (255, 140, 40)), (0.5, (245, 60, 15)), (1, (205, 30, 5))], fade=1.3, blend=True),     # its body of flame
+    "edge":   dict(life=(0.16, 0.24), size=(0.06, 0.08), drag=4.0, grav=0.5, stretch=0.06, col=[(0, (255, 240, 190)), (0.25, (255, 120, 40)), (1, (255, 58, 16))], fade=1.5, blend=True),   # the 검기's white-hot cutting edge
+    "blade":  dict(life=(0.20, 0.32), size=(0.14, 0.22), drag=4.0, grav=2.5, stretch=0.08, col=[(0, (255, 85, 22)), (0.5, (240, 45, 12)), (1, (200, 30, 0))], fade=1.3, blend=True),     # its body of flame
     "ghost":  dict(life=(0.20, 0.30), size=(0.11, 0.15), drag=9.0, grav=1.5, stretch=0.04, col=FIRE[1:], fade=2.2, blend=True),  # the afterimage body: holds, then shrinks away      # embers drifting up
     "flare":  dict(life=(0.10, 0.14), size=(0.6, 0.9), drag=0, grav=0, stretch=0, col=[(0, (255, 140, 50)), (1, (220, 40, 15))], fade=1.0),
 }
@@ -92,7 +92,7 @@ def afterimage(sim, at, face, motion):
     m = np.array(motion, float); m = m / (np.linalg.norm(m) + 1e-9)
     for p in body_points(at, face, 0.75):
         for _ in range(4):
-            sim.emit("ghost", p + RNG.normal(0, 0.045, 3), np.array([0, 0.35, 0]) - m * 0.3 + RNG.normal(0, 0.08, 3))
+            sim.emit("ghost", p + RNG.normal(0, 0.028, 3), np.array([0, 0.35, 0]) - m * 0.3 + RNG.normal(0, 0.08, 3))
         if RNG.random() < 0.4: sim.emit("flick", p, -m * RNG.uniform(1.0, 2.0) + np.array([0, 1.2, 0]) + RNG.normal(0, 0.3, 3))
     sim.emit("flare", at + np.array([0, 1.0, 0]), [0, 0, 0])
 
@@ -145,16 +145,17 @@ def phoenix(sim, centre, face, beat=0.0, span=3.0):
     head = centre + up * 0.9 + f * 0.5
     for a in np.linspace(0, 2 * math.pi, 8, endpoint=False):
         sim.emit("ghost", head + r * math.cos(a) * 0.16 + up * math.sin(a) * 0.16, up * 0.3)
-    sim.emit("ghost", head + f * 0.3 - up * 0.05, f * 1.0)                                   # beak
+    for k in range(4): sim.emit("edge", head + f * (0.18 + 0.07 * k) - up * 0.03 * k, f * 0.5)          # beak
+    for _ in range(6): sim.emit("edge", head - up * 0.75 - f * 0.1 + RNG.normal(0, 0.1, 3), up * 0.3)   # a white-hot heart in the breast
     for k in range(5):                                                                           # crest swept back
         u = k / 4; sim.emit("plume", head + up * (0.15 + 0.25 * u) - f * (0.2 + 0.35 * u), -f * 2 + up * 1.2)
     for k in range(8):                                                                           # neck and breast
         u = k / 7; sim.emit("ghost", head - up * (0.25 + 0.8 * u) - f * 0.3 * u * u + RNG.normal(0, 0.05, 3), up * 0.2, 2)
     wings(sim, centre - up * 0.35, face, span, 1.0, 13, 0.6, 1.2, beat=beat)
     for side in (-1, 0, 1):                                                                      # tail plumes
-        for k in range(12):
-            u = k / 11
-            p = centre - up * (0.6 + 1.6 * u) - f * (0.4 + 1.2 * u) + r * (side * 0.5 * u + 0.25 * math.sin(math.pi * 2 * u + beat + side))
+        for k in range(16):
+            u = k / 15
+            p = centre - up * (0.6 + 1.2 * u) - f * (0.4 + 2.4 * u) + r * (side * 0.5 * u + 0.25 * math.sin(math.pi * 2 * u + beat + side))
             sim.emit("plume", p, -up * 1.5 - f * 0.8 + r * side * 0.4)
 
 
@@ -164,14 +165,13 @@ def timeline():
     ev.append((0, lambda s, S: [s.emit("ember", START + np.array([math.cos(a) * 1.2, 0.2 + a * 0.12, math.sin(a) * 1.2]),
                                           np.array([-math.cos(a), 0.6, -math.sin(a)]) * 1.4) for a in np.linspace(0, 12, 26)]))   # gathering: a helix of embers drawn in
     ev.append((1, lambda s, S: wings(s, START, FOE - START, 1.3, 1.0, 8)))
-    t = 3; ang = math.atan2(START[2] - FOE[2], START[0] - FOE[0])
+    t = 0; ang = math.atan2(START[2] - FOE[2], START[0] - FOE[0])
     for k, gap in enumerate(GAPS):
         t += gap; ang += math.pi + RNG.uniform(-0.9, 0.9)
         high = k % 4 == 3; rr = 1.1 if high else RNG.uniform(1.3, 1.8)
         to = FOE + np.array([math.cos(ang) * rr, 1.8 if high else 0, math.sin(ang) * rr])
         def blink(s, S, to=to, k=k):
             frm = S["pos"].copy(); afterimage(s, frm, FOE - frm, to - frm)
-            s.line(frm + [0, 1, 0], to + [0, 1, 0], 0.18, 0.06)
             S["pos"] = to; S["face"] = FOE - to
             slash(s, FOE + np.array([0, 1.1, 0]) - (FOE - to) / np.linalg.norm(FOE - to) * 0.9, FOE - to, 1.0, 160, RNG.uniform(-1.3, 1.3), 26, 2.5)
             s.emit("flare", FOE + np.array([0, 1.1, 0]), [0, 0, 0])
@@ -186,11 +186,11 @@ def timeline():
     ev.append((t - 1, vanish))
     for k in range(7):
         def cut(s, S, k=k):
-            ang = k * 2.4; face = np.array([math.cos(ang), 0, math.sin(ang)])
-            slash(s, FOE + np.array([0, 1.1, 0]) - face * 1.6, face, 2.4, 150, RNG.uniform(-1.2, 1.2), 46, 5.0)
+            ang = [0.2, 2.9, 1.0, 2.2, 0.0, 3.1, 1.6][k] + math.pi * (k % 2) * 0 ; face = np.array([math.cos(ang), 0, math.sin(ang)]); side = np.array([face[2], 0, -face[0]])
+            slash(s, FOE + np.array([0, 1.1, 0]) - face * 1.6 + side * RNG.uniform(-0.3, 0.3), face, 1.8, 140, RNG.uniform(-1.3, 1.3), 44, 4.0)
             for _ in range(5): s.emit("spark", FOE + np.array([0, 1.1, 0]), RNG.normal(0, 3, 3))
-        ev.append((t + k // 2, cut))
-    t += 4
+        ev.append((t + round(k * 0.7), cut))
+    t += 2
     # the bird rises behind the foe, one wingbeat, and bursts
     PH = FOE + np.array([0, 2.6, 1.6])
     for q in range(8):
@@ -198,16 +198,16 @@ def timeline():
     t += 8
     def burst(s, S):
         S["vis"] = True; S["pos"] = FOE - (FOE - START) / np.linalg.norm(FOE - START) * 3; S["face"] = FOE - S["pos"]
-        for k in range(4): slash(s, FOE + np.array([0, 0.3, 0]), np.array([math.cos(k * 1.57), 0, math.sin(k * 1.57)]), 0.5, 170, 0.0, 30, 8.0)   # a ring of 검기 over the ground
+        for k in range(56):                                                                     # a thin ring of flame racing out over the ground
+            a = k / 56 * 2 * math.pi; d = np.array([math.cos(a), 0, math.sin(a)])
+            s.emit("edge", FOE + d * 1.3 + np.array([0, 0.15, 0]), d * 7)
+            if k % 2: s.emit("blade", FOE + d * 1.2 + np.array([0, 0.15, 0]), d * 6.5 + np.array([0, 1.0, 0]))
         s.emit("flare", FOE + np.array([0, 1.1, 0]), [0, 0, 0])
         for k in range(60):
             a = RNG.uniform(0, 2 * math.pi); e = RNG.uniform(-0.4, 1.0)
             s.emit("plume", PH + RNG.normal(0, 0.5, 3), np.array([math.cos(a), e, math.sin(a)]) * RNG.uniform(3, 7))
-        for k in range(36):
-            a = k / 36 * 2 * math.pi
-            s.emit("flick", FOE + np.array([math.cos(a) * 0.6, 0.1, math.sin(a) * 0.6]), np.array([math.cos(a) * 7, 0.6, math.sin(a) * 7]))
     ev.append((t, burst))
-    return ev, t + 16
+    return ev, t + 10
 
 
 # ---- the preview: an additive particle render, pixel sprites -----------------------------------------------------------
