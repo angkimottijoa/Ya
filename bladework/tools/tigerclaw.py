@@ -168,3 +168,159 @@ def preview(out, frame_=3, sc=110, W_=520, H_=420):
 
 if __name__ == "__main__":
     preview(sys.argv[1] if len(sys.argv) > 1 else "tiger_claw_preview.png")
+
+
+# ---- in game: bw:tiger_claw, the three tears as ribbons that a paw rakes in, open, close and wipe away -------------------
+FX = np.array([-1.0, 1.0, 1.0])               # (model space: x to the model's left; local z is the entity's forward, as the coil)
+K, M = 24, 3                                   # (segments a claw - each its own bone, so each can appear in turn - and quads a segment)
+PICK = [0, 1, 3, 4, 5, 6]                      # (the painted frames used: biting in, fresh, wide open, closing, closing, a hair)
+FR_AT = [0.05, 0.12, 0.30, 0.42, 0.55]         # (when each next frame comes, s)
+DELAY = {"c0": 0.025, "c1": 0.0, "c2": 0.045}  # (the middle claw leads; the others a blink behind)
+RK = 0.17                                      # (the rake: how long a claw takes from its start to its end, s)
+WIPE0, WIPE1 = 0.62, 0.30                      # (wiped away from its start, beginning at WIPE0, taking WIPE1 to its end)
+END = 1.25
+TW, TH = 320, 56                               # (each painted strip, in game: half the painting's size)
+
+
+def appear(name, s):
+    """When the rake reaches s on claw `name` (fast as it bites, slowing as it drags round toward the onlooker)."""
+    return DELAY[name] + RK * (1 - math.sqrt(max(0.0, 1 - s)))
+
+
+def wipe(name, s):
+    return DELAY[name] + WIPE0 + WIPE1 * s
+
+
+def frame_at(t):
+    return sum(t > x for x in FR_AT)
+
+
+def half_w():
+    return (WMAX / 2 + 0.03) * SH / GASH      # (the ribbon's half-width: the tear and the speed lines past it)
+
+
+def atlas():
+    """Six painted frames side by side (u), the three claws one under another (v)."""
+    img = Image.new("RGBA", (TW * len(PICK), TH * len(CLAWS)), (0, 0, 0, 0))
+    for fi, f in enumerate(PICK):
+        for j, (name, *_) in enumerate(CLAWS):
+            a = strip(name, frame_=f).clip(0, 255).astype(np.uint8)
+            im = Image.fromarray(a, "RGBA")
+            pre = np.asarray(im).astype(float); pre[..., :3] *= pre[..., 3:] / 255          # (scaled premultiplied, so no dark fringes)
+            sm = np.asarray(Image.fromarray(pre.clip(0, 255).astype(np.uint8), "RGBA").resize((TW, TH), Image.BOX)).astype(float)
+            al = sm[..., 3:]; sm[..., :3] = np.where(al > 0, sm[..., :3] * 255 / np.maximum(al, 1), 0)
+            sm[..., 3] = np.where(al[..., 0] >= 110, 255, 0)                                  # (alpha-tested: in or out)
+            img.paste(Image.fromarray(sm.clip(0, 255).astype(np.uint8), "RGBA"), (fi * TW, j * TH))
+    return img
+
+
+def geometry():
+    bones = [{"name": "root", "pivot": [0, 0, 0]}]; W_, H_ = TW * len(PICK), TH * len(CLAWS); hw = half_w()
+    for j, (name, *_) in enumerate(CLAWS):
+        vt, vb = 1 - j * TH / H_, 1 - (j + 1) * TH / H_                                      # (normalised v counts up from the bottom)
+        for k in range(K):
+            pos, nor, uvs, polys = [], [], [], []
+            for q in range(M + 1):
+                s = (k + q / M) / K; A, N, T = frame(name, s); c = path(name, s)
+                for side, vv in ((1, vt), (-1, vb)):
+                    pos.append([round(x, 3) for x in (c + A * side * hw) * 16 * FX]); uvs.append([round(s / len(PICK), 5), round(vv, 5)])
+                nor.append([round(x, 4) for x in N * FX]); nor.append([round(x, 4) for x in -N * FX])
+            for q in range(M):
+                a0, b0, a1, b1 = 2 * q, 2 * q + 1, 2 * q + 2, 2 * q + 3; n0, n1 = 2 * q, 2 * q + 1
+                polys.append([[a0, n0, a0], [b0, n0, b0], [b1, n0, b1], [a1, n0, a1]])
+                polys.append([[a1, n1, a1], [b1, n1, b1], [b0, n1, b0], [a0, n1, a0]])
+            bones.append({"name": f"{name}_{k}", "parent": "root", "pivot": [round(x, 3) for x in path(name, k / K) * 16 * FX],
+                          "poly_mesh": {"normalized_uvs": True, "positions": pos, "normals": nor, "uvs": uvs, "polys": polys}})
+    return {"format_version": "1.12.0", "minecraft:geometry": [{
+        "description": {"identifier": "geometry.bw.tiger_claw", "texture_width": W_, "texture_height": H_,
+                        "visible_bounds_width": 7, "visible_bounds_height": 5, "visible_bounds_offset": [0, 0, 0]}, "bones": bones}]}
+
+
+def animation():
+    bones = {}
+    for name, *_ in CLAWS:
+        for k in range(K):
+            s = k / K; ta, tw = appear(name, s), wipe(name, (k + 1) / K)
+            bones[f"{name}_{k}"] = {"scale": {"0.0": 0, f"{max(ta - 0.001, 0):.3f}": 0, f"{ta + 0.03:.3f}": 1, f"{tw:.3f}": 1, f"{tw + 0.07:.3f}": 0}}
+    # the strike jars it: a hard jolt along the rake as it bites, settling
+    bones["root"] = {"position": {"0.0": [0, 0, 0], "0.05": [-2.2, -1.0, 1.2], "0.1": [1.2, 0.6, -0.6], "0.16": [-0.5, -0.2, 0.3], "0.24": [0, 0, 0]}}
+    face = {"loop": True, "bones": {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}}}
+    return {"format_version": "1.8.0", "animations": {"animation.bw.tiger_claw.rake": {"animation_length": END, "bones": bones},
+                                                       "animation.bw.tiger_claw.face": face}}
+
+
+def table():
+    """For the script: each claw sampled along its length (right, up, forward, and the way it runs), and the timings."""
+    out = {}
+    for name, *_ in CLAWS:
+        pts = []
+        for i in range(17):
+            s = i / 16; c = path(name, s); T = frame(name, s)[2]
+            pts.append([round(float(x), 3) for x in (*c, *T)] + [round(appear(name, s), 3), round(wipe(name, s), 3), round(float(width(name, s)), 3)])
+        out[name] = pts
+    return out
+
+
+def write(rp, bp, root=None):
+    import json, tigerstyle
+    with open(os.path.join(bp, "scripts", "tiger_data.js"), "w") as f_:
+        f_.write("// Generated by tools/tigerclaw.py - the White Tiger's claw marks: each claw along its length as\n// [right, up, forward, run right, run up, run forward, rakes in at s, wiped at s, half-width], and how many of each piece.\n")
+        f_.write("export const CLAW = " + json.dumps(table(), separators=(",", ":")) + ";\n")
+        f_.write("export const PIECES = " + json.dumps({n: v[4] for n, v in tigerstyle.TIGER.items()}) + ";\n")
+    geo, tex, anim = geometry(), atlas(), animation()
+    json.dump(geo, open(os.path.join(rp, "models", "entity", "bw_tiger_claw.geo.json"), "w"))
+    tex.save(os.path.join(rp, "textures", "entity", "bw_tiger_claw.png"))
+    json.dump(anim, open(os.path.join(rp, "animations", "bw_tiger_claw.animation.json"), "w"))
+    fr = "+".join(f"(query.life_time > {x})" for x in FR_AT)
+    json.dump({"format_version": "1.8.0", "render_controllers": {"controller.render.bw.tiger_claw": {
+        "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], "ignore_lighting": True,
+        "uv_anim": {"offset": [f"({fr}) / {len(PICK)}", 0], "scale": [1, 1]}}}},
+        open(os.path.join(rp, "render_controllers", "bw_tiger_claw.render_controllers.json"), "w"), indent=1)
+    json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+        "identifier": "bw:tiger_claw", "materials": {"default": "entity_alphatest"},
+        "textures": {"default": "textures/entity/bw_tiger_claw"}, "geometry": {"default": "geometry.bw.tiger_claw"},
+        "animations": {"rake": "animation.bw.tiger_claw.rake", "face": "animation.bw.tiger_claw.face"}, "scripts": {"animate": ["rake", "face"]},
+        "render_controllers": ["controller.render.bw.tiger_claw"]}}}, open(os.path.join(rp, "entity", "bw_tiger_claw.entity.json"), "w"), indent=1)
+    json.dump({"format_version": "1.21.0", "minecraft:entity": {
+        "description": {"identifier": "bw:tiger_claw", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
+                        "properties": {"bw:yaw": {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True}}},
+        "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
+        "components": {
+            "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},
+            "minecraft:collision_box": {"width": 0.1, "height": 0.1},
+            "minecraft:health": {"value": 1000, "max": 1000},
+            "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
+            "minecraft:physics": {"has_gravity": False, "has_collision": False},
+            "minecraft:breathable": {"breathes_air": True, "breathes_water": True, "breathes_lava": True, "breathes_solids": True, "suffocate_time": -1, "total_supply": 9999},
+            "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+            "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
+            "minecraft:timer": {"time": END + 0.4, "looping": False, "time_down_event": {"event": "bw:despawn"}}},
+        "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}}, open(os.path.join(bp, "entities", "tiger_claw.json"), "w"), indent=1)
+    if root:
+        os.makedirs(root, exist_ok=True)
+        json.dump(geo, open(os.path.join(root, "tiger_claw.geo.json"), "w")); tex.save(os.path.join(root, "bw_tiger_claw.png"))
+
+
+def preview_anim(out, times=(0.02, 0.06, 0.1, 0.15, 0.22, 0.35, 0.5, 0.68, 0.8, 0.95), sc=110, W_=440, H_=330):
+    """The claw over time, as the one who struck sees it (a little above, from behind): a strip of moments."""
+    tex = np.asarray(atlas()); hw = half_w(); n = 240
+    sheet = Image.new("RGB", (W_ * 5, (H_ + 20) * 2), (70, 80, 90)); dr_ = ImageDraw.Draw(sheet)
+    eye = np.array([0, 0.6, -3.0]); f = -eye / np.linalg.norm(eye); r = np.cross(np.array([0, 1.0, 0]), f); r /= np.linalg.norm(r); u = np.cross(f, r)
+    for i, t in enumerate(times):
+        im = Image.new("RGB", (W_, H_), (70, 80, 90)); d = ImageDraw.Draw(im); quads = []
+        fi = frame_at(t)
+        for j, (name, *_) in enumerate(CLAWS):
+            for a in range(n):
+                s0, s1 = a / n, (a + 1) / n; kk = min(K - 1, int(s0 * K))
+                if t < appear(name, kk / K) or t > wipe(name, (kk + 1) / K) + 0.035: continue
+                for q in range(TH):
+                    v0, v1 = q / TH, (q + 1) / TH
+                    px = int(((s0 + s1) / 2 + fi) * TW); py = int(j * TH + (v0 + v1) / 2 * TH); col = tex[min(py, tex.shape[0] - 1), min(px, tex.shape[1] - 1)]
+                    if col[3] == 0: continue
+                    pts = [path(name, s) + frame(name, s)[0] * (1 - 2 * v) * hw for (s, v) in ((s0, v0), (s1, v0), (s1, v1), (s0, v1))]
+                    quads.append((pts, tuple(int(x) for x in col[:3])))
+        for pts, col in sorted(quads, key=lambda q: -(np.mean(q[0], 0) - eye) @ f):
+            P = [((p - eye) @ r, (p - eye) @ u, (p - eye) @ f) for p in pts]
+            d.polygon([(W_ / 2 + x / z * sc * 3, H_ / 2 - y / z * sc * 3) for x, y, z in P], fill=col)
+        sheet.paste(im, ((i % 5) * W_, (i // 5) * (H_ + 20) + 20)); dr_.text(((i % 5) * W_ + 6, (i // 5) * (H_ + 20) + 4), f"{t:.2f}s", fill=(255, 255, 255))
+    sheet.save(out)

@@ -18,6 +18,7 @@ import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHur
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
 import { openMenu, toggleMode } from "./menu.js";
+import { tigerClaw } from "./tiger.js";
 
 const CODEX = "bw:combat_codex";
 const isPlayer = e => e?.typeId === "minecraft:player";
@@ -162,5 +163,6 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines
+  else if (ev.id === "bw:claw") tigerClaw(player);                                  // the White Tiger's claw marks, on their own (a test)
   else if (ev.id === "bw:veil") { const st = getState(player); setStunVeil(st, true); system.runTimeout(() => setStunVeil(st, false), 60); }
 }));

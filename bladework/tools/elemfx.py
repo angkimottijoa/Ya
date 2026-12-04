@@ -1448,6 +1448,7 @@ def build(rp, particle):
         rows_ = fn_()
         for v_ in range(nv_): waterstyle.save(rows_[v_ * h_ * 2:(v_ + 1) * h_ * 2], os.path.join(folder, f"bw_el_d_{n_}{v_}.png"))
     waterstyle.SCALE = 1
+    import tigerstyle; tigerstyle.write(folder)                                         # the White Tiger's pieces (steel, wind, fur, stripes...)
     waterstyle.SCALE = 2; _bk = waterstyle.breaker_frames(); waterstyle.SCALE = 1
     waterstyle.save(_bk, os.path.join(folder, "bw_el_breaker.png"))
     waterstyle.save(np.concatenate([fr[:, ::-1] for fr in np.split(_bk, 6, axis=1)], axis=1), os.path.join(folder, "bw_el_breaker_l.png"))   # (the same, breaking the other way)
@@ -1496,6 +1497,24 @@ def build(rp, particle):
                 "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}
             if n_ in ("chunk", "mist", "puff"): comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-90, 90)"}
             particle(f"bw:azure_{n_}{v_}", comp_, tex=f"bw_el_d_{n_}{v_}", material="particles_alpha")
+    # the White Tiger's pieces (see tigerstyle.TIGER), thrown the same way; sparks, gusts and stripes point the way they fly
+    import tigerstyle
+    for n_, (fn_, w_, h_, nf_, nv_, face_) in tigerstyle.TIGER.items():
+        grav_, drag_, spin_ = tigerstyle.MOTION[n_]
+        grow_ = {"ring": "(0.4+1.2*%s)" % AGE, "fang": "(0.9+0.3*%s)" % AGE, "wisp": "(0.8+0.5*%s)" % AGE, "dust": "(0.7+0.7*%s)" % AGE}.get(n_, "1")
+        bb_ = {"size": [f"variable.size*0.5*{grow_}", f"variable.size*{0.5 * h_ / w_:.4f}*{grow_}"], "facing_camera_mode": face_, "uv": flip(w_, h_, nf_)}
+        if face_ == "lookat_direction": bb_["direction"] = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
+        for v_ in range(nv_):
+            comp_ = {
+                "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+                "minecraft:emitter_shape_point": {"direction": ["variable.dx", "variable.dy", "variable.dz"]},
+                "minecraft:particle_initial_speed": "variable.speed",
+                "minecraft:particle_motion_dynamic": {"linear_acceleration": [0, grav_, 0], "linear_drag_coefficient": drag_},
+                "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+                "minecraft:particle_appearance_billboard": bb_,
+                "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}
+            if spin_: comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-150, 150)" if n_ in ("shard", "fur") else "math.random(-40, 40)"}
+            particle(f"bw:tiger_{n_}{v_}", comp_, tex=f"bw_el_t_{n_}{v_}", material="particles_alpha")
     for pid_, tex_ in (("bw:azure_breaker", "bw_el_breaker"), ("bw:azure_breaker_l", "bw_el_breaker_l")):   # white waves breaking, thrown off the cut
         particle(pid_, {
             "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
