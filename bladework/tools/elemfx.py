@@ -1194,16 +1194,30 @@ def stroke_tiger(frame=0, kind="cut", seed=0):
         img[m, :3] = col; img[m, 3] = 255
         if lv is not None: cv.level[m] = lv
     rnd = random.Random(860 + 31 * seed + frame)
-    th = math.radians(-58); dx, dy = math.cos(th), -math.sin(th)                           # (the rake runs down to the lower left: along (dx, dy) in the picture)
-    nx, ny = -dy, dx                                                                        # (across it)
-    L0 = 0.78 * SN * big                                                                    # (the longest claw's length)
-    S0x, S0y = c - dx * L0 * 0.5, c - dy * L0 * 0.5                                         # (where the rake begins, upper right)
+    # the curve each claw follows (the owner's sketch, seen from above): a little hook at its start, on nearly flat,
+    # then bending down harder and harder until it falls almost straight at its end
+    CP = np.array([(0.02, 0.10), (0.06, 0.02), (0.2, 0.0), (0.36, 0.0), (0.52, 0.05), (0.68, 0.16), (0.82, 0.3), (0.92, 0.46), (0.96, 0.62), (0.95, 0.7)])
+    def _cr(P, n):                                                                          # (Catmull-Rom through the points)
+        P = np.vstack([P[0] * 2 - P[1], P, P[-1] * 2 - P[-2]]); out = []
+        for q in range(1, len(P) - 2):
+            p0, p1, p2, p3 = P[q - 1], P[q], P[q + 1], P[q + 2]
+            for t in np.linspace(0, 1, n, endpoint=False):
+                out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+        out.append(P[-2]); return np.array(out)
+    cur = _cr(CP, 24); cur = cur * np.array([0.82, 0.82]) * SN * big + np.array([0.08, 0.2]) * SN + np.array([0.09, 0.0]) * SN * (1 - big)
+    seg = np.diff(cur, axis=0); sl = np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))]); L0 = sl[-1]
+    tan = np.vstack([seg, seg[-1:]]); tan /= np.linalg.norm(tan, axis=1, keepdims=True); nor = np.stack([-tan[:, 1], tan[:, 0]], 1)    # (normal: toward the inside of the bend)
+    P = np.stack([xx.ravel(), yy.ravel()], 1); best = np.full(len(P), 1e9); bi = np.zeros(len(P), int)
+    for q in range(0, len(cur), 8):                                                         # (nearest point of the curve to each pixel)
+        C = cur[q:q + 8]; dd = ((P[:, None, :] - C[None]) ** 2).sum(-1); k_ = dd.argmin(1); v_ = dd[np.arange(len(P)), k_]
+        upd = v_ < best; best[upd] = v_[upd]; bi[upd] = q + k_[upd]
+    sa = (sl[bi] / L0).reshape(xx.shape); b_ = ((P - cur[bi]) * nor[bi]).sum(1).reshape(xx.shape)     # (how far along, 0..1; and across, px)
     HEAD = [0.38, 0.72, 1.0, 1.0, 1.0, 1.0, 1.0][frame]; TAIL = [0.0, 0.0, 0.0, 0.0, 0.25, 0.52, 0.7][frame]
     SW = [0.6, 0.9, 1.0, 1.12, 0.9, 0.7, 0.5][frame]; LINE = [1.0, 1.0, 0.9, 0.55, 0.3, 0.1, 0.0][frame]
-    CL = [(-1.5, 0.12, 0.8, 0.7), (-0.5, 0.0, 1.0, 1.0), (0.5, 0.04, 0.96, 0.95), (1.5, 0.16, 0.78, 0.72)]    # (across, start, end, width): the middle claws the longest
-    GAP = 0.105 * SN * big                                                                  # (between the claws)
-    a_ = (xx - S0x) * dx + (yy - S0y) * dy; b_ = (xx - S0x) * nx + (yy - S0y) * ny
-    sa = a_ / L0                                                                            # (how far down the rake, 0..1)
+    CL = [(-1.5, 0.1, 0.84, 0.72), (-0.5, 0.0, 1.0, 1.0), (0.5, 0.03, 0.97, 0.95), (1.5, 0.12, 0.86, 0.74)]    # (across, start, end, width): the middle claws the longest
+    GAP = 0.075 * SN * big                                                                  # (between the claws)
+    def at(sv, k):                                                                          # (a point of claw k, sv along)
+        q = min(len(cur) - 1, int(sv * (len(cur) - 1))); bc = k * GAP * (1 + 0.2 * sv); return cur[q] + nor[q] * bc, tan[q]
     body = np.zeros(xx.shape, bool); ends = []
     for j, (k, ua, ub, wk) in enumerate(CL):
         ua2 = ua + (ub - ua) * TAIL; ub2 = ua + (ub - ua) * HEAD
@@ -1212,8 +1226,8 @@ def stroke_tiger(frame=0, kind="cut", seed=0):
         prof = (np.clip(v / 0.3, 0, 1) ** 0.5) * (np.clip((1 - v) / 0.7, 0, 1) ** 1.2)      # (stabs in, widest a third down, a long tail)
         tv = np.clip((sa - ua2) / max(ub2 - ua2, 1e-3), 0, 1)
         prof = prof * np.clip(tv / 0.1, 0, 1) ** 0.6 * np.clip((1 - tv) / 0.1, 0, 1) ** 0.6
-        hw = 0.042 * SN * wk * big * SW * prof                                             # (half-width, px)
-        bc = k * GAP * (1 + 0.28 * v) + 0.05 * SN * big * (v - 0.5) ** 2 * 1.2 + 1.2 * np.sin(v * 9 + j)    # (fanning apart, a slight hook, a waver)
+        hw = 0.037 * SN * wk * big * SW * prof                                             # (half-width, px)
+        bc = k * GAP * (1 + 0.2 * sa) + 1.0 * np.sin(sa * 11 + j)                                 # (side by side along the curve, fanning a little, a waver)
         d = b_ - bc
         teeth = 1 + 0.35 * (np.abs(np.sin(sa * (70 + 11 * j) + j)) ** 3) * (d > 0) + 0.2 * (np.abs(np.sin(sa * (37 + 7 * j) + 2 * j)) ** 5) * (d < 0)   # (torn: teeth on one side, flaps on the other)
         g = d / np.maximum(hw * teeth, 1e-4)
@@ -1228,24 +1242,24 @@ def stroke_tiger(frame=0, kind="cut", seed=0):
     for q in range(4 if frame < 6 else 2):                                                  # thin white speed lines down the claws
         k = rnd.choice([-1.5, -0.5, 0.5, 1.5]); ua = rnd.uniform(0.1, 0.35); ub = ua + rnd.uniform(0.3, 0.5)
         if ub > HEAD or ua < TAIL: continue
-        v = np.clip((sa - ua) / (ub - ua), 0, 1); bc = k * GAP * (1 + 0.28 * v) + rnd.uniform(-2, 2)
+        v = np.clip((sa - ua) / (ub - ua), 0, 1); bc = k * GAP * (1 + 0.2 * sa) + rnd.uniform(-1.5, 1.5)
         m = body & (sa > ua) & (sa < ub) & (np.abs(b_ - bc) < 0.6 * np.sin(np.pi * v) ** 0.5 + 0.2); put(m, WHITE, 9)
     if frame == 6:
         tear = body & (np.abs(np.sin(sa * 6 * math.pi + 0.8 * np.sin(b_ * 0.3))) < 0.35); img[tear, 3] = 0; body &= ~tear; cv.level[tear] = -1
     cv.body = body
     for (k, ua2, ub2, j) in ends:                                                          # splinters flung on off each claw's end, the way it rakes
         if frame < 1: break
-        v = 1.0; bc = k * GAP * 1.28; ex = S0x + dx * ub2 * L0 + nx * bc; ey = S0y + dy * ub2 * L0 + ny * bc
+        (ex, ey), (tdx, tdy) = at(ub2, k)
         for q in range(1 + (frame >= 2) + (frame >= 4)):
-            ax = math.atan2(dy, dx) + rnd.gauss(0, 0.3); dd = rnd.uniform(5, 14) * (0.6 + 0.15 * frame)
+            ax = math.atan2(tdy, tdx) + rnd.gauss(0, 0.3); dd = rnd.uniform(5, 14) * (0.6 + 0.15 * frame)
             px_, py_ = ex + math.cos(ax) * dd, ey + math.sin(ax) * dd
             if 8 < px_ < SN - 8 and 8 < py_ < SN - 8:
                 m = waterstyle._shard(cv, px_, py_, rnd.uniform(3.5, 6.0) * big, 1.0, ax, 900 + 7 * j + q + 31 * frame); put(m, WHITE, 9)
                 put(m & np.roll(m, -2, 0) & ~np.roll(m, 2, 0), SILVER, 9)
     for q in range(2 + frame if 1 <= frame <= 5 else 0):                                    # wisps of white torn off the outer claws' edges, curling back
         k = rnd.choice([-1.5, 1.5]); sv = rnd.uniform(max(TAIL, 0.15), min(HEAD, 0.85))
-        bc = k * GAP * (1 + 0.28 * sv) + np.sign(k) * 0.05 * SN * big; bx = S0x + dx * sv * L0 + nx * bc; by = S0y + dy * sv * L0 + ny * bc
-        ox, oy = nx * np.sign(k) * 0.7 - dx * 0.7, ny * np.sign(k) * 0.7 - dy * 0.7
+        (bx, by), (tdx, tdy) = at(sv, k + np.sign(k) * 0.6); q_ = min(len(cur) - 1, int(sv * (len(cur) - 1))); nx_, ny_ = nor[q_]
+        ox, oy = nx_ * np.sign(k) * 0.7 - tdx * 0.7, ny_ * np.sign(k) * 0.7 - tdy * 0.7
         Lw = rnd.uniform(8, 14) * big; al = (xx - bx) * ox + (yy - by) * oy; pe = -(xx - bx) * oy + (yy - by) * ox
         m = (al > 0) & (al < Lw) & (np.abs(pe - 0.3 * al * al / Lw * np.sign(k)) < 0.9 * (1 - al / Lw) + 0.3); put(m, WHITE, 9)
     out = cv.finish()
