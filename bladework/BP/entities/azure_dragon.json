@@ -51,6 +51,15 @@
      ],
      "default": 0.0,
      "client_sync": true
+    },
+    "bw:emerge": {
+     "type": "float",
+     "range": [
+      0.0,
+      99.0
+     ],
+     "default": 99.0,
+     "client_sync": true
     }
    }
   },
