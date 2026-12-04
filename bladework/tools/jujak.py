@@ -94,7 +94,7 @@ def write(rp, bp):
 
 # ---- the Ghost Afterimage -----------------------------------------------------------------------------------------------
 # A frozen copy of the wielder's body in the pose of the blow (geometry.bw.player held at the striking moment of an
-# attack animation), burning with tongues of flame rising over it, nearly opaque; it holds a
+# attack animation), burning with tongues of flame rising over it, solid; it holds a
 # moment, then dissolves from one side to the other behind a white-hot burning edge. The dissolve is baked: FRAMES
 # copies of the texture, each texel gone once the front passes its place on the body (its x across the body in the
 # rest pose, a little of its height, and noise), in two directions (from the body's +x side, or its -x side). The script
@@ -149,7 +149,7 @@ def ghost_textures(geo_path, out_dir):
     xn = (np.nan_to_num(X) + 8) / 16; yn = ys / 32
     grain = rng.random((64, 64))
     for dr in (0, 1):
-        s = (1 - xn if dr == 0 else xn) * 0.78 + (1 - yn) * 0.12 + grain * 0.18          # 0 goes first
+        s = (1 - xn if dr == 0 else xn) * 0.62 + (1 - yn) * 0.1 + grain * 0.38          # 0 goes first (speckled: it breaks up ahead of the front)
         s = (s - s[used].min()) / (s[used].max() - s[used].min())
         for k in range(FRAMES):
             up = k * 1.6                                                                  # (the flames rise as it goes)
@@ -157,7 +157,7 @@ def ghost_textures(geo_path, out_dir):
             heat = np.clip(0.15 + 0.55 * f1 + 0.35 * f2 + 0.2 * border - 0.12 * outer, 0, 1)
             idx = np.clip(heat * 3.999, 0, 3.999); lo = np.floor(idx).astype(int); fr = (idx - lo)[..., None]
             rgb = GHOST_PAL[lo] * (1 - fr) + GHOST_PAL[lo + 1] * fr
-            alpha = np.where(outer, np.where(f2 > 0.55, 200, 0), 245).astype(float)    # (the overlays: licks of flame round it)
+            alpha = np.where(outer, np.where(f2 > 0.55, 255, 0), 255).astype(float)    # (solid; the overlays: licks of flame round it)
             alpha[~used] = 0
             p = -0.12 + 1.24 * k / (FRAMES - 1)                                       # the burning front
             out = np.zeros((64, 64, 4)); out[..., :3] = rgb; out[..., 3] = alpha
@@ -187,7 +187,7 @@ def ghost(rp, bp):
         open(os.path.join(rp, "render_controllers", "bw_jujak_ghost.render_controllers.json"), "w"), indent=1)
     animate = ["face"] + [{f"p{k}": f"query.property('bw:pose') == {k}"} for k in range(len(POSES))]
     json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": "bw:jujak_ghost", "materials": {"default": "entity_alphablend"},
+        "identifier": "bw:jujak_ghost", "materials": {"default": "entity_alphatest"},
         "textures": {f"f{dr * FRAMES + k}": f"textures/entity/bw_jj_ghost_{dr}_{k}" for dr in (0, 1) for k in range(FRAMES)},
         "geometry": {"default": "geometry.bw.player"},
         "animations": dict({"face": "animation.bw.jujak_ghost.face"}, **{f"p{k}": f"animation.bw.jujak_ghost.p{k}" for k in range(len(POSES))}),

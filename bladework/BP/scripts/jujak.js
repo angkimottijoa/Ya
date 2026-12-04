@@ -48,7 +48,7 @@ function cut(dim, A, B, width = 0.16, life = 0.3) {
   } catch { /* */ }
 }
 
-// the Ghost Afterimage (tools/jujak.py): the body frozen in the blow, burning, nearly opaque; it holds HOLD ticks, then
+// the Ghost Afterimage (tools/jujak.py): the body frozen in the blow, burning, solid; it holds HOLD ticks, then
 // dissolves from one side to the other a frame a tick (FRAMES - 1 of them), and the script removes it
 const POSES = 8, FRAMES = 11, HOLD = 2;
 const GHOST_S = (HOLD + FRAMES - 1) / 20;               // (s: the whole life of a ghost)
@@ -66,19 +66,23 @@ export function afterimage(dim, at, face, motion, yaw = null, pose = 0) {
     for (let k = 1; k < FRAMES; k++) system.runTimeout(() => { try { g.setProperty("bw:f", dir * FRAMES + k); } catch { /* gone */ } }, HOLD + k - 1);
     system.runTimeout(() => { try { g.remove(); } catch { /* gone */ } }, HOLD + FRAMES);
   } catch { /* an older pack */ }
-  // flakes of ember shed as the front passes: from the body's faces, in step with it
-  const v = add(add(ZERO, m, -0.55), UP, 0.35);
+  // as the front passes it breaks up: pieces of the burning body and flakes of ember fly off, scattering, in step with it
+  const v = add(add(ZERO, m, -0.9), UP, 0.45);
   const when = p => HOLD / 20 + ((FRAMES - 1) / 20) * Math.min(1, Math.max(0, 0.5 - side * ((p.x - at.x) * r.x + (p.z - at.z) * r.z)));
   let calls = 0;
   for (const [y0, y1, half] of [[1.5, 2.0, 0.25], [0.75, 1.5, 0.3], [0.0, 0.75, 0.25]]) {      // head, torso and arms, legs
     const o = add(add(at, r, -half), UP, y0), a = add(ZERO, r, 2 * half), b = V(0, y1 - y0, 0);
-    const d0 = when(o), da = when(add(o, a)) - d0;
-    flames(dim, o, a, b, 7, { kind: "flake", size: 0.08, life: 0.55, d0, da, db: 0, v: add(v, ZERO, 1.4), j: 0.6, rise: 0.3 });
-    flames(dim, o, a, b, 5, { size: 0.08, life: 0.4, d0: 0, v: V(0, 1.4, 0), j: 0.3, rise: 1.5 });   // flames licking up off it at once
-    flames(dim, o, a, b, 4, { size: 0.06, life: 0.4, d0, da, db: 0, v, j: 0.3, rise: 0.8 });
-    calls += 2;
+    const d0 = when(o), da = when(add(o, a)) - d0, T = { d0, da, db: 0 };
+    flames(dim, o, a, b, 10, { ...T, kind: "flake", size: 0.09, life: 0.6, v: add(v, ZERO, 1.6), j: 1.1, rise: 0.2 });
+    flames(dim, o, a, b, 6, { ...T, size: 0.07, life: 0.45, v, j: 0.7, rise: 0.8 });
+    flames(dim, o, a, b, 5, { size: 0.08, life: 0.4, v: V(0, 1.4, 0), j: 0.3, rise: 1.5 });     // flames licking up off it at once
+    calls += 3;
   }
-  return calls;
+  // and what it leaves: embers hanging in the air where it stood, drifting, slow to die; a little fire on the ground
+  const lo = add(add(at, r, -0.7), add(ZERO, m, -0.4), 1);
+  flames(dim, add(lo, UP, 0.1), add(ZERO, r, 1.4), V(0, 2.0, 0), 12, { kind: "flake", size: 0.06, life: 1.2, d0: HOLD / 20, v: add(UP, m, -0.3), j: 0.25, rise: 0.15 });
+  flames(dim, add(add(at, r, -0.45), UP, 0.05), add(ZERO, r, 0.9), add(ZERO, m, -0.6), 4, { size: 0.07, life: 0.8, d0: 0.25, v: ZERO, j: 0.05, rise: 0.3 });
+  return calls + 2;
 }
 
 // ---- the bird ----------------------------------------------------------------------------------------------------------
