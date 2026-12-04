@@ -87,6 +87,7 @@ def write(rp, bp):
             "uv": {"texture_width": 16, "texture_height": 64, "uv": [0, 0], "uv_size": [16, 64]}},
         "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"{AGE}<0.75"]}}, "bw_jj_blade")
     ghost(rp, bp)
+    fire_flood(rp, bp)
     for f in ("bw_jj_puff.png", "bw_jj_feather.png"):
         f = os.path.join(tx, f)
         if os.path.exists(f): os.remove(f)
@@ -215,3 +216,33 @@ def ghost(rp, bp):
             "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
             "minecraft:timer": {"time": 2.0, "looping": False, "time_down_event": {"event": "bw:despawn"}}},   # (a backstop: the script removes it)
         "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}}, open(os.path.join(bp, "entities", "jujak_ghost.json"), "w"), indent=1)
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# bw:jujak_flood - the Vermilion Bird's wave of fire: the Azure Dragon's flood (tools/vfx3d.py, the same model and its
+# growth by bw:r and bw:h) painted over in the Ember Dagger's fire - its white foam white-hot, its water flame and ember.
+FIRE_OF = {(2, 3, 9): (34, 6, 2), (4, 6, 16): (58, 10, 3), (6, 19, 48): (110, 18, 4), (11, 31, 79): (150, 22, 4),
+           (19, 58, 128): (205, 50, 10), (31, 95, 208): (235, 72, 14), (63, 192, 240): (255, 132, 30),
+           (214, 236, 252): (255, 168, 40), (255, 255, 255): (255, 226, 120)}
+
+
+def fire_flood(rp, bp):
+    from PIL import Image
+    src = np.array(Image.open(os.path.join(rp, "textures", "entity", "bw_azure_flood.png")).convert("RGBA"))
+    out = src.copy(); rgb = src[..., :3].astype(int)
+    lum = rgb @ np.array([0.2, 0.5, 0.3])                                          # (any colour not in the table: by its lightness)
+    ramp = np.array(sorted(FIRE_OF.values(), key=lambda c: sum(c)), float)
+    k = np.clip(lum / 255 * (len(ramp) - 1), 0, len(ramp) - 1)
+    lo = np.floor(k).astype(int); hi = np.minimum(lo + 1, len(ramp) - 1); t = (k - lo)[..., None]
+    out[..., :3] = (ramp[lo] * (1 - t) + ramp[hi] * t).astype(np.uint8)
+    for w, f in FIRE_OF.items():
+        out[(rgb == w).all(-1), :3] = f
+    Image.fromarray(out, "RGBA").save(os.path.join(rp, "textures", "entity", "bw_jujak_flood.png"))
+    json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+        "identifier": "bw:jujak_flood", "materials": {"default": "entity_alphatest"},
+        "textures": {"default": "textures/entity/bw_jujak_flood"}, "geometry": {"default": "geometry.bw.azure_flood"},
+        "animations": {"grow": "animation.bw.azure_flood.grow"}, "scripts": {"animate": ["grow"]},
+        "render_controllers": ["controller.render.bw.water_dragon"]}}}, open(os.path.join(rp, "entity", "bw_jujak_flood.entity.json"), "w"), indent=1)
+    e = json.load(open(os.path.join(bp, "entities", "azure_flood.json")))
+    e["minecraft:entity"]["description"]["identifier"] = "bw:jujak_flood"
+    json.dump(e, open(os.path.join(bp, "entities", "jujak_flood.json"), "w"), indent=1)
