@@ -4,7 +4,7 @@
 // air (tools/jujak.py) - and puts them a little way behind the nearest foe, facing its back, which is left dazed (with
 // none near, a dash ahead); and their blows come in a quick flurry while it burns.
 import { system, MolangVariableMap } from "@minecraft/server";
-import { alive, sfx, effect, starburst, streak, hurl, elementStroke } from "./util.js";
+import { alive, sfx, effect, starburst, streak, hurl, elementStroke, sprite, shake } from "./util.js";
 import { stun, isStunned } from "./status.js";
 import { UNSTOPPABLE } from "./config.js";
 
@@ -173,7 +173,28 @@ export function finale(player, help, base = 6) {
       }, when);
     }
   }
+  system.runTimeout(() => blast(player, help, centre(), base), BURST);          // (and in the thick of it, the fire bursts)
   return n;
+}
+
+const BURST = 14;                                       // (ticks into the finale: halfway through the cuts)
+/** A burst of fire at `c`: flames thrown out every way, a pillar, embers; what stands in it is hurt, set alight. */
+function blast(player, help, c, base) {
+  if (!alive(player)) return;
+  const dim = player.dimension, mid = V(c.x, c.y + 1, c.z);
+  sfx(player, "bw.el_fireblast", 1, 0.9); sfx(player, "bw.el_flame", 1, 0.7); shake(player, 0.6, 0.3);
+  starburst(dim, mid, 5, [1, 0.8, 0.4]); starburst(dim, mid, 3.5, [1, 0.35, 0.05]);
+  sprite(dim, "bw:el_firepillar", V(c.x, c.y + 3, c.z), 6, 0.8);
+  for (let k = 0; k < 10; k++) {                                // flames thrown out all round, and up
+    const a = k * 2 * Math.PI / 10 + rnd(-0.2, 0.2), d = V(Math.cos(a), 0, Math.sin(a));
+    flames(dim, add(mid, V(-0.4, -0.6, -0.4)), V(0.8, 0, 0), V(0, 1.0, 0.8), 6, { size: 0.16, life: 0.5, v: add(add(ZERO, d, 5.5), UP, 1.5), j: 1.2, rise: 2 });
+  }
+  flames(dim, add(mid, V(-0.6, -0.8, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 16, { size: 0.2, life: 0.6, v: V(0, 4, 0), j: 2.5, rise: 3 });
+  flames(dim, add(mid, V(-1, -0.5, -1)), V(2, 0, 0), V(0, 1, 2), 24, { kind: "flake", size: 0.08, life: 1.1, v: V(0, 2, 0), j: 4, rise: 0.3 });
+  for (let i = 0; i < 2; i++) system.runTimeout(() => {          // and the ground round it catching
+    for (let j = 0; j < 6; j++) { const a = Math.random() * 2 * Math.PI, r = rnd(0.8, 3); flames(dim, V(c.x + Math.cos(a) * r, c.y + 0.1, c.z + Math.sin(a) * r), V(0.3, 0, 0), V(0, 0, 0.3), 3, { size: 0.12, life: 0.6, v: ZERO, j: 0.2, rise: 1.5 }); }
+  }, 2 + i * 4);
+  for (const e of help?.near(mid, 3.2) ?? []) { strike(help, e, V(c.x, c.y, c.z), Math.max(1, base * 0.9)); try { e.setOnFire(4, true); } catch { /* */ } }
 }
 
 /**
