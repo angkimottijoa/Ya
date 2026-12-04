@@ -40,7 +40,7 @@ TH = 1.0                                     # (drawn: the wielder flies on thro
                                              #  on and on behind it until it is one great winding coil, done at TH)
 HOLD = 1.25                                  # (it holds, wound round and turning, until here)
 RISE = (1.2, 1.5)                            # (then lifts, still turning)
-GATHER = (1.3, 1.65)                         # (draws in on itself: the rings tighten and bunch together, turning faster)
+GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (1.6, 1.9)                          # (and drives down into the ground, head first)
 DRAIN = (1.85, 0.25)                         # (what is left above ground runs out after it)
 
@@ -71,6 +71,22 @@ def axes():
     return f, u, n, d
 
 
+def ring_axes(s, t):
+    """The plane each ring is drawn in, at s and time t: the way on along the coil (d), and the ring's other axis (e) and
+    normal (m). Not all upright: drawn at changing slants - some standing, some lying near flat, leaning every way -
+    and once drawn, as they turn, each layer rocks on its own over to another slant, so they cross one another."""
+    _, u, n, d = axes()
+    a = math.radians(58) * math.sin(2 * math.pi * 0.45 * s + 0.5)                       # (as drawn: standing, then leaning over, then flat the other way)
+    k = _ph(t, TH - 0.05, TH + 0.25); k = k * k * (3 - 2 * k)
+    a += k * math.radians(32) * math.sin(2 * math.pi * 1.1 * s + 2.2) * (0.6 + 0.4 * math.sin(2 * math.pi * 0.9 * (t - TH)))   # (rocking over as it turns)
+    b = math.radians(20) * math.sin(2 * math.pi * 0.7 * s + 1.4) * (0.4 + 0.6 * k)          # (and yawing a little, so the layers aren't all on one axis)
+    dd = math.cos(b) * d + math.sin(b) * n; nn = np.cross(dd, u); nn /= np.linalg.norm(nn)
+    if nn @ n < 0: nn = -nn
+    e = math.cos(a) * u + math.sin(a) * nn; m = np.cross(dd, e); m /= np.linalg.norm(m)
+    if m @ n < 0: m = -m
+    return dd, e, m
+
+
 def _soft(x, k=0.15): return 0.0 if x <= 0 else x * x / (2 * k) if x < k else x - k / 2     # (a start with no jolt)
 
 
@@ -88,7 +104,7 @@ def point(s, t, st):
     """Where strand `st` runs at curve parameter s (0 where it was begun, 1 where the drawing ends) at time t, in blocks
     (render space). Its stretch at s is laid down at head_inv(s), where the spear's point is then, and stays."""
     _, _, rx, _, ph, off, lag, _, _, spin, _ = st
-    _, u, n, d = axes(); tt = t - lag
+    _, u, _, _ = axes(); d, e, n = ring_axes(s, t); tt = t - lag
     gm = _ph(t, *GATHER); gm = gm * gm * (3 - 2 * gm); pl = _ph(t, *PLUNGE)
     R = 1.7 * rx * (0.8 + 0.2 * math.sin(math.pi * min(max(s, 0), 1)) ** 0.5) * (1 - 0.55 * gm)
     phi = 2 * math.pi * LOOPS * s + ph - 2 * math.pi * spin * _soft(tt - TH) - 2 * math.pi * 0.6 * gm * gm     # (turning once it is drawn; faster as it gathers)
@@ -97,7 +113,7 @@ def point(s, t, st):
     # driven down, head first: each stretch of it starting down as the one ahead of it has gone, and on into the ground
     x_ = min(max(pl * 1.6 - 0.6 * (1 - s), 0.0), 1.0); dn = x_ * x_ * x_ * (10 - 15 * x_ + 6 * x_ * x_) * (5.6 + 1.2 * rx)   # (smooth at both ends: no kink)
     c = c - u * dn
-    return c + R * (math.sin(phi) * d - math.cos(phi) * u) + n * (off * (1 - 0.6 * gm) + 0.5 * kick * (1 if off >= 0 else -1))
+    return c + R * (math.sin(phi) * d - math.cos(phi) * e) + n * (off * (1 - 0.6 * gm) + 0.5 * kick * (1 if off >= 0 else -1))
 
 
 TILT = {}                 # (main leans its face in toward the rings' axis: its bends run partly out of its plane, so its joins don't kink)
@@ -106,7 +122,7 @@ TILT = {}                 # (main leans its face in toward the rings' axis: its 
 def frame(s, t, st):
     """The card's axes at s: across the ribbon (x), its face (y), along the curve (z); turning over along the ribbon."""
     e = 1e-3; T = point(s + e, t, st) - point(s - e, t, st); T /= np.linalg.norm(T)
-    _, u, n, _ = axes()
+    n = ring_axes(s, t)[2]
     N0 = n - (n @ T) * T; N0 /= np.linalg.norm(N0)
     tw = 2 * math.pi * st[8] * s + math.radians(25) * math.sin(2 * math.pi * 1.3 * s + st[4]) + TILT.get(st[0], 0.0)
     N = math.cos(tw) * N0 + math.sin(tw) * np.cross(T, N0)
@@ -239,8 +255,8 @@ def animation():
                 g = min(max((head(t - lag) - s) / ds, 0.0), 1.0); th = min(max((s - tail(t - lag)) / 0.12, 0.0), 1.0)
                 k = np.linalg.norm(point(s + ds, t, st) - point(s, t, st)) / ln0               # (as long as its stretch of curve is now: no gaps as the rings open)
                 return [round(th, 3), 1, round(g * k, 3)] if g > 0 and th > 0 else [0, 0, 0]
-            ts = sorted(set(kt) | {head_inv(s) + lag, head_inv(s + ds) + lag, tail_inv(s - 0.12) + lag, tail_inv(s) + lag,
-                         head_inv(s) + lag - 0.001, tail_inv(s) + lag + 0.001})
+            ts = sorted(set(kt) | {head_inv(s + ds * q) + lag for q in (0.0, 0.25, 0.5, 0.75, 1.0)} | {tail_inv(s - 0.12) + lag, tail_inv(s) + lag,
+                         head_inv(s) + lag - 0.001, tail_inv(s) + lag + 0.001})      # (drawn out as one unbroken stroke: its growing edge keeps pace with the point)
             bones[f"{name}{i}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
     # the heads breaking: riding the head along the curve, growing as it runs, bursting and gone as it arrives
     for name in CAPS:

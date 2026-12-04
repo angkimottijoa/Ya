@@ -1,7 +1,7 @@
 // The Azure Spear's sneak + attack: water coils round the dash, turns, lifts, draws in on itself and is driven into
 // the ground (the model: bw:azure_coil, tools/coil3d.py). This throws its foam: glassy drops, white clumps, torn fans
 // and spray, each where the coil is at that tick and as it is moving then - torn off its running head, flung off its
-// turning rims, falling as it lifts, drawn in as it gathers, and bursting up where it strikes the ground.
+// turning rims, falling as it lifts, and bursting up where it strikes the ground.
 import { MolangVariableMap } from "@minecraft/server";
 import { COIL } from "./coil_data.js";
 import { alive, facing, rightOf, after, sfx, shake, effect, hurl } from "./util.js";
@@ -63,8 +63,8 @@ export function azureCoil(player, st, cur, h, base) {
   const END = Math.round(COIL.end * 20);
   for (let k = 1; k <= END; k++) after(k, () => {
     if (!alive(player)) return;
-    tick = k; const t = k / 20, run = t < PH.th + 0.08, hold = !run && t < PH.rise[0], rise = t >= PH.rise[0] && t < PH.gather[0] + 0.1,
-      gather = t >= PH.gather[0] + 0.1 && t < PH.plunge[0], plunge = t >= PH.plunge[0];
+    tick = k; const t = k / 20, run = t < PH.th + 0.08, hold = !run && t < PH.rise[0], rise = t >= PH.rise[0] && t < PH.plunge[0],
+      gather = false, plunge = t >= PH.plunge[0];
     for (const [name, S] of Object.entries(COIL.strands)) {
       const T = S.ticks[k], w = W8[name], lo = T.lo, hi = Math.min(T.hi, 1);
       if (hi - lo < 0.02) continue;
