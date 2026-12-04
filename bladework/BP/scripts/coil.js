@@ -2,7 +2,8 @@
 // breaks like a wave (the model: bw:azure_coil, tools/coil3d.py). This throws its foam: glassy drops, white clumps, torn fans
 // and spray, each where the coil is at that tick and as it is moving then - torn off its running head, flung off its
 // turning rims and breaking off them as white crests, and crashing into white all along it as it breaks like a wave.
-import { MolangVariableMap } from "@minecraft/server";
+import { MolangVariableMap, system } from "@minecraft/server";
+import { showLines } from "./overlay.js";
 import { COIL } from "./coil_data.js";
 import { CFG } from "./config.js";
 import { alive, facing, rightOf, after, sfx, shake, effect, hurl, elementStroke } from "./util.js";
@@ -225,7 +226,7 @@ export function azureCoil(player, st, cur, h, base) {
 
   // the dragon: on the ring round the wielder (the one its body makes wound 10 degrees a joint, the knot sat on it),
   // `deg` from their front toward their right - it comes out at 300 (left, a little ahead) and runs round behind to 90
-  let dragon = null, dprev = null, dhead = null, dway = null, dstep = 0, emerge = 0, dsz = 0.35, dpitch = 0, dgape = 0.7;     // (it comes out small and grows as it goes)
+  let dragon = null, dprev = null, dhead = null, dway = null, dstep = 0, emerge = 0, dsz = 0.2, dpitch = 0, dgape = 0.7;     // (it comes out small and grows as it goes)
   const onRing = deg => { const a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); return { x: Hw.x + (f.x * c + r.x * sn) * RK, y: Hw.y - 0.2, z: Hw.z + (f.z * c + r.z * sn) * RK }; };
   // its path: where its head has been (arc length along, and heading, turning counter-clockwise seen from above as +)
   // - the body is bent to lie along it, joint by joint, so whatever is still coming out of the knot keeps to the way the
@@ -273,7 +274,7 @@ export function azureCoil(player, st, cur, h, base) {
   after(E0, () => {
     if (!live()) return;
     const p = onRing(300); emerge = 0.3;
-    dsz = 0.35;
+    dsz = 0.2;
     try { dragon = dim.spawnEntity("bw:azure_dragon", p); dragon.setProperty("bw:size", dsz); dragon.setProperty("bw:gape", dgape); } catch { dragon = null; }
     dprev = null; steer(p, 10 * dsz, 0.15);
     sfx(player, "bw.el_roar", 0.8, 0.9); sfx(player, "bw.el_wave", 0.7, 0.7);       // (not thrown out: it slides out of the turning water)
@@ -283,7 +284,7 @@ export function azureCoil(player, st, cur, h, base) {
   // round behind the wielder: its body pours out of the knot after its head, along the ring - so far through as its head has gone
   for (let k = 1; k <= EC; k++) after(E0 + k, () => {
     if (!dragon) return;
-    const deg = 300 - 210 * Math.pow(k / EC, 1.5); dsz = 0.35 + 0.16 * k / EC;
+    const deg = 300 - 210 * Math.pow(k / EC, 1.5); dsz = 0.2 + 0.2 * Math.pow(k / EC, 1.4);
     steer(onRing(deg), 10 * dsz, 0.15);
     const p = dhead, out = nrm({ x: p.x - Hw.x, y: 0, z: p.z - Hw.z });
     piece("scatter", p, jit(add(out, { x: 0, y: 0.5, z: 0 }), 0.5), rnd(1.0, 1.6), rnd(2, 4), rnd(0.35, 0.5));
@@ -345,7 +346,7 @@ export function azureCoil(player, st, cur, h, base) {
     const me = player.location, c = { x: me.x, y: me.y + 1.1, z: me.z };
     // the dragon
     if (dragon) {
-      dsz = 0.51 + 0.49 * sm(cl(i / 32)); dgape = i < 8 ? 0.7 * (1 - i / 8) : i > HIT - 9 ? cl((i - HIT + 9) / 6) : 0;     // (jaws shut as it runs; wide as it comes down)
+      dsz = 0.4 + 0.6 * sm(cl(i / 34)); dgape = i < 8 ? 0.7 * (1 - i / 8) : i > HIT - 9 ? cl((i - HIT + 9) / 6) : 0;     // (jaws shut as it runs; wide as it comes down)
       let lat, y, fd;
       const top = from.y + 1.05 + 3.4;
       if (i <= MEET) {                                                              // (round a wide arc out to the right and in again ahead)
@@ -426,6 +427,61 @@ export function azureCoil(player, st, cur, h, base) {
     }
   });
   after(SW0 + HIT, () => { if (!alive(player)) return; const d_ = dove ?? last; finale(d_ ? { x: d_.x, y: floorY + 1.0, z: d_.z } : { x: player.location.x, y: player.location.y + 1.1, z: player.location.z }, 4.6); });   // (where the dragon comes down)
+
+  // 5. the camera (CFG.COIL_CAMERA): the whole of it staged shot by shot as an anime sequence would be - hard cuts on
+  //    the beats, tracking and orbiting between them, the lens pushed in on the impacts. Each shot gives where the eye is
+  //    and what it looks at, from where things are this tick; a cut snaps there, otherwise it glides (a spring) on from
+  //    where it was. Handed back at the end, or at once if the move is cut short.
+  if (CFG.COIL_CAMERA !== false) {
+    const KT = k => W(KN.ticks[Math.max(0, Math.min(KN.ticks.length - 1, k - KT0))].c);
+    const up = (p, h) => ({ x: p.x, y: p.y + h, z: p.z });
+    const at = (p, fr, rt, u) => ({ x: p.x + f.x * fr + r.x * rt, y: p.y + u, z: p.z + f.z * fr + r.z * rt });
+    const mix = (a, b, w) => ({ x: a.x + (b.x - a.x) * w, y: a.y + (b.y - a.y) * w, z: a.z + (b.z - a.z) * w });
+    const ez = x => { x = cl(x); return x * x * (3 - 2 * x); };
+    const S = SW0;                                                                       // (the charge, in ticks from the cast)
+    const shots = [
+      // [from tick, cut?, spring, (k, pl, x) => [eye, look]]  - pl: the wielder's feet now; x: 0..1 through the shot
+      [0, true, 0.5, (k, pl, x) => [at(pl, 2.6 - 0.6 * x, 1.5, 0.35), up(pl, 1.55)]],                                     // the stance: low, close, before them
+      [7, false, 0.22, (k, pl, x) => [at(pl, -1.0 + 1.5 * x, 7.0, 2.0 + 0.6 * x), at(pl, 2.0, 0, 1.2)]],               // drawing the coil: alongside, flying with them
+      [20, true, 0.5, (k, pl, x) => [W([9.5 - 1.5 * x, 6.5 - 1.0 * x, 1.0 + 2.0 * x]), W([0, 1.4, 6.5])]],            // the coil breaks: high and wide, the whole of it crashing
+      [38, true, 0.3, (k, pl, x) => { const a = (-60 + 160 * x) * Math.PI / 180; return [at(pl, 6.2 * Math.sin(a), 6.2 * Math.cos(a), 1.2 + 0.8 * Math.sin(Math.PI * x)), up(pl, 1.1)]; }],     // the horizontal waves: wheeling round them
+      [78, true, 0.25, (k, pl, x) => { const K = KT(k), d = nrm({ x: K.x - pl.x, y: 0, z: K.z - pl.z }), s_ = { x: -d.z, y: 0, z: d.x }, b = 3.4 - 1.0 * x;
+        return [{ x: pl.x - d.x * b - s_.x * 1.1, y: pl.y + 2.1 - 0.3 * x, z: pl.z - d.z * b - s_.z * 1.1 }, up(K, 0.1)]; }],                            // the knot: over their shoulder, creeping in
+      [104, true, 0.3, (k, pl, x) => [at(pl, 8.0 + 1.5 * x, 1.5, 0.6 + 0.6 * x), dhead ? mix(up(pl, 1.4), dhead, 0.45) : up(pl, 1.4)]],     // out of it: low before them, the dragon coming round behind
+      [S, true, 0.35, (k, pl, x) => [at(pl, -5.0, 1.6, 2.6), dhead ? mix(at(pl, 6, 0, 1), dhead, 0.55) : at(pl, 6, 0, 1)]],                // away ahead: from behind, after it
+      [S + C0 + 2, true, 0.28, (k, pl, x) => [at(pl, 3.0 + 1.0 * x, -3.6, 0.5), up(pl, 1.2)]],                                               // the spin: low and alongside, ahead of them
+      [S + Math.round((C0 + C1) / 2), true, 0.3, (k, pl, x) => [at(pl, 7.5 - 2.5 * x, 0.6, 0.35), up(pl, 1.3 + 0.8 * x)]],                     // coming on: low before them, they run at the lens
+      [S + MEET + 2, true, 0.35, (k, pl, x) => [at(pl, 2.4, 1.2, 0.15), dhead ? mix(up(pl, 2.6), dhead, 0.6) : up(pl, 4)]],                 // together: from the ground, up past them at it overhead
+      [S + WU, true, 0.4, (k, pl, x) => [at(pl, 2.5 + 1.0 * x, 7.0, 1.6 - 0.4 * x), at(pl, 3.0, 0, 1.4 - 0.6 * x)]],                       // the dive and the cut: side on, both coming down
+      [S + HIT, true, 0.6, (k, pl, x) => { const c = dove ?? at(pl, 3, 0, 0), push = 1 - 0.55 * Math.exp(-x * 9);
+        return [{ x: c.x + (r.x * 6.0 - f.x * 4.5) * push, y: floorY + 1.0 + 4.0 * ez(x), z: c.z + (r.z * 6.0 - f.z * 4.5) * push }, { x: (c.x + pl.x) / 2, y: floorY + 0.8, z: (c.z + pl.z) / 2 }]; }],     // impact: pushed in hard, then away and up over it all
+      [S + HIT + 34, true, 0, null],
+    ];
+    const free = (eye, look, ease) => { try { player.camera.setCamera("minecraft:free", ease ? { location: eye, facingLocation: look, easeOptions: { easeTime: ease, easeType: "Linear" } } : { location: eye, facingLocation: look }); } catch { /* camera API unavailable */ } };
+    const release = () => { try { player.camera.clear(); } catch { /* unavailable */ } st.camOn = false; st.cineUntil = 0; };
+    const clearOf = (eye, look) => {                                                     // (never inside a wall: drawn in toward what it looks at)
+      for (let q = 0; q < 8 && solid(eye); q++) eye = mix(eye, look, 0.25);
+      return eye;
+    };
+    const endK = shots[shots.length - 1][0];
+    st.cineUntil = system.currentTick + endK + 2;
+    let eye = null, look = null, done = false;
+    for (let k = 0; k <= endK; k++) after(Math.max(1, k), () => {
+      if (done) return;
+      if (!alive(player) || st.cur !== cur) { done = true; release(); return; }
+      let n = 0; while (n + 1 < shots.length && shots[n + 1][0] <= k) n++;
+      const [k0, cut, spring, fn] = shots[n];
+      if (!fn) { done = true; release(); return; }
+      const x = cl((k - k0) / Math.max(1, shots[n + 1][0] - k0)), [e1, l1] = fn(k, player.location, x);
+      if (k === k0 && cut) { eye = e1; look = l1; }
+      else { eye = mix(eye ?? e1, e1, spring); look = mix(look ?? l1, l1, spring); }
+      const e2 = clearOf(eye, look);
+      free(e2, look, k === k0 && cut ? 0 : 0.05);
+      if (k === k0 && cut && (n === 2 || n === 5 || n === shots.length - 2)) { try { player.camera.fade({ fadeColor: { red: 1, green: 1, blue: 1 }, fadeTime: { fadeInTime: 0, holdTime: 0, fadeOutTime: n === shots.length - 2 ? 0.35 : 0.12 } }); } catch { /* unavailable */ } }
+      if (k === S + HIT) showLines(st, system.currentTick, 10);
+      if (k === S + MEET + 2 || k === S + WU) showLines(st, system.currentTick, 5);
+    });
+  }
 
   // the end of the horizontal waves: one great wave all the way round, flat, and it crashes into white all round
   function finale(c, rad) {

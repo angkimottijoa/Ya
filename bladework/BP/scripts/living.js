@@ -1,6 +1,7 @@
 // Decides which body animation a player shows: one-shot actions (attacks, dodges, reactions) or the
 // looping stance / walk / run / guard of the weapon style they hold. Everything plays in one controller
 // so a new animation always replaces the previous one.
+import { system } from "@minecraft/server";
 import { ANIM_TICKS } from "./generated_anims.js";
 import { CLASSES } from "./moves.js";
 
@@ -23,6 +24,7 @@ export function action(player, st, name, t) {
 }
 
 function setCamera(player, st, on) {
+  if (system.currentTick < (st.cineUntil ?? 0)) return;        // (a showpiece camera is running: leave it be)
   if (!!st.camOn === on) return;
   st.camOn = on;
   try { if (on) player.camera.setCamera("minecraft:third_person"); else player.camera.clear(); } catch { /* camera API unavailable */ }
