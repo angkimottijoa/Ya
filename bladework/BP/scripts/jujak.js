@@ -1,9 +1,12 @@
 // The Vermilion Bird (주작), the Ember Dagger's sneak-twice art: for ten seconds the wielder is a blur of fire. Every
 // jump leaves a Ghost Afterimage where they stood - the body frozen in a blow, burning, that holds a moment and then
 // breaks up from one side to the other behind a white-hot edge, scattering flakes of ember, embers left hanging in the
-// air (tools/jujak.py) - and puts them behind the nearest foe, facing its back (with none near, a dash ahead).
+// air (tools/jujak.py) - and puts them a little way behind the nearest foe, facing its back, which is left dazed (with
+// none near, a dash ahead); and their blows come in a quick flurry while it burns.
 import { system, MolangVariableMap } from "@minecraft/server";
 import { alive, sfx, effect } from "./util.js";
+import { stun, isStunned } from "./status.js";
+import { UNSTOPPABLE } from "./config.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 // the blow each afterimage is frozen in, and the wielder's own
@@ -73,6 +76,9 @@ const yawTo = (from, to) => Math.atan2(-(to.x - from.x), to.z - from.z) * 180 / 
 
 const LAST = 200, COOL = 6;                            // (ticks: how long it lasts; between two blinks)
 const active = new Map();                               // (player id -> { left: ticks still to go })
+const DAZE = 30;                                        // (ticks: the foe it lands behind is stunned this long)
+/** Is the Vermilion Bird burning on this player? While it does their blows come in a quick flurry (attack.js). */
+export const blazing = id => active.has(id);
 
 /**
  * The art: ten seconds of blinks. `help` is { deal(entity, amount), near(location, radius) } (attack.js) - for finding
@@ -105,8 +111,8 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
       let to, yaw;
       if (foe) {
         const c = foe.location, d = norm(V(c.x - at.x, 0, c.z - at.z));
-        to = add(V(c.x, c.y, c.z), d, 1.5);
-        if (!free(dim, to)) to = add(V(c.x, c.y, c.z), d, 0.8);
+        to = add(V(c.x, c.y, c.z), d, 2.3);                    // (a little way off its back)
+        if (!free(dim, to)) to = add(V(c.x, c.y, c.z), d, 1.4);
         yaw = yawTo(to, c);
       } else {
         const r = player.getRotation().y * Math.PI / 180, d = V(-Math.sin(r), 0, Math.cos(r));
@@ -116,6 +122,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
       afterimage(dim, at, V(to.x - at.x || 0.01, 0, to.z - at.z), sub(to, at), player.getRotation().y, k);
       try { player.teleport(to, { keepVelocity: false, rotation: { x: 0, y: yaw } }); } catch { /* blocked */ }
       play?.(BLOW[k % BLOW.length]); k++;
+      if (foe && !UNSTOPPABLE.has(foe.typeId) && !isStunned(foe.id)) { try { stun(foe, DAZE); } catch { /* gone */ } }   // (dazed: it never saw them go)
       flames(dim, add(to, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 8, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });
       sfx(player, "bw.el_swish", 0.9, 1.3 + Math.random() * 0.3); sfx(player, "bw.el_flame", 0.6, 1.5);
     }

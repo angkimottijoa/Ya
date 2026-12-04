@@ -7,6 +7,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
+import { blazing } from "./jujak.js";
 import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
@@ -372,7 +373,7 @@ function scheduleTrail(player, st, cur) {
 
 function pickMove(player, st, w, t) {
   const cls = CLASSES[w.cls];
-  const victim = cls.exec ? stunnedTargetFor(player) : null;
+  const victim = cls.exec && !blazing(player.id) ? stunnedTargetFor(player) : null;    // (not in the Vermilion Bird: just a flurry)
   if (victim) { st.combo = 0; return { move: cls.exec, exec: victim }; }
   const open = cls.flurry ? stunnedTargetFor(player, true) : null;        // already pierced: rain blows on it
   if (open) { st.combo = 0; st.flurry = ((st.flurry ?? -1) + 1) % cls.flurry.length; return { move: cls.flurry[st.flurry], frenzy: open }; }
@@ -447,8 +448,10 @@ export function startAttack(player, st, w) {
   if (frenzy) st.flurryUntil = t + 12;
   const cur = { ...picked, w, start: t, isSkill: !!picked.isSkill, marked: new Map(), worn: false, frenzy, from: { ...player.location } };
   st.cur = cur; st.attackTick = t; st.lastCombat = t;
-  st.busyUntil = t + (frenzy ? CFG.FRENZY_TICKS : move.dur);
-  st.comboUntil = t + move.dur + CFG.COMBO_WINDOW;
+  // the Vermilion Bird burning on them (jujak.js): every blow comes quick as a flurry
+  const dur = frenzy ? CFG.FRENZY_TICKS : (blazing(player.id) && !cur.isSkill) ? Math.max(3, Math.ceil(move.dur * 0.4)) : move.dur;
+  st.busyUntil = t + dur;
+  st.comboUntil = t + dur + CFG.COMBO_WINDOW;
   action(player, st, move.anim, t);
   scheduleTrail(player, st, cur);
   efTrail(player, st, cur);                                       // (the Epic Fight-style trail trial, when chosen in the Codex)
