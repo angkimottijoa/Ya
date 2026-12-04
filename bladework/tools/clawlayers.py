@@ -79,27 +79,30 @@ def claw(name, t):
     grow = np.interp(tt, [0.03, 0.12, 0.15, 0.22, 0.5, 0.8], [0.6, 1.25, 1.25, 1.0, 1.04, 1.04])
     tail = np.interp(tt, [0.58, 0.8], [0, 1.05])                                           # (taken away from its start)
     lag = np.clip((head - S) / 0.1, 0, 1)                                                  # (still opening just behind the tip)
-    front = np.clip((S - tail) / 0.15, 0, 1)                                               # (the pointed front it is taken away by)
-    live = (S <= head) & (S >= tail) & (S > 0.003)
+    jag = (0.05 * np.sin(D * 0.22 + k) + 0.025 * np.sin(D * 0.55 + 2 * k)) * (tail > 0)   # (a few broad bites, not a comb)
+    front = np.clip((S - tail - jag) / 0.1, 0, 1)                                          # (the ragged front it is taken away by)
+    live = (S <= head) & (S >= tail + jag) & (S > 0.003)
     ex = np.clip((tt - 0.55) / 0.15, 0, 1)
     pr = np.maximum(prof(S), ex * 0.5 * np.clip((0.97 - S) / 0.08, 0, 1))
     w = pr * fat * grow * (0.3 + 0.7 * lag) * np.maximum(front, 0.35 * (front > 0))
     chip = 1 - np.clip(_n(S, k) - 0.35, 0, 1) * 0.5 * ((S > 0.3) & (S < 0.8))              # (the lower lip chipped)
-    up, dn = UP * w, DN * w * chip
+    chipU = np.clip(_n(S * 1.3, k + 9) - 0.55, 0, 1) * 2.2 * ((S > 0.2) & (S < 0.75))    # (two or three nicks in the upper lip)
+    up, dn = UP * w * (1 - 0.4 * np.clip(chipU, 0, 1)), DN * w * chip
     l1 = live & (D > -up) & (D < dn) & (DN * w > 0.8)
     for q, (s0, ang, ln) in enumerate(((0.6, 0.36, 0.05), (0.7, 0.36, 0.04))[: 1 + (name == "mid")]):   # (splinters off the lower lip)
         v = (S - s0) / ln
         off = DN * prof(np.float64(s0)) * fat * 0.7 + v * ln * 600 * ang * 0.25
         l1 |= live & (v > 0) & (v < 1) & (np.abs(D - off) < 1.8 * (1 - v) * front + 0.3) & (tail < s0)
     o2 = np.interp(tt, [0.08, 0.2, 0.55, 0.65], [0, 1, 1, 0])
-    g2 = np.clip(np.where(S < 0.2, (S - 0.07) / 0.13, (0.75 - S) / 0.55), 0, 1)
-    dn2 = DN * w * 0.42 * g2 * o2 * (1 + 0.25 * _n(S * 1.7, k + 5))
-    l2 = l1 & (D > -up * 0.2) & (D < dn2) & (dn2 > 0.7)
+    g2 = np.clip(np.where(S < 0.3, (S - 0.06) / 0.24, (0.85 - S) / 0.55), 0, 1) ** 0.7
+    cc = (dn - up) / 2; h2 = (up + dn) / 2 * 0.6 * g2 * o2
+    l2 = l1 & (D > cc - h2 * (1 + 0.15 * _n(S * 2.1, k + 3))) & (D < cc + h2 * (1 + 0.3 * _n(S * 1.7, k + 5))) & (h2 > 0.7)
     th = np.interp(tt, [0.03, 0.12, 0.5, 0.7], [1.4, 3.0, 2.6, 0]) * np.clip(pr, 0, 1) ** 0.3
-    l3 = live & (D < -up + th + 1.2) & (D > -up - 0.6) & (S > 0.02) & (S < 0.9) & (th > 0.3) & (front > 0)
+    l3 = live & (D < -up + th + 1.2) & (D > -up - 0.6) & (S > 0.06) & (S < 0.85) & (th > 0.3) & (front > 0) & (chipU < 0.15)
     l4 = np.zeros_like(l1)
     if 0 < t < 0.03:                                                                       # (the glint along the path before it tears: all three at once)
-        l3 = (np.abs(D) < 0.7) & (S > 0.02) & (S < 0.98) & ((S * 40 % 1) < 0.7)
+        g0 = t / 0.03 * 0.12; v = np.clip((S - g0) / 0.15, 0, 1)
+        l3 = (np.abs(D) < 0.4 + 1.6 * v) & (S > g0) & (S < g0 + 0.15)
     if 0.02 < tt < 0.13:                                                                   # (the smear of light ahead of the tip)
         i = int(np.searchsorted(L, head)); i = min(i, len(P) - 2); a, b = P[i], P[min(i + 6, len(P) - 1)]
         T = (b - a) / (np.linalg.norm(b - a) + 1e-9); Nn = np.array([-T[1], T[0]])
@@ -113,14 +116,14 @@ def claw(name, t):
         for q in range(8):
             sq = tops[q % len(tops)] + 0.015 * (q // max(1, len(tops))) if len(tops) else 0.3 + 0.06 * q
             i = int(np.searchsorted(L, sq)); c = P[min(i, len(P) - 1)]
-            big = q % 4 == 0; r = (5.5 if big else 2.2) * (1 - 0.6 * ph) + 0.6
+            big = q % 4 == 0; r = ((UP + DN) * fat * 0.6 if big else 5.0) * (1 - 0.6 * ph) + 0.6
             sp = rng.uniform(30, 60); dirx, diry = T0[0] * 0.8 + rng.uniform(-0.2, 0.2), T0[1] * 0.8 + 0.6
             cx, cy = c[0] + dirx * sp * ph, c[1] + DN * prof(np.float64(sq)) * fat * 0.8 + diry * sp * ph + 30 * ph * ph
             a_ = rng.uniform(0, 3) + ph * 4
             l4 |= (np.abs((XX - cx) * math.cos(a_) + (YY - cy) * math.sin(a_)) / r) + (np.abs(-(XX - cx) * math.sin(a_) + (YY - cy) * math.cos(a_)) / (r * 0.55)) < 1
     if 0.03 < tt < 0.16:                                                                   # (speed lines along the swipe, above and below)
-        a0 = max(0.0, head - 0.38); v = np.clip((S - a0) / max(head - 0.08 - a0, 1e-3), 0, 1)
-        l4 |= (np.abs(D + UP * fat * 2.6) < 0.3 + (DN + UP) * fat * 0.125 * v ** 1.5) & (S > a0) & (S < head - 0.08)
+        a0 = max(0.0, head - 0.3); v = np.clip((S - a0) / max(head - a0, 1e-3), 0, 1); fd = np.clip((0.16 - tt) / 0.05, 0, 1)
+        l4 |= (np.abs(D + UP * fat * 1.9 - 3) < (0.3 + (DN + UP) * fat * 0.125 * v ** 1.5) * fd) & (S > a0) & (S < head) & (fd > 0.1)
     if 0.6 < tt < 0.85:                                                                    # (flakes off the front as it is taken away)
         i = int(np.searchsorted(L, min(tail, 1))); i = min(i, len(P) - 1); c = P[i]
         for q in range(4):
