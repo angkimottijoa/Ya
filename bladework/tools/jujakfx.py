@@ -37,7 +37,7 @@ KINDS = {
     "ember":  dict(life=(0.2, 0.3), size=(0.05, 0.08), drag=1.2, grav=1.4, stretch=0.0, col=FIRE, fade=0.8),
     "edge":   dict(life=(0.16, 0.24), size=(0.06, 0.08), drag=4.0, grav=0.5, stretch=0.06, col=[(0, (255, 240, 190)), (0.25, (255, 120, 40)), (1, (255, 58, 16))], fade=1.5, blend=True),   # the 검기's white-hot cutting edge
     "blade":  dict(life=(0.20, 0.32), size=(0.14, 0.22), drag=4.0, grav=2.5, stretch=0.08, col=[(0, (255, 85, 22)), (0.5, (240, 45, 12)), (1, (200, 30, 0))], fade=1.3, blend=True),     # its body of flame
-    "ghost":  dict(life=(0.22, 0.32), size=(0.15, 0.19), drag=9.0, grav=1.5, stretch=0.04, col=FIRE[1:], fade=2.2, blend=True),  # the afterimage body: holds, then shrinks away      # embers drifting up
+    "ghost":  dict(life=(0.18, 0.26), size=(0.08, 0.15), drag=9.0, grav=1.5, stretch=0.04, col=FIRE[1:], fade=2.2, blend=True),  # the afterimage body: holds, then shrinks away      # embers drifting up
     "flare":  dict(life=(0.10, 0.14), size=(0.6, 0.9), drag=0, grav=0, stretch=0, col=[(0, (255, 140, 50)), (1, (220, 40, 15))], fade=1.0),
 }
 
@@ -106,6 +106,7 @@ def afterimage(sim, at, face, motion):
     ticks and burns away, flames licking off it the way they went."""
     m = np.array(motion, float); m = m / (np.linalg.norm(m) + 1e-9)
     for p in body_points(at, face):
+        if RNG.random() < 0.2: continue                                  # gaps, so the boxes show through
         sim.emit("ghost", p + RNG.normal(0, 0.015, 3), np.array([0, 0.35, 0]) - m * 0.3 + RNG.normal(0, 0.06, 3))
         if RNG.random() < 0.12: sim.emit("flick", p, -m * RNG.uniform(1.0, 2.0) + np.array([0, 1.2, 0]) + RNG.normal(0, 0.3, 3))
     sim.emit("flare", at + np.array([0, 1.0, 0]), [0, 0, 0])
@@ -160,11 +161,13 @@ def phoenix(sim, centre, face, beat=0.0, span=3.0):
     for a in np.linspace(0, 2 * math.pi, 8, endpoint=False):
         sim.emit("ghost", head + r * math.cos(a) * 0.16 + up * math.sin(a) * 0.16, up * 0.3)
     for k in range(4): sim.emit("edge", head + f * (0.18 + 0.07 * k) - up * 0.03 * k, f * 0.5)          # beak
+    for a in np.linspace(0, 2 * math.pi, 14, endpoint=False):                                  # a clean breast
+        sim.emit("ghost", head - up * 0.8 - f * 0.1 + r * math.cos(a) * 0.28 + up * math.sin(a) * 0.4, up * 0.2)
     for _ in range(6): sim.emit("edge", head - up * 0.75 - f * 0.1 + RNG.normal(0, 0.1, 3), up * 0.3)   # a white-hot heart in the breast
     for k in range(5):                                                                           # crest swept back
         u = k / 4; sim.emit("plume", head + up * (0.15 + 0.25 * u) - f * (0.2 + 0.35 * u), -f * 2 + up * 1.2)
     for k in range(8):                                                                           # neck and breast
-        u = k / 7; sim.emit("ghost", head - up * (0.25 + 0.8 * u) - f * 0.3 * u * u + RNG.normal(0, 0.05, 3), up * 0.2, 2)
+        u = k / 7; sim.emit("ghost", head - up * (0.2 + 0.35 * u) - f * 0.18 * math.sin(math.pi * u), up * 0.2)   # an S-curved neck
     wings(sim, centre - up * 0.35, face, span, 1.0, 13, 0.6, 1.2, beat=beat)
     for side in (-1, 0, 1):                                                                      # tail plumes
         for k in range(16):
@@ -200,28 +203,27 @@ def timeline():
         frm = S["pos"].copy(); afterimage(s, frm, FOE - frm, [0, 1, 0]); S["vis"] = False
     ev.append((t - 1, vanish))
     lines = []
-    for k in range(9):
-        a = k / 9 * math.pi + RNG.uniform(-0.15, 0.15); tl = RNG.uniform(-0.45, 0.45)
+    for k in range(7):
+        a = k / 7 * math.pi + RNG.uniform(-0.15, 0.15); tl = RNG.uniform(-0.45, 0.45)
         d = np.array([math.cos(a) * math.cos(tl), math.sin(tl), math.sin(a) * math.cos(tl)])
         mid = FOE + np.array([0, 1.1, 0]) + RNG.normal(0, 0.15, 3); A, B = mid - d * 7, mid + d * 7; lines.append((A, B))
         def cut(s, S, A=A, B=B):
-            s.line(A, B, 0.5, 0.22)
+            s.line(A, B, 0.4, 0.3)
             for u in np.linspace(0.35, 0.65, 8): s.emit("flick", A + (B - A) * u, np.array([0, 1.6, 0]) + RNG.normal(0, 0.4, 3))
             for _ in range(4): s.emit("spark", FOE + np.array([0, 1.1, 0]), RNG.normal(0, 3, 3))
         ev.append((t + k // 2, cut))
     t += 2
+    t += 5
     # the bird rises behind the foe, one wingbeat, and bursts
     PH = FOE + np.array([0, 2.6, 1.6])
     for q in range(8):
         ev.append((t + q, lambda s, S, q=q: phoenix(s, PH, START - FOE, beat=0.9 * math.cos(q / 7 * math.pi), span=2.2 + 0.15 * q)))
     t += 8
     def burst(s, S):
-        for A, B in lines: s.line(A, B, 0.2, 0.3)
         S["vis"] = True; S["pos"] = FOE - (FOE - START) / np.linalg.norm(FOE - START) * 3; S["face"] = FOE - S["pos"]
         for k in range(56):                                                                     # a thin ring of flame racing out over the ground
             a = k / 56 * 2 * math.pi; d = np.array([math.cos(a), 0, math.sin(a)])
             s.emit("edge", FOE + d * 1.3 + np.array([0, 0.15, 0]), d * 7)
-            if k % 2: s.emit("blade", FOE + d * 1.2 + np.array([0, 0.15, 0]), d * 6.5 + np.array([0, 1.0, 0]))
         s.emit("flare", FOE + np.array([0, 1.1, 0]), [0, 0, 0])
         for k in range(60):
             a = RNG.uniform(0, 2 * math.pi); e = RNG.uniform(-0.4, 1.0)
@@ -264,8 +266,8 @@ def figure(d, cam, at, face, col, z_off=0):
         d.rectangle((min(xs), min(ys), max(xs), max(ys)), fill=cc)
 
 
-CEL = [(205, 32, 12), (255, 96, 24), (255, 214, 92)]          # anime cel flame: red rim, vermilion body, yellow heart
-CEL_HOT = [(230, 50, 14), (255, 150, 40), (255, 248, 215)]    # the cutting edge: a white heart
+CEL = [(176, 24, 0), (255, 58, 16), (255, 214, 92)]          # anime cel flame: red rim, vermilion body, yellow heart
+CEL_HOT = [(176, 24, 0), (255, 58, 16), (255, 248, 215)]    # the cutting edge: a white heart
 
 
 def tongue(d, cx, cy, rad, tx, ty, fill):
@@ -288,23 +290,24 @@ def render(sim, S, cam, foe=True):
             kind, pos, vel, age, life, size = q; u = age / life
             x, y, z = cam.proj(pos)
             if z < 0.15 or not (-50 <= x < cam.W + 50 and -50 <= y < cam.H + 50): continue
-            keep = (1.0, 0.8, 0.5)[layer]
+            keep = (1.0, 0.8, 0.35)[layer]
             if u > keep: continue
             px = size * (1 - 0.6 * u) * cam.F / z * (0.5 if kind == "flare" else 1)
             if px < 1.5: continue
             vx, vy, _ = cam.proj(pos + vel * 0.02); dx, dy = vx - x, vy - y; dn = math.hypot(dx, dy) + 1e-9
             sp = min(1.0, np.linalg.norm(vel) / 4); tx, ty = 0 + dx / dn * sp, -1.0 * (1 - sp) + dy / dn * sp; tn = math.hypot(tx, ty) + 1e-9
             pal = CEL_HOT if kind in ("edge", "flare") else CEL
-            sc = (1.0, 0.62, 0.3)[layer] * (1 - 0.5 * u if layer else 1)
+            sc = (1.0, 0.66, 0.24)[layer] * (0.6 + 0.8 * ((id(q) >> 4) % 97) / 96) * (1 - 0.5 * u if layer else 1)
             tongue(d, x, y + px * 0.2 * layer, px / 2 * sc, tx / tn, ty / tn, pal[layer])
     for (A, B, age, life, w) in sim.lines:                        # cel blade lines: a long thin diamond, red rim, white-hot heart
         u = age / life; draw_len = min(1.0, age / 0.05)
+        if u > 0.75: continue
         (ax, ay, az), (bx, by, bz) = cam.proj(A), cam.proj(B)
         if az < 0.2 or bz < 0.2: continue
         bx, by = ax + (bx - ax) * draw_len, ay + (by - ay) * draw_len
         L = math.hypot(bx - ax, by - ay) + 1e-9; nx, ny = -(by - ay) / L, (bx - ax) / L; mx, my = (ax + bx) / 2, (ay + by) / 2
-        zm = cam.proj((A + B) / 2)[2]; hw = min(7.0, max(2.0, w * cam.F / max(zm, 2) * 0.9)) * (1 - u) ** 0.5
-        for sc, cc in ((1.0, CEL_HOT[0]), (0.6, CEL_HOT[1]), (0.28, CEL_HOT[2])):
+        zm = cam.proj((A + B) / 2)[2]; hw = min(9.0, max(3.0, w * cam.F / max(zm, 2) * 0.9)) * (1 - u * 0.6)
+        for sc, cc in ((1.0, CEL_HOT[0]), (0.7, CEL_HOT[1]), (0.18, CEL_HOT[2])):
             d.polygon([(ax, ay), (mx + nx * hw * sc, my + ny * hw * sc), (bx, by), (mx - nx * hw * sc, my - ny * hw * sc)], fill=cc)
     img = np.asarray(base, float).copy(); add = np.zeros_like(img)
     for q in sim.p:                                               # sparks and embers: small additive points
