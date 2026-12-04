@@ -172,14 +172,14 @@ if __name__ == "__main__":
 
 # ---- in game: bw:tiger_claw, the three tears as ribbons that a paw rakes in, open, close and wipe away -------------------
 FX = np.array([-1.0, 1.0, 1.0])               # (model space: x to the model's left; local z is the entity's forward, as the coil)
-K, M = 24, 3                                   # (segments a claw - each its own bone, so each can appear in turn - and quads a segment)
+K, M = 32, 4                                   # (segments a claw - each its own bone, so each can appear in turn - and quads a segment)
 PICK = [0, 1, 3, 4, 5, 6]                      # (the painted frames used: biting in, fresh, wide open, closing, closing, a hair)
 FR_AT = [0.05, 0.12, 0.30, 0.42, 0.55]         # (when each next frame comes, s)
 DELAY = {"c0": 0.025, "c1": 0.0, "c2": 0.045}  # (the middle claw leads; the others a blink behind)
 RK = 0.17                                      # (the rake: how long a claw takes from its start to its end, s)
 WIPE0, WIPE1 = 0.62, 0.30                      # (wiped away from its start, beginning at WIPE0, taking WIPE1 to its end)
 END = 1.25
-TW, TH = 320, 56                               # (each painted strip, in game: half the painting's size)
+TW, TH = 480, 84                               # (each painted strip, in game: three quarters of the painting's size)
 
 
 def appear(name, s):
