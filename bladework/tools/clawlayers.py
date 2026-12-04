@@ -560,6 +560,8 @@ def clawE(name, t):
     n_t = 5; u = (S - 0.22) / (0.8 - 0.22) * n_t; f = u % 1; idx = np.floor(u)
     size = 0.3 + 0.15 * ((idx * 2 + k) % 3) / 2                                             # (each step 30-45% of the width deep)
     dn = np.where((u >= 0) & (u < n_t), np.maximum(dn0 - size * w * (1 - f) ** 1.3, 1.0 - up), dn0)   # (a long ramp, then a sheer drop: shingles leaning to the needle)
+    nick = (S > 0.06) & (S < 0.3) & (((S * E_LEN / 3.5) + 0.4 * k) % 1 < 0.3)                # (finer 1-texel nicks toward the needle)
+    dn = np.where(nick, dn - 1.0, dn)
     across = np.clip(D / np.maximum(w, 1e-3), -1, 1)
     head = np.clip((tt - 0.02) / 0.09, 0, 1) * 1.1
     tail = np.clip((tt - 0.45) / 0.35, 0, 1) ** 1.1 * 1.1
@@ -591,7 +593,10 @@ def clawE(name, t):
             cx = P[-1][0] + rng.uniform(-6, 16) * (1 + 0.4 * q); cy = EGROUND + 1 + rng.uniform(-1, 2)   # (clustered under the fat end)
             dx, dy = EX - cx, (EY - cy) * 1.6; rr = np.hypot(dx, dy); th = np.arctan2(dy, dx); r = rng.uniform(3.2, 5.6) * (0.8 + 0.4 * ph) * (1 - 0.7 * max(0, ph - 0.6) / 0.4)
             (sw if (q + k) % 2 else sd)[...] |= (rr < r * (0.35 + 0.65 * np.abs(np.cos(th * 4 + q)) ** 4)) & (ph < 0.97)
-    return dict(l1=l1, l2=l2, l3a=l3a, l3b=l3b, chips=bits & ~l1, sw=sw, sd=sd)
+    corner = l1 & (D < -dn + 2.6) & (u >= 0) & (u < n_t) & (f < 0.3)                       # (the notch corners, for the shade in colour)
+    edge = l1 & (D < -dn + 1.0)                                                            # (the toothed edge itself, one texel)
+    rim = l1 & (D > up - 1.0)                                                              # (the clean arc's outermost texel)
+    return dict(l1=l1, l2=l2, l3a=l3a, l3b=l3b, chips=bits & ~l1, sw=sw, sd=sd, corner=corner, edge=edge, rim=rim, glint=bits & ~l1 & (tt < 0.12))
 
 
 def paintE(which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3):
@@ -636,3 +641,79 @@ def sheetE(out):
 
 if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "E":
     sheetE(sys.argv[1])
+
+
+# ---- stage 2, detail & colour (on revision E's structure) -----------------------------------------------------------
+# The punch is a near-white body: the core stays pure white; the steel and ice-blue live only in the shade (notch
+# corners and the toothed edge) and in the glow rim. Chips white with an ice edge; splats white frost and dark soot.
+F_WHITE = (255, 255, 255); F_EDGE = (214, 228, 246); F_CORNER = (150, 176, 214); F_RIM = (236, 246, 255)
+F_GLOW1 = (150, 210, 255); F_GLOW2 = (70, 120, 190); F_CHIP = (246, 250, 255); F_CHIPE = (170, 214, 255)
+F_FROST = (232, 240, 252); F_SOOT = (24, 26, 36)
+
+
+def _backdrop(kind):
+    img = np.zeros((EH, EW, 3))
+    if kind == "dark":
+        img[:] = BGC; img[EGROUND - 1:] = (62, 68, 74); return img
+    rng = np.random.default_rng(3)                                                         # (a dusk sky and grass, in texels)
+    sky = np.linspace(0, 1, EGROUND)[:, None]
+    img[:EGROUND] = (np.array([70, 58, 70]) * (1 - sky) + np.array([110, 96, 92]) * sky)[:, None, :].repeat(EW, 1)
+    g = np.array([62, 104, 52]) + rng.integers(-10, 10, (EH - EGROUND + 30, EW, 1))
+    img[EGROUND - 30:] = g; img[EGROUND - 30:EGROUND - 28] = (78, 124, 64)
+    return img
+
+
+def paintF(which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, back="dark"):
+    img = _backdrop(back)
+    ms = [clawE(n, t) for n in names]
+    def M(key):
+        m = np.zeros((EH, EW), bool)
+        for c in ms: m |= c[key]
+        return m
+    def put(m, col, a=1.0): img[m] = img[m] * (1 - a) + np.array(col) * a
+    l1 = M("l1")
+    if 4 in which:
+        put(M("sd"), F_SOOT, 0.85); put(M("sw"), F_FROST, 0.9)
+    if 3 in which:
+        put(M("l3b") & ~l1, F_GLOW2, 0.45); put(M("l3a") & ~l1, F_GLOW1, 0.7)
+    if 1 in which:
+        put(l1, F_WHITE)
+    if 2 in which:
+        put(M("edge"), F_EDGE); put(M("corner"), F_CORNER); put(M("rim") & ~M("edge"), F_RIM)
+    if 4 in which:
+        ch = M("chips"); put(ch, F_CHIP)
+        e = (np.roll(ch, 1, 0) | np.roll(ch, -1, 1)) & ~ch & ~l1; put(e, F_CHIPE, 0.55)     # (an ice edge under each chip)
+        gl = M("glint"); put(gl, F_WHITE)
+        put((np.roll(gl, 1, 1) | np.roll(gl, -1, 1)) & ~gl & ~l1, F_GLOW1, 0.6)
+    return Image.fromarray(np.repeat(np.repeat(img, PIX, 0), PIX, 1).astype(np.uint8))
+
+
+def sheetF(out):
+    pad = 12; tw = 330; im = Image.new("RGB", (pad + 4 * (tw + pad), 2600), (245, 245, 245)); d = ImageDraw.Draw(im); y = 8
+    def put(img, x, y_, lab):
+        img = img.resize((tw, int(img.height * tw / img.width)), Image.NEAREST)
+        im.paste(img, (x, y_ + 14)); d.text((x, y_), lab, fill=(0, 0, 0)); return img.height + 20
+    d.text((pad, y), "1) detail & colour, built up (middle slash, t=0.3s): white core / + steel-ice shade on the notch corners & edge / + ice glow rim / + chips, glint, frost & soot splats", fill=(0, 0, 0)); y += 18
+    for k, (lab, wh) in enumerate((("L1 white core", (1,)), ("+L2 shade (corners, edge)", (1, 2)), ("+L3 ice glow", (1, 2, 3)), ("+L4 bits", (1, 2, 3, 4)))):
+        hh = put(paintF(wh, ("mid",), 0.3), pad + k * (tw + pad), y, lab)
+    y += hh + 6
+    d.text((pad, y), "2) the swipe in colour, t=0.3s: on the night and over grass at dusk, next to the owner's reference", fill=(0, 0, 0)); y += 18
+    a = paintF(t=0.3, back="grass").resize((EW * 3, EH * 3), Image.NEAREST); im.paste(a, (pad, y))
+    ref = Image.open("/root/.claude/uploads/d0040987-1536-5be0-98ea-89f6e62f995a/de15d197-image.png").convert("RGB").crop((600, 400, 1250, 980))
+    ref.thumbnail((im.width - a.width - 3 * pad, a.height - 20)); im.paste(ref, (2 * pad + a.width, y))
+    d.text((2 * pad + a.width, y + ref.height + 4), "(the owner's reference)", fill=(0, 0, 0))
+    b = paintF(t=0.3, back="dark"); b = b.resize((ref.width, int(b.height * ref.width / b.width)), Image.NEAREST)
+    if ref.height + 24 + b.height <= a.height: im.paste(b, (2 * pad + a.width, y + ref.height + 22))
+    y += a.height + 16
+    d.text((pad, y), "3) over time in colour (over grass): glint, draw-in, 1.3x landing, hold, going from the needle, thinning into chips", fill=(0, 0, 0)); y += 18
+    times = [(0.03, "0.03s glint leads"), (0.06, "0.06s drawing in"), (0.1, "0.10s"), (0.13, "0.13s landed (1.3x)"), (0.22, "0.22s settled"),
+             (0.4, "0.40s hold"), (0.6, "0.60s going (from the needle)"), (0.7, "0.70s thinning, bursting"), (0.85, "0.85s gone")]
+    rh = int(EH * tw / EW) + 22
+    for k, (t, lab) in enumerate(times):
+        put(paintF(t=t, back="grass"), pad + (k % 4) * (tw + pad), y + (k // 4) * rh, lab)
+    y += -(-len(times) // 4) * rh + 6
+    im.crop((0, 0, im.width, y)).save(out)
+
+
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "F":
+    sheetF(sys.argv[1])
