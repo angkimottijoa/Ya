@@ -19,20 +19,23 @@ from rig import _rot
 
 FX = np.array([-1.0, 1.0, 1.0])
 DT = 0.05                                    # (key spacing)
-END = 1.9                                    # (the whole effect, seconds)
-TIMES = [round(k * DT, 3) for k in range(int(END / DT) + 1)]
-L = 18.0                                     # (how far on the wielder flies while drawing it, blocks)
-LOOPS = 7.0
+C1END = 1.9                                  # (the coil itself, drawn to breaking, seconds)
+HT0, HDUR, HL = 0.95, 3.0, 16.0               # (then it is drawn on: the horizontal waves - from when, for how long, how far on, blocks)
+HD = (2.05, 2.75)                            # (and they break from where they began: from when, over how long)
+END = 4.95                                   # (the whole effect, seconds)
+TIMES = [round(k * DT, 3) for k in range(int(C1END / DT) + 1)]
+L = 12.0                                     # (how far on the wielder flies while drawing it, blocks)
+LOOPS = 5.0
 BETA = math.radians(60)                      # (how far the loops lean out of the dash's vertical plane)
 TEX = 112                                    # (the atlas, nominal: each ribbon painted as one long strip down it)
 TEXH = 512
-K = 2                                        # (painted at K x: finer lines)
+K = 4                                        # (painted at K x: finer lines)
 DEBUG = False                                # (stage one: flat colours per layer and face, to judge the shape alone)
 
 # name, segments, radius x, width (blocks), phase (rad), offset along the loops' normal (blocks), time lag (s), start s, twists, spin (rev/s), colour row
 STRANDS = [
-    ("main",   190, 1.00, 0.60, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
-    ("second", 120, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
+    ("main",   190, 1.00, 1.00, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
+    ("second", 120, 0.72, 0.36, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
     ("thread", 84, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
 ]
 TH = 0.95                                    # (drawn: the wielder flies on through the air, the spear's point wheeling round them, and
@@ -42,7 +45,7 @@ HOLD = 1.05                                  # (it holds, wound round and turnin
 RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
-SWEEP = (1.03, 3.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
+SWEEP = (3.97, 3.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
 DRAIN = (1.05, 0.8)                          # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 
@@ -73,20 +76,20 @@ def axes():
 
 
 def ring_axes(s, t):
-    """The plane each ring is drawn in, at s and time t: the way on along the coil (d), and the ring's other axis (e) and
-    normal (m). Not all upright: drawn at changing slants - some standing, some lying near flat, leaning every way -
-    and once drawn, as they turn, each layer rocks on its own over to another slant, so they cross one another."""
-    _, u, n, d = axes()
-    a = math.radians(58) * math.sin(2 * math.pi * 1.0 * s + 0.5)                       # (as drawn: standing, then leaning over, then flat the other way)
-    hz = _ph(s, 0.4, 1.0); hz = hz * hz * (3 - 2 * hz)
-    a = (1 - hz) * a + hz * math.radians(78 + 10 * math.sin(2 * math.pi * 2.0 * s))       # (and more and more lying flat toward its end: rings across, not up)
+    """The plane each loop is drawn in, at s and time t: the way on along it (d), its other axis (e) and its normal (m).
+    Laid out across, not up: every loop lies near flat - great horizontal loops, as the cut's water is flung round in the
+    air - each tilted a little its own way (rolled and pitched, and yawed so they don't all point one way), so the loops
+    cross over and under one another like knotted ribbons; once drawn, as they turn, each rocks a little."""
+    f, u, _, _ = axes(); l = np.array([1.0, 0.0, 0.0])
+    b = math.radians(30) * math.sin(2 * math.pi * 0.8 * s + 1.4)                          # (yawed)
+    dd = math.cos(b) * f + math.sin(b) * l; side = np.cross(dd, u); side /= np.linalg.norm(side)
     k = _ph(t, TH - 0.05, TH + 0.25); k = k * k * (3 - 2 * k)
-    a += (1 - 0.6 * hz) * k * math.radians(32) * math.sin(2 * math.pi * 2.4 * s + 2.2) * (0.6 + 0.4 * math.sin(2 * math.pi * 0.9 * (t - TH)))   # (rocking over as it turns)
-    b = math.radians(20) * math.sin(2 * math.pi * 1.6 * s + 1.4) * (0.4 + 0.6 * k)          # (and yawing a little, so the layers aren't all on one axis)
-    dd = math.cos(b) * d + math.sin(b) * n; nn = np.cross(dd, u); nn /= np.linalg.norm(nn)
-    if nn @ n < 0: nn = -nn
-    e = math.cos(a) * u + math.sin(a) * nn; m = np.cross(dd, e); m /= np.linalg.norm(m)
-    if m @ n < 0: m = -m
+    a = math.radians(40) * math.sin(2 * math.pi * 1.3 * s + 0.5) * (0.6 + 0.4 * math.sin(2 * math.pi * 0.7 * s + 1.0)) + k * math.radians(12) * math.sin(2 * math.pi * 2.1 * s + 2.2) * (0.6 + 0.4 * math.sin(2 * math.pi * 0.9 * (t - TH)))   # (rolled)
+    c = math.radians(28) * math.sin(2 * math.pi * 0.9 * s + 2.0)                         # (pitched)
+    e = math.cos(a) * side + math.sin(a) * u
+    dd = math.cos(c) * dd + math.sin(c) * u; dd = dd - (dd @ e) * e; dd /= np.linalg.norm(dd)
+    m = np.cross(dd, e); m /= np.linalg.norm(m)
+    if m @ u < 0: m = -m
     return dd, e, m
 
 
@@ -94,13 +97,18 @@ def _soft(x, k=0.15): return 0.0 if x <= 0 else x * x / (2 * k) if x < k else x 
 
 
 def centre(s, t):
-    """The middle of the rings at s, at time t: the way the wielder flies while drawing them (they ride it, at the head) -
-    on, up in a long arc and back down, swaying from side to side; later lifted, drawn together and driven down."""
+    """The middle of the loop being drawn at s: wheeling on ahead and swinging wide from side to side, rising and falling
+    a little - slowly against the loops' size, so each loop overlaps the one before (as the cut's water knots on itself)."""
     f, u, _, _ = axes(); l = np.array([1.0, 0.0, 0.0])
-    ri = _ease_out(_ph(t, *RISE)); gm = _ph(t, *GATHER); gm = gm * gm * (3 - 2 * gm)
-    sg = s + (1.0 - s) * 0.7 * gm                                                       # (the loops bunching up toward one place)
-    kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)
-    return f * (1.0 + L * sg) + u * (2.0 + 2.2 * math.sin(math.pi * min(max(sg, 0), 1)) ** 0.9 + 0.5 * kick + 0.9 * ri) + l * 2.0 * math.sin(2 * math.pi * 1.5 * sg) * (1 - gm)
+    return f * (1.0 + L * s) + l * 3.2 * math.sin(2 * math.pi * 0.6 * s) + u * (2.2 + 0.8 * math.sin(math.pi * min(max(s, 0), 1)))
+
+
+def rider(t):
+    """Where the wielder is while drawing it (what coil.js carries them to, less 1 for the feet): not at the loops' middle -
+    the loops are wider than the spear reaches - but in toward it from the point, a spear's reach away, so the point is
+    where the water is laid down."""
+    h = head(t); q = point(max(h, 0.0), t, SD["main"]); c = centre(h, t); v = q - c; v[1] = 0.0; n = np.linalg.norm(v)
+    return c if n < 2.0 else q - v / n * 2.0 + np.array([0.0, c[1] - q[1], 0.0])
 
 
 def point(s, t, st):
@@ -109,14 +117,55 @@ def point(s, t, st):
     _, _, rx, _, ph, off, lag, _, _, spin, _ = st
     _, u, _, _ = axes(); d, e, n = ring_axes(s, t); tt = t - lag
     gm = _ph(t, *GATHER); gm = gm * gm * (3 - 2 * gm); pl = _ph(t, *PLUNGE)
-    R = 1.7 * rx * (0.8 + 0.2 * math.sin(math.pi * min(max(s, 0), 1)) ** 0.5) * (1 - 0.55 * gm)
+    R = 2.9 * rx * (0.85 + 0.15 * math.sin(math.pi * min(max(s, 0), 1)) ** 0.5) * (1 - 0.55 * gm)
     phi = 2 * math.pi * LOOPS * s + ph - 2 * math.pi * spin * _soft(tt - TH) - 2 * math.pi * 0.6 * gm * gm     # (turning once it is drawn; faster as it gathers)
-    kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)
+    kick = 0.0
     c = centre(s, t)
     # driven down, head first: each stretch of it starting down as the one ahead of it has gone, and on into the ground
     x_ = min(max(pl * 1.6 - 0.6 * (1 - s), 0.0), 1.0); dn = x_ * x_ * x_ * (10 - 15 * x_ + 6 * x_ * x_) * (5.6 + 1.2 * rx)   # (smooth at both ends: no kink)
     c = c - u * dn
     return c + R * (math.sin(phi) * d - math.cos(phi) * e) + n * (off * (1 - 0.6 * gm) + 0.5 * kick * (1 if off >= 0 else -1))
+
+
+# ---- the horizontal waves (횡 물결): drawn on from where the coil ends, the wielder spinning flat in the air at their middle
+#      and the spear's point wheeling round level, laying ring on ring of water lying near flat - each a little tilted -
+#      as they fly on; once laid down they stay where they were drawn (static cards) and break from where they began
+HSTRANDS = [
+    ("hmain",   200, 1.00, 1.15, 0.0,  0.00, 0.00, 0.0, 0.0, 0.0, 0),
+    ("hsecond", 120, 0.78, 0.40, 1.0,  0.35, 0.07, 0.0, 1.0, 0.0, 1),
+    ("hthread", 80, 1.22, 0.14, -0.6, -0.35, 0.03, 0.0, 0.0, 0.0, 2),
+]
+def HTURN(x): return 540 * x + 60 * x * x                      # (how far the point has wheeled round, degrees, x s into them: two turns a second rising to three; coilpose and coil.js the same)
+PSI0 = 17.0                                                     # (where the held spear's point is, degrees from the right toward the front, the body unturned: coilpose)
+def hhead(t): return min(max((t - HT0) / HDUR, 0.0), 1.0)
+def htail(t): return min(max((t - HD[0]) / HD[1], 0.0), 1.0)
+
+
+def hcentre(s):
+    f, u, _, _ = axes(); l = np.array([1.0, 0.0, 0.0])
+    return centre(1.0, HT0) + u * (0.25 + 0.5 * math.sin(math.pi * s)) + f * HL * s + l * 1.2 * math.sin(2 * math.pi * 0.8 * s)
+
+
+def hnormal(s):
+    f, u, _, _ = axes(); l = np.array([1.0, 0.0, 0.0])
+    a = math.radians(28) * math.sin(2 * math.pi * 0.9 * s + 0.7); b = 2 * math.pi * 0.55 * s + 0.8      # (tipped over diagonally, now this way now that)
+    m = u * math.cos(a) + (f * math.cos(b) + l * math.sin(b)) * math.sin(a); return m / np.linalg.norm(m)
+
+
+def hpoint(s, st):
+    f, u, _, _ = axes(); l = np.array([1.0, 0.0, 0.0]); m = hnormal(s)
+    psi = math.radians(PSI0 + HTURN(s * HDUR)) + st[4]
+    D = l * math.cos(psi) + f * math.sin(psi); D = D - (D @ m) * m; D /= np.linalg.norm(D)
+    R = 2.25 * st[2] * (1 + 0.15 * s) * (0.94 + 0.06 * math.sin(2 * math.pi * 2.3 * s))
+    return hcentre(s) + R * D + m * st[5]
+
+
+def hframe(s, st):
+    e = 1e-4; T = hpoint(s + e, st) - hpoint(s - e, st); T /= np.linalg.norm(T)
+    n = hnormal(s); N0 = n - (n @ T) * T; N0 /= np.linalg.norm(N0)
+    tw = 2 * math.pi * st[8] * s * 3 + math.radians(25) * math.sin(2 * math.pi * 3.9 * s + st[4])
+    N = math.cos(tw) * N0 + math.sin(tw) * np.cross(T, N0)
+    return np.stack([np.cross(N, T), N, T], axis=1)
 
 
 TILT = {}                 # (main leans its face in toward the rings' axis: its bends run partly out of its plane, so its joins don't kink)
@@ -180,6 +229,12 @@ def geometry():
             bones.append({"name": f"{name}{i}", "parent": "root", "pivot": [0, 0, 0], "cubes": [{
                 "origin": [-w / 2, -0.05, -0.04 * ln], "size": [w, 0.1, ln * 1.08],
                 "uv": _uv(st, i, len(segs))}]})
+    for st in HSTRANDS:
+        name, _, _, wid = st[:4]; segs = _segs(st); base = name[1:]
+        for i, (s, ds) in enumerate(segs):
+            ln = np.linalg.norm(hpoint(s + ds, st) - hpoint(s, st)) * 16; w = wid * 16
+            bones.append({"name": f"{name}{i}", "parent": "root", "pivot": [0, 0, 0], "cubes": [{
+                "origin": [-w / 2, -0.05, -0.04 * ln], "size": [w, 0.1, ln * 1.08], "uv": _uv(SD[base], i, len(segs))}]})
     for name, (u, v, cw) in CAPS.items():                                          # (the head breaking: two crossed cards of foam)
         st = SD[name]; w = st[3] * 16 * 1.25; lc = 0.6 * 16
         for k in range(2):
@@ -195,7 +250,7 @@ def geometry():
                    "down": {"uv": [CREST[1], round(v0, 3)], "uv_size": [cw, round(v1 - v0, 3)]}}}]})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.azure_coil", "texture_width": TEX, "texture_height": TEX if DEBUG else TEXH,
-                        "visible_bounds_width": 46, "visible_bounds_height": 14, "visible_bounds_offset": [0, 2.5, -10]},
+                        "visible_bounds_width": 72, "visible_bounds_height": 16, "visible_bounds_offset": [0, 3, -16]},
         "bones": bones}]}
 
 
@@ -203,6 +258,7 @@ def _lerp(a, b, f): return [x + (y - x) * f for x, y in zip(a, b)]
 
 
 SD = {st[0]: st for st in STRANDS}
+HSD = {st[0]: st for st in HSTRANDS}
 FINE = sorted(set(TIMES) | {round(DRAIN[0] + k * 0.025, 3) for k in range(int(DRAIN[1] / 0.025) + 1)} | {round(k * 0.025, 3) for k in range(int(TH / 0.025) + 1)})   # (closer keys while it drives down)
 CREST_ON = False                                                                # (a row of crest cards on main: tried; flat plates on a curve read as broken blocks, so its rim is painted as thin lines instead)
 CRW = 0.15                                                                      # (the crest's height, blocks)
@@ -293,6 +349,17 @@ def animation():
             return [round(th * (0.6 + 0.4 * g), 3), 1, round(g * k, 3)] if g > 0 and th > 0 else [0, 0, 0]
         ts = sorted(set(kt) | {head_inv(s), head_inv(s + ds), tail_inv(s - 0.18), tail_inv(s), head_inv(s) - 0.001, tail_inv(s) + 0.001})
         bones[f"crest{j}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
+    for st in HSTRANDS:
+        name, lag = st[0], st[6]
+        for i, (s, ds) in enumerate(_segs(st)):
+            sm = s + ds / 2; e = euler(hframe(sm, st)); P0 = hpoint(s, st)
+            def scale(t, s=s, ds=ds, lag=lag):
+                g = min(max((hhead(t - lag) - s) / ds, 0.0), 1.0); th = min(max((s - htail(t - lag)) / 0.12, 0.0), 1.0)
+                return [round(th, 3), 1, round(g, 3)] if g > 0 and th > 0 else [0, 0, 0]
+            a = HT0 + lag + s * HDUR; b = HD[0] + lag + s * HD[1]
+            ts = sorted({0.0, a - 0.001, a, a + ds * HDUR * 0.5, a + ds * HDUR, b - 0.12 * HD[1], b - 0.06 * HD[1], b, b + 0.001, END})
+            bones[f"{name}{i}"] = {"position": [round(x, 2) for x in P0 * 16 * FX], "rotation": [round(x, 1) for x in e],
+                                   "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
     animation.worst = worst
     # turned to face the way it was cast, whatever the entity's own body is turned to (a body turns slowly after a spawn,
     # so it can't be trusted): the root is set to the cast yaw less the body's
@@ -608,8 +675,14 @@ CAPS = {"main": (64, 0, 32), "second": (64, 64, 24)}                            
 
 def _paint():
     a = np.zeros((TEXH * K, TEX * K, 4))
+    tex = os.path.join(os.path.dirname(__file__), "..", "RP", "textures", "particle")
     for name, nstr, seed in (("main", 8, 1), ("second", 4, 2), ("thread", 1, 3)):
         fu, bu, w = COLS[name]
+        band = {"main": (58, 128), "second": (60, 100), "thread": None}[name]        # (main: the whole cut, foam and all; second: its inner strands)
+        if band and os.path.exists(tex):
+            a[:, fu * K:(fu + w) * K] = _strip_from(_unwrap_tiles(tex, w, *band), w, seed)
+            a[:, bu * K:(bu + w) * K] = _strip_from(_unwrap_tiles(tex, w, *band, back=True), w, seed)
+            continue
         a[:, fu * K:(fu + w) * K] = _strip(w, seed, nstr, True, name)
         a[:, bu * K:(bu + w) * K] = _strip(w, seed, nstr, False, name)
     a[:, CREST[0] * K:(CREST[0] + 8) * K] = _crest_strip(8, 5, True)
@@ -621,6 +694,69 @@ def _paint():
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
 
 
+def _unwrap_tiles(rp_tex, W, r0, r1, th0=-95.0, th1=25.0, back=False):
+    """The Azure cut's own picture (its finished frames), unrolled: the crescent of water round the picture's middle laid
+    out straight - inner calm edge at x 0, the foam breaking off its outer edge at x W - so the coil's ribbon is painted
+    exactly as the cut is (as the slash's water: banded strands, white foam bursting off it, spray). Several frames and
+    kinds of cut give the tiles, so it doesn't repeat."""
+    tiles = []
+    for name, frames in (("bw_el_stroke_azure_full", (5, 6)), ("bw_el_stroke_azure_twin_full", (6,)), ("bw_el_stroke_azure_great_full", (6,)), ("bw_el_stroke_azure_streak_full", (5,))):
+        path = os.path.join(rp_tex, name + ".png")
+        if not os.path.exists(path): continue
+        im = np.array(Image.open(path).convert("RGBA")).astype(float)
+        for fr in frames:
+            pic = im[:, 256 * fr:256 * (fr + 1)]
+            Wp = W * K; Lp = int(round(math.radians(th1 - th0) * (r0 + r1) / 2 * Wp / (r1 - r0)))
+            yy, xx = np.mgrid[0:Lp, 0:Wp].astype(float)
+            th = np.radians(th0 + (th1 - th0) * (yy + 0.5) / Lp)
+            # (straightened: the crescent swells in its middle and thins to its ends, so across it, at each angle, it runs
+            #  from its own inner edge to its own outer edge - the strands lie along the strip, not across it)
+            A = pic[..., 3] > 0; gy, gx = np.mgrid[0:256, 0:256]; R_ = np.hypot(gx - 128, gy - 128); T_ = np.degrees(np.arctan2(gy - 128, gx - 128))
+            angs = np.linspace(th0, th1, 60); ins, outs = [], []
+            for a_ in angs:
+                m = A & (np.abs(T_ - a_) < 3) & (R_ > 50)
+                ins.append(np.percentile(R_[m], 3) if m.sum() > 10 else r0); outs.append(np.percentile(R_[m], 97) if m.sum() > 10 else r1)
+            k_ = np.ones(9) / 9; ins = np.convolve(np.pad(ins, 4, mode="edge"), k_, "valid"); outs = np.convolve(np.pad(outs, 4, mode="edge"), k_, "valid")
+            q = (yy + 0.5) / Lp * (len(angs) - 1); ri = np.interp(q, np.arange(len(angs)), ins); ro = np.interp(q, np.arange(len(angs)), outs)
+            lo_, hi_ = (r0 - 58) / 70, (r1 - 58) / 70                                    # (the band of it wanted, as a share across)
+            r = ri + (ro - ri) * (lo_ + (hi_ - lo_) * (xx + 0.5) / Wp)
+            px = np.clip(np.round(128 + r * np.cos(th)).astype(int), 0, 255); py = np.clip(np.round(128 + r * np.sin(th)).astype(int), 0, 255)
+            t = pic[py, px].copy()
+            if back: t[..., :3] *= 0.72
+            tiles.append(t)
+    return tiles
+
+
+def _strip_from(tiles, W, seed):
+    import random as _r
+    rng = _r.Random(seed); H_ = TEXH * K; out = np.zeros((H_, W * K, 4)); y = 0; order = list(range(len(tiles)))
+    t0 = tiles[seed % len(tiles)]; flip = False             # (one tile, laid end to end mirrored each time: every join runs on unbroken)
+    while y < H_:
+        t = t0[::-1] if flip else t0; flip = not flip
+        n = min(len(t), H_ - y); out[y:y + n] = t[:n]; y += n
+    out[..., 3] = np.where(out[..., 3] > 127, 255, 0)
+    return out
+
+
+GLOW = {INK: (96, 214, 255), DEEP: (10, 34, 112), NAVY: (18, 58, 168), DARK: (28, 92, 214), BASE: (46, 140, 255), HI: (150, 236, 255)}
+
+
+def _glow(a):
+    """The water lit from within: its ink outline turned to a bright cyan rim (and white where it meets the light), the
+    bands lifted to glowing royal and electric blue, a white-hot core line where the cyan streaks run; flecks of light."""
+    rgb = a[..., :3].copy(); on = a[..., 3] > 0; out = rgb.copy()
+    for c, g in GLOW.items(): out[on & (np.abs(rgb - np.array(c)).sum(-1) < 3)] = g
+    ink = on & (np.abs(rgb - np.array(INK)).sum(-1) < 3)
+    nb = np.zeros(on.shape, int)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): nb += np.roll(np.roll(on & ~ink, dy, 0), dx, 1)
+    hot = ink & (nb >= 2) & (_noise(np.arange(on.shape[0])[:, None] * 0.05 + 0 * np.arange(on.shape[1])[None, :], 1.0, 77) > 0.55)
+    out[hot] = (232, 250, 255)
+    hi = on & (np.abs(rgb - np.array(HI)).sum(-1) < 3)
+    core = hi & np.roll(hi, 1, 1) & np.roll(hi, -1, 1); out[core] = (236, 252, 255)
+    a[..., :3] = out
+    return a
+
+
 def table():
     """The coil, sampled every tick for the script that throws its foam (BP/scripts/coil_data.js): for each strand, points
     at fixed s along it (right, up, forward, blocks from where it was cast), the way out from its rings' axis there, and
@@ -629,7 +765,7 @@ def table():
     rnd = lambda v: [round(float(v[0]), 2), round(float(v[1]), 2), round(float(-v[2]), 2)]      # (render x, y, z -> right, up, forward)
     for st in STRANDS:
         name, lag = st[0], st[6]; NS = 24 if name == "main" else 16; ticks = []
-        for k in range(int(END * 20) + 1):
+        for k in range(int(C1END * 20) + 1):
             t = k / 20; pts = []
             for j in range(NS + 1):
                 s = j / NS; P = point(s, t, st)
@@ -639,7 +775,15 @@ def table():
             lo = tail(t - lag) if t >= DRAIN[0] else 0.0; hi = head(t - lag) if t > lag else 0.0
             ticks.append({"lo": round(lo, 3), "hi": round(hi, 3), "p": pts})
         out["strands"][name] = {"lag": lag, "ticks": ticks}
-    out["rider"] = [rnd(centre(head(k / 20), k / 20)) for k in range(int(TH * 20) + 1)]      # (where the wielder is, flying it: the rings' middle at the head)
+    for st in HSTRANDS:                                                                  # (the horizontal waves: where they are drawn, once - they stay - and how much shows each tick)
+        name, lag = st[0], st[6]; NS = 48 if name == "hmain" else 32; pts = []
+        for j in range(NS + 1):
+            s = j / NS; P = hpoint(s, st); o = P - hcentre(s); o = o - (o @ hnormal(s)) * hnormal(s); o /= (np.linalg.norm(o) or 1.0)
+            pts.append(rnd(P) + rnd(o))
+        ticks = [{"lo": round(htail(k / 20 - lag), 3), "hi": round(hhead(k / 20 - lag), 3)} for k in range(int(END * 20) + 1)]
+        out["strands"][name] = {"lag": lag, "static": pts, "ticks": ticks}
+    out["h"] = {"t0": HT0, "dur": HDUR, "psi0": PSI0}
+    out["rider"] = [rnd(rider(k / 20) if k / 20 <= TH else hcentre(hhead(k / 20)) - np.array([0.0, 0.25, 0.0])) for k in range(int((HT0 + HDUR) * 20) + 1)]      # (where the wielder is, flying it: the rings' middle at the head)
     return out
 
 

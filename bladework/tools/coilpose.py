@@ -29,7 +29,7 @@ def _tip(to_rig, p):
 def target(t):
     """Where the point must be at t, in pixels from the wielder's feet (rig space: x right, y up, -z forward)."""
     st = coil3d.SD["main"]; h = coil3d.head(t)
-    c = coil3d.centre(h, t); q = coil3d.point(max(h, 0.0), t, st)
+    c = coil3d.rider(t); q = coil3d.point(max(h, 0.0), t, st)
     return (q - c + np.array([0.0, 1.0, 0.0])) * 16
 
 
@@ -63,18 +63,29 @@ def keys(P, to_rig, S):
         prev = v.copy(); out.append((round(t, 3), _pose(P, base, [round(float(x), 1) for x in v])))
     keys.worst = worst
     turn = round(float(v[1]) / 360) * 360       # (the nearest whole turn to where it ended)
-    # then the horizontal waves: the wielder spins on, flat, the spear held straight out to the right at the chest, so its
-    # point sweeps round level - two turns a second, faster toward the end - and the water it throws is laid down there
-    # (coil.js: each wave starts where the point is, SPIN_AT); then lands in the stance
+    # then the horizontal waves (coil3d.HSTRANDS): the wielder spins flat at their middle, the spear held straight out to the
+    # right at the chest, so its point wheels round level where the water is laid (coil3d.HTURN; +root y turns it
+    # clockwise seen from above, so the body turns by -HTURN to carry the point counter-clockwise)
+    spin = P(base, root=[0, turn, 0], w=[6, 0, 0], ra=[-90, 0, -90], rf=0, it=[0, 0, 0], grip=False, **dict(ll=[-30, -6, -3], ls=50, rl=[-6, 16, 5], rs=40))
+    h0, hd = coil3d.HT0, coil3d.HDUR
+    out.append((round(h0 + 0.04, 3), P(spin, root=[0, turn - coil3d.HTURN(0.04), 0])))
+    n = int(round(hd / 0.05))
+    for i in range(1, n + 1):
+        x = i * 0.05
+        sx = min(x / hd, 1.0); st = coil3d.HSD["hmain"]
+        dh = float((coil3d.hpoint(sx, st) - coil3d.hcentre(sx))[1])                  # (the loop tipped: the point is above or below the chest there - the arm follows it)
+        ax = -90 - math.degrees(math.asin(max(-0.95, min(0.95, (dh + 0.25) / 2.1))))
+        out.append((round(h0 + x, 3), P(spin, root=[3 * math.sin(i * 0.6), turn - coil3d.HTURN(x), 0], w=[6 + 3 * math.sin(i * 0.4), 8 * math.sin(i * 0.27), 0], ra=[ax, 0, -90])))
+    turn -= coil3d.HTURN(hd)                    # (nine whole turns: facing as before)
+    # then the horizontal slashes: spinning on the same way, wave after wave of water flung flat round them (coil.js)
     t0, dur = coil3d.SWEEP
-    spin = P(base, root=[0, turn, 0], w=[6, 0, 0], ra=[-90, 0, 90], rf=-6, it=[0, 0, 0], grip=False, **dict(ll=[-30, -6, -3], ls=50, rl=[-6, 16, 5], rs=40))
-    out.append((round(t0 + 0.06, 3), spin))
+    out.append((round(t0 + 0.06, 3), P(spin, root=[0, turn, 0])))
     n = int(round(dur / 0.05))
     for i in range(1, n + 1):
         t = t0 + 0.06 + i * 0.05
-        out.append((round(t, 3), P(spin, root=[4 * math.sin(i * 0.7), turn + spin_angle(t - t0 - 0.06), 0], w=[6 + 4 * math.sin(i * 0.45), 10 * math.sin(i * 0.3), 0])))
-    end = t0 + 0.06 + n * 0.05; last = turn + spin_angle(end - t0 - 0.06); land = round(last / 360) * 360
-    out += [(round(end + 0.15, 3), P(spin, root=[0, land, 0], w=[-6, 0, 0], ra=[-60, 0, 60])), (round(end + 0.45, 3), P(S, root=[0, land, 0]))]
+        out.append((round(t, 3), P(spin, root=[4 * math.sin(i * 0.7), turn - spin_angle(t - t0 - 0.06), 0], w=[6 + 4 * math.sin(i * 0.45), 10 * math.sin(i * 0.3), 0])))
+    end = t0 + 0.06 + n * 0.05; land = round((turn - spin_angle(end - t0 - 0.06)) / 360) * 360
+    out += [(round(end + 0.15, 3), P(spin, root=[0, land, 0], w=[-6, 0, 0], ra=[-60, 0, -60])), (round(end + 0.45, 3), P(S, root=[0, land, 0]))]
     return out
 
 

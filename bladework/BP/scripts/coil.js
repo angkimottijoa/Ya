@@ -7,7 +7,7 @@ import { COIL } from "./coil_data.js";
 import { alive, facing, rightOf, after, sfx, shake, effect, hurl, elementStroke } from "./util.js";
 
 const V = { crown: 3, fan: 3, chunk: 3, beads: 3, mist: 2, lace: 2, drop: 6, puff: 6, scatter: 4, dissolve: 3 };
-const W8 = { main: 1, second: 0.7, thread: 0.4 };            // (how much each strand throws)
+const W8 = { main: 1, second: 0.7, thread: 0.4, hmain: 1, hsecond: 0.7, hthread: 0.4 };            // (how much each strand throws)
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const nrm = d => { const l = Math.hypot(d.x, d.y, d.z) || 1; return { x: d.x / l, y: d.y / l, z: d.z / l }; };
@@ -34,7 +34,9 @@ export function azureCoil(player, st, cur, h, base) {
     try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { flying = false; }
   });
 
+  const THIN = { drop: 0.45, mist: 0.3, scatter: 0.25, puff: 0.15 };       // (a budget: so many pieces fly that some of the commonest are let go, for the frame rate)
   const piece = (kind, p, d, size, speed, life) => {
+    if (Math.random() < (THIN[kind] ?? 0)) return;
     if (p.y < floorY + 0.05) p = { x: p.x, y: floorY + 0.05, z: p.z };
     const n = nrm(d);
     try {
@@ -46,8 +48,8 @@ export function azureCoil(player, st, cur, h, base) {
   };
   // a strand at tick k, at s: where it is, the way out from its rings, and how it moves (blocks/s)
   const sample = (S, k, s) => {
-    const T = S.ticks[k].p, n = T.length - 1, x = Math.min(Math.max(s, 0), 1) * n, i = Math.min(n - 1, Math.floor(x)), q = x - i;
-    const L = j => { const a = S.ticks[j].p[i], b = S.ticks[j].p[i + 1]; return a.map((c, m) => c + (b[m] - c) * q); };
+    const T = S.static ?? S.ticks[k].p, n = T.length - 1, x = Math.min(Math.max(s, 0), 1) * n, i = Math.min(n - 1, Math.floor(x)), q = x - i;
+    const L = j => { const Q = S.static ?? S.ticks[j].p, a = Q[i], b = Q[i + 1]; return a.map((c, m) => c + (b[m] - c) * q); };
     const now = L(k), was = L(Math.max(0, k - 1));
     return { p: now.slice(0, 3), out: now.slice(3), v: [0, 1, 2].map(m => (now[m] - was[m]) * 20) };
   };
@@ -68,10 +70,13 @@ export function azureCoil(player, st, cur, h, base) {
   const END = Math.round(COIL.end * 20);
   for (let k = 1; k <= END; k++) after(k, () => {
     if (!alive(player)) return;
-    tick = k; const t = k / 20, run = t < PH.th + 0.04, brk = t >= PH.drain[0], hold = !run && !brk;
+    tick = k;
     for (const [name, S] of Object.entries(COIL.strands)) {
-      const T = S.ticks[k], w = W8[name], lo = T.lo, hi = Math.min(T.hi, 1);
+      const T = S.ticks[k]; if (!T) continue;
+      const w = W8[name], lo = T.lo, hi = Math.min(T.hi, 1), big = name === "main" || name === "hmain";
       if (hi - lo < 0.02) continue;
+      // what it is doing now: being drawn (its head running), breaking (from where it began), or held between
+      const run = hi < 0.995, brk = lo > 0.0005 || (!S.static && k / 20 >= PH.drain[0]), hold = !run && !brk;
       // 1. the running head: torn white fans and strings of drops thrown on ahead of it, and when it arrives, it bursts
       if (hi < 0.995 && hi > 0.04) {
         const H = sample(S, k, hi), tg = D(tangent(S, k, hi)), out = D(H.out), P = W(H.p);
@@ -87,7 +92,7 @@ export function azureCoil(player, st, cur, h, base) {
           for (let j = 0; j < 2; j++) piece("puff", add(P, out, 0.2), jit(add(out, { x: 0, y: 0.4, z: 0 }), 0.6), rnd(0.8, 1.3) * (0.6 + 0.4 * w), rnd(0.6, 1.5), rnd(0.6, 0.85));
           for (let j = 0; j < 7; j++) piece("drop", P, jit(add(nrm(tg), out, rnd(0, 1.2)), 1.0), rnd(0.2, 0.4), rnd(3, 7), rnd(0.5, 0.8));
         }
-        if (name === "main") strike(P, 1.8, base * 0.5, 6, e => effect(e, "slowness", 30, 1));
+        if (big) strike(P, 1.8, base * 0.5, 6, e => effect(e, "slowness", 30, 1));
       }
       // 2. along it: what comes off the turning water now - how much, and what, depends on what it is doing
       const n = Math.round((run ? 2 : hold ? 3 : 1.5) * w + Math.random());
@@ -104,13 +109,25 @@ export function azureCoil(player, st, cur, h, base) {
         } else if (roll < 0.6) piece("drop", rim, jit(add(vn, out, 0.6), 0.6), rnd(0.2, 0.36), Math.min(7, 1 + sp * 0.4), rnd(0.4, 0.6));   // (breaking: a little torn off it all along)
         else if (roll < 0.75) piece("puff", rim, jit(add(out, { x: 0, y: 0.4, z: 0 }), 0.5), rnd(0.6, 1.0), rnd(0.4, 1.0), rnd(0.5, 0.8));
       }
+      // and all round it, as in the cut's picture: a haze of fine water hanging and drifting about the rings - specks and
+      // splinters of spray, flecks of foam, glassy drops - scattered wide off them, thicker where it is freshly drawn
+      for (let j = 0, c = Math.round((run ? 3 : 2) * w + Math.random()); j < c; j++) {
+        const s = run && Math.random() < 0.5 ? rnd(Math.max(lo, hi - 0.12), hi) : rnd(lo, hi), Q = sample(S, k, s), out = D(Q.out);
+        const P = add(add(W(Q.p), out, rnd(-0.6, 1.4)), { x: rnd(-0.5, 0.5), y: rnd(-0.5, 0.5), z: rnd(-0.5, 0.5) });
+        if (P.y < floorY + 0.2) continue;
+        const roll = Math.random();
+        if (roll < 0.4) piece("mist", P, jit(out, 0.8), rnd(0.7, 1.4), rnd(0.2, 0.6), rnd(0.7, 1.1));
+        else if (roll < 0.7) piece("scatter", P, jit(out, 0.6), rnd(0.7, 1.3), rnd(0.5, 1.5), rnd(0.45, 0.65));
+        else if (roll < 0.85) piece("puff", P, jit(out, 0.6), rnd(0.35, 0.7), rnd(0.3, 1.0), rnd(0.5, 0.8));
+        else piece("drop", P, jit(add(out, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(0.18, 0.3), rnd(1, 3), rnd(0.5, 0.8));
+      }
       // waves breaking off it as it turns: now and then a white crest curls over off the outside of a ring
       if ((run || hold) && Math.random() < (hold ? 0.45 : 0.25) * w) {
         const Q = sample(S, k, rnd(lo, hi)), P = W(Q.p), out = D(Q.out);
         if (P.y > floorY + 0.3) piece("breaker", add(P, out, 0.3), jit(add(out, { x: 0, y: 0.3, z: 0 }), 0.3), rnd(1.0, 1.6) * (0.6 + 0.4 * w), rnd(0.8, 1.8), rnd(0.4, 0.55));
       }
       // spinning, the coils batter whoever stands in them
-      if (hold && name === "main" && k % 4 === 0) for (let j = 0; j < 4; j++) {
+      if (hold && big && k % 4 === 0) for (let j = 0; j < 4; j++) {
         const Q = sample(S, k, lo + (hi - lo) * (j + 0.5) / 4), P = W(Q.p);
         strike(P, 1.6, base * 0.35, 8, e => effect(e, "slowness", 30, 1));
       }
@@ -142,10 +159,10 @@ export function azureCoil(player, st, cur, h, base) {
             if (Math.random() < 0.6) piece("lace", gp, out, rnd(1.4, 2.2), 0, rnd(1.0, 1.5));
             if (Math.random() < 0.5) piece("puff", { x: gp.x, y: gp.y + 0.3, z: gp.z }, jit({ x: out.x, y: 0.6, z: out.z }, 0.5), rnd(0.9, 1.4), rnd(0.8, 1.8), rnd(0.6, 0.9));
           } else if (Math.random() < 0.35 * w) piece("mist", add(P, out, -0.3), jit({ x: 0, y: -0.3, z: 0 }, 0.4), rnd(1.4, 2.2), rnd(0.2, 0.5), rnd(0.9, 1.2));
-          if (name === "main") strike(P, 1.9, base * 0.7, 10, e => { effect(e, "slowness", 40, 1); const d = nrm({ x: out.x, y: 0, z: out.z }); after(1, () => { if (alive(e)) hurl(e, d, 0.6, 0.35); }); });
+          if (big) strike(P, 1.9, base * 0.7, 10, e => { effect(e, "slowness", 40, 1); const d = nrm({ x: out.x, y: 0, z: out.z }); after(1, () => { if (alive(e)) hurl(e, d, 0.6, 0.35); }); });
         }
-        if (name === "main" && k % 3 === 0) sfx(player, "bw.el_wave", 0.7, 0.8 + Math.random() * 0.3);
-        if (name === "main" && S.ticks[k - 1].lo < 0.97 && T.lo >= 0.97) burst(W(sample(S, k, 1).p));
+        if (big && k % 3 === 0) sfx(player, "bw.el_wave", 0.7, 0.8 + Math.random() * 0.3);
+        if (big && S.ticks[k - 1].lo < 0.97 && T.lo >= 0.97) burst(W(sample(S, k, 1).p));
       }
     }
   });
@@ -155,7 +172,7 @@ export function azureCoil(player, st, cur, h, base) {
   //    wave of water flat round them - each starting where the point is, tilted a little this way and that, wider and
   //    closer together as it goes on, with a second layer of them toward the end - each throwing its foam and spray and
   //    striking what it passes; at the last, one great wave all the way round, crashing into white
-  const spinAt = x => (720 * x + 120 * x * x + 14) * Math.PI / 180;     // (where the point is, from the wielder's right toward their front)
+  const spinAt = x => (720 * x + 120 * x * x + COIL.h.psi0) * Math.PI / 180;     // (where the point is, from the wielder's right toward their front)
   const flat = a => ({ x: r.x * Math.cos(a) + f.x * Math.sin(a), y: 0, z: r.z * Math.cos(a) + f.z * Math.sin(a) });
   const yawR = yaw * Math.PI / 180;
   let from = null, nextWave = 0, wave = 0;
