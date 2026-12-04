@@ -37,6 +37,11 @@ export function azureCoil(player, st, cur, h, base) {
   const THIN = { drop: 0.45, mist: 0.3, scatter: 0.25, puff: 0.15 };       // (a budget: so many pieces fly that some of the commonest are let go, for the frame rate)
   const piece = (kind, p, d, size, speed, life) => {
     if (Math.random() < (THIN[kind] ?? 0)) return;
+    if (kind === "breaker") {              // (no white hooked crests: where water would break off, it scatters as spray and drops)
+      piece("scatter", p, d, size * 0.9, speed, life);
+      if (Math.random() < 0.6) piece("drop", p, jit(d, 0.5), rnd(0.2, 0.36), speed * 1.8 + 1, life + 0.15);
+      return;
+    }
     if (p.y < floorY + 0.05) p = { x: p.x, y: floorY + 0.05, z: p.z };
     const n = nrm(d);
     try {
@@ -165,6 +170,34 @@ export function azureCoil(player, st, cur, h, base) {
         if (big && S.ticks[k - 1].lo < 0.97 && T.lo >= 0.97) burst(W(sample(S, k, 1).p));
       }
     }
+  });
+
+  // 3b. the horizontal waves, all drawn, are drawn in at once onto the spear's blade (coil3d.GATH): streams of water
+  //     torn off every ring rushing in to the point, and there a great mass of water gathers, churning, until the slashes
+  const G = COIL.h.gather, G0 = Math.round(G[0] * 20), GN = Math.round(G[1] * 20);
+  after(G0, () => { if (alive(player) && st.cur === cur) { sfx(player, "bw.el_wave", 1, 0.6); sfx(player, "bw.el_swish", 1, 0.6); } });
+  for (let i = 0; i <= GN + 8; i++) after(G0 + i, () => {
+    if (!alive(player) || st.cur !== cur) return;
+    const me = player.location, a = (COIL.h.psi0) * Math.PI / 180, tip = { x: me.x + (r.x * Math.cos(a) + f.x * Math.sin(a)) * 2.1, y: me.y + 1.25, z: me.z + (r.z * Math.cos(a) + f.z * Math.sin(a)) * 2.1 };
+    if (i <= GN) for (const name of ["hmain", "hsecond", "hthread"]) {
+      const S = COIL.strands[name]; if (!S) continue;
+      for (let j = 0, c = Math.round(5 * W8[name]); j < c; j++) {
+        const Q = sample(S, 0, Math.random()), P = W(Q.p), dd = { x: tip.x - P.x, y: tip.y - P.y, z: tip.z - P.z }, dist = Math.hypot(dd.x, dd.y, dd.z);
+        const left = Math.max(0.12, (GN - i) / 20 + 0.05), roll = Math.random();
+        piece(roll < 0.4 ? "scatter" : roll < 0.7 ? "drop" : roll < 0.85 ? "fan" : "mist", P, dd, rnd(0.6, 1.2), Math.min(30, dist / left), rnd(0.2, 0.35));
+      }
+    }
+    // the mass on the blade: churning water and foam round the point, growing as it gathers
+    const grow = Math.min(1, i / GN), n = Math.round(2 + 4 * grow);
+    for (let j = 0; j < n; j++) {
+      const q = Math.random() * 6.283, rr = rnd(0.2, 0.6 + 0.9 * grow), off = { x: Math.cos(q) * rr, y: rnd(-0.4, 0.4) * (0.5 + grow), z: Math.sin(q) * rr }, P = add(tip, off);
+      const tg = { x: -Math.sin(q), y: 0, z: Math.cos(q) }, roll = Math.random();
+      if (roll < 0.3) piece("dissolve", P, tg, rnd(1.2, 2.0) * (0.6 + 0.6 * grow), rnd(0.5, 1.5), rnd(0.3, 0.45));
+      else if (roll < 0.55) piece("puff", P, jit(tg, 0.5), rnd(0.7, 1.3) * (0.6 + 0.6 * grow), rnd(0.5, 1.5), rnd(0.35, 0.5));
+      else if (roll < 0.8) piece("scatter", P, jit(off, 0.6), rnd(0.9, 1.5), rnd(1, 2.5), rnd(0.35, 0.5));
+      else piece("drop", P, jit(add(tg, off), 0.6), rnd(0.2, 0.36), rnd(2, 5), rnd(0.4, 0.6));
+    }
+    if (i % 3 === 0) sfx(player, "bw.el_bubble", 0.6, 0.7 + grow * 0.3);
   });
 
   // 4. the horizontal waves (횡 물결): as the coil breaks behind, the wielder goes on spinning flat in the air where it

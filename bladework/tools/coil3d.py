@@ -21,8 +21,9 @@ FX = np.array([-1.0, 1.0, 1.0])
 DT = 0.05                                    # (key spacing)
 C1END = 1.9                                  # (the coil itself, drawn to breaking, seconds)
 HT0, HDUR, HL = 0.95, 3.0, 16.0               # (then it is drawn on: the horizontal waves - from when, for how long, how far on, blocks)
-HD = (2.05, 2.75)                            # (and they break from where they began: from when, over how long)
-END = 4.95                                   # (the whole effect, seconds)
+HD = (99.0, 1.0)                             # (no breaking in place: )
+GATH = (3.95, 0.4)                           # (then all at once they are drawn in onto the spear's blade, a great mass of water there: when, how long)
+END = 4.5                                   # (the whole effect, seconds)
 TIMES = [round(k * DT, 3) for k in range(int(C1END / DT) + 1)]
 L = 12.0                                     # (how far on the wielder flies while drawing it, blocks)
 LOOPS = 5.0
@@ -45,7 +46,7 @@ HOLD = 1.05                                  # (it holds, wound round and turnin
 RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
-SWEEP = (3.97, 3.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
+SWEEP = (4.37, 3.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
 DRAIN = (1.05, 0.8)                          # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 
@@ -139,6 +140,10 @@ def HTURN(x): return 540 * x + 60 * x * x                      # (how far the po
 PSI0 = 17.0                                                     # (where the held spear's point is, degrees from the right toward the front, the body unturned: coilpose)
 def hhead(t): return min(max((t - HT0) / HDUR, 0.0), 1.0)
 def htail(t): return min(max((t - HD[0]) / HD[1], 0.0), 1.0)
+def htip():
+    """Where the spear's point is as the horizontal waves end (the body turned whole turns: as it began), render space."""
+    f, u, _, _ = axes(); l = np.array([1.0, 0.0, 0.0]); a = math.radians(PSI0)
+    return hcentre(1.0) + 2.1 * (l * math.cos(a) + f * math.sin(a))
 
 
 def hcentre(s):
@@ -250,7 +255,7 @@ def geometry():
                    "down": {"uv": [CREST[1], round(v0, 3)], "uv_size": [cw, round(v1 - v0, 3)]}}}]})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.azure_coil", "texture_width": TEX, "texture_height": TEX if DEBUG else TEXH,
-                        "visible_bounds_width": 72, "visible_bounds_height": 16, "visible_bounds_offset": [0, 3, -16]},
+                        "visible_bounds_width": 80, "visible_bounds_height": 24, "visible_bounds_offset": [0, 4, 0]},
         "bones": bones}]}
 
 
@@ -358,8 +363,14 @@ def animation():
                 return [round(th, 3), 1, round(g, 3)] if g > 0 and th > 0 else [0, 0, 0]
             a = HT0 + lag + s * HDUR; b = HD[0] + lag + s * HD[1]
             ts = sorted({0.0, a - 0.001, a, a + ds * HDUR * 0.5, a + ds * HDUR, b - 0.12 * HD[1], b - 0.06 * HD[1], b, b + 0.001, END})
-            bones[f"{name}{i}"] = {"position": [round(x, 2) for x in P0 * 16 * FX], "rotation": [round(x, 1) for x in e],
-                                   "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
+            # drawn in onto the blade: all at once, the far ones swept in fastest, shrinking into the mass there
+            G0, GD = GATH; T_ = htip()
+            def gg(t, s=s): x = min(max((t - G0 - 0.04 * (1 - s)) / (GD - 0.04), 0.0), 1.0); return x * x * (3 - 2 * x)
+            gk = [G0 + GD * q / 8 for q in range(9)]
+            pos = {f"{t:.4f}": [round(x, 2) for x in (P0 + (T_ - P0) * gg(t) ** 1.3) * 16 * FX] for t in [0.0] + gk}
+            sc = {f"{t:.4f}": scale(t) for t in ts if 0 <= t < G0}
+            for t in gk: v = scale(G0 - 0.001); sh = 1 - gg(t); sc[f"{t:.4f}"] = [round(v[0] * (0.4 + 0.6 * sh), 3), 1, round(v[2] * sh, 3)] if sh > 0.02 else [0, 0, 0]
+            bones[f"{name}{i}"] = {"position": pos, "rotation": [round(x, 1) for x in e], "scale": sc}
     animation.worst = worst
     # turned to face the way it was cast, whatever the entity's own body is turned to (a body turns slowly after a spawn,
     # so it can't be trusted): the root is set to the cast yaw less the body's
@@ -780,9 +791,9 @@ def table():
         for j in range(NS + 1):
             s = j / NS; P = hpoint(s, st); o = P - hcentre(s); o = o - (o @ hnormal(s)) * hnormal(s); o /= (np.linalg.norm(o) or 1.0)
             pts.append(rnd(P) + rnd(o))
-        ticks = [{"lo": round(htail(k / 20 - lag), 3), "hi": round(hhead(k / 20 - lag), 3)} for k in range(int(END * 20) + 1)]
+        ticks = [{"lo": 0.0 if k / 20 < GATH[0] else 1.0, "hi": round(hhead(k / 20 - lag), 3) if k / 20 < GATH[0] else 1.0} for k in range(int(END * 20) + 1)]
         out["strands"][name] = {"lag": lag, "static": pts, "ticks": ticks}
-    out["h"] = {"t0": HT0, "dur": HDUR, "psi0": PSI0}
+    out["h"] = {"t0": HT0, "dur": HDUR, "psi0": PSI0, "gather": GATH, "tip": rnd(htip())}
     out["rider"] = [rnd(rider(k / 20) if k / 20 <= TH else hcentre(hhead(k / 20)) - np.array([0.0, 0.25, 0.0])) for k in range(int((HT0 + HDUR) * 20) + 1)]      # (where the wielder is, flying it: the rings' middle at the head)
     return out
 

@@ -221,7 +221,7 @@ CLASSES.tide = {
 // great winding coil; it turns, lifts, draws in on itself and is driven into the ground.
 CLASSES.azure = {
   ...CLASSES.tide, kind: "spear",
-  skill: m("azure.coil", 150, [h(4, 0.9, 4.8, 120, 8, 0.4)], { iframes: 24, heavy: true, coil: true }),     // (no lunge: the coil carries the wielder itself)
+  skill: m("azure.coil", 165, [h(4, 0.9, 4.8, 120, 8, 0.4)], { iframes: 24, heavy: true, coil: true }),     // (no lunge: the coil carries the wielder itself)
   art: m("azure.art", 118, [h(11, 1.0, 5.0, 150, 6, 0.6), h(64, 1.4, 5.6, 360, 10, 1.2), h(109, 2.4, 6.4, 90, 26, 2.4)],
     { iframes: 20, heavy: true, vfx: [arc(12, RIGHT_TO_LEFT, [0.85, -0.1, -0.5], [0, 0.9, 0.3], 4.6, 200)] }),
 };
