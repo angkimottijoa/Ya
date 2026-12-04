@@ -509,7 +509,10 @@ def animation():
         sw = " * query.property('bw:sway')" if NAME != "water_dragon" else ""                     # (the Azure Dragon's undulation can swell)
         bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}",
                                           f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}", 0],
-                             "scale": f"math.clamp((query.life_time * 25 - {i * 0.3:.2f}) / 3, 0.01, 1)"}
+                             "scale": f"math.clamp((query.life_time * 25 - {i * 0.3:.2f}) / 3, 0.01, 1)" if NAME == "water_dragon" else
+                                      # (the Azure Dragon can come out of a gate: only so many segments of it are through, `bw:emerge`; the one
+                                      #  passing through it swells out from its front edge)
+                                      f"math.clamp(math.min((query.life_time * 25 - {i * 0.3:.2f}) / 3, query.property('bw:emerge') - {i}), 0.01, 1)"}
         bones[f"crest{i}"] = {"rotation": [f"math.sin(query.life_time * 420 - {i * 50}) * 6", 0, 0]}
         if i % 2 == 0 and 2 < i < SEGS - 3:
             for n in "LR": bones[f"spray{n}{i}"] = {"rotation": [0, f"math.sin(query.life_time * 400 - {i * 40}) * {'-' if n == 'R' else ''}7", 0]}

@@ -21,10 +21,14 @@ FX = np.array([-1.0, 1.0, 1.0])
 DT = 0.05                                    # (key spacing)
 C1END = 1.9                                  # (the coil itself, drawn to breaking, seconds)
 HT0, HDUR, HL = 0.95, 3.0, 16.0               # (then it is drawn on: the horizontal waves - from when, for how long, how far on, blocks)
-HD = (99.0, 1.0)                             # (no breaking in place: )
-GATH = (3.95, 0.5)                           # (then they gather round the spear's blade: closing in, ring on ring, into one tight knot of water turning there: when, how long)
-BURST = (4.45, 0.35, 0.25)                   # (then the knot bursts: its strands flung out and unwinding on ahead, one long winding body - as the dragon's - that fades as the dragon comes: when, how long, fading)
-END = 5.1                                   # (the whole effect, seconds)
+HD = (3.95, 0.8)                             # (then the horizontal waves break where they lie, from where they began on: when, how long)
+KNOT = (3.85, 1.35)                          # (and new water is drawn in beside the wielder: threads winding in from all round and tangling into one knot, turning: when, how long)
+DSIZE = 1.0                                  # (the Azure Dragon's size, as it comes out: coil.js the same)
+RK = 0.5625 * DSIZE / math.radians(10)       # (the ring its body makes wound round the wielder, 10 degrees a joint: the knot sits on it - elements.js waterDragon reckons the same)
+PSIK = 150.0                                 # (where the knot is: degrees from the wielder's right toward their front - at their left, a little ahead)
+EMERGE = (5.2, 0.75, 0.25)                   # (out of the knot, as from a gate, the dragon comes head first and runs round behind the wielder: when, how long, then unwinding)
+KBURST = (5.95, 0.35)                        # (as its tail comes clear the knot bursts: when, how long)
+END = 6.4                                    # (the whole effect, seconds)
 TIMES = [round(k * DT, 3) for k in range(int(C1END / DT) + 1)]
 L = 12.0                                     # (how far on the wielder flies while drawing it, blocks)
 LOOPS = 5.0
@@ -47,7 +51,7 @@ HOLD = 1.05                                  # (it holds, wound round and turnin
 RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
-SWEEP = (4.6, 1.5)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
+SWEEP = (6.2, 1.35)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
 DRAIN = (1.05, 0.8)                          # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 
@@ -208,6 +212,45 @@ def euler(R, near=None):
 def _ang(A, B): return math.degrees(math.acos(max(-1.0, min(1.0, (np.trace(A.T @ B) - 1) / 2))))
 
 
+# the knot: new threads of water winding in, each from well out, round and round, onto a ball by the spear's point -
+# each round a great circle whose axis drifts as it goes, so the turns cross every way, like thread wound into a ball
+KSTRANDS = [  # (name, cards, width, strip, delay, seed)
+    ("k0", 40, 0.55, "main", 0.00, 1), ("k1", 36, 0.45, "main", 0.08, 2), ("k2", 36, 0.34, "second", 0.15, 3), ("k3", 36, 0.34, "second", 0.22, 4),
+    ("k4", 32, 0.24, "second", 0.30, 5), ("k5", 32, 0.24, "second", 0.37, 6), ("k6", 28, 0.13, "thread", 0.44, 7), ("k7", 28, 0.13, "thread", 0.50, 8)]
+KDRAW = 0.8                                  # (how long each thread takes to wind in)
+def khub(): return hcentre(1.0)
+def kcentre():
+    f, u, _, _ = axes(); l = np.array([1.0, 0.0, 0.0]); a = math.radians(PSIK)
+    return khub() + RK * (l * math.cos(a) + f * math.sin(a)) + u * 0.1
+def _kparams(seed):
+    g = np.random.default_rng(seed * 7 + 3)
+    a0 = g.normal(size=3); a0 /= np.linalg.norm(a0); b = g.normal(size=3); b -= (b @ a0) * a0; b /= np.linalg.norm(b)
+    return dict(a0=a0, b=b, turns=g.uniform(1.7, 2.5), prec=math.radians(g.uniform(60, 120)), ph=g.uniform(0, 2 * math.pi),
+                rin=g.uniform(0.85, 1.2), rout=g.uniform(2.4, 3.1), wob=g.uniform(0, 2 * math.pi))
+KP = {k[0]: _kparams(k[5]) for k in KSTRANDS}
+def _rotv(v, k, a): return v * math.cos(a) + np.cross(k, v) * math.sin(a) + k * (k @ v) * (1 - math.cos(a))
+def kpoint(name, u):
+    q = KP[name]; ax = _rotv(q["a0"], q["b"], q["prec"] * u)
+    ref = np.array([0.0, 1.0, 0.0]) if abs(ax[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    e1 = np.cross(ax, ref); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
+    ph = q["ph"] + 2 * math.pi * q["turns"] * u; w = 1 - min(u / 0.45, 1.0)
+    rad = q["rin"] * (1 + 0.07 * math.sin(2 * math.pi * 3 * u + q["wob"])) + (q["rout"] - q["rin"]) * w * w
+    return kcentre() + rad * (math.cos(ph) * e1 + math.sin(ph) * e2)
+def kframe(name, u):
+    e = 1e-4; T = kpoint(name, u + e) - kpoint(name, u - e); T /= np.linalg.norm(T)
+    N = kpoint(name, u) - kcentre(); N -= (N @ T) * T; N /= np.linalg.norm(N)
+    return np.stack([np.cross(N, T), N, T], axis=1)
+def khi(name, t):
+    d = [k[4] for k in KSTRANDS if k[0] == name][0]; return _draw((t - KNOT[0] - d) / KDRAW)
+def klo(name, t):                                # (the far end drawn in after it: the thread tightening onto the ball)
+    d = [k[4] for k in KSTRANDS if k[0] == name][0]; x = min(max((t - KNOT[0] - d - 0.3) / (KDRAW + 0.2), 0.0), 1.0); return 0.42 * x * x * (3 - 2 * x)
+def kspin(t):                                    # (the knot turning: faster as it tightens, slowing as the dragon comes out of it)
+    x = max(0.0, t - KNOT[0]); return math.radians(150 * x + 40 * min(x, 1.4) ** 2)
+def kRy(t):
+    th = kspin(t); return np.array([[math.cos(th), 0, math.sin(th)], [0, 1, 0], [-math.sin(th), 0, math.cos(th)]])
+def kburst(t): x = min(max((t - KBURST[0]) / KBURST[1], 0.0), 1.0); return 1 - (1 - x) ** 2
+
+
 def _segs(st):
     n, s0 = st[1], st[7]
     return [(s0 + (1 - s0) * i / n, (1 - s0) / n) for i in range(n)]
@@ -241,6 +284,11 @@ def geometry():
             ln = np.linalg.norm(hpoint(s + ds, st) - hpoint(s, st)) * 16; w = wid * 16
             bones.append({"name": f"{name}{i}", "parent": "root", "pivot": [0, 0, 0], "cubes": [{
                 "origin": [-w / 2, -0.05, -0.04 * ln], "size": [w, 0.1, ln * 1.08], "uv": _uv(SD[base], i, len(segs))}]})
+    for name, n, wid, base, _, _ in KSTRANDS:
+        for i in range(n):
+            ln = np.linalg.norm(kpoint(name, (i + 1) / n) - kpoint(name, i / n)) * 16; w = wid * 16
+            bones.append({"name": f"{name}_{i}", "parent": "root", "pivot": [0, 0, 0], "cubes": [{
+                "origin": [-w / 2, -0.05, -0.04 * ln], "size": [w, 0.1, ln * 1.12], "uv": _uv(SD[base], i, n)}]})
     for name, (u, v, cw) in CAPS.items():                                          # (the head breaking: two crossed cards of foam)
         st = SD[name]; w = st[3] * 16 * 1.25; lc = 0.6 * 16
         for k in range(2):
@@ -364,35 +412,37 @@ def animation():
                 return [round(th, 3), 1, round(g, 3)] if g > 0 and th > 0 else [0, 0, 0]
             a = HT0 + lag + s * HDUR; b = HD[0] + lag + s * HD[1]
             ts = sorted({0.0, a - 0.001, a, a + ds * HDUR * 0.5, a + ds * HDUR, b - 0.12 * HD[1], b - 0.06 * HD[1], b, b + 0.001, END})
-            # gathered round the blade: each ring keeps its shape and tilt but closes in on the point, its radius drawn down,
-            # every one centred there - ring on ring, crossing every way, one tight knot - and the knot turning; then it bursts,
-            # the strands flung out and unwinding on ahead as one long winding body, and fade
-            G0, GD = GATH; B0, BD, BF = BURST; T_ = htip(); f_, u_, _, _ = axes(); l_ = np.array([1.0, 0.0, 0.0])
-            off = P0 - hcentre(s); R0 = hframe(sm, st)
-            def knot(t, s=s, off=off):
-                x = min(max((t - G0) / GD, 0.0), 1.0); e = x * x * (3 - 2 * x); th = math.radians(200) * x + math.radians(160) * max(0.0, (t - G0 - GD) / BD)
-                Ry = np.array([[math.cos(th), 0, math.sin(th)], [0, 1, 0], [-math.sin(th), 0, math.cos(th)]])
-                k = 1 - 0.68 * e
-                return Ry, P0 + (T_ + Ry @ (off * k) - P0) * e
-            def unwind(t, s=s, off=off):
-                Ry, K = knot(t); x = min(max((t - B0) / BD, 0.0), 1.0); e = 1 - (1 - x) ** 2
-                a = 2 * math.pi * (1.6 * s + 0.15) ; w = math.sin(2 * math.pi * (0.9 * s + 0.2))
-                U = T_ + f_ * (0.8 + 11.0 * s) + (l_ * math.cos(a) + u_ * math.sin(a)) * (1.3 + 0.5 * w)    # (a long winding body on ahead)
-                return Ry, K + (U - K) * e
-            kt = sorted({0.0, G0} | {round(G0 + GD * q / 10, 4) for q in range(11)} | {round(B0 + BD * q / 7, 4) for q in range(8)} | {round(B0 + BD + BF * q / 3, 4) for q in range(4)})
+            bones[f"{name}{i}"] = {"position": [round(x, 2) for x in P0 * 16 * FX], "rotation": [round(x, 1) for x in e], "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
+    # the knot: each card set where its stretch of thread lies, the whole turning about the knot's middle; shown as the
+    # thread winds in past it, thinned away as its far end is drawn in; then flung out and gone as it bursts
+    K = kcentre()
+    for name, n, wid, base, dl, _ in KSTRANDS:
+        for i in range(n):
+            u0, u1 = i / n, (i + 1) / n; P0 = kpoint(name, u0) - K; R0 = kframe(name, (u0 + u1) / 2)
+            ta, tb = KNOT[0] + dl, KNOT[0] + dl + KDRAW
+            kt = sorted({round(KNOT[0] + q * 0.1, 3) for q in range(int((END - KNOT[0]) / 0.1) + 1)} | {round(KBURST[0] + KBURST[1] * q / 6, 4) for q in range(7)})
             kt = [t for t in kt if t <= END]
-            pos, rot = {}, {}; prev_e = None
+            pos, rot = {"0.0000": [round(x, 2) for x in (K + P0) * 16 * FX]}, {}; prev = None
             for t in kt:
-                Ry, Q = unwind(t) if t > B0 else knot(t)
-                ee = euler(Ry @ R0, prev_e); prev_e = ee
+                Ry = kRy(t); bb = kburst(t); Q = K + Ry @ P0 * (1 + 1.6 * bb) + np.array([0.0, 0.6, 0.0]) * bb * bb
+                ee = euler(Ry @ R0, prev); prev = ee
                 pos[f"{t:.4f}"] = [round(x, 2) for x in Q * 16 * FX]; rot[f"{t:.4f}"] = [round(x, 1) for x in ee]
-            sc = {f"{t:.4f}": scale(t) for t in ts if 0 <= t < G0}
-            full = scale(G0 - 0.001)
-            for t in kt:
-                if t < G0: continue
-                fd = 1 - min(max((t - B0 - BD) / BF, 0.0), 1.0)
-                sc[f"{t:.4f}"] = [round(full[0] * fd, 3), 1, round(full[2] * (0.75 + 0.25 * fd), 3)] if fd > 0.02 and full[2] > 0 else [0, 0, 0]
-            bones[f"{name}{i}"] = {"position": pos, "rotation": rot, "scale": sc}
+            rot["0.0000"] = rot[f"{kt[0]:.4f}"]
+            def scale(t, name=name, u0=u0, u1=u1):
+                g = min(max((khi(name, t) - u0) / (u1 - u0), 0.0), 1.0); th = min(max((u0 - klo(name, t)) / 0.06, 0.0), 1.0)
+                fd = 1 - kburst(t)
+                return [round(th * fd, 3), 1, round(g * (0.6 + 0.4 * fd), 3)] if g > 0 and th > 0 and fd > 0.02 else [0, 0, 0]
+            # (the times its front edge passes and its far end is drawn in)
+            def inv(fn, v, lo=KNOT[0], hi=KBURST[0]):
+                for _ in range(40):
+                    m = (lo + hi) / 2
+                    if fn(m) < v: lo = m
+                    else: hi = m
+                return (lo + hi) / 2
+            tg0 = inv(lambda t: khi(name, t), u0); tg1 = inv(lambda t: khi(name, t), u1)
+            ts = {0.0, tg0 - 0.001, tg0, (tg0 + tg1) / 2, tg1, END} | set(kt)
+            if klo(name, KBURST[0]) > u0: tl = inv(lambda t: klo(name, t), u0); ts |= {inv(lambda t: klo(name, t), u0 - 0.06), (tl + inv(lambda t: klo(name, t), u0 - 0.06)) / 2, tl, tl + 0.001}
+            bones[f"{name}_{i}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in sorted(ts) if 0 <= t <= END}}
     animation.worst = worst
     # turned to face the way it was cast, whatever the entity's own body is turned to (a body turns slowly after a spawn,
     # so it can't be trusted): the root is set to the cast yaw less the body's
@@ -813,10 +863,18 @@ def table():
         for j in range(NS + 1):
             s = j / NS; P = hpoint(s, st); o = P - hcentre(s); o = o - (o @ hnormal(s)) * hnormal(s); o /= (np.linalg.norm(o) or 1.0)
             pts.append(rnd(P) + rnd(o))
-        ticks = [{"lo": 0.0 if k / 20 < GATH[0] else 1.0, "hi": round(hhead(k / 20 - lag), 3) if k / 20 < GATH[0] else 1.0} for k in range(int(END * 20) + 1)]
+        ticks = [{"lo": round(htail(k / 20 - lag), 3), "hi": round(hhead(k / 20 - lag), 3)} for k in range(int((HD[0] + HD[1] + 0.3) * 20) + 1)]
         out["strands"][name] = {"lag": lag, "static": pts, "ticks": ticks}
-    out["h"] = {"t0": HT0, "dur": HDUR, "psi0": PSI0, "gather": GATH, "burst": BURST, "tip": rnd(htip())}
-    out["rider"] = [rnd(rider(k / 20) if k / 20 <= TH else hcentre(hhead(k / 20)) - np.array([0.0, 0.25, 0.0])) for k in range(int((HT0 + HDUR) * 20) + 1)]      # (where the wielder is, flying it: the rings' middle at the head)
+    out["h"] = {"t0": HT0, "dur": HDUR, "psi0": PSI0, "tip": rnd(htip())}
+    # the knot: its threads every tick it is there (points along each, turning with it, and how much of each shows)
+    K = kcentre(); kt = []
+    for k in range(int(KNOT[0] * 20), int((KBURST[0] + KBURST[1]) * 20) + 1):
+        t = k / 20; Ry = kRy(t); bb = kburst(t); row = {}
+        for name, *_ in KSTRANDS:
+            row[name] = {"lo": round(klo(name, t), 3), "hi": round(khi(name, t), 3), "p": [rnd(K + Ry @ (kpoint(name, j / 12) - K) * (1 + 1.6 * bb)) for j in range(13)]}
+        kt.append(row)
+    out["knot"] = {"t0": KNOT[0], "dur": KNOT[1], "at": rnd(K), "hub": rnd(khub()), "rk": RK, "psik": PSIK, "size": DSIZE, "emerge": EMERGE, "burst": KBURST, "ticks": kt}
+    out["rider"] = [rnd(rider(k / 20) if k / 20 <= TH else hcentre(hhead(k / 20)) - np.array([0.0, 0.25, 0.0])) for k in range(int(SWEEP[0] * 20) + 1)]      # (and held there, by the knot, until the charge)      # (where the wielder is, flying it: the rings' middle at the head)
     return out
 
 

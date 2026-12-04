@@ -957,7 +957,8 @@ write(os.path.join(BP, "entities", "azure_dragon.json"), {"format_version": "1.2
                                    "bw:size": {"type": "float", "range": [0.2, 3.0], "default": 0.7, "client_sync": True},
                                    "bw:coil": {"type": "float", "range": [-20.0, 20.0], "default": 0.0, "client_sync": True},
                                    "bw:sway": {"type": "float", "range": [0.0, 3.0], "default": 1.0, "client_sync": True},
-                                   "bw:gape": {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True}}},
+                                   "bw:gape": {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True},
+                                   "bw:emerge": {"type": "float", "range": [0.0, 99.0], "default": 99.0, "client_sync": True}}},
     "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
     "components": {
         "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},

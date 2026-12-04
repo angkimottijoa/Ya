@@ -77,14 +77,27 @@ def keys(P, to_rig, S):
         ax = -90 - math.degrees(math.asin(max(-0.95, min(0.95, (dh + 0.25) / 2.1))))
         out.append((round(h0 + x, 3), P(spin, root=[3 * math.sin(i * 0.6), turn - coil3d.HTURN(x), 0], w=[6 + 3 * math.sin(i * 0.4), 8 * math.sin(i * 0.27), 0], ra=[ax, 0, -90])))
     turn -= coil3d.HTURN(hd)                    # (nine whole turns: facing as before)
-    # then the horizontal slashes: spinning on the same way, wave after wave of water flung flat round them (coil.js)
+    # then the knot (coil3d.KNOT): the spear swung round to the left, held out into the water winding in there; as the
+    # dragon comes out of it and runs round behind them, the point follows its head round (coil3d.EMERGE, the same easing
+    # as coil.js); then the charge: facing on ahead, leaning into it, the spear held out low at their side - no spinning
+    kk = coil3d.PSIK - coil3d.PSI0; e0, ec, eu = coil3d.EMERGE
+    sm = lambda x: x * x * (3 - 2 * x)
+    for i in range(9):
+        x = i / 8; out.append((round(h0 + hd + 0.05 + 0.4 * x, 3), P(spin, root=[0, turn - kk * sm(x), 0], w=[6 + 6 * x, -10 * sm(x), 0], ra=[-90 + 8 * x, 0, -90])))
+    for i in range(1, int(round((e0 - h0 - hd - 0.45) / 0.1)) + 1):
+        t = h0 + hd + 0.45 + i * 0.1
+        out.append((round(t, 3), P(spin, root=[2 * math.sin(i * 0.9), turn - kk + 6 * math.sin(i * 0.5), 0], w=[12 + 2 * math.sin(i * 0.7), -10, 0], ra=[-82 + 4 * math.sin(i * 1.1), 0, -90])))
+    for i in range(1, 16):
+        x = i / 15; e = x ** 1.3
+        out.append((round(e0 + ec * x, 3), P(spin, root=[0, turn - kk - (360 - kk) * e, 0], w=[12 - 4 * x, -10 * (1 - x), 0], ra=[-82, 0, -90])))
+    turn -= 360
     t0, dur = coil3d.SWEEP
-    out.append((round(t0 + 0.06, 3), P(spin, root=[0, turn, 0])))
-    n = int(round(dur / 0.05))
+    charge = P(spin, root=[0, turn - 45, 0], w=[22, 25, 0], ra=[-70, 0, -100])
+    out.append((round(e0 + ec + eu * 0.6, 3), charge))
+    n = int(round(dur / 0.1))
     for i in range(1, n + 1):
-        t = t0 + 0.06 + i * 0.05
-        out.append((round(t, 3), P(spin, root=[4 * math.sin(i * 0.7), turn - spin_angle(t - t0 - 0.06), 0], w=[6 + 4 * math.sin(i * 0.45), 10 * math.sin(i * 0.3), 0])))
-    end = t0 + 0.06 + n * 0.05; land = round((turn - spin_angle(end - t0 - 0.06)) / 360) * 360
+        out.append((round(t0 + i * 0.1, 3), P(charge, root=[2 * math.sin(i * 0.8), turn - 45 + 4 * math.sin(i * 0.6), 0], w=[22 + 3 * math.sin(i * 0.9), 25, 0])))
+    end = t0 + n * 0.1; land = turn
     out += [(round(end + 0.15, 3), P(spin, root=[0, land, 0], w=[-6, 0, 0], ra=[-60, 0, -60])), (round(end + 0.45, 3), P(S, root=[0, land, 0]))]
     return out
 
