@@ -659,6 +659,8 @@ F_FROST = (232, 240, 252); F_SOOT = (90, 100, 130)
 
 def _backdrop(kind):
     img = np.zeros((EH, EW, 3))
+    if kind == "black":
+        return img
     if kind == "dark":
         img[:] = BGC; img[EGROUND - 1:] = (62, 68, 74); return img
     rng = np.random.default_rng(3)                                                         # (a dusk sky and grass, in texels)
