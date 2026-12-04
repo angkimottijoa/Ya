@@ -1,0 +1,81 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:jujak_ghost",
+   "materials": {
+    "default": "entity_alphablend"
+   },
+   "textures": {
+    "f0": "textures/entity/bw_jj_ghost_0_0",
+    "f1": "textures/entity/bw_jj_ghost_0_1",
+    "f2": "textures/entity/bw_jj_ghost_0_2",
+    "f3": "textures/entity/bw_jj_ghost_0_3",
+    "f4": "textures/entity/bw_jj_ghost_0_4",
+    "f5": "textures/entity/bw_jj_ghost_0_5",
+    "f6": "textures/entity/bw_jj_ghost_0_6",
+    "f7": "textures/entity/bw_jj_ghost_0_7",
+    "f8": "textures/entity/bw_jj_ghost_0_8",
+    "f9": "textures/entity/bw_jj_ghost_0_9",
+    "f10": "textures/entity/bw_jj_ghost_0_10",
+    "f11": "textures/entity/bw_jj_ghost_1_0",
+    "f12": "textures/entity/bw_jj_ghost_1_1",
+    "f13": "textures/entity/bw_jj_ghost_1_2",
+    "f14": "textures/entity/bw_jj_ghost_1_3",
+    "f15": "textures/entity/bw_jj_ghost_1_4",
+    "f16": "textures/entity/bw_jj_ghost_1_5",
+    "f17": "textures/entity/bw_jj_ghost_1_6",
+    "f18": "textures/entity/bw_jj_ghost_1_7",
+    "f19": "textures/entity/bw_jj_ghost_1_8",
+    "f20": "textures/entity/bw_jj_ghost_1_9",
+    "f21": "textures/entity/bw_jj_ghost_1_10"
+   },
+   "geometry": {
+    "default": "geometry.bw.player"
+   },
+   "animations": {
+    "face": "animation.bw.jujak_ghost.face",
+    "p0": "animation.bw.jujak_ghost.p0",
+    "p1": "animation.bw.jujak_ghost.p1",
+    "p2": "animation.bw.jujak_ghost.p2",
+    "p3": "animation.bw.jujak_ghost.p3",
+    "p4": "animation.bw.jujak_ghost.p4",
+    "p5": "animation.bw.jujak_ghost.p5",
+    "p6": "animation.bw.jujak_ghost.p6",
+    "p7": "animation.bw.jujak_ghost.p7"
+   },
+   "scripts": {
+    "animate": [
+     "face",
+     {
+      "p0": "query.property('bw:pose') == 0"
+     },
+     {
+      "p1": "query.property('bw:pose') == 1"
+     },
+     {
+      "p2": "query.property('bw:pose') == 2"
+     },
+     {
+      "p3": "query.property('bw:pose') == 3"
+     },
+     {
+      "p4": "query.property('bw:pose') == 4"
+     },
+     {
+      "p5": "query.property('bw:pose') == 5"
+     },
+     {
+      "p6": "query.property('bw:pose') == 6"
+     },
+     {
+      "p7": "query.property('bw:pose') == 7"
+     }
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.jujak_ghost"
+   ]
+  }
+ }
+}
