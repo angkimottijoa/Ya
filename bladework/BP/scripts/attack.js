@@ -395,12 +395,14 @@ function pickMove(player, st, w, t) {
   let falling = false;
   try { falling = !player.isOnGround && player.isFalling && !player.isInWater && !player.isGliding && !player.isFlying; } catch { /* keep false */ }
   if (falling && cls.air) { st.combo = 0; return { move: cls.air }; }
-  if (player.isSprinting && cls.dash) { st.combo = 0; return { move: cls.dash }; }
+  const burning = blazing(player.id);                     // (the Vermilion Bird: its blows are cuts, never thrusts)
+  if (player.isSprinting && cls.dash && !(burning && cls.dash.thrust)) { st.combo = 0; return { move: cls.dash }; }
   if (t > st.comboUntil) st.combo = 0;
-  const step = st.combo % cls.combo.length;
-  st.combo = (step + 1) % cls.combo.length;
+  const chain = burning && cls.combo.some(m => !m.thrust) ? cls.combo.filter(m => !m.thrust) : cls.combo;
+  const step = st.combo % chain.length;
+  st.combo = (step + 1) % chain.length;
   st.comboShown = step + 1;
-  return { move: cls.combo[step], step };
+  return { move: chain[step], step };
 }
 
 // One recorded whoosh per kind of move, pitched so a chain has a rhythm you can hear.

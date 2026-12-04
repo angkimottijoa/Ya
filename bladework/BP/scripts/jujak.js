@@ -83,45 +83,52 @@ function cut(dim, c, d, len, width = 0.35, life = 0.4) {
   } catch { /* */ }
 }
 
-const MARKS = 16;                                       // (the afterimages kept for the finale: the latest so many)
-function mark(run, at, yaw, pose) {
-  if (!run) return;
-  run.marks.push({ at: { ...at }, yaw, pose }); if (run.marks.length > MARKS) run.marks.shift();
-}
+const RING = 8;                                         // (the afterimages round the foe at the finale)
+const SLASH = [1, 2, 3, 4, 5, 6];                       // (the blows they are cast in: cuts, not thrusts)
 
 /**
- * When the ten seconds are up, every afterimage that went comes back where it stood, in the order they went, one a
- * tick: each turns on the foe, flings one great cut of fire through it and past, and breaks up at once.
+ * When the ten seconds are up, afterimages ring the foe a little way off and cut through it, every one twice in quick
+ * succession at its own uneven time: each comes, turns on the foe, flings a great cut of fire through it and past,
+ * and breaks up; and comes again.
  */
-export function finale(player, help, marks, base = 6) {
-  if (!marks?.length) return 0;
+export function finale(player, help, base = 6) {
   const dim = player.dimension, me = player.location;
   let foe = null, best = 99;
   for (const e of help?.near({ x: me.x, y: me.y + 1, z: me.z }, 14) ?? []) {
     const d = Math.hypot(e.location.x - me.x, e.location.z - me.z); if (d < best) { best = d; foe = e; }
   }
+  const r0 = player.getRotation().y * Math.PI / 180, ahead = add(me, V(-Math.sin(r0), 0, Math.cos(r0)), 3);
+  const centre = () => foe && alive(foe) ? foe.location : ahead;
   sfx(player, "bw.el_fireblast", 1, 1.1);
-  marks.forEach((g, i) => system.runTimeout(() => {
-    const c = foe && alive(foe) ? foe.location : add(g.at, V(-Math.sin(g.yaw * Math.PI / 180), 0, Math.cos(g.yaw * Math.PI / 180)), 3);
-    const d = norm(V(c.x - g.at.x || 0.01, 0, c.z - g.at.z)), yaw = yawTo(g.at, c);
-    afterimage(dim, g.at, d, d, yaw, g.pose, { hold: 3, live: true });
-    // the cut: from the afterimage through the foe and three blocks past, a little tilted each time
-    const far = Math.hypot(c.x - g.at.x, c.z - g.at.z) + 3, mid = add(add(g.at, d, far / 2), UP, 1.1);
-    const tilt = ((i % 3) - 1) * 0.35;
-    cut(dim, mid, norm(V(d.x, tilt, d.z)), far / 2 + 0.5, 0.45, 0.45);
-    flames(dim, add(g.at, UP, 1.1), add(ZERO, d, far), V(0, 0.3, 0), 14, { size: 0.09, life: 0.35, v: add(UP, d, 0.6), j: 0.5, rise: 1, da: 0.1 });
-    for (const e of help?.near(mid, far / 2 + 1.5) ?? []) {                   // whatever stands on the line is cut
-      const q = sub(e.location, g.at), along = q.x * d.x + q.z * d.z, off = Math.abs(q.x * d.z - q.z * d.x);
-      if (along > -0.5 && along < far + 0.5 && off < 1.3) { try { help.deal(e, Math.max(1, base * 0.7)); } catch { /* */ } }
+  const spin = Math.random() * 2 * Math.PI;
+  let n = 0;
+  for (let i = 0; i < RING; i++) {
+    const A = spin + i * 2 * Math.PI / RING + rnd(-0.25, 0.25), R = rnd(2.4, 3.0);
+    const first = 2 + Math.floor(rnd(0, 14)), second = first + 3 + Math.floor(rnd(0, 6));      // (each its own uneven time)
+    for (const [w, when] of [[0, first], [1, second]]) {
+      n++;
+      system.runTimeout(() => {
+        const c = centre(), at = V(c.x + Math.cos(A) * R, c.y, c.z + Math.sin(A) * R);
+        const d = norm(V(c.x - at.x, 0, c.z - at.z)), yaw = yawTo(at, c);
+        afterimage(dim, at, d, V(-d.z, 0, d.x), yaw, SLASH[(i * 2 + w) % SLASH.length], { hold: 3, live: true });
+        // the cut: from the afterimage through the foe and three blocks past, tilted its own way
+        const far = R + 3, mid = add(add(at, d, far / 2), UP, 1.1);
+        cut(dim, mid, norm(V(d.x, rnd(-0.5, 0.5), d.z)), far / 2 + 0.5, 0.45, 0.45);
+        flames(dim, add(at, UP, 1.1), add(ZERO, d, far), V(0, 0.3, 0), 12, { size: 0.09, life: 0.35, v: add(UP, d, 0.6), j: 0.5, rise: 1, da: 0.1 });
+        for (const e of help?.near(mid, far / 2 + 1.5) ?? []) {                 // whatever stands on the line is cut
+          const q = sub(e.location, at), along = q.x * d.x + q.z * d.z, off = Math.abs(q.x * d.z - q.z * d.x);
+          if (along > -0.5 && along < far + 0.5 && off < 1.3) { try { help.deal(e, Math.max(1, base * 0.45)); } catch { /* */ } }
+        }
+        sfx(player, "bw.el_swish", 1, 1.1 + Math.random() * 0.4); if (w === 0 && i % 2 === 0) sfx(player, "bw.el_flame", 0.8, 1.3);
+      }, when);
     }
-    sfx(player, "bw.el_swish", 1, 1.2 + (i % 4) * 0.1); if (i % 3 === 0) sfx(player, "bw.el_flame", 0.8, 1.3);
-  }, 2 + i));
-  return marks.length;
+  }
+  return n;
 }
 
 /**
- * While the Vermilion Bird burns, every blow has an echo: a Ghost Afterimage a third of the way round the foe (the wielder
- * at six o'clock, it at ten), facing it, that swings the same blow with them, lands it, and then breaks up.
+ * While the Vermilion Bird burns, every blow has an echo: a Ghost Afterimage a quarter of the way round the foe (the wielder
+ * at six o'clock, it at nine), facing it, that swings the same blow with them, lands it, and then breaks up.
  */
 export function echo(player, cur, help) {
   if (!active.has(player.id) || !alive(player)) return;
@@ -131,12 +138,11 @@ export function echo(player, cur, help) {
     const d = Math.hypot(e.location.x - me.x, e.location.z - me.z); if (d < best) { best = d; foe = e; }
   }
   if (!foe) return;
-  const c = foe.location, v = norm(V(me.x - c.x, 0, me.z - c.z)), A = 2 * Math.PI / 3;
-  const w = V(v.x * Math.cos(A) - v.z * Math.sin(A), 0, v.x * Math.sin(A) + v.z * Math.cos(A));      // (six o'clock to ten)
+  const c = foe.location, v = norm(V(me.x - c.x, 0, me.z - c.z)), A = Math.PI / 2;
+  const w = V(v.x * Math.cos(A) - v.z * Math.sin(A), 0, v.x * Math.sin(A) + v.z * Math.cos(A));      // (six o'clock to nine)
   const at = add(V(c.x, me.y, c.z), w, Math.min(2.6, Math.max(1.6, best)));
   const pose = Math.max(0, BLOW.indexOf(cur.move.anim)), hitT = cur.move.hits?.[0]?.t ?? 3;
   afterimage(dim, at, sub(c, at), V(-w.z, 0, w.x), yawTo(at, c), pose, { hold: hitT + 5, live: true });
-  mark(active.get(player.id), at, yawTo(at, c), pose);
   flames(dim, add(at, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 8, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });
   system.runTimeout(() => {
     if (!alive(foe)) return;
@@ -166,11 +172,11 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
   flames(player.dimension, add(player.location, V(-0.6, 0.1, -0.6)), V(1.2, 0, 0), V(0, 0, 1.2), 18, { size: 0.12, life: 0.35, v: V(0, 1.5, 0), j: 0.6, rise: 2 });
   effect(player, "speed", LAST, 0);
   if (active.has(id)) { active.get(id).left = LAST; return LAST; }           // (already burning: renewed)
-  const run = { left: LAST, marks: [] }; active.set(id, run);
+  const run = { left: LAST }; active.set(id, run);
   let tick = 0, was = false, ready = 0, k = 0;
   const free = (dim, p) => { try { const a = dim.getBlock(p), b = dim.getBlock({ x: p.x, y: p.y + 1, z: p.z }); return (!a || a.isAir || a.isLiquid) && (!b || b.isAir || b.isLiquid); } catch { return true; } };
   const step = () => {
-    if (run.left-- <= 0 || !live()) { active.delete(id); if (alive(player)) { sfx(player, "bw.el_burning", 0.6, 0.8); finale(player, help, run.marks, base); } return; }
+    if (run.left-- <= 0 || !live()) { active.delete(id); if (alive(player)) { sfx(player, "bw.el_burning", 0.6, 0.8); finale(player, help, base); } return; }
     const dim = player.dimension, at = { ...player.location };
     if (tick % 8 === 0) flames(dim, add(at, V(-0.25, 0.1, -0.25)), V(0.5, 0, 0), V(0, 0.2, 0.5), 2, { size: 0.08, life: 0.35, v: V(0, 1, 0), j: 0.2 });   // (it burns on them while it lasts)
     let jumping = false;
@@ -194,7 +200,6 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
         yaw = player.getRotation().y;
       }
       afterimage(dim, at, V(to.x - at.x || 0.01, 0, to.z - at.z), sub(to, at), player.getRotation().y, k);
-      mark(run, at, player.getRotation().y, k);
       try { player.teleport(to, { keepVelocity: false, rotation: { x: 0, y: yaw } }); } catch { /* blocked */ }
       play?.(BLOW[k % BLOW.length]); k++;
       if (foe && !UNSTOPPABLE.has(foe.typeId) && !isStunned(foe.id)) { try { stun(foe, DAZE); } catch { /* gone */ } }   // (dazed: it never saw them go)
