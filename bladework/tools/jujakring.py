@@ -73,10 +73,10 @@ def link_exprs(i, bd=0):
     tx_b = f"(74 * math.sin(250 * {th} + {30 + 90 * bd}))"                           # wound: the plane rolling over as it goes round,
     tz_b = f"(66 * math.cos(170 * {th} + {50 + 70 * bd}))"                           # so turn after turn lies over the ball askew
     tx, tz = f"math.lerp({tx_s}, {tx_b}, {b})", f"math.lerp({tz_s}, {tz_b}, {b})"
-    qr = min(q, (n - 8) / (n - 1))                                        # (over the last links the twist stops: no fanned deck)
+    qr = min(max(q, 7 / (n - 1)), (n - 8) / (n - 1))                                        # (over the last links the twist stops: no fanned deck)
     th_r = f"({{head}} + {B['off']} - ({B['tail'] * (1 - qr):.4f} * (1 + 1.3 * {{w}})))"
-    roll = f"((150 * {th_r} + 35) * (1 - {b}))"
-    if qr < q: tx, tz = tx.replace(th, th_r), tz.replace(th, th_r)       # (and its slant: the tip runs on as one straight blade)     # (wound: lying flat on the ball)            # (the band twists about its length as it runs)
+    roll = f"((55 * {th_r} + 35) * (1 - {b}))"
+    if qr != q: tx, tz = tx.replace(th, th_r), tz.replace(th, th_r)       # (and its slant: the tip runs on as one straight blade)     # (wound: lying flat on the ball)            # (the band twists about its length as it runs)
     tip = min(1.0, 0.25 + 0.75 * (n - 1 - i) / 7)                       # (the head narrows to a point, not a fanned deck)
     wid = (f"({B['wk'] * tip:.4f} * math.pow({max(q, 0.001):.4f}, 0.7 * (1 - {b})) * math.pow(math.clamp({r} / {R0}, 0.25, 1), 0.45)"
            f" * (1 - 0.45 * {b}) * (1 - 0.35 * {{x}}) * math.pow(1 - {{e}}, 3))")                     # (coming loose: gaps open between the turns)
@@ -350,15 +350,20 @@ def _paint_halo(S=32):
 
 
 def _paint_lick(frame, W=16, H=24):
-    """A small tongue of fire standing on the ground: wide at the root, a pointed tip that flickers taller and shorter."""
+    """A small flame on the ground: a wavy, uneven body splitting into two or three forked tips; white-yellow at the
+    root, through gold and orange to a crimson tip (the fireball's own steps). Four frames of flicker."""
     yy, xx = np.mgrid[0:H, 0:W].astype(float)
-    hgt = [0.92, 0.78, 1.0, 0.84][frame]; sway = [0.0, 1.2, -0.8, 0.6][frame]
-    u = (H - 1 - yy) / (H - 1) / hgt                                              # 0 at the root, 1 at the tip
-    half = (W / 2 - 1) * np.clip(1 - u, 0, 1) ** 0.8 * np.clip(u * 4 + 0.3, 0, 1)
-    cx = W / 2 - 0.5 + sway * u ** 2
-    a = (np.abs(xx - cx) < half) & (u <= 1)
-    heat = np.clip(np.abs(xx - cx) / np.maximum(half, 0.5) * 0.55 + u * 0.55, 0, 1)
-    return np.dstack([ramp(FIRE, heat * 0.8), a * 255.0])
+    g = np.random.default_rng(40 + frame)
+    u = (H - 1 - yy) / (H - 1)                                                    # 0 at the root, 1 at the top
+    wav = 1.1 * np.sin(u * 7 + frame * 1.7) * u
+    body = (W / 2 - 1.5) * np.clip(1 - u * 1.25, 0, 1) ** 0.7 * np.clip(u * 5 + 0.35, 0, 1)
+    cx = W / 2 - 0.5 + wav
+    a = np.abs(xx - cx) < body
+    for tx, th, w in [(-3.2, 0.95, 1.6), (0.6, [1.0, 0.86, 0.98, 0.9][frame], 1.9), (3.4, [0.7, 0.8, 0.62, 0.76][frame], 1.3)]:   # the forks
+        tip = np.clip((th - u) / th, 0, 1) * w * np.clip(1 - np.abs(u - th * 0.55) / (th * 0.55), 0, 1) ** 0.5
+        a |= (np.abs(xx - (cx + tx * u * 0.9 + g.normal(0, 0.3))) < tip) & (u > 0.3) & (u < th)
+    heat = np.clip(u * 1.05 + np.abs(xx - cx) / (W / 2) * 0.25, 0, 1)
+    return np.dstack([ramp(FIRE, heat * 0.75), a * 255.0])
 
 
 def _paint_scorch(frame, S=64):
@@ -371,25 +376,30 @@ def _paint_scorch(frame, S=64):
     rr = r / edge
     holes = vnoise(xx * 0.14, yy * 0.14, 90 + frame)
     a = (rr < 1) & (holes > -1.0 + 0.45 * frame + 0.8 * rr ** 2 * (0.25 + frame / 4))
-    a &= ~((rr > 0.7) & (vnoise(xx * 0.5, yy * 0.5, 13) > 0.35))                 # (broken at the rim)
+    a &= ~((rr > 0.66) & (np.random.default_rng(13 + frame).random((S, S)) < (rr - 0.66) * (2.2 + 0.8 * frame)))   # (a dithered scatter at the rim, thinning from the edge in)
     rgb = ramp([(0, (26, 20, 18)), (0.55, (44, 33, 27)), (0.85, (70, 52, 38)), (1, (88, 66, 46))], rr)
     # cracks: branching walks out from the middle
     g = np.random.default_rng(21); heatmap = np.full((S, S), -1.0)
     def walk(x, y, a0, ln, depth):
         for k in range(ln):
-            a0 += g.normal(0, 0.35); x += math.cos(a0); y += math.sin(a0)
+            out = math.atan2(y - c, x - c) if (x, y) != (c, c) else a0
+            a0 = 0.6 * a0 + 0.4 * out + g.normal(0, 0.5)                        # (wandering, but outward)
+            q8 = round(a0 / (math.pi / 4)) * (math.pi / 4)                       # (eight ways)
+            x += math.cos(q8); y += math.sin(q8)
             ix, iy = int(round(x)), int(round(y))
             if not (0 <= ix < S - 1 and 0 <= iy < S - 1): return
             d = math.hypot(x - c, y - c) / (S / 2)
-            for ox, oy in ((0, 0), (1, 0), (0, 1)): heatmap[iy + oy, ix + ox] = max(heatmap[iy + oy, ix + ox], d)
-            heatmap[iy, ix] = d + 10                                                # (the spine)
-            if depth < 2 and g.random() < 0.08: walk(x, y, a0 + g.choice([-0.8, 0.8]), ln // 2, depth + 1)
+            if d < 0.45 and depth == 0:
+                for ox, oy in ((1, 0), (0, 1)): heatmap[iy + oy, ix + ox] = max(heatmap[iy + oy, ix + ox], d)
+            heatmap[iy, ix] = max(heatmap[iy, ix], d + 10)                          # (the spine: 1 px further out)
+            if depth < 1 and g.random() < 0.07: walk(x, y, a0 + g.choice([-0.9, 0.9]), ln // 2, depth + 1)
     for k in range(7): walk(c + g.normal(0, 1.5), c + g.normal(0, 1.5), 2 * math.pi * k / 7 + g.normal(0, 0.25), int(S * 0.36), 0)
     crack = heatmap >= 0; spine = heatmap >= 10; dist = np.where(spine, heatmap - 10, heatmap)
-    hot = crack & a & (dist < 1.0 - 0.3 * frame)                                  # (cooling from the rim in)
+    hot = crack & a & (dist < 1.0 - 0.33 * frame)                                  # (cooling from the rim in)
     cold = crack & a & ~hot
-    rgb[cold] = (64, 30, 22)
-    rgb[hot] = (255, 128, 30); rgb[hot & spine] = (255, 220, 110)
+    rgb[cold] = (60, 28, 20)
+    glow = ramp([(0, (255, 214, 100)), (0.3, (255, 140, 40)), (0.65, (214, 70, 24)), (1, (150, 36, 16))], np.clip(dist + 0.25 * frame, 0, 1))
+    rgb[hot] = glow[hot] * (1 - 0.18 * frame)
     return np.dstack([rgb, a * 255.0])
 
 
@@ -400,6 +410,15 @@ def _paint_core(S=32):
     a = r < edge
     rgb = ramp(HOT, np.clip(r / edge, 0, 1) ** 1.5)
     return np.dstack([rgb, a * 255.0])
+
+
+def _paint_suck(W=8, H=32):
+    """A streak drawn inward: its head (the top, the way it goes) bright and thick, its tail dim and thin."""
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    u = yy / (H - 1)                                                              # 0 the head, 1 the tail
+    half = (W / 2) * (1 - 0.8 * u)
+    a = np.abs(xx + 0.5 - W / 2) < half
+    return np.dstack([ramp(EMBER, np.clip(u * 0.95, 0, 1)), a * 255.0])
 
 
 def _paint_streak(W=8, H=32):
@@ -435,7 +454,7 @@ def particles(rp):
     _save(_paint_core(), os.path.join(tx, "bw_jj_core.png"))
     _save(np.concatenate([_paint_heart(), _paint_halo()], 1), os.path.join(tx, "bw_jj_heart.png"))
     _save(np.concatenate([_paint_scorch(k) for k in range(4)], 1), os.path.join(tx, "bw_jj_scorch.png")); _save(np.concatenate([_paint_lick(k) for k in range(4)], 1), os.path.join(tx, "bw_jj_lick.png"))
-    _save(_paint_streak(), os.path.join(tx, "bw_jj_streak.png"))
+    _save(_paint_streak(), os.path.join(tx, "bw_jj_streak.png")); _save(_paint_suck(), os.path.join(tx, "bw_jj_suck.png"))
 
     def put(pid, comps, tex, material="particles_blend"):
         json.dump({"format_version": "1.10.0", "particle_effect": {
@@ -484,8 +503,9 @@ def particles(rp):
         "minecraft:particle_appearance_billboard": {
             "size": ["variable.size * 0.33 * math.min(1, variable.particle_age * 8) * math.min(1, (variable.life - variable.particle_age) * 3)",
                      "variable.size * 0.5 * math.min(1, variable.particle_age * 8) * math.min(1, (variable.life - variable.particle_age) * 3)"],
-            "facing_camera_mode": "lookat_y", "uv": {"texture_width": 64, "texture_height": 24, "flipbook": {"base_UV": [0, 0], "size_UV": [16, 24], "step_UV": [16, 0],
-                   "frames_per_second": 12, "max_frame": 4, "loop": True}}},
+            "facing_camera_mode": "lookat_y", "uv": {"texture_width": 64, "texture_height": 24,
+                "uv": ["math.mod(math.floor(variable.particle_age * 11 + variable.particle_random_1 * 4), 4) * 16", 0], "uv_size": [16, 24]}},
+        "minecraft:particle_initial_spin": {"rotation": "variable.particle_random_2 * 30 - 15"},
         "minecraft:particle_appearance_tinting": {"color": ["1 - 0.55 * math.clamp((variable.particle_age / variable.life - 0.6) * 2.5, 0, 1)",
             "1 - 0.8 * math.clamp((variable.particle_age / variable.life - 0.6) * 2.5, 0, 1)", "1 - 0.85 * math.clamp((variable.particle_age / variable.life - 0.6) * 2.5, 0, 1)", 1]}},
         "bw_jj_lick", "particles_alpha")
@@ -496,7 +516,7 @@ def particles(rp):
         "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
         "minecraft:particle_appearance_billboard": {"size": ["0.06", "variable.len"], "facing_camera_mode": "lookat_direction",
             "direction": {"mode": "derive_from_velocity", "min_speed_threshold": 0.01},
-            "uv": {"texture_width": 8, "texture_height": 32, "uv": [0, 0], "uv_size": [8, 32]}}}, "bw_jj_streak", "particles_alpha")
+            "uv": {"texture_width": 8, "texture_height": 32, "uv": [0, 0], "uv_size": [8, 32]}}}, "bw_jj_suck", "particles_alpha")
     put("bw:jjr_core", {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
         "minecraft:emitter_shape_point": {}, "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
         "minecraft:particle_appearance_billboard": {
@@ -544,12 +564,8 @@ def choreography(seed=7):
         if cs > 0.02:                                          # the heart: two crossed blobs of white fire and a glow round them
             E_(t, "jjr_heart", C, size=1.3 * cs * 2); E_(t, "jjr_halo", C, size=3.0 * cs * 2, a=round(0.3 + 0.3 * ev(sub("{x}"), T), 3))
         if T >= TS + TW + TH * 0.5:                            # coming loose: embers sucked into the heart from all round
-            for k in range(2 if t < X_TICK - 3 else 7):
-                a = r.uniform(0, 360); el = r.uniform(-50, 60); d = 2.8
-                p = [math.cos(math.radians(a)) * math.cos(math.radians(el)) * d, RING_Y + math.sin(math.radians(el)) * d,
-                     math.sin(math.radians(a)) * math.cos(math.radians(el)) * d]
-                pass
-            E_(t, "jjr_suck", C, n=2 if t < X_TICK - 3 else 9, d=2.6, life=0.25, len=0.5)
+            if t >= X_TICK - 3:                                # (the last 0.15 s: drawn in, dying as they reach it)
+                E_(t, "jjr_suck", C, n=10, d=1.35, life=0.15, len=0.42)
     t0 = X_TICK
     E_(t0, "jjr_core", C, size=3.2, life=0.22)                                                  # the flash at its heart
     E_(t0, "jjr_ball", C, n=70, speed=12, k=6.5, size=0.8, life=0.45, hold=0.12, rise=1.0, d0=0, dd=0.04, ys=1, yb=0.15, r0=0.4)   # the fireball: a shell
@@ -710,7 +726,7 @@ def _own():
         _save(np.concatenate([_paint_heart(), _paint_halo()], 1), os.path.join(PREV, "bw_jj_heart.png"))
         _save(np.concatenate([_paint_scorch(k) for k in range(4)], 1), os.path.join(PREV, "bw_jj_scorch.png")); _save(np.concatenate([_paint_lick(k) for k in range(4)], 1), os.path.join(PREV, "bw_jj_lick.png"))
         _save(np.concatenate([np.concatenate([_paint_fireball(f, v) for f in range(6)], 1) for v in range(4)], 0), os.path.join(PREV, "bw_jj_fireball.png"))
-        _save(_paint_streak(), os.path.join(PREV, "bw_jj_streak.png"))
+        _save(_paint_streak(), os.path.join(PREV, "bw_jj_streak.png")); _save(_paint_suck(), os.path.join(PREV, "bw_jj_suck.png"))
     return PREV
 
 
@@ -802,7 +818,16 @@ def render(cam, T, parts, frame_k):
             if px < 2: continue
             im = sprite_im(CO, px, px, None, 1); base.alpha_composite(im, (int(x - px / 2), int(y - px / 2)))
             flash = max(flash, 1 - c); continue
-        if k in ("jjr_streak", "jjr_suck"):
+        if k == "jjr_suck":                                                   # (its head, toward the core, bright; its tail dim)
+            pos, ln, vel, alpha, c = pl
+            vn = vel / (np.linalg.norm(vel) + 1e-6)
+            for kk in range(4):
+                p0, p1 = cam.proj(pos - vn * ln * kk / 4), cam.proj(pos - vn * ln * (kk + 1) / 4)
+                if min(p0[2], p1[2]) < 0.3: continue
+                col = tuple(int(v_) for v_ in ramp(EMBER, np.array([kk / 4]))[0])
+                d.line([(p0[0], p0[1]), (p1[0], p1[1])], fill=col, width=max(1, int(0.09 * (1 - 0.2 * kk) * cam.F / z)))
+            continue
+        if k == "jjr_streak":
             pos, ln, vel, alpha, c = pl
             vn = vel / (np.linalg.norm(vel) + 1e-6); tail = pos - vn * ln
             (x2, y2, z2) = cam.proj(tail)

@@ -986,6 +986,8 @@ import tigerclaw                                                                
 tigerclaw.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:tiger_claw.name"] = ("Tiger Claw", "백호의 발톱자국")
 import jujak                                                                     # the Vermilion Bird's art: Ghost Afterimages, Ember Dagger fire, cuts, the bird
 jujak.write(RP, BP); LANG["entity.bw:jujak_ghost.name"] = ("Vermilion Afterimage", "주작의 잔상"); LANG["entity.bw:jujak_river.name"] = ("Vermilion Stream", "주작의 불결")
+import jujakring                                                                 # the Vermilion ring: a 3D band of fire round the foe, wound into a ball, burst
+jujakring.write(RP, BP); LANG["entity.bw:jujak_ring.name"] = ("Vermilion Ring", "주작의 불고리")
 trails.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:trail_c1.name"] = ("Blade Trail", "검기 궤적")
 with zipfile.ZipFile(os.path.join(ROOT, "water_dragon_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
     for f_ in ("water_dragon.geo.json", "water_dragon.png", "water_dragon.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)

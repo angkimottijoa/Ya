@@ -7,6 +7,7 @@ import { system, MolangVariableMap } from "@minecraft/server";
 import { alive, sfx, effect, starburst, streak, hurl, elementStroke, sprite, shake } from "./util.js";
 import { stun, isStunned } from "./status.js";
 import { UNSTOPPABLE } from "./config.js";
+import { RING_Y, X_TICK, GONE, EVENTS } from "./jujak_ring_data.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 // the blow each afterimage is frozen in, and the wielder's own
@@ -173,11 +174,62 @@ export function finale(player, help, base = 6) {
       }, when);
     }
   }
-  system.runTimeout(() => blast(player, help, centre(), base), BURST);          // (and in the thick of it, the fire bursts)
+  system.runTimeout(() => ring(player, help, () => (foe && alive(foe) ? foe.location : null), centre(), base), 1);   // (and round the foe, the ring of fire)
   return n;
 }
 
-const BURST = 14;                                       // (ticks into the finale: halfway through the cuts)
+// the ring's choreography (tools/jujakring.py): every particle it lets fly, by the tick
+const BY_TICK = new Map(), LAST_TICK = Math.max(GONE, ...EVENTS.map(e => e[0]));
+for (const e of EVENTS) { if (!BY_TICK.has(e[0])) BY_TICK.set(e[0], []); BY_TICK.get(e[0]).push(e); }
+
+/**
+ * The Vermilion ring (bw:jujak_ring, tools/jujakring.py), called up round the foe as the afterimages close in: the band
+ * of fire whips round it three times, winds itself into a ball about a white heart, holds, comes loose, and bursts.
+ * The model moves itself (Molang, from its age); this keeps it on the foe, lets fly its particles tick by tick, and
+ * at the burst deals the blow.
+ */
+export function ring(player, help, follow, at, base = 6) {
+  const dim = player.dimension;
+  let c = at, ent = null, t = 0;
+  try { ent = dim.spawnEntity("bw:jujak_ring", V(c.x, c.y + RING_Y, c.z)); } catch { /* unloaded */ }
+  const step = () => {
+    if (t <= X_TICK) {                                     // (it follows the foe till it bursts)
+      const f = follow(); if (f) c = f;
+      if (ent) try { ent.teleport(V(c.x, c.y + RING_Y, c.z)); } catch { ent = null; }
+    }
+    for (const [, id, o, vars] of BY_TICK.get(t) ?? []) {
+      try {
+        const m = new MolangVariableMap();
+        for (const k in vars) m.setFloat("variable." + k, vars[k]);
+        dim.spawnParticle(id, V(c.x + o[0], c.y + o[1], c.z + o[2]), m);
+      } catch { /* unloaded, or an older pack */ }
+    }
+    if (t === X_TICK) burst(player, help, c, base);
+    if (t === GONE) { try { ent?.remove(); } catch { /* gone */ } ent = null; }
+    if (t++ < LAST_TICK) system.runTimeout(step, 1);
+  };
+  step();
+}
+
+/** The ring bursts at `c`: a flash for the wielder, the crack of it, and whatever stands in it hurt, thrown and set alight. */
+function burst(player, help, c, base) {
+  if (alive(player)) {
+    try { player.camera.fade({ fadeColor: { red: 1, green: 0.957, blue: 0.816 }, fadeTime: { fadeInTime: 0, holdTime: 0.05, fadeOutTime: 0.15 } }); } catch { /* camera API unavailable */ }
+    shake(player, 0.9, 0.45);
+  }
+  const mid = V(c.x, c.y + RING_Y, c.z);
+  try { player.dimension.playSound("bw.el_fireblast", mid, { volume: 1.4, pitch: 0.75 }); player.dimension.playSound("bw.el_flame", mid, { volume: 1.2, pitch: 0.6 }); } catch { /* */ }
+  try { player.dimension.playSound("random.explode", mid, { volume: 1, pitch: 0.9 }); } catch { /* */ }
+  for (const e of help?.near(mid, 4.5) ?? []) {
+    strike(help, e, V(c.x, c.y, c.z), Math.max(1, base * 1.6));
+    if (!alive(e)) continue;
+    try { e.setOnFire(5, true); } catch { /* */ }
+    const d = norm(V(e.location.x - c.x || 0.01, 0, e.location.z - c.z));
+    if (!UNSTOPPABLE.has(e.typeId)) system.runTimeout(() => { if (alive(e)) hurl(e, d, 1.6, 0.55); }, 2);
+  }
+}
+
+const BURST = 14;                                       // (the old burst's tick: kept for blast(), no longer called)
 /** A burst of fire at `c`: flames thrown out every way, a pillar, embers; what stands in it is hurt, set alight. */
 function blast(player, help, c, base) {
   if (!alive(player)) return;
