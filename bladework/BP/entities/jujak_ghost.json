@@ -16,6 +16,11 @@
      "default": 0,
      "client_sync": true
     },
+    "bw:live": {
+     "type": "bool",
+     "default": false,
+     "client_sync": true
+    },
     "bw:yaw": {
      "type": "float",
      "range": [

@@ -42,34 +42,66 @@
     "p4": "animation.bw.jujak_ghost.p4",
     "p5": "animation.bw.jujak_ghost.p5",
     "p6": "animation.bw.jujak_ghost.p6",
-    "p7": "animation.bw.jujak_ghost.p7"
+    "p7": "animation.bw.jujak_ghost.p7",
+    "a0": "animation.bw.jujak_ghost.a0",
+    "a1": "animation.bw.jujak_ghost.a1",
+    "a2": "animation.bw.jujak_ghost.a2",
+    "a3": "animation.bw.jujak_ghost.a3",
+    "a4": "animation.bw.jujak_ghost.a4",
+    "a5": "animation.bw.jujak_ghost.a5",
+    "a6": "animation.bw.jujak_ghost.a6",
+    "a7": "animation.bw.jujak_ghost.a7"
    },
    "scripts": {
     "animate": [
      "face",
      {
-      "p0": "query.property('bw:pose') == 0"
+      "p0": "query.property('bw:pose') == 0 && !query.property('bw:live')"
      },
      {
-      "p1": "query.property('bw:pose') == 1"
+      "p1": "query.property('bw:pose') == 1 && !query.property('bw:live')"
      },
      {
-      "p2": "query.property('bw:pose') == 2"
+      "p2": "query.property('bw:pose') == 2 && !query.property('bw:live')"
      },
      {
-      "p3": "query.property('bw:pose') == 3"
+      "p3": "query.property('bw:pose') == 3 && !query.property('bw:live')"
      },
      {
-      "p4": "query.property('bw:pose') == 4"
+      "p4": "query.property('bw:pose') == 4 && !query.property('bw:live')"
      },
      {
-      "p5": "query.property('bw:pose') == 5"
+      "p5": "query.property('bw:pose') == 5 && !query.property('bw:live')"
      },
      {
-      "p6": "query.property('bw:pose') == 6"
+      "p6": "query.property('bw:pose') == 6 && !query.property('bw:live')"
      },
      {
-      "p7": "query.property('bw:pose') == 7"
+      "p7": "query.property('bw:pose') == 7 && !query.property('bw:live')"
+     },
+     {
+      "a0": "query.property('bw:pose') == 0 && query.property('bw:live')"
+     },
+     {
+      "a1": "query.property('bw:pose') == 1 && query.property('bw:live')"
+     },
+     {
+      "a2": "query.property('bw:pose') == 2 && query.property('bw:live')"
+     },
+     {
+      "a3": "query.property('bw:pose') == 3 && query.property('bw:live')"
+     },
+     {
+      "a4": "query.property('bw:pose') == 4 && query.property('bw:live')"
+     },
+     {
+      "a5": "query.property('bw:pose') == 5 && query.property('bw:live')"
+     },
+     {
+      "a6": "query.property('bw:pose') == 6 && query.property('bw:live')"
+     },
+     {
+      "a7": "query.property('bw:pose') == 7 && query.property('bw:live')"
      }
     ]
    },
