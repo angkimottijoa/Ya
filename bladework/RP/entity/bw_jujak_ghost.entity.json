@@ -43,6 +43,7 @@
     "p5": "animation.bw.jujak_ghost.p5",
     "p6": "animation.bw.jujak_ghost.p6",
     "p7": "animation.bw.jujak_ghost.p7",
+    "p8": "animation.bw.jujak_ghost.p8",
     "a0": "animation.bw.jujak_ghost.a0",
     "a1": "animation.bw.jujak_ghost.a1",
     "a2": "animation.bw.jujak_ghost.a2",
@@ -50,7 +51,8 @@
     "a4": "animation.bw.jujak_ghost.a4",
     "a5": "animation.bw.jujak_ghost.a5",
     "a6": "animation.bw.jujak_ghost.a6",
-    "a7": "animation.bw.jujak_ghost.a7"
+    "a7": "animation.bw.jujak_ghost.a7",
+    "a8": "animation.bw.jujak_ghost.a8"
    },
    "scripts": {
     "animate": [
@@ -80,6 +82,9 @@
       "p7": "query.property('bw:pose') == 7 && !query.property('bw:live')"
      },
      {
+      "p8": "query.property('bw:pose') == 8 && !query.property('bw:live')"
+     },
+     {
       "a0": "query.property('bw:pose') == 0 && query.property('bw:live')"
      },
      {
@@ -102,6 +107,9 @@
      },
      {
       "a7": "query.property('bw:pose') == 7 && query.property('bw:live')"
+     },
+     {
+      "a8": "query.property('bw:pose') == 8 && query.property('bw:live')"
      }
     ]
    },
