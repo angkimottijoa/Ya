@@ -195,40 +195,38 @@ function blast(player, help, c, base) {
     for (let j = 0; j < 6; j++) { const a = Math.random() * 2 * Math.PI, r = rnd(0.8, 3); flames(dim, V(c.x + Math.cos(a) * r, c.y + 0.1, c.z + Math.sin(a) * r), V(0.3, 0, 0), V(0, 0, 0.3), 3, { size: 0.12, life: 0.6, v: ZERO, j: 0.2, rise: 1.5 }); }
   }, 2 + i * 4);
   for (const e of help?.near(mid, 3.2) ?? []) { strike(help, e, V(c.x, c.y, c.z), Math.max(1, base * 0.9)); try { e.setOnFire(4, true); } catch { /* */ } }
-  wave(player, help, V(c.x, c.y, c.z), base);
 }
 
-const FLOOD = 14, REACH = 7;                            // (ticks it takes to spread; how far, blocks)
 /**
- * The burst's wave of fire (the Azure Dragon's flood, burning: tools/jujak.py): a ring of fire racing out over the ground,
- * walls of flame rearing up round its edge and crashing down; what it reaches is thrown out and set alight.
+ * The stream of fire a blink leaves along the way it went, from `a` to `b` (the Azure Dragon's twisted stream, burning:
+ * tools/jujak.py): links of a flat band laid end to end, each turned a little further about its length so the band
+ * twists round as it runs, rolling out from where they stood to where they arrive; each unfurls, then narrows away.
  */
-function wave(player, help, T, base) {
-  const dim = player.dimension, swept = new Set();
-  let flood = null;
-  try { flood = dim.spawnEntity("bw:jujak_flood", add(T, UP, 0.02)); } catch { flood = null; }
-  const grow = (r, h) => { try { flood?.setProperty("bw:r", Math.max(0.05, r)); flood?.setProperty("bw:h", Math.max(0, h)); } catch { /* gone */ } };
-  grow(0.6, 0.4);
-  system.runTimeout(() => { try { if (alive(flood)) flood.remove(); } catch { /* gone */ } }, FLOOD + 4);
-  for (let k = 0; k <= FLOOD; k++) system.runTimeout(() => {
-    if (!alive(player)) return;
-    const rr = Math.max(0.8, (k / FLOOD) ** 0.75 * REACH * 0.92), hgt = 1 - rr / REACH;
-    const rise = Math.min(1, k / 4), fall = 1 - Math.max(0, (k - FLOOD * 0.55) / (FLOOD * 0.45));
-    grow(rr + 0.5, 3.0 * rise * fall * (1 - 0.35 * k / FLOOD));                      // the walls rear up as it spreads, then crash down
-    if (k % 2 === 0) for (let q = 0; q < 8; q++) {                                    // flames licking up off its crest
-      const a = q * 0.785 + k * 0.4, g = V(T.x + Math.cos(a) * rr, T.y + 0.2, T.z + Math.sin(a) * rr);
-      flames(dim, g, V(0.4, 0, 0), V(0, 1.2 + 1.5 * hgt, 0.4), 2, { size: 0.12, life: 0.4, v: V(Math.cos(a) * 1.5, 1.8, Math.sin(a) * 1.5), j: 0.5, rise: 1.5 });
-    }
-    if (k % 3 === 1) flames(dim, add(T, V(-rr * 0.7, 0.1, -rr * 0.7)), V(rr * 1.4, 0, 0), V(0, 0, rr * 1.4), 6, { kind: "flake", size: 0.07, life: 0.8, v: V(0, 1.2, 0), j: 0.8, rise: 0.2 });
-    if (k % 4 === 0) { sfx(player, "bw.el_burning", 0.8, 0.8 + k * 0.03); shake(player, 0.35 * (1 - k / FLOOD) + 0.05, 0.15); }
-    const r0 = k / FLOOD * REACH;                                                     // what the fire reaches is thrown out, alight
-    for (const e of help?.near(T, r0 + 1) ?? []) {
-      const dx = e.location.x - T.x, dz = e.location.z - T.z, l = Math.hypot(dx, dz);
-      if (l < r0 - 1.5 || l < 2.5 || swept.has(e.id)) continue;
-      swept.add(e.id); strike(help, e, T, Math.max(1, base * 0.5)); try { e.setOnFire(5, true); } catch { /* */ }
-    }
-  }, k);
-  sfx(player, "bw.el_flame", 1, 0.6);
+export function stream(dim, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz);
+  if (len < 0.5) return 0;
+  const u = V(dx / len, 0, dz / len), n = Math.max(2, Math.ceil(len / 0.55)), step = len / n, yaw = Math.atan2(-dx, dz) * 180 / Math.PI;
+  const at = s => V(a.x + u.x * s, a.y + (b.y - a.y) * s / len + 0.75 + 0.2 * Math.sin(s * 1.3), a.z + u.z * s);
+  let made = 0;
+  for (let i = 0; i < n; i++) {
+    const s0 = i * step, s1 = s0 + step, p0 = at(s0), p1 = at(s1), mid = V((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2);
+    const dy = p1.y - p0.y, phi = s0 / 4.5 * 360;                                   // (a twist every four and a half blocks)
+    made++;
+    system.runTimeout(() => {
+      let seg = null;
+      try {
+        seg = dim.spawnEntity("bw:jujak_river", mid); seg.teleport(mid, { rotation: { x: 0, y: yaw } });
+        seg.setProperty("bw:len", Math.min(8, Math.hypot(step, dy) * 1.12)); seg.setProperty("bw:pitch", Math.max(-80, Math.min(80, -Math.atan2(dy, step) * 180 / Math.PI)));
+        seg.setProperty("bw:phase", phi % 360 - 90); seg.setProperty("bw:v", (s0 / 20) % 1); seg.setProperty("bw:wid", 0.35);
+      } catch { seg = null; }
+      if (!seg) return;
+      for (let q = 2; q <= 22; q += 2) system.runTimeout(() => {                     // unfurling, then narrowing away
+        try { if (!alive(seg)) return; if (q === 22) { seg.remove(); return; } seg.setProperty("bw:wid", Math.min(1, 0.35 + q * 0.16) * Math.min(1, (22 - q) / 10)); } catch { /* gone */ }
+      }, q);
+      if (i % 2 === 0) flames(dim, add(mid, V(-0.2, -0.2, -0.2)), V(0.4, 0, 0), V(0, 0.4, 0.4), 2, { size: 0.1, life: 0.4, v: V(0, 1.2, 0), j: 0.6, rise: 1.5 });
+    }, Math.floor(i / 3));                                                            // (rolling out over a tick or two)
+  }
+  return made;
 }
 
 /**
@@ -304,6 +302,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
         yaw = player.getRotation().y;
       }
       afterimage(dim, at, V(to.x - at.x || 0.01, 0, to.z - at.z), sub(to, at), player.getRotation().y, k);
+      stream(dim, at, to);
       try { player.teleport(to, { keepVelocity: false, rotation: { x: 20, y: yaw } }); } catch { /* blocked */ }      // (looking a little down at it)
       play?.(BLOW[k % BLOW.length]); k++;
       if (foe && !UNSTOPPABLE.has(foe.typeId) && !isStunned(foe.id)) { try { stun(foe, DAZE); } catch { /* gone */ } }   // (dazed: it never saw them go)
