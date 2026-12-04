@@ -177,6 +177,8 @@ def ghost(rp, bp):
     for k, (name, at) in enumerate(POSES):
         a = dict(src["animation.bw." + name]); a["loop"] = True; a["anim_time_update"] = str(at)       # (held at the blow)
         anims[f"animation.bw.jujak_ghost.p{k}"] = a
+        b = dict(src["animation.bw." + name]); b["loop"] = "hold_on_last_frame"; b.pop("anim_time_update", None)   # (an echo: it strikes)
+        anims[f"animation.bw.jujak_ghost.a{k}"] = b
     anims["animation.bw.jujak_ghost.face"] = {"loop": True, "bones": {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}}}
     json.dump({"format_version": "1.8.0", "animations": anims}, open(os.path.join(rp, "animations", "bw_jujak_ghost.animation.json"), "w"))
     n = 2 * FRAMES
@@ -185,17 +187,20 @@ def ghost(rp, bp):
         "geometry": "Geometry.default", "materials": [{"*": "Material.default"}],
         "textures": ["Array.frames[query.property('bw:f')]"], "ignore_lighting": True}}},
         open(os.path.join(rp, "render_controllers", "bw_jujak_ghost.render_controllers.json"), "w"), indent=1)
-    animate = ["face"] + [{f"p{k}": f"query.property('bw:pose') == {k}"} for k in range(len(POSES))]
+    animate = ["face"] + [{f"p{k}": f"query.property('bw:pose') == {k} && !query.property('bw:live')"} for k in range(len(POSES))] \
+        + [{f"a{k}": f"query.property('bw:pose') == {k} && query.property('bw:live')"} for k in range(len(POSES))]
     json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": "bw:jujak_ghost", "materials": {"default": "entity_alphatest"},
         "textures": {f"f{dr * FRAMES + k}": f"textures/entity/bw_jj_ghost_{dr}_{k}" for dr in (0, 1) for k in range(FRAMES)},
         "geometry": {"default": "geometry.bw.player"},
-        "animations": dict({"face": "animation.bw.jujak_ghost.face"}, **{f"p{k}": f"animation.bw.jujak_ghost.p{k}" for k in range(len(POSES))}),
+        "animations": dict({"face": "animation.bw.jujak_ghost.face"}, **{f"p{k}": f"animation.bw.jujak_ghost.p{k}" for k in range(len(POSES))},
+                           **{f"a{k}": f"animation.bw.jujak_ghost.a{k}" for k in range(len(POSES))}),
         "scripts": {"animate": animate}, "render_controllers": ["controller.render.bw.jujak_ghost"]}}},
         open(os.path.join(rp, "entity", "bw_jujak_ghost.entity.json"), "w"), indent=1)
     json.dump({"format_version": "1.21.0", "minecraft:entity": {
         "description": {"identifier": "bw:jujak_ghost", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
                         "properties": {"bw:pose": {"type": "int", "range": [0, len(POSES) - 1], "default": 0, "client_sync": True},
+                                       "bw:live": {"type": "bool", "default": False, "client_sync": True},
                                        "bw:yaw": {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True},
                                        "bw:f": {"type": "int", "range": [0, n - 1], "default": 0, "client_sync": True}}},
         "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},

@@ -42,14 +42,15 @@ const POSES = 8, FRAMES = 11, HOLD = 2;
 
 /** A Ghost Afterimage where `at` stood facing `face` (yaw `yaw`, the blow `pose`), dissolving from the side it went
  *  (`motion`) to the other, shedding flakes of ember in step with the front. Returns the flame calls made. */
-export function afterimage(dim, at, face, motion, yaw = null, pose = 0) {
+export function afterimage(dim, at, face, motion, yaw = null, pose = 0, { hold = HOLD, live = false } = {}) {
+  const HOLD = hold;
   const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), m = norm(V(motion.x, 0, motion.z));
   const dir = (m.x * r.x + m.z * r.z) >= 0 ? 0 : 1, side = dir === 0 ? 1 : -1;     // (r is the body's +x: dir 0 goes from there)
   yaw ??= Math.atan2(-f.x, f.z) * 180 / Math.PI;
   try {
     const g = dim.spawnEntity("bw:jujak_ghost", at);
     g.teleport(at, { rotation: { x: 0, y: yaw } });
-    g.setProperty("bw:pose", pose % POSES); g.setProperty("bw:yaw", yaw); g.setProperty("bw:f", dir * FRAMES);
+    g.setProperty("bw:pose", pose % POSES); if (live) g.setProperty("bw:live", true); g.setProperty("bw:yaw", yaw); g.setProperty("bw:f", dir * FRAMES);
     for (let k = 1; k < FRAMES; k++) system.runTimeout(() => { try { g.setProperty("bw:f", dir * FRAMES + k); } catch { /* gone */ } }, HOLD + k - 1);
     system.runTimeout(() => { try { g.remove(); } catch { /* gone */ } }, HOLD + FRAMES);
   } catch { /* an older pack */ }
@@ -70,6 +71,33 @@ export function afterimage(dim, at, face, motion, yaw = null, pose = 0) {
   flames(dim, add(lo, UP, 0.1), add(ZERO, r, 1.4), V(0, 2.0, 0), 12, { kind: "flake", size: 0.06, life: 1.2, d0: HOLD / 20, v: add(UP, m, -0.3), j: 0.25, rise: 0.15 });
   flames(dim, add(add(at, r, -0.45), UP, 0.05), add(ZERO, r, 0.9), add(ZERO, m, -0.6), 4, { size: 0.07, life: 0.8, d0: 0.25, v: ZERO, j: 0.05, rise: 0.3 });
   return calls + 2;
+}
+
+/**
+ * While the Vermilion Bird burns, every blow has an echo: a Ghost Afterimage a third of the way round the foe (the wielder
+ * at six o'clock, it at ten), facing it, that swings the same blow with them, lands it, and then breaks up.
+ */
+export function echo(player, cur, help) {
+  if (!active.has(player.id) || !alive(player)) return;
+  const me = player.location, dim = player.dimension;
+  let foe = null, best = 99;
+  for (const e of help?.near({ x: me.x, y: me.y + 1, z: me.z }, 6) ?? []) {
+    const d = Math.hypot(e.location.x - me.x, e.location.z - me.z); if (d < best) { best = d; foe = e; }
+  }
+  if (!foe) return;
+  const c = foe.location, v = norm(V(me.x - c.x, 0, me.z - c.z)), A = 2 * Math.PI / 3;
+  const w = V(v.x * Math.cos(A) - v.z * Math.sin(A), 0, v.x * Math.sin(A) + v.z * Math.cos(A));      // (six o'clock to ten)
+  const at = add(V(c.x, me.y, c.z), w, Math.min(2.6, Math.max(1.6, best)));
+  const pose = Math.max(0, BLOW.indexOf(cur.move.anim)), hitT = cur.move.hits?.[0]?.t ?? 3;
+  afterimage(dim, at, sub(c, at), V(-w.z, 0, w.x), yawTo(at, c), pose, { hold: hitT + 5, live: true });
+  flames(dim, add(at, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 8, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });
+  system.runTimeout(() => {
+    if (!alive(foe)) return;
+    try { help.deal(foe, Math.max(1, (cur.w?.dmg ?? 6) * 0.6)); } catch { /* */ }
+    const f = foe.location, d = norm(sub(f, at));
+    flames(dim, add(add(V(f.x, f.y, f.z), d, -0.6), UP, 1.0), add(ZERO, d, 1.2), V(0, 0.5, 0), 10, { size: 0.1, life: 0.3, v: add(d, UP, 0.3), j: 0.6, rise: 1 });
+    sfx(foe, "bw.el_flame", 0.7, 1.4);
+  }, hitT);
 }
 
 const yawTo = (from, to) => Math.atan2(-(to.x - from.x), to.z - from.z) * 180 / Math.PI;

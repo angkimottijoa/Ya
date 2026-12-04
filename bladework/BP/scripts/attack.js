@@ -7,7 +7,7 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
-import { blazing } from "./jujak.js";
+import { blazing, echo } from "./jujak.js";
 import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
@@ -458,6 +458,7 @@ export function startAttack(player, st, w) {
   if (!cur.exec && !cur.frenzy) duelistsReact(player, t);
   swingSound(player, cur);
   if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));
+  else if (blazing(player.id) && !cur.exec && !cur.frenzy) echo(player, cur, elementHelp(player, cur, t));   // (the Vermilion Bird: an echo strikes with them)
   else if (w.el === "tide" && !cur.exec) tideCurrent(player, t);          // every cut of the Tide Spear leaves a current behind
   if (cur.exec) {                                        // the showpiece: shoulder camera, power gathering on the sword arm
     const hitAt = move.hits[0].t;
