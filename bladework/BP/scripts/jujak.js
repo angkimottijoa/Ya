@@ -73,6 +73,52 @@ export function afterimage(dim, at, face, motion, yaw = null, pose = 0, { hold =
   return calls + 2;
 }
 
+/** A long cut of fire through `c` along `d` (half `len` blocks each way), `width` across. */
+function cut(dim, c, d, len, width = 0.35, life = 0.4) {
+  try {
+    const m = new MolangVariableMap();
+    m.setFloat("variable.len", len); m.setFloat("variable.width", width); m.setFloat("variable.life", life);
+    m.setFloat("variable.dx", d.x); m.setFloat("variable.dy", d.y); m.setFloat("variable.dz", d.z);
+    dim.spawnParticle("bw:jj_cut", c, m);
+  } catch { /* */ }
+}
+
+const MARKS = 16;                                       // (the afterimages kept for the finale: the latest so many)
+function mark(run, at, yaw, pose) {
+  if (!run) return;
+  run.marks.push({ at: { ...at }, yaw, pose }); if (run.marks.length > MARKS) run.marks.shift();
+}
+
+/**
+ * When the ten seconds are up, every afterimage that went comes back where it stood, in the order they went, one a
+ * tick: each turns on the foe, flings one great cut of fire through it and past, and breaks up at once.
+ */
+export function finale(player, help, marks, base = 6) {
+  if (!marks?.length) return 0;
+  const dim = player.dimension, me = player.location;
+  let foe = null, best = 99;
+  for (const e of help?.near({ x: me.x, y: me.y + 1, z: me.z }, 14) ?? []) {
+    const d = Math.hypot(e.location.x - me.x, e.location.z - me.z); if (d < best) { best = d; foe = e; }
+  }
+  sfx(player, "bw.el_fireblast", 1, 1.1);
+  marks.forEach((g, i) => system.runTimeout(() => {
+    const c = foe && alive(foe) ? foe.location : add(g.at, V(-Math.sin(g.yaw * Math.PI / 180), 0, Math.cos(g.yaw * Math.PI / 180)), 3);
+    const d = norm(V(c.x - g.at.x || 0.01, 0, c.z - g.at.z)), yaw = yawTo(g.at, c);
+    afterimage(dim, g.at, d, d, yaw, g.pose, { hold: 3, live: true });
+    // the cut: from the afterimage through the foe and three blocks past, a little tilted each time
+    const far = Math.hypot(c.x - g.at.x, c.z - g.at.z) + 3, mid = add(add(g.at, d, far / 2), UP, 1.1);
+    const tilt = ((i % 3) - 1) * 0.35;
+    cut(dim, mid, norm(V(d.x, tilt, d.z)), far / 2 + 0.5, 0.45, 0.45);
+    flames(dim, add(g.at, UP, 1.1), add(ZERO, d, far), V(0, 0.3, 0), 14, { size: 0.09, life: 0.35, v: add(UP, d, 0.6), j: 0.5, rise: 1, da: 0.1 });
+    for (const e of help?.near(mid, far / 2 + 1.5) ?? []) {                   // whatever stands on the line is cut
+      const q = sub(e.location, g.at), along = q.x * d.x + q.z * d.z, off = Math.abs(q.x * d.z - q.z * d.x);
+      if (along > -0.5 && along < far + 0.5 && off < 1.3) { try { help.deal(e, Math.max(1, base * 0.7)); } catch { /* */ } }
+    }
+    sfx(player, "bw.el_swish", 1, 1.2 + (i % 4) * 0.1); if (i % 3 === 0) sfx(player, "bw.el_flame", 0.8, 1.3);
+  }, 2 + i));
+  return marks.length;
+}
+
 /**
  * While the Vermilion Bird burns, every blow has an echo: a Ghost Afterimage a third of the way round the foe (the wielder
  * at six o'clock, it at ten), facing it, that swings the same blow with them, lands it, and then breaks up.
@@ -90,6 +136,7 @@ export function echo(player, cur, help) {
   const at = add(V(c.x, me.y, c.z), w, Math.min(2.6, Math.max(1.6, best)));
   const pose = Math.max(0, BLOW.indexOf(cur.move.anim)), hitT = cur.move.hits?.[0]?.t ?? 3;
   afterimage(dim, at, sub(c, at), V(-w.z, 0, w.x), yawTo(at, c), pose, { hold: hitT + 5, live: true });
+  mark(active.get(player.id), at, yawTo(at, c), pose);
   flames(dim, add(at, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 8, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });
   system.runTimeout(() => {
     if (!alive(foe)) return;
@@ -114,17 +161,16 @@ export const blazing = id => active.has(id);
  * Returns the number of ticks it lasts.
  */
 export function vermilion(player, help, base = 6, play = null, live = () => alive(player)) {
-  void base;
   const id = player.id;
   sfx(player, "bw.el_flame", 1, 0.7); sfx(player, "bw.el_burning", 0.8, 1.2);
   flames(player.dimension, add(player.location, V(-0.6, 0.1, -0.6)), V(1.2, 0, 0), V(0, 0, 1.2), 18, { size: 0.12, life: 0.35, v: V(0, 1.5, 0), j: 0.6, rise: 2 });
   effect(player, "speed", LAST, 0);
   if (active.has(id)) { active.get(id).left = LAST; return LAST; }           // (already burning: renewed)
-  const run = { left: LAST }; active.set(id, run);
+  const run = { left: LAST, marks: [] }; active.set(id, run);
   let tick = 0, was = false, ready = 0, k = 0;
   const free = (dim, p) => { try { const a = dim.getBlock(p), b = dim.getBlock({ x: p.x, y: p.y + 1, z: p.z }); return (!a || a.isAir || a.isLiquid) && (!b || b.isAir || b.isLiquid); } catch { return true; } };
   const step = () => {
-    if (run.left-- <= 0 || !live()) { active.delete(id); if (alive(player)) sfx(player, "bw.el_burning", 0.6, 0.8); return; }
+    if (run.left-- <= 0 || !live()) { active.delete(id); if (alive(player)) { sfx(player, "bw.el_burning", 0.6, 0.8); finale(player, help, run.marks, base); } return; }
     const dim = player.dimension, at = { ...player.location };
     if (tick % 8 === 0) flames(dim, add(at, V(-0.25, 0.1, -0.25)), V(0.5, 0, 0), V(0, 0.2, 0.5), 2, { size: 0.08, life: 0.35, v: V(0, 1, 0), j: 0.2 });   // (it burns on them while it lasts)
     let jumping = false;
@@ -148,6 +194,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
         yaw = player.getRotation().y;
       }
       afterimage(dim, at, V(to.x - at.x || 0.01, 0, to.z - at.z), sub(to, at), player.getRotation().y, k);
+      mark(run, at, player.getRotation().y, k);
       try { player.teleport(to, { keepVelocity: false, rotation: { x: 0, y: yaw } }); } catch { /* blocked */ }
       play?.(BLOW[k % BLOW.length]); k++;
       if (foe && !UNSTOPPABLE.has(foe.typeId) && !isStunned(foe.id)) { try { stun(foe, DAZE); } catch { /* gone */ } }   // (dazed: it never saw them go)
