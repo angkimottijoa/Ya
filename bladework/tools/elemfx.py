@@ -1177,79 +1177,77 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0, grow=False):
     return out
 
 def stroke_tiger(frame=0, kind="cut", seed=0):
-    """The White Tiger's cut: claw marks torn through the air - four gashes raked side by side along the arc, drawn as the
-    Azure cut draws its water (flat bands, a darker line where one meets the next, a black ink outline, a bright blade
-    line, a lit line along each edge, white speed lines), only in the tiger's colours (white fur, silver, steel, a
-    charcoal depth, an ice-blue lit line) and torn, not poured: each gash bites in sharp, is widest a third of the way
-    along and runs out to a long point; its edges are frayed into teeth; black stripe wedges cross them like the tiger's
-    own; splinters and white wisps of fur are thrown off the ends. Frames: raked in (0-2), full (3), wiped from the
-    tail (4-5), torn apart into slivers (6)."""
+    """The White Tiger's claw marks: not a cut along an arc but the tear a great paw leaves raked through the air - four
+    gashes side by side, running down from upper right to lower left, nearly straight with a slight hook, fanning a
+    little apart as the claws drag. Drawn as the Azure cut draws its water (flat bands, a darker line where one band
+    meets the next, a black ink outline, a white-hot line down each while it is fresh, a lit edge line, white speed
+    lines) in the tiger's colours: white, silver, steel, charcoal in the depth of each tear, an ice-blue lit edge. Each
+    gash stabs in at a point, opens widest a third of the way down and drags out to a long tail; its edges are torn
+    into teeth and flaps; splinters and wisps of white are flung off along the rake. Frames: raked in (0-2), wide open
+    (3), closing from the top (4-5), torn into slivers and gone (6)."""
     import waterstyle
     from waterstyle import WHITE, INK
     c = (SN - 1) / 2; cv = waterstyle.Canvas(SN, SN); xx, yy = cv.xx, cv.yy; img = cv.img
     big = {"cut": 1.0, "great": 1.2, "twin": 0.75}[kind]
-    R_ = np.hypot(xx - c, yy - c) / c; ang = np.degrees(np.arctan2(-(yy - c), xx - c))
-    A0, A1 = -50.0, 100.0; u = (ang - A0) / (A1 - A0); uc = np.clip(u, 0, 1)
     CHAR, STEEL, SILVER, ICE, PALE = (30, 32, 48), (98, 112, 142), (200, 210, 228), (140, 210, 255), (232, 240, 252)
     def put(m, col, lv=None):
         img[m, :3] = col; img[m, 3] = 255
         if lv is not None: cv.level[m] = lv
-    rnd = random.Random(830 + 31 * seed + frame)
-    HEAD = [0.34, 0.68, 1.0, 1.0, 1.0, 1.0, 1.0][frame]; TAIL = [0.0, 0.0, 0.0, 0.0, 0.22, 0.48, 0.66][frame]
-    SW = [0.55, 0.85, 1.0, 1.0, 0.92, 0.8, 0.6][frame]                 # (how wide the gashes have opened)
-    LINE = [1.0, 1.0, 0.9, 0.6, 0.35, 0.15, 0.0][frame]
-    CL = [(-0.2, 0.07, 0.84, 0.66), (-0.07, 0.0, 1.0, 1.0), (0.06, 0.03, 0.97, 0.94), (0.18, 0.11, 0.82, 0.7)]   # (radius offset, start, end, width): the middle claws the longest
-    RC = 0.55; body = np.zeros(xx.shape, bool); centres = []
-    for j, (dr, ua, ub, wk) in enumerate(CL):
+    rnd = random.Random(860 + 31 * seed + frame)
+    th = math.radians(-58); dx, dy = math.cos(th), -math.sin(th)                           # (the rake runs down to the lower left: along (dx, dy) in the picture)
+    nx, ny = -dy, dx                                                                        # (across it)
+    L0 = 0.78 * SN * big                                                                    # (the longest claw's length)
+    S0x, S0y = c - dx * L0 * 0.5, c - dy * L0 * 0.5                                         # (where the rake begins, upper right)
+    HEAD = [0.38, 0.72, 1.0, 1.0, 1.0, 1.0, 1.0][frame]; TAIL = [0.0, 0.0, 0.0, 0.0, 0.25, 0.52, 0.7][frame]
+    SW = [0.6, 0.9, 1.0, 1.12, 0.9, 0.7, 0.5][frame]; LINE = [1.0, 1.0, 0.9, 0.55, 0.3, 0.1, 0.0][frame]
+    CL = [(-1.5, 0.12, 0.8, 0.7), (-0.5, 0.0, 1.0, 1.0), (0.5, 0.04, 0.96, 0.95), (1.5, 0.16, 0.78, 0.72)]    # (across, start, end, width): the middle claws the longest
+    GAP = 0.105 * SN * big                                                                  # (between the claws)
+    a_ = (xx - S0x) * dx + (yy - S0y) * dy; b_ = (xx - S0x) * nx + (yy - S0y) * ny
+    sa = a_ / L0                                                                            # (how far down the rake, 0..1)
+    body = np.zeros(xx.shape, bool); ends = []
+    for j, (k, ua, ub, wk) in enumerate(CL):
         ua2 = ua + (ub - ua) * TAIL; ub2 = ua + (ub - ua) * HEAD
         if ub2 - ua2 < 0.02: continue
-        v = np.clip((uc - ua) / (ub - ua), 0, 1)                                            # (along the whole claw)
-        prof = (np.clip(v / 0.33, 0, 1) ** 0.55) * (np.clip((1 - v) / 0.67, 0, 1) ** 1.15)    # (bites in sharp, widest a third along, a long point)
-        tv = np.clip((uc - ua2) / max(ub2 - ua2, 1e-3), 0, 1)                               # (and its shown part re-tapered: never a cut edge)
-        prof = prof * np.clip(tv / 0.12, 0, 1) ** 0.6 * np.clip((1 - tv) / 0.1, 0, 1) ** 0.6
-        hw = 0.058 * wk * big * SW * prof                                                  # (half-width, in radius units)
-        rc = RC + dr * big + 0.012 * np.sin(uc * 7 + j * 1.3) + 0.02 * (v - 0.5) * (j - 1.5)    # (each runs a little apart along the rake)
-        d = R_ - rc; inside = (uc >= ua2) & (uc <= ub2) & (hw > 0.0015)
-        teeth = 1 + 0.32 * (np.abs(np.sin(uc * (60 + 9 * j) + j)) ** 3) * (d > 0) - 0.18 * (np.abs(np.sin(uc * (41 + 5 * j) + 2 * j)) ** 4) * (d < 0)   # (frayed: teeth on the outer edge, nicks on the inner)
-        g = d / np.maximum(hw * teeth, 1e-5)
+        v = np.clip((sa - ua) / (ub - ua), 0, 1)
+        prof = (np.clip(v / 0.3, 0, 1) ** 0.5) * (np.clip((1 - v) / 0.7, 0, 1) ** 1.2)      # (stabs in, widest a third down, a long tail)
+        tv = np.clip((sa - ua2) / max(ub2 - ua2, 1e-3), 0, 1)
+        prof = prof * np.clip(tv / 0.1, 0, 1) ** 0.6 * np.clip((1 - tv) / 0.1, 0, 1) ** 0.6
+        hw = 0.042 * SN * wk * big * SW * prof                                             # (half-width, px)
+        bc = k * GAP * (1 + 0.28 * v) + 0.05 * SN * big * (v - 0.5) ** 2 * 1.2 + 1.2 * np.sin(v * 9 + j)    # (fanning apart, a slight hook, a waver)
+        d = b_ - bc
+        teeth = 1 + 0.35 * (np.abs(np.sin(sa * (70 + 11 * j) + j)) ** 3) * (d > 0) + 0.2 * (np.abs(np.sin(sa * (37 + 7 * j) + 2 * j)) ** 5) * (d < 0)   # (torn: teeth on one side, flaps on the other)
+        g = d / np.maximum(hw * teeth, 1e-4)
+        inside = (sa >= ua2) & (sa <= ub2) & (hw > 0.4)
         m = inside & (np.abs(g) <= 1); body |= m
-        put(m & (g < -0.35), STEEL, 1); put(m & (g >= -0.35) & (g < 0.55), SILVER, 2); put(m & (g >= 0.55), PALE, 3)
-        put(m & (np.abs(g + 0.05) < 0.28) & (prof > 0.25), CHAR, 0)                         # (the gash's depth: a charcoal core down its middle)
-        put(m & (g > 0.82) & (v > 0.08), ICE, 4)                                            # (an ice-blue line along its lit edge)
-        if LINE > 0:                                                                       # (the blade line, bright, while it is fresh)
-            ln = inside & (np.abs(d) * c < 1.3 * LINE * big * (0.4 + prof)) & (tv > 0.02); put(ln, WHITE, 9)
-        centres.append((rc, ua2, ub2, j))
-    for k in range(6):                                                                     # stripes: black wedges crossing the rake, as the tiger's own
-        u0 = 0.16 + 0.13 * k + rnd.uniform(-0.02, 0.02); lean = rnd.uniform(0.25, 0.5) * (1 if k % 2 else -1)
-        r0 = RC + rnd.uniform(-0.26, -0.05) * big; r1 = r0 + rnd.uniform(0.2, 0.32) * big
-        along = (R_ - r0) / (r1 - r0); cu = u0 + lean * 0.06 * along
-        wd = 0.03 * np.clip(np.sin(np.pi * np.clip(along, 0, 1)), 0, 1) ** 0.8          # (pointed at both ends)
-        st_ = body & (along > 0) & (along < 1) & (np.abs(uc - cu) < wd); put(st_, INK, 0)
-    for k in range(4 if frame < 6 else 2):                                                  # thin white speed lines along the rake
-        r0 = RC + rnd.choice([-0.2, -0.07, 0.06, 0.18]) * big + rnd.uniform(-0.015, 0.015); ua = rnd.uniform(0.1, 0.4); ub = ua + rnd.uniform(0.3, 0.5)
+        put(m & (g < -0.4), STEEL, 1); put(m & (g >= -0.4) & (g < 0.5), SILVER, 2); put(m & (g >= 0.5), PALE, 3)
+        put(m & (np.abs(g + 0.08) < 0.34) & (prof > 0.22), CHAR, 0)                          # (the tear's depth, dark down its middle)
+        put(m & (np.abs(g + 0.08) < 0.1) & (prof > 0.5), INK, 0)
+        put(m & (g > 0.8) & (v > 0.06), ICE, 4)                                              # (the lit edge)
+        if LINE > 0: put(inside & (np.abs(d) < 1.2 * LINE * big * (0.5 + prof)) & (tv > 0.02) & (tv < 0.98), WHITE, 9)    # (white-hot while fresh)
+        ends.append((float(k), ua2, ub2, j))
+    for q in range(4 if frame < 6 else 2):                                                  # thin white speed lines down the claws
+        k = rnd.choice([-1.5, -0.5, 0.5, 1.5]); ua = rnd.uniform(0.1, 0.35); ub = ua + rnd.uniform(0.3, 0.5)
         if ub > HEAD or ua < TAIL: continue
-        v = np.clip((uc - ua) / (ub - ua), 0, 1)
-        m = body & (uc > ua) & (uc < ub) & (np.abs(R_ - r0 - 0.01 * np.sin(uc * 9 + k)) * c < 0.6 * np.sin(np.pi * v) ** 0.5 + 0.15); put(m, WHITE, 9)
-    if frame == 6:                                                                         # torn apart: the rake splits into slivers
-        tear = body & (np.abs(np.sin(uc * 5 * math.pi + 0.8 * np.sin(R_ * 40))) < 0.33); img[tear, 3] = 0; body &= ~tear; cv.level[tear] = -1
+        v = np.clip((sa - ua) / (ub - ua), 0, 1); bc = k * GAP * (1 + 0.28 * v) + rnd.uniform(-2, 2)
+        m = body & (sa > ua) & (sa < ub) & (np.abs(b_ - bc) < 0.6 * np.sin(np.pi * v) ** 0.5 + 0.2); put(m, WHITE, 9)
+    if frame == 6:
+        tear = body & (np.abs(np.sin(sa * 6 * math.pi + 0.8 * np.sin(b_ * 0.3))) < 0.35); img[tear, 3] = 0; body &= ~tear; cv.level[tear] = -1
     cv.body = body
-    # splinters thrown off the claws' ends, the way they rake (and white wisps of fur torn off the outer edge)
-    for (rc, ua2, ub2, j) in centres:
+    for (k, ua2, ub2, j) in ends:                                                          # splinters flung on off each claw's end, the way it rakes
         if frame < 1: break
-        a = math.radians(A0 + ub2 * (A1 - A0)); rr = (RC + CL[j][0] * big) * c
-        tx, ty = c + math.cos(a) * rr, c - math.sin(a) * rr; fx, fy = -math.sin(a), -math.cos(a)
-        for q in range(1 + (frame >= 2) + (frame >= 5)):
-            dd = rnd.uniform(6, 16) * (0.6 + 0.15 * frame); sp = rnd.gauss(0, 0.25)
-            ax = math.atan2(fy, fx) + sp; px_, py_ = tx + math.cos(ax) * dd, ty + math.sin(ax) * dd
+        v = 1.0; bc = k * GAP * 1.28; ex = S0x + dx * ub2 * L0 + nx * bc; ey = S0y + dy * ub2 * L0 + ny * bc
+        for q in range(1 + (frame >= 2) + (frame >= 4)):
+            ax = math.atan2(dy, dx) + rnd.gauss(0, 0.3); dd = rnd.uniform(5, 14) * (0.6 + 0.15 * frame)
+            px_, py_ = ex + math.cos(ax) * dd, ey + math.sin(ax) * dd
             if 8 < px_ < SN - 8 and 8 < py_ < SN - 8:
                 m = waterstyle._shard(cv, px_, py_, rnd.uniform(3.5, 6.0) * big, 1.0, ax, 900 + 7 * j + q + 31 * frame); put(m, WHITE, 9)
                 put(m & np.roll(m, -2, 0) & ~np.roll(m, 2, 0), SILVER, 9)
-    for k in range(3 + frame if 1 <= frame <= 5 else 0):                                   # fur wisps: thin hooked white strokes off the outer edge
-        uu = rnd.uniform(max(TAIL, 0.15), min(HEAD, 0.9)); a = math.radians(A0 + uu * (A1 - A0))
-        r0 = (RC + CL[3][0] * big + 0.07) * c; bx, by = c + math.cos(a) * r0, c - math.sin(a) * r0
-        dirx, diry = -math.sin(a) * 0.8 + math.cos(a) * 0.6, -math.cos(a) * 0.8 - math.sin(a) * 0.6
-        L = rnd.uniform(9, 16) * big; al = (xx - bx) * dirx + (yy - by) * diry; pe = -(xx - bx) * diry + (yy - by) * dirx
-        m = (al > 0) & (al < L) & (np.abs(pe - 0.3 * al * al / L) < 0.9 * (1 - al / L) + 0.3); put(m, WHITE, 9)
+    for q in range(2 + frame if 1 <= frame <= 5 else 0):                                    # wisps of white torn off the outer claws' edges, curling back
+        k = rnd.choice([-1.5, 1.5]); sv = rnd.uniform(max(TAIL, 0.15), min(HEAD, 0.85))
+        bc = k * GAP * (1 + 0.28 * sv) + np.sign(k) * 0.05 * SN * big; bx = S0x + dx * sv * L0 + nx * bc; by = S0y + dy * sv * L0 + ny * bc
+        ox, oy = nx * np.sign(k) * 0.7 - dx * 0.7, ny * np.sign(k) * 0.7 - dy * 0.7
+        Lw = rnd.uniform(8, 14) * big; al = (xx - bx) * ox + (yy - by) * oy; pe = -(xx - bx) * oy + (yy - by) * ox
+        m = (al > 0) & (al < Lw) & (np.abs(pe - 0.3 * al * al / Lw * np.sign(k)) < 0.9 * (1 - al / Lw) + 0.3); put(m, WHITE, 9)
     out = cv.finish()
     out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
     return out
