@@ -212,7 +212,7 @@ export function azureCoil(player, st, cur, h, base) {
 
   // the dragon: on the ring round the wielder (the one its body makes wound 10 degrees a joint, the knot sat on it),
   // `deg` from their front toward their right - it comes out at 300 (left, a little ahead) and runs round behind to 90
-  let dragon = null, dprev = null, dhead = null, dway = null, emerge = 0, dsz = 0.35, dpitch = 0, dgape = 0.7;     // (it comes out small and grows as it goes)
+  let dragon = null, dprev = null, dhead = null, dway = null, dstep = 0, emerge = 0, dsz = 0.35, dpitch = 0, dgape = 0.7;     // (it comes out small and grows as it goes)
   const onRing = deg => { const a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); return { x: Hw.x + (f.x * c + r.x * sn) * RK, y: Hw.y - 0.2, z: Hw.z + (f.z * c + r.z * sn) * RK }; };
   // its path: where its head has been (arc length along, and heading, turning counter-clockwise seen from above as +)
   // - the body is bent to lie along it, joint by joint, so whatever is still coming out of the knot keeps to the way the
@@ -244,6 +244,7 @@ export function azureCoil(player, st, cur, h, base) {
       if (!hist.length) hist.push({ s: 0, th, p: dprev });
       hist.push({ s: hist[hist.length - 1].s + ds, th, p });
     }
+    if (dprev) dstep = Math.hypot(d.x, d.y, d.z);
     dprev = p; dhead = p; dway = { x: d.x / (Math.hypot(d.x, d.y, d.z) || 1), y: d.y / (Math.hypot(d.x, d.y, d.z) || 1), z: d.z / (Math.hypot(d.x, d.y, d.z) || 1) };
     if (!dragon) return;
     try {
@@ -327,7 +328,11 @@ export function azureCoil(player, st, cur, h, base) {
       // (straight on from where it came round on the ring, at the wielder's right and heading on ahead: one long easy
       //  curve in toward the line of the charge, out in front - the way it was turning round them, only opening out)
       const lead = 3.7 * sm(Math.min(1, x * 2.2)), lat = RK * (1 - sm(Math.min(1, x * 1.6))) + 0.3 * Math.sin(Math.PI * x);
-      steer({ x: me.x + f.x * lead + r.x * lat, y: me.y + 1.05 + 0.4 * Math.sin(Math.PI * x), z: me.z + f.z * lead + r.z * lat }, 0, 0.25);
+      const goal = { x: me.x + f.x * lead + r.x * lat, y: me.y + 1.05 + 0.4 * Math.sin(Math.PI * x), z: me.z + f.z * lead + r.z * lat };
+      // (it keeps its way: each step carries on as the last went and only bends partway toward where it is going, so the
+      //  turn from the ring opens out smoothly, with no corner in it)
+      if (dprev && dway && dstep > 0) { const pr = add(dprev, dway, dstep); steer(add(pr, { x: goal.x - pr.x, y: goal.y - pr.y, z: goal.z - pr.z }, 0.35), 0, 0.25); }
+      else steer(goal, 0, 0.25);
     }
     const hd = dhead ?? add(c, f, 3), back = { x: -f.x, y: 0, z: -f.z };
     if (dragon && emerge < 99 && hist.length) { const g = histAt(hist[hist.length - 1].s - emerge * 0.5625 * dsz); if (g) gate(g.p); }   // (where its tail still comes out: back along its way, at the knot)

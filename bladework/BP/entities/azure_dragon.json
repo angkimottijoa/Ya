@@ -60,6 +60,78 @@
      ],
      "default": 99.0,
      "client_sync": true
+    },
+    "bw:flat": {
+     "type": "float",
+     "range": [
+      0.0,
+      1.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:k0": {
+     "type": "float",
+     "range": [
+      -30.0,
+      30.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:k1": {
+     "type": "float",
+     "range": [
+      -30.0,
+      30.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:k2": {
+     "type": "float",
+     "range": [
+      -30.0,
+      30.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:k3": {
+     "type": "float",
+     "range": [
+      -30.0,
+      30.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:k4": {
+     "type": "float",
+     "range": [
+      -30.0,
+      30.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:k5": {
+     "type": "float",
+     "range": [
+      -30.0,
+      30.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:k6": {
+     "type": "float",
+     "range": [
+      -30.0,
+      30.0
+     ],
+     "default": 0.0,
+     "client_sync": true
     }
    }
   },
