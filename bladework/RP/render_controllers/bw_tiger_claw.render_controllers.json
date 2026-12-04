@@ -1,0 +1,27 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.bw.tiger_claw": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Texture.default"
+   ],
+   "ignore_lighting": true,
+   "uv_anim": {
+    "offset": [
+     "((query.life_time > 0.05)+(query.life_time > 0.12)+(query.life_time > 0.3)+(query.life_time > 0.42)+(query.life_time > 0.55)) / 6",
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ]
+   }
+  }
+ }
+}

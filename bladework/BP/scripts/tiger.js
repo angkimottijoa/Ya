@@ -37,7 +37,7 @@ export function tigerClaw(player, dist = 3) {
   };
   const center = W(0, 0, 0), ground = { x: center.x, y: player.location.y + 0.05, z: center.z };
   let tick = 0;
-  const job = system.runInterval(() => {
+  const step = () => {
     const t = tick / 20;
     try {
       for (const name in CLAW) {
@@ -81,7 +81,8 @@ export function tigerClaw(player, dist = 3) {
         if (alive(player)) shake(player, 0.35, 0.25);
       }
     } catch { /* keep going */ }
-    if (++tick > 26) system.clearRun(job);
-  }, 1);
+    if (++tick <= 26) system.runTimeout(step, 1);
+  };
+  step();
   return e;
 }
