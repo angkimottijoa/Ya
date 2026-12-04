@@ -40,7 +40,7 @@ E = dict(
 # head turns: three uneven turns; winding (2.2 more, quickening); a slow breath; coming loose (faster again)
 HEAD = ("(3 * {u} + {fs} * (0.075 * math.sin(1080 * {u} + 23) + 0.024 * math.sin(2520 * {u} + 115))"
         " + 2.2 * math.pow({w}, 0.8) + 0.5 * {h} + 1.6 * math.pow({x}, 1.4) + 0.6 * {e})")
-BALL = "({w} * (1 - 0.2 * {x}))"                                       # how wound up it is (coming loose: partly undone)
+BALL = "({w} * (1 - 0.08 * {x}))"                                       # how wound up it is (coming loose: partly undone)
 
 
 def sub(s):
@@ -62,7 +62,7 @@ def link_exprs(i, bd=0):
     b = "{ball}"
     r_spin = f"({R0 * B['rk']} * (1 + 0.1 * math.sin(600 * {th} + {B['ph']}) + 0.05 * math.sin(1560 * {th} + {B['ph']})))"
     r_ball = f"({R_BALL} * (1 + 0.12 * math.sin(470 * {th} + {B['ph']}) + 0.06 * math.sin(830 * {th} + 20)))"   # (lumpy, but smooth along the band)
-    r = f"(math.lerp({r_spin}, {r_ball}, {b}) * (1 + 0.15 * {{x}}) * (1 + 0.15 * {{pu}}) * (1 - 0.15 * {{sh}}) * (1 - 0.2 * {{sq}}) * (1 + 2.5 * math.pow({{e}}, 0.6)))"
+    r = f"(math.lerp({r_spin}, {r_ball}, {b}) * (1 + 0.15 * {{x}}) * (1 + 0.15 * {{pu}}) * (1 - 0.2 * {{sh}}) * (1 - 0.2 * {{sq}}) * (1 + 2.5 * math.pow({{e}}, 0.6)))"
     d0, d1, d2 = f"(({th} - 0.42) / 0.2)", f"(({th} - 1.11) / 0.27)", f"(({th} - 2.34) / 0.21)"
     t0 = f"(-26 * math.exp(-{d0} * {d0}))"                                # (and once the other way, early)
     t1 = f"(38 * math.exp(-{d1} * {d1}))"                                 # twice onto a slant while spinning
@@ -74,14 +74,15 @@ def link_exprs(i, bd=0):
     tz_b = f"(66 * math.cos(170 * {th} + {50 + 70 * bd}))"                           # so turn after turn lies over the ball askew
     tx, tz = f"math.lerp({tx_s}, {tx_b}, {b})", f"math.lerp({tz_s}, {tz_b}, {b})"
     roll = f"((150 * {th} + 35) * (1 - {b}))"     # (wound: lying flat on the ball)            # (the band twists about its length as it runs)
-    wid = (f"({B['wk']} * math.pow({max(q, 0.001):.4f}, 0.7 * (1 - {b})) * math.pow(math.clamp({r} / {R0}, 0.25, 1), 0.45)"
+    tip = min(1.0, 0.25 + 0.75 * (n - 1 - i) / 7)                       # (the head narrows to a point, not a fanned deck)
+    wid = (f"({B['wk'] * tip:.4f} * math.pow({max(q, 0.001):.4f}, 0.7 * (1 - {b})) * math.pow(math.clamp({r} / {R0}, 0.25, 1), 0.45)"
            f" * (1 - 0.45 * {b}) * (1 - 0.35 * {{x}}) * math.pow(1 - {{e}}, 3))")                     # (coming loose: gaps open between the turns)
     ln = f"({r} * (1 + 1.3 * {{w}}) * 1.4 * {B['tail'] / TAIL * (N - 1) / (n - 1):.4f} * (1 - 0.8 * {{e}}))"
     return {k: sub(v) for k, v in dict(th=th, r=r, tx=tx, tz=tz, wid=wid, len=ln, roll=roll).items()}
 
 
 CORE = {k: sub(v) for k, v in dict(
-    s=f"(0.8 * math.clamp((T - {TS + 0.5 * TW}) / {0.5 * TW}, 0, 1) * (1 + 0.35 * {{x}}) * (1 + 0.15 * {{pu}}) * (1 - 0.15 * {{sh}}) * (1 + 0.08 * math.sin(T * 3300)) * (1 - {{e}}))",
+    s=f"(0.8 * math.clamp((T - {TS + 0.5 * TW}) / {0.5 * TW}, 0, 1) * (1 + 0.35 * {{x}}) * (1 + 0.15 * {{pu}}) * (1 - 0.15 * {{sh}}) * (1 + 0.08 * math.sin(T * 3300)) * (1 + 0.14 * {{x}} * math.sin(T * 2100)) * (1 - {{e}}))",
     sx="(1 + 0.3 * {sq})", sy="(1 - 0.4 * {sq})",
     rx="(T * 410)", ry="(T * 630)", rz="(T * 290)").items()}
 
@@ -199,11 +200,6 @@ def geometry():
         bones.append({"name": f"q{nm}", "parent": f"s{nm}", "pivot": [0, 0, 0], "cubes": [{
             "origin": [-0.05, -8, -LINK_LEN / 2], "size": [0.1, 16, LINK_LEN],
             "uv": {"east": {"uv": [u0, 0], "uv_size": [LINK_W, BAND_H]}, "west": {"uv": [u0, BAND_H], "uv_size": [LINK_W, BAND_H]}}}]})
-    hp = {f: {"uv": [0, 2 * BAND_H], "uv_size": [BAND_H, BAND_H]} for f in ("north", "south", "east", "west", "up", "down")}
-    bones.append({"name": "core", "parent": "root", "pivot": [0, 0, 0], "cubes": [
-        {"origin": [-6, -6, -6], "size": [12, 12, 12], "uv": hp},
-        {"origin": [-4, -7, -5], "size": [9, 13, 8], "pivot": [0, 0, 0], "rotation": [30, 20, 45], "uv": hp},
-        {"origin": [-5, -3, -6], "size": [11, 8, 10], "pivot": [0, 0, 0], "rotation": [-25, 50, 10], "uv": hp}]})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.jujak_ring", "texture_width": TEX_W, "texture_height": TEX_H,
                         "visible_bounds_width": 24, "visible_bounds_height": 24, "visible_bounds_offset": [0, 0, 0]},
@@ -218,8 +214,6 @@ def animation():
         bones[f"s{nm}"] = {"rotation": [0, molang(f"(-360 * {L['th']})"), 0]}
         bones[f"q{nm}"] = {"position": [molang(f"({L['r']} * 16)"), 0, 0], "rotation": [0, 0, molang(L["roll"])],
                           "scale": [1, molang(L["wid"]), molang(L["len"])]}
-    bones["core"] = {"rotation": [molang(CORE["rx"]), molang(CORE["ry"]), molang(CORE["rz"])],
-                     "scale": [molang(f"({CORE['s']} * {CORE['sx']})"), molang(f"({CORE['s']} * {CORE['sy']})"), molang(f"({CORE['s']} * {CORE['sx']})")]}
     return {"format_version": "1.8.0", "animations": {"animation.bw.jujak_ring.burn": {"loop": True, "bones": bones}}}
 
 
@@ -267,9 +261,8 @@ def _paint_puff(frame, S=32):
         f = np.minimum(f, np.hypot((xx - c) / (S / 2) - lx, (yy - c) / (S / 2) - ly) / lr)
     n = vnoise(xx * 0.3, yy * 0.3, 30 + frame)
     a = (f < 1) & (n > -1.0 + 0.35 * frame + 0.4 * f * frame / 3)
-    shade = np.clip((yy - c) / S + 0.5, 0, 1) * (1 - 0.6 * frame / 3)            # (lit from below by the fire, less as it rises)
-    rgb = np.array([92, 84, 78]) * (1 - shade[..., None]) + np.array([128, 70, 44]) * shade[..., None]
-    rgb *= (0.85 + 0.15 * (1 - f))[..., None]
+    lit = ((xx - c) + (yy - c) < -S * 0.12 + 3 * vnoise(xx * 0.4, yy * 0.4, 9 + frame))   # (two tones: lit top-left, shaded bottom-right)
+    rgb = np.where(lit[..., None], np.array([122, 114, 108.0]), np.array([90, 84, 80.0])) * np.ones((S, S, 1))
     return np.dstack([rgb, a * 255.0])
 
 
@@ -301,8 +294,28 @@ def _paint_fireball(frame, variant, S=32):
         f = np.minimum(f, np.hypot((xx - c) / (S / 2) - lx, (yy - c) / (S / 2) - ly) / (lr * grow))
     n = vnoise(xx * 0.3, yy * 0.3, 7 + variant * 13 + frame * 3)
     a = (f < 1) & (n > -1.2 + 0.34 * frame + 0.45 * f * frame / 5)             # (holes open from the rim inward)
-    heat = np.clip(0.55 * f ** 1.4 + frame / 5 * 0.75 + 0.12 * n, 0, 1)
+    heat = np.clip(0.38 * f ** 1.8 + (frame / 5) ** 1.3 * 0.85 + 0.08 * n, 0, 1)
     rgb = ramp(FIRE, heat)
+    return np.dstack([rgb, a * 255.0])
+
+
+def _paint_heart(S=32):
+    """The heart: a lumpy blob of white-yellow fire, gold at its rim (two of them, crossed and spinning)."""
+    yy, xx = np.mgrid[0:S, 0:S].astype(float); c = (S - 1) / 2
+    f = np.full_like(xx, 9.0)
+    for lx, ly, lr in [(0, 0, 0.66), (-0.36, -0.22, 0.42), (0.34, -0.3, 0.4), (0.3, 0.32, 0.42), (-0.3, 0.36, 0.38)]:
+        f = np.minimum(f, np.hypot((xx - c) / (S / 2) - lx, (yy - c) / (S / 2) - ly) / lr)
+    n = vnoise(xx * 0.3, yy * 0.3, 77)
+    heat = np.clip(0.42 * f ** 2 + 0.07 * n, 0, 1)
+    return np.dstack([ramp(FIRE, heat), (f < 1) * 255.0])
+
+
+def _paint_halo(S=32):
+    """A soft warm glow round the heart (blended)."""
+    yy, xx = np.mgrid[0:S, 0:S].astype(float); c = (S - 1) / 2
+    r = np.hypot(xx - c, yy - c) / (S / 2)
+    a = np.clip(1 - r, 0, 1) ** 1.8
+    rgb = np.zeros((S, S, 3)) + np.array([255, 196, 96])
     return np.dstack([rgb, a * 255.0])
 
 
@@ -346,6 +359,7 @@ def particles(rp):
     _save(np.concatenate([_paint_shock(k) for k in range(4)], 1), os.path.join(tx, "bw_jj_shock.png"))
     _save(np.concatenate([np.concatenate([_paint_fireball(f, v) for f in range(6)], 1) for v in range(4)], 0), os.path.join(tx, "bw_jj_fireball.png"))
     _save(_paint_core(), os.path.join(tx, "bw_jj_core.png"))
+    _save(np.concatenate([_paint_heart(), _paint_halo()], 1), os.path.join(tx, "bw_jj_heart.png"))
     _save(_paint_streak(), os.path.join(tx, "bw_jj_streak.png"))
 
     def put(pid, comps, tex, material="particles_blend"):
@@ -356,29 +370,27 @@ def particles(rp):
             "minecraft:emitter_shape_point": {}}
     life = {"minecraft:particle_lifetime_expression": {"max_lifetime": f"{P['D']} + variable.life * (0.8 + 0.4 * variable.particle_random_3)"}}
     C = P["C"]
+    FRAME = f"math.floor(math.clamp(({P['T']} - variable.hold) / (variable.life - variable.hold) * (0.7 + 0.6 * variable.particle_random_3), 0, 0.999) * 6) * 32"
     put("bw:jjr_blast", dict(once, **life, **{
         "minecraft:particle_motion_parametric": {"relative_position": BLAST_POS},
         "minecraft:particle_appearance_billboard": {
-            "size": [f"variable.size * 0.66 * math.min(1, 0.4 + {P['T']} * 8) * (1 - 0.35 * {C}) * ({P['T']} > 0)",
-                     f"variable.size * math.min(1, 0.4 + {P['T']} * 8) * (1 - 0.35 * {C}) * ({P['T']} > 0)"], "facing_camera_mode": "lookat_y",
-            "uv": {"texture_width": 256, "texture_height": 48, "flipbook": {"base_UV": [0, 0], "size_UV": [32, 48], "step_UV": [32, 0],
-                   "frames_per_second": 16, "max_frame": 8, "loop": True}}},
-        "minecraft:particle_appearance_tinting": {"color": [f"1 - 0.5 * math.pow({C}, 1.3)", f"1 - 0.8 * math.pow({C}, 1.1)",
-                                                            f"1 - 0.9 * math.pow({C}, 0.9)", f"math.clamp((1 - {C}) * 5, 0, 1)"]}}), "bw_el_flame")
+            "size": [f"variable.size * 1.5 * math.min(1, 0.4 + {P['T']} * 8) * ({P['T']} > 0)",
+                     f"variable.size * 0.8 * math.min(1, 0.4 + {P['T']} * 8) * ({P['T']} > 0)"], "facing_camera_mode": "lookat_y",
+            "uv": {"texture_width": 192, "texture_height": 128, "uv": [FRAME, "math.floor(variable.particle_random_4 * 3.99) * 32"], "uv_size": [32, 32]}},
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1 - {C}) * 8, 0, 1)"]}}), "bw_jj_fireball", "particles_alpha")
     put("bw:jjr_ball", dict(once, **life, **{                            # the fireball's blobs of fire (the Ember Dagger's flare)
         "minecraft:particle_motion_parametric": {"relative_position": BLAST_POS},
         "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-90, 90)"},
         "minecraft:particle_appearance_billboard": {
             "size": [f"variable.size * math.min(1, 0.5 + {P['T']} * 10) * (1 - 0.3 * {C}) * ({P['T']} > 0)"] * 2, "facing_camera_mode": "lookat_xyz",
-            "uv": {"texture_width": 192, "texture_height": 128, "uv": [f"math.floor({C} * 5.99) * 32", "math.floor(variable.particle_random_4 * 3.99) * 32"], "uv_size": [32, 32]}},
-        "minecraft:particle_appearance_tinting": {"color": ["1 - 0.22 * variable.particle_random_3", "1 - 0.3 * variable.particle_random_3",
-                                                            "1 - 0.3 * variable.particle_random_3", f"math.clamp((1 - {C}) * 8, 0, 1)"]}}), "bw_jj_fireball")
+            "uv": {"texture_width": 192, "texture_height": 128, "uv": [FRAME, "math.floor(variable.particle_random_4 * 3.99) * 32"], "uv_size": [32, 32]}},
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1 - {C}) * 8, 0, 1)"]}}), "bw_jj_fireball")
     put("bw:jjr_puff", dict(once, **life, **{
         "minecraft:particle_motion_parametric": {"relative_position": BLAST_POS},
         "minecraft:particle_appearance_billboard": {"size": [f"variable.size * (0.5 + 1.3 * {C}) * ({P['T']} > 0)"] * 2, "facing_camera_mode": "lookat_xyz",
             "uv": {"texture_width": 128, "texture_height": 32, "uv": [f"math.floor({C} * 3.99) * 32", 0], "uv_size": [32, 32]}},
         "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-40, 40)"},
-        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1 - {C}) * 6, 0, 1) * 0.92"]}}), "bw_jj_puff")
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1 - {C}) * 30, 0, 1)"]}}), "bw_jj_puff", "particles_alpha")
     put("bw:jjr_shock", {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
         "minecraft:emitter_shape_point": {}, "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.d0 + variable.life"},
         "minecraft:particle_appearance_billboard": {
@@ -390,6 +402,16 @@ def particles(rp):
         "minecraft:particle_appearance_billboard": {
             "size": ["variable.size * math.sin(math.min(1, variable.particle_age / variable.life) * 180) * (1 + variable.particle_age * 4)"] * 2,
             "facing_camera_mode": "lookat_xyz", "uv": {"texture_width": 32, "texture_height": 32, "uv": [0, 0], "uv_size": [32, 32]}}}, "bw_jj_core")
+    put("bw:jjr_heart", {"minecraft:emitter_rate_instant": {"num_particles": 2}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_point": {}, "minecraft:particle_lifetime_expression": {"max_lifetime": 0.075},
+        "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-500, 500)"},
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size * 0.5 * (0.9 + 0.2 * variable.particle_random_1)"] * 2, "facing_camera_mode": "lookat_xyz",
+            "uv": {"texture_width": 64, "texture_height": 32, "uv": [0, 0], "uv_size": [32, 32]}}}, "bw_jj_heart", "particles_alpha")
+    put("bw:jjr_halo", {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_point": {}, "minecraft:particle_lifetime_expression": {"max_lifetime": 0.075},
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size * 0.5"] * 2, "facing_camera_mode": "lookat_xyz",
+            "uv": {"texture_width": 64, "texture_height": 32, "uv": [32, 0], "uv_size": [32, 32]}},
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, "variable.a"]}}, "bw_jj_heart")
     put("bw:jjr_streak", {"minecraft:emitter_rate_instant": {"num_particles": "variable.n"}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
         "minecraft:emitter_shape_sphere": {"radius": 0.4, "direction": "outwards"},
         "minecraft:particle_initial_speed": "variable.speed * (0.5 + 0.7 * variable.particle_random_1)",
@@ -407,9 +429,9 @@ RING_Y = 1.0                                     # (blocks above the foe's feet:
 X_TICK = round(TX / TICK)                        # the burst's tick
 # every emission: (tick, kind, at (relative to the foe's feet), variables)
 def choreography(seed=7):
-    r = np.random.default_rng(seed); ev = []
+    r = np.random.default_rng(seed); evs = []
     C = [0, RING_Y, 0]
-    E_ = lambda t, kind, at, **v: ev.append((t, kind, list(at), v))
+    E_ = lambda t, kind, at, **v: evs.append((t, kind, list(at), v))
     for t in range(0, X_TICK):
         T = t * TICK
         if T < TS + TW:                                       # sparks and flakes thrown off the band as it whips round
@@ -418,28 +440,27 @@ def choreography(seed=7):
             tng = [-math.sin(math.radians(a)), 0, math.cos(math.radians(a))]
             E_(t, "jj_flake", p, n=3, size=0.08, life=0.7, v=[tng[0] * 3 + p[0], 1.2, tng[2] * 3 + p[2]], j=1.2, rise=0.2)
             if t % 3 == 0: E_(t, "jjr_streak", p, n=3, speed=5, life=0.35, len=0.5)
-        elif T >= TS + TW + TH * 0.5:                          # coming loose: fire sucked into the heart from all round
-            for k in range(2):
+        cs = ev(CORE["s"], T)
+        if cs > 0.02:                                          # the heart: two crossed blobs of white fire and a glow round them
+            E_(t, "jjr_heart", C, size=1.3 * cs * 2); E_(t, "jjr_halo", C, size=3.0 * cs * 2, a=round(0.3 + 0.3 * ev(sub("{x}"), T), 3))
+        if T >= TS + TW + TH * 0.5:                            # coming loose: embers sucked into the heart from all round
+            for k in range(2 if t < X_TICK - 3 else 7):
                 a = r.uniform(0, 360); el = r.uniform(-50, 60); d = 2.8
                 p = [math.cos(math.radians(a)) * math.cos(math.radians(el)) * d, RING_Y + math.sin(math.radians(el)) * d,
                      math.sin(math.radians(a)) * math.cos(math.radians(el)) * d]
-                E_(t, "jj_flame", p, n=2, size=0.12 * 2.8, life=0.28, v=[-p[0] * 3.2, -(p[1] - RING_Y) * 3.2, -p[2] * 3.2], j=0.2, rise=0)
+                E_(t, "jj_flake", p, n=2, size=0.1, life=0.28, v=[-p[0] * 3.2, -(p[1] - RING_Y) * 3.2, -p[2] * 3.2], j=0.2, rise=0)
     t0 = X_TICK
     E_(t0, "jjr_core", C, size=3.2, life=0.22)                                                  # the flash at its heart
-    E_(t0, "jjr_ball", C, n=70, speed=12, k=6.5, size=0.8, life=0.4, rise=1.0, d0=0, dd=0.04, ys=1, yb=0.15, r0=0.4)   # the fireball: a shell
-    E_(t0 + 1, "jjr_ball", C, n=48, speed=7.5, k=5, size=1.05, life=0.55, rise=1.6, d0=0, dd=0.05, ys=0.9, yb=0.2, r0=0.3)
-    E_(t0 + 2, "jjr_ball", C, n=24, speed=3.5, k=3, size=1.25, life=0.6, rise=2.2, d0=0, dd=0.05, ys=0.8, yb=0.2, r0=0.2)
+    E_(t0, "jjr_ball", C, n=70, speed=12, k=6.5, size=0.8, life=0.45, hold=0.12, rise=1.0, d0=0, dd=0.04, ys=1, yb=0.15, r0=0.4)   # the fireball: a shell
+    E_(t0 + 1, "jjr_ball", C, n=48, speed=7.5, k=5, size=1.05, life=0.55, hold=0.15, rise=1.6, d0=0, dd=0.05, ys=0.9, yb=0.2, r0=0.3)
+    E_(t0 + 3, "jjr_ball", C, n=24, speed=3.5, k=3, size=1.25, life=0.65, hold=0.22, rise=2.2, d0=0, dd=0.05, ys=0.8, yb=0.2, r0=0.2)
     E_(t0, "jjr_shock", [0, 0.06, 0], size=9, life=0.25, d0=0)                                   # the shock over the ground
     E_(t0, "jjr_shock", [0, 0.08, 0], size=5.5, life=0.3, d0=0.08)
-    E_(t0, "jjr_blast", [0, 0.15, 0], n=40, speed=15, k=5.5, size=0.45, life=0.4, rise=1.2, d0=0, dd=0.1, ys=0.06, yb=0.04, r0=0.8)   # flames racing out low
+    E_(t0, "jjr_blast", [0, 0.15, 0], n=26, speed=15, k=5.5, size=0.5, life=0.4, hold=0.08, rise=1.2, d0=0, dd=0.1, ys=0.06, yb=0.04, r0=0.8)   # flames racing out low
     E_(t0, "jjr_streak", C, n=46, speed=15, life=0.9, len=0.9)                                    # embers flung every way
-    E_(t0 + 3, "jjr_puff", C, n=16, speed=3.5, k=2.5, size=0.9, life=1.5, rise=1.4, d0=0, dd=0.3, ys=0.7, yb=0.25, r0=1.0)   # and the smoke it leaves
+    E_(t0 + 3, "jjr_puff", C, n=14, speed=3.5, k=2.5, size=0.63, life=0.75, rise=3.2, d0=0, dd=0.15, ys=0.7, yb=0.25, r0=1.0)   # and the smoke it leaves
     E_(t0 + 2, "jj_flake", [-2.5, 0.3, -2.5], n=40, size=0.09, life=1.4, a=[5, 0, 0], b=[0, 0, 5], v=[0, 3.5, 0], j=4, rise=-1.5)
-    for s_ in range(6):                                                                            # the ground left burning
-        for k in range(3):
-            a = r.uniform(0, 2 * math.pi); d = r.uniform(1.0, 4.5)
-            E_(t0 + 6 + s_ * 3, "jj_flame", [math.cos(a) * d, 0.05, math.sin(a) * d], n=3, size=0.14 * 2.8, life=0.7, a=[0.5, 0, 0], b=[0, 0, 0.5], j=0.15, rise=1.5)
-    return ev
+    return evs
 
 
 # ---- the preview ---------------------------------------------------------------------------------------------------
@@ -469,17 +490,21 @@ def place(q, now):
         Cc = min(1, T / v["life"]); phi = math.radians(r1 * 360); cz = r2 * 2 - 1; sz = math.sqrt(1 - cz * cz)
         S = (1 - math.exp(-v["k"] * T)) / v["k"] * v["speed"] * (0.65 + 0.55 * r3) + v["r0"]
         pos = q["at"] + [sz * math.cos(phi) * S, (cz * v["ys"] + v["yb"]) * S + 0.5 * v["rise"] * T * T, sz * math.sin(phi) * S]
+        hold = v.get("hold", 0); Cf = min(0.999, max(0, (T - hold) / (v["life"] - hold) * (0.7 + 0.6 * r3)))
         if kind == "jjr_ball":
             g = min(1, 0.5 + T * 10) * (1 - 0.3 * Cc)
-            return pos, (v["size"] * g, v["size"] * g), (1 - 0.22 * r3, 1 - 0.3 * r3, 1 - 0.3 * r3), min(1, (1 - Cc) * 8), Cc
+            return pos, (v["size"] * g, v["size"] * g), None, min(1, (1 - Cc) * 8), Cf
         if kind == "jjr_blast":
-            g = min(1, 0.4 + T * 8) * (1 - 0.35 * Cc)
-            return pos, (v["size"] * 0.66 * g, v["size"] * g), (1 - 0.5 * Cc ** 1.3, 1 - 0.8 * Cc ** 1.1, 1 - 0.9 * Cc ** 0.9), min(1, (1 - Cc) * 5), Cc
-        return pos, (v["size"] * (0.5 + 1.3 * Cc),) * 2, (1, 1, 1), min(1, (1 - Cc) * 6) * 0.92, Cc
+            g = min(1, 0.4 + T * 8)
+            return pos, (v["size"] * 1.5 * g, v["size"] * 0.8 * g), None, min(1, (1 - Cc) * 8), Cf
+        return pos, (v["size"] * (0.5 + 1.3 * Cc),) * 2, (1, 1, 1), min(1, (1 - Cc) * 30), Cc
     if kind == "jjr_shock":
         c = min(1, max(0, (age - v["d0"]) / v["life"]))
         if age < v["d0"] or age > v["d0"] + v["life"]: return None
         return q["at"], v["size"] * (1 - (1 - c) ** 3), None, 1, c
+    if kind in ("jjr_heart", "jjr_halo"):
+        if age > 0.075: return None
+        return q["at"], v["size"] * 0.5 * ((0.9 + 0.2 * r1) if kind == "jjr_heart" else 1), None, v.get("a", 1), 0
     if kind == "jjr_core":
         if age > v["life"]: return None
         c = age / v["life"]; return q["at"], v["size"] * math.sin(math.pi * c) * (1 + age * 4), None, 1, c
@@ -556,6 +581,7 @@ def _own():
         PREV = tempfile.mkdtemp()
         _save(np.concatenate([_paint_puff(k) for k in range(4)], 1), os.path.join(PREV, "bw_jj_puff.png"))
         _save(np.concatenate([_paint_shock(k) for k in range(4)], 1), os.path.join(PREV, "bw_jj_shock.png")); _save(_paint_core(), os.path.join(PREV, "bw_jj_core.png"))
+        _save(np.concatenate([_paint_heart(), _paint_halo()], 1), os.path.join(PREV, "bw_jj_heart.png"))
         _save(np.concatenate([np.concatenate([_paint_fireball(f, v) for f in range(6)], 1) for v in range(4)], 0), os.path.join(PREV, "bw_jj_fireball.png"))
         _save(_paint_streak(), os.path.join(PREV, "bw_jj_streak.png"))
     return PREV
@@ -593,32 +619,11 @@ def render(cam, T, parts, frame_k):
                         if min(s[2] for s in S) < 0.2: continue
                         if np.dot(np.cross(along, across) * sgn, cam.e - (C + c)) < 0: continue
                         items.append((sum(s[2] for s in S) / 4, 0, ([(s[0], s[1]) for s in S], col)))
-        cs = ev(CORE["s"], T)
-        if cs > 0.02:                                                      # the heart: a lumpy knot of white fire
-            sx, sy = ev(CORE["sx"], T), ev(CORE["sy"], T)
-            R = rot((0, 0, 1), ev(CORE["rz"], T)) @ rot((0, 1, 0), ev(CORE["ry"], T)) @ rot((1, 0, 0), ev(CORE["rx"], T))
-            heart = tex[2 * BAND_H:, :BAND_H]
-            for (o, s_, rr) in (((-6, -6, -6), (12, 12, 12), (0, 0, 0)), ((-4, -7, -5), (9, 13, 8), (30, 20, 45)), ((-5, -3, -6), (11, 8, 10), (-25, 50, 10))):
-                Rc = R @ rot((0, 0, 1), rr[2]) @ rot((0, 1, 0), rr[1]) @ rot((1, 0, 0), rr[0])
-                sc = np.array([sx, sy, sx]) * cs / 16
-                for ax in range(3):
-                    for side in (0, 1):
-                        u_ax, v_ax = [k for k in range(3) if k != ax]
-                        for gu in range(4):
-                            for gv in range(4):
-                                pts = []
-                                for du, dv in ((0, 0), (1, 0), (1, 1), (0, 1)):
-                                    p = np.array(o, float); p[ax] += s_[ax] * side; p[u_ax] += s_[u_ax] * (gu + du) / 4; p[v_ax] += s_[v_ax] * (gv + dv) / 4
-                                    pts.append(C + Rc @ (p * sc))
-                                S = [cam.proj(p) for p in pts]
-                                if min(s[2] for s in S) < 0.2: continue
-                                col = tuple(int(c) for c in heart[gv * 8 + 3, gu * 8 + 3, :3])
-                                items.append((sum(s[2] for s in S) / 4 - 0.005, 0, ([(s[0], s[1]) for s in S], col)))
     own = _own()
     FL = ptex("bw_el_flame", 32, 48, 8); FK = ptex("bw_el_f_ember0", 16, 16, 6)
     FB = Image.open(os.path.join(own, "bw_jj_fireball.png")).convert("RGBA")
     PF = ptex("bw_jj_puff", 32, 32, 4, own); SHS = ptex("bw_jj_shock", 128, 128, 4, own)
-    CO = ptex("bw_jj_core", 32, 32, 1, own)[0]; ST = ptex("bw_jj_streak", 8, 32, 1, own)[0]
+    HE, HA = ptex("bw_jj_heart", 32, 32, 2, own);    CO = ptex("bw_jj_core", 32, 32, 1, own)[0]; ST = ptex("bw_jj_streak", 8, 32, 1, own)[0]
     for q in parts:
         pl = place(q, T)
         if pl is None: continue
@@ -647,6 +652,11 @@ def render(cam, T, parts, frame_k):
                     col = tuple(int(v_) for v_ in tx_[:3]) + (int(255 * alpha),)
                     ImageDraw.Draw(base, "RGBA").polygon([(s_[0], s_[1]) for s_ in S_], fill=col)
             continue
+        if k in ("jjr_heart", "jjr_halo"):
+            pos, size, _, alpha, c = pl; px = size * cam.F / z
+            if px < 2: continue
+            pic = HE.rotate((q["seed"] % 360) + T * 500 * (q["r"][1] * 2 - 1)) if k == "jjr_heart" else HA
+            im = sprite_im(pic, px, px, None, alpha); base.alpha_composite(im, (int(x - px / 2), int(y - px / 2))); continue
         if k == "jjr_core":
             pos, size, _, alpha, c = pl; px = size * cam.F / z
             if px < 2: continue
@@ -663,9 +673,11 @@ def render(cam, T, parts, frame_k):
         pos, (hw_, hh_), tint, alpha, c = pl
         if k == "jjr_puff":
             fr = PF[min(3, int(c * 3.99))]; wpx = hpx = hw_ * 2 * cam.F / z
-        elif k == "jjr_ball":
+        elif k in ("jjr_ball", "jjr_blast"):
             f_, v_ = min(5, int(c * 5.99)), min(3, int(q["r"][3] * 3.99))
-            fr = FB.crop((f_ * 32, v_ * 32, f_ * 32 + 32, v_ * 32 + 32)).rotate(q["seed"] % 360); wpx = hpx = hw_ * 2 * cam.F / z
+            fr = FB.crop((f_ * 32, v_ * 32, f_ * 32 + 32, v_ * 32 + 32))
+            fr = fr.rotate(q["seed"] % 360) if k == "jjr_ball" else fr
+            wpx, hpx = hw_ * 2 * cam.F / z, hh_ * 2 * cam.F / z
         elif k == "jj_flake":
             fr = FK[q["seed"] % 6]; wpx = hpx = hw_ * 2 * cam.F / z
         else:
@@ -675,8 +687,6 @@ def render(cam, T, parts, frame_k):
         ox, oy = int(x - im.width / 2), int(y - im.height / 2)
         if -im.width < ox < cam.W and -im.height < oy < cam.H:
             base.alpha_composite(im, (max(0, ox), max(0, oy)), (max(0, -ox), max(0, -oy)))
-        if k in ("jjr_blast", "jjr_ball") and c < 0.5:
-            rr = hpx * 0.6; gd.ellipse((x - rr, y - rr, x + rr, y + rr), fill=(255, 170, 70, int(40 * (1 - c * 2))))
     from PIL import ImageFilter
     base.alpha_composite(glow.filter(ImageFilter.GaussianBlur(8)))
     if T >= TX and T < TX + 0.11:                                           # the wielder's screen flash (camera fade), two frames
