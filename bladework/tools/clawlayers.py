@@ -1,12 +1,19 @@
-"""The White Tiger's claw mark, step 1 of 3: its layer structure only (no colour yet - each layer a flat grey).
+"""The White Tiger's claw marks, step 1 of 3: the layer structure only (no colour yet - each layer a flat grey).
 
-One claw mark is three layers stacked:
-    L1  body     the torn mark itself: stabbed in at a needle point, widest a quarter along, drawn out to a long
-                 point, its tail splitting in two
-    L2  gash     the opening inside it: a thin slit a little below the middle, shorter than the body at both ends
-    L3  edge     the lit line along the upper lip, and the flash at the claw's tip while it tears
-Three claw marks (one paw) make the swipe. Over time: L3 leads (the tip passes), L1 tears open behind it, L2 opens
-last; they hold; then L2 closes, L1 thins, L3 goes out.
+Each claw mark is drawn along its own line traced from the owner's front sketch (8d7d9b93: three marks stacked, nearly
+level, falling a little to the right; the top one curls in at its start and wavers at its end, the middle one curls in
+and steepens down at its end, the bottom one dips in at its start and runs on smoothly).
+
+One claw mark is four layers:
+    L1  body     the torn mark: its upper lip near straight (the claw's cutting edge), all the swell on the lower lip;
+                 stabbed in sharp (full width by an eighth along), widest a fifth along, then drawn out to a needle;
+                 the lower lip chipped in places, a splinter or two leaving it near the end
+    L2  gash     the opening: up against the upper lip, widest where the body is, its lower edge jagged
+    L3  edge     the lit hairline along the upper lip; while the claw tears, a smear of light ahead of its tip
+    L4  debris   flakes torn off the lower lip and speed lines along the swipe (particles, thrown at the bite and as it goes)
+Timing (about 1 s): a hairline glint along the whole path first (anticipation); the middle claw tears through first, the
+others 0.025 s apart; the body overshoots to 1.25x as it lands, settles, keeps widening slowly while it hangs; then the
+gash closes, the edge thins, and it is taken away from its start with a pointed front, flaking as it goes.
 
     python3 tools/clawlayers.py out.png
 """
@@ -14,75 +21,144 @@ import math, sys
 import numpy as np
 from PIL import Image, ImageDraw
 
-W, H = 520, 96
-L1C, L2C, L3C, INK, BG = (176, 176, 176), (64, 64, 64), (255, 255, 255), (0, 0, 0), (214, 220, 226)
+SK = 0.6                                                   # (sketch pixels to sheet pixels)
+X0, Y0 = 560, 360                                          # (the sketch's corner the sheet starts at)
+W, H = 660, 450
+LINES = {   # traced from the front sketch, in its own pixels; the middle one leads
+    "top": [(640, 420), (665, 410), (780, 413), (880, 428), (990, 455), (1100, 483), (1220, 522), (1330, 568), (1420, 612), (1480, 640), (1540, 655), (1605, 670)],
+    "mid": [(602, 582), (625, 570), (665, 571), (760, 590), (860, 612), (960, 634), (1100, 668), (1200, 698), (1300, 735), (1420, 787), (1500, 830), (1550, 855), (1598, 873)],
+    "bot": [(620, 820), (665, 830), (760, 868), (900, 910), (1020, 937), (1150, 963), (1280, 998), (1400, 1028), (1500, 1058), (1570, 1082)]}
+FAT = {"top": 0.85, "mid": 1.0, "bot": 0.8}               # (the middle claw the fattest)
+DELAY = {"mid": 0.0, "top": 0.025, "bot": 0.05}
+UP, DN = 6.0, 20.0                                         # (half-widths above and below the line at the widest, sheet px)
+L1C, L2C, L3C, L4C, INK, BG = (176, 176, 176), (60, 60, 60), (255, 255, 255), (128, 128, 128), (0, 0, 0), (214, 220, 226)
 
 
-def masks(head=1.0, open1=1.0, open2=1.0, edge=1.0, tail=0.0, bend=0.0):
-    """The three layers of one claw mark as masks. head: how far along the tip has come (0..1); open1/open2: how
-    open the body / the gash are (0..1); edge: how much of the lit line is left; tail: how much has gone from the start."""
-    yy, xx = np.mgrid[0:H, 0:W].astype(float); s = xx / (W - 1); c = H / 2 + bend * (s - 0.5) ** 2 * 40 - 6 * s
-    prof = np.clip(s / 0.25, 0, 1) ** 0.55 * np.clip((1 - s) / 0.75, 0, 1) ** 1.25
-    live = (s <= head) & (s >= tail) & (s > 0.004)
-    lag = np.clip((head - s) / 0.12, 0, 1)                                                  # (just behind the tip it is still opening)
-    hw1 = (H / 2 - 22) * prof * open1 * (0.35 + 0.65 * lag)
-    d = yy - c
-    l1 = live & (np.abs(d) < hw1) & (hw1 > 0.8)
-    for off in (-1, 1):                                                                     # (the tail splitting in two)
-        v = np.clip((s - 0.72) / 0.28, 0, 1); wq = (H * 0.04) * (1 - v) * open1 + 0.6
-        l1 |= live & (s > 0.72) & (np.abs(yy - c - off * H * 0.13 * v ** 1.4) < wq)
-    g2 = np.clip((s - 0.08) / 0.2, 0, 1) * np.clip((0.8 - s) / 0.35, 0, 1)
-    hw2 = hw1 * 0.3 * g2 * open2
-    l2 = l1 & (np.abs(d - hw1 * 0.12) < hw2) & (hw2 > 0.5)
-    e0 = 0.05 + (1 - edge) * 0.9
-    l3 = live & (s > e0) & (s < 0.9) & (np.abs(d + hw1 * 0.82) < 1.2 + 2.2 * prof) & (hw1 > 0.8)
-    flash = np.zeros_like(l1)
-    if 0 < head < 1:                                                                        # (the tip's flash, a four-pointed star)
-        hx, hy = head * (W - 1), H / 2 + bend * (head - 0.5) ** 2 * 40 - 6 * head; sz = 18
-        flash = (np.abs(xx - hx) / sz) ** 0.5 + (np.abs(yy - hy) / sz) ** 0.5 < 1
-    return l1, l2, l3 | flash
+def _cr(P, n=24):
+    P = np.asarray(P, float); P = np.vstack([P[0] * 2 - P[1], P, P[-1] * 2 - P[-2]]); out = []
+    for q in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[q - 1], P[q], P[q + 1], P[q + 2]
+        for t in np.linspace(0, 1, n, endpoint=False):
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    out.append(P[-2]); return np.array(out)
 
 
-def paint(ms, layers=(1, 2, 3), bg=BG):
-    l1, l2, l3 = ms; img = np.zeros((H, W, 3)); img[:] = bg
+YY, XX = np.mgrid[0:H, 0:W].astype(float)
+FIELD = {}
+for name, pts in LINES.items():                            # each pixel: how far along the line (s) and how far below it (d)
+    P = (_cr(pts) - [X0, Y0]) * SK
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); L /= L[-1]
+    best = np.full(XX.shape, 1e9); S = np.zeros(XX.shape); D = np.zeros(XX.shape)
+    for i in range(len(P) - 1):
+        a, b = P[i], P[i + 1]; ab = b - a; ln2 = ab @ ab
+        u = np.clip(((XX - a[0]) * ab[0] + (YY - a[1]) * ab[1]) / ln2, 0, 1)
+        px, py = a[0] + u * ab[0], a[1] + u * ab[1]; dist = np.hypot(XX - px, YY - py)
+        m = dist < best; best[m] = dist[m]; S[m] = (L[i] + u * (L[i + 1] - L[i]))[m]
+        nx, ny = -ab[1], ab[0]; sg = np.sign((XX - px) * nx + (YY - py) * ny)              # (+ below the line: the screen's y runs down)
+        D[m] = (sg * dist)[m]
+    FIELD[name] = (S, D, P, L)
+
+
+def _n(x, k):
+    """Cheap fixed noise along s, -1..1."""
+    return np.sin(x * 37.1 + k * 1.7) * 0.5 + np.sin(x * 91.3 + k * 4.1) * 0.3 + np.sin(x * 13.7 + k) * 0.2
+
+
+def prof(s):
+    return np.clip(s / 0.12, 0, 1) ** 0.35 * np.where(s < 0.18, 1, np.clip((1 - s) / 0.82, 0, 1) ** 2.0)
+
+
+def claw(name, t):
+    """The four layers of one claw mark at time t (s): masks L1..L4."""
+    S, D, P, L = FIELD[name]; k = list(LINES).index(name); fat = FAT[name]
+    tt = t - DELAY[name]
+    head = np.clip((tt - 0.03) / 0.09, 0, 1) ** 0.7                                       # (the tip: in at 0.03 s, through at 0.12 s)
+    grow = np.interp(tt, [0.03, 0.12, 0.15, 0.22, 0.5, 0.8], [0.6, 1.25, 1.25, 1.0, 1.04, 1.04])
+    tail = np.interp(tt, [0.58, 0.8], [0, 1.05])                                           # (taken away from its start)
+    lag = np.clip((head - S) / 0.1, 0, 1)                                                  # (still opening just behind the tip)
+    front = np.clip((S - tail) / 0.15, 0, 1)                                               # (the pointed front it is taken away by)
+    live = (S <= head) & (S >= tail) & (S > 0.003)
+    w = prof(S) * fat * grow * (0.3 + 0.7 * lag) * front
+    chip = 1 - np.clip(_n(S, k) - 0.35, 0, 1) * 0.5 * ((S > 0.3) & (S < 0.8))              # (the lower lip chipped)
+    up, dn = UP * w, DN * w * chip
+    l1 = live & (D > -up) & (D < dn) & (DN * w > 0.8)
+    for q, (s0, ang, ln) in enumerate(((0.6, 0.9, 0.08), (0.7, 0.7, 0.06))[: 1 + (name == "mid")]):   # (splinters off the lower lip)
+        v = (S - s0) / ln
+        off = DN * prof(np.float64(s0)) * fat * 0.7 + v * ln * 600 * ang * 0.25
+        l1 |= live & (v > 0) & (v < 1) & (np.abs(D - off) < 1.8 * (1 - v) * front + 0.3) & (tail < s0)
+    o2 = np.interp(tt, [0.08, 0.2, 0.55, 0.65], [0, 1, 1, 0])
+    g2 = np.clip(np.where(S < 0.2, (S - 0.07) / 0.13, (0.75 - S) / 0.55), 0, 1)
+    dn2 = DN * w * 0.42 * g2 * o2 * (1 + 0.25 * _n(S * 1.7, k + 5))
+    l2 = l1 & (D > -up * 0.2) & (D < dn2) & (dn2 > 0.7)
+    th = np.interp(tt, [0.03, 0.12, 0.5, 0.7], [1.0, 2.6, 2.2, 0]) * np.clip(prof(S), 0, 1) ** 0.4 * front
+    l3 = live & (D < -up + th * 2) & (D > -up - 0.5) & (S > 0.02) & (S < 0.9) & (th > 0.4)
+    l4 = np.zeros_like(l1)
+    if 0 < t < 0.03:                                                                       # (the glint along the path before it tears: all three at once)
+        l3 = (np.abs(D) < 0.7) & (S > 0.02) & (S < 0.98) & ((S * 40 % 1) < 0.7)
+    if 0.02 < tt < 0.13:                                                                   # (the smear of light ahead of the tip)
+        i = int(np.searchsorted(L, head)); i = min(i, len(P) - 2); a, b = P[i], P[min(i + 6, len(P) - 1)]
+        T = (b - a) / (np.linalg.norm(b - a) + 1e-9); Nn = np.array([-T[1], T[0]])
+        rx, ry = XX - a[0], YY - a[1]; along, across = rx * T[0] + ry * T[1], rx * Nn[0] + ry * Nn[1]
+        l3 |= (along > -4) & (along < 36) & (np.abs(across) < 4 * (1 - np.clip((along + 4) / 40, 0, 1)) + 0.4)
+    rng = np.random.default_rng(10 + k)
+    if 0.1 < tt < 0.45:                                                                    # (flakes torn off the lower lip at the bite)
+        ph = (tt - 0.1) / 0.35
+        for q in range(6):
+            sq = rng.uniform(0.15, 0.7); i = int(np.searchsorted(L, sq)); c = P[i]
+            cx, cy = c[0] + rng.uniform(-6, 6) + ph * rng.uniform(-30, 30), c[1] + DN * prof(np.float64(sq)) * fat + 4 + ph * rng.uniform(10, 45)
+            r = 3.5 * (1 - ph) + 1; a_ = rng.uniform(0, 3)
+            l4 |= (np.abs((XX - cx) * math.cos(a_) + (YY - cy) * math.sin(a_)) / r) + (np.abs(-(XX - cx) * math.sin(a_) + (YY - cy) * math.cos(a_)) / (r * 0.5)) < 1
+    if 0.03 < tt < 0.16:                                                                   # (speed lines along the swipe, above and below)
+        a0 = max(0.0, head - 0.35); v = np.clip((S - a0) / max(head - 0.05 - a0, 1e-3), 0, 1)
+        l4 |= (np.abs(D + UP * 3.2) < 0.4 + 1.2 * v) & (S > a0) & (S < head - 0.05)
+    if 0.6 < tt < 0.85:                                                                    # (flakes off the front as it is taken away)
+        i = int(np.searchsorted(L, min(tail, 1))); i = min(i, len(P) - 1); c = P[i]
+        for q in range(4):
+            cx, cy = c[0] + rng.uniform(-10, 10), c[1] + rng.uniform(2, 22); r = rng.uniform(1.5, 3)
+            l4 |= (np.abs(XX - cx) + np.abs(YY - cy) * 1.6) < r
+    return l1, l2, l3, l4 & ~l1
+
+
+def paint(layers, which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, crop=None):
+    img = np.zeros((H, W, 3)); img[:] = BG
     def put(m, col):
         if not m.any(): return
         ring = np.zeros_like(m)
-        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)): ring |= np.roll(m, (dy, dx), (0, 1))
-        ring[0, :] = ring[-1, :] = False; ring[:, 0] = ring[:, -1] = False
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): ring |= np.roll(m, (dy, dx), (0, 1))
         img[ring & ~m] = INK; img[m] = col
-    if 1 in layers: put(l1, L1C)
-    if 2 in layers: put(l2, L2C)
-    if 3 in layers: put(l3, L3C)
-    return Image.fromarray(img.astype(np.uint8))
+    ms = [claw(n, t) for n in names]
+    for lay, col in ((1, L1C), (2, L2C), (3, L3C), (4, L4C)):
+        if lay in which:
+            m = np.zeros((H, W), bool)
+            for c in ms: m |= c[lay - 1]
+            put(m, col)
+    im = Image.fromarray(img.astype(np.uint8))
+    return im.crop(crop) if crop else im
 
 
 def sheet(out):
-    pad = 14; cols = 4; cw = W + pad; im = Image.new("RGB", (cw * cols + pad, 1500), (245, 245, 245)); d = ImageDraw.Draw(im)
-    y = 10
-    d.text((pad, y), "1) one claw mark = 3 layers (L1 body / L2 gash / L3 edge+tip flash)", fill=(0, 0, 0)); y += 18
-    full = masks(head=0.62)
-    for k, (lab, lay) in enumerate((("L1 body", (1,)), ("L2 gash", (2,)), ("L3 edge + tip flash", (3,)), ("L1+L2+L3", (1, 2, 3)))):
-        ms = full if k else masks(head=0.62)
-        im.paste(paint(ms, lay), (pad + k * cw, y + 14)); d.text((pad + k * cw, y), lab, fill=(0, 0, 0))
-    y += H + 30
-    d.text((pad, y), "   (finished, held)", fill=(0, 0, 0)); y += 14
-    for k, lay in enumerate(((1,), (2,), (3,), (1, 2, 3))): im.paste(paint(masks(), lay), (pad + k * cw, y))
-    y += H + 24
-    d.text((pad, y), "2) the swipe = 3 claw marks of one paw (front view: stacked, nearly level, running a little down to the right)", fill=(0, 0, 0)); y += 18
-    paw = Image.new("RGB", (W + 120, H * 3 - 40), BG)
-    for j, (dx, dy) in enumerate(((40, 0), (0, H - 22), (30, 2 * H - 44))):
-        part = paint(masks(), (1, 2, 3)); mask = Image.fromarray(((np.asarray(part) != BG).any(2) * 255).astype(np.uint8))
-        paw.paste(part, (dx, dy), mask)
-    im.paste(paw, (pad, y)); y += paw.height + 24
-    d.text((pad, y), "3) over time (one claw): L3 leads, L1 tears open behind it, L2 opens last; hold; L2 closes, L1 thins, L3 goes out", fill=(0, 0, 0)); y += 18
-    steps = [("0.02s tip enters", dict(head=0.15, open2=0)), ("0.05s", dict(head=0.5, open2=0.2)), ("0.08s", dict(head=0.85, open2=0.5)),
-             ("0.12s torn through", dict(head=1.0, open2=0.8)), ("0.2-0.5s hold", dict()), ("0.55s gash closing", dict(open2=0.3, edge=0.7)),
-             ("0.65s body thinning", dict(open1=0.6, open2=0, edge=0.3)), ("0.75s going", dict(open1=0.35, open2=0, edge=0, tail=0.5))]
-    for k, (lab, kw) in enumerate(steps):
-        x0 = pad + (k % cols) * cw; y0 = y + (k // cols) * (H + 30)
-        d.text((x0, y0), lab, fill=(0, 0, 0)); im.paste(paint(masks(**kw)), (x0, y0 + 14))
-    y += 2 * (H + 30) + 10
+    pad = 12; tw = 330; im = Image.new("RGB", (pad + 4 * (tw + pad), 1700), (245, 245, 245)); d = ImageDraw.Draw(im); y = 8
+    def put(img, x, y_, lab):
+        img = img.resize((tw, int(img.height * tw / img.width)), Image.NEAREST) if img.width != tw else img
+        im.paste(img, (x, y_ + 14)); d.text((x, y_), lab, fill=(0, 0, 0)); return img.height + 20
+    d.text((pad, y), "1) one claw mark (the middle one) = L1 body / L2 gash / L3 edge / L4 debris (particles)  - held, t=0.3s", fill=(0, 0, 0)); y += 18
+    cb = (20, 100, 650, 330)
+    hh = 0
+    for k, (lab, wh) in enumerate((("L1 body", (1,)), ("L2 gash", (2,)), ("L3 edge", (3,)), ("L1+L2+L3", (1, 2, 3)))):
+        hh = put(paint(None, wh, ("mid",), 0.3, cb), pad + k * (tw + pad), y, lab)
+    y += hh + 6
+    d.text((pad, y), "2) the swipe: three marks of one paw, traced from the front sketch (middle leads and is fattest)", fill=(0, 0, 0)); y += 18
+    big = paint(None, (1, 2, 3, 4), t=0.3); im.paste(big, (pad, y)); sk = Image.open("/root/.claude/uploads/d0040987-1536-5be0-98ea-89f6e62f995a/8d7d9b93-image.png").convert("RGB").resize((2000, 1500))
+    sk = sk.crop((X0, Y0, X0 + int(W / SK), Y0 + int(H / SK))).resize((W, H)); im.paste(sk.resize((W // 2, H // 2)), (pad + W + 20, y)); d.text((pad + W + 20, y + H // 2 + 4), "(the owner's front sketch)", fill=(0, 0, 0))
+    big2 = paint(None, (1, 2, 3, 4), t=0.12); im.paste(big2.resize((W // 2, H // 2)), (pad + W + 20 + W // 2 + 20, y)); d.text((pad + W + 40 + W // 2, y + H // 2 + 4), "(at 0.12s: landing, L4 lines)", fill=(0, 0, 0))
+    y += H + 16
+    d.text((pad, y), "3) over time (all three): glint, tear (middle first), overshoot, hold, gash closes, taken away from the start", fill=(0, 0, 0)); y += 18
+    times = [(0.015, "0.015s glint (anticipation)"), (0.06, "0.06s tearing"), (0.1, "0.10s"), (0.14, "0.14s landed (1.25x)"),
+             (0.35, "0.35s hold (slow widen)"), (0.6, "0.60s gash closing"), (0.7, "0.70s taken away, flaking"), (0.8, "0.80s last of it")]
+    for k, (t, lab) in enumerate(times):
+        x0 = pad + (k % 4) * (tw + pad); y0 = y + (k // 4) * (int(H * tw / W) + 22)
+        put(paint(None, (1, 2, 3, 4), t=t), x0, y0, lab)
+    y += 2 * (int(H * tw / W) + 22) + 6
     im.crop((0, 0, im.width, y)).save(out)
 
 
