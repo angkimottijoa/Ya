@@ -513,3 +513,127 @@ def sheetD(out):
 
 if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "D":
     sheetD(sys.argv[1])
+
+
+# ---- revision E: one scythe-shaped curve, translated (not nested) into three parallel slashes ----------------------
+# The curve: fat end low-left, starting fairly flat, hooking up steeply into a needle high-right (chord ~55 deg), concave
+# side up-left. Three copies of exactly the same slash, offset ~1.2x the peak width across and ~12% along.
+EW, EH = 220, 150                                           # (texels)
+EY, EX = np.mgrid[0:EH, 0:EW].astype(float) + 0.5
+EGROUND = EH - 8
+
+
+def _bez(F, C, N, n=120):
+    u = np.linspace(0, 1, n)[:, None]; return (1 - u) ** 2 * np.array(N) + 2 * u * (1 - u) * np.array(C) + u * u * np.array(F)   # (0 at the needle)
+
+
+E_BASE = _bez(F=(52, 118), C=(118, 122), N=(138, 22))
+_ch = E_BASE[0] - E_BASE[-1]; E_LEN = float(np.sum(np.linalg.norm(np.diff(E_BASE, axis=0), axis=1)))
+E_ALONG = _ch / np.linalg.norm(_ch); E_ACROSS = np.array([E_ALONG[1], -E_ALONG[0]])     # (across: down-right)
+E_PEAK = E_LEN / 7.0
+E_SLASH = {"top": (-1, 0.1), "mid": (0, 0.0), "bot": (1, -0.1)}                     # (across steps, along fraction)
+
+
+def _fieldE(P):
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); L /= L[-1]
+    best = np.full(EX.shape, 1e9); S = np.zeros(EX.shape); D = np.zeros(EX.shape)
+    for i in range(len(P) - 1):
+        a, b = P[i], P[i + 1]; ab = b - a; u = np.clip(((EX - a[0]) * ab[0] + (EY - a[1]) * ab[1]) / (ab @ ab), 0, 1)
+        px, py = a[0] + u * ab[0], a[1] + u * ab[1]; d = np.hypot(EX - px, EY - py); m = d < best
+        best[m] = d[m]; S[m] = (L[i] + u * (L[i + 1] - L[i]))[m]; D[m] = (np.sign((EX - px) * -ab[1] + (EY - py) * ab[0]) * d)[m]
+    mid = (P[0] + P[-1]) / 2; j = int(np.argmin(np.linalg.norm(P - mid, axis=1)))                 # (the chord's middle is on the concave side)
+    ab = P[min(j + 1, len(P) - 1)] - P[max(j - 1, 0)]; cs = np.sign((mid[0] - P[j][0]) * -ab[1] + (mid[1] - P[j][1]) * ab[0])
+    return S, D * -cs, P, L                                                                 # (D > 0 on the convex side, < 0 toothed)
+
+
+FIELD_E = {n: _fieldE(E_BASE + E_ACROSS * a * 1.75 * E_PEAK + E_ALONG * b * E_LEN + np.array([4, -2])) for n, (a, b) in E_SLASH.items()}
+
+
+def clawE(name, t):
+    S, D, P, L = FIELD_E[name]; k = list(E_SLASH).index(name); tt = t - DELAY[name]
+    grow = np.interp(tt, [0.02, 0.11, 0.15, 0.22], [0.75, 1.25, 1.25, 1.0])
+    thin = 1 - np.clip((tt - 0.58) / 0.22, 0, 1) ** 1.2                                    # (it thins to nothing as it breaks up)
+    w = E_PEAK * grow * thin * np.clip(S, 0, 1) ** 1.2
+    up, dn0 = w * 0.45, w * 0.55
+    n_t = 7; u = (S - 0.25) / (0.97 - 0.25) * n_t; f = u % 1; idx = np.floor(u)
+    size = (0.4 + 0.2 * ((idx * 5 + k) % 3) / 2)                                           # (each tooth 40-60% of the width deep)
+    dn = np.where((u >= 0) & (u < n_t), np.maximum(dn0 * (1 - 2.1 * size * f), 1.0 - up), dn0)
+    across = np.clip(D / np.maximum(w, 1e-3), -1, 1)
+    head = np.clip((tt - 0.02) / 0.09, 0, 1) * 1.1
+    tail = np.clip((tt - 0.5) / 0.3, 0, 1) ** 1.4 * 1.1
+    body = (D < up) & (D > -dn) & (S > 0.03) & (S < 1.0 - 0.06 * (1 - across))            # (the chisel: a slanted hard cut)
+    l1 = body & (S < head - 0.05 * (1 - across)) & (S > tail) & (w > 0.7)                  # (a hard angled front while drawn in)
+    l2 = l1 & (D < -dn + 2.0)
+    g1 = l1 | np.roll(l1, 1, 0) | np.roll(l1, -1, 0) | np.roll(l1, 1, 1) | np.roll(l1, -1, 1)
+    g2 = g1 | np.roll(g1, 1, 0) | np.roll(g1, -1, 0) | np.roll(g1, 1, 1) | np.roll(g1, -1, 1)
+    outer = D > 0
+    l3a = g1 & ~l1 & outer; l3b = ((g2 & ~g1) & outer) | (g1 & ~l1 & ~outer)               # (glow mostly on the clean arc; faint on the teeth)
+    bits = np.zeros_like(l1); sw = np.zeros_like(l1); sd = np.zeros_like(l1); rng = np.random.default_rng(90 + k)
+    if 0.0 < tt < 0.11:                                                                    # (the glint, on the slash's own path, just ahead of the front)
+        h = np.clip((tt - 0.02) / 0.09, 0, 1) * 1.1; bits |= (np.abs(D) < 0.7) & (S > h - 0.01) & (S < h + 0.06) & (S < 0.97)
+    def chip(sq, t0, kick):
+        ph = (tt - t0) / 0.38
+        if not 0 < ph < 1: return
+        i = min(int(np.searchsorted(L, sq)), len(P) - 1); T = P[min(i + 2, len(P) - 1)] - P[max(i - 2, 0)]; T = T / np.linalg.norm(T)
+        nrm = np.array([-T[1], T[0]]) * -np.sign(np.interp(0, [0], [1]))
+        wq = E_PEAK * sq ** 1.2
+        side = nrm if D[int(np.clip(P[i][1] + nrm[1] * 3, 0, EH - 1)), int(np.clip(P[i][0] + nrm[0] * 3, 0, EW - 1))] < 0 else -nrm
+        c = P[i] + side * (wq * 0.3 + 1 + ph * kick) - T * ph * rng.uniform(6, 14) + np.array([0, 10 * ph * ph])   # (thrown back along the swing)
+        ln_ = (1 + rng.integers(0, 3)) * (1 - 0.5 * ph) * 0.5 + 0.4
+        al = (EX - c[0]) * T[0] + (EY - c[1]) * T[1]; ac = -(EX - c[0]) * T[1] + (EY - c[1]) * T[0]
+        bits[...] |= (np.abs(al) < ln_) & (np.abs(ac) < 0.5)
+    for q in (1, 3, 5, 6):                                                                 # (3-4 chips per slash, from tooth tips only)
+        sq = 0.25 + (q + 1) / n_t * 0.72 - 0.01; chip(sq, 0.02 + sq * 0.09 + rng.uniform(0.01, 0.06), rng.uniform(2, 6))
+    for q in range(3):                                                                     # (as it thins away, its last bits burst off the fat end)
+        sq = 0.75 + 0.08 * q; chip(sq, 0.6 + 0.03 * q, rng.uniform(4, 9))
+    if 0.13 <= t < 0.6:                                                                    # (starburst splats on the ground)
+        ph = (t - 0.13) / 0.47
+        for q in range(2):
+            j = int(len(P) * (0.6 + 0.3 * q)) - 1; cx = P[j][0] + rng.uniform(-4, 4) + 6 * q; cy = EGROUND + rng.uniform(-1, 3)
+            dx, dy = EX - cx, (EY - cy) * 1.8; rr = np.hypot(dx, dy); th = np.arctan2(dy, dx); r = (3.5 + 2.0 * ph) * (1 - 0.7 * max(0, ph - 0.6) / 0.4)
+            (sw if (q + k) % 2 else sd)[...] |= (rr < r * (0.35 + 0.65 * np.abs(np.cos(th * 4 + q)) ** 4)) & (ph < 0.97)
+    return dict(l1=l1, l2=l2, l3a=l3a, l3b=l3b, chips=bits & ~l1, sw=sw, sd=sd)
+
+
+def paintE(which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3):
+    img = np.zeros((EH, EW, 3)); img[:] = BGC; img[EGROUND - 1:] = (62, 68, 74)
+    ms = [clawE(n, t) for n in names]
+    def lay(key, col):
+        m = np.zeros((EH, EW), bool)
+        for c in ms: m |= c[key]
+        img[m] = col
+    if 4 in which: lay("sd", (22, 24, 30)); lay("sw", (236, 238, 242))
+    if 3 in which: lay("l3b", (90, 98, 110)); lay("l3a", (160, 168, 180))
+    if 1 in which: lay("l1", (252, 252, 252))
+    if 2 in which: lay("l2", (206, 212, 222))
+    if 4 in which: lay("chips", (244, 246, 250))
+    return Image.fromarray(np.repeat(np.repeat(img, PIX, 0), PIX, 1).astype(np.uint8))
+
+
+def sheetE(out):
+    pad = 12; tw = 330; im = Image.new("RGB", (pad + 4 * (tw + pad), 2400), (245, 245, 245)); d = ImageDraw.Draw(im); y = 8
+    def put(img, x, y_, lab):
+        img = img.resize((tw, int(img.height * tw / img.width)), Image.NEAREST)
+        im.paste(img, (x, y_ + 14)); d.text((x, y_), lab, fill=(0, 0, 0)); return img.height + 20
+    d.text((pad, y), "1) one claw slash (the middle one), t=0.3s: L1 slash / +L2 shade on the teeth / +L3 glow / +L4 chips & ground splats (particles)", fill=(0, 0, 0)); y += 18
+    for k, (lab, wh) in enumerate((("L1 slash", (1,)), ("L1+L2 shade", (1, 2)), ("L1+L2+L3 glow", (1, 2, 3)), ("all + L4 bits", (1, 2, 3, 4)))):
+        hh = put(paintE(wh, ("mid",), 0.3), pad + k * (tw + pad), y, lab)
+    y += hh + 6
+    d.text((pad, y), "2) the swipe: three parallel claw slashes, one paw (t=0.3s), next to the owner's reference", fill=(0, 0, 0)); y += 18
+    full = paintE(t=0.3).resize((EW * 3, EH * 3), Image.NEAREST); im.paste(full, (pad, y))
+    ref = Image.open("/root/.claude/uploads/d0040987-1536-5be0-98ea-89f6e62f995a/de15d197-image.png").convert("RGB").crop((600, 400, 1250, 980))
+    ref.thumbnail((im.width - full.width - 3 * pad, full.height - 20))
+    im.paste(ref, (2 * pad + full.width, y)); d.text((2 * pad + full.width, y + ref.height + 4), "(the owner's reference)", fill=(0, 0, 0))
+    y += full.height + 16
+    d.text((pad, y), "3) over time: glint just ahead, drawn in needle-first with a hard front (middle first), 1.25x on landing, splats, thins away into chips", fill=(0, 0, 0)); y += 18
+    times = [(0.03, "0.03s glint leads"), (0.06, "0.06s drawing in"), (0.1, "0.10s"), (0.13, "0.13s landed (1.25x)"), (0.22, "0.22s settled"),
+             (0.4, "0.40s hold"), (0.6, "0.60s going (from the needle)"), (0.7, "0.70s thinning, bursting"), (0.85, "0.85s gone")]
+    rh = int(EH * PIX * tw / (EW * PIX)) + 22
+    for k, (t, lab) in enumerate(times):
+        put(paintE(t=t), pad + (k % 4) * (tw + pad), y + (k // 4) * rh, lab)
+    y += -(-len(times) // 4) * rh + 6
+    im.crop((0, 0, im.width, y)).save(out)
+
+
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "E":
+    sheetE(sys.argv[1])
