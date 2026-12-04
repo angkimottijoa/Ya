@@ -14,7 +14,7 @@
    "ignore_lighting": true,
    "uv_anim": {
     "offset": [
-     "((query.life_time > 0.05)+(query.life_time > 0.12)+(query.life_time > 0.3)+(query.life_time > 0.42)+(query.life_time > 0.55)) / 6",
+     "((query.life_time > 0.04)+(query.life_time > 0.09)+(query.life_time > 0.2)+(query.life_time > 0.5)+(query.life_time > 0.62)) / 6",
      0
     ],
     "scale": [
