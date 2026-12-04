@@ -37,6 +37,9 @@ export function azureCoil(player, st, cur, h, base) {
     FIT = fit; let ok = true;
     for (let k = 1; k < COIL.rider.length && ok; k += 3) { const c = W(COIL.rider[k]); if (solid({ x: c.x, y: c.y - 1.0, z: c.z }) || solid({ x: c.x, y: c.y + 0.8, z: c.z })) ok = false; }
     if (ok && solid(W(COIL.knot.at))) ok = false;
+    if (ok) { const H = W(COIL.knot.hub), R = COIL.knot.rk * fit;                       // (and the ring the dragon comes round them on: left, behind, right)
+      for (let deg = 300; deg >= 90 && ok; deg -= 30) { const a = deg * Math.PI / 180, q = { x: H.x + (f.x * Math.cos(a) + r.x * Math.sin(a)) * R, y: H.y, z: H.z + (f.z * Math.cos(a) + r.z * Math.sin(a)) * R };
+        if (solid(q) || solid({ x: q.x, y: q.y + 1, z: q.z })) ok = false; } }
     if (ok) break;
   }
   try { if (coil) coil.setProperty("bw:fit", FIT); } catch { /* an older pack */ }
@@ -346,7 +349,7 @@ export function azureCoil(player, st, cur, h, base) {
   };
   const flat = a => ({ x: r.x * Math.cos(a) + f.x * Math.sin(a), y: 0, z: r.z * Math.cos(a) + f.z * Math.sin(a) });
   const yawR = yaw * Math.PI / 180;
-  let room = 99, dm = DM, latK = 1, wallAt = null, from = null, off0 = null, last = null, Dp = 0, vp = 0, nextWave = 0, wave = 0, dove = null;
+  let room = 99, rise = 3.4, beside = 0, dm = DM, latK = 1, wallAt = null, from = null, off0 = null, last = null, Dp = 0, vp = 0, nextWave = 0, wave = 0, dove = null;
   for (let i = 0; i <= SWN + 3; i++) after(SW0 + i, () => {
     if (!alive(player) || st.cur !== cur) return;
     if (!from) {
@@ -359,6 +362,12 @@ export function azureCoil(player, st, cur, h, base) {
       let side = 9; for (const q of [0.25, 0.5, 0.75]) side = Math.min(side, clearRun({ x: from.x + f.x * dm * q, y: floorY, z: from.z + f.z * dm * q }, r, 9));
       latK = Math.max(0.2, Math.min(1, (side - 1.0) / 4.2));
       wallAt = ahead < DM + 9 ? ahead : null;
+      // a roof: how high it is open over the way (the least, along it) - the dragon rises only so high, and under a low
+      // one it goes on past them at their side instead of over their head
+      let roof = 6;
+      for (const q of [0.3, 0.6, 0.9, 1.0]) { const b = { x: from.x + f.x * dm * q, y: floorY, z: from.z + f.z * dm * q }; let h = 1.5; while (h < 6 && !solid({ x: b.x, y: b.y + h, z: b.z })) h += 0.5; roof = Math.min(roof, h); }
+      rise = Math.max(0.3, Math.min(3.4, floorY + roof - 1.3 - (from.y + 1.05)));
+      beside = rise < 2.2 ? 1.6 : 0;
     }
     // how far each has gone on, to where they meet (MEET ticks in, DM blocks on): the dragon away fast round a wide arc
     // and getting there well first, slowing all the way; the wielder slow at first, then all at once fast, arriving with it
@@ -374,18 +383,18 @@ export function azureCoil(player, st, cur, h, base) {
     if (dragon) {
       dsz = 0.4 + 0.6 * sm(cl(i / 34)); dgape = i < 8 ? 0.7 * (1 - i / 8) : i > HIT - 9 ? cl((i - HIT + 9) / 6) : 0;     // (jaws shut as it runs; wide as it comes down)
       let lat, y, fd;
-      const top = from.y + 1.05 + 3.4;
+      const top = from.y + 1.05 + rise;
       if (i <= MEET) {                                                              // (round a wide arc out to the right and in again ahead)
         const x = i / MEET, u = 0.9 * (x * x * x - 2 * x * x + x) + 3 * x * x - 2 * x * x * x;     // (going on at the pace it came round the ring, then away, and slowing to meet them)
         fd = dm * u; lat = (RK * (1 - u) + 0.5 * u + 2.3 * Math.sin(Math.PI * u) * (1 - 0.35 * u)) * latK; y = from.y + 1.05 + 0.6 * Math.sin(Math.PI * u);
       } else {                                                                      // (then together: drawing in over the wielder's head, rising)
         const u = cl((i - MEET) / (WU - MEET));
-        fd = Dp + 1.2 - 0.9 * sm(u); lat = 0.5 * (1 - sm(u)); y = from.y + 1.05 + 3.4 * sm(u);
+        fd = Dp + 1.2 - 0.9 * sm(u); lat = 0.5 * (1 - sm(u)) + beside * sm(u); y = from.y + 1.05 + rise * sm(u);
         if (i >= WU) fd = Dp + 0.3 + 7 * Math.pow(cl((i - WU) / (HIT - WU)), 1.3);
       }
       if (i >= WU) {                                                                // (then the dive: a little more, and down, fast, to the ground ahead)
         const u = cl((i - WU) / (HIT - WU));
-        y = top + 0.6 * Math.sin(Math.PI * Math.min(1, u * 2.5)) * (1 - u) - (top - floorY - 0.2) * Math.pow(u, 1.8) - (i > HIT ? (i - HIT) * 0.8 : 0);
+        y = top + 0.6 * Math.min(1, rise / 3.4) * Math.sin(Math.PI * Math.min(1, u * 2.5)) * (1 - u) - (top - floorY - 0.2) * Math.pow(u, 1.8) - (i > HIT ? (i - HIT) * 0.8 : 0);
       }
       fd = Math.min(fd, room - 0.4);                                                  // (into the wall's foot at most)
       const goal = { x: from.x + f.x * fd + r.x * lat, y, z: from.z + f.z * fd + r.z * lat };
