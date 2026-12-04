@@ -530,7 +530,7 @@ def _bez(F, C, N, n=120):
 E_BASE = _bez(F=(50, 120), C=(104, 121), N=(150, 22))
 _ch = E_BASE[0] - E_BASE[-1]; E_LEN = float(np.sum(np.linalg.norm(np.diff(E_BASE, axis=0), axis=1)))
 E_ALONG = _ch / np.linalg.norm(_ch); E_ACROSS = np.array([E_ALONG[1], -E_ALONG[0]])     # (across: down-right)
-E_PEAK = E_LEN / 7.0
+E_PEAK = E_LEN / 8.5
 E_SLASH = {"top": (-1, 0.1), "mid": (0, 0.0), "bot": (1, -0.1)}                     # (across steps, along fraction)
 
 
@@ -562,7 +562,7 @@ def clawE(name, t):
     dn = np.where((u >= 0) & (u < n_t), np.maximum(dn0 - size * w * (1 - f) ** 1.3, 1.0 - up), dn0)   # (a long ramp, then a sheer drop: shingles leaning to the needle)
     across = np.clip(D / np.maximum(w, 1e-3), -1, 1)
     head = np.clip((tt - 0.02) / 0.09, 0, 1) * 1.1
-    tail = np.clip((tt - 0.5) / 0.3, 0, 1) ** 1.4 * 1.1
+    tail = np.clip((tt - 0.45) / 0.35, 0, 1) ** 1.1 * 1.1
     body = (D < up) & (D > -dn) & (S > 0.03) & (S < 1.0)
     l1 = body & (S < head - 0.05 * (1 - across)) & (S > tail) & (w > 0.7)                  # (a hard angled front while drawn in)
     l2 = l1 & (D < -dn + 2.0)
@@ -587,8 +587,9 @@ def clawE(name, t):
     if 0.13 <= t < 0.6:                                                                    # (starburst splats on the ground)
         ph = (t - 0.13) / 0.47
         for q in range(3):
-            j = int(len(P) * (0.5 + 0.22 * q)) - 1; cx = P[j][0] + rng.uniform(-3, 3) + 4 * q; cy = EGROUND + 1 + rng.uniform(-1, 2)
-            dx, dy = EX - cx, (EY - cy) * 1.6; rr = np.hypot(dx, dy); th = np.arctan2(dy, dx); r = (4.6 + 1.6 * ph) * (1 - 0.7 * max(0, ph - 0.6) / 0.4)
+            if ph < 0.25 * q * rng.uniform(0.5, 1.2): continue                                # (each its own moment)
+            cx = P[-1][0] + rng.uniform(-6, 16) * (1 + 0.4 * q); cy = EGROUND + 1 + rng.uniform(-1, 2)   # (clustered under the fat end)
+            dx, dy = EX - cx, (EY - cy) * 1.6; rr = np.hypot(dx, dy); th = np.arctan2(dy, dx); r = rng.uniform(3.2, 5.6) * (0.8 + 0.4 * ph) * (1 - 0.7 * max(0, ph - 0.6) / 0.4)
             (sw if (q + k) % 2 else sd)[...] |= (rr < r * (0.35 + 0.65 * np.abs(np.cos(th * 4 + q)) ** 4)) & (ph < 0.97)
     return dict(l1=l1, l2=l2, l3a=l3a, l3b=l3b, chips=bits & ~l1, sw=sw, sd=sd)
 
