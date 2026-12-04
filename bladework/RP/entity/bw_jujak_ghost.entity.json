@@ -4,7 +4,7 @@
   "description": {
    "identifier": "bw:jujak_ghost",
    "materials": {
-    "default": "entity_alphablend"
+    "default": "entity_alphatest"
    },
    "textures": {
     "f0": "textures/entity/bw_jj_ghost_0_0",
