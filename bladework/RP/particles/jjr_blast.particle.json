@@ -1,0 +1,58 @@
+{
+ "format_version": "1.10.0",
+ "particle_effect": {
+  "description": {
+   "identifier": "bw:jjr_blast",
+   "basic_render_parameters": {
+    "material": "particles_alpha",
+    "texture": "textures/particle/bw_jj_fireball"
+   }
+  },
+  "components": {
+   "minecraft:emitter_rate_instant": {
+    "num_particles": "variable.n"
+   },
+   "minecraft:emitter_lifetime_once": {
+    "active_time": 0.05
+   },
+   "minecraft:emitter_shape_point": {},
+   "minecraft:particle_lifetime_expression": {
+    "max_lifetime": "(variable.d0 + variable.dd * variable.particle_random_4) + variable.life * (0.8 + 0.4 * variable.particle_random_3)"
+   },
+   "minecraft:particle_motion_parametric": {
+    "relative_position": [
+     "math.sqrt(1 - (variable.particle_random_2 * 2 - 1) * (variable.particle_random_2 * 2 - 1)) * math.cos((variable.particle_random_1 * 360)) * ((1 - math.exp(-variable.k * math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)))) / variable.k * variable.speed * (0.65 + 0.55 * variable.particle_random_3) + variable.r0)",
+     "((variable.particle_random_2 * 2 - 1) * variable.ys + variable.yb) * ((1 - math.exp(-variable.k * math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)))) / variable.k * variable.speed * (0.65 + 0.55 * variable.particle_random_3) + variable.r0) + 0.5 * variable.rise * math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)) * math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4))",
+     "math.sqrt(1 - (variable.particle_random_2 * 2 - 1) * (variable.particle_random_2 * 2 - 1)) * math.sin((variable.particle_random_1 * 360)) * ((1 - math.exp(-variable.k * math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)))) / variable.k * variable.speed * (0.65 + 0.55 * variable.particle_random_3) + variable.r0)"
+    ]
+   },
+   "minecraft:particle_appearance_billboard": {
+    "size": [
+     "variable.size * 1.2 * math.min(1, 0.4 + math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)) * 8) * (math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)) > 0)",
+     "variable.size * 0.9 * math.min(1, 0.4 + math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)) * 8) * (math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)) > 0)"
+    ],
+    "facing_camera_mode": "lookat_y",
+    "uv": {
+     "texture_width": 192,
+     "texture_height": 128,
+     "uv": [
+      "math.floor(math.clamp((math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)) - variable.hold) / (variable.life - variable.hold) * (0.7 + 0.6 * variable.particle_random_3), 0, 0.999) * 6) * 32",
+      "math.floor(variable.particle_random_4 * 3.99) * 32"
+     ],
+     "uv_size": [
+      32,
+      32
+     ]
+    }
+   },
+   "minecraft:particle_appearance_tinting": {
+    "color": [
+     1,
+     1,
+     1,
+     "math.clamp((1 - math.clamp(math.max(0, variable.particle_age - (variable.d0 + variable.dd * variable.particle_random_4)) / variable.life, 0, 1)) * 8, 0, 1)"
+    ]
+   }
+  }
+ }
+}

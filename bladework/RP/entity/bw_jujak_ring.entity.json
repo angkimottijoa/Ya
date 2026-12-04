@@ -1,0 +1,35 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:jujak_ring",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "f0": "textures/entity/bw_jujak_ring_0",
+    "f1": "textures/entity/bw_jujak_ring_1",
+    "f2": "textures/entity/bw_jujak_ring_2",
+    "f3": "textures/entity/bw_jujak_ring_3",
+    "f4": "textures/entity/bw_jujak_ring_h0",
+    "f5": "textures/entity/bw_jujak_ring_h1",
+    "f6": "textures/entity/bw_jujak_ring_h2",
+    "f7": "textures/entity/bw_jujak_ring_h3"
+   },
+   "geometry": {
+    "default": "geometry.bw.jujak_ring"
+   },
+   "animations": {
+    "burn": "animation.bw.jujak_ring.burn"
+   },
+   "scripts": {
+    "animate": [
+     "burn"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.jujak_ring"
+   ]
+  }
+ }
+}

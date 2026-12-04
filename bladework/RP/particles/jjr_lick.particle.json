@@ -1,0 +1,54 @@
+{
+ "format_version": "1.10.0",
+ "particle_effect": {
+  "description": {
+   "identifier": "bw:jjr_lick",
+   "basic_render_parameters": {
+    "material": "particles_alpha",
+    "texture": "textures/particle/bw_jj_lick"
+   }
+  },
+  "components": {
+   "minecraft:emitter_rate_instant": {
+    "num_particles": 1
+   },
+   "minecraft:emitter_lifetime_once": {
+    "active_time": 0.05
+   },
+   "minecraft:emitter_shape_point": {},
+   "minecraft:particle_lifetime_expression": {
+    "max_lifetime": "variable.life"
+   },
+   "minecraft:particle_appearance_billboard": {
+    "size": [
+     "variable.size * 0.33 * math.min(1, variable.particle_age * 8) * math.min(1, (variable.life - variable.particle_age) * 3)",
+     "variable.size * 0.5 * math.min(1, variable.particle_age * 8) * math.min(1, (variable.life - variable.particle_age) * 3)"
+    ],
+    "facing_camera_mode": "lookat_y",
+    "uv": {
+     "texture_width": 64,
+     "texture_height": 24,
+     "uv": [
+      "math.mod(math.floor(variable.particle_age * 11 + variable.particle_random_1 * 4), 4) * 16",
+      0
+     ],
+     "uv_size": [
+      16,
+      24
+     ]
+    }
+   },
+   "minecraft:particle_initial_spin": {
+    "rotation": "variable.particle_random_2 * 30 - 15"
+   },
+   "minecraft:particle_appearance_tinting": {
+    "color": [
+     "1 - 0.55 * math.clamp((variable.particle_age / variable.life - 0.6) * 2.5, 0, 1)",
+     "1 - 0.8 * math.clamp((variable.particle_age / variable.life - 0.6) * 2.5, 0, 1)",
+     "1 - 0.85 * math.clamp((variable.particle_age / variable.life - 0.6) * 2.5, 0, 1)",
+     1
+    ]
+   }
+  }
+ }
+}
