@@ -18,7 +18,8 @@ const jit = (d, j) => ({ x: d.x + (Math.random() - 0.5) * j, y: d.y + (Math.rand
 
 export function azureCoil(player, st, cur, h, base) {
   const dim = player.dimension, o = { ...player.location }, f = facing(player), r = rightOf(f), floorY = o.y;
-  const W = v => ({ x: o.x + r.x * v[0] + f.x * v[2], y: o.y + v[1], z: o.z + r.z * v[0] + f.z * v[2] });      // (right, up, forward) -> the world
+  let FIT = 1;                                                                        // (the whole of it drawn in to fit the room there is: below)
+  const W = v => ({ x: o.x + (r.x * v[0] + f.x * v[2]) * FIT, y: o.y + v[1] * FIT, z: o.z + (r.z * v[0] + f.z * v[2]) * FIT });      // (right, up, forward) -> the world
   const D = v => ({ x: r.x * v[0] + f.x * v[2], y: v[1], z: r.z * v[0] + f.z * v[2] });
   let coil = null;
   try { coil = dim.spawnEntity("bw:azure_coil", o); coil.teleport(o, { rotation: { x: 0, y: player.getRotation().y } }); coil.setProperty("bw:yaw", player.getRotation().y); } catch { /* (no coil, or an older pack) */ }
@@ -26,6 +27,19 @@ export function azureCoil(player, st, cur, h, base) {
   // the wielder flies it: carried on through the air at the middle of the rings, the spear's point wheeling round them and
   // the water left behind where it has been - stopping short if a wall is in the way, then coming down slowly
   const solid = q => { try { const b = dim.getBlock({ x: Math.floor(q.x), y: Math.floor(q.y), z: Math.floor(q.z) }); return !!b && !b.isAir && !b.isLiquid; } catch { return false; } };
+  const clearRun = (p0, d, max) => {                                                 // (how far on from p0 along d is open, body-high)
+    for (let t = 0.5; t <= max; t += 0.5) { const q = { x: p0.x + d.x * t, y: p0.y + 0.2, z: p0.z + d.z * t }; if (solid(q) || solid({ x: q.x, y: q.y + 1.5, z: q.z })) return t - 0.5; }
+    return max;
+  };
+  // walls: if the way it flies (and the knot beside it) is not open, the whole move is drawn in, all in proportion,
+  // until it is - indoors, in a cave, it stays where there is room instead of running on through the rock
+  for (const fit of [1, 0.85, 0.7, 0.55, 0.4, 0.3]) {
+    FIT = fit; let ok = true;
+    for (let k = 1; k < COIL.rider.length && ok; k += 3) { const c = W(COIL.rider[k]); if (solid({ x: c.x, y: c.y - 1.0, z: c.z }) || solid({ x: c.x, y: c.y + 0.8, z: c.z })) ok = false; }
+    if (ok && solid(W(COIL.knot.at))) ok = false;
+    if (ok) break;
+  }
+  try { if (coil) coil.setProperty("bw:fit", FIT); } catch { /* an older pack */ }
   let flying = true; const yaw = player.getRotation().y;      // (facing held as it was cast: the body is posed to the coil, tools/coilpose.py)
   const SW = COIL.ph.sweep, SW0 = Math.round(SW[0] * 20), SWN = Math.round(SW[1] * 20);
   effect(player, "slow_falling", SW0 + SWN + 40, 0); effect(player, "resistance", SW0 + SWN + 40, 4);
@@ -179,7 +193,7 @@ export function azureCoil(player, st, cur, h, base) {
   //     in, foam churning round the ball. Out of it, as from a gate, the Azure Dragon comes head first (its body only so
   //     far through, bw:emerge), wraps round behind the wielder and comes up on their right (coil3d.EMERGE); as its tail
   //     comes clear the knot bursts (coil3d.KNOT burst), the dragon straightens, and the two charge on ahead together
-  const KN = COIL.knot, KT0 = Math.round(KN.t0 * 20), Kw = W(KN.at), Hw = W(KN.hub), RK = KN.rk;
+  const KN = COIL.knot, KT0 = Math.round(KN.t0 * 20), Kw = W(KN.at), Hw = W(KN.hub), RK = KN.rk * FIT;
   const [E0s, ECs, EUs] = KN.emerge, E0 = Math.round(E0s * 20), EC = Math.round(ECs * 20), EU = Math.round(EUs * 20), KB = Math.round(KN.burst[0] * 20);
   const live = () => alive(player) && st.cur === cur;
   const along = (row, u) => { const n = row.p.length - 1, x = Math.min(Math.max(u, 0), 1) * n, i = Math.min(n - 1, Math.floor(x)), q = x - i, a = row.p[i], b = row.p[i + 1]; return W([0, 1, 2].map(m => a[m] + (b[m] - a[m]) * q)); };
@@ -227,7 +241,7 @@ export function azureCoil(player, st, cur, h, base) {
   // the dragon: on the ring round the wielder (the one its body makes wound 10 degrees a joint, the knot sat on it),
   // `deg` from their front toward their right - it comes out at 300 (left, a little ahead) and runs round behind to 90
   let dragon = null, dprev = null, dhead = null, dway = null, dstep = 0, emerge = 0, dsz = 0.2, dpitch = 0, dgape = 0.7;     // (it comes out small and grows as it goes)
-  const onRing = deg => { const a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); return { x: Hw.x + (f.x * c + r.x * sn) * RK, y: Hw.y - 0.2, z: Hw.z + (f.z * c + r.z * sn) * RK }; };
+  const onRing = deg => { const a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); return { x: Hw.x + (f.x * c + r.x * sn) * RK, y: Hw.y - 0.2 * FIT, z: Hw.z + (f.z * c + r.z * sn) * RK }; };
   // its path: where its head has been (arc length along, and heading, turning counter-clockwise seen from above as +)
   // - the body is bent to lie along it, joint by joint, so whatever is still coming out of the knot keeps to the way the
   //   head went round, and only straightens as the head's way does
@@ -332,17 +346,29 @@ export function azureCoil(player, st, cur, h, base) {
   };
   const flat = a => ({ x: r.x * Math.cos(a) + f.x * Math.sin(a), y: 0, z: r.z * Math.cos(a) + f.z * Math.sin(a) });
   const yawR = yaw * Math.PI / 180;
-  let from = null, off0 = null, last = null, Dp = 0, vp = 0, nextWave = 0, wave = 0, dove = null;
+  let room = 99, dm = DM, latK = 1, wallAt = null, from = null, off0 = null, last = null, Dp = 0, vp = 0, nextWave = 0, wave = 0, dove = null;
   for (let i = 0; i <= SWN + 3; i++) after(SW0 + i, () => {
     if (!alive(player) || st.cur !== cur) return;
-    if (!from) from = { ...player.location };
+    if (!from) {
+      from = { ...player.location };
+      // walls: how far on the way is open (body-high, a little either side), and how far out to the right - the charge is
+      // drawn in to fit (the dragon's arc narrowed, the meeting brought nearer), and if it ends short at a wall, the
+      // dragon dives into its foot and the wave crashes up its face instead of on open ground
+      const ahead = clearRun({ x: from.x, y: floorY, z: from.z }, f, DM + 10);
+      room = ahead; dm = Math.max(4, Math.min(DM, ahead - 3.5));
+      let side = 9; for (const q of [0.25, 0.5, 0.75]) side = Math.min(side, clearRun({ x: from.x + f.x * dm * q, y: floorY, z: from.z + f.z * dm * q }, r, 9));
+      latK = Math.max(0.2, Math.min(1, (side - 1.0) / 4.2));
+      wallAt = ahead < DM + 9 ? ahead : null;
+    }
     // how far each has gone on, to where they meet (MEET ticks in, DM blocks on): the dragon away fast round a wide arc
     // and getting there well first, slowing all the way; the wielder slow at first, then all at once fast, arriving with it
-    if (i <= MEET) { const x = i / MEET; Dp = (DM - 1.2) * (0.3 * x + 0.7 * x * x * x); vp = (DM - 1.2) * (0.3 + 2.1 * x * x) / MEET; }
+    if (i <= MEET) { const x = i / MEET; Dp = (dm - 1.2) * (0.3 * x + 0.7 * x * x * x); vp = (dm - 1.2) * (0.3 + 2.1 * x * x) / MEET; }
     else if (i < HIT) { Dp += vp * (1 - 0.75 * sm(cl((i - MEET) / (HIT - MEET)))); }
+    Dp = Math.min(Dp, room - 1.6);                                                     // (never on into a wall)
     const lp = i >= C0 && i < C1 ? 0.9 * Math.sin(2 * Math.PI * (i - C0) / (C1 - C0)) * Math.sin(Math.PI * (i - C0) / (C1 - C0)) : 0;     // (weaving a little: an S)
     const feet = { x: from.x + f.x * Dp + r.x * lp, y: from.y - Math.max(0, from.y - floorY) * sm(cl(i / HIT)), z: from.z + f.z * Dp + r.z * lp };
-    if (flying && !solid(feet) && !solid({ x: feet.x, y: feet.y + 1.8, z: feet.z })) { try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { /* */ } } else flying = false;
+    if (solid(feet) && !solid({ x: feet.x, y: feet.y + 1, z: feet.z }) && !solid({ x: feet.x, y: feet.y + 2.8, z: feet.z })) feet.y = Math.floor(feet.y) + 1;     // (a step up: over it)
+    if (!solid(feet) && !solid({ x: feet.x, y: feet.y + 1.8, z: feet.z })) { try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { /* */ } }   // (blocked: held where they are this tick, the spin going on)
     const me = player.location, c = { x: me.x, y: me.y + 1.1, z: me.z };
     // the dragon
     if (dragon) {
@@ -351,7 +377,7 @@ export function azureCoil(player, st, cur, h, base) {
       const top = from.y + 1.05 + 3.4;
       if (i <= MEET) {                                                              // (round a wide arc out to the right and in again ahead)
         const x = i / MEET, u = 0.9 * (x * x * x - 2 * x * x + x) + 3 * x * x - 2 * x * x * x;     // (going on at the pace it came round the ring, then away, and slowing to meet them)
-        fd = DM * u; lat = RK * (1 - u) + 0.5 * u + 2.3 * Math.sin(Math.PI * u) * (1 - 0.35 * u); y = from.y + 1.05 + 0.6 * Math.sin(Math.PI * u);
+        fd = dm * u; lat = (RK * (1 - u) + 0.5 * u + 2.3 * Math.sin(Math.PI * u) * (1 - 0.35 * u)) * latK; y = from.y + 1.05 + 0.6 * Math.sin(Math.PI * u);
       } else {                                                                      // (then together: drawing in over the wielder's head, rising)
         const u = cl((i - MEET) / (WU - MEET));
         fd = Dp + 1.2 - 0.9 * sm(u); lat = 0.5 * (1 - sm(u)); y = from.y + 1.05 + 3.4 * sm(u);
@@ -361,6 +387,7 @@ export function azureCoil(player, st, cur, h, base) {
         const u = cl((i - WU) / (HIT - WU));
         y = top + 0.6 * Math.sin(Math.PI * Math.min(1, u * 2.5)) * (1 - u) - (top - floorY - 0.2) * Math.pow(u, 1.8) - (i > HIT ? (i - HIT) * 0.8 : 0);
       }
+      fd = Math.min(fd, room - 0.4);                                                  // (into the wall's foot at most)
       const goal = { x: from.x + f.x * fd + r.x * lat, y, z: from.z + f.z * fd + r.z * lat };
       if (!off0 && dhead) off0 = { x: dhead.x - goal.x, y: dhead.y - goal.y, z: dhead.z - goal.z };      // (from just where it came round the ring to: no jump)
       if (off0 && i <= HIT) { const w = 1 - sm(cl(i / 12)); goal.x += off0.x * w; goal.y += off0.y * w; goal.z += off0.z * w; }
@@ -412,6 +439,20 @@ export function azureCoil(player, st, cur, h, base) {
     // up: water gathering on the spear held high
     if (i >= WU && i < HIT) { const tp = { x: me.x, y: me.y + 3.2, z: me.z }; piece("puff", tp, jit({ x: 0, y: 0.4, z: 0 }, 1), rnd(0.8, 1.3), rnd(0.5, 1.5), rnd(0.3, 0.45)); piece("drop", tp, jit({ x: 0, y: 1, z: 0 }, 1.4), rnd(0.2, 0.35), rnd(2, 4), rnd(0.4, 0.6)); if (i === WU) sfx(player, "bw.el_swish", 1, 0.6); }
     // down: the cut driven into the ground before them, the water bursting up and running out along it
+    if (i === HIT && wallAt !== null) {                                                // (a wall ahead: the water thrown up its face, and pouring back down)
+      const wf = { x: from.x + f.x * (wallAt + 0.2), y: floorY, z: from.z + f.z * (wallAt + 0.2) }, back = { x: -f.x, y: 0, z: -f.z };
+      sfx(player, "bw.el_geyser", 1, 0.8);
+      for (let j = 0; j < 6; j++) after(j, () => {
+        for (const sd of [-1, 1]) {
+          const p = { x: wf.x + r.x * sd * rnd(0, 2.5), y: floorY + 0.3 + j * 0.7, z: wf.z + r.z * sd * rnd(0, 2.5) };
+          piece("scatter", p, { x: back.x * 0.4, y: 1.4, z: back.z * 0.4 }, rnd(1.4, 2.2), rnd(3, 5), rnd(0.45, 0.6));
+          piece("drop", p, jit({ x: back.x * 0.6, y: 1, z: back.z * 0.6 }, 0.8), rnd(0.25, 0.42), rnd(4, 8), rnd(0.6, 0.9));
+          if (j % 2 === 0) piece("puff", p, { x: back.x, y: 0.5, z: back.z }, rnd(1.0, 1.6), rnd(1, 2.5), rnd(0.55, 0.8));
+        }
+        if (j % 2 === 0) elementStroke(dim, "azure", { x: wf.x + back.x * 0.6, y: floorY + 1 + j * 0.6, z: wf.z + back.z * 0.6 }, back, 1.8 + j * 0.3, 0.4, 260 * 0.45 / 0.4, rnd(0, 360), j ? "streak" : "great");
+      });
+      for (let j = 0; j < 10; j++) after(7 + j, () => { for (let q = 0; q < 3; q++) piece("drop", { x: wf.x + back.x * rnd(0.3, 1.5) + r.x * rnd(-2.5, 2.5), y: floorY + rnd(2, 4.5), z: wf.z + back.z * rnd(0.3, 1.5) + r.z * rnd(-2.5, 2.5) }, jit({ x: back.x * 0.3, y: -1, z: back.z * 0.3 }, 0.3), rnd(0.2, 0.36), rnd(1.5, 3), rnd(0.4, 0.6)); });
+    }
     if (i === HIT) {
       sfx(player, "bw.el_splash", 1, 0.7); shake(player, 0.9, 0.4);
       const g = { x: me.x + f.x * 1.8, y: floorY + 0.1, z: me.z + f.z * 1.8 };
@@ -459,9 +500,21 @@ export function azureCoil(player, st, cur, h, base) {
     ];
     const free = (eye, look, ease) => { try { player.camera.setCamera("minecraft:free", ease ? { location: eye, facingLocation: look, easeOptions: { easeTime: ease, easeType: "Linear" } } : { location: eye, facingLocation: look }); } catch { /* camera API unavailable */ } };
     const release = () => { try { player.camera.clear(); } catch { /* unavailable */ } st.camOn = false; st.cineUntil = 0; };
-    const clearOf = (eye, look) => {                                                     // (never inside a wall: drawn in toward what it looks at)
-      for (let q = 0; q < 8 && solid(eye); q++) eye = mix(eye, look, 0.25);
-      return eye;
+    // walls: never inside one, never looking through one - the eye is drawn in along its line to what it looks at, to
+    // just short of the first wall in the way (at once), and let back out only gently once it is clear (no popping);
+    // if that leaves it all but on top of them, it goes up over their head and looks down instead
+    let reach = 1;
+    const clearOf = (eye, look) => {
+      if (solid(look)) { const h = { x: player.location.x, y: player.location.y + 1.4, z: player.location.z }; for (let q = 0; q < 10 && solid(look); q++) look = mix(look, h, 0.2); }    // (what it looks at, itself in a wall: drawn back out toward them)
+      const d = { x: eye.x - look.x, y: eye.y - look.y, z: eye.z - look.z }, L = Math.hypot(d.x, d.y, d.z) || 1;
+      let free_ = 1;
+      for (let t = 0.6; t <= L; t += 0.3) if (solid({ x: look.x + d.x * t / L, y: look.y + d.y * t / L, z: look.z + d.z * t / L })) { free_ = Math.max(0, (t - 0.45) / L); break; }
+      reach = free_ < reach ? free_ : Math.min(free_, reach + 0.08);
+      if (reach * L < 1.4) {
+        const pl = player.location, over = { x: pl.x - f.x * 0.8, y: pl.y + 3.2, z: pl.z - f.z * 0.8 };
+        if (!solid(over) && !solid({ x: pl.x, y: pl.y + 2.4, z: pl.z })) return [over, look];
+      }
+      return [mix(look, eye, reach), look];
     };
     const endK = shots[shots.length - 1][0];
     st.cineUntil = system.currentTick + endK + 2;
@@ -475,8 +528,8 @@ export function azureCoil(player, st, cur, h, base) {
       const x = cl((k - k0) / Math.max(1, shots[n + 1][0] - k0)), [e1, l1] = fn(k, player.location, x);
       if (k === k0 && cut) { eye = e1; look = l1; }
       else { eye = mix(eye ?? e1, e1, spring); look = mix(look ?? l1, l1, spring); }
-      const e2 = clearOf(eye, look);
-      free(e2, look, k === k0 && cut ? 0 : 0.05);
+      const [e2, l2] = clearOf(eye, look);
+      free(e2, l2, k === k0 && cut ? 0 : 0.05);
       if (k === k0 && cut && (n === 2 || n === 5 || n === shots.length - 2)) { try { player.camera.fade({ fadeColor: { red: 1, green: 1, blue: 1 }, fadeTime: { fadeInTime: 0, holdTime: 0, fadeOutTime: n === shots.length - 2 ? 0.35 : 0.12 } }); } catch { /* unavailable */ } }
       if (k === S + HIT) showLines(st, system.currentTick, 10);
       if (k === S + MEET + 2 || k === S + WU) showLines(st, system.currentTick, 5);

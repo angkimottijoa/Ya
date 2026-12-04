@@ -499,7 +499,8 @@ def animation():
     animation.worst = worst
     # turned to face the way it was cast, whatever the entity's own body is turned to (a body turns slowly after a spawn,
     # so it can't be trusted): the root is set to the cast yaw less the body's
-    face = {"loop": True, "bones": {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}}}
+    face = {"loop": True, "bones": {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0],
+                                             "scale": "query.property('bw:fit')"}}}          # (drawn in, the whole of it, to fit where there is room: coil.js)
     return {"format_version": "1.8.0", "animations": {"animation.bw.azure_coil.coil": {"animation_length": END, "bones": bones}, "animation.bw.azure_coil.face": face}}
 
 
@@ -946,7 +947,8 @@ def write(rp, bp, root=None):
         "render_controllers": ["controller.render.bw.water_dragon"]}}}, open(os.path.join(rp, "entity", "bw_azure_coil.entity.json"), "w"), indent=1)
     json.dump({"format_version": "1.21.0", "minecraft:entity": {
         "description": {"identifier": "bw:azure_coil", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
-                        "properties": {"bw:yaw": {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True}}},
+                        "properties": {"bw:yaw": {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True},
+                                       "bw:fit": {"type": "float", "range": [0.2, 1.0], "default": 1.0, "client_sync": True}}},
         "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
         "components": {
             "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},
