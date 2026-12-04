@@ -25,12 +25,12 @@ SK = 0.6                                                   # (sketch pixels to s
 X0, Y0 = 560, 360                                          # (the sketch's corner the sheet starts at)
 W, H = 660, 450
 LINES = {   # traced from the front sketch, in its own pixels; the middle one leads
-    "top": [(640, 420), (665, 410), (780, 413), (880, 428), (990, 455), (1100, 483), (1220, 522), (1330, 568), (1420, 612), (1480, 640), (1540, 655), (1605, 670)],
-    "mid": [(602, 582), (625, 570), (665, 571), (760, 590), (860, 612), (960, 634), (1100, 668), (1200, 698), (1300, 735), (1420, 787), (1500, 830), (1550, 855), (1598, 873)],
-    "bot": [(620, 820), (665, 830), (760, 868), (900, 910), (1020, 937), (1150, 963), (1280, 998), (1400, 1028), (1500, 1058), (1570, 1082)]}
+    "top": [(665, 412), (780, 413), (880, 428), (990, 455), (1100, 483), (1220, 522), (1330, 568), (1420, 612), (1480, 640), (1540, 655), (1605, 670)],
+    "mid": [(628, 572), (665, 571), (760, 590), (860, 612), (960, 634), (1100, 668), (1200, 698), (1300, 735), (1420, 787), (1500, 830), (1550, 855), (1598, 873)],
+    "bot": [(640, 825), (665, 832), (760, 868), (900, 910), (1020, 937), (1150, 963), (1280, 998), (1400, 1028), (1500, 1058), (1570, 1082)]}
 FAT = {"top": 0.85, "mid": 1.0, "bot": 0.8}               # (the middle claw the fattest)
 DELAY = {"mid": 0.0, "top": 0.025, "bot": 0.05}
-UP, DN = 6.0, 20.0                                         # (half-widths above and below the line at the widest, sheet px)
+UP, DN = 9.0, 28.0                                         # (half-widths above and below the line at the widest, sheet px)
 L1C, L2C, L3C, L4C, INK, BG = (176, 176, 176), (60, 60, 60), (255, 255, 255), (128, 128, 128), (0, 0, 0), (214, 220, 226)
 
 
@@ -65,7 +65,10 @@ def _n(x, k):
 
 
 def prof(s):
-    return np.clip(s / 0.12, 0, 1) ** 0.35 * np.where(s < 0.18, 1, np.clip((1 - s) / 0.82, 0, 1) ** 2.0)
+    """Straight facets in (a hard point), widest at 0.28, still near half its width at 0.7, pinched to a needle over the last 12%."""
+    rise = np.where(s < 0.08, s / 0.08 * 0.7, 0.7 + 0.3 * np.clip((s - 0.08) / 0.2, 0, 1) ** 0.6)
+    fall = np.where(s < 0.28, 1, np.clip((1 - s) / 0.72, 0, 1) ** 0.85)
+    return np.clip(rise, 0, 1) * fall * np.clip((1 - s) / 0.12, 0, 1) ** 0.7
 
 
 def claw(name, t):
@@ -78,11 +81,13 @@ def claw(name, t):
     lag = np.clip((head - S) / 0.1, 0, 1)                                                  # (still opening just behind the tip)
     front = np.clip((S - tail) / 0.15, 0, 1)                                               # (the pointed front it is taken away by)
     live = (S <= head) & (S >= tail) & (S > 0.003)
-    w = prof(S) * fat * grow * (0.3 + 0.7 * lag) * front
+    ex = np.clip((tt - 0.55) / 0.15, 0, 1)
+    pr = np.maximum(prof(S), ex * 0.5 * np.clip((0.97 - S) / 0.08, 0, 1))
+    w = pr * fat * grow * (0.3 + 0.7 * lag) * np.maximum(front, 0.35 * (front > 0))
     chip = 1 - np.clip(_n(S, k) - 0.35, 0, 1) * 0.5 * ((S > 0.3) & (S < 0.8))              # (the lower lip chipped)
     up, dn = UP * w, DN * w * chip
     l1 = live & (D > -up) & (D < dn) & (DN * w > 0.8)
-    for q, (s0, ang, ln) in enumerate(((0.6, 0.9, 0.08), (0.7, 0.7, 0.06))[: 1 + (name == "mid")]):   # (splinters off the lower lip)
+    for q, (s0, ang, ln) in enumerate(((0.6, 0.36, 0.05), (0.7, 0.36, 0.04))[: 1 + (name == "mid")]):   # (splinters off the lower lip)
         v = (S - s0) / ln
         off = DN * prof(np.float64(s0)) * fat * 0.7 + v * ln * 600 * ang * 0.25
         l1 |= live & (v > 0) & (v < 1) & (np.abs(D - off) < 1.8 * (1 - v) * front + 0.3) & (tail < s0)
@@ -90,8 +95,8 @@ def claw(name, t):
     g2 = np.clip(np.where(S < 0.2, (S - 0.07) / 0.13, (0.75 - S) / 0.55), 0, 1)
     dn2 = DN * w * 0.42 * g2 * o2 * (1 + 0.25 * _n(S * 1.7, k + 5))
     l2 = l1 & (D > -up * 0.2) & (D < dn2) & (dn2 > 0.7)
-    th = np.interp(tt, [0.03, 0.12, 0.5, 0.7], [1.0, 2.6, 2.2, 0]) * np.clip(prof(S), 0, 1) ** 0.4 * front
-    l3 = live & (D < -up + th * 2) & (D > -up - 0.5) & (S > 0.02) & (S < 0.9) & (th > 0.4)
+    th = np.interp(tt, [0.03, 0.12, 0.5, 0.7], [1.4, 3.0, 2.6, 0]) * np.clip(pr, 0, 1) ** 0.3
+    l3 = live & (D < -up + th + 1.2) & (D > -up - 0.6) & (S > 0.02) & (S < 0.9) & (th > 0.3) & (front > 0)
     l4 = np.zeros_like(l1)
     if 0 < t < 0.03:                                                                       # (the glint along the path before it tears: all three at once)
         l3 = (np.abs(D) < 0.7) & (S > 0.02) & (S < 0.98) & ((S * 40 % 1) < 0.7)
@@ -101,37 +106,50 @@ def claw(name, t):
         rx, ry = XX - a[0], YY - a[1]; along, across = rx * T[0] + ry * T[1], rx * Nn[0] + ry * Nn[1]
         l3 |= (along > -4) & (along < 36) & (np.abs(across) < 4 * (1 - np.clip((along + 4) / 40, 0, 1)) + 0.4)
     rng = np.random.default_rng(10 + k)
-    if 0.1 < tt < 0.45:                                                                    # (flakes torn off the lower lip at the bite)
-        ph = (tt - 0.1) / 0.35
-        for q in range(6):
-            sq = rng.uniform(0.15, 0.7); i = int(np.searchsorted(L, sq)); c = P[i]
-            cx, cy = c[0] + rng.uniform(-6, 6) + ph * rng.uniform(-30, 30), c[1] + DN * prof(np.float64(sq)) * fat + 4 + ph * rng.uniform(10, 45)
-            r = 3.5 * (1 - ph) + 1; a_ = rng.uniform(0, 3)
-            l4 |= (np.abs((XX - cx) * math.cos(a_) + (YY - cy) * math.sin(a_)) / r) + (np.abs(-(XX - cx) * math.sin(a_) + (YY - cy) * math.cos(a_)) / (r * 0.5)) < 1
+    if 0.12 < tt < 0.42:                                                                   # (flakes torn off the chipped lower lip at the bite)
+        ph = (tt - 0.12) / 0.3; sc = np.linspace(0.3, 0.8, 400); ch = _n(sc, k) - 0.35        # (where the chips are)
+        tops = sc[1:-1][(ch[1:-1] > ch[:-2]) & (ch[1:-1] >= ch[2:]) & (ch[1:-1] > 0.1)]
+        T0 = P[-1] - P[0]; T0 /= np.linalg.norm(T0)
+        for q in range(8):
+            sq = tops[q % len(tops)] + 0.015 * (q // max(1, len(tops))) if len(tops) else 0.3 + 0.06 * q
+            i = int(np.searchsorted(L, sq)); c = P[min(i, len(P) - 1)]
+            big = q % 4 == 0; r = (5.5 if big else 2.2) * (1 - 0.6 * ph) + 0.6
+            sp = rng.uniform(30, 60); dirx, diry = T0[0] * 0.8 + rng.uniform(-0.2, 0.2), T0[1] * 0.8 + 0.6
+            cx, cy = c[0] + dirx * sp * ph, c[1] + DN * prof(np.float64(sq)) * fat * 0.8 + diry * sp * ph + 30 * ph * ph
+            a_ = rng.uniform(0, 3) + ph * 4
+            l4 |= (np.abs((XX - cx) * math.cos(a_) + (YY - cy) * math.sin(a_)) / r) + (np.abs(-(XX - cx) * math.sin(a_) + (YY - cy) * math.cos(a_)) / (r * 0.55)) < 1
     if 0.03 < tt < 0.16:                                                                   # (speed lines along the swipe, above and below)
-        a0 = max(0.0, head - 0.35); v = np.clip((S - a0) / max(head - 0.05 - a0, 1e-3), 0, 1)
-        l4 |= (np.abs(D + UP * 3.2) < 0.4 + 1.2 * v) & (S > a0) & (S < head - 0.05)
+        a0 = max(0.0, head - 0.38); v = np.clip((S - a0) / max(head - 0.08 - a0, 1e-3), 0, 1)
+        l4 |= (np.abs(D + UP * fat * 2.6) < 0.3 + (DN + UP) * fat * 0.125 * v ** 1.5) & (S > a0) & (S < head - 0.08)
     if 0.6 < tt < 0.85:                                                                    # (flakes off the front as it is taken away)
         i = int(np.searchsorted(L, min(tail, 1))); i = min(i, len(P) - 1); c = P[i]
         for q in range(4):
             cx, cy = c[0] + rng.uniform(-10, 10), c[1] + rng.uniform(2, 22); r = rng.uniform(1.5, 3)
             l4 |= (np.abs(XX - cx) + np.abs(YY - cy) * 1.6) < r
-    return l1, l2, l3, l4 & ~l1
+    near = l1.copy()
+    for _ in range(3): near = near | np.roll(near, 1, 0) | np.roll(near, -1, 0) | np.roll(near, 1, 1) | np.roll(near, -1, 1)
+    heavy = near & ~l1 & (D > 0) & (S > 0.01) & (S < 0.97)
+    return l1, l2, l3, l4 & ~l1, heavy
 
 
 def paint(layers, which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, crop=None):
     img = np.zeros((H, W, 3)); img[:] = BG
-    def put(m, col):
+    def put(m, col, line=True):
         if not m.any(): return
+        if not line: img[m] = col; return
         ring = np.zeros_like(m)
         for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)): ring |= np.roll(m, (dy, dx), (0, 1))
         img[ring & ~m] = INK; img[m] = col
     ms = [claw(n, t) for n in names]
+    if 1 in which:
+        hv = np.zeros((H, W), bool)
+        for c in ms: hv |= c[4]
+        img[hv] = INK
     for lay, col in ((1, L1C), (2, L2C), (3, L3C), (4, L4C)):
         if lay in which:
             m = np.zeros((H, W), bool)
             for c in ms: m |= c[lay - 1]
-            put(m, col)
+            put(m, col, lay != 4)
     im = Image.fromarray(img.astype(np.uint8))
     return im.crop(crop) if crop else im
 
@@ -139,7 +157,7 @@ def paint(layers, which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, crop=N
 def sheet(out):
     pad = 12; tw = 330; im = Image.new("RGB", (pad + 4 * (tw + pad), 1700), (245, 245, 245)); d = ImageDraw.Draw(im); y = 8
     def put(img, x, y_, lab):
-        img = img.resize((tw, int(img.height * tw / img.width)), Image.NEAREST) if img.width != tw else img
+        img = img.resize((tw, int(img.height * tw / img.width)), Image.LANCZOS) if img.width != tw else img
         im.paste(img, (x, y_ + 14)); d.text((x, y_), lab, fill=(0, 0, 0)); return img.height + 20
     d.text((pad, y), "1) one claw mark (the middle one) = L1 body / L2 gash / L3 edge / L4 debris (particles)  - held, t=0.3s", fill=(0, 0, 0)); y += 18
     cb = (20, 100, 650, 330)
