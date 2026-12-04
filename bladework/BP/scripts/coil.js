@@ -212,26 +212,27 @@ export function azureCoil(player, st, cur, h, base) {
 
   // the dragon: on the ring round the wielder (the one its body makes wound 10 degrees a joint, the knot sat on it),
   // `deg` from their front toward their right - it comes out at 300 (left, a little ahead) and runs round behind to 90
-  let dragon = null, dprev = null, dhead = null, dway = null, emerge = 0;
+  let dragon = null, dprev = null, dhead = null, dway = null, emerge = 0, dsz = 0.35;     // (it comes out small and grows as it goes)
   const onRing = deg => { const a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); return { x: Hw.x + (f.x * c + r.x * sn) * RK, y: Hw.y - 0.2, z: Hw.z + (f.z * c + r.z * sn) * RK }; };
   const steer = (p, coil, sway) => {
     const d = dprev ? { x: p.x - dprev.x, y: p.y - dprev.y, z: p.z - dprev.z } : { x: -f.x - r.x * 0.5, y: 0, z: -f.z - r.z * 0.5 }, hl = Math.hypot(d.x, d.z) || 1;
     if (dprev && hl < 0.02) return;
-    if (dprev && emerge < 99) { emerge += Math.hypot(d.x, d.y, d.z) / (0.5625 * KN.size); if (emerge > 48) emerge = 99; }   // (its body through the gate as far as its head has gone: no more, no less)
+    if (dprev && emerge < 99) { emerge += Math.hypot(d.x, d.y, d.z) / (0.5625 * dsz); if (emerge > 48) emerge = 99; }   // (its body through the gate as far as its head has gone: no more, no less)
     dprev = p; dhead = p; dway = { x: d.x / (Math.hypot(d.x, d.y, d.z) || 1), y: d.y / (Math.hypot(d.x, d.y, d.z) || 1), z: d.z / (Math.hypot(d.x, d.y, d.z) || 1) };
     if (!dragon) return;
     try {
       dragon.teleport(p, { rotation: { x: 0, y: Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI } });
       dragon.setProperty("bw:pitch", Math.max(-50, Math.min(50, -Math.atan2(d.y, hl) * 57))); dragon.setProperty("bw:coil", coil * CFG.DRAGON_COIL);
-      dragon.setProperty("bw:emerge", Math.min(99, emerge)); dragon.setProperty("bw:sway", sway);
+      dragon.setProperty("bw:emerge", Math.min(99, emerge)); dragon.setProperty("bw:sway", sway); dragon.setProperty("bw:size", dsz);
     } catch { /* gone */ }
   };
   const gone = () => { try { if (alive(dragon)) dragon.remove(); } catch { /* gone */ } dragon = null; };
   after(E0, () => {
     if (!live()) return;
     const p = onRing(300); emerge = 0.3;
-    try { dragon = dim.spawnEntity("bw:azure_dragon", p); dragon.setProperty("bw:size", KN.size); dragon.setProperty("bw:gape", 0.7); } catch { dragon = null; }
-    dprev = null; steer(p, 10, 0.15);
+    dsz = 0.35;
+    try { dragon = dim.spawnEntity("bw:azure_dragon", p); dragon.setProperty("bw:size", dsz); dragon.setProperty("bw:gape", 0.7); } catch { dragon = null; }
+    dprev = null; steer(p, 10 * dsz, 0.15);
     sfx(player, "bw.el_roar", 1, 0.9); sfx(player, "bw.el_geyser", 0.8, 0.8); shake(player, 0.6, 0.4);
     for (let j = 0; j < 10; j++) { const u = rnd(-1, 1), q = rnd(0, 6.283), d = { x: Math.sqrt(1 - u * u) * Math.cos(q), y: u, z: Math.sqrt(1 - u * u) * Math.sin(q) }; piece(j % 2 ? "scatter" : "drop", add(Kw, d, 0.9), d, j % 2 ? rnd(1.0, 1.6) : rnd(0.25, 0.4), rnd(4, 7), rnd(0.4, 0.6)); }
   });
@@ -239,8 +240,8 @@ export function azureCoil(player, st, cur, h, base) {
   // round behind the wielder: its body pours out of the knot after its head, along the ring - so far through as its head has gone
   for (let k = 1; k <= EC; k++) after(E0 + k, () => {
     if (!dragon) return;
-    const deg = 300 - 210 * Math.pow(k / EC, 1.3);
-    steer(onRing(deg), 10, 0.15);
+    const deg = 300 - 210 * Math.pow(k / EC, 1.3); dsz = 0.35 + 0.16 * k / EC;
+    steer(onRing(deg), 10 * dsz, 0.15);
     const p = dhead, out = nrm({ x: p.x - Hw.x, y: 0, z: p.z - Hw.z });
     piece("scatter", p, jit(add(out, { x: 0, y: 0.5, z: 0 }), 0.5), rnd(1.0, 1.6), rnd(2, 4), rnd(0.35, 0.5));
     piece("drop", p, jit(add(out, { x: 0, y: 0.8, z: 0 }), 0.8), rnd(0.25, 0.4), rnd(4, 7), rnd(0.5, 0.7));
@@ -264,9 +265,9 @@ export function azureCoil(player, st, cur, h, base) {
   });
   for (let k = 1; k <= EU; k++) after(E0 + EC + k, () => {
     if (!dragon) return;
-    const u = (1 - Math.cos(Math.PI * k / EU)) / 2;
+    const u = (1 - Math.cos(Math.PI * k / EU)) / 2; dsz = 0.51 + 0.04 * u;
     const from_ = onRing(90), to = { x: Hw.x + r.x * 2.4 + f.x * 1.5, y: Hw.y - 0.1, z: Hw.z + r.z * 2.4 + f.z * 1.5 };
-    steer({ x: from_.x + (to.x - from_.x) * u + f.x * 0.6 * Math.sin(Math.PI * u), y: from_.y + (to.y - from_.y) * u, z: from_.z + (to.z - from_.z) * u + f.z * 0.6 * Math.sin(Math.PI * u) }, 10 * (1 - u), 0.15 + 0.1 * u);
+    steer({ x: from_.x + (to.x - from_.x) * u + f.x * 0.6 * Math.sin(Math.PI * u), y: from_.y + (to.y - from_.y) * u, z: from_.z + (to.z - from_.z) * u + f.z * 0.6 * Math.sin(Math.PI * u) }, 10 * dsz * (1 - u), 0.15 + 0.1 * u);
   });
 
   // 4. the charge: the wielder and the dragon on ahead together at a tremendous speed - the dragon out in front, weaving
@@ -293,11 +294,12 @@ export function azureCoil(player, st, cur, h, base) {
     if (flying && !solid(feet) && !solid({ x: feet.x, y: feet.y + 1.8, z: feet.z })) { try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { /* */ } } else flying = false;
     const me = player.location, c = { x: me.x, y: me.y + 1.1, z: me.z };
     if (dragon) {
+      dsz = 0.55 + 0.5 * sm(Math.min(1, x * 1.15));
       const lead = 1.5 + 2.2 * sm(Math.min(1, x * 3)), lat = 2.4 * (1 - sm(Math.min(1, x * 1.6))) + 0.3 * Math.sin(Math.PI * x);     // (calm: one long easy curve in, rising a little and coming down)
       steer({ x: me.x + f.x * lead + r.x * lat, y: me.y + 1.15 + 0.5 * Math.sin(Math.PI * x) - 0.3 * x * x, z: me.z + f.z * lead + r.z * lat }, 0, 0.25);
     }
     const hd = dhead ?? add(c, f, 3), back = { x: -f.x, y: 0, z: -f.z };
-    if (dragon && emerge < 99 && dway) gate(add(hd, dway, -emerge * 0.5625 * KN.size));
+    if (dragon && emerge < 99 && dway) gate(add(hd, dway, -emerge * 0.5625 * dsz));
     last = hd;
     // off the dragon's head: spray and drops streaming back, and it strikes
     for (let q = 0; q < 2; q++) piece(q ? "scatter" : "puff", add(hd, { x: rnd(-0.7, 0.7), y: rnd(-0.5, 0.5), z: rnd(-0.7, 0.7) }), jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(1.0, 1.6), rnd(2, 5), rnd(0.4, 0.6));
