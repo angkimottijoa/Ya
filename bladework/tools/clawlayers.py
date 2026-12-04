@@ -79,7 +79,7 @@ def claw(name, t):
     grow = np.interp(tt, [0.03, 0.12, 0.15, 0.22, 0.5, 0.8], [0.6, 1.25, 1.25, 1.0, 1.04, 1.04])
     tail = np.interp(tt, [0.58, 0.8], [0, 1.05])                                           # (taken away from its start)
     lag = np.clip((head - S) / 0.1, 0, 1)                                                  # (still opening just behind the tip)
-    jag = (0.05 * np.sin(D * 0.22 + k) + 0.025 * np.sin(D * 0.55 + 2 * k)) * (tail > 0)   # (a few broad bites, not a comb)
+    jag = (0.03 * np.sin(D * 0.22 + k) + 0.012 * np.sin(D * 0.55 + 2 * k)) * np.clip(tail / 0.15, 0, 1)   # (a few broad bites, not a comb)
     front = np.clip((S - tail - jag) / 0.1, 0, 1)                                          # (the ragged front it is taken away by)
     live = (S <= head) & (S >= tail + jag) & (S > 0.003)
     ex = np.clip((tt - 0.55) / 0.15, 0, 1)
@@ -92,15 +92,15 @@ def claw(name, t):
     for q, (s0, ang, ln) in enumerate(((0.6, 0.36, 0.05), (0.7, 0.36, 0.04))[: 1 + (name == "mid")]):   # (splinters off the lower lip)
         v = (S - s0) / ln
         off = DN * prof(np.float64(s0)) * fat * 0.7 + v * ln * 600 * ang * 0.25
-        l1 |= live & (v > 0) & (v < 1) & (np.abs(D - off) < 1.8 * (1 - v) * front + 0.3) & (tail < s0)
+        l1 |= live & (v > 0) & (v < 1) & (np.abs(D - off) < 1.8 * (1 - v) * front + 0.3) & (tail < s0) & (head > s0 + ln + 0.08)
     o2 = np.interp(tt, [0.04, 0.14, 0.2, 0.55, 0.66], [0.3, 1.3, 1.0, 1.0, 0.4])
-    g2 = np.clip(np.where(S < 0.3, (S - 0.06) / 0.24, (0.85 - S) / 0.55), 0, 1) ** 0.7
+    g2 = np.clip(np.where(S < 0.3, (S - 0.06) / 0.24, (0.95 - S) / 0.65), 0, 1) ** 0.7
     cc = (dn - up) / 2; h2 = (up + dn) / 2 * 0.6 * g2 * o2
     l2 = l1 & (D > cc - h2 * (1 + 0.15 * _n(S * 2.1, k + 3))) & (D < cc + h2 * (1 + 0.3 * _n(S * 1.7, k + 5))) & (h2 > 0.7)
     th = np.interp(tt, [0.03, 0.12, 0.5, 0.7], [1.4, 3.0, 2.6, 0]) * np.clip(pr, 0, 1) ** 0.3
     seg = np.zeros_like(S)
-    for a_, b_ in ((0.15, 0.39), (0.44, 0.59), (0.63, 0.69)):
-        v = np.clip((S - a_) / (b_ - a_), 0, 1); seg = np.maximum(seg, np.sin(np.pi * v) ** 0.7 * ((S > a_) & (S < b_)))
+    for a_, b_, k_ in ((0.15, 0.39, 2.0), (0.44, 0.59, 1.0), (0.63, 0.69, 0.8)):
+        v = np.clip((S - a_) / (b_ - a_), 0, 1); seg = np.maximum(seg, k_ * np.sin(np.pi * v) ** 0.7 * ((S > a_) & (S < b_)))
     th3 = (th + 1.2) * seg
     l3 = live & (D < -up + th3) & (D > -up - 0.6) & (th3 > 0.5) & (front > 0)
     l4 = np.zeros_like(l1); glint = np.zeros_like(l1); trail = np.zeros_like(l1)
@@ -113,18 +113,22 @@ def claw(name, t):
         i = int(np.searchsorted(L, head)); i = min(i, len(P) - 2); a, b = P[i], P[min(i + 6, len(P) - 1)]
         T = (b - a) / (np.linalg.norm(b - a) + 1e-9); Nn = np.array([-T[1], T[0]])
         rx, ry = XX - a[0], YY - a[1]; along, across = rx * T[0] + ry * T[1], rx * Nn[0] + ry * Nn[1]
-        l3 |= (along > -4) & (along < 36) & (np.abs(across) < 4 * (1 - np.clip((along + 4) / 40, 0, 1)) + 0.4)
+        glint |= (along > -4) & (along < 36) & (np.abs(across) < 4 * (1 - np.clip((along + 4) / 40, 0, 1)) + 0.4)
     rng = np.random.default_rng(10 + k)
-    if 0.12 < tt < 0.42:                                                                   # (flakes torn off the chipped lower lip at the bite)
-        ph = (tt - 0.12) / 0.3; sc = np.linspace(0.3, 0.8, 400); ch = _n(sc, k) - 0.35        # (where the chips are)
+    if 0.09 < tt < 0.48:                                                                   # (flakes torn off the chipped lower lip at the bite)
+        ph0 = tt; sc = np.linspace(0.3, 0.8, 400); ch = _n(sc, k) - 0.35        # (where the chips are)
         tops = sc[1:-1][(ch[1:-1] > ch[:-2]) & (ch[1:-1] >= ch[2:]) & (ch[1:-1] > 0.1)]
         T0 = P[-1] - P[0]; T0 /= np.linalg.norm(T0)
         for q in range(8):
             sq = 0.3 + 0.5 * (q + rng.uniform(0.1, 0.9)) / 8                                   # (spread along the chipped stretch)
             i = int(np.searchsorted(L, sq)); c = P[min(i, len(P) - 1)]
-            big = q % 4 == 0; r = ((UP + DN) * fat * 0.6 if big else 6.0) * (1 - 0.5 * ph) + 0.6
-            sp = rng.uniform(30, 60); dx_, dy_ = T0[0] * 0.8 + rng.uniform(-0.2, 0.2), T0[1] * 0.8 + 0.6 + rng.uniform(-0.2, 0.2)
-            cx, cy = c[0] + dx_ * sp * ph, c[1] + DN * prof(np.float64(sq)) * fat * 0.8 + dy_ * sp * ph + 30 * ph * ph
+            dt = rng.uniform(-0.03, 0.03); ph = (ph0 - 0.12 - dt) / 0.3
+            thk = (UP + DN) * fat; sp = rng.uniform(0.5, 3.0) * thk * 1.4; ahead = q in (2, 6)
+            dx_, dy_ = (T0[0] * 1.2, T0[1] * 1.2 - 0.7) if ahead else (T0[0] * 0.8 + rng.uniform(-0.3, 0.3), T0[1] * 0.8 + 0.6 + rng.uniform(-0.3, 0.3))
+            if ahead: sq = rng.uniform(0.7, 0.85); i = int(np.searchsorted(L, sq)); c = P[min(i, len(P) - 1)]
+            if not 0 < ph < 1: continue
+            big = q % 4 == 0; r = (thk * 0.6 if big else 6.0) * (1 - 0.5 * ph) + 0.6
+            cx, cy = c[0] + dx_ * sp * ph, c[1] + (0 if ahead else DN * prof(np.float64(sq)) * fat * 0.8) + dy_ * sp * ph + 30 * ph * ph
             a_ = math.atan2(dy_, dx_) + ph * rng.uniform(-0.8, 0.8)                            # (aimed the way it flies, turning a little)
             al = (XX - cx) * math.cos(a_) + (YY - cy) * math.sin(a_); ac = -(XX - cx) * math.sin(a_) + (YY - cy) * math.cos(a_)
             u = (al + r) / (2 * r); bulge = 0.35
@@ -139,7 +143,7 @@ def claw(name, t):
             l4 |= (np.abs(XX - cx) + np.abs(YY - cy) * 1.6) < r
     near = l1.copy()
     for _ in range(3): near = near | np.roll(near, 1, 0) | np.roll(near, -1, 0) | np.roll(near, 1, 1) | np.roll(near, -1, 1)
-    heavy = near & ~l1 & (D > 0) & (S > 0.01) & (S < 0.97)
+    heavy = near & ~l1 & (D > 0) & (S > 0.01) & (S < 0.97) & (S > tail + 0.08)
     return l1, l2, l3, l4 & ~l1, heavy, glint, trail
 
 
@@ -183,12 +187,12 @@ def sheet(out):
     big2 = paint(None, (1, 2, 3, 4), t=0.12); im.paste(big2.resize((W // 2, H // 2)), (pad + W + 20 + W // 2 + 20, y)); d.text((pad + W + 40 + W // 2, y + H // 2 + 4), "(at 0.12s: landing, L4 lines)", fill=(0, 0, 0))
     y += H + 16
     d.text((pad, y), "3) over time (all three): glint, tear (middle first), overshoot, hold, gash closes, taken away from the start", fill=(0, 0, 0)); y += 18
-    times = [(0.015, "0.015s glint (anticipation)"), (0.06, "0.06s tearing"), (0.1, "0.10s"), (0.14, "0.14s landed (1.25x)"),
-             (0.35, "0.35s hold (slow widen)"), (0.6, "0.60s gash closing"), (0.7, "0.70s taken away, flaking"), (0.8, "0.80s last of it")]
+    times = [(0.015, "0.015s glint (anticipation)"), (0.06, "0.06s tearing"), (0.1, "0.10s"), (0.14, "0.14s landed (1.3x, hole widest)"), (0.2, "0.20s settled (1.0x)"),
+             (0.35, "0.35s hold (slow widen)"), (0.6, "0.60s gash closing"), (0.7, "0.70s taken away, flaking"), (0.8, "0.80s last of it"), (0.9, "0.90s gone")]
     for k, (t, lab) in enumerate(times):
         x0 = pad + (k % 4) * (tw + pad); y0 = y + (k // 4) * (int(H * tw / W) + 22)
         put(paint(None, (1, 2, 3, 4), t=t), x0, y0, lab)
-    y += 2 * (int(H * tw / W) + 22) + 6
+    y += -(-len(times) // 4) * (int(H * tw / W) + 22) + 6
     im.crop((0, 0, im.width, y)).save(out)
 
 
