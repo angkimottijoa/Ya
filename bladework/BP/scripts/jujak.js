@@ -48,7 +48,7 @@ function cut(dim, A, B, width = 0.16, life = 0.3) {
   } catch { /* */ }
 }
 
-// the Ghost Afterimage (tools/jujak.py): the body frozen in the blow, burning, translucent; it holds HOLD ticks, then
+// the Ghost Afterimage (tools/jujak.py): the body frozen in the blow, burning, nearly opaque; it holds HOLD ticks, then
 // dissolves from one side to the other a frame a tick (FRAMES - 1 of them), and the script removes it
 const POSES = 8, FRAMES = 11, HOLD = 2;
 const GHOST_S = (HOLD + FRAMES - 1) / 20;               // (s: the whole life of a ghost)
