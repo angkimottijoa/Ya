@@ -1176,7 +1176,85 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0, grow=False):
     out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
     return out
 
-STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 128, "tide": 256, "ember": 256, "storm": 160, "storm_body": 192, "frost": 160}        # pixels across; the water is the most finely drawn
+def stroke_tiger(frame=0, kind="cut", seed=0):
+    """The White Tiger's cut: claw marks torn through the air - four gashes raked side by side along the arc, drawn as the
+    Azure cut draws its water (flat bands, a darker line where one meets the next, a black ink outline, a bright blade
+    line, a lit line along each edge, white speed lines), only in the tiger's colours (white fur, silver, steel, a
+    charcoal depth, an ice-blue lit line) and torn, not poured: each gash bites in sharp, is widest a third of the way
+    along and runs out to a long point; its edges are frayed into teeth; black stripe wedges cross them like the tiger's
+    own; splinters and white wisps of fur are thrown off the ends. Frames: raked in (0-2), full (3), wiped from the
+    tail (4-5), torn apart into slivers (6)."""
+    import waterstyle
+    from waterstyle import WHITE, INK
+    c = (SN - 1) / 2; cv = waterstyle.Canvas(SN, SN); xx, yy = cv.xx, cv.yy; img = cv.img
+    big = {"cut": 1.0, "great": 1.2, "twin": 0.75}[kind]
+    R_ = np.hypot(xx - c, yy - c) / c; ang = np.degrees(np.arctan2(-(yy - c), xx - c))
+    A0, A1 = -50.0, 100.0; u = (ang - A0) / (A1 - A0); uc = np.clip(u, 0, 1)
+    CHAR, STEEL, SILVER, ICE, PALE = (30, 32, 48), (98, 112, 142), (200, 210, 228), (140, 210, 255), (232, 240, 252)
+    def put(m, col, lv=None):
+        img[m, :3] = col; img[m, 3] = 255
+        if lv is not None: cv.level[m] = lv
+    rnd = random.Random(830 + 31 * seed + frame)
+    HEAD = [0.34, 0.68, 1.0, 1.0, 1.0, 1.0, 1.0][frame]; TAIL = [0.0, 0.0, 0.0, 0.0, 0.22, 0.48, 0.66][frame]
+    SW = [0.55, 0.85, 1.0, 1.0, 0.92, 0.8, 0.6][frame]                 # (how wide the gashes have opened)
+    LINE = [1.0, 1.0, 0.9, 0.6, 0.35, 0.15, 0.0][frame]
+    CL = [(-0.2, 0.07, 0.84, 0.66), (-0.07, 0.0, 1.0, 1.0), (0.06, 0.03, 0.97, 0.94), (0.18, 0.11, 0.82, 0.7)]   # (radius offset, start, end, width): the middle claws the longest
+    RC = 0.55; body = np.zeros(xx.shape, bool); centres = []
+    for j, (dr, ua, ub, wk) in enumerate(CL):
+        ua2 = ua + (ub - ua) * TAIL; ub2 = ua + (ub - ua) * HEAD
+        if ub2 - ua2 < 0.02: continue
+        v = np.clip((uc - ua) / (ub - ua), 0, 1)                                            # (along the whole claw)
+        prof = (np.clip(v / 0.33, 0, 1) ** 0.55) * (np.clip((1 - v) / 0.67, 0, 1) ** 1.15)    # (bites in sharp, widest a third along, a long point)
+        tv = np.clip((uc - ua2) / max(ub2 - ua2, 1e-3), 0, 1)                               # (and its shown part re-tapered: never a cut edge)
+        prof = prof * np.clip(tv / 0.12, 0, 1) ** 0.6 * np.clip((1 - tv) / 0.1, 0, 1) ** 0.6
+        hw = 0.058 * wk * big * SW * prof                                                  # (half-width, in radius units)
+        rc = RC + dr * big + 0.012 * np.sin(uc * 7 + j * 1.3) + 0.02 * (v - 0.5) * (j - 1.5)    # (each runs a little apart along the rake)
+        d = R_ - rc; inside = (uc >= ua2) & (uc <= ub2) & (hw > 0.0015)
+        teeth = 1 + 0.32 * (np.abs(np.sin(uc * (60 + 9 * j) + j)) ** 3) * (d > 0) - 0.18 * (np.abs(np.sin(uc * (41 + 5 * j) + 2 * j)) ** 4) * (d < 0)   # (frayed: teeth on the outer edge, nicks on the inner)
+        g = d / np.maximum(hw * teeth, 1e-5)
+        m = inside & (np.abs(g) <= 1); body |= m
+        put(m & (g < -0.35), STEEL, 1); put(m & (g >= -0.35) & (g < 0.55), SILVER, 2); put(m & (g >= 0.55), PALE, 3)
+        put(m & (np.abs(g + 0.05) < 0.28) & (prof > 0.25), CHAR, 0)                         # (the gash's depth: a charcoal core down its middle)
+        put(m & (g > 0.82) & (v > 0.08), ICE, 4)                                            # (an ice-blue line along its lit edge)
+        if LINE > 0:                                                                       # (the blade line, bright, while it is fresh)
+            ln = inside & (np.abs(d) * c < 1.3 * LINE * big * (0.4 + prof)) & (tv > 0.02); put(ln, WHITE, 9)
+        centres.append((rc, ua2, ub2, j))
+    for k in range(6):                                                                     # stripes: black wedges crossing the rake, as the tiger's own
+        u0 = 0.16 + 0.13 * k + rnd.uniform(-0.02, 0.02); lean = rnd.uniform(0.25, 0.5) * (1 if k % 2 else -1)
+        r0 = RC + rnd.uniform(-0.26, -0.05) * big; r1 = r0 + rnd.uniform(0.2, 0.32) * big
+        along = (R_ - r0) / (r1 - r0); cu = u0 + lean * 0.06 * along
+        wd = 0.03 * np.clip(np.sin(np.pi * np.clip(along, 0, 1)), 0, 1) ** 0.8          # (pointed at both ends)
+        st_ = body & (along > 0) & (along < 1) & (np.abs(uc - cu) < wd); put(st_, INK, 0)
+    for k in range(4 if frame < 6 else 2):                                                  # thin white speed lines along the rake
+        r0 = RC + rnd.choice([-0.2, -0.07, 0.06, 0.18]) * big + rnd.uniform(-0.015, 0.015); ua = rnd.uniform(0.1, 0.4); ub = ua + rnd.uniform(0.3, 0.5)
+        if ub > HEAD or ua < TAIL: continue
+        v = np.clip((uc - ua) / (ub - ua), 0, 1)
+        m = body & (uc > ua) & (uc < ub) & (np.abs(R_ - r0 - 0.01 * np.sin(uc * 9 + k)) * c < 0.6 * np.sin(np.pi * v) ** 0.5 + 0.15); put(m, WHITE, 9)
+    if frame == 6:                                                                         # torn apart: the rake splits into slivers
+        tear = body & (np.abs(np.sin(uc * 5 * math.pi + 0.8 * np.sin(R_ * 40))) < 0.33); img[tear, 3] = 0; body &= ~tear; cv.level[tear] = -1
+    cv.body = body
+    # splinters thrown off the claws' ends, the way they rake (and white wisps of fur torn off the outer edge)
+    for (rc, ua2, ub2, j) in centres:
+        if frame < 1: break
+        a = math.radians(A0 + ub2 * (A1 - A0)); rr = (RC + CL[j][0] * big) * c
+        tx, ty = c + math.cos(a) * rr, c - math.sin(a) * rr; fx, fy = -math.sin(a), -math.cos(a)
+        for q in range(1 + (frame >= 2) + (frame >= 5)):
+            dd = rnd.uniform(6, 16) * (0.6 + 0.15 * frame); sp = rnd.gauss(0, 0.25)
+            ax = math.atan2(fy, fx) + sp; px_, py_ = tx + math.cos(ax) * dd, ty + math.sin(ax) * dd
+            if 8 < px_ < SN - 8 and 8 < py_ < SN - 8:
+                m = waterstyle._shard(cv, px_, py_, rnd.uniform(3.5, 6.0) * big, 1.0, ax, 900 + 7 * j + q + 31 * frame); put(m, WHITE, 9)
+                put(m & np.roll(m, -2, 0) & ~np.roll(m, 2, 0), SILVER, 9)
+    for k in range(3 + frame if 1 <= frame <= 5 else 0):                                   # fur wisps: thin hooked white strokes off the outer edge
+        uu = rnd.uniform(max(TAIL, 0.15), min(HEAD, 0.9)); a = math.radians(A0 + uu * (A1 - A0))
+        r0 = (RC + CL[3][0] * big + 0.07) * c; bx, by = c + math.cos(a) * r0, c - math.sin(a) * r0
+        dirx, diry = -math.sin(a) * 0.8 + math.cos(a) * 0.6, -math.cos(a) * 0.8 - math.sin(a) * 0.6
+        L = rnd.uniform(9, 16) * big; al = (xx - bx) * dirx + (yy - by) * diry; pe = -(xx - bx) * diry + (yy - by) * dirx
+        m = (al > 0) & (al < L) & (np.abs(pe - 0.3 * al * al / L) < 0.9 * (1 - al / L) + 0.3); put(m, WHITE, 9)
+    out = cv.finish()
+    out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
+    return out
+
+STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 128, "tide": 256, "ember": 256, "storm": 160, "storm_body": 192, "frost": 160, "tiger": 256, "tiger_great": 256}        # pixels across; the water is the most finely drawn
 AZ_ANIM = {"azure": lambda k: stroke_azure_tide(k, grow=True), "azure_great": lambda k: stroke_azure_tide(k, "great", grow=True),
            "azure_twin": lambda k: stroke_azure_tide(k, "twin", grow=True), "azure_streak": lambda k: stroke_azure_tide(k, grow=True)}
 def strokes(folder):
