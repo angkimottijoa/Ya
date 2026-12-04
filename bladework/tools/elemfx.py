@@ -1391,8 +1391,8 @@ def build(rp, particle):
     # the cut's debris (see waterstyle.DEBRIS): thrown along (dx, dy, dz) at `speed`, `size` blocks across, for `life` s;
     # a fan and a string of beads point the way they are thrown, a crown stands upright, lace lies flat on the ground
     for n_, (fn_, w_, h_, nf_, nv_, face_) in waterstyle.DEBRIS.items():
-        grav_ = {"crown": -2, "fan": -6, "chunk": -9, "beads": -10, "mist": -1.5, "lace": 0, "drop": -14, "puff": -0.8, "scatter": -3}[n_]
-        drag_ = {"crown": 4, "fan": 3, "chunk": 1.4, "beads": 1.2, "mist": 3.5, "lace": 6, "drop": 0.5, "puff": 2.6, "scatter": 2.5}[n_]
+        grav_ = {"crown": -2, "fan": -6, "chunk": -9, "beads": -10, "mist": -1.5, "lace": 0, "drop": -14, "puff": -0.8, "scatter": -3, "dissolve": -2.5}[n_]
+        drag_ = {"crown": 4, "fan": 3, "chunk": 1.4, "beads": 1.2, "mist": 3.5, "lace": 6, "drop": 0.5, "puff": 2.6, "scatter": 2.5, "dissolve": 2.0}[n_]
         bb_ = {"size": ["variable.size*0.5", f"variable.size*{0.5 * h_ / w_:.4f}"], "facing_camera_mode": face_, "uv": flip(w_, h_, nf_)}
         if face_ == "lookat_direction": bb_["direction"] = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
         for v_ in range(nv_):

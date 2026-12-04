@@ -62,9 +62,23 @@ def keys(P, to_rig, S):
         tip = _tip(to_rig, _pose(P, base, v))[0]; worst = max(worst, float(np.linalg.norm(tip - goal)))
         prev = v.copy(); out.append((round(t, 3), _pose(P, base, [round(float(x), 1) for x in v])))
     keys.worst = worst
-    turn = round(float(v[1]) / 360) * 360       # (land facing as it began: the nearest whole turn)
-    # done: the spear swept out wide and held, the arm flung back, as the coil breaks behind; then the stance
-    flung = P(base, root=[0, turn, 0], w=[-10, -35, 0], ra=[-100, 0, 110], rf=-6, it=[10, 0, 0], grip=False, **dict(ll=[-30, -6, -3], ls=50, rl=[0, 16, 5], rs=40))
-    out += [(round(coil3d.TH + 0.12, 3), flung), (round(coil3d.DRAIN[0] + 0.25, 3), P(flung, w=[-4, -42, 0])),
-            (round(coil3d.DRAIN[0] + 0.55, 3), P(S, root=[0, turn, 0]))]
+    turn = round(float(v[1]) / 360) * 360       # (the nearest whole turn to where it ended)
+    # then the horizontal waves: the wielder spins on, flat, the spear held straight out to the right at the chest, so its
+    # point sweeps round level - two turns a second, faster toward the end - and the water it throws is laid down there
+    # (coil.js: each wave starts where the point is, SPIN_AT); then lands in the stance
+    t0, dur = coil3d.SWEEP
+    spin = P(base, root=[0, turn, 0], w=[6, 0, 0], ra=[-90, 0, 90], rf=-6, it=[0, 0, 0], grip=False, **dict(ll=[-30, -6, -3], ls=50, rl=[-6, 16, 5], rs=40))
+    out.append((round(t0 + 0.06, 3), spin))
+    n = int(round(dur / 0.05))
+    for i in range(1, n + 1):
+        t = t0 + 0.06 + i * 0.05
+        out.append((round(t, 3), P(spin, root=[4 * math.sin(i * 0.7), turn + spin_angle(t - t0 - 0.06), 0], w=[6 + 4 * math.sin(i * 0.45), 10 * math.sin(i * 0.3), 0])))
+    end = t0 + 0.06 + n * 0.05; last = turn + spin_angle(end - t0 - 0.06); land = round(last / 360) * 360
+    out += [(round(end + 0.15, 3), P(spin, root=[0, land, 0], w=[-6, 0, 0], ra=[-60, 0, 60])), (round(end + 0.45, 3), P(S, root=[0, land, 0]))]
     return out
+
+
+def spin_angle(x):
+    """How far the body has turned (degrees, counter-clockwise seen from above) x seconds into the horizontal waves:
+    two turns a second, rising to three toward the end. coil.js reckons the same (SPIN)."""
+    return 720 * x + 120 * x * x

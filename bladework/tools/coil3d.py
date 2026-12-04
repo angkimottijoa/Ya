@@ -42,6 +42,7 @@ HOLD = 1.05                                  # (it holds, wound round and turnin
 RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
+SWEEP = (1.03, 3.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
 DRAIN = (1.05, 0.8)                          # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 
@@ -624,7 +625,7 @@ def table():
     """The coil, sampled every tick for the script that throws its foam (BP/scripts/coil_data.js): for each strand, points
     at fixed s along it (right, up, forward, blocks from where it was cast), the way out from its rings' axis there, and
     the s-range of it showing (head to tail)."""
-    out = {"hz": 20, "end": END, "ph": {"th": TH, "hold": HOLD, "rise": RISE, "gather": GATHER, "plunge": PLUNGE, "drain": DRAIN}, "strands": {}}
+    out = {"hz": 20, "end": END, "ph": {"th": TH, "hold": HOLD, "rise": RISE, "gather": GATHER, "plunge": PLUNGE, "drain": DRAIN, "sweep": SWEEP}, "strands": {}}
     rnd = lambda v: [round(float(v[0]), 2), round(float(v[1]), 2), round(float(-v[2]), 2)]      # (render x, y, z -> right, up, forward)
     for st in STRANDS:
         name, lag = st[0], st[6]; NS = 24 if name == "main" else 16; ticks = []

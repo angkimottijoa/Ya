@@ -630,12 +630,48 @@ def scatter_frames(W=48, H=48, N=6, V=4):
     return _rows(rows)
 
 
+def dissolve_frames(W=64, H=40, N=6, V=3):
+    """bw:azure_dissolve: a length of the coil's water coming apart as it breaks - a curved band of banded water (navy
+    under, royal blue, a cyan line), foam riding its crest; it tears into pieces along cracks, the pieces fall away and
+    shrink into beads and glassy drops, white foam bursting off the tears and flecks flying, until only spray is left.
+    Three: a band arched up, one sagging, one with its crest thrown forward."""
+    rows = []
+    for v in range(V):
+        r_ = random.Random(3100 + 41 * v); cuts = sorted(r_.uniform(0.15, 0.85) for _ in range(3 + v % 2))
+        out = []
+        for f in range(N):
+            cv = Canvas(W, H); xx, yy = cv.xx, cv.yy; ph = f / (N - 1)
+            u = (xx - 4) / (W - 8)                                                        # (0..1 along the band)
+            bend = (-1, 1, -0.4)[v]; mid = H / 2 + bend * 7 * np.sin(np.pi * u) + (2 if v == 2 else 0) * np.sin(2 * np.pi * u)
+            thick = (6.5 - 1.5 * v % 2) * (1 - ph) ** 0.8 * np.sin(np.pi * np.clip(u, 0, 1)) ** 0.4
+            g = np.zeros(xx.shape, bool)
+            for c in cuts: g |= np.abs(u - c) < 0.012 + 0.07 * ph ** 1.2              # (the tears opening)
+            drop = ph * ph * 10 * (0.5 + 0.5 * np.sin(u * 9 + v))                       # (the pieces falling away)
+            band = (np.abs(yy - mid - drop) < thick) & (u > 0.02 + 0.2 * ph) & (u < 0.98) & ~g
+            band &= _noise(xx * 0.15, yy * 0.15, 3200 + v + f) > 0.18 + 0.5 * ph         # (holes eating it)
+            gg = np.clip((mid + drop - yy) / (2 * np.maximum(thick, 0.5)) + 0.5, 0, 1)
+            if band.any(): cv.water(band, gg)
+            crest = band & (yy < mid + drop - thick * 0.35) & (_noise(xx * 0.2, yy * 0.3, 3300 + v) > 0.45)
+            cv.put(crest, WHITE)                                                          # (foam riding its crest)
+            for i in range(10 + 6 * f):                                                   # (foam bursting off the tears, drops and flecks flying)
+                c = cuts[i % len(cuts)]; a = r_.uniform(0, math.tau); d = r_.uniform(1, 4 + 14 * ph)
+                x = 4 + c * (W - 8) + math.cos(a) * d; y = H / 2 + bend * 7 * math.sin(math.pi * c) + math.sin(a) * d * 0.7 + 6 * ph * ph
+                rr = r_.uniform(0.6, 1.6) * (1 - 0.45 * ph)
+                if i % 3 == 0 and ph < 0.85: m = np.hypot(xx - x, (yy - y) * 1.2) < rr * 1.7; cv.put(m, WHITE); cv.level[m] = 9; cv.body |= m
+                else:
+                    m = np.hypot(xx - x, yy - y) < rr; cv.put(m, SKYC); fl = np.hypot(xx - x + rr * 0.3, yy - y + rr * 0.3) < rr * 0.35; cv.put(fl & m, WHITE)
+                    cv.level[m] = 9; cv.body |= m
+            out.append(cv.finish())
+        rows.append(out)
+    return _rows(rows)
+
+
 DEBRIS = {  # name: (painter, frame w, h, frames, variants, facing)
     "crown": (crown_frames, 48, 48, 6, 3, "lookat_y"), "fan": (fan_frames, 64, 32, 6, 3, "lookat_direction"),
     "chunk": (chunk_frames, 32, 32, 6, 3, "lookat_xyz"), "beads": (beads_frames, 48, 24, 5, 3, "lookat_direction"),
     "mist": (mist_frames, 48, 48, 6, 2, "lookat_xyz"), "lace": (lace_frames, 64, 24, 6, 2, "emitter_transform_xz"),
     "drop": (drop_frames, 28, 18, 4, 6, "lookat_direction"), "puff": (puff_frames, 48, 48, 6, 6, "lookat_xyz"),
-    "scatter": (scatter_frames, 48, 48, 6, 4, "lookat_xyz")}
+    "scatter": (scatter_frames, 48, 48, 6, 4, "lookat_xyz"), "dissolve": (dissolve_frames, 64, 40, 6, 3, "lookat_direction")}
 
 
 def save(arr, path):
