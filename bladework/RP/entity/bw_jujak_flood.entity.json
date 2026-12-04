@@ -1,0 +1,28 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:jujak_flood",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_jujak_flood"
+   },
+   "geometry": {
+    "default": "geometry.bw.azure_flood"
+   },
+   "animations": {
+    "grow": "animation.bw.azure_flood.grow"
+   },
+   "scripts": {
+    "animate": [
+     "grow"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.water_dragon"
+   ]
+  }
+ }
+}
