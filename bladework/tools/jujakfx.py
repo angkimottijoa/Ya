@@ -38,8 +38,8 @@ KINDS = {
     "edge":   dict(life=(0.16, 0.24), size=(0.06, 0.08), drag=4.0, grav=0.5, stretch=0.06, col=[(0, (255, 240, 190)), (0.25, (255, 120, 40)), (1, (255, 58, 16))], fade=1.5, blend=True),   # the 검기's white-hot cutting edge
     "blade":  dict(life=(0.20, 0.32), size=(0.14, 0.22), drag=4.0, grav=2.5, stretch=0.08, col=[(0, (255, 85, 22)), (0.5, (240, 45, 12)), (1, (200, 30, 0))], fade=1.3, blend=True),     # its body of flame
     "ghost":  dict(life=(0.18, 0.26), size=(0.08, 0.15), drag=9.0, grav=1.5, stretch=0.04, col=FIRE[1:], fade=2.2, blend=True),  # the afterimage body: holds, then shrinks away      # embers drifting up
-    "flake":  dict(life=(0.36, 0.54), size=(0.09, 0.17), drag=3.0, grav=-1.0, stretch=0, col=FIRE, fade=1.0, blend=True),
-    "bflame": dict(life=(0.22, 0.34), size=(0.065, 0.12), drag=3.0, grav=1.2, stretch=0, col=FIRE, fade=1.0, blend=True),
+    "flake":  dict(life=(0.44, 0.66), size=(0.07, 0.13), drag=3.0, grav=0.3, stretch=0, col=FIRE, fade=1.0, blend=True),
+    "bflame": dict(life=(0.3, 0.46), size=(0.055, 0.1), drag=3.0, grav=0.8, stretch=0, col=FIRE, fade=1.0, blend=True),
     "flare":  dict(life=(0.10, 0.14), size=(0.6, 0.9), drag=0, grav=0, stretch=0, col=[(0, (255, 140, 50)), (1, (220, 40, 15))], fade=1.0),
 }
 
@@ -105,7 +105,7 @@ def body_points(at, face, reach=None, step=0.14, pose=STRIKE):
     return pts
 
 
-HOLD, SWEEP = 0.12, 0.3
+HOLD, SWEEP = 0.1, 0.42
 
 
 def afterimage(sim, at, face, motion):
@@ -113,7 +113,7 @@ def afterimage(sim, at, face, motion):
     a ball of white fire; it holds, then crumbles away from the side it went to the other, into scattering flakes."""
     f = np.array([face[0], 0, face[2]]); f /= np.linalg.norm(f); r = np.array([f[2], 0, -f[0]]); up = np.array([0, 1.0, 0])
     m = np.array([motion[0], 0, motion[2]], float); m = m / (np.linalg.norm(m) + 1e-9) if np.linalg.norm(m) > 1e-6 else f
-    v = -m * 1.1 + up * 0.5
+    v = -m * 0.55 + up * 0.35
     when = lambda p: HOLD + SWEEP * (0.9 - (p - at) @ m)
     for (name, (size, piv, off)) in MC_PARTS.items():
         a = math.radians(STRIKE.get(name, 0)); ca, sa = math.cos(a), math.sin(a)
@@ -126,7 +126,7 @@ def afterimage(sim, at, face, motion):
                  (W(-sx, sy, -sz), W(sx, sy, -sz), W(-sx, sy, sz)), (W(-sx, -sy, -sz), W(sx, -sy, -sz), W(-sx, -sy, sz))]
         for o, A, B in faces:
             ea, eb = A - o, B - o; area = np.linalg.norm(ea) * np.linalg.norm(eb)
-            for kind, n, vv, j in (("bflame", 3 + area * 34, v, 0.45), ("flake", 2 + area * 14, v * 2.8, 1.4)):
+            for kind, n, vv, j in (("bflame", 1 + area * 11, v, 0.3), ("flake", 1 + area * 5, v * 2.4, 0.6)):
                 for _ in range(int(round(n))):
                     p = o + ea * RNG.random() + eb * RNG.random()
                     sim.emit(kind, p, vv + RNG.normal(0, j * 0.6, 3), delay=when(p))
@@ -209,7 +209,8 @@ def timeline():
         high = k % 4 == 3; rr = 1.1 if high else RNG.uniform(1.3, 1.8)
         to = FOE + np.array([math.cos(ang) * rr, 1.8 if high else 0, math.sin(ang) * rr])
         def blink(s, S, to=to, k=k):
-            frm = S["pos"].copy(); afterimage(s, frm, FOE - frm, to - frm)
+            frm = S["pos"].copy()
+            if k % 2 == 0 or k >= len(GAPS) - 2: afterimage(s, frm, FOE - frm, to - frm)
             S["pos"] = to; S["face"] = FOE - to
             d = np.cross(FOE - to, [0, 1, 0]); d = d / np.linalg.norm(d) + np.array([0, RNG.uniform(-0.8, 0.8), 0]); d /= np.linalg.norm(d)
             c = FOE + np.array([0, 1.1, 0]); s.line(c - d * 1.6, c + d * 1.6, 0.2, 0.16)

@@ -58,13 +58,13 @@ const PARTS = [   // size [x, y, z], pivot [x, y, z], box centre from the pivot,
   [[0.25, 0.75, 0.25], [-0.125, 0.75, 0], [0, -0.375, 0], 30],
 ];
 
-const HOLD = 0.12, SWEEP = 0.3;                      // (s: the body holds, then crumbles away at SWEEP s a block)
+const HOLD = 0.1, SWEEP = 0.42;                      // (s: the body holds, then slips away at SWEEP s a block)
 
 /** A body of fire where `at` stands facing `face`, crumbling away from the side it went (`motion`) to the other.
  *  Returns the flame calls made. */
 export function afterimage(dim, at, face, motion) {
   const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), m = norm(V(motion.x, 0, motion.z));
-  const v = add(add(ZERO, m, -1.1), UP, 0.5);                 // (the pieces blown back the way they came, rising)
+  const v = add(add(ZERO, m, -0.55), UP, 0.35);               // (the pieces drifting back the way they came, rising)
   const when = p => HOLD + SWEEP * (0.9 - ((p.x - at.x) * m.x + (p.z - at.z) * m.z));   // the side ahead goes first
   let calls = 0;
   PARTS.forEach(([size, piv, off, pitch], part) => {
@@ -83,9 +83,9 @@ export function afterimage(dim, at, face, motion) {
     for (const [o, A, B] of faces) {
       const a = sub(A, o), b = sub(B, o), area = Math.hypot(a.x, a.y, a.z) * Math.hypot(b.x, b.y, b.z);
       const d0 = when(o), da = when(A) - d0, db = when(B) - d0;
-      const T = { d0, da, db, v, j: 0.45, rise: 1.2 };
-      flames(dim, o, a, b, 3 + area * 34, { ...T, size: part === 0 ? 0.1 : 0.075, life: 0.28 });
-      flames(dim, o, a, b, 2 + area * 14, { ...T, kind: "flake", size: 0.1, life: 0.45, v: add(v, ZERO, 1.8), j: 1.4, rise: -1 });
+      const T = { d0, da, db, v, j: 0.3, rise: 0.8 };
+      flames(dim, o, a, b, 1 + area * 11, { ...T, size: part === 0 ? 0.085 : 0.065, life: 0.38 });
+      flames(dim, o, a, b, 1 + area * 5, { ...T, kind: "flake", size: 0.08, life: 0.55, v: add(v, ZERO, 1.4), j: 0.6, rise: 0.3 });
       calls += 2;
     }
   });
@@ -117,7 +117,7 @@ function phoenix(dim, c, face, beat, span) {
       for (let row = 0; row < 3; row++) {
         const L = span * (0.1 + 0.32 * u) * (0.55 + 0.25 * row);
         const d = norm(add(add(add(ZERO, r, side * (0.15 + 0.5 * u)), UP, -(1 - 0.15 * row)), f, -(0.35 + 0.4 * u)));
-        flames(dim, add(prev, d, L * (0.25 + 0.3 * row)), sub(e, prev), ZERO, 3, { ...O, v: add(ZERO, d, L * 4) });
+        flames(dim, add(prev, d, L * (0.25 + 0.3 * row)), sub(e, prev), ZERO, 2, { ...O, v: add(ZERO, d, L * 4) });
       }
       prev = e;
     }
@@ -170,7 +170,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
       const high = k % 4 === 3, rr = high ? 1.1 : rnd(1.3, 1.8);
       let to = { x: c.x + Math.cos(ang) * rr, y: c.y + (high ? 1.8 : 0), z: c.z + Math.sin(ang) * rr };
       if (!free(to)) to = { x: c.x + Math.cos(ang) * 0.9, y: c.y + 2.2, z: c.z + Math.sin(ang) * 0.9 };
-      afterimage(dim, from, sub(c, from), sub(to, from));                  // the body of fire left behind
+      if (k % 2 === 0 || k >= GAPS.length - 2) afterimage(dim, from, sub(c, from), sub(to, from));   // a body of fire left behind (every other blink: room to see each go)
       try { player.teleport(to, { keepVelocity: false, rotation: { x: high ? 30 : 0, y: yawTo(to, c) } }); } catch { /* blocked */ }
       play?.(BLOW[k % BLOW.length]);
       // the blow: a cut of fire across the foe, a burst of flame
@@ -186,7 +186,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
       if (k % 3 === 2) shake(player, 0.15, 0.1);
     }, t);
     for (let q = 1; q < gap; q++) system.runTimeout(() => {                  // fire on the body in between
-      if (live()) flames(dim, add(player.location, V(-0.25, 0.2, -0.25)), V(0.5, 0, 0), V(0, 1.4, 0.5), 5, { size: 0.1, life: 0.3, v: V(0, 1.2, 0), j: 0.3 });
+      if (live()) flames(dim, add(player.location, V(-0.25, 0.2, -0.25)), V(0.5, 0, 0), V(0, 1.4, 0.5), 2, { size: 0.08, life: 0.3, v: V(0, 1.2, 0), j: 0.3 });
     }, t + q);
   });
 
