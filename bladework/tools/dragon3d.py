@@ -270,7 +270,73 @@ def assemble():
     return BONES
 
 # ---------------------------------------------------------------- the texture: swatches of pixel art, square texels throughout
+_BAND = []
+def _cut_band():
+    """The Azure cut's own picture (its finished frame), its crescent of water straightened out at the picture's own pixel
+    size: rows across the water (its calm inner edge with the white line, the banded navy and royal strands with their
+    cyan lines, the foam breaking off its outer edge), columns along it. The dragon's water is cut from this."""
+    if _BAND: return _BAND[0]
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "RP", "textures", "particle", "bw_el_stroke_azure_full.png")
+    if not os.path.exists(path): _BAND.append(None); return None
+    pic = np.array(Image.open(path).convert("RGBA"))[:, 256 * 6:256 * 7].astype(float)
+    A = pic[..., 3] > 0; gy, gx = np.mgrid[0:256, 0:256]; R_ = np.hypot(gx - 128, gy - 128); T_ = np.degrees(np.arctan2(gy - 128, gx - 128))
+    th0, th1 = -95.0, 25.0; Lp = int(math.radians(th1 - th0) * 90); Wp = 96
+    angs = np.linspace(th0, th1, 60); ins, outs = [], []
+    for a_ in angs:
+        m = A & (np.abs(T_ - a_) < 3) & (R_ > 50)
+        ins.append(np.percentile(R_[m], 3) if m.sum() > 10 else 60); outs.append(np.percentile(R_[m], 97) if m.sum() > 10 else 120)
+    k_ = np.ones(9) / 9; ins = np.convolve(np.pad(ins, 4, mode="edge"), k_, "valid"); outs = np.convolve(np.pad(outs, 4, mode="edge"), k_, "valid")
+    yy, xx = np.mgrid[0:Wp, 0:Lp].astype(float)
+    th = np.radians(th0 + (th1 - th0) * (xx + 0.5) / Lp); q = (xx + 0.5) / Lp * (len(angs) - 1)
+    ri = np.interp(q, np.arange(len(angs)), ins); ro = np.interp(q, np.arange(len(angs)), outs); r = ri + (ro - ri) * (yy + 0.5) / Wp
+    px = np.clip(np.round(128 + r * np.cos(th)).astype(int), 0, 255); py = np.clip(np.round(128 + r * np.sin(th)).astype(int), 0, 255)
+    band = pic[py, px]; _BAND.append(band); return band
+# where across the cut's water each material is taken from (rows of the straightened band, 0 its inner edge, 96 its foam)
+CUT = {"deep": 20, "dark": 28, "mid": 34, "light": 42, "band": 0, "wet": 50, "foam": 64, "ice": 58}
+
+
+# the water as the Azure cut paints it (elemfx.stroke_azure_tide / waterstyle): strands of navy, deep blue and royal blue
+# winding along, a navy gap under each, a broken cyan line on its lit edge and now and then a white glint; foam in white
+# crests rolling over, sky blue in their hollows, royal-blue holes in it
+CUTPAL = {"deep": ((11, 31, 79), (16, 44, 112), (11, 31, 79), (20, 56, 140)), "dark": ((20, 56, 140), (16, 44, 112), (31, 95, 208), (20, 56, 140)),
+          "mid": ((31, 95, 208), (20, 56, 140), (31, 95, 208), (40, 118, 222)), "light": ((31, 95, 208), (40, 118, 222), (52, 140, 232), (31, 95, 208)),
+          "band": ((40, 118, 222), (63, 192, 240), (52, 140, 232), (63, 192, 240)), "wet": ((31, 95, 208), (40, 118, 222), (63, 192, 240), (31, 95, 208))}
+
+
 def swatch(mat, rnd):
+    yy, xx = np.mgrid[0:SW, 0:SW].astype(float); ph = float(rnd.uniform(0, 6.283)); ph2 = float(rnd.uniform(0, 6.283))
+    if mat in CUTPAL:                                                                    # strands of water winding along (x runs along the part)
+        pal = np.array(CUTPAL[mat], float); nb = 4 if mat in ("band", "wet") else 5
+        k = yy / SW * nb + 0.55 * np.sin(2 * np.pi * xx / SW + ph + yy * 0.12) + 0.25 * np.sin(4 * np.pi * xx / SW + ph2)
+        b_ = np.floor(k).astype(int); fr = k - b_
+        img = pal[np.mod(b_ * 3 + int(ph * 3), len(pal))].copy()
+        img[fr < 0.13] = (11, 31, 79) if mat != "band" else (31, 95, 208)                                     # (the gap under each strand)
+        lit = (fr > 0.84) & (np.sin(2 * np.pi * 2 * xx / SW + b_ * 1.7 + ph) > -0.3)
+        img[lit] = (63, 192, 240) if mat not in ("band",) else (191, 244, 255)                               # (its broken cyan line)
+        gl = (fr > 0.84) & (np.sin(2 * np.pi * 3 * xx / SW + b_ * 2.9 + ph2) > 0.85)
+        img[gl] = (255, 255, 255)                                                                             # (a glint)
+        if mat == "wet":                                                                                      # (foam riding it: a few white flecks)
+            for _ in range(4):
+                x, y = int(rnd.integers(0, SW - 3)), int(rnd.integers(0, SW - 2)); img[y:y + 2, x:x + 3] = (255, 255, 255); img[y + 1, x + 1] = (176, 224, 250)
+        return np.clip(img, 0, 255).astype(np.uint8)
+    if mat in ("foam", "ice", "belly"):                                                  # foam: white crests rolling over, sky blue in their hollows
+        sky, skyd, pale = np.array((176, 224, 250), float), np.array((120, 186, 236), float), np.array((228, 246, 255), float)
+        n = 4 if mat == "foam" else 3; per = SW / n
+        u = np.mod(yy + 3 * np.sin(2 * np.pi * xx / SW + ph) + 1.5 * np.sin(4 * np.pi * xx / SW + ph2), per) / per   # (across one crest: they roll along the part)
+        crest = xx % (SW / 2) / (SW / 2)
+        img = np.zeros((SW, SW, 3)); img[:] = (255, 255, 255)
+        hollow = (u > 0.62 + 0.15 * np.sin(2 * np.pi * crest + ph2)); img[hollow] = sky
+        img[hollow & (u > 0.86)] = skyd if mat != "belly" else sky
+        img[(u > 0.58) & (u < 0.66) & ~hollow] = pale
+        if mat == "foam":
+            for _ in range(3):
+                x, y = int(rnd.integers(2, SW - 4)), int(rnd.integers(2, SW - 3)); img[y:y + 2, x:x + 3] = (31, 95, 208)   # (royal-blue holes, as the cut's foam)
+        if mat == "ice": img = img * 0.92 + np.array(ICE2, float) * 0.08
+        return np.clip(img, 0, 255).astype(np.uint8)
+    return _swatch_old(mat, rnd)
+
+
+def _swatch_old(mat, rnd):
     """One material's swatch: its base colour, with long thin streaks of lighter and darker running across it (along the body)."""
     c = [np.array(v) for v in MATS[mat]]; img = np.zeros((SW, SW, 3), np.uint8); img[:] = c[2]
     if mat not in ("glow", "seam"):                                                      # grain: little patches a shade lighter or darker than the base
