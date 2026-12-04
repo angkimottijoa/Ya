@@ -73,7 +73,7 @@ def link_exprs(i, bd=0):
     tx_b = f"(74 * math.sin(250 * {th} + {30 + 90 * bd}))"                           # wound: the plane rolling over as it goes round,
     tz_b = f"(66 * math.cos(170 * {th} + {50 + 70 * bd}))"                           # so turn after turn lies over the ball askew
     tx, tz = f"math.lerp({tx_s}, {tx_b}, {b})", f"math.lerp({tz_s}, {tz_b}, {b})"
-    qr = min(max(q, 7 / (n - 1)), (n - 8) / (n - 1))                                        # (over the last links the twist stops: no fanned deck)
+    qr = min(max(q, 7 / (n - 1)), (n - 11) / (n - 1))                                        # (over the last links the twist stops: no fanned deck)
     th_r = f"({{head}} + {B['off']} - ({B['tail'] * (1 - qr):.4f} * (1 + 1.3 * {{w}})))"
     roll = f"((55 * {th_r} + 35) * (1 - {b}))"
     if qr != q: tx, tz = tx.replace(th, th_r), tz.replace(th, th_r)       # (and its slant: the tip runs on as one straight blade)     # (wound: lying flat on the ball)            # (the band twists about its length as it runs)
@@ -171,14 +171,16 @@ def band_texture(frame, hot=False):
     alpha = d < 1
     alpha &= ~((q < 0.25) & (vnoise(xx * 0.5, yy * 0.5 + frame * 3, 13) > q / 0.25 * 0.9 + 0.1))   # (the tail breaking up)
     heat = np.clip(d * 0.95 + (1 - q) * 0.35 - 0.12 * n2, 0, 1)
-    core = (q > 0.45) & (np.abs(v) < 0.09 + 0.05 * q)                           # the white-hot line along the leading half
-    heat[core] = 0
+    heat -= 0.1 * np.sin(2 * np.pi * (xx - frame * 8) / 32)                     # (a shimmer running along it, a texel a tick)
+    core = (q > 0.1) & (np.abs(v) < 0.07 + 0.06 * q)                            # the white-hot spine, 2-3 px, the length of it
+    heat[core] = 0.02 * (1 - q[core]); heat = np.clip(heat, 0, 1)
     stops = EMBER                                                                # (hot: only the heart burns whiter)
     rgb = ramp(stops, heat)
     edge = alpha & ~(np.roll(alpha, 1, 0) & np.roll(alpha, -1, 0))
     rgb[edge] = rgb[edge] * 0.75 + np.array(stops[-1][1]) * 0.25
     front = np.dstack([rgb, alpha * 255.0])
     back = front.copy(); back[..., :3] = ramp(stops, np.clip(heat * 0.6 + 0.4, 0, 1)) * 0.85           # (its back: deeper red)
+    back[..., :3][core] = ramp(stops, np.zeros(core.sum()) + 0.08)                  # (but the spine shows from either side)
     heart = np.zeros((BAND_H, BAND_H, 4))
     hy, hx = np.mgrid[0:BAND_H, 0:BAND_H].astype(float)
     hn = vnoise(hx * 0.3 + frame * 2, hy * 0.3, 21)
@@ -350,20 +352,27 @@ def _paint_halo(S=32):
 
 
 def _paint_lick(frame, W=16, H=24):
-    """A small flame on the ground: a wavy, uneven body splitting into two or three forked tips; white-yellow at the
-    root, through gold and orange to a crimson tip (the fireball's own steps). Four frames of flicker."""
+    """A small flame on the ground: a bold wavy body, a main tip pushed off to one side and a shorter fork beside it with
+    a clear notch between; three hard steps of colour (white-yellow, orange, crimson) and a dark crimson pixel at the
+    tip. Four frames flickering about 20% in height."""
     yy, xx = np.mgrid[0:H, 0:W].astype(float)
-    g = np.random.default_rng(40 + frame)
-    u = (H - 1 - yy) / (H - 1)                                                    # 0 at the root, 1 at the top
-    wav = 1.1 * np.sin(u * 7 + frame * 1.7) * u
-    body = (W / 2 - 1.5) * np.clip(1 - u * 1.25, 0, 1) ** 0.7 * np.clip(u * 5 + 0.35, 0, 1)
-    cx = W / 2 - 0.5 + wav
-    a = np.abs(xx - cx) < body
-    for tx, th, w in [(-3.2, 0.95, 1.6), (0.6, [1.0, 0.86, 0.98, 0.9][frame], 1.9), (3.4, [0.7, 0.8, 0.62, 0.76][frame], 1.3)]:   # the forks
-        tip = np.clip((th - u) / th, 0, 1) * w * np.clip(1 - np.abs(u - th * 0.55) / (th * 0.55), 0, 1) ** 0.5
-        a |= (np.abs(xx - (cx + tx * u * 0.9 + g.normal(0, 0.3))) < tip) & (u > 0.3) & (u < th)
-    heat = np.clip(u * 1.05 + np.abs(xx - cx) / (W / 2) * 0.25, 0, 1)
-    return np.dstack([ramp(FIRE, heat * 0.75), a * 255.0])
+    hgt = [1.0, 0.8, 0.95, 0.82][frame]; lean = [1.6, 2.4, 1.2, 2.0][frame]
+    u = (H - 1 - yy) / (H - 1) / hgt                                              # 0 the root, 1 the main tip
+    cx = W / 2 - 0.5 + lean * u ** 1.5 + 0.7 * np.sin(u * 6 + frame * 2.1)
+    body = (W / 2 - 1.5) * np.clip(1 - u, 0, 1) ** 0.5 * np.clip(u * 6 + 0.5, 0, 1)
+    a = (np.abs(xx - cx) < body) & (u <= 1)
+    fu = u / 0.62                                                                 # the fork: shorter, off the other side
+    fx = W / 2 - 0.5 - 3.6 * np.clip(fu - 0.35, 0, 1) - 0.4 * frame % 2
+    fork = (np.abs(xx - fx) < 2.4 * np.clip(1 - fu, 0, 1) ** 0.6) & (fu > 0.35) & (fu <= 1)
+    notch = (u > 0.42) & (u < 0.75) & (np.abs(xx - (cx + fx) / 2) < 0.9)         # (the gap between them)
+    a = (a | fork) & ~notch
+    rgb = np.zeros((H, W, 3))
+    band = np.where(u < 0.28, 0, np.where(u < 0.62, 1, 2))
+    rgb[:] = np.array([[255, 236, 150], [255, 146, 36], [206, 56, 20]], float)[band]
+    rgb[a & (np.abs(xx - cx) > body * 0.7) & (band == 0)] = (255, 190, 70)       # (its sides a step cooler)
+    tipy = int(round((H - 1) - (H - 1) * hgt * 0.97)); tipx = int(np.clip(round(W / 2 - 0.5 + lean * 0.95), 0, W - 1))
+    if 0 <= tipy < H: a[tipy, tipx] = True; rgb[tipy, tipx] = (120, 24, 14)
+    return np.dstack([rgb, a * 255.0])
 
 
 def _paint_scorch(frame, S=64):
@@ -484,8 +493,8 @@ def particles(rp):
         "minecraft:particle_appearance_billboard": {"size": [f"variable.size * math.min(1, 0.3 + {P['T']} * 5) * (0.5 + 1.3 * {C}) * ({P['T']} > 0)"] * 2, "facing_camera_mode": "lookat_xyz",
             "uv": {"texture_width": 128, "texture_height": 32, "uv": [f"math.floor({C} * 3.99) * 32", 0], "uv_size": [32, 32]}},
         "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-40, 40)"},
-        "minecraft:particle_appearance_tinting": {"color": [f"0.62 + 0.38 * math.clamp(({C} - 0.25) * 2.5, 0, 1)", f"0.48 + 0.52 * math.clamp(({C} - 0.25) * 2.5, 0, 1)",
-                                                            f"0.45 + 0.55 * math.clamp(({C} - 0.25) * 2.5, 0, 1)", f"math.clamp((1 - {C}) * 30, 0, 1)"]}}), "bw_jj_puff", "particles_alpha")
+        "minecraft:particle_appearance_tinting": {"color": [f"0.95 + 0.05 * math.clamp(({C} - 0.25) * 2.5, 0, 1)", f"0.68 + 0.32 * math.clamp(({C} - 0.25) * 2.5, 0, 1)",
+                                                            f"0.6 + 0.4 * math.clamp(({C} - 0.25) * 2.5, 0, 1)", f"math.clamp((1 - {C}) * 30, 0, 1)"]}}), "bw_jj_puff", "particles_alpha")
     put("bw:jjr_shock", {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
         "minecraft:emitter_shape_point": {}, "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.d0 + variable.life"},
         "minecraft:particle_appearance_billboard": {
@@ -578,7 +587,7 @@ def choreography(seed=7):
     for k in range(5):                                                                             # white fire flickering deep inside it
         E_(t0 + k, "jjr_heart", [r.uniform(-0.3, 0.3), RING_Y + r.uniform(-0.2, 0.3), r.uniform(-0.3, 0.3)], size=2 * (1.0 - 0.13 * k))
     E_(t0 + 1, "jjr_ball", C, n=12, speed=5, k=5, size=0.55, life=0.5, hold=-0.35, rise=1.5, d0=0, dd=0.05, ys=0.9, yb=0.2, r0=0.3)   # dark pockets between the lobes
-    E_(t0 + 5, "jjr_puff", [0, RING_Y + 0.6, 0], n=14, speed=2.2, k=2.5, size=0.63, life=0.75, rise=3.2, d0=0, dd=0.15, ys=0.45, yb=0.6, r0=0.5)   # and the smoke it leaves
+    E_(t0 + 6, "jjr_puff", [0, RING_Y + 0.95, 0], n=14, speed=2.2, k=2.5, size=0.63, life=0.75, rise=3.2, d0=0, dd=0.15, ys=0.45, yb=0.6, r0=0.5)   # and the smoke it leaves
     E_(t0 + 12, "jjr_puff", [0, RING_Y + 1.2, 0], n=7, speed=1.2, k=2, size=0.5, life=0.9, rise=3.6, d0=0, dd=0.3, ys=0.3, yb=1.0, r0=0.3)   # thinning up into a column
     E_(t0 + 3, "jjr_scorch", [0, 0.03, 0], size=5.6, life=1.8, d0=0)                             # the ground scorched, cracks glowing
     for k in range(11):                                                                            # and small fires left on it
@@ -626,7 +635,7 @@ def place(q, now):
             g = min(1, 0.4 + T * 8)
             return pos, (v["size"] * 1.2 * g, v["size"] * 0.9 * g), None, min(1, (1 - Cc) * 8), Cf
         w_ = min(1, max(0, (Cc - 0.25) * 2.5))
-        return pos, (v["size"] * min(1, 0.3 + T * 5) * (0.5 + 1.3 * Cc),) * 2, (0.62 + 0.38 * w_, 0.48 + 0.52 * w_, 0.45 + 0.55 * w_), min(1, (1 - Cc) * 30), Cc
+        return pos, (v["size"] * min(1, 0.3 + T * 5) * (0.5 + 1.3 * Cc),) * 2, (0.95 + 0.05 * w_, 0.68 + 0.32 * w_, 0.6 + 0.4 * w_), min(1, (1 - Cc) * 30), Cc
     if kind == "jjr_lick":
         if age > v["life"]: return None
         g = min(1, age * 8) * min(1, (v["life"] - age) * 3); w_ = min(1, max(0, (age / v["life"] - 0.6) * 2.5))
