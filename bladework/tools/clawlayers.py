@@ -76,8 +76,8 @@ def claw(name, t):
     S, D, P, L = FIELD[name]; k = list(LINES).index(name); fat = FAT[name]
     tt = t - DELAY[name]
     head = np.clip((tt - 0.03) / 0.09, 0, 1) ** 0.7                                       # (the tip: in at 0.03 s, through at 0.12 s)
-    grow = np.interp(tt, [0.03, 0.12, 0.15, 0.22, 0.5, 0.8], [0.6, 1.25, 1.25, 1.0, 1.04, 1.04])
-    tail = np.interp(tt, [0.58, 0.8], [0, 1.05])                                           # (taken away from its start)
+    grow = np.interp(tt, [0.03, 0.12, 0.15, 0.22, 0.5, 0.8], [0.6, 1.35, 1.35, 1.0, 1.04, 1.04])
+    tail = np.clip((tt - 0.62) / 0.24, 0, 1) ** 1.6 * 1.05                                           # (taken away from its start)
     lag = np.clip((head - S) / 0.1, 0, 1)                                                  # (still opening just behind the tip)
     jag = (0.03 * np.sin(D * 0.22 + k) + 0.012 * np.sin(D * 0.55 + 2 * k)) * np.clip(tail / 0.15, 0, 1)   # (a few broad bites, not a comb)
     front = np.clip((S - tail - jag) / 0.1, 0, 1)                                          # (the ragged front it is taken away by)
@@ -128,7 +128,7 @@ def claw(name, t):
             if ahead: sq = rng.uniform(0.7, 0.85); i = int(np.searchsorted(L, sq)); c = P[min(i, len(P) - 1)]
             if not 0 < ph < 1: continue
             big = q % 4 == 0; r = (thk * 0.6 if big else 6.0) * (1 - 0.5 * ph) + 0.6
-            cx, cy = c[0] + dx_ * sp * ph, c[1] + (0 if ahead else DN * prof(np.float64(sq)) * fat * 0.8) + dy_ * sp * ph + 30 * ph * ph
+            cx, cy = c[0] + dx_ * sp * ph + 25 * ph * ph, c[1] + (0 if ahead else DN * prof(np.float64(sq)) * fat * 0.8) + dy_ * sp * ph + 80 * ph * ph
             a_ = math.atan2(dy_, dx_) + ph * rng.uniform(-0.8, 0.8)                            # (aimed the way it flies, turning a little)
             al = (XX - cx) * math.cos(a_) + (YY - cy) * math.sin(a_); ac = -(XX - cx) * math.sin(a_) + (YY - cy) * math.cos(a_)
             u = (al + r) / (2 * r); bulge = 0.35
@@ -187,7 +187,7 @@ def sheet(out):
     big2 = paint(None, (1, 2, 3, 4), t=0.12); im.paste(big2.resize((W // 2, H // 2)), (pad + W + 20 + W // 2 + 20, y)); d.text((pad + W + 40 + W // 2, y + H // 2 + 4), "(at 0.12s: landing, L4 lines)", fill=(0, 0, 0))
     y += H + 16
     d.text((pad, y), "3) over time (all three): glint, tear (middle first), overshoot, hold, gash closes, taken away from the start", fill=(0, 0, 0)); y += 18
-    times = [(0.015, "0.015s glint (anticipation)"), (0.06, "0.06s tearing"), (0.1, "0.10s"), (0.14, "0.14s landed (1.3x, hole widest)"), (0.2, "0.20s settled (1.0x)"),
+    times = [(0.015, "0.015s glint (anticipation)"), (0.06, "0.06s tearing"), (0.1, "0.10s"), (0.14, "0.14s landed (1.35x, hole widest)"), (0.2, "0.20s settled (1.0x)"),
              (0.35, "0.35s hold (slow widen)"), (0.6, "0.60s gash closing"), (0.7, "0.70s taken away, flaking"), (0.8, "0.80s last of it"), (0.9, "0.90s gone")]
     for k, (t, lab) in enumerate(times):
         x0 = pad + (k % 4) * (tw + pad); y0 = y + (k // 4) * (int(H * tw / W) + 22)
