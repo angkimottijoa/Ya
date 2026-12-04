@@ -93,16 +93,22 @@ def claw(name, t):
         v = (S - s0) / ln
         off = DN * prof(np.float64(s0)) * fat * 0.7 + v * ln * 600 * ang * 0.25
         l1 |= live & (v > 0) & (v < 1) & (np.abs(D - off) < 1.8 * (1 - v) * front + 0.3) & (tail < s0)
-    o2 = np.interp(tt, [0.08, 0.2, 0.55, 0.65], [0, 1, 1, 0])
+    o2 = np.interp(tt, [0.04, 0.14, 0.2, 0.55, 0.66], [0.3, 1.3, 1.0, 1.0, 0.4])
     g2 = np.clip(np.where(S < 0.3, (S - 0.06) / 0.24, (0.85 - S) / 0.55), 0, 1) ** 0.7
     cc = (dn - up) / 2; h2 = (up + dn) / 2 * 0.6 * g2 * o2
     l2 = l1 & (D > cc - h2 * (1 + 0.15 * _n(S * 2.1, k + 3))) & (D < cc + h2 * (1 + 0.3 * _n(S * 1.7, k + 5))) & (h2 > 0.7)
     th = np.interp(tt, [0.03, 0.12, 0.5, 0.7], [1.4, 3.0, 2.6, 0]) * np.clip(pr, 0, 1) ** 0.3
-    l3 = live & (D < -up + th + 1.2) & (D > -up - 0.6) & (S > 0.06) & (S < 0.85) & (th > 0.3) & (front > 0) & (chipU < 0.15)
-    l4 = np.zeros_like(l1)
+    seg = np.zeros_like(S)
+    for a_, b_ in ((0.15, 0.39), (0.44, 0.59), (0.63, 0.69)):
+        v = np.clip((S - a_) / (b_ - a_), 0, 1); seg = np.maximum(seg, np.sin(np.pi * v) ** 0.7 * ((S > a_) & (S < b_)))
+    th3 = (th + 1.2) * seg
+    l3 = live & (D < -up + th3) & (D > -up - 0.6) & (th3 > 0.5) & (front > 0)
+    l4 = np.zeros_like(l1); glint = np.zeros_like(l1); trail = np.zeros_like(l1)
     if 0 < t < 0.03:                                                                       # (the glint along the path before it tears: all three at once)
         g0 = t / 0.03 * 0.12; v = np.clip((S - g0) / 0.15, 0, 1)
-        l3 = (np.abs(D) < 0.4 + 1.6 * v) & (S > g0) & (S < g0 + 0.15)
+        glint = (np.abs(D) < 0.4 + 1.6 * v) & (S > g0) & (S < g0 + 0.15)
+        trail = (np.abs(D) < 0.3 + 0.9 * np.clip((S - g0 + 0.12) / 0.12, 0, 1)) & (S > max(0, g0 - 0.12)) & (S <= g0)
+        l3 = np.zeros_like(l1)
     if 0.02 < tt < 0.13:                                                                   # (the smear of light ahead of the tip)
         i = int(np.searchsorted(L, head)); i = min(i, len(P) - 2); a, b = P[i], P[min(i + 6, len(P) - 1)]
         T = (b - a) / (np.linalg.norm(b - a) + 1e-9); Nn = np.array([-T[1], T[0]])
@@ -114,14 +120,16 @@ def claw(name, t):
         tops = sc[1:-1][(ch[1:-1] > ch[:-2]) & (ch[1:-1] >= ch[2:]) & (ch[1:-1] > 0.1)]
         T0 = P[-1] - P[0]; T0 /= np.linalg.norm(T0)
         for q in range(8):
-            sq = tops[q % len(tops)] + 0.015 * (q // max(1, len(tops))) if len(tops) else 0.3 + 0.06 * q
+            sq = 0.3 + 0.5 * (q + rng.uniform(0.1, 0.9)) / 8                                   # (spread along the chipped stretch)
             i = int(np.searchsorted(L, sq)); c = P[min(i, len(P) - 1)]
-            big = q % 4 == 0; r = ((UP + DN) * fat * 0.6 if big else 5.0) * (1 - 0.6 * ph) + 0.6
-            sp = rng.uniform(30, 60); dirx, diry = T0[0] * 0.8 + rng.uniform(-0.2, 0.2), T0[1] * 0.8 + 0.6
-            cx, cy = c[0] + dirx * sp * ph, c[1] + DN * prof(np.float64(sq)) * fat * 0.8 + diry * sp * ph + 30 * ph * ph
-            a_ = rng.uniform(0, 3) + ph * 4
-            l4 |= (np.abs((XX - cx) * math.cos(a_) + (YY - cy) * math.sin(a_)) / r) + (np.abs(-(XX - cx) * math.sin(a_) + (YY - cy) * math.cos(a_)) / (r * 0.55)) < 1
-    if 0.03 < tt < 0.16:                                                                   # (speed lines along the swipe, above and below)
+            big = q % 4 == 0; r = ((UP + DN) * fat * 0.6 if big else 6.0) * (1 - 0.5 * ph) + 0.6
+            sp = rng.uniform(30, 60); dx_, dy_ = T0[0] * 0.8 + rng.uniform(-0.2, 0.2), T0[1] * 0.8 + 0.6 + rng.uniform(-0.2, 0.2)
+            cx, cy = c[0] + dx_ * sp * ph, c[1] + DN * prof(np.float64(sq)) * fat * 0.8 + dy_ * sp * ph + 30 * ph * ph
+            a_ = math.atan2(dy_, dx_) + ph * rng.uniform(-0.8, 0.8)                            # (aimed the way it flies, turning a little)
+            al = (XX - cx) * math.cos(a_) + (YY - cy) * math.sin(a_); ac = -(XX - cx) * math.sin(a_) + (YY - cy) * math.cos(a_)
+            u = (al + r) / (2 * r); bulge = 0.35
+            l4 |= (u > 0) & (u < 1) & (np.abs(ac + (u - bulge) * r * 0.1) < (r * 2 / 3) / 2 * np.where(u < bulge, u / bulge, (1 - u) / (1 - bulge)) ** 0.8)
+    if 0.03 < tt < 0.16 and head > 0.2:                                                                   # (speed lines along the swipe, above and below)
         a0 = max(0.0, head - 0.3); v = np.clip((S - a0) / max(head - a0, 1e-3), 0, 1); fd = np.clip((0.16 - tt) / 0.05, 0, 1)
         l4 |= (np.abs(D + UP * fat * 1.9 - 3) < (0.3 + (DN + UP) * fat * 0.125 * v ** 1.5) * fd) & (S > a0) & (S < head) & (fd > 0.1)
     if 0.6 < tt < 0.85:                                                                    # (flakes off the front as it is taken away)
@@ -132,7 +140,7 @@ def claw(name, t):
     near = l1.copy()
     for _ in range(3): near = near | np.roll(near, 1, 0) | np.roll(near, -1, 0) | np.roll(near, 1, 1) | np.roll(near, -1, 1)
     heavy = near & ~l1 & (D > 0) & (S > 0.01) & (S < 0.97)
-    return l1, l2, l3, l4 & ~l1, heavy
+    return l1, l2, l3, l4 & ~l1, heavy, glint, trail
 
 
 def paint(layers, which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, crop=None):
@@ -148,6 +156,7 @@ def paint(layers, which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, crop=N
         hv = np.zeros((H, W), bool)
         for c in ms: hv |= c[4]
         img[hv] = INK
+    for c in ms: img[c[6]] = (236, 238, 240); img[c[5]] = L3C                             # (light: no outline)
     for lay, col in ((1, L1C), (2, L2C), (3, L3C), (4, L4C)):
         if lay in which:
             m = np.zeros((H, W), bool)
