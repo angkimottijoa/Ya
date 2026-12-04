@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 70, 0]
-LABEL = "v4.70"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 71, 0]
+LABEL = "v4.71"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -984,8 +984,8 @@ import coil3d                                                                   
 coil3d.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:azure_coil.name"] = ("Azure Coil", "청룡의 소용돌이")
 import tigerclaw                                                                 # the White Tiger's claw marks (scriptevent bw:claw)
 tigerclaw.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:tiger_claw.name"] = ("Tiger Claw", "백호의 발톱자국")
-import jujak                                                                     # the Vermilion Bird's art: burning afterimages, red haze, lines of light
-jujak.write(RP, BP); LANG["entity.bw:jujak_ghost.name"] = ("Vermilion Afterimage", "주작의 잔상")
+import jujak                                                                     # the Vermilion Bird's art: cel fire, as particles only
+jujak.write(RP, BP)
 trails.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:trail_c1.name"] = ("Blade Trail", "검기 궤적")
 with zipfile.ZipFile(os.path.join(ROOT, "water_dragon_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
     for f_ in ("water_dragon.geo.json", "water_dragon.png", "water_dragon.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)

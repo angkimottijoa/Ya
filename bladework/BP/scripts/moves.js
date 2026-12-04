@@ -236,8 +236,8 @@ CLASSES.ember = {
     m("ember.c5", 18, [h(4, 0.8, 2.0, 360, 4, 0.2), h(9, 1.8, 2.1, 140, 12, 0.7, 0.5)],
       { lunge: { t: 2, f: 0.7 }, heavy: true, fx: 2, vfx: [arc(2, [0, -1, 0], [1, 0, 0], [0, 1.1, 0], 2.3, 400), arc(7, RISING, [-0.6, -0.65, -0.45], [0, 1.3, 0.3], 2.4, 190)] }),
   ],
-  // Sneaking twice: the Vermilion Bird (jujak.js) - a blur of blinks round the foe leaving burning afterimages, then
-  // red haze and lines of light cut through it. It deals its own blows; the move only holds the wielder for it.
+  // Sneaking twice: the Vermilion Bird (jujak.js) - a blur of blinks round the foe leaving bodies of cel fire, then
+  // lines of fire through it and the bird bursting behind. It deals its own blows; the move only holds the wielder for it.
   art: m("ember.art", 66, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 66, heavy: true, jujak: true }),
 };
 // Storm Blade - straight lines and sudden turns: a lunging thrust, a rising cut, a chop, two full turns, and a flashing dash.

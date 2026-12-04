@@ -1,45 +1,123 @@
-// The Vermilion Bird's art (주작). The wielder is a blur of fire: blinking from side to side of the foe, always to
-// the far side of where they just were, a blow at every blink, and every blink leaves a burning afterimage of the
-// blow behind (bw:jujak_ghost, tools/jujak.py) - so the foe is ringed by flaring copies of the one striking them.
-// Then the air goes red: haze thick round the foe, a red flash over the eyes, and the bird is gone - only lines of red
-// light cut through the haze, one after another, too fast to follow (the wielder racing along each of them). The
-// lines flare white together and burst into fire and feathers.
+// The Vermilion Bird's art (주작), in particles only - anime cel fire (tools/jujak.py; the design and its preview:
+// tools/jujakfx.py, previews/jujak_fx.png). The wielder blinks round the foe, always to its far side, a cut through it
+// at every blink, and every blink leaves an afterimage behind: a Minecraft body (head, torso, arms, legs, in the pose of
+// the blow) made of flames, burning off in a moment. Then they are gone: lines of fire cut through the foe one after
+// another, too fast to follow; the Vermilion Bird rises behind it, wings spread, beats once and bursts, and the
+// wielder is back, the fire racing out over the ground in a ring.
 import { system, MolangVariableMap } from "@minecraft/server";
-import { alive, sfx, shake, effect, hurl, sprite, streak, starburst, embers } from "./util.js";
+import { alive, sfx, shake, effect, hurl, starburst } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
-const POSES = 8;                                        // (tools/jujak.py POSES)
-const FIRE = [1, 0.45, 0.1], RED = [1, 0.12, 0.08], HOT = [1, 0.85, 0.55];
-// one afterimage's blow for each pose: the dagger animation the wielder plays for it
+const RED = [1, 0.23, 0.06];
+// the blow the wielder plays at each blink
 const BLOW = ["ember.c1", "ember.c3", "ember.c4", "ember.c5", "dagger.f1", "dagger.f2", "dagger.f3", "ember.c2"];
 const GAPS = [4, 4, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2];       // (ticks between the blinks: faster and faster)
 
-function spawn(dim, id, at, f) {
-  try { dim.spawnParticle(id, at, f()); } catch { /* unloaded, or an older pack */ }
+const V = (x, y, z) => ({ x, y, z });
+const add = (a, b, k = 1) => V(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k);
+const sub = (a, b) => V(a.x - b.x, a.y - b.y, a.z - b.z);
+const norm = a => { const n = Math.hypot(a.x, a.y, a.z) || 1; return V(a.x / n, a.y / n, a.z / n); };
+const UP = V(0, 1, 0), ZERO = V(0, 0, 0);
+
+/**
+ * Flames of cel fire over the segment o..o+a (or the quad o, a, b): n of them, `size` half-width (blocks), living
+ * `life` s, thrown off along v with a jitter j, rising by `rise`. hot: a white-hot heart (the cutting edge).
+ */
+export function flames(dim, o, a, b, n, { size = 0.12, life = 0.25, v = ZERO, j = 0.15, rise = 2, hot = 0 } = {}) {
+  try {
+    const m = new MolangVariableMap();
+    m.setFloat("variable.n", Math.max(1, Math.round(n))); m.setFloat("variable.size", size); m.setFloat("variable.life", life);
+    m.setFloat("variable.ax", a.x); m.setFloat("variable.ay", a.y); m.setFloat("variable.az", a.z);
+    m.setFloat("variable.bx", b.x); m.setFloat("variable.by", b.y); m.setFloat("variable.bz", b.z);
+    m.setFloat("variable.vx", v.x); m.setFloat("variable.vy", v.y); m.setFloat("variable.vz", v.z);
+    m.setFloat("variable.j", j); m.setFloat("variable.rise", rise); m.setFloat("variable.hot", hot);
+    dim.spawnParticle("bw:jj_flame", o, m);
+  } catch { /* unloaded, or an older pack */ }
 }
 
-const mvm = () => new MolangVariableMap();
-
-function haze(dim, at, size, life, a = 0.8) {
-  spawn(dim, "bw:jj_haze", at, () => { const v = mvm(); v.setFloat("variable.size", size); v.setFloat("variable.life", life);
-    v.setColorRGBA("variable.color", { red: rnd(0.45, 0.7), green: rnd(0.02, 0.07), blue: rnd(0.02, 0.05), alpha: a }); return v; });
-}
-function line(dim, a, b, width, life, color) {
-  const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, len = Math.hypot(d.x, d.y, d.z) || 1;
-  spawn(dim, "bw:jj_line", { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, () => { const v = mvm();
-    v.setFloat("variable.size", len); v.setFloat("variable.width", width); v.setFloat("variable.life", life);
-    v.setFloat("variable.dx", d.x / len); v.setFloat("variable.dy", d.y / len); v.setFloat("variable.dz", d.z / len);
-    v.setColorRGBA("variable.color", { red: color[0], green: color[1], blue: color[2], alpha: 1 }); return v; });
-}
-function feather(dim, at, dir, speed) {
-  spawn(dim, "bw:jj_feather", at, () => { const v = mvm(); v.setFloat("variable.size", rnd(0.25, 0.45)); v.setFloat("variable.life", rnd(0.7, 1.3));
-    v.setFloat("variable.speed", speed); v.setFloat("variable.dx", dir.x); v.setFloat("variable.dy", dir.y); v.setFloat("variable.dz", dir.z); return v; });
+/** A cut of cel fire from A to B. */
+function cut(dim, A, B, width = 0.16, life = 0.3) {
+  try {
+    const d = sub(B, A), len = Math.hypot(d.x, d.y, d.z) || 1, m = new MolangVariableMap();
+    m.setFloat("variable.len", len / 2); m.setFloat("variable.width", width); m.setFloat("variable.life", life);
+    m.setFloat("variable.dx", d.x / len); m.setFloat("variable.dy", d.y / len); m.setFloat("variable.dz", d.z / len);
+    dim.spawnParticle("bw:jj_cut", add(A, d, 0.5), m);
+  } catch { /* */ }
 }
 
-/** Fire on the body: flames licking up off it, a spark or two. */
-function burning(dim, p, n = 2) {
-  for (let k = 0; k < n; k++) sprite(dim, "bw:el_flame", { x: p.x + rnd(-0.3, 0.3), y: p.y + rnd(0.2, 1.7), z: p.z + rnd(-0.3, 0.3) }, rnd(0.35, 0.6), rnd(0.18, 0.3));
-  if (Math.random() < 0.6) embers(dim, { x: p.x, y: p.y + rnd(0.6, 1.5), z: p.z }, FIRE);
+// ---- the afterimage: a Minecraft body (1 px = 1/16 block), posed, made of flames -------------------------------------
+const PARTS = [   // size [x, y, z], pivot [x, y, z], box centre from the pivot, pitch of the blow (degrees; - swings forward)
+  [[0.5, 0.5, 0.5], [0, 1.5, 0], [0, 0.25, 0], 0],              // head
+  [[0.5, 0.75, 0.25], [0, 1.125, 0], [0, 0, 0], 0],             // torso
+  [[0.25, 0.75, 0.25], [0.375, 1.375, 0], [0, -0.25, 0], -100],  // the striking arm, thrown forward
+  [[0.25, 0.75, 0.25], [-0.375, 1.375, 0], [0, -0.25, 0], 45],   // the other, back
+  [[0.25, 0.75, 0.25], [0.125, 0.75, 0], [0, -0.375, 0], -30],   // legs in a lunge
+  [[0.25, 0.75, 0.25], [-0.125, 0.75, 0], [0, -0.375, 0], 30],
+];
+
+/** A body of fire where `at` stands facing `face`, burning off away from `motion`. Returns the flame calls made. */
+export function afterimage(dim, at, face, motion) {
+  const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), m = norm(motion), v = add(V(0, 0.35, 0), m, -0.3);
+  let calls = 0;
+  for (const [size, piv, off, pitch] of PARTS) {
+    const p = pitch * Math.PI / 180, c = Math.cos(p), s = Math.sin(p);
+    const W = (x, y, z) => {                              // a local point of the part (x right, y up, z forward), posed, in the world
+      x += off[0]; y += off[1]; z += off[2];
+      const yy = y * c + z * s, zz = -y * s + z * c;
+      return add(add(add(at, r, piv[0] + x), UP, piv[1] + yy), f, piv[2] + zz);
+    };
+    const [sx, sy, sz] = size.map(q => q / 2);
+    const faces = [                                       // the six faces: a corner and the ends of its two edges
+      [W(-sx, -sy, sz), W(sx, -sy, sz), W(-sx, sy, sz)], [W(-sx, -sy, -sz), W(sx, -sy, -sz), W(-sx, sy, -sz)],
+      [W(sx, -sy, -sz), W(sx, -sy, sz), W(sx, sy, -sz)], [W(-sx, -sy, -sz), W(-sx, -sy, sz), W(-sx, sy, -sz)],
+      [W(-sx, sy, -sz), W(sx, sy, -sz), W(-sx, sy, sz)], [W(-sx, -sy, -sz), W(sx, -sy, -sz), W(-sx, -sy, sz)],
+    ];
+    for (const [o, A, B] of faces) {
+      const a = sub(A, o), b = sub(B, o), area = Math.hypot(a.x, a.y, a.z) * Math.hypot(b.x, b.y, b.z);
+      flames(dim, o, a, b, 3 + area * 40, { size: 0.085, life: 0.24, v, j: 0.06, rise: 1.5 }); calls++;
+    }
+  }
+  flames(dim, add(at, UP, 0.9), V(0, 0.8, 0), ZERO, 6, { size: 0.12, life: 0.4, v: add(m, UP, -1.6), j: 0.5, rise: 3 });  // flames licking off
+  return calls + 1;
+}
+
+// ---- the bird ----------------------------------------------------------------------------------------------------------
+/** The Vermilion Bird drawn in flame at `c`, facing `face`: a head and crest, a breast with a white-hot heart, two
+ *  feathered wings along sine curves (flapping by `beat`), three tail plumes along sine curves. */
+function phoenix(dim, c, face, beat, span) {
+  const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), O = { size: 0.13, life: 0.3, j: 0.08, rise: 0.8 };
+  const head = add(add(c, UP, 1.15), f, 0.45);
+  flames(dim, add(head, V(-0.15, -0.15, -0.15)), V(0.3, 0, 0), V(0, 0.3, 0), 6, O);
+  flames(dim, head, f, ZERO, 3, { ...O, hot: 1, size: 0.08 });                                        // beak
+  flames(dim, add(head, UP, 0.15), add(UP, f, -1), ZERO, 5, { ...O, v: add(UP, f, -2) });             // crest, swept back
+  flames(dim, add(head, UP, -0.15), add(V(0, -0.55, 0), f, -0.25), ZERO, 6, O);                       // neck
+  const breast = add(c, UP, 0.35);
+  flames(dim, add(add(breast, r, -0.28), UP, -0.4), add(r, ZERO, 0.56), V(0, 0.8, 0), 18, O);         // breast
+  flames(dim, add(breast, UP, -0.15), V(0, 0.3, 0), ZERO, 5, { ...O, hot: 1, size: 0.1 });           // its heart
+  for (const side of [1, -1]) {
+    // the leading edge: high by the shoulder, y = sin(pi*u) - u^2, raised by the beat; feathers hang from it in 3 rows
+    const edge = u => add(add(add(add(c, UP, 0.6), r, side * span * u),
+      UP, span * (0.42 * Math.sin(Math.PI * u * 0.9) - 0.1 * u * u + 0.35 * Math.sin(beat) * u)), f, -0.3 * u * span);
+    let prev = edge(0);
+    for (let k = 1; k <= 8; k++) {
+      const u = k / 8, e = edge(u);
+      for (let row = 0; row < 3; row++) {
+        const L = span * (0.1 + 0.32 * u) * (0.55 + 0.25 * row);
+        const d = norm(add(add(add(ZERO, r, side * (0.15 + 0.5 * u)), UP, -(1 - 0.15 * row)), f, -(0.35 + 0.4 * u)));
+        flames(dim, add(prev, d, L * (0.25 + 0.3 * row)), sub(e, prev), ZERO, 3, { ...O, v: add(ZERO, d, L * 4) });
+      }
+      prev = e;
+    }
+  }
+  for (const side of [-1, 0, 1]) {                                                                   // tail plumes
+    let prev = null;
+    for (let k = 0; k <= 6; k++) {
+      const u = k / 6;
+      const p = add(add(add(c, UP, -(0.2 + 1.2 * u)), f, -(0.4 + 2.4 * u)), r, side * 0.5 * u + 0.25 * Math.sin(Math.PI * 2 * u + beat + side));
+      if (prev) flames(dim, prev, sub(p, prev), ZERO, 3, { ...O, v: add(UP, f, -0.8) });
+      prev = p;
+    }
+  }
 }
 
 const yawTo = (from, to) => Math.atan2(-(to.x - from.x), to.z - from.z) * 180 / Math.PI;
@@ -47,11 +125,11 @@ const yawTo = (from, to) => Math.atan2(-(to.x - from.x), to.z - from.z) * 180 / 
 /**
  * The art. `help` is { deal(entity, amount), near(location, radius) } (attack.js), `base` the weapon's damage, `play`
  * (name) plays the wielder's body animation, `live` () says whether the art is still going (the wielder not stopped).
- * Returns at once; it runs for about three seconds.
+ * Returns at once with the tick it ends on; it runs for about three seconds.
  */
 export function vermilion(player, help, base = 6, play = null, live = () => alive(player)) {
   const dim = player.dimension, start = { ...player.location }, yaw0 = player.getRotation().y * Math.PI / 180;
-  const ahead = { x: -Math.sin(yaw0), z: Math.cos(yaw0) };
+  const ahead = V(-Math.sin(yaw0), 0, Math.cos(yaw0));
   const free = p => { try { const a = dim.getBlock(p), b = dim.getBlock({ x: p.x, y: p.y + 1, z: p.z }); return (!a || a.isAir || a.isLiquid) && (!b || b.isAir || b.isLiquid); } catch { return true; } };
   // the foe: the nearest in front; with none, a point ahead stands in for them
   let foe = null, best = 99;
@@ -60,37 +138,32 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
   }
   const spot = { x: start.x + ahead.x * 3.5, y: start.y, z: start.z + ahead.z * 3.5 };
   const centre = () => (alive(foe) ? { ...foe.location } : spot);
+  const chest = () => add(centre(), UP, 1.1);
   if (alive(foe)) effect(foe, "slowness", 80, 255);                         // (held where they stand while it lasts)
   effect(player, "resistance", 80, 4); effect(player, "slow_falling", 90, 0);
   sfx(player, "bw.el_flame", 1, 0.7); sfx(player, "bw.draw", 0.9, 1.3); sfx(player, "bw.el_burning", 0.8, 1.2);
+  // the gathering: fire round the wielder
+  flames(dim, add(start, V(-0.6, 0.1, -0.6)), V(1.2, 0, 0), V(0, 0, 1.2), 24, { size: 0.12, life: 0.35, v: V(0, 1.5, 0), j: 0.6, rise: 2 });
 
   // the blur of blinks
-  let t = 3, ang = Math.atan2(start.z - centre().z, start.x - centre().x);
+  let t = 0, ang = Math.atan2(start.z - centre().z, start.x - centre().x);
   GAPS.forEach((gap, k) => {
     t += gap;
-    const at = t;
     system.runTimeout(() => {
       if (!live()) return;
-      const c = centre(), from = { ...player.location }, fromYaw = player.getRotation().y;
+      const c = centre(), from = { ...player.location };
       // to the far side of the foe, a little round from straight across; now and then from above
       ang += Math.PI + rnd(-0.9, 0.9);
-      const high = k % 4 === 3, r = high ? 1.1 : rnd(1.3, 1.8);
-      let to = { x: c.x + Math.cos(ang) * r, y: c.y + (high ? 1.8 : 0), z: c.z + Math.sin(ang) * r };
+      const high = k % 4 === 3, rr = high ? 1.1 : rnd(1.3, 1.8);
+      let to = { x: c.x + Math.cos(ang) * rr, y: c.y + (high ? 1.8 : 0), z: c.z + Math.sin(ang) * rr };
       if (!free(to)) to = { x: c.x + Math.cos(ang) * 0.9, y: c.y + 2.2, z: c.z + Math.sin(ang) * 0.9 };
-      // the afterimage of the blow just struck, where they were
-      try { const g = dim.spawnEntity("bw:jujak_ghost", from); g.teleport(from, { rotation: { x: 0, y: fromYaw } }); g.setProperty("bw:pose", (k + POSES - 1) % POSES); g.setProperty("bw:yaw", fromYaw); } catch { /* older pack */ }
-      burning(dim, from, 3);
-      // the blink: a streak of fire from there to here
-      const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + 1, z: (from.z + to.z) / 2 };
-      const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }, len = Math.hypot(d.x, d.y, d.z) || 1;
-      streak(dim, mid, { x: d.x / len, y: d.y / len, z: d.z / len }, len, FIRE);
-      line(dim, { x: from.x, y: from.y + 1, z: from.z }, { x: to.x, y: to.y + 1, z: to.z }, 0.12, 0.25, FIRE);
+      afterimage(dim, from, sub(c, from), sub(to, from));                  // the body of fire left behind
       try { player.teleport(to, { keepVelocity: false, rotation: { x: high ? 30 : 0, y: yawTo(to, c) } }); } catch { /* blocked */ }
-      play?.(BLOW[k % POSES]);
-      // the blow
-      const hit = { x: c.x, y: c.y + 1.1, z: c.z };
-      starburst(dim, hit, rnd(1.2, 1.8), HOT); sprite(dim, "bw:el_flame", hit, 0.9, 0.25);
-      for (let q = 0; q < 2; q++) feather(dim, hit, { x: rnd(-1, 1), y: rnd(0.2, 1), z: rnd(-1, 1) }, rnd(2, 4));
+      play?.(BLOW[k % BLOW.length]);
+      // the blow: a cut of fire across the foe, a burst of flame
+      const hit = chest(), across = norm(add(V(-(c.z - to.z), 0, c.x - to.x), UP, rnd(-0.8, 0.8)));
+      cut(dim, add(hit, across, -1.6), add(hit, across, 1.6), 0.18, 0.2);
+      flames(dim, hit, ZERO, ZERO, 10, { size: 0.1, life: 0.22, j: 3, rise: 1, hot: 1 });
       for (const e of help?.near(hit, 2.2) ?? []) {
         help.deal(e, base * 0.35);
         try { e.setOnFire(3, true); } catch { /* fire immune */ }
@@ -98,73 +171,68 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
       if (alive(foe)) hurl(foe, { x: 0, z: 0 }, 0, 0.06);
       sfx(player, k % 2 ? "bw.swing" : "bw.el_swish", 0.9, 1.2 + k * 0.04); sfx(player, "bw.hit", 0.7, 1.1 + Math.random() * 0.3);
       if (k % 3 === 2) shake(player, 0.15, 0.1);
-    }, at);
-    // fire on the body in between, every tick
-    for (let q = 1; q < gap; q++) system.runTimeout(() => { if (live()) burning(dim, player.location, 1); }, at + q);
+    }, t);
+    for (let q = 1; q < gap; q++) system.runTimeout(() => {                  // fire on the body in between
+      if (live()) flames(dim, add(player.location, V(-0.25, 0.2, -0.25)), V(0.5, 0, 0), V(0, 1.4, 0.5), 5, { size: 0.1, life: 0.3, v: V(0, 1.2, 0), j: 0.3 });
+    }, t + q);
   });
-  t += 4;
 
-  // the air goes red
-  const red = t;
+  // gone: the last body of fire, and the wielder vanishes
+  t += 3;
   system.runTimeout(() => {
     if (!live()) return;
-    const c = centre();
-    try { player.camera.fade({ fadeColor: { red: 0.55, green: 0.02, blue: 0.02 }, fadeTime: { fadeInTime: 0.08, holdTime: 0.05, fadeOutTime: 0.7 } }); } catch { /* no camera API */ }
-    sfx(player, "bw.el_fireblast", 0.8, 0.6); sfx(player, "bw.el_roar", 0.5, 1.4); shake(player, 0.35, 0.3);
-    for (let q = 0; q < 34; q++) {
-      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 5.5;
-      haze(dim, { x: c.x + Math.cos(a) * r, y: c.y + rnd(0.2, 3.2), z: c.z + Math.sin(a) * r }, rnd(2.5, 4.2), rnd(1.6, 2.4), rnd(0.55, 0.8));
-    }
-    const p = player.location;                                              // (and round the one watching, so the whole view is in it)
-    for (let q = 0; q < 10; q++) haze(dim, { x: p.x + rnd(-2, 2), y: p.y + rnd(0.5, 2.5), z: p.z + rnd(-2, 2) }, rnd(2, 3), rnd(1.4, 2.0), 0.45);
-    effect(player, "invisibility", 26, 0);
-  }, red);
-  for (let q = 1; q <= 3; q++) system.runTimeout(() => {                    // (it keeps thickening a moment)
-    if (!live()) return; const c = centre();
-    for (let j = 0; j < 8; j++) { const a = Math.random() * 6.283, r = rnd(1, 5); haze(dim, { x: c.x + Math.cos(a) * r, y: c.y + rnd(0.3, 2.8), z: c.z + Math.sin(a) * r }, rnd(2.5, 4), rnd(1.4, 2), 0.6); }
-  }, red + q * 2);
+    afterimage(dim, { ...player.location }, sub(centre(), player.location), UP);
+    effect(player, "invisibility", 40, 0);
+    sfx(player, "bw.el_fireblast", 0.7, 1.4);
+  }, t);
 
-  // lines through the haze: the bird racing through it, one line after another
-  const cuts = [];
-  t = red + 5;
-  for (let k = 0; k < 11; k++) {
-    const at = t; t += k < 4 ? 2 : 1;
+  // lines of fire through the foe, one after another
+  t += 1;
+  for (let k = 0; k < 7; k++) {
     system.runTimeout(() => {
       if (!live()) return;
-      const c = centre(), a = Math.random() * Math.PI, tilt = rnd(-0.55, 0.55) * (k % 3 === 0 ? 1.8 : 1);
-      const dir = { x: Math.cos(a) * Math.cos(tilt), y: Math.sin(tilt), z: Math.sin(a) * Math.cos(tilt) }, half = rnd(5, 7);
-      const mid = { x: c.x + rnd(-0.4, 0.4), y: c.y + 1.1 + rnd(-0.5, 0.6), z: c.z + rnd(-0.4, 0.4) };
-      const A = { x: mid.x - dir.x * half, y: mid.y - dir.y * half, z: mid.z - dir.z * half }, B = { x: mid.x + dir.x * half, y: mid.y + dir.y * half, z: mid.z + dir.z * half };
-      line(dim, A, B, 0.16, 0.9, RED); line(dim, A, B, 0.05, 0.5, HOT);
-      cuts.push([A, B]);
-      const end = { x: B.x, y: Math.max(c.y, B.y - 1), z: B.z };
-      if (free(end)) try { player.teleport(end, { keepVelocity: false, rotation: { x: 0, y: yawTo(end, c) } }); } catch { /* */ }
+      const a = k / 7 * Math.PI + rnd(-0.15, 0.15), tl = rnd(-0.45, 0.45);
+      const d = V(Math.cos(a) * Math.cos(tl), Math.sin(tl), Math.sin(a) * Math.cos(tl));
+      const mid = add(chest(), V(rnd(-0.15, 0.15), rnd(-0.15, 0.15), rnd(-0.15, 0.15)));
+      const A = add(mid, d, -7), B = add(mid, d, 7);
+      cut(dim, A, B, 0.3, 0.5);
+      flames(dim, add(mid, d, -1.5), add(ZERO, d, 3), ZERO, 8, { size: 0.1, life: 0.3, v: V(0, 1.6, 0), j: 0.4 });   // the cut burns
+      if (k === 0) { flames(dim, mid, ZERO, ZERO, 24, { size: 0.13, life: 0.25, j: 5, rise: 0, hot: 1 }); starburst(dim, mid, 2.2, RED); }
+      const end = { x: B.x, y: Math.max(centre().y, B.y - 1), z: B.z };
+      if (free(end)) try { player.teleport(end, { keepVelocity: false, rotation: { x: 0, y: yawTo(end, centre()) } }); } catch { /* */ }
       for (const e of help?.near(mid, 2.0) ?? []) help.deal(e, base * 0.3);
-      starburst(dim, { x: c.x, y: c.y + 1.1, z: c.z }, 1.1, RED);
       sfx(player, "bw.el_swish", 1, 1.6 + Math.random() * 0.3); if (k % 2) sfx(player, "bw.swing", 0.8, 1.9);
-    }, at);
+      if (k === 6) shake(player, 0.3, 0.2);
+    }, t + (k >> 1));
   }
+  t += 4 + 5;
 
-  // they all flare white together, and burst
+  // the bird rises behind the foe, wings spread, one wingbeat
+  const birdAt = () => add(add(centre(), UP, 3.8), ahead, 1.6);
+  for (let q = 0; q < 8; q++) system.runTimeout(() => {
+    if (!live()) return;
+    phoenix(dim, birdAt(), add(ZERO, ahead, -1), 0.6 + 0.5 * Math.cos(q / 7 * Math.PI), 2.2 + 0.15 * q);
+    if (q === 0) { sfx(player, "bw.el_roar", 0.8, 1.3); sfx(player, "bw.el_flame", 1, 0.8); }
+  }, t + q);
+  t += 8;
+
+  // it bursts, the wielder back, fire racing out over the ground
   system.runTimeout(() => {
     if (!live()) return;
-    const c = centre();
-    for (const [A, B] of cuts) line(dim, A, B, 0.3, 0.35, [1, 1, 1]);
-    // back where it all began, facing them, the last afterimage burning off
+    const c = centre(), hit = chest();
     const back = { x: c.x - ahead.x * 3, y: c.y, z: c.z - ahead.z * 3 }, land = free(back) ? back : start;
     try { player.teleport(land, { keepVelocity: false, rotation: { x: 0, y: yawTo(land, c) } }); } catch { /* */ }
     try { player.removeEffect("invisibility"); } catch { /* */ }
     play?.("ember.c5");
-  }, t + 3);
-  system.runTimeout(() => {
-    if (!live()) return;
-    const c = centre(), hit = { x: c.x, y: c.y + 1.1, z: c.z };
     sfx(player, "bw.el_fireblast", 1, 0.9); sfx(player, "bw.clash", 1, 0.6); shake(player, 0.8, 0.4);
-    try { player.camera.fade({ fadeColor: { red: 1, green: 0.85, blue: 0.6 }, fadeTime: { fadeInTime: 0.02, holdTime: 0.02, fadeOutTime: 0.35 } }); } catch { /* */ }
-    starburst(dim, hit, 5, HOT); starburst(dim, hit, 3, RED);
-    sprite(dim, "bw:el_firepillar", { x: c.x, y: c.y + 2.4, z: c.z }, 4.8, 0.7);
-    for (let q = 0; q < 10; q++) { const a = q * 0.628; sprite(dim, "bw:el_flame", { x: c.x + Math.cos(a) * 1.4, y: c.y + 0.6, z: c.z + Math.sin(a) * 1.4 }, 1.3, 0.5); }
-    for (let q = 0; q < 18; q++) feather(dim, hit, { x: rnd(-1, 1), y: rnd(0.1, 1.2), z: rnd(-1, 1) }, rnd(3, 7));
+    flames(dim, birdAt(), ZERO, ZERO, 60, { size: 0.15, life: 0.35, j: 5, rise: 1 });
+    flames(dim, hit, ZERO, ZERO, 20, { size: 0.14, life: 0.25, j: 4, rise: 0, hot: 1 });
+    starburst(dim, hit, 3, RED);
+    for (let q = 0; q < 24; q++) {                                           // the ring
+      const a = q / 24 * Math.PI * 2, a2 = (q + 1) / 24 * Math.PI * 2, d = V(Math.cos(a), 0, Math.sin(a));
+      const p = add(add(c, d, 1.3), UP, 0.15), p2 = add(add(c, V(Math.cos(a2), 0, Math.sin(a2)), 1.3), UP, 0.15);
+      flames(dim, p, sub(p2, p), ZERO, 3, { size: 0.12, life: 0.35, v: add(ZERO, d, 7), j: 0.1, rise: 1.5, hot: q % 2 });
+    }
     for (const e of help?.near(hit, 3.5) ?? []) {
       help.deal(e, base * 1.5);
       try { e.setOnFire(6, true); } catch { /* fire immune */ }
@@ -172,6 +240,6 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
       const d = { x: e.location.x - player.location.x, z: e.location.z - player.location.z }, n = Math.hypot(d.x, d.z) || 1;
       hurl(e, { x: d.x / n, z: d.z / n }, 1.4, 0.55);
     }
-  }, t + 6);
-  return t + 6;
+  }, t);
+  return t;
 }
