@@ -24,13 +24,13 @@ export function azureCoil(player, st, cur, h, base) {
   // the wielder flies it: carried on through the air at the middle of the rings, the spear's point wheeling round them and
   // the water left behind where it has been - stopping short if a wall is in the way, then coming down slowly
   const solid = q => { try { const b = dim.getBlock({ x: Math.floor(q.x), y: Math.floor(q.y), z: Math.floor(q.z) }); return !!b && !b.isAir && !b.isLiquid; } catch { return false; } };
-  let flying = true;
+  let flying = true; const yaw = player.getRotation().y;      // (facing held as it was cast: the body is posed to the coil, tools/coilpose.py)
   effect(player, "slow_falling", COIL.rider.length + 50, 0); effect(player, "resistance", COIL.rider.length + 50, 4);
   for (let k = 1; k < COIL.rider.length; k++) after(k, () => {
     if (!flying || !alive(player) || st.cur !== cur) { flying = false; return; }
     const c = W(COIL.rider[k]), feet = { x: c.x, y: c.y - 1.0, z: c.z };
     if (solid(feet) || solid({ x: feet.x, y: feet.y + 1.8, z: feet.z })) { flying = false; return; }
-    try { player.teleport(feet, { keepVelocity: false }); } catch { flying = false; }
+    try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { flying = false; }
   });
 
   const piece = (kind, p, d, size, speed, life) => {

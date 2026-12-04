@@ -511,6 +511,11 @@ def build_elemental(DUR):
     k += [(0.52, turned(back, 1)), (0.60, turned(P(out, ra=[-88, 0, 0], it=[92, 0, 0], rp=[0, 0, -5]), 1)),
           (0.92, turned(P(out, ra=[-90, 0, 0], it=[92, 0, 0], rp=[0, 0, -5]), 1)), (1.2, turned(S, 1))]
     anim("tide.skill", k)
+    # ---- Azure Dragon Spear: Coiling Tide (sneak + attack). Carried through the air at the middle of the coil, the
+    # wielder wheels the spear so its point is exactly where the water is being laid down (solved: tools/coilpose.py),
+    # the whole body turning and tumbling with it; then the point swept down as the coil is driven into the ground.
+    import coilpose
+    anim("azure.coil", coilpose.keys(P, to_rig, STANCE["spear"]))
     # ---- Azure Dragon Spear: its art, Azure Dragon Palace (sneak twice). It crouches and draws the spear far back; the
     # crescent cut and the dash; spin on spin, carried forward, the dragon forming; the last great thrust.
     draw = P(S, ra=[64, 0, 22], rf=-104, it=[44, 0, 0], grip=True, **torso(64, 2), **legs(-0.3, 0.95))
