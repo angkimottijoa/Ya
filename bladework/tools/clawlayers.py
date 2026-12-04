@@ -279,3 +279,127 @@ def sheetB(out):
 
 if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "B":
     sheetB(sys.argv[1])
+
+
+# ---- revision C: the owner's reference (IMG_3413-3416: white claw slashes in Minecraft) -----------------------------
+# Pure white crescents, no ink outline, a soft glow; the outer edge one clean arc, the inner edge stepped and jagged like
+# lightning, with little white chips coming off it; thick toward one end, drawn out to a long needle at the other; two or
+# three side by side; pixel-blocky; starburst splats of dust on the ground. Layers:
+#   L1 slash   the white crescent (smooth outer arc, stepped inner edge)
+#   L2 shade   a slightly darker band along the jagged inner edge (the only depth it has)
+#   L3 glow    the soft halo round it
+#   L4 bits    chips flaking off the jagged edge, the glint before it, starburst splats on the ground (particles)
+PIX = 4                                                    # (one Minecraft texel = 4 sheet px)
+BGC = (52, 58, 66)
+
+
+def _designC(x0, y0, length, fall, n=14):
+    """A claw's crescent: nearly level where it enters, curving down harder and harder (the curve of a claw)."""
+    return [(x0 + length * (i / (n - 1)) ** 0.92, y0 + fall * (i / (n - 1)) ** 2.4) for i in range(n)]
+
+
+LINES_C = {"top": _designC(660, 430, 900, 330), "mid": _designC(620, 590, 960, 380), "bot": _designC(660, 810, 880, 330)}
+FIELD_C = {}
+for _n, _pts in LINES_C.items():
+    _P = (_cr(_pts) - [X0, Y0]) * SK
+    _L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(_P, axis=0), axis=1))]); _L /= _L[-1]
+    _best = np.full(XX.shape, 1e9); _S = np.zeros(XX.shape); _D = np.zeros(XX.shape)
+    for _i in range(len(_P) - 1):
+        _a, _b = _P[_i], _P[_i + 1]; _ab = _b - _a; _u = np.clip(((XX - _a[0]) * _ab[0] + (YY - _a[1]) * _ab[1]) / (_ab @ _ab), 0, 1)
+        _px, _py = _a[0] + _u * _ab[0], _a[1] + _u * _ab[1]; _d = np.hypot(XX - _px, YY - _py); _m = _d < _best
+        _best[_m] = _d[_m]; _S[_m] = (_L[_i] + _u * (_L[_i + 1] - _L[_i]))[_m]
+        _D[_m] = (np.sign((XX - _px) * -_ab[1] + (YY - _py) * _ab[0]) * _d)[_m]
+    FIELD_C[_n] = (_S, _D, _P, _L)
+
+
+def profC(s):
+    """A needle where it enters, swelling along the claw's drag, fullest at 0.72, then a short hard point."""
+    return np.where(s < 0.72, np.clip(s / 0.72, 0, 1) ** 1.3, np.clip((1 - s) / 0.28, 0, 1) ** 0.55)
+
+
+def clawC(name, t):
+    S, D, P, L = FIELD_C[name]; k = list(LINES_C).index(name); fat = FAT[name]
+    tt = t - DELAY[name]
+    head = np.clip((tt - 0.02) / 0.09, 0, 1) ** 0.7
+    grow = np.interp(tt, [0.02, 0.11, 0.15, 0.22], [0.7, 1.3, 1.3, 1.0])
+    tail = np.clip((tt - 0.5) / 0.3, 0, 1) ** 1.5 * 1.05                                    # (it goes from its needle end first)
+    Wd = 58.0 * fat * grow * profC(S) * np.clip((head - S) / 0.08 + 0.4, 0.4, 1) * np.clip((S - tail) / 0.12, 0, 1)
+    live = (S <= head) & (S >= tail) & (Wd > 0.8)
+    up = Wd * 0.38                                                                         # (outer edge: one clean arc)
+    per = 0.075 + 0.0 * S; fr = (S / per + 0.37 * k) % 1                                              # (inner edge: steps, like lightning)
+    deep = 0.18 + 0.38 * np.abs(np.sin(np.floor(S / per + 0.37 * k) * 2.3 + k)) ** 2            # (each tooth its own depth)
+    teeth = 1 - deep * np.floor(fr * 4) / 4                                                # (a saw in four pixel steps)
+    dn = Wd * 0.62 * np.where((S > 0.06) & (S < 0.9), np.maximum(teeth, 0.08), 1)
+    notch = (S > 0.6) & (S < 0.86) & (np.abs(((S - 0.6) / 0.085) % 1 - 0.5) < 0.12)       # (notches nicked out of the thick end)
+    up = np.where(notch, up * 0.45, up)
+    l1 = live & (D > -up) & (D < dn)
+    l2 = l1 & (D > dn - np.maximum(4.0, Wd * 0.16))                                        # (the shade along the jagged edge)
+    near = l1.copy()
+    for _ in range(4): near = near | np.roll(near, 1, 0) | np.roll(near, -1, 0) | np.roll(near, 1, 1) | np.roll(near, -1, 1)
+    l3 = near & ~l1                                                                        # (glow)
+    l4 = np.zeros_like(l1); rng = np.random.default_rng(50 + k)
+    if 0.0 < t < 0.025:                                                                    # (a hairline glint racing along first)
+        g0 = t / 0.025 * 0.5; l4 |= (np.abs(D) < 1.5) & (S > g0) & (S < g0 + 0.25)
+    if tt > 0.03:                                                                          # (chips flaking off the jagged edge, flung out and down)
+        for q in range(14):
+            sq = rng.uniform(0.25, 0.92)
+            if sq > head: continue
+            ph = np.clip((tt - 0.03 - sq * 0.09 - rng.uniform(0, 0.08)) / 0.45, 0, 1)
+            if not 0 < ph < 1: continue
+            i = min(int(np.searchsorted(L, sq)), len(P) - 1); T = P[min(i + 3, len(P) - 1)] - P[max(i - 3, 0)]; T = T / (np.linalg.norm(T) + 1e-9)
+            nrm = np.array([-T[1], T[0]]); c = P[i] + nrm * (58 * fat * profC(np.float64(sq)) * 0.62 * rng.choice([1, 0.6]) + 6 + ph * rng.uniform(6, 22)) + T * ph * rng.uniform(5, 25) + np.array([0, 40 * ph * ph])
+            ln_ = rng.uniform(6, 12) * (1 - 0.5 * ph); al = (XX - c[0]) * T[0] + (YY - c[1]) * T[1]; ac = -(XX - c[0]) * T[1] + (YY - c[1]) * T[0]
+            l4 |= (np.abs(al) < ln_) & (np.abs(ac) < 3.2)
+    if 0.08 < tt < 0.6:                                                                    # (starburst splats of dust on the ground beneath)
+        ph = (tt - 0.08) / 0.52
+        for q in range(3):
+            sq = 0.35 + 0.25 * q; i = min(int(np.searchsorted(L, sq)), len(P) - 1); cx, cy = P[i][0] + rng.uniform(-30, 30), min(P[i][1] + 150 + rng.uniform(0, 40), H - 30)
+            r = 18 * (0.6 + 0.6 * ph) * (1 - ph * 0.5); th = np.arctan2(YY - cy, XX - cx); rr = np.hypot(XX - cx, YY - cy)
+            l4 |= (rr < r * (0.45 + 0.55 * (np.abs(np.cos(th * 4 + q)) ** 3))) & (rng.random() < 2)
+    return l1, l2, l3, l4 & ~l1, np.zeros_like(l1), np.zeros_like(l1), np.zeros_like(l1)
+
+
+def paintC(which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, crop=None):
+    img = np.zeros((H, W, 3)); img[:] = BGC
+    ms = [clawC(n, t) for n in names]
+    cols = {3: (74, 80, 90), 1: (250, 250, 250), 2: (196, 200, 208), 4: (236, 236, 236)}
+    for lay in (3, 1, 2, 4):
+        if lay in which:
+            m = np.zeros((H, W), bool)
+            for c in ms: m |= c[lay - 1]
+            if lay == 3 and 1 in which:
+                for c in ms: m &= ~c[0]
+            img[m] = cols[lay]
+    small = img[PIX // 2::PIX, PIX // 2::PIX]                                              # (blocky, as a Minecraft texture is)
+    img = np.repeat(np.repeat(small, PIX, 0), PIX, 1)[:H, :W]
+    im = Image.fromarray(img.astype(np.uint8))
+    return im.crop(crop) if crop else im
+
+
+def sheetC(out):
+    pad = 12; tw = 330; im = Image.new("RGB", (pad + 4 * (tw + pad), 1800), (245, 245, 245)); d = ImageDraw.Draw(im); y = 8
+    def put(img, x, y_, lab):
+        img = img.resize((tw, int(img.height * tw / img.width)), Image.NEAREST) if img.width != tw else img
+        im.paste(img, (x, y_ + 14)); d.text((x, y_), lab, fill=(0, 0, 0)); return img.height + 20
+    d.text((pad, y), "1) one claw slash (the middle one) = L1 slash / L2 shade on the jagged edge / L3 glow / L4 bits (particles) - held, t=0.3s", fill=(0, 0, 0)); y += 18
+    cb = (0, 80, 660, 450); hh = 0
+    for k, (lab, wh) in enumerate((("L1 slash", (1,)), ("L1+L2 shade", (1, 2)), ("L1+L2+L3 glow", (1, 2, 3)), ("all + L4 bits", (1, 2, 3, 4)))):
+        hh = put(paintC(wh, ("mid",), 0.3, cb), pad + k * (tw + pad), y, lab)
+    y += hh + 6
+    d.text((pad, y), "2) the swipe: three claw slashes side by side (one paw), next to the owner's reference", fill=(0, 0, 0)); y += 18
+    im.paste(paintC(t=0.3), (pad, y))
+    ref = Image.open("/root/.claude/uploads/d0040987-1536-5be0-98ea-89f6e62f995a/de15d197-image.png").convert("RGB").crop((600, 400, 1250, 980)).resize((W // 2 + 60, H // 2 + 60))
+    im.paste(ref, (pad + W + 20, y)); d.text((pad + W + 20, y + H // 2 + 64), "(the owner's reference)", fill=(0, 0, 0))
+    y += H + 16
+    d.text((pad, y), "3) over time: glint, swipe (middle first), 1.3x on landing, hold, goes from its needle end", fill=(0, 0, 0)); y += 18
+    times = [(0.012, "0.012s glint"), (0.05, "0.05s swiping"), (0.09, "0.09s"), (0.13, "0.13s landed (1.3x)"), (0.22, "0.22s settled"),
+             (0.4, "0.40s hold"), (0.6, "0.60s going (from the needle)"), (0.72, "0.72s"), (0.85, "0.85s gone")]
+    for k, (t, lab) in enumerate(times):
+        x0 = pad + (k % 4) * (tw + pad); y0 = y + (k // 4) * (int(H * tw / W) + 22)
+        put(paintC(t=t), x0, y0, lab)
+    y += -(-len(times) // 4) * (int(H * tw / W) + 22) + 6
+    im.crop((0, 0, im.width, y)).save(out)
+
+
+if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "C":
+    sheetC(sys.argv[1])
