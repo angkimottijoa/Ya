@@ -19,10 +19,10 @@ from rig import _rot
 
 FX = np.array([-1.0, 1.0, 1.0])
 DT = 0.05                                    # (key spacing)
-END = 1.6                                    # (the whole effect, seconds)
+END = 1.9                                    # (the whole effect, seconds)
 TIMES = [round(k * DT, 3) for k in range(int(END / DT) + 1)]
-L = 13.0                                     # (how far on the wielder flies while drawing it, blocks)
-LOOPS = 5.0
+L = 18.0                                     # (how far on the wielder flies while drawing it, blocks)
+LOOPS = 7.0
 BETA = math.radians(60)                      # (how far the loops lean out of the dash's vertical plane)
 TEX = 112                                    # (the atlas, nominal: each ribbon painted as one long strip down it)
 TEXH = 512
@@ -31,18 +31,18 @@ DEBUG = False                                # (stage one: flat colours per laye
 
 # name, segments, radius x, width (blocks), phase (rad), offset along the loops' normal (blocks), time lag (s), start s, twists, spin (rev/s), colour row
 STRANDS = [
-    ("main",   150, 1.00, 0.60, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
-    ("second", 96, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
+    ("main",   190, 1.00, 0.60, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
+    ("second", 120, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
     ("thread", 84, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
 ]
-TH = 0.75                                    # (drawn: the wielder flies on through the air, the spear's point wheeling round them, and
+TH = 0.95                                    # (drawn: the wielder flies on through the air, the spear's point wheeling round them, and
                                              #  the water is left only where the point has been - nothing at first, the line running
                                              #  on and on behind it until it is one great winding coil, done at TH)
-HOLD = 0.85                                  # (it holds, wound round and turning, until here)
+HOLD = 1.05                                  # (it holds, wound round and turning, until here)
 RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
-DRAIN = (0.85, 0.65)                         # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
+DRAIN = (1.05, 0.8)                          # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 
 def _ease_out(x): x = min(max(x, 0.0), 1.0); return 1 - (1 - x) ** 2
@@ -76,10 +76,12 @@ def ring_axes(s, t):
     normal (m). Not all upright: drawn at changing slants - some standing, some lying near flat, leaning every way -
     and once drawn, as they turn, each layer rocks on its own over to another slant, so they cross one another."""
     _, u, n, d = axes()
-    a = math.radians(58) * math.sin(2 * math.pi * 0.8 * s + 0.5)                       # (as drawn: standing, then leaning over, then flat the other way)
+    a = math.radians(58) * math.sin(2 * math.pi * 1.0 * s + 0.5)                       # (as drawn: standing, then leaning over, then flat the other way)
+    hz = _ph(s, 0.4, 1.0); hz = hz * hz * (3 - 2 * hz)
+    a = (1 - hz) * a + hz * math.radians(78 + 10 * math.sin(2 * math.pi * 2.0 * s))       # (and more and more lying flat toward its end: rings across, not up)
     k = _ph(t, TH - 0.05, TH + 0.25); k = k * k * (3 - 2 * k)
-    a += k * math.radians(32) * math.sin(2 * math.pi * 1.8 * s + 2.2) * (0.6 + 0.4 * math.sin(2 * math.pi * 0.9 * (t - TH)))   # (rocking over as it turns)
-    b = math.radians(20) * math.sin(2 * math.pi * 1.2 * s + 1.4) * (0.4 + 0.6 * k)          # (and yawing a little, so the layers aren't all on one axis)
+    a += (1 - 0.6 * hz) * k * math.radians(32) * math.sin(2 * math.pi * 2.4 * s + 2.2) * (0.6 + 0.4 * math.sin(2 * math.pi * 0.9 * (t - TH)))   # (rocking over as it turns)
+    b = math.radians(20) * math.sin(2 * math.pi * 1.6 * s + 1.4) * (0.4 + 0.6 * k)          # (and yawing a little, so the layers aren't all on one axis)
     dd = math.cos(b) * d + math.sin(b) * n; nn = np.cross(dd, u); nn /= np.linalg.norm(nn)
     if nn @ n < 0: nn = -nn
     e = math.cos(a) * u + math.sin(a) * nn; m = np.cross(dd, e); m /= np.linalg.norm(m)
@@ -97,7 +99,7 @@ def centre(s, t):
     ri = _ease_out(_ph(t, *RISE)); gm = _ph(t, *GATHER); gm = gm * gm * (3 - 2 * gm)
     sg = s + (1.0 - s) * 0.7 * gm                                                       # (the loops bunching up toward one place)
     kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)
-    return f * (1.0 + L * sg) + u * (2.0 + 2.2 * math.sin(math.pi * min(max(sg, 0), 1)) ** 0.9 + 0.5 * kick + 0.9 * ri) + l * 1.8 * math.sin(2 * math.pi * 1.2 * sg) * (1 - gm)
+    return f * (1.0 + L * sg) + u * (2.0 + 2.2 * math.sin(math.pi * min(max(sg, 0), 1)) ** 0.9 + 0.5 * kick + 0.9 * ri) + l * 2.0 * math.sin(2 * math.pi * 1.5 * sg) * (1 - gm)
 
 
 def point(s, t, st):
@@ -110,13 +112,6 @@ def point(s, t, st):
     phi = 2 * math.pi * LOOPS * s + ph - 2 * math.pi * spin * _soft(tt - TH) - 2 * math.pi * 0.6 * gm * gm     # (turning once it is drawn; faster as it gathers)
     kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)
     c = centre(s, t)
-    # breaking: the stretch just ahead of the break rears up and out, then crashes over and down as the break reaches it
-    if t > DRAIN[0]:
-        q = (s - tail(tt)) / 0.14
-        if -0.3 < q < 1.0:
-            rr = math.sin(math.pi * min(max(q, 0.0), 1.0)) ** 1.5; fall = min(max(-q / 0.3, 0.0), 1.0) if q < 0 else 0.0
-            ramp = _ph(t, DRAIN[0], DRAIN[0] + 0.1); rr *= ramp; fall *= ramp
-            R *= 1 + 0.4 * rr + 0.25 * fall; c = c + u * (0.5 * rr - 1.2 * fall * fall)
     # driven down, head first: each stretch of it starting down as the one ahead of it has gone, and on into the ground
     x_ = min(max(pl * 1.6 - 0.6 * (1 - s), 0.0), 1.0); dn = x_ * x_ * x_ * (10 - 15 * x_ + 6 * x_ * x_) * (5.6 + 1.2 * rx)   # (smooth at both ends: no kink)
     c = c - u * dn
@@ -199,7 +194,7 @@ def geometry():
                    "down": {"uv": [CREST[1], round(v0, 3)], "uv_size": [cw, round(v1 - v0, 3)]}}}]})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.azure_coil", "texture_width": TEX, "texture_height": TEX if DEBUG else TEXH,
-                        "visible_bounds_width": 34, "visible_bounds_height": 14, "visible_bounds_offset": [0, 2.5, -7.5]},
+                        "visible_bounds_width": 46, "visible_bounds_height": 14, "visible_bounds_offset": [0, 2.5, -10]},
         "bones": bones}]}
 
 
@@ -259,10 +254,10 @@ def animation():
             # shown: growing from its back edge as the head runs past it, thinning away as the tail drains past it
             ln0 = np.linalg.norm(point(s + ds, 0.5, st) - point(s, 0.5, st))
             def scale(t):
-                g = min(max((head(t - lag) - s) / ds, 0.0), 1.0); th = min(max((s - tail(t - lag)) / 0.12, 0.0), 1.0)
+                g = min(max((head(t - lag) - s) / ds, 0.0), 1.0); th = min(max((s - tail(t - lag)) / 0.18, 0.0), 1.0)
                 k = np.linalg.norm(point(s + ds, t, st) - point(s, t, st)) / ln0               # (as long as its stretch of curve is now: no gaps as the rings open)
                 return [round(th, 3), 1, round(g * k, 3)] if g > 0 and th > 0 else [0, 0, 0]
-            ts = sorted(set(kt) | {head_inv(s + ds * q) + lag for q in (0.0, 0.25, 0.5, 0.75, 1.0)} | {tail_inv(s - 0.12) + lag, tail_inv(s) + lag,
+            ts = sorted(set(kt) | {head_inv(s + ds * q) + lag for q in (0.0, 0.25, 0.5, 0.75, 1.0)} | {tail_inv(s - 0.18) + lag, tail_inv(s - 0.09) + lag, tail_inv(s) + lag,
                          head_inv(s) + lag - 0.001, tail_inv(s) + lag + 0.001})      # (drawn out as one unbroken stroke: its growing edge keeps pace with the point)
             bones[f"{name}{i}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
     # the heads breaking: riding the head along the curve, growing as it runs, bursting and gone as it arrives
@@ -292,10 +287,10 @@ def animation():
         rot, pos, kt, w = _keys(lambda t: _crest_frame(sm, t, wd), P); worst = max(worst, w)
         ln0 = np.linalg.norm(point(s + ds, 0.5, st) - point(s, 0.5, st))
         def scale(t, s=s, ds=ds, ln0=ln0):
-            g = min(max((head(t) - s) / ds, 0.0), 1.0); th = min(max((s - tail(t)) / 0.12, 0.0), 1.0)
+            g = min(max((head(t) - s) / ds, 0.0), 1.0); th = min(max((s - tail(t)) / 0.18, 0.0), 1.0)
             k = np.linalg.norm(point(s + ds, t, st) - point(s, t, st)) / ln0
             return [round(th * (0.6 + 0.4 * g), 3), 1, round(g * k, 3)] if g > 0 and th > 0 else [0, 0, 0]
-        ts = sorted(set(kt) | {head_inv(s), head_inv(s + ds), tail_inv(s - 0.12), tail_inv(s), head_inv(s) - 0.001, tail_inv(s) + 0.001})
+        ts = sorted(set(kt) | {head_inv(s), head_inv(s + ds), tail_inv(s - 0.18), tail_inv(s), head_inv(s) - 0.001, tail_inv(s) + 0.001})
         bones[f"crest{j}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
     animation.worst = worst
     # turned to face the way it was cast, whatever the entity's own body is turned to (a body turns slowly after a spawn,

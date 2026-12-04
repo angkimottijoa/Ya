@@ -53,8 +53,12 @@ export function azureCoil(player, st, cur, h, base) {
   const tangent = (S, k, s) => { const a = sample(S, k, Math.max(0, s - 0.03)).p, b = sample(S, k, Math.min(1, s + 0.01)).p; return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
 
   const PH = COIL.ph, hitAt = new Map(); let tick = 0;
+  // (it strikes what stands under it as well as in it: the coil rides high, so a foe on the ground below a ring is
+  //  reached too - tested at the ring itself and on the ground beneath it)
   const strike = (p, rad, dmg, gap, then) => {
-    for (const e of h.near(p, rad)) {
+    const low = { x: p.x, y: Math.min(p.y, floorY + 1.0), z: p.z }, seen = new Set();
+    for (const e of [...h.near(p, rad), ...h.near(low, rad + 0.4)]) {
+      if (seen.has(e.id)) continue; seen.add(e.id);
       if ((hitAt.get(e.id) ?? -99) > tick - gap) continue;
       hitAt.set(e.id, tick); h.deal(e, dmg); if (then) then(e);
     }
