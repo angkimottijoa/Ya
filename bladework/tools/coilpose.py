@@ -93,7 +93,7 @@ def keys(P, to_rig, S):
     turn -= 360
     t0, dur = coil3d.SWEEP
     charge = P(spin, root=[0, turn - 45, 0], w=[22, 25, 0], ra=[-70, 0, -100])
-    out.append((round(e0 + ec + eu * 0.6, 3), charge))
+    out.append((round(e0 + ec + 0.05, 3), charge))
     n = int(round(dur / 0.1))
     for i in range(1, n + 1):
         out.append((round(t0 + i * 0.1, 3), P(charge, root=[2 * math.sin(i * 0.8), turn - 45 + 4 * math.sin(i * 0.6), 0], w=[22 + 3 * math.sin(i * 0.9), 25, 0])))

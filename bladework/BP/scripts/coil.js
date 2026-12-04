@@ -214,16 +214,44 @@ export function azureCoil(player, st, cur, h, base) {
   // `deg` from their front toward their right - it comes out at 300 (left, a little ahead) and runs round behind to 90
   let dragon = null, dprev = null, dhead = null, dway = null, emerge = 0, dsz = 0.35, dpitch = 0, dgape = 0.7;     // (it comes out small and grows as it goes)
   const onRing = deg => { const a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); return { x: Hw.x + (f.x * c + r.x * sn) * RK, y: Hw.y - 0.2, z: Hw.z + (f.z * c + r.z * sn) * RK }; };
+  // its path: where its head has been (arc length along, and heading, turning counter-clockwise seen from above as +)
+  // - the body is bent to lie along it, joint by joint, so whatever is still coming out of the knot keeps to the way the
+  //   head went round, and only straightens as the head's way does
+  const hist = []; const SEGS = 46;
+  const histAt = sAt => {                                                   // (heading and place at arc length sAt, between the records)
+    if (!hist.length) return null;
+    if (sAt <= hist[0].s) return hist[0];
+    for (let j = hist.length - 1; j > 0; j--) if (hist[j - 1].s <= sAt) {
+      const a = hist[j - 1], b = hist[j], q = (sAt - a.s) / Math.max(1e-6, b.s - a.s);
+      return { s: sAt, th: a.th + (b.th - a.th) * q, p: { x: a.p.x + (b.p.x - a.p.x) * q, y: a.p.y + (b.p.y - a.p.y) * q, z: a.p.z + (b.p.z - a.p.z) * q } };
+    }
+    return hist[hist.length - 1];
+  };
+  const bendAt = back => {                                                  // (degrees a joint, `back` blocks behind the head)
+    const L = hist[hist.length - 1].s, h = 0.7, span = L - hist[0].s;
+    if (span < 0.3) return 0;
+    const at = Math.min(back, Math.max(0, span - h)), sA = Math.max(hist[0].s, L - at - h), sB = Math.min(L, L - at + h);   // (beyond where it has been: still inside the knot, bent as it first came)
+    const k = (histAt(sB).th - histAt(sA).th) / (sB - sA);                  // (radians a block)
+    return Math.max(-30, Math.min(30, k * 0.5625 * dsz * 57.3));
+  };
   const steer = (p, coil, sway) => {
     const d = dprev ? { x: p.x - dprev.x, y: p.y - dprev.y, z: p.z - dprev.z } : { x: -f.x - r.x * 0.5, y: 0, z: -f.z - r.z * 0.5 }, hl = Math.hypot(d.x, d.z) || 1;
     if (dprev && hl < 0.02) return;
     if (dprev && emerge < 99) { emerge += Math.hypot(d.x, d.y, d.z) / (0.5625 * dsz); if (emerge > 48) emerge = 99; }   // (its body through the gate as far as its head has gone: no more, no less)
+    if (dprev) {
+      const rr = d.x * r.x + d.z * r.z, ff = d.x * f.x + d.z * f.z; let th = Math.atan2(ff, rr), ds = Math.hypot(d.x, d.y, d.z);
+      if (hist.length) { const t0 = hist[hist.length - 1].th; while (th - t0 > Math.PI) th -= 2 * Math.PI; while (th - t0 < -Math.PI) th += 2 * Math.PI; }
+      if (!hist.length) hist.push({ s: 0, th, p: dprev });
+      hist.push({ s: hist[hist.length - 1].s + ds, th, p });
+    }
     dprev = p; dhead = p; dway = { x: d.x / (Math.hypot(d.x, d.y, d.z) || 1), y: d.y / (Math.hypot(d.x, d.y, d.z) || 1), z: d.z / (Math.hypot(d.x, d.y, d.z) || 1) };
     if (!dragon) return;
     try {
       dragon.teleport(p, { rotation: { x: 0, y: Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI } });
       dpitch += (Math.max(-14, Math.min(14, -Math.atan2(d.y, hl) * 57)) - dpitch) * 0.3;      // (a gentle tilt, eased: never a plunge)
-      dragon.setProperty("bw:pitch", dpitch); dragon.setProperty("bw:gape", dgape); dragon.setProperty("bw:coil", coil * CFG.DRAGON_COIL);
+      dragon.setProperty("bw:pitch", dpitch); dragon.setProperty("bw:gape", dgape); dragon.setProperty("bw:coil", 0); dragon.setProperty("bw:flat", 1);
+      if (hist.length > 1) for (let j = 0; j < 7; j++) dragon.setProperty(`bw:k${j}`, bendAt(j * SEGS / 6 * 0.5625 * dsz) * CFG.DRAGON_COIL);
+      else for (let j = 0; j < 7; j++) dragon.setProperty(`bw:k${j}`, coil * CFG.DRAGON_COIL);
       dragon.setProperty("bw:emerge", Math.min(99, emerge)); dragon.setProperty("bw:sway", sway); dragon.setProperty("bw:size", dsz);
     } catch { /* gone */ }
   };
@@ -296,11 +324,13 @@ export function azureCoil(player, st, cur, h, base) {
     const me = player.location, c = { x: me.x, y: me.y + 1.1, z: me.z };
     if (dragon) {
       dsz = 0.55 + 0.5 * sm(Math.min(1, x * 1.15)); dgape = x < 0.3 ? 0.7 * (1 - x / 0.3) : x > 0.7 ? Math.min(1, (x - 0.7) / 0.25) : 0;   // (jaws shut as it runs; wide open as it comes down on the end)
-      const lead = 1.5 + 2.2 * sm(Math.min(1, x * 3)), lat = 2.4 * (1 - sm(Math.min(1, x * 1.6))) + 0.3 * Math.sin(Math.PI * x);     // (calm: one long easy curve in, rising a little and coming down)
-      steer({ x: me.x + f.x * lead + r.x * lat, y: me.y + 1.15 + 0.4 * Math.sin(Math.PI * x), z: me.z + f.z * lead + r.z * lat }, 0, 0.25);
+      // (straight on from where it came round on the ring, at the wielder's right and heading on ahead: one long easy
+      //  curve in toward the line of the charge, out in front - the way it was turning round them, only opening out)
+      const lead = 3.7 * sm(Math.min(1, x * 2.2)), lat = RK * (1 - sm(Math.min(1, x * 1.6))) + 0.3 * Math.sin(Math.PI * x);
+      steer({ x: me.x + f.x * lead + r.x * lat, y: me.y + 1.05 + 0.4 * Math.sin(Math.PI * x), z: me.z + f.z * lead + r.z * lat }, 0, 0.25);
     }
     const hd = dhead ?? add(c, f, 3), back = { x: -f.x, y: 0, z: -f.z };
-    if (dragon && emerge < 99 && dway) gate(add(hd, dway, -emerge * 0.5625 * dsz));
+    if (dragon && emerge < 99 && hist.length) { const g = histAt(hist[hist.length - 1].s - emerge * 0.5625 * dsz); if (g) gate(g.p); }   // (where its tail still comes out: back along its way, at the knot)
     last = hd;
     // off the dragon's head: spray and drops streaming back, and it strikes
     for (let q = 0; q < 2; q++) piece(q ? "scatter" : "puff", add(hd, { x: rnd(-0.7, 0.7), y: rnd(-0.5, 0.5), z: rnd(-0.7, 0.7) }), jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(1.0, 1.6), rnd(2, 5), rnd(0.4, 0.6));

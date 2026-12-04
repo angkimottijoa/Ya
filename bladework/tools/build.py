@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 63, 0]
-LABEL = "v4.63"            # the version players see (pack names, Codex title, file name)
+VERSION = [4, 64, 0]
+LABEL = "v4.64"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -958,7 +958,9 @@ write(os.path.join(BP, "entities", "azure_dragon.json"), {"format_version": "1.2
                                    "bw:coil": {"type": "float", "range": [-20.0, 20.0], "default": 0.0, "client_sync": True},
                                    "bw:sway": {"type": "float", "range": [0.0, 3.0], "default": 1.0, "client_sync": True},
                                    "bw:gape": {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True},
-                                   "bw:emerge": {"type": "float", "range": [0.0, 99.0], "default": 99.0, "client_sync": True}}},
+                                   "bw:emerge": {"type": "float", "range": [0.0, 99.0], "default": 99.0, "client_sync": True},
+                                   "bw:flat": {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True},
+                                   **{f"bw:k{j}": {"type": "float", "range": [-30.0, 30.0], "default": 0.0, "client_sync": True} for j in range(7)}}},
     "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
     "components": {
         "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},

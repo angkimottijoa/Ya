@@ -26,7 +26,7 @@ KNOT = (3.85, 1.35)                          # (and new water is drawn in beside
 DSIZE = 1.0                                  # (the Azure Dragon's size, as it comes out: coil.js the same)
 RK = 0.5625 * DSIZE / math.radians(10)       # (the ring its body makes wound round the wielder, 10 degrees a joint: the knot sits on it - elements.js waterDragon reckons the same)
 PSIK = 150.0                                 # (where the knot is: degrees from the wielder's right toward their front - at their left, a little ahead)
-EMERGE = (5.2, 0.75, 0.25)                   # (out of the knot, as from a gate, the dragon comes head first and runs round behind the wielder: when, how long, then unwinding)
+EMERGE = (5.2, 0.75, 0.0)                   # (out of the knot, as from a gate, the dragon comes head first and runs round behind the wielder: when, how long, then unwinding)
 KBURST = (5.95, 0.35)                        # (as its tail comes clear the knot bursts: when, how long)
 END = 6.4                                    # (the whole effect, seconds)
 TIMES = [round(k * DT, 3) for k in range(int(C1END / DT) + 1)]
@@ -51,7 +51,7 @@ HOLD = 1.05                                  # (it holds, wound round and turnin
 RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
-SWEEP = (6.2, 2.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
+SWEEP = (5.95, 2.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
 DRAIN = (1.05, 0.8)                          # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 

@@ -510,8 +510,15 @@ def animation():
         # (the Azure Dragon's head leads: as it dips, its neck and shoulders bend back against the dip, so the body behind
         #  runs on level and follows it down, instead of the whole length swinging up about the head)
         dip = f" - query.property('bw:pitch') * {1 / 12:.4f}" if NAME != "water_dragon" and i < 12 else ""
+        # (the Azure Dragon's body can lie along the way its head has come: bw:k0..k6 are the bend, degrees a joint, at
+        #  seven points down it - the script reads them off the path - and bw:flat lays its own resting S-curve straight)
+        follow = ""
+        if NAME != "water_dragon":
+            j = min(5, i * 6 // SEGS); x0 = j * SEGS / 6; w = (i - x0) / (SEGS / 6)
+            follow = f" + query.property('bw:k{j}') * {1 - w:.3f} + query.property('bw:k{j + 1}') * {w:.3f} - query.property('bw:flat') * {REST_Y[i]:.2f}"
+            if i >= 6: dip += f" - query.property('bw:flat') * {REST[i]:.2f}"
         bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}{dip}",
-                                          f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}", 0],
+                                          f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}{follow}", 0],
                              "scale": f"math.clamp((query.life_time * 25 - {i * 0.3:.2f}) / 3, 0.01, 1)" if NAME == "water_dragon" else
                                       # (the Azure Dragon can come out of a gate: only so many segments of it are through, `bw:emerge`; the one
                                       #  passing through it swells out from its front edge)
