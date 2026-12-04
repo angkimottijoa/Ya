@@ -2,27 +2,63 @@
  "format_version": "1.21.0",
  "minecraft:entity": {
   "description": {
-   "identifier": "bw:jujak_flood",
+   "identifier": "bw:jujak_river",
    "is_spawnable": false,
    "is_summonable": true,
    "is_experimental": false,
    "properties": {
-    "bw:r": {
+    "bw:phase": {
      "type": "float",
      "range": [
-      0.05,
-      24.0
+      -100000.0,
+      100000.0
      ],
-     "default": 0.5,
+     "default": 0.0,
      "client_sync": true
     },
-    "bw:h": {
+    "bw:pitch": {
+     "type": "float",
+     "range": [
+      -90.0,
+      90.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:len": {
      "type": "float",
      "range": [
       0.0,
       8.0
      ],
+     "default": 1.0,
+     "client_sync": true
+    },
+    "bw:wid": {
+     "type": "float",
+     "range": [
+      0.0,
+      2.0
+     ],
+     "default": 1.0,
+     "client_sync": true
+    },
+    "bw:v": {
+     "type": "float",
+     "range": [
+      0.0,
+      1.0
+     ],
      "default": 0.0,
+     "client_sync": true
+    },
+    "bw:fade": {
+     "type": "float",
+     "range": [
+      0.0,
+      2.0
+     ],
+     "default": 1.0,
      "client_sync": true
     }
    }
@@ -68,7 +104,7 @@
    },
    "minecraft:fire_immune": {},
    "minecraft:timer": {
-    "time": 3,
+    "time": 2,
     "looping": false,
     "time_down_event": {
      "event": "bw:despawn"
