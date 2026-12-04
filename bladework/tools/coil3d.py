@@ -19,10 +19,10 @@ from rig import _rot
 
 FX = np.array([-1.0, 1.0, 1.0])
 DT = 0.05                                    # (key spacing)
-END = 2.1                                    # (the whole effect, seconds)
+END = 1.6                                    # (the whole effect, seconds)
 TIMES = [round(k * DT, 3) for k in range(int(END / DT) + 1)]
-L = 7.0                                      # (how far on the wielder flies while drawing it, blocks)
-LOOPS = 3.0
+L = 13.0                                     # (how far on the wielder flies while drawing it, blocks)
+LOOPS = 5.0
 BETA = math.radians(60)                      # (how far the loops lean out of the dash's vertical plane)
 TEX = 112                                    # (the atlas, nominal: each ribbon painted as one long strip down it)
 TEXH = 512
@@ -31,18 +31,18 @@ DEBUG = False                                # (stage one: flat colours per laye
 
 # name, segments, radius x, width (blocks), phase (rad), offset along the loops' normal (blocks), time lag (s), start s, twists, spin (rev/s), colour row
 STRANDS = [
-    ("main",   96, 1.00, 0.60, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
-    ("second", 68, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
-    ("thread", 60, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
+    ("main",   150, 1.00, 0.60, 0.0,  0.00,  0.00, 0.08, 0.0, 1.0, 0),
+    ("second", 96, 0.72, 0.22, 1.0,  0.45,  0.07, 0.10, 1.0, 1.3, 1),
+    ("thread", 84, 1.25, 0.12, -0.6, -0.45, 0.03, 0.14, 0.0, 1.6, 2),
 ]
-TH = 1.0                                     # (drawn: the wielder flies on through the air, the spear's point wheeling round them, and
+TH = 0.75                                    # (drawn: the wielder flies on through the air, the spear's point wheeling round them, and
                                              #  the water is left only where the point has been - nothing at first, the line running
                                              #  on and on behind it until it is one great winding coil, done at TH)
-HOLD = 1.25                                  # (it holds, wound round and turning, until here)
-RISE = (1.2, 1.5)                            # (then lifts, still turning)
+HOLD = 0.85                                  # (it holds, wound round and turning, until here)
+RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
-PLUNGE = (1.6, 1.9)                          # (and drives down into the ground, head first)
-DRAIN = (1.85, 0.25)                         # (what is left above ground runs out after it)
+PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
+DRAIN = (0.85, 0.65)                         # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 
 def _ease_out(x): x = min(max(x, 0.0), 1.0); return 1 - (1 - x) ** 2
@@ -51,7 +51,7 @@ def _ease_in(x): x = min(max(x, 0.0), 1.0); return x * x
 
 def _draw(x): x = min(max(x, 0.0), 1.0); return 0.75 * x + 0.25 * x * x * (3 - 2 * x)
 def head(t): return _draw(t / TH)                          # (how far along its way the spear's point has drawn it: near even, easing in and out a little)
-def tail(t): return _ease_in((t - DRAIN[0]) / DRAIN[1])   # (how far it has drained from the start)
+def tail(t): x = min(max((t - DRAIN[0]) / DRAIN[1], 0.0), 1.0); return 0.8 * x + 0.2 * x * x   # (how far the break has run along it from the start)
 def head_inv(h):
     h = min(max(h, 0.0), 1.0); a, b = 0.0, 1.0
     for _ in range(40):
@@ -59,7 +59,7 @@ def head_inv(h):
         if _draw(m) < h: a = m
         else: b = m
     return (a + b) / 2 * TH
-def tail_inv(h): return DRAIN[0] + DRAIN[1] * math.sqrt(min(max(h, 0.0), 1.0))
+def tail_inv(h): h = min(max(h, 0.0), 1.0); return DRAIN[0] + DRAIN[1] * (-0.8 + math.sqrt(0.64 + 0.8 * h)) / 0.4
 def _ph(t, a, b): return min(max((t - a) / (b - a), 0.0), 1.0)
 
 
@@ -76,10 +76,10 @@ def ring_axes(s, t):
     normal (m). Not all upright: drawn at changing slants - some standing, some lying near flat, leaning every way -
     and once drawn, as they turn, each layer rocks on its own over to another slant, so they cross one another."""
     _, u, n, d = axes()
-    a = math.radians(58) * math.sin(2 * math.pi * 0.45 * s + 0.5)                       # (as drawn: standing, then leaning over, then flat the other way)
+    a = math.radians(58) * math.sin(2 * math.pi * 0.8 * s + 0.5)                       # (as drawn: standing, then leaning over, then flat the other way)
     k = _ph(t, TH - 0.05, TH + 0.25); k = k * k * (3 - 2 * k)
-    a += k * math.radians(32) * math.sin(2 * math.pi * 1.1 * s + 2.2) * (0.6 + 0.4 * math.sin(2 * math.pi * 0.9 * (t - TH)))   # (rocking over as it turns)
-    b = math.radians(20) * math.sin(2 * math.pi * 0.7 * s + 1.4) * (0.4 + 0.6 * k)          # (and yawing a little, so the layers aren't all on one axis)
+    a += k * math.radians(32) * math.sin(2 * math.pi * 1.8 * s + 2.2) * (0.6 + 0.4 * math.sin(2 * math.pi * 0.9 * (t - TH)))   # (rocking over as it turns)
+    b = math.radians(20) * math.sin(2 * math.pi * 1.2 * s + 1.4) * (0.4 + 0.6 * k)          # (and yawing a little, so the layers aren't all on one axis)
     dd = math.cos(b) * d + math.sin(b) * n; nn = np.cross(dd, u); nn /= np.linalg.norm(nn)
     if nn @ n < 0: nn = -nn
     e = math.cos(a) * u + math.sin(a) * nn; m = np.cross(dd, e); m /= np.linalg.norm(m)
@@ -97,7 +97,7 @@ def centre(s, t):
     ri = _ease_out(_ph(t, *RISE)); gm = _ph(t, *GATHER); gm = gm * gm * (3 - 2 * gm)
     sg = s + (1.0 - s) * 0.7 * gm                                                       # (the loops bunching up toward one place)
     kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)
-    return f * (1.0 + L * sg) + u * (2.0 + 1.6 * math.sin(math.pi * min(max(sg, 0), 1)) ** 0.9 + 0.5 * kick + 0.9 * ri) + l * 1.3 * math.sin(2 * math.pi * 0.75 * sg) * (1 - gm)
+    return f * (1.0 + L * sg) + u * (2.0 + 2.2 * math.sin(math.pi * min(max(sg, 0), 1)) ** 0.9 + 0.5 * kick + 0.9 * ri) + l * 1.8 * math.sin(2 * math.pi * 1.2 * sg) * (1 - gm)
 
 
 def point(s, t, st):
@@ -110,6 +110,13 @@ def point(s, t, st):
     phi = 2 * math.pi * LOOPS * s + ph - 2 * math.pi * spin * _soft(tt - TH) - 2 * math.pi * 0.6 * gm * gm     # (turning once it is drawn; faster as it gathers)
     kick = min(max((s - 0.9) / 0.1, 0.0), 1.0) ** 2 * (1 - gm)
     c = centre(s, t)
+    # breaking: the stretch just ahead of the break rears up and out, then crashes over and down as the break reaches it
+    if t > DRAIN[0]:
+        q = (s - tail(tt)) / 0.14
+        if -0.3 < q < 1.0:
+            rr = math.sin(math.pi * min(max(q, 0.0), 1.0)) ** 1.5; fall = min(max(-q / 0.3, 0.0), 1.0) if q < 0 else 0.0
+            ramp = _ph(t, DRAIN[0], DRAIN[0] + 0.1); rr *= ramp; fall *= ramp
+            R *= 1 + 0.4 * rr + 0.25 * fall; c = c + u * (0.5 * rr - 1.2 * fall * fall)
     # driven down, head first: each stretch of it starting down as the one ahead of it has gone, and on into the ground
     x_ = min(max(pl * 1.6 - 0.6 * (1 - s), 0.0), 1.0); dn = x_ * x_ * x_ * (10 - 15 * x_ + 6 * x_ * x_) * (5.6 + 1.2 * rx)   # (smooth at both ends: no kink)
     c = c - u * dn
@@ -192,7 +199,7 @@ def geometry():
                    "down": {"uv": [CREST[1], round(v0, 3)], "uv_size": [cw, round(v1 - v0, 3)]}}}]})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.azure_coil", "texture_width": TEX, "texture_height": TEX if DEBUG else TEXH,
-                        "visible_bounds_width": 12, "visible_bounds_height": 7, "visible_bounds_offset": [0, 1.5, -4]},
+                        "visible_bounds_width": 34, "visible_bounds_height": 14, "visible_bounds_offset": [0, 2.5, -7.5]},
         "bones": bones}]}
 
 
@@ -200,7 +207,7 @@ def _lerp(a, b, f): return [x + (y - x) * f for x, y in zip(a, b)]
 
 
 SD = {st[0]: st for st in STRANDS}
-FINE = sorted(set(TIMES) | {round(PLUNGE[0] + k * 0.02, 3) for k in range(int((PLUNGE[1] - PLUNGE[0]) / 0.02) + 1)})   # (closer keys while it drives down)
+FINE = sorted(set(TIMES) | {round(DRAIN[0] + k * 0.025, 3) for k in range(int(DRAIN[1] / 0.025) + 1)} | {round(k * 0.025, 3) for k in range(int(TH / 0.025) + 1)})   # (closer keys while it drives down)
 CREST_ON = False                                                                # (a row of crest cards on main: tried; flat plates on a curve read as broken blocks, so its rim is painted as thin lines instead)
 CRW = 0.15                                                                      # (the crest's height, blocks)
 CREST = (96, 104, 8)                                                            # (its strip: front column, back column, width)
@@ -291,7 +298,10 @@ def animation():
         ts = sorted(set(kt) | {head_inv(s), head_inv(s + ds), tail_inv(s - 0.12), tail_inv(s), head_inv(s) - 0.001, tail_inv(s) + 0.001})
         bones[f"crest{j}"] = {"position": pos, "rotation": rot, "scale": {f"{t:.4f}": scale(t) for t in ts if 0 <= t <= END}}
     animation.worst = worst
-    return {"format_version": "1.8.0", "animations": {"animation.bw.azure_coil.coil": {"animation_length": END, "bones": bones}}}
+    # turned to face the way it was cast, whatever the entity's own body is turned to (a body turns slowly after a spawn,
+    # so it can't be trusted): the root is set to the cast yaw less the body's
+    face = {"loop": True, "bones": {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}}}
+    return {"format_version": "1.8.0", "animations": {"animation.bw.azure_coil.coil": {"animation_length": END, "bones": bones}, "animation.bw.azure_coil.face": face}}
 
 
 def texture():
@@ -647,10 +657,11 @@ def write(rp, bp, root=None):
     json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": "bw:azure_coil", "materials": {"default": "entity_alphatest"},
         "textures": {"default": "textures/entity/bw_azure_coil"}, "geometry": {"default": "geometry.bw.azure_coil"},
-        "animations": {"coil": "animation.bw.azure_coil.coil"}, "scripts": {"animate": ["coil"]},
+        "animations": {"coil": "animation.bw.azure_coil.coil", "face": "animation.bw.azure_coil.face"}, "scripts": {"animate": ["coil", "face"]},
         "render_controllers": ["controller.render.bw.water_dragon"]}}}, open(os.path.join(rp, "entity", "bw_azure_coil.entity.json"), "w"), indent=1)
     json.dump({"format_version": "1.21.0", "minecraft:entity": {
-        "description": {"identifier": "bw:azure_coil", "is_spawnable": False, "is_summonable": True, "is_experimental": False},
+        "description": {"identifier": "bw:azure_coil", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
+                        "properties": {"bw:yaw": {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True}}},
         "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
         "components": {
             "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},

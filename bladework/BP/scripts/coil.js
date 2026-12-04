@@ -1,7 +1,7 @@
-// The Azure Spear's sneak + attack: water coils round the dash, turns, lifts, draws in on itself and is driven into
-// the ground (the model: bw:azure_coil, tools/coil3d.py). This throws its foam: glassy drops, white clumps, torn fans
+// The Azure Spear's sneak + attack: the spear's point draws water round the wielder as they fly, it turns, and then
+// breaks like a wave (the model: bw:azure_coil, tools/coil3d.py). This throws its foam: glassy drops, white clumps, torn fans
 // and spray, each where the coil is at that tick and as it is moving then - torn off its running head, flung off its
-// turning rims, falling as it lifts, and bursting up where it strikes the ground.
+// turning rims and breaking off them as white crests, and crashing into white all along it as it breaks like a wave.
 import { MolangVariableMap } from "@minecraft/server";
 import { COIL } from "./coil_data.js";
 import { alive, facing, rightOf, after, sfx, shake, effect, hurl } from "./util.js";
@@ -19,7 +19,7 @@ export function azureCoil(player, st, cur, h, base) {
   const W = v => ({ x: o.x + r.x * v[0] + f.x * v[2], y: o.y + v[1], z: o.z + r.z * v[0] + f.z * v[2] });      // (right, up, forward) -> the world
   const D = v => ({ x: r.x * v[0] + f.x * v[2], y: v[1], z: r.z * v[0] + f.z * v[2] });
   let coil = null;
-  try { coil = dim.spawnEntity("bw:azure_coil", o); coil.teleport(o, { rotation: { x: 0, y: player.getRotation().y } }); } catch { coil = null; }
+  try { coil = dim.spawnEntity("bw:azure_coil", o); coil.teleport(o, { rotation: { x: 0, y: player.getRotation().y } }); coil.setProperty("bw:yaw", player.getRotation().y); } catch { /* (no coil, or an older pack) */ }
   after(Math.ceil(COIL.end * 20) + 2, () => { try { if (alive(coil)) coil.remove(); } catch { /* gone */ } });
   // the wielder flies it: carried on through the air at the middle of the rings, the spear's point wheeling round them and
   // the water left behind where it has been - stopping short if a wall is in the way, then coming down slowly
@@ -52,7 +52,7 @@ export function azureCoil(player, st, cur, h, base) {
   };
   const tangent = (S, k, s) => { const a = sample(S, k, Math.max(0, s - 0.03)).p, b = sample(S, k, Math.min(1, s + 0.01)).p; return [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; };
 
-  const PH = COIL.ph, hitAt = new Map(), entered = {}, impact = { at: null }; let tick = 0;
+  const PH = COIL.ph, hitAt = new Map(); let tick = 0;
   const strike = (p, rad, dmg, gap, then) => {
     for (const e of h.near(p, rad)) {
       if ((hitAt.get(e.id) ?? -99) > tick - gap) continue;
@@ -63,8 +63,7 @@ export function azureCoil(player, st, cur, h, base) {
   const END = Math.round(COIL.end * 20);
   for (let k = 1; k <= END; k++) after(k, () => {
     if (!alive(player)) return;
-    tick = k; const t = k / 20, run = t < PH.th + 0.08, hold = !run && t < PH.rise[0], rise = t >= PH.rise[0] && t < PH.plunge[0],
-      gather = false, plunge = t >= PH.plunge[0];
+    tick = k; const t = k / 20, run = t < PH.th + 0.04, brk = t >= PH.drain[0], hold = !run && !brk;
     for (const [name, S] of Object.entries(COIL.strands)) {
       const T = S.ticks[k], w = W8[name], lo = T.lo, hi = Math.min(T.hi, 1);
       if (hi - lo < 0.02) continue;
@@ -86,7 +85,7 @@ export function azureCoil(player, st, cur, h, base) {
         if (name === "main") strike(P, 1.8, base * 0.5, 6, e => effect(e, "slowness", 30, 1));
       }
       // 2. along it: what comes off the turning water now - how much, and what, depends on what it is doing
-      const n = Math.round((run ? 1.5 : hold ? 2.5 : rise ? 2.5 : gather ? 3 : 1.5) * w + Math.random());
+      const n = Math.round((run ? 2 : hold ? 3 : 1.5) * w + Math.random());
       for (let j = 0; j < n; j++) {
         const s = rnd(lo, hi), Q = sample(S, k, s), P = W(Q.p);
         if (P.y < floorY + 0.2) continue;
@@ -97,65 +96,57 @@ export function azureCoil(player, st, cur, h, base) {
           else if (roll < 0.66) piece("chunk", rim, jit(add(out, vn, 0.5), 0.5), rnd(0.35, 0.55), rnd(1.5, 3), rnd(0.45, 0.6));
           else if (roll < 0.8) piece("puff", rim, jit(add(out, { x: 0, y: 0.3, z: 0 }), 0.5), rnd(0.55, 1.0), rnd(0.4, 1.2), rnd(0.55, 0.85));
           else piece("mist", P, jit(add(vn, out, -0.2), 0.6), rnd(0.8, 1.3), rnd(0.3, 0.8), rnd(0.6, 0.85));
-        } else if (rise) {                                                    // lifting: water running off it and falling, clumps left hanging under it
-          if (roll < 0.6) piece("drop", add(P, out, rnd(-0.1, 0.2)), jit(add(add(vn, out, 0.3), { x: 0, y: -1.2, z: 0 }), 0.5), rnd(0.22, 0.42), rnd(1, 3), rnd(0.55, 0.9));
-          else if (roll < 0.8) piece("puff", add(P, { x: 0, y: -0.2, z: 0 }), jit({ x: 0, y: -0.3, z: 0 }, 0.6), rnd(0.5, 0.9), rnd(0.3, 0.8), rnd(0.6, 0.9));
-          else piece("mist", P, jit(out, 0.6), rnd(0.9, 1.4), rnd(0.2, 0.6), rnd(0.7, 0.9));
-        } else if (gather) {                                                  // drawing in: spray pulled in toward its axis, drops spun off fast
-          if (roll < 0.15) piece("scatter", rim, jit(add(vn, out, 0.4), 0.3), rnd(1.0, 1.6), Math.min(6, 1 + sp * 0.4), rnd(0.35, 0.5));
-          else if (roll < 0.4) piece("mist", add(P, out, rnd(0.5, 1.0)), jit(add(out, vn, -1.2), 0.3), rnd(0.8, 1.2), rnd(1.2, 2.2), rnd(0.4, 0.6));
-          else if (roll < 0.8) piece("drop", rim, jit(add(vn, out, rnd(0.1, 0.5)), 0.3), rnd(0.2, 0.38), Math.min(9, 2 + sp * rnd(0.5, 0.8)), rnd(0.4, 0.65));
-          else piece("chunk", rim, jit(add(vn, out, 0.4), 0.4), rnd(0.3, 0.5), rnd(2, 3.5), rnd(0.4, 0.55));
-        } else if (roll < 0.7) piece("drop", rim, jit(add(vn, out, 0.6), 0.6), rnd(0.2, 0.36), Math.min(7, 1 + sp * 0.4), rnd(0.4, 0.6));   // (driven down: a little torn off as it goes)
+        } else if (roll < 0.6) piece("drop", rim, jit(add(vn, out, 0.6), 0.6), rnd(0.2, 0.36), Math.min(7, 1 + sp * 0.4), rnd(0.4, 0.6));   // (breaking: a little torn off it all along)
+        else if (roll < 0.75) piece("puff", rim, jit(add(out, { x: 0, y: 0.4, z: 0 }), 0.5), rnd(0.6, 1.0), rnd(0.4, 1.0), rnd(0.5, 0.8));
+      }
+      // waves breaking off it as it turns: now and then a white crest curls over off the outside of a ring
+      if ((run || hold) && Math.random() < (hold ? 0.45 : 0.25) * w) {
+        const Q = sample(S, k, rnd(lo, hi)), P = W(Q.p), out = D(Q.out);
+        if (P.y > floorY + 0.3) piece("breaker", add(P, out, 0.3), jit(add(out, { x: 0, y: 0.3, z: 0 }), 0.3), rnd(1.0, 1.6) * (0.6 + 0.4 * w), rnd(0.8, 1.8), rnd(0.4, 0.55));
       }
       // spinning, the coils batter whoever stands in them
-      if ((hold || rise || gather) && name === "main" && k % 4 === 0) for (let j = 0; j < 4; j++) {
+      if (hold && name === "main" && k % 4 === 0) for (let j = 0; j < 4; j++) {
         const Q = sample(S, k, lo + (hi - lo) * (j + 0.5) / 4), P = W(Q.p);
         strike(P, 1.6, base * 0.35, 8, e => effect(e, "slowness", 30, 1));
       }
-      // 3. driven into the ground: where each stretch of it goes in, the water bursts up - the first time hugely
-      if (plunge) {
-        entered[name] ??= new Set(); const gone = entered[name], NS = T.p.length - 1;
-        let fresh = null;
-        for (let i = Math.ceil(lo * NS); i <= Math.floor(hi * NS); i++) if (!gone.has(i) && T.p[i][1] < 0.1) { gone.add(i); fresh = i; }
-        if (fresh === null) continue;
-        const q = T.p[fresh], g = W([q[0], 0, q[2]]), tg = D(tangent(S, k, fresh / NS)), flat = nrm({ x: tg.x, y: 0, z: tg.z });
-        if (!impact.at && name === "main") { impact.at = g; slam(g, flat); }
-        else {
-          piece("crown", { x: g.x, y: floorY + 0.35, z: g.z }, { x: 0, y: 1, z: 0 }, rnd(0.8, 1.3) * (0.6 + 0.4 * w), 0, 0.4);
-          for (const sd of [-1, 1]) if (Math.random() < 0.6 * w) piece("fan", { x: g.x, y: floorY + 0.15, z: g.z }, { x: flat.x * 0.5 + sd * flat.z, y: 0.08, z: flat.z * 0.5 - sd * flat.x }, rnd(0.9, 1.4), rnd(3.5, 5.5), 0.32);
-          for (let j = 0, m = Math.round(rnd(2, 4) * w); j < m; j++) piece("drop", { x: g.x, y: floorY + 0.2, z: g.z }, jit({ x: 0, y: 1.4, z: 0 }, 1.6), rnd(0.2, 0.4), rnd(3, 6), rnd(0.45, 0.7));
-          if (Math.random() < 0.4 * w) piece("puff", { x: g.x, y: floorY + 0.4, z: g.z }, jit({ x: 0, y: 0.6, z: 0 }, 0.8), rnd(0.7, 1.1), rnd(0.5, 1.2), rnd(0.55, 0.8));
+      // 3. breaking: it goes from where it began on to its end like a wave - at the break, the water crashes over into
+      //    white: breaking crests, clumps of foam, spray scattering, drops, mist hanging after; it strikes as it breaks
+      if (brk && T.lo < 0.999) {
+        const prevLo = S.ticks[k - 1].lo, m = Math.max(1, Math.round((T.lo - prevLo) * 14 * w + Math.random() * w));
+        for (let j = 0; j < m; j++) {
+          const s = rnd(prevLo, T.lo + 0.02), Q = sample(S, k, Math.min(s, 1)), P = W(Q.p), out = D(Q.out), tg = nrm(D(tangent(S, k, Math.min(s, 1)))), roll = Math.random();
+          if (P.y < floorY + 0.1) continue;
+          if (roll < 0.3) piece("breaker", add(P, out, 0.2), jit(add(add(out, tg, 0.4), { x: 0, y: 0.35, z: 0 }), 0.3), rnd(1.4, 2.2) * (0.6 + 0.4 * w), rnd(1, 2.2), rnd(0.45, 0.6));
+          else if (roll < 0.55) piece("puff", add(P, out, rnd(0, 0.4)), jit(add(out, { x: 0, y: 0.5, z: 0 }), 0.7), rnd(0.8, 1.5) * (0.6 + 0.4 * w), rnd(0.6, 1.6), rnd(0.6, 0.9));
+          else if (roll < 0.7) piece("scatter", P, jit(add(out, tg, 0.5), 0.6), rnd(1.1, 1.8), rnd(1.5, 3.5), rnd(0.4, 0.55));
+          else if (roll < 0.82) piece("fan", P, jit(add(tg, out, 0.7), 0.4), rnd(1.0, 1.6), rnd(3, 5), rnd(0.3, 0.4));
+          else piece("mist", P, jit(out, 0.6), rnd(1.0, 1.6), rnd(0.3, 0.7), rnd(0.7, 0.95));
+          for (let q = 0, c = Math.round(rnd(1, 3) * w); q < c; q++) piece("drop", P, jit(add(out, { x: 0, y: 0.6, z: 0 }), 1.2), rnd(0.2, 0.4), rnd(2.5, 6), rnd(0.5, 0.8));
+          if (name === "main") strike(P, 1.9, base * 0.7, 10, e => { effect(e, "slowness", 40, 1); const d = nrm({ x: out.x, y: 0, z: out.z }); after(1, () => { if (alive(e)) hurl(e, d, 0.6, 0.35); }); });
         }
+        if (name === "main" && k % 3 === 0) sfx(player, "bw.el_wave", 0.7, 0.8 + Math.random() * 0.3);
+        if (name === "main" && S.ticks[k - 1].lo < 0.97 && T.lo >= 0.97) burst(W(sample(S, k, 1).p));
       }
     }
   });
 
-  // the head striking the ground: a great crown, breaking waves and spray skidding out all round, foam left lying, and
-  // then the water it carried coming down as rain
-  function slam(g, flat) {
-    const G = (y = 0) => ({ x: g.x, y: floorY + y, z: g.z });
-    sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_wave", 1, 0.7); sfx(player, "bw.thud", 1, 0.6); shake(player, 0.9, 0.4);
-    piece("crown", G(1.0), { x: 0, y: 1, z: 0 }, rnd(2.6, 3.2), 0, 0.6);
-    after(2, () => piece("crown", G(0.6), { x: 0, y: 1, z: 0 }, rnd(1.6, 2.0), 0, 0.5));
+  // the last of it breaking: one great crash of white where it ended, spray and drops thrown all round, then a rain of them
+  function burst(g) {
+    sfx(player, "bw.el_splash", 1, 0.7); sfx(player, "bw.el_wave", 1, 0.6); shake(player, 0.5, 0.3);
     for (let j = 0; j < 6; j++) {
-      const a = j * 1.047 + rnd(-0.3, 0.3), d = { x: Math.cos(a), y: 0.07, z: Math.sin(a) };
-      piece("fan", G(0.15), add(d, flat, 0.4), rnd(1.2, 1.8), rnd(4.5, 7), rnd(0.32, 0.42));
-      if (j % 2 === 0) piece("breaker", add(G(0.6), d, 0.8), { x: d.x, y: 0.25, z: d.z }, rnd(1.6, 2.2), rnd(2, 3.5), rnd(0.45, 0.6));
+      const a = j * 1.047 + rnd(-0.3, 0.3), d = { x: Math.cos(a), y: 0.3, z: Math.sin(a) };
+      piece("breaker", add(g, d, 0.5), d, rnd(1.8, 2.6), rnd(2, 3.5), rnd(0.5, 0.65));
+      piece("scatter", g, { x: d.x, y: rnd(0.5, 1.3), z: d.z }, rnd(1.4, 2.2), rnd(2.5, 4.5), rnd(0.45, 0.6));
     }
-    for (let j = 0; j < 5; j++) { const a = rnd(0, 6.283); piece("puff", add(G(0.5), { x: Math.cos(a), y: 0, z: Math.sin(a) }, rnd(0.3, 1.2)), jit({ x: Math.cos(a), y: 1.2, z: Math.sin(a) }, 0.6), rnd(0.9, 1.5), rnd(1, 2.5), rnd(0.65, 0.9)); }
-    for (let j = 0; j < 16; j++) { const a = rnd(0, 6.283), e = rnd(0.6, 2.2); piece("drop", G(0.4), { x: Math.cos(a), y: e, z: Math.sin(a) }, rnd(0.22, 0.45), rnd(5, 9), rnd(0.6, 0.95)); }
-    for (let j = 0; j < 6; j++) { const a = j * 1.047 + rnd(-0.4, 0.4); piece("scatter", G(rnd(0.6, 1.6)), { x: Math.cos(a), y: rnd(0.5, 1.3), z: Math.sin(a) }, rnd(1.4, 2.2), rnd(2.5, 4.5), rnd(0.45, 0.6)); }   // (spray scattering every way)
-    for (let j = 0; j < 3; j++) piece("beads", G(0.3), jit({ x: Math.cos(j * 2.1), y: 0.9, z: Math.sin(j * 2.1) }, 0.4), rnd(1.0, 1.3), rnd(6, 8), 0.28);
-    after(2, () => { for (let j = 0; j < 2; j++) piece("lace", add(G(0.04), flat, rnd(-0.8, 1.2)), { x: 1, y: 0, z: 0 }, rnd(1.3, 1.9), 0, 0.95); });
-    for (let j = 0; j < 12; j++) after(4 + j, () => {                         // the rain of what it threw up
-      for (let q = 0, m = j < 6 ? 3 : 2; q < m; q++) { const a = rnd(0, 6.283), d = rnd(0.3, 3.2); piece("drop", { x: g.x + Math.cos(a) * d, y: floorY + rnd(2.0, 3.8), z: g.z + Math.sin(a) * d }, jit({ x: 0, y: -1, z: 0 }, 0.3), rnd(0.2, 0.36), rnd(1, 2.5), rnd(0.35, 0.55)); }
-      if (j % 4 === 0) piece("mist", G(rnd(0.8, 1.6)), jit({ x: 0, y: 0.2, z: 0 }, 0.8), rnd(1.2, 1.8), rnd(0.2, 0.5), 0.8);
+    for (let j = 0; j < 5; j++) { const a = rnd(0, 6.283); piece("puff", add(g, { x: Math.cos(a), y: 0, z: Math.sin(a) }, rnd(0.3, 1.2)), jit({ x: Math.cos(a), y: 0.8, z: Math.sin(a) }, 0.6), rnd(1.0, 1.7), rnd(1, 2.5), rnd(0.65, 0.9)); }
+    for (let j = 0; j < 14; j++) { const a = rnd(0, 6.283); piece("drop", g, { x: Math.cos(a), y: rnd(0.4, 1.8), z: Math.sin(a) }, rnd(0.22, 0.45), rnd(4, 8), rnd(0.6, 0.95)); }
+    for (let j = 0; j < 10; j++) after(3 + j, () => {
+      for (let q = 0; q < 2; q++) { const a = rnd(0, 6.283), d = rnd(0.3, 3.0); piece("drop", { x: g.x + Math.cos(a) * d, y: g.y + rnd(1.0, 2.5), z: g.z + Math.sin(a) * d }, jit({ x: 0, y: -1, z: 0 }, 0.3), rnd(0.2, 0.36), rnd(1, 2.5), rnd(0.35, 0.55)); }
     });
-    strike(G(0.5), 3.6, base * 1.8, 20, e => {
+    strike(g, 3.2, base * 1.4, 20, e => {
       effect(e, "slowness", 60, 2);
       const dx = e.location.x - g.x, dz = e.location.z - g.z, l = Math.hypot(dx, dz);
-      after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: dx / l, z: dz / l } : { x: f.x, z: f.z }, 0.9, 0.45); });
+      after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: dx / l, z: dz / l } : { x: f.x, z: f.z }, 0.9, 0.4); });
     });
   }
 }

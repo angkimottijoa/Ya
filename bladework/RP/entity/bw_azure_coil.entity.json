@@ -13,11 +13,13 @@
     "default": "geometry.bw.azure_coil"
    },
    "animations": {
-    "coil": "animation.bw.azure_coil.coil"
+    "coil": "animation.bw.azure_coil.coil",
+    "face": "animation.bw.azure_coil.face"
    },
    "scripts": {
     "animate": [
-     "coil"
+     "coil",
+     "face"
     ]
    },
    "render_controllers": [

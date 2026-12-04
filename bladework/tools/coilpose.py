@@ -10,7 +10,7 @@ from rig import fk, point
 
 TIP, BUTT = (-6, 13, -28), (-6, 13, 8)          # (on the held spear, rightItem space: its point, and the shaft behind the hand)
 SHOULDER = ("rightArm", (-5, 22, 0))
-KEYS = 0.025                                     # (a key every so often: the point wheels round fast)
+KEYS = 0.0125                                    # (a key every so often: the point wheels round fast)
 # what is solved: root tumble (x), root turn (y), waist lean, waist twist, arm (x, y, z), forearm, wrist (x)
 LO = np.array([-75.0, -1e9, -25, -70, -200, -60, -40, -110, -60])
 HI = np.array([75.0, 1e9, 35, 70, 70, 60, 140, 0, 90])
@@ -51,8 +51,8 @@ def solve(P, to_rig, base, v0, goal, prev):
 
 
 def keys(P, to_rig, S):
-    """The key poses of azure.coil: drawing the coil (0 .. TH), then the point swept down as the coil is driven into the
-    ground, and back to the stance."""
+    """The key poses of azure.coil: drawing the coil (0 .. TH), then the spear flung out wide as it breaks, and back to the
+    stance."""
     base = P(S, la=[-40, 0, -70], lf=-20, **dict(ll=[-40, -6, -3], ls=70, rl=[-10, 16, 5], rs=60))   # (off arm out for balance, knees drawn up in the air)
     out = []; v = np.array([0.0, 0.0, 8, 0, -90, 0, 60, -20, 20]); prev = v.copy(); worst = 0.0
     n = int(round(coil3d.TH / KEYS))
@@ -62,9 +62,9 @@ def keys(P, to_rig, S):
         tip = _tip(to_rig, _pose(P, base, v))[0]; worst = max(worst, float(np.linalg.norm(tip - goal)))
         prev = v.copy(); out.append((round(t, 3), _pose(P, base, [round(float(x), 1) for x in v])))
     keys.worst = worst
-    last = out[-1][1]; turn = round(float(v[1]) / 360) * 360       # (land facing as it began: the nearest whole turn)
-    down = P(base, root=[0, turn, 0], w=[30, 10, 0], ra=[-150, 0, 20], rf=-10, it=[60, 0, 0], grip=False, **dict(ll=[-30, -6, -3], ls=50, rl=[0, 16, 5], rs=40))
-    stab = P(down, ra=[-40, 0, 10], rf=-6, it=[80, 0, 0], w=[40, 0, 0])
-    out += [(round(coil3d.TH + 0.18, 3), down), (round(coil3d.PLUNGE[0] + 0.02, 3), stab), (round(coil3d.PLUNGE[0] + 0.12, 3), stab),
-            (round(coil3d.PLUNGE[0] + 0.4, 3), P(S, root=[0, turn, 0]))]
+    turn = round(float(v[1]) / 360) * 360       # (land facing as it began: the nearest whole turn)
+    # done: the spear swept out wide and held, the arm flung back, as the coil breaks behind; then the stance
+    flung = P(base, root=[0, turn, 0], w=[-10, -35, 0], ra=[-100, 0, 110], rf=-6, it=[10, 0, 0], grip=False, **dict(ll=[-30, -6, -3], ls=50, rl=[0, 16, 5], rs=40))
+    out += [(round(coil3d.TH + 0.12, 3), flung), (round(coil3d.DRAIN[0] + 0.25, 3), P(flung, w=[-4, -42, 0])),
+            (round(coil3d.DRAIN[0] + 0.55, 3), P(S, root=[0, turn, 0]))]
     return out

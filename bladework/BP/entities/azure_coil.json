@@ -5,7 +5,18 @@
    "identifier": "bw:azure_coil",
    "is_spawnable": false,
    "is_summonable": true,
-   "is_experimental": false
+   "is_experimental": false,
+   "properties": {
+    "bw:yaw": {
+     "type": "float",
+     "range": [
+      -720.0,
+      720.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    }
+   }
   },
   "component_groups": {
    "bw:gone": {
@@ -48,7 +59,7 @@
    },
    "minecraft:fire_immune": {},
    "minecraft:timer": {
-    "time": 2.6,
+    "time": 2.1,
     "looping": false,
     "time_down_event": {
      "event": "bw:despawn"
