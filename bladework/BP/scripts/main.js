@@ -19,6 +19,8 @@ import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
 import { openMenu, toggleMode } from "./menu.js";
 import { tigerClaw } from "./tiger.js";
+import { vermilion } from "./jujak.js";
+import { action } from "./living.js";
 
 const CODEX = "bw:combat_codex";
 const isPlayer = e => e?.typeId === "minecraft:player";
@@ -164,5 +166,6 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines
   else if (ev.id === "bw:claw") tigerClaw(player, clawHelp(player));                                  // the White Tiger's claw marks, on their own (a test)
+  else if (ev.id === "bw:jujak") vermilion(player, clawHelp(player), 7, name => action(player, getState(player), name, now()));   // the Vermilion Bird's art, on its own (a test)
   else if (ev.id === "bw:veil") { const st = getState(player); setStunVeil(st, true); system.runTimeout(() => setStunVeil(st, false), 60); }
 }));

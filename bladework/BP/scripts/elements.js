@@ -7,7 +7,9 @@
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
 import { MolangVariableMap } from "@minecraft/server";
 import { azureCoil } from "./coil.js";
-import { alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke } from "./util.js";
+import { vermilion } from "./jujak.js";
+import { action } from "./living.js";
+import { now, alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke } from "./util.js";
 import { CFG } from "./config.js";
 
 const T = (main, alt, deep) => ({ main, alt, deep });
@@ -497,6 +499,7 @@ function azureDragon(player, st, cur, h, th, base) {
  */
 export function elementSkill(player, st, cur, h) {
   const el = cur.w.el, th = ELEMENTS[el].palette[3], dim = player.dimension, base = cur.w.dmg;
+  if (cur.move.jujak) { vermilion(player, h, base, name => action(player, st, name, now()), () => alive(player) && st.cur === cur); return; }   // (the Ember Dagger's sneak-twice art: jujak.js)
   if (cur.move.coil) { sfx(player, "bw.el_wave", 0.9, 0.8); sfx(player, "bw.el_swish", 1, 0.7); azureCoil(player, st, cur, h, base); return; }   // (the Azure Spear's sneak + attack: its own water, tools/coil3d.py)
   const live = () => alive(player) && st.cur === cur;
   const climax = { tide: 6, azure: 6, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon takes shape as its currents have gathered)
