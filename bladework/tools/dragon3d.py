@@ -507,7 +507,10 @@ def animation():
         # a wave runs down the chain, up and down and side to side; and each segment swells out of nothing in turn, head
         # first, in the dragon's first second - the body growing out of the gathered water
         sw = " * query.property('bw:sway')" if NAME != "water_dragon" else ""                     # (the Azure Dragon's undulation can swell)
-        bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}",
+        # (the Azure Dragon's head leads: as it dips, its neck and shoulders bend back against the dip, so the body behind
+        #  runs on level and follows it down, instead of the whole length swinging up about the head)
+        dip = f" - query.property('bw:pitch') * {1 / 12:.4f}" if NAME != "water_dragon" and i < 12 else ""
+        bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}{dip}",
                                           f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}", 0],
                              "scale": f"math.clamp((query.life_time * 25 - {i * 0.3:.2f}) / 3, 0.01, 1)" if NAME == "water_dragon" else
                                       # (the Azure Dragon can come out of a gate: only so many segments of it are through, `bw:emerge`; the one

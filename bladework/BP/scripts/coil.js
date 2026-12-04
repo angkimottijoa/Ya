@@ -212,7 +212,7 @@ export function azureCoil(player, st, cur, h, base) {
 
   // the dragon: on the ring round the wielder (the one its body makes wound 10 degrees a joint, the knot sat on it),
   // `deg` from their front toward their right - it comes out at 300 (left, a little ahead) and runs round behind to 90
-  let dragon = null, dprev = null, dhead = null, dway = null, emerge = 0, dsz = 0.35;     // (it comes out small and grows as it goes)
+  let dragon = null, dprev = null, dhead = null, dway = null, emerge = 0, dsz = 0.35, dpitch = 0, dgape = 0.7;     // (it comes out small and grows as it goes)
   const onRing = deg => { const a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); return { x: Hw.x + (f.x * c + r.x * sn) * RK, y: Hw.y - 0.2, z: Hw.z + (f.z * c + r.z * sn) * RK }; };
   const steer = (p, coil, sway) => {
     const d = dprev ? { x: p.x - dprev.x, y: p.y - dprev.y, z: p.z - dprev.z } : { x: -f.x - r.x * 0.5, y: 0, z: -f.z - r.z * 0.5 }, hl = Math.hypot(d.x, d.z) || 1;
@@ -222,7 +222,8 @@ export function azureCoil(player, st, cur, h, base) {
     if (!dragon) return;
     try {
       dragon.teleport(p, { rotation: { x: 0, y: Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI } });
-      dragon.setProperty("bw:pitch", Math.max(-50, Math.min(50, -Math.atan2(d.y, hl) * 57))); dragon.setProperty("bw:coil", coil * CFG.DRAGON_COIL);
+      dpitch += (Math.max(-14, Math.min(14, -Math.atan2(d.y, hl) * 57)) - dpitch) * 0.3;      // (a gentle tilt, eased: never a plunge)
+      dragon.setProperty("bw:pitch", dpitch); dragon.setProperty("bw:gape", dgape); dragon.setProperty("bw:coil", coil * CFG.DRAGON_COIL);
       dragon.setProperty("bw:emerge", Math.min(99, emerge)); dragon.setProperty("bw:sway", sway); dragon.setProperty("bw:size", dsz);
     } catch { /* gone */ }
   };
@@ -231,7 +232,7 @@ export function azureCoil(player, st, cur, h, base) {
     if (!live()) return;
     const p = onRing(300); emerge = 0.3;
     dsz = 0.35;
-    try { dragon = dim.spawnEntity("bw:azure_dragon", p); dragon.setProperty("bw:size", dsz); dragon.setProperty("bw:gape", 0.7); } catch { dragon = null; }
+    try { dragon = dim.spawnEntity("bw:azure_dragon", p); dragon.setProperty("bw:size", dsz); dragon.setProperty("bw:gape", dgape); } catch { dragon = null; }
     dprev = null; steer(p, 10 * dsz, 0.15);
     sfx(player, "bw.el_roar", 1, 0.9); sfx(player, "bw.el_geyser", 0.8, 0.8); shake(player, 0.6, 0.4);
     for (let j = 0; j < 10; j++) { const u = rnd(-1, 1), q = rnd(0, 6.283), d = { x: Math.sqrt(1 - u * u) * Math.cos(q), y: u, z: Math.sqrt(1 - u * u) * Math.sin(q) }; piece(j % 2 ? "scatter" : "drop", add(Kw, d, 0.9), d, j % 2 ? rnd(1.0, 1.6) : rnd(0.25, 0.4), rnd(4, 7), rnd(0.4, 0.6)); }
@@ -289,14 +290,14 @@ export function azureCoil(player, st, cur, h, base) {
     if (!alive(player) || st.cur !== cur) return;
     const x = i / SWN;
     if (!from) from = { ...player.location };
-    const D = 40 * (1 - Math.pow(1 - x, 1.5)), dn = Math.max(0, from.y - floorY - 0.2) * x * x;
+    const D = 40 * (0.3 * x + 0.7 * (1 - Math.pow(1 - x, 1.6))), dn = Math.max(0, from.y - floorY - 0.2) * sm(x);   // (on at speed to the end; down to the ground at a shallow slant)
     const feet = { x: from.x + f.x * D, y: from.y - dn, z: from.z + f.z * D };
     if (flying && !solid(feet) && !solid({ x: feet.x, y: feet.y + 1.8, z: feet.z })) { try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { /* */ } } else flying = false;
     const me = player.location, c = { x: me.x, y: me.y + 1.1, z: me.z };
     if (dragon) {
-      dsz = 0.55 + 0.5 * sm(Math.min(1, x * 1.15));
+      dsz = 0.55 + 0.5 * sm(Math.min(1, x * 1.15)); dgape = x < 0.3 ? 0.7 * (1 - x / 0.3) : x > 0.7 ? Math.min(1, (x - 0.7) / 0.25) : 0;   // (jaws shut as it runs; wide open as it comes down on the end)
       const lead = 1.5 + 2.2 * sm(Math.min(1, x * 3)), lat = 2.4 * (1 - sm(Math.min(1, x * 1.6))) + 0.3 * Math.sin(Math.PI * x);     // (calm: one long easy curve in, rising a little and coming down)
-      steer({ x: me.x + f.x * lead + r.x * lat, y: me.y + 1.15 + 0.5 * Math.sin(Math.PI * x) - 0.3 * x * x, z: me.z + f.z * lead + r.z * lat }, 0, 0.25);
+      steer({ x: me.x + f.x * lead + r.x * lat, y: me.y + 1.15 + 0.4 * Math.sin(Math.PI * x), z: me.z + f.z * lead + r.z * lat }, 0, 0.25);
     }
     const hd = dhead ?? add(c, f, 3), back = { x: -f.x, y: 0, z: -f.z };
     if (dragon && emerge < 99 && dway) gate(add(hd, dway, -emerge * 0.5625 * dsz));
