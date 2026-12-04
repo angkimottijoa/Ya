@@ -530,7 +530,7 @@ def _bez(F, C, N, n=120):
 E_BASE = _bez(F=(50, 120), C=(104, 121), N=(150, 22))
 _ch = E_BASE[0] - E_BASE[-1]; E_LEN = float(np.sum(np.linalg.norm(np.diff(E_BASE, axis=0), axis=1)))
 E_ALONG = _ch / np.linalg.norm(_ch); E_ACROSS = np.array([E_ALONG[1], -E_ALONG[0]])     # (across: down-right)
-E_PEAK = E_LEN / 8.5
+E_PEAK = E_LEN / 10.0
 E_SLASH = {"top": (-1, 0.1), "mid": (0, 0.0), "bot": (1, -0.1)}                     # (across steps, along fraction)
 
 
@@ -558,7 +558,7 @@ def clawE(name, t):
     w = E_PEAK * grow * thin * prof                                                        # (a needle; held fat from 0.35; a long wedge point at the fat end)
     up, dn0 = w * np.where(Sc > 0.8, 0.62, 0.45), w * np.where(Sc > 0.8, 0.38, 0.55)          # (the wedge leans toward the clean arc, pointing down-left)
     n_t = 5; u = (S - 0.22) / (0.8 - 0.22) * n_t; f = u % 1; idx = np.floor(u)
-    size = 0.3 + 0.15 * ((idx * 2 + k) % 3) / 2                                             # (each step 30-45% of the width deep)
+    size = 0.4 + 0.15 * ((idx * 2 + k) % 3) / 2                                             # (each step 30-45% of the width deep)
     dn = np.where((u >= 0) & (u < n_t), np.maximum(dn0 - size * w * (1 - f) ** 1.3, 1.0 - up), dn0)   # (a long ramp, then a sheer drop: shingles leaning to the needle)
     nick = (S > 0.06) & (S < 0.3) & (((S * E_LEN / 3.5) + 0.4 * k) % 1 < 0.3)                # (finer 1-texel nicks toward the needle)
     dn = np.where(nick, dn - 1.0, dn)
@@ -591,12 +591,15 @@ def clawE(name, t):
         for q in range(3):
             if ph < 0.25 * q * rng.uniform(0.5, 1.2): continue                                # (each its own moment)
             cx = P[-1][0] + rng.uniform(-6, 16) * (1 + 0.4 * q); cy = EGROUND + 1 + rng.uniform(-1, 2)   # (clustered under the fat end)
-            dx, dy = EX - cx, (EY - cy) * 1.6; rr = np.hypot(dx, dy); th = np.arctan2(dy, dx); r = rng.uniform(3.2, 5.6) * (0.8 + 0.4 * ph) * (1 - 0.7 * max(0, ph - 0.6) / 0.4)
+            dx, dy = EX - cx, (EY - cy) * 2.0; rr = np.hypot(dx, dy); th = np.arctan2(dy, dx); r = rng.uniform(3.2, 5.6) * (0.8 + 0.4 * ph) * (1 - 0.7 * max(0, ph - 0.6) / 0.4)
             (sw if (q + k) % 2 else sd)[...] |= (rr < r * (0.35 + 0.65 * np.abs(np.cos(th * 4 + q)) ** 4)) & (ph < 0.97)
-    corner = l1 & (D < -dn + 2.6) & (u >= 0) & (u < n_t) & (f < 0.3)                       # (the notch corners, for the shade in colour)
+    corner = l1 & (D < -dn + 3.6) & (u >= 0) & (u < n_t) & (f < 0.4)                       # (the notch corners, for the shade in colour)
     edge = l1 & (D < -dn + 1.0)                                                            # (the toothed edge itself, one texel)
     rim = l1 & (D > up - 1.0)                                                              # (the clean arc's outermost texel)
-    return dict(l1=l1, l2=l2, l3a=l3a, l3b=l3b, chips=bits & ~l1, sw=sw, sd=sd, corner=corner, edge=edge, rim=rim, glint=bits & ~l1 & (tt < 0.12))
+    streak = np.zeros_like(l1)                                                             # (broken 1-texel speed streaks along the arc, fat end and teeth)
+    for j, (c_, s0) in enumerate(((-0.15, 0.55), (0.15, 0.7))):
+        streak |= l1 & (np.abs(D - c_ * w) < 0.5) & (S > s0) & (S < 0.95) & (((S * E_LEN / 7 + j * 0.37 + k * 0.21) % 1) < 0.4)
+    return dict(streak=streak & ~edge, l1=l1, l2=l2, l3a=l3a, l3b=l3b, chips=bits & ~l1, sw=sw, sd=sd, corner=corner, edge=edge, rim=rim, glint=bits & ~l1 & (tt < 0.12))
 
 
 def paintE(which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3):
@@ -646,9 +649,9 @@ if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[2] == "E":
 # ---- stage 2, detail & colour (on revision E's structure) -----------------------------------------------------------
 # The punch is a near-white body: the core stays pure white; the steel and ice-blue live only in the shade (notch
 # corners and the toothed edge) and in the glow rim. Chips white with an ice edge; splats white frost and dark soot.
-F_WHITE = (255, 255, 255); F_EDGE = (214, 228, 246); F_CORNER = (150, 176, 214); F_RIM = (236, 246, 255)
+F_WHITE = (255, 253, 248); F_EDGE = (220, 234, 250); F_CORNER = (150, 174, 214); F_STREAK = (217, 222, 232); F_BLOOM = (210, 232, 255); F_RIM = (236, 246, 255)
 F_GLOW1 = (150, 210, 255); F_GLOW2 = (70, 120, 190); F_CHIP = (246, 250, 255); F_CHIPE = (170, 214, 255)
-F_FROST = (232, 240, 252); F_SOOT = (24, 26, 36)
+F_FROST = (232, 240, 252); F_SOOT = (90, 100, 130)
 
 
 def _backdrop(kind):
@@ -673,13 +676,19 @@ def paintF(which=(1, 2, 3, 4), names=("top", "mid", "bot"), t=0.3, back="dark"):
     def put(m, col, a=1.0): img[m] = img[m] * (1 - a) + np.array(col) * a
     l1 = M("l1")
     if 4 in which:
-        put(M("sd"), F_SOOT, 0.85); put(M("sw"), F_FROST, 0.9)
-    if 3 in which:
-        put(M("l3b") & ~l1, F_GLOW2, 0.45); put(M("l3a") & ~l1, F_GLOW1, 0.7)
+        put(M("sd"), F_SOOT, 0.35); put(M("sw"), F_FROST, 0.9)
+    if 3 in which:                                                                         # (bloom: additive, soft, lighter outward to nothing - never an outline)
+        reach = l1.copy(); dist = np.full(l1.shape, 99.0); dist[l1] = 0
+        for r in range(1, 7):
+            reach = reach | np.roll(reach, 1, 0) | np.roll(reach, -1, 0) | np.roll(reach, 1, 1) | np.roll(reach, -1, 1)
+            dist[reach & (dist > 98)] = r
+        a = np.clip(0.42 * (1 - (dist - 0.5) / 6.0), 0, 0.42) ** 1.2 * (dist < 99) * ~l1
+        img[:] = np.minimum(255, img + np.array(F_BLOOM)[None, None, :] * a[..., None])
+        put(M("l3a") & ~l1, F_RIM, 0.65)
     if 1 in which:
         put(l1, F_WHITE)
     if 2 in which:
-        put(M("edge"), F_EDGE); put(M("corner"), F_CORNER); put(M("rim") & ~M("edge"), F_RIM)
+        put(M("streak"), F_STREAK); put(M("edge"), F_EDGE); put(M("corner"), F_CORNER)
     if 4 in which:
         ch = M("chips"); put(ch, F_CHIP)
         e = (np.roll(ch, 1, 0) | np.roll(ch, -1, 1)) & ~ch & ~l1; put(e, F_CHIPE, 0.55)     # (an ice edge under each chip)
@@ -694,7 +703,7 @@ def sheetF(out):
         img = img.resize((tw, int(img.height * tw / img.width)), Image.NEAREST)
         im.paste(img, (x, y_ + 14)); d.text((x, y_), lab, fill=(0, 0, 0)); return img.height + 20
     d.text((pad, y), "1) detail & colour, built up (middle slash, t=0.3s): white core / + steel-ice shade on the notch corners & edge / + ice glow rim / + chips, glint, frost & soot splats", fill=(0, 0, 0)); y += 18
-    for k, (lab, wh) in enumerate((("L1 white core", (1,)), ("+L2 shade (corners, edge)", (1, 2)), ("+L3 ice glow", (1, 2, 3)), ("+L4 bits", (1, 2, 3, 4)))):
+    for k, (lab, wh) in enumerate((("L1 white core", (1,)), ("+L2 shade (corners, edge, streaks)", (1, 2)), ("+L3 bloom (additive)", (1, 2, 3)), ("+L4 bits", (1, 2, 3, 4)))):
         hh = put(paintF(wh, ("mid",), 0.3), pad + k * (tw + pad), y, lab)
     y += hh + 6
     d.text((pad, y), "2) the swipe in colour, t=0.3s: on the night and over grass at dusk, next to the owner's reference", fill=(0, 0, 0)); y += 18
