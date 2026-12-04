@@ -94,12 +94,12 @@ def keys(P, to_rig, S):
     # then the charge (coil3d.SWEEP; coil.js the same): the dragon goes on ahead first while the wielder makes ready;
     # then they go after it spinning flat and fast (SPIN2), laying horizontal wave on wave; then, the two together, the
     # dragon dives over their head to the ground ahead, and they rise and drive the cut down into the ground
-    t0, dur = coil3d.SWEEP; c0, c1, wu, hit = t0 + 0.25, t0 + 1.5, t0 + 1.62, t0 + 1.85
+    t0, dur = coil3d.SWEEP; c0, c1, wu, hit = t0 + 0.25, t0 + 1.8, t0 + 1.92, t0 + 2.15
     out.append((round(t0 + 0.12, 3), P(spin, root=[0, turn, 0], w=[14, 0, 0], ra=[-84, 0, -90])))
     for i in range(1, int(round((c1 - c0) / 0.05)) + 1):
         x = i * 0.05
         out.append((round(c0 + x, 3), P(spin, root=[3 * math.sin(i * 0.7), turn - SPIN2(x), 0], w=[8 + 4 * math.sin(i * 0.45), 8 * math.sin(i * 0.3), 0], ra=[-90 + 6 * math.sin(i * 0.9), 0, -90])))
-    turn -= SPIN2(c1 - c0)                       # (five whole turns: facing on ahead as before)
+    turn -= SPIN2(c1 - c0)                       # (six whole turns: facing on ahead as before)
     g = dict(grip=True, it=[0, 0, 0])
     air = dict(ll=[-70, 0, 0], ls=95, rl=[-30, 8, 0], rs=85); low = dict(ll=[-40, 0, 0], ls=30, rl=[20, 8, 0], rs=50)
     out += [(round(wu, 3), P(S, root=[0, turn, 0], ra=[-205, 0, 10], rf=-72, w=[14, -16, 0], **air, **g)),                 # (up: the spear high over the head)
@@ -113,8 +113,8 @@ def keys(P, to_rig, S):
 
 def SPIN2(x):
     """How far the body has turned (degrees) x seconds into the spin of the charge: two and a half turns a second rising
-    to over three, five whole turns in 1.25 s. coil.js reckons the same."""
-    return 1080 * x + 288 * x * x
+    to nearly five, six whole turns in 1.55 s. coil.js reckons the same."""
+    T = 1.55; return 2160 * (0.75 * x / T + 0.25 * (x / T) ** 2)
 
 
 def spin_angle(x):

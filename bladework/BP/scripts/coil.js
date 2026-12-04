@@ -196,6 +196,19 @@ export function azureCoil(player, st, cur, h, base) {
         if (Math.random() < 0.35) piece("mist", along(R, Math.max(0, R.hi - 0.08)), tg, rnd(0.8, 1.4), rnd(0.3, 1.0), rnd(0.4, 0.6));
       }
     }
+    // drawn in to it: the water off the ends of the waves and the spray hanging round them, all of it streaming in
+    if (k < 24) {
+      const fall = 1 - k / 24, m = Math.round(3 + 5 * fall);
+      for (let j = 0; j < m; j++) {
+        const sp = KN.src[Math.floor(Math.random() * KN.src.length)], S = W(sp), off = { x: rnd(-1.4, 1.4), y: rnd(-0.6, 0.9), z: rnd(-1.4, 1.4) };
+        const P = Math.random() < 0.6 ? S : add(S, off, 1), to = { x: Kw.x - P.x, y: Kw.y - P.y, z: Kw.z - P.z }, dist = Math.hypot(to.x, to.y, to.z), dir = nrm(to);
+        const sw = nrm({ x: -dir.z, y: 0.15, z: dir.x }), d = add(dir, sw, rnd(0.2, 0.6)), life = rnd(0.35, 0.6), v = dist / life * 0.9, roll = Math.random();
+        if (roll < 0.3) piece("mist", P, d, rnd(1.0, 1.6), v, life);
+        else if (roll < 0.55) piece("dissolve", P, d, rnd(0.9, 1.5), v, life);
+        else if (roll < 0.75) piece("puff", P, d, rnd(0.6, 1.0), v, life);
+        else piece("drop", P, d, rnd(0.2, 0.32), v, life);
+      }
+    }
     // the ball: foam churning round it, drops flung off as it turns, a haze about it
     const n = Math.round(2 + 3 * grow);
     for (let j = 0; j < n; j++) {
@@ -217,7 +230,7 @@ export function azureCoil(player, st, cur, h, base) {
   // its path: where its head has been (arc length along, and heading, turning counter-clockwise seen from above as +)
   // - the body is bent to lie along it, joint by joint, so whatever is still coming out of the knot keeps to the way the
   //   head went round, and only straightens as the head's way does
-  const hist = []; const SEGS = 46;
+  const hist = []; const SEGS = 40;
   const histAt = sAt => {                                                   // (heading and place at arc length sAt, between the records)
     if (!hist.length) return null;
     if (sAt <= hist[0].s) return hist[0];
@@ -237,7 +250,7 @@ export function azureCoil(player, st, cur, h, base) {
   const steer = (p, coil, sway) => {
     const d = dprev ? { x: p.x - dprev.x, y: p.y - dprev.y, z: p.z - dprev.z } : { x: -f.x - r.x * 0.5, y: 0, z: -f.z - r.z * 0.5 }, hl = Math.hypot(d.x, d.z) || 1;
     if (dprev && hl < 0.02) return;
-    if (dprev && emerge < 99) { emerge += Math.hypot(d.x, d.y, d.z) / (0.5625 * dsz); if (emerge > 48) emerge = 99; }   // (its body through the gate as far as its head has gone: no more, no less)
+    if (dprev && emerge < 99) { emerge += Math.hypot(d.x, d.y, d.z) / (0.5625 * dsz); if (emerge > 42) emerge = 99; }   // (its body through the gate as far as its head has gone: no more, no less)
     if (dprev) {
       const rr = d.x * r.x + d.z * r.z, ff = d.x * f.x + d.z * f.z; let th = Math.atan2(ff, rr), ds = Math.hypot(d.x, d.y, d.z), el = Math.atan2(d.y, Math.hypot(d.x, d.z));
       if (hist.length) { const t0 = hist[hist.length - 1].th; while (th - t0 > Math.PI) th -= 2 * Math.PI; while (th - t0 < -Math.PI) th += 2 * Math.PI; }
@@ -263,14 +276,14 @@ export function azureCoil(player, st, cur, h, base) {
     dsz = 0.35;
     try { dragon = dim.spawnEntity("bw:azure_dragon", p); dragon.setProperty("bw:size", dsz); dragon.setProperty("bw:gape", dgape); } catch { dragon = null; }
     dprev = null; steer(p, 10 * dsz, 0.15);
-    sfx(player, "bw.el_roar", 1, 0.9); sfx(player, "bw.el_geyser", 0.8, 0.8); shake(player, 0.6, 0.4);
-    for (let j = 0; j < 10; j++) { const u = rnd(-1, 1), q = rnd(0, 6.283), d = { x: Math.sqrt(1 - u * u) * Math.cos(q), y: u, z: Math.sqrt(1 - u * u) * Math.sin(q) }; piece(j % 2 ? "scatter" : "drop", add(Kw, d, 0.9), d, j % 2 ? rnd(1.0, 1.6) : rnd(0.25, 0.4), rnd(4, 7), rnd(0.4, 0.6)); }
+    sfx(player, "bw.el_roar", 0.8, 0.9); sfx(player, "bw.el_wave", 0.7, 0.7);       // (not thrown out: it slides out of the turning water)
+    for (let j = 0; j < 8; j++) { const u = rnd(-1, 1), q = rnd(0, 6.283), d = { x: Math.sqrt(1 - u * u) * Math.cos(q), y: u, z: Math.sqrt(1 - u * u) * Math.sin(q) }; piece(j % 2 ? "mist" : "dissolve", add(Kw, d, 0.9), { x: -d.z, y: 0, z: d.x }, rnd(1.0, 1.5), rnd(0.8, 1.6), rnd(0.4, 0.6)); }
   });
   after(SW0 + SWN + 30, gone);
   // round behind the wielder: its body pours out of the knot after its head, along the ring - so far through as its head has gone
   for (let k = 1; k <= EC; k++) after(E0 + k, () => {
     if (!dragon) return;
-    const deg = 300 - 210 * Math.pow(k / EC, 1.3); dsz = 0.35 + 0.16 * k / EC;
+    const deg = 300 - 210 * Math.pow(k / EC, 1.5); dsz = 0.35 + 0.16 * k / EC;
     steer(onRing(deg), 10 * dsz, 0.15);
     const p = dhead, out = nrm({ x: p.x - Hw.x, y: 0, z: p.z - Hw.z });
     piece("scatter", p, jit(add(out, { x: 0, y: 0.5, z: 0 }), 0.5), rnd(1.0, 1.6), rnd(2, 4), rnd(0.35, 0.5));
@@ -306,8 +319,8 @@ export function azureCoil(player, st, cur, h, base) {
   //    rising over their head - then it dives on ahead to the ground, and the wielder rises and drives the cut down into
   //    the ground with it. Its body follows the way its head has gone, joint by joint, in both directions: no jerking.
   const sm = x => x * x * (3 - 2 * x), cl = x => Math.min(1, Math.max(0, x));
-  const SPIN2 = x => 1080 * x + 288 * x * x;                                      // (coilpose.SPIN2)
-  const C0 = 5, C1 = 30, WU = 32, HIT = 37, MEET = 24, DM = 28;                                       // (ticks into it: the spin starts, ends; up; down)
+  const SPIN2 = x => 2160 * (0.75 * x / 1.55 + 0.25 * (x / 1.55) ** 2);                                      // (coilpose.SPIN2)
+  const C0 = 5, C1 = 36, WU = 38, HIT = 43, MEET = 30, DM = 40;                                       // (ticks into it: the spin starts, ends; up; down)
   // where its tail is still coming through: water turning there, out of which its body pours
   const gate = g => {
     for (let j = 0; j < 3; j++) {
@@ -318,7 +331,7 @@ export function azureCoil(player, st, cur, h, base) {
   };
   const flat = a => ({ x: r.x * Math.cos(a) + f.x * Math.sin(a), y: 0, z: r.z * Math.cos(a) + f.z * Math.sin(a) });
   const yawR = yaw * Math.PI / 180;
-  let from = null, last = null, Dp = 0, vp = 0, nextWave = 0, wave = 0, dove = null;
+  let from = null, off0 = null, last = null, Dp = 0, vp = 0, nextWave = 0, wave = 0, dove = null;
   for (let i = 0; i <= SWN + 3; i++) after(SW0 + i, () => {
     if (!alive(player) || st.cur !== cur) return;
     if (!from) from = { ...player.location };
@@ -326,17 +339,17 @@ export function azureCoil(player, st, cur, h, base) {
     // and getting there well first, slowing all the way; the wielder slow at first, then all at once fast, arriving with it
     if (i <= MEET) { const x = i / MEET; Dp = (DM - 1.2) * (0.3 * x + 0.7 * x * x * x); vp = (DM - 1.2) * (0.3 + 2.1 * x * x) / MEET; }
     else if (i < HIT) { Dp += vp * (1 - 0.75 * sm(cl((i - MEET) / (HIT - MEET)))); }
-    const lp = i >= C0 && i < C1 ? 0.9 * Math.sin(2 * Math.PI * (i - C0) / 24) * Math.sin(Math.PI * (i - C0) / (C1 - C0)) : 0;     // (weaving a little: an S)
+    const lp = i >= C0 && i < C1 ? 0.9 * Math.sin(2 * Math.PI * (i - C0) / (C1 - C0)) * Math.sin(Math.PI * (i - C0) / (C1 - C0)) : 0;     // (weaving a little: an S)
     const feet = { x: from.x + f.x * Dp + r.x * lp, y: from.y - Math.max(0, from.y - floorY) * sm(cl(i / HIT)), z: from.z + f.z * Dp + r.z * lp };
     if (flying && !solid(feet) && !solid({ x: feet.x, y: feet.y + 1.8, z: feet.z })) { try { player.teleport(feet, { keepVelocity: false, rotation: { x: player.getRotation().x, y: yaw } }); } catch { /* */ } } else flying = false;
     const me = player.location, c = { x: me.x, y: me.y + 1.1, z: me.z };
     // the dragon
     if (dragon) {
-      dsz = 0.55 + 0.45 * sm(cl(i / 26)); dgape = i < 8 ? 0.7 * (1 - i / 8) : i > HIT - 9 ? cl((i - HIT + 9) / 6) : 0;     // (jaws shut as it runs; wide as it comes down)
+      dsz = 0.51 + 0.49 * sm(cl(i / 32)); dgape = i < 8 ? 0.7 * (1 - i / 8) : i > HIT - 9 ? cl((i - HIT + 9) / 6) : 0;     // (jaws shut as it runs; wide as it comes down)
       let lat, y, fd;
       const top = from.y + 1.05 + 3.4;
       if (i <= MEET) {                                                              // (round a wide arc out to the right and in again ahead)
-        const u = 1 - Math.pow(1 - i / MEET, 2.0);
+        const x = i / MEET, u = 0.9 * (x * x * x - 2 * x * x + x) + 3 * x * x - 2 * x * x * x;     // (going on at the pace it came round the ring, then away, and slowing to meet them)
         fd = DM * u; lat = RK * (1 - u) + 0.5 * u + 2.3 * Math.sin(Math.PI * u) * (1 - 0.35 * u); y = from.y + 1.05 + 0.6 * Math.sin(Math.PI * u);
       } else {                                                                      // (then together: drawing in over the wielder's head, rising)
         const u = cl((i - MEET) / (WU - MEET));
@@ -348,6 +361,8 @@ export function azureCoil(player, st, cur, h, base) {
         y = top + 0.6 * Math.sin(Math.PI * Math.min(1, u * 2.5)) * (1 - u) - (top - floorY - 0.2) * Math.pow(u, 1.8) - (i > HIT ? (i - HIT) * 0.8 : 0);
       }
       const goal = { x: from.x + f.x * fd + r.x * lat, y, z: from.z + f.z * fd + r.z * lat };
+      if (!off0 && dhead) off0 = { x: dhead.x - goal.x, y: dhead.y - goal.y, z: dhead.z - goal.z };      // (from just where it came round the ring to: no jump)
+      if (off0 && i <= HIT) { const w = 1 - sm(cl(i / 12)); goal.x += off0.x * w; goal.y += off0.y * w; goal.z += off0.z * w; }
       if (i > HIT) { goal.x = dhead.x + f.x * 0.6; goal.z = dhead.z + f.z * 0.6; }     // (and on into it, nose first)
       if (dprev && dway && dstep > 0) { const pr = add(dprev, dway, dstep); steer(add(pr, { x: goal.x - pr.x, y: goal.y - pr.y, z: goal.z - pr.z }, i >= WU ? 0.55 : 0.35), 0, 0.25); }
       else steer(goal, 0, 0.25);

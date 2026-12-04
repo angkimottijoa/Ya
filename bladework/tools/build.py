@@ -945,7 +945,7 @@ write(os.path.join(BP, "entities", "water_dragon.json"), {"format_version": "1.2
         "minecraft:timer": {"time": 8, "looping": False, "time_down_event": {"event": "bw:despawn"}}},      # a safety net: never left behind
     "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}})
 import subprocess
-subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dragon3d.py"), "--variant", "azure", RP], check=True, env=dict(os.environ, BW_DRAGON_SEGS="46"))
+subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dragon3d.py"), "--variant", "azure", RP], check=True, env=dict(os.environ, BW_DRAGON_SEGS="40"))
 write(os.path.join(RP, "entity", "bw_azure_dragon.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
     "identifier": "bw:azure_dragon", "materials": {"default": "entity_alphatest"},
     "textures": {"default": "textures/entity/bw_azure_dragon"}, "geometry": {"default": "geometry.bw.azure_dragon"},

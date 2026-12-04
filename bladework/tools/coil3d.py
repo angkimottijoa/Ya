@@ -51,7 +51,7 @@ HOLD = 1.05                                  # (it holds, wound round and turnin
 RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
-SWEEP = (5.95, 2.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
+SWEEP = (5.95, 2.3)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
 DRAIN = (1.05, 0.8)                          # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 
@@ -226,7 +226,9 @@ LOOSE = {"kl0": (2.4, 1.1), "kl1": (2.9, 0.9), "kl2": (2.2, 1.3)}           # (r
 def kspinf(name): return 0.35 if name in LOOSE else 0.6 if name in FEED else 1.0
 def kdrift(t):                                  # (the whole of it moving on ahead a little as it gathers, the wielder with it)
     f, _, _, _ = axes(); x = min(max((t - KNOT[0]) / (EMERGE[0] - KNOT[0]), 0.0), 1.0); return f * 1.8 * x * x * (3 - 2 * x)
-KDRAW = 0.8                                  # (how long each thread takes to wind in)
+KDRAW = 0.6                                  # (how long each thread takes to wind in)
+def kgather(name, t):                            # (how far each thread has drawn in: it comes in wide and faint, gathering, and tightens)
+    d = [k[4] for k in KSTRANDS if k[0] == name][0]; x = min(max((t - KNOT[0] - d + 0.1) / (KDRAW + 0.5), 0.0), 1.0); return x * x * (3 - 2 * x)
 def khub(): return hcentre(1.0)
 def kcentre():
     f, u, _, _ = axes(); l = np.array([1.0, 0.0, 0.0]); a = math.radians(PSIK)
@@ -288,8 +290,9 @@ def kspin(t):                                    # (the knot turning: faster as 
 def kRy(t, k=1.0):
     th = kspin(t) * k; return np.array([[math.cos(th), 0, math.sin(th)], [0, 1, 0], [-math.sin(th), 0, math.cos(th)]])
 def kxf(name, P, t, u=1.0):                      # (a point of the thread as drawn, where it is at t: turned, reshaped, moved on, flung out)
-    K = kcentre(); bb = kburst(t)
-    Q = K + kRy(t, kspinf(name)) @ kdeform(t) @ (P - K) * (1 + 1.6 * bb) + np.array([0.0, 0.6, 0.0]) * bb * bb + kdrift(t)
+    K = kcentre(); bb = kburst(t); e = kgather(name, t)
+    cf = 1 + (0.6 if name in LOOSE else 1.3) * (1 - e); sw = kRy(0.0) if e >= 1 else np.array([[math.cos(-1.1 * (1 - e)), 0, math.sin(-1.1 * (1 - e))], [0, 1, 0], [-math.sin(-1.1 * (1 - e)), 0, math.cos(-1.1 * (1 - e))]])
+    Q = K + kRy(t, kspinf(name)) @ kdeform(t) @ sw @ (P - K) * cf * (1 + 1.6 * bb) + np.array([0.0, -0.5, 0.0]) * (1 - e) + np.array([0.0, 0.6, 0.0]) * bb * bb + kdrift(t)
     if name in FEED and u < UF:                  # (where it runs on from the wave it stays put: it is only the knot that turns)
         w = (u / UF) ** 1.5; Q = P + (Q - P) * max(w, bb)
     return Q
@@ -470,7 +473,7 @@ def animation():
             pos, rot = {"0.0000": [round(x, 2) for x in (K + P0) * 16 * FX]}, {}; prev = None
             for t in kt:
                 Q = kxf(name, K + P0, t, u0); Q1 = kxf(name, kpoint(name, u1), t, u1); Tq = Q1 - Q; Tq /= (np.linalg.norm(Tq) or 1.0)
-                Nq = kRy(t, kspinf(name)) @ kdeform(t) @ R0[:, 1]
+                Nq = kRy(t, kspinf(name)) @ kdeform(t) @ R0[:, 1]   # (near enough: the gathering swirl is slight)
                 if name in FEED and u0 < UF: w_ = max((u0 / UF) ** 1.5, kburst(t)); Nq = R0[:, 1] + (Nq - R0[:, 1]) * w_
                 Nq = Nq - (Nq @ Tq) * Tq; Nq /= (np.linalg.norm(Nq) or 1.0)
                 ee = euler(np.stack([np.cross(Nq, Tq), Nq, Tq], axis=1), prev); prev = ee
@@ -479,7 +482,8 @@ def animation():
             def scale(t, name=name, u0=u0, u1=u1):
                 g = min(max((khi(name, t) - u0) / (u1 - u0), 0.0), 1.0); th = min(max((u0 - klo(name, t)) / 0.06, 0.0), 1.0)
                 fd = 1 - kburst(t)
-                return [round(th * fd, 3), 1, round(g * (0.6 + 0.4 * fd), 3)] if g > 0 and th > 0 and fd > 0.02 else [0, 0, 0]
+                ge = 0.3 + 0.7 * kgather(name, t)          # (thin and faint as it comes in, thickening as it gathers)
+                return [round(th * fd * ge, 3), round(0.5 + 0.5 * ge, 3), round(g * (0.6 + 0.4 * fd), 3)] if g > 0 and th > 0 and fd > 0.02 else [0, 0, 0]
             # (the times its front edge passes and its far end is drawn in)
             def inv(fn, v, lo=KNOT[0], hi=KBURST[0]):
                 for _ in range(40):
@@ -921,7 +925,8 @@ def table():
         for name, *_ in KSTRANDS:
             row[name] = {"lo": round(klo(name, t), 3), "hi": round(khi(name, t), 3), "p": [rnd(kxf(name, kpoint(name, j / 12), t, j / 12)) for j in range(13)]}
         kt.append({"c": rnd(K + kdrift(t)), "s": row})
-    out["knot"] = {"t0": KNOT[0], "dur": KNOT[1], "at": rnd(K + kdrift(9)), "hub": rnd(khub() + kdrift(9)), "rk": RK, "psik": PSIK, "size": DSIZE, "emerge": EMERGE, "burst": KBURST, "ticks": kt}
+    out["knot"] = {"t0": KNOT[0], "dur": KNOT[1], "at": rnd(K + kdrift(9)), "hub": rnd(khub() + kdrift(9)), "rk": RK, "psik": PSIK, "size": DSIZE, "emerge": EMERGE, "burst": KBURST, "ticks": kt,
+                   "src": [rnd(hpoint(0.5 + 0.05 * j, HSD[h])) for h in ("hmain", "hsecond") for j in range(11)]}     # (the ends of the waves it is drawn in from)
     out["rider"] = [rnd(rider(k / 20) if k / 20 <= TH else hcentre(hhead(k / 20)) - np.array([0.0, 0.25, 0.0]) + kdrift(k / 20)) for k in range(int(SWEEP[0] * 20) + 1)]      # (and held there, by the knot, until the charge)      # (where the wielder is, flying it: the rings' middle at the head)
     return out
 
