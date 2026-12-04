@@ -4,7 +4,7 @@ import { CFG } from "./config.js";
 import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
 import { now, alive, shake } from "./util.js";
-import { onSwing, isInternal, HAS_BEFORE, startArt } from "./attack.js";
+import { onSwing, isInternal, HAS_BEFORE, startArt, clawHelp } from "./attack.js";
 import { tickStatus, STUN } from "./status.js";
 import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
 import { tickDynamicCamera } from "./cinema.js";
@@ -163,6 +163,6 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines
-  else if (ev.id === "bw:claw") tigerClaw(player);                                  // the White Tiger's claw marks, on their own (a test)
+  else if (ev.id === "bw:claw") tigerClaw(player, clawHelp(player));                                  // the White Tiger's claw marks, on their own (a test)
   else if (ev.id === "bw:veil") { const st = getState(player); setStunVeil(st, true); system.runTimeout(() => setStunVeil(st, false), 60); }
 }));

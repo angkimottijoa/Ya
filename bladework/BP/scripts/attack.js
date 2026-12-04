@@ -73,6 +73,8 @@ function foesNear(player, loc, radius) {
   return found.filter(e => e.id !== player.id && alive(e) && !!health(e) && (e.typeId !== "minecraft:player" || pvp) && !SWEEP_SAFE.has(e.typeId) && !isTamed(e)
     && Math.abs(e.location.y - loc.y) <= 3);
 }
+/** For effects started outside a move (the White Tiger's claw marks): deal damage as the player's own blow, find foes near a point. */
+export const clawHelp = player => ({ deal: (e, amount) => scriptDamage(player, e, amount), near: (loc, r) => foesNear(player, loc, r) });
 const elementHelp = (player, cur, t) => ({ t, deal: (e, amount) => scriptDamage(player, e, amount, cur.from), near: (loc, r) => foesNear(player, loc, r) });
 
 /** Where a lunge should go: the way the player faces, bent a little towards the nearest foe ahead. */

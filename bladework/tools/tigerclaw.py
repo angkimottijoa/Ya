@@ -19,9 +19,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 SPAN = 3.4                                   # (how wide the rake is, left to right)
 TOP = [(0.02, 0.10), (0.06, 0.02), (0.2, 0.0), (0.36, 0.0), (0.52, 0.05), (0.68, 0.16), (0.82, 0.3), (0.92, 0.46), (0.96, 0.62), (0.95, 0.7)]   # (the top sketch: across, toward the onlooker)
 CLAWS = [  # (name, height at its start, how far it falls over its length, start along, end along, width)
-    ("c0", 0.62, 0.42, 0.05, 0.97, 0.85),
-    ("c1", 0.0, 0.5, 0.0, 1.0, 1.0),
-    ("c2", -0.78, 0.4, 0.03, 0.93, 0.8),
+    ("c0", 0.58, 0.44, 0.03, 0.97, 0.88),           # (one paw: the three run side by side, evenly spaced, the same bend)
+    ("c1", 0.0, 0.46, 0.0, 1.0, 1.0),
+    ("c2", -0.58, 0.44, 0.04, 0.95, 0.85),
 ]
 WMAX = 0.34                                  # (the widest a tear opens, blocks)
 
@@ -171,15 +171,18 @@ if __name__ == "__main__":
 
 
 # ---- in game: bw:tiger_claw, the three tears as ribbons that a paw rakes in, open, close and wipe away -------------------
-FX = np.array([-1.0, 1.0, 1.0])               # (model space: x to the model's left; local z is the entity's forward, as the coil)
+FX = np.array([-1.0, 1.0, -1.0])              # (model space: x to the model's left, z to its back - seen in game: +z drew the bend away from the player)
 K, M = 32, 4                                   # (segments a claw - each its own bone, so each can appear in turn - and quads a segment)
-PICK = [0, 1, 3, 4, 5, 6]                      # (the painted frames used: biting in, fresh, wide open, closing, closing, a hair)
-FR_AT = [0.05, 0.12, 0.30, 0.42, 0.55]         # (when each next frame comes, s)
-DELAY = {"c0": 0.025, "c1": 0.0, "c2": 0.045}  # (the middle claw leads; the others a blink behind)
-RK = 0.17                                      # (the rake: how long a claw takes from its start to its end, s)
-WIPE0, WIPE1 = 0.62, 0.30                      # (wiped away from its start, beginning at WIPE0, taking WIPE1 to its end)
-END = 1.25
-TW, TH = 480, 84                               # (each painted strip, in game: three quarters of the painting's size)
+PICK = list(range(6))                          # (the in-game frames, game_strip: white-hot, opening, open, settled, cracking, cracked)
+FR_AT = [0.04, 0.09, 0.2, 0.5, 0.62]           # (when each next frame comes, s)
+DELAY = {"c0": 0.015, "c1": 0.0, "c2": 0.03}   # (the middle claw leads, the paw's outer claws a blink behind)
+RK = 0.12                                      # (the swipe: how long a claw takes from its start to its end, s)
+WIPE0, WIPE1 = 0.68, 0.2                       # (it shatters from its start, beginning at WIPE0, taking WIPE1 to reach its end)
+END = 1.0
+GW_, GH_ = 640, 80                             # (the in-game painting of one claw)
+TW, TH = 480, 60                               # (and as it goes in the texture: three quarters of that)
+HW = 0.3                                       # (the ribbon's half-width, blocks: the tear at its widest fills it)
+CROSS = 0.55                                   # (the crossed card, lying across the upright one, so it reads from above too: its width, as a share)
 
 
 def appear(name, s):
@@ -196,7 +199,53 @@ def frame_at(t):
 
 
 def half_w():
-    return (WMAX / 2 + 0.03) * SH / GASH      # (the ribbon's half-width: the tear and the speed lines past it)
+    return HW
+
+
+def game_strip(name, f):
+    """One claw's tear as it is drawn in game, frame f (0-5): a clean, bold, tapered gash - stabbed in at a needle point,
+    widest a quarter along, drawn out to a long point, its tail splitting in two. White-hot all through as it is torn
+    (0), then the dark of the opening shows down its middle (1-2) between a lit ice-white upper lip and a silver lower
+    one; it settles (3), cracks across (4) and breaks into pieces (5), shattering away (the script throws the pieces)."""
+    import waterstyle
+    from waterstyle import _noise
+    j = [c[0] for c in CLAWS].index(name); W, H = GW_, GH_
+    cv = waterstyle.Canvas(W, H); xx, yy = cv.xx, cv.yy
+    def fill(m, col, lv): cv.put(m, col); cv.level[m] = lv; cv.body |= m
+    s = xx / (W - 1); c = (H - 1) / 2
+    SWD = [0.55, 0.85, 1.0, 0.95, 0.92, 0.9][f]; SLIT = [0.0, 0.07, 0.13, 0.12, 0.12, 0.12][f]
+    wob = 1.2 * np.sin(s * 4.5 + j) + (_noise(s * 7, j * 2.3, 61 + j) - 0.5) * 2
+    pk = 0.26
+    prof = np.clip(s / pk, 0, 1) ** 0.55 * np.clip((1 - s) / (1 - pk), 0, 1) ** 1.25
+    hw = (H / 2 - 4) * SWD * prof
+    d = yy - c - wob
+    rag = 1 + 0.12 * (_noise(s * 50, 1 + j, 71 + j) - 0.5) * (d > 0)                          # (only the lower lip a little torn)
+    g = -d / np.maximum(hw * rag, 1e-4)                                                     # (+1 the upper, lit lip; -1 the lower)
+    main = (np.abs(g) <= 1) & (hw > 0.6)
+    fray = np.zeros(xx.shape, bool)                                                         # (the tail splitting in two)
+    for off in (-1, 1):
+        v = np.clip((s - 0.7) / 0.3, 0, 1); cq = c + wob + off * (H * 0.16) * v ** 1.4; wq = (H * 0.05) * (1 - v) ** 1.1 * SWD + 0.4
+        fray |= (s > 0.7) & (s < 0.995) & (np.abs(yy - cq) < wq)
+    m = main | fray
+    if f == 0:
+        fill(m, WHITE, 9); fill(m & (g > 0.6), ICE, 4)
+    else:
+        fill(m, SILVER, 2); fill(fray & ~main, PALE, 3)
+        fill(main & (g > -0.35), PALE, 3); fill(main & (g > 0.2), WHITE, 9); fill(main & (g > 0.78), ICE, 4)
+        fill(main & (g < -0.7), STEEL, 1)
+        if f <= 2: fill(main & (np.abs(g - 0.15) < 0.22), WHITE, 9)                           # (still glowing down the middle)
+        sl = main & (np.abs(g + 0.05) < SLIT) & (prof > 0.18); fill(sl, CHAR, 0)
+        fill(sl & (np.abs(g + 0.05) < SLIT * 0.45) & (prof > 0.4), INK, 0)
+    if f >= 4:                                                                              # (cracks across it, then gaps: it is breaking)
+        rnd = random.Random(90 + j); cr = np.zeros(xx.shape, bool)
+        for q in range(9):
+            x0 = rnd.uniform(0.06, 0.9) * W; tilt = rnd.uniform(-0.5, 0.5)
+            cr |= np.abs(xx - x0 - tilt * (yy - c) - 1.5 * np.sin(yy * 0.7 + q)) < (0.8 if f == 4 else 2.6)
+        if f == 4: fill(m & cr, CHAR, 0)
+        else: cv.img[cr & m] = 0; cv.body &= ~cr; cv.level[cr] = -1
+    out = cv.finish()
+    out[:1, :, 3] = 0; out[-1:, :, 3] = 0
+    return out
 
 
 def atlas():
@@ -204,7 +253,7 @@ def atlas():
     img = Image.new("RGBA", (TW * len(PICK), TH * len(CLAWS)), (0, 0, 0, 0))
     for fi, f in enumerate(PICK):
         for j, (name, *_) in enumerate(CLAWS):
-            a = strip(name, frame_=f).clip(0, 255).astype(np.uint8)
+            a = game_strip(name, f).clip(0, 255).astype(np.uint8)
             im = Image.fromarray(a, "RGBA")
             pre = np.asarray(im).astype(float); pre[..., :3] *= pre[..., 3:] / 255          # (scaled premultiplied, so no dark fringes)
             sm = np.asarray(Image.fromarray(pre.clip(0, 255).astype(np.uint8), "RGBA").resize((TW, TH), Image.BOX)).astype(float)
@@ -222,13 +271,16 @@ def geometry():
             pos, nor, uvs, polys = [], [], [], []
             for q in range(M + 1):
                 s = (k + q / M) / K; A, N, T = frame(name, s); c = path(name, s)
-                for side, vv in ((1, vt), (-1, vb)):
-                    pos.append([round(x, 3) for x in (c + A * side * hw) * 16 * FX]); uvs.append([round(s / len(PICK), 5), round(vv, 5)])
-                nor.append([round(x, 4) for x in N * FX]); nor.append([round(x, 4) for x in -N * FX])
+                for card, (X, Y) in enumerate(((A, N), (N, A))):                             # (the upright card, and one lying across it)
+                    w_ = hw * (1 if card == 0 else CROSS)
+                    for side, vv in ((1, vt), (-1, vb)):
+                        pos.append([round(x, 3) for x in (c + X * side * w_) * 16 * FX]); uvs.append([round(s / len(PICK), 5), round(vv, 5)])
+                    nor.append([round(x, 4) for x in Y * FX]); nor.append([round(x, 4) for x in -Y * FX])
             for q in range(M):
-                a0, b0, a1, b1 = 2 * q, 2 * q + 1, 2 * q + 2, 2 * q + 3; n0, n1 = 2 * q, 2 * q + 1
-                polys.append([[a0, n0, a0], [b0, n0, b0], [b1, n0, b1], [a1, n0, a1]])
-                polys.append([[a1, n1, a1], [b1, n1, b1], [b0, n1, b0], [a0, n1, a0]])
+                for card in (0, 1):
+                    a0, b0, a1, b1 = 4 * q + 2 * card, 4 * q + 2 * card + 1, 4 * q + 4 + 2 * card, 4 * q + 5 + 2 * card; n0, n1 = 4 * q + 2 * card, 4 * q + 2 * card + 1
+                    polys.append([[a0, n0, a0], [b0, n0, b0], [b1, n0, b1], [a1, n0, a1]])
+                    polys.append([[a1, n1, a1], [b1, n1, b1], [b0, n1, b0], [a0, n1, a0]])
             bones.append({"name": f"{name}_{k}", "parent": "root", "pivot": [round(x, 3) for x in path(name, k / K) * 16 * FX],
                           "poly_mesh": {"normalized_uvs": True, "positions": pos, "normals": nor, "uvs": uvs, "polys": polys}})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
@@ -241,9 +293,9 @@ def animation():
     for name, *_ in CLAWS:
         for k in range(K):
             s = k / K; ta, tw = appear(name, s), wipe(name, (k + 1) / K)
-            bones[f"{name}_{k}"] = {"scale": {"0.0": 0, f"{max(ta - 0.001, 0):.3f}": 0, f"{ta + 0.03:.3f}": 1, f"{tw:.3f}": 1, f"{tw + 0.07:.3f}": 0}}
+            bones[f"{name}_{k}"] = {"scale": {"0.0": 0, f"{max(ta - 0.001, 0):.3f}": 0, f"{ta + 0.02:.3f}": 1, f"{tw:.3f}": 1, f"{tw + 0.04:.3f}": 0}}
     # the strike jars it: a hard jolt along the rake as it bites, settling
-    bones["root"] = {"position": {"0.0": [0, 0, 0], "0.05": [-2.2, -1.0, 1.2], "0.1": [1.2, 0.6, -0.6], "0.16": [-0.5, -0.2, 0.3], "0.24": [0, 0, 0]}}
+    bones["root"] = {"position": {"0.0": [0, 0, 0], "0.06": [0, 0, 0], "0.09": [-1.6, -0.8, 0], "0.13": [0.9, 0.4, 0], "0.18": [-0.35, -0.15, 0], "0.25": [0, 0, 0]}}
     face = {"loop": True, "bones": {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}}}
     return {"format_version": "1.8.0", "animations": {"animation.bw.tiger_claw.rake": {"animation_length": END, "bones": bones},
                                                        "animation.bw.tiger_claw.face": face}}
@@ -301,11 +353,11 @@ def write(rp, bp, root=None):
         json.dump(geo, open(os.path.join(root, "tiger_claw.geo.json"), "w")); tex.save(os.path.join(root, "bw_tiger_claw.png"))
 
 
-def preview_anim(out, times=(0.02, 0.06, 0.1, 0.15, 0.22, 0.35, 0.5, 0.68, 0.8, 0.95), sc=110, W_=440, H_=330):
+def preview_anim(out, times=(0.02, 0.05, 0.08, 0.12, 0.2, 0.4, 0.6, 0.72, 0.8, 0.88), sc=110, W_=440, H_=330, eye=(0, 0.6, -3.0)):
     """The claw over time, as the one who struck sees it (a little above, from behind): a strip of moments."""
     tex = np.asarray(atlas()); hw = half_w(); n = 240
     sheet = Image.new("RGB", (W_ * 5, (H_ + 20) * 2), (70, 80, 90)); dr_ = ImageDraw.Draw(sheet)
-    eye = np.array([0, 0.6, -3.0]); f = -eye / np.linalg.norm(eye); r = np.cross(np.array([0, 1.0, 0]), f); r /= np.linalg.norm(r); u = np.cross(f, r)
+    eye = np.array(eye, float); f = -eye / np.linalg.norm(eye); r = np.cross(np.array([0, 1.0, 0]), f); r /= np.linalg.norm(r); u = np.cross(f, r)
     for i, t in enumerate(times):
         im = Image.new("RGB", (W_, H_), (70, 80, 90)); d = ImageDraw.Draw(im); quads = []
         fi = frame_at(t)
@@ -313,12 +365,13 @@ def preview_anim(out, times=(0.02, 0.06, 0.1, 0.15, 0.22, 0.35, 0.5, 0.68, 0.8, 
             for a in range(n):
                 s0, s1 = a / n, (a + 1) / n; kk = min(K - 1, int(s0 * K))
                 if t < appear(name, kk / K) or t > wipe(name, (kk + 1) / K) + 0.035: continue
-                for q in range(TH):
-                    v0, v1 = q / TH, (q + 1) / TH
+                for q in range(0, TH, 2):
+                    v0, v1 = q / TH, (q + 2) / TH
                     px = int(((s0 + s1) / 2 + fi) * TW); py = int(j * TH + (v0 + v1) / 2 * TH); col = tex[min(py, tex.shape[0] - 1), min(px, tex.shape[1] - 1)]
                     if col[3] == 0: continue
-                    pts = [path(name, s) + frame(name, s)[0] * (1 - 2 * v) * hw for (s, v) in ((s0, v0), (s1, v0), (s1, v1), (s0, v1))]
-                    quads.append((pts, tuple(int(x) for x in col[:3])))
+                    for card in (0, 1):
+                        pts = [path(name, s) + frame(name, s)[card] * (1 - 2 * v) * hw * (1 if card == 0 else CROSS) for (s, v) in ((s0, v0), (s1, v0), (s1, v1), (s0, v1))]
+                        quads.append((pts, tuple(int(x) for x in col[:3])))
         for pts, col in sorted(quads, key=lambda q: -(np.mean(q[0], 0) - eye) @ f):
             P = [((p - eye) @ r, (p - eye) @ u, (p - eye) @ f) for p in pts]
             d.polygon([(W_ / 2 + x / z * sc * 3, H_ / 2 - y / z * sc * 3) for x, y, z in P], fill=col)
