@@ -51,7 +51,7 @@ HOLD = 1.05                                  # (it holds, wound round and turnin
 RISE = (99.0, 100.0)                         # (no lifting)
 GATHER = (99.0, 100.0)                       # (no drawing in on itself: the coil keeps its whole size as it turns, lifts and is driven down)
 PLUNGE = (99.0, 100.0)                       # (not driven into the ground)
-SWEEP = (6.2, 1.35)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
+SWEEP = (6.2, 2.0)                          # (then, as it breaks, the wielder goes on spinning, laying wave after wave flat round them: when, how long)
 DRAIN = (1.05, 0.8)                          # (then it breaks like a wave, from where it began on to its end: each stretch rearing up, crashing over and gone)
 
 
@@ -234,8 +234,22 @@ def kpoint(name, u):
     ref = np.array([0.0, 1.0, 0.0]) if abs(ax[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
     e1 = np.cross(ax, ref); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1)
     ph = q["ph"] + 2 * math.pi * q["turns"] * u; w = 1 - min(u / 0.45, 1.0)
-    rad = q["rin"] * (1 + 0.07 * math.sin(2 * math.pi * 3 * u + q["wob"])) + (q["rout"] - q["rin"]) * w * w
-    return kcentre() + rad * (math.cos(ph) * e1 + math.sin(ph) * e2)
+    d = math.cos(ph) * e1 + math.sin(ph) * e2
+    rad = q["rin"] * klobe(d) * (1 + 0.07 * math.sin(2 * math.pi * 3 * u + q["wob"])) + (q["rout"] - q["rin"]) * w * w
+    return kcentre() + rad * d
+KN1 = np.array([0.55, 0.62, -0.56]) / np.linalg.norm([0.55, 0.62, -0.56]); KN2 = np.array([-0.7, 0.2, -0.68]) / np.linalg.norm([-0.7, 0.2, -0.68])
+def klobe(d):                                    # (not a ball: drawn out one way, pinched another, lumped - a shape of its own)
+    a = d @ KN1; b = d @ KN2; c = math.atan2(d @ np.cross(KN1, KN2), b)
+    return 1 + 0.42 * (a * a - 0.33) - 0.18 * (b * b - 0.33) + 0.14 * math.cos(3 * c + 0.6) * (1 - a * a)
+def kdeform(t):                                  # (and it moves: swelling one way and drawing in another, its axes wheeling, as it turns)
+    x = max(0.0, t - KNOT[0])
+    p1, p2 = 1.7 * x + 0.3, 1.1 * x + 1.2
+    A = np.array([[math.cos(p1), -math.sin(p1), 0], [math.sin(p1), math.cos(p1), 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, math.cos(p2), -math.sin(p2)], [0, math.sin(p2), math.cos(p2)]])
+    S = np.diag([1 + 0.3 * math.sin(4.2 * x), 1 - 0.22 * math.sin(4.2 * x + 1.1), 1 + 0.2 * math.sin(3.1 * x + 2.3)])
+    return A @ S @ A.T
+def kframe_t(R0, M):
+    T = M @ R0[:, 2]; T /= np.linalg.norm(T); N = M @ R0[:, 1]; N -= (N @ T) * T; N /= np.linalg.norm(N)
+    return np.stack([np.cross(N, T), N, T], axis=1)
 def kframe(name, u):
     e = 1e-4; T = kpoint(name, u + e) - kpoint(name, u - e); T /= np.linalg.norm(T)
     N = kpoint(name, u) - kcentre(); N -= (N @ T) * T; N /= np.linalg.norm(N)
@@ -420,12 +434,12 @@ def animation():
         for i in range(n):
             u0, u1 = i / n, (i + 1) / n; P0 = kpoint(name, u0) - K; R0 = kframe(name, (u0 + u1) / 2)
             ta, tb = KNOT[0] + dl, KNOT[0] + dl + KDRAW
-            kt = sorted({round(KNOT[0] + q * 0.1, 3) for q in range(int((END - KNOT[0]) / 0.1) + 1)} | {round(KBURST[0] + KBURST[1] * q / 6, 4) for q in range(7)})
+            kt = sorted({round(KNOT[0] + q * 0.075, 3) for q in range(int((END - KNOT[0]) / 0.075) + 1)} | {round(KBURST[0] + KBURST[1] * q / 6, 4) for q in range(7)})
             kt = [t for t in kt if t <= END]
             pos, rot = {"0.0000": [round(x, 2) for x in (K + P0) * 16 * FX]}, {}; prev = None
             for t in kt:
-                Ry = kRy(t); bb = kburst(t); Q = K + Ry @ P0 * (1 + 1.6 * bb) + np.array([0.0, 0.6, 0.0]) * bb * bb
-                ee = euler(Ry @ R0, prev); prev = ee
+                Ry = kRy(t); M = kdeform(t); bb = kburst(t); Q = K + Ry @ M @ P0 * (1 + 1.6 * bb) + np.array([0.0, 0.6, 0.0]) * bb * bb
+                ee = euler(Ry @ kframe_t(R0, M), prev); prev = ee
                 pos[f"{t:.4f}"] = [round(x, 2) for x in Q * 16 * FX]; rot[f"{t:.4f}"] = [round(x, 1) for x in ee]
             rot["0.0000"] = rot[f"{kt[0]:.4f}"]
             def scale(t, name=name, u0=u0, u1=u1):
@@ -869,7 +883,7 @@ def table():
     # the knot: its threads every tick it is there (points along each, turning with it, and how much of each shows)
     K = kcentre(); kt = []
     for k in range(int(KNOT[0] * 20), int((KBURST[0] + KBURST[1]) * 20) + 1):
-        t = k / 20; Ry = kRy(t); bb = kburst(t); row = {}
+        t = k / 20; Ry = kRy(t) @ kdeform(t); bb = kburst(t); row = {}
         for name, *_ in KSTRANDS:
             row[name] = {"lo": round(klo(name, t), 3), "hi": round(khi(name, t), 3), "p": [rnd(K + Ry @ (kpoint(name, j / 12) - K) * (1 + 1.6 * bb)) for j in range(13)]}
         kt.append(row)
