@@ -226,6 +226,7 @@ LOOSE = {"kl0": (2.4, 1.1), "kl1": (2.9, 0.9), "kl2": (2.2, 1.3)}           # (r
 def kspinf(name): return 0.35 if name in LOOSE else 0.6 if name in FEED else 1.0
 def kdrift(t):                                  # (the whole of it moving on ahead a little as it gathers, the wielder with it)
     f, _, _, _ = axes(); x = min(max((t - KNOT[0]) / (EMERGE[0] - KNOT[0]), 0.0), 1.0); return f * 1.8 * x * x * (3 - 2 * x)
+KSC = 0.82                                   # (the knot, a little smaller than it was drawn)
 KDRAW = 0.6                                  # (how long each thread takes to wind in)
 def kgather(name, t):                            # (how far each thread has drawn in: it comes in wide and faint, gathering, and tightens)
     d = [k[4] for k in KSTRANDS if k[0] == name][0]; x = min(max((t - KNOT[0] - d + 0.1) / (KDRAW + 0.5), 0.0), 1.0); return x * x * (3 - 2 * x)
@@ -292,7 +293,7 @@ def kRy(t, k=1.0):
 def kxf(name, P, t, u=1.0):                      # (a point of the thread as drawn, where it is at t: turned, reshaped, moved on, flung out)
     K = kcentre(); bb = kburst(t); e = kgather(name, t)
     cf = 1 + (0.6 if name in LOOSE else 1.3) * (1 - e); sw = kRy(0.0) if e >= 1 else np.array([[math.cos(-1.1 * (1 - e)), 0, math.sin(-1.1 * (1 - e))], [0, 1, 0], [-math.sin(-1.1 * (1 - e)), 0, math.cos(-1.1 * (1 - e))]])
-    Q = K + kRy(t, kspinf(name)) @ kdeform(t) @ sw @ (P - K) * cf * (1 + 1.6 * bb) + np.array([0.0, -0.5, 0.0]) * (1 - e) + np.array([0.0, 0.6, 0.0]) * bb * bb + kdrift(t)
+    Q = K + kRy(t, kspinf(name)) @ kdeform(t) @ sw @ (P - K) * cf * KSC * (1 + 1.6 * bb) + np.array([0.0, -0.5, 0.0]) * (1 - e) + np.array([0.0, 0.6, 0.0]) * bb * bb + kdrift(t)
     if name in FEED and u < UF:                  # (where it runs on from the wave it stays put: it is only the knot that turns)
         w = (u / UF) ** 1.5; Q = P + (Q - P) * max(w, bb)
     return Q

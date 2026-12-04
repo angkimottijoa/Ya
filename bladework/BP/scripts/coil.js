@@ -212,7 +212,7 @@ export function azureCoil(player, st, cur, h, base) {
     // the ball: foam churning round it, drops flung off as it turns, a haze about it
     const n = Math.round(2 + 3 * grow);
     for (let j = 0; j < n; j++) {
-      const u = rnd(-1, 1), q = rnd(0, 6.283), o_ = { x: Math.sqrt(1 - u * u) * Math.cos(q), y: u, z: Math.sqrt(1 - u * u) * Math.sin(q) }, P = add(Kw, o_, rnd(0.9, 1.3));
+      const u = rnd(-1, 1), q = rnd(0, 6.283), o_ = { x: Math.sqrt(1 - u * u) * Math.cos(q), y: u, z: Math.sqrt(1 - u * u) * Math.sin(q) }, P = add(Kw, o_, rnd(0.75, 1.05));
       const tg = nrm({ x: -o_.z, y: 0, z: o_.x }), roll = Math.random();
       if (roll < 0.3) piece("dissolve", P, tg, rnd(1.0, 1.7), rnd(0.5, 1.2), rnd(0.3, 0.45));
       else if (roll < 0.55) piece("puff", P, jit(tg, 0.4), rnd(0.6, 1.1), rnd(0.5, 1.2), rnd(0.35, 0.5));
