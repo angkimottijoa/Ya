@@ -40,7 +40,7 @@ for r, (name, freeze, slow, sh, shs, cam, lines, snd) in enumerate(TIERS):
 # ---------------- the finisher's camera: top view and side view
 by = ty + 4 * ROW + 16
 d.text((20, by), "Finisher camera, Ember Dagger hit 4 with five seeds (ticks counted from the start of hit 4; hit lands on 10)", font=FB, fill=(255, 230, 120))
-SH = [(6, 2.8, 1.0, 3.0, "OutCubic 2t", (120, 200, 255)), (8, 2.2, 0.8, 2.6, "Linear 2t", (120, 255, 190)), (10, 1.3, 0.5, 1.5, "InCubic 2t  +flash, lines", (255, 240, 130)), (14, 3.6, 0.6, 2.0, "OutBack 3t  +shake 0.6", (255, 150, 110))]
+SH = [(6, 2.8, 1.0, 3.0, "OutCubic 2t", (120, 200, 255)), (8, 2.2, 0.8, 2.6, "Linear 2t", (120, 255, 190)), (10, 1.3, 1.0, 1.7, "InCubic 2t  +flash, lines", (255, 240, 130)), (14, 3.6, 0.6, 2.0, "OutBack 3t  +shake 0.6", (255, 150, 110))]
 def panel(ox, oy, title, proj, w=700, h=560, S=105, fx_=0.62, fy_=0.72):
     d.rectangle([ox, oy, ox + w, oy + h], outline=(70, 72, 84)); d.text((ox + 10, oy + 8), title, font=F, fill=(220, 220, 230))
     cx, cy = ox + w * fx_, oy + h * fy_
