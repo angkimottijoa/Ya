@@ -531,14 +531,14 @@ def king_idle():
            "jaw": b(f"1.5 + math.sin({t} * 70) * 1.5", 0, 0),
            "rightPauldron": b(0, 0, f"math.sin({t} * 70) * 0.9"), "leftPauldron": b(0, 0, f"-math.sin({t} * 70) * 0.9"),
            "rightPauldronTop": b(0, 0, f"math.sin({t} * 70 - 35) * 0.7"), "leftPauldronTop": b(0, 0, f"-math.sin({t} * 70 - 35) * 0.7"),
-           "tabard": b(f"math.sin({t} * 80) * 2.0 - query.modified_move_speed * 14", 0, f"math.sin({t} * 47) * 1.2"),
-           "tabardB": b(f"math.sin({t} * 80 - 70) * 3.5 - query.modified_move_speed * 12", 0, 0),
-           "tassetBack": b(f"query.modified_move_speed * 10", 0, 0)}
+           "tabard": b(f"math.sin({t} * 80) * 2.0 - math.max(query.modified_move_speed, query.property('bw:gait')) * 14", 0, f"math.sin({t} * 47) * 1.2"),
+           "tabardB": b(f"math.sin({t} * 80 - 70) * 3.5 - math.max(query.modified_move_speed, query.property('bw:gait')) * 12", 0, 0),
+           "tassetBack": b(f"math.max(query.modified_move_speed, query.property('bw:gait')) * 10", 0, 0)}
     for i in range(7):
         ph = i * 38
-        out[f"cape{i}"] = b(f"math.sin({t} * 95 + {ph}) * 3.0 + query.modified_move_speed * 20", 0, f"math.sin({t} * 60 + {ph}) * 1.4")
-        out[f"cape{i}b"] = b(f"math.sin({t} * 95 + {ph} - 70) * 4.5 + query.modified_move_speed * 14", 0, 0)
-        out[f"cape{i}c"] = b(f"math.sin({t} * 95 + {ph} - 140) * 6 + query.modified_move_speed * 10", 0, f"math.sin({t} * 60 + {ph} - 90) * 2")
+        out[f"cape{i}"] = b(f"math.sin({t} * 95 + {ph}) * 3.0 + math.max(query.modified_move_speed, query.property('bw:gait')) * 20", 0, f"math.sin({t} * 60 + {ph}) * 1.4")
+        out[f"cape{i}b"] = b(f"math.sin({t} * 95 + {ph} - 70) * 4.5 + math.max(query.modified_move_speed, query.property('bw:gait')) * 14", 0, 0)
+        out[f"cape{i}c"] = b(f"math.sin({t} * 95 + {ph} - 140) * 6 + math.max(query.modified_move_speed, query.property('bw:gait')) * 10", 0, f"math.sin({t} * 60 + {ph} - 90) * 2")
     return {"loop": True, "bones": out}
 
 
@@ -884,7 +884,7 @@ def serpent_idle():
     out["chest"]["scale"] = [f"1 + math.sin({t} * 60) * 0.012", 1, f"1 + math.sin({t} * 60) * 0.02"]              # breath
     out["throat"] = {"scale": [f"1 + math.sin({t} * 60 - 40) * 0.05", 1, f"1 + math.sin({t} * 60 - 40) * 0.18"]}
     for i in range(COLUMN_N): out[f"spine{i}"] = b(f"math.sin({t} * 40 - {i * 34}) * 1.6", 0, f"math.sin({t} * 34 - {i * 40}) * 2.2")
-    for i in range(COIL_N): out[f"coil{i}"] = b(0, f"math.sin({t} * 46 - {i * 42}) * {0.5 + i * 0.05:.2f} + query.modified_move_speed * math.sin({t} * 300 - {i * 55}) * 3", 0)
+    for i in range(COIL_N): out[f"coil{i}"] = b(0, f"math.sin({t} * 46 - {i * 42}) * {0.5 + i * 0.05:.2f} + math.max(query.modified_move_speed, query.property('bw:gait')) * math.sin({t} * 300 - {i * 55}) * 3", 0)
     out["tailTip"] = b(f"math.sin({t} * 50) * 3", f"math.sin({t} * 46) * 4", 0)
     for i in range(TAIL_N - 1): out[f"tail{i}"] = b(f"math.sin({t} * 50 - {i * 40 + 40}) * {3 + i}", f"math.sin({t} * 46 - {i * 50 + 50}) * {5 + 2 * i}", 0)
     for side, s in (("right", 1), ("left", -1)):

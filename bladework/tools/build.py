@@ -921,7 +921,7 @@ def titan(name, en, ko, rig, anims, health, box, egg, bounds, hide):
     write(os.path.join(RP, "entity", f"bw_{name}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": f"bw:{name}", "materials": {"default": "entity_alphatest"},
         "textures": {"default": f"textures/entity/bw_{name}"}, "geometry": {"default": f"geometry.bw.{name}"},
-        "scripts": {"scale": "2.0", "pre_animation": ["variable.bw_walk = math.cos(query.modified_distance_moved * 9.0) * math.min(query.modified_move_speed * 3.0, 1.0) * 30.0;"],
+        "scripts": {"scale": "2.0", "pre_animation": ["variable.bw_walk = math.cos(query.life_time * 290.0) * query.property('bw:gait') * 30.0;"],
                     "animate": [k for k in ("idle", "walk") if k in anims]},
         "animations": {k: f"animation.bw.{name}.{k}" for k in ("idle", "walk") if k in anims},
         "render_controllers": [f"controller.render.bw.{name}"], "spawn_egg": {"base_color": egg[0], "overlay_color": egg[1]}}}})
@@ -932,7 +932,8 @@ def titan(name, en, ko, rig, anims, health, box, egg, bounds, hide):
         "description": {"identifier": f"bw:{name}", "is_spawnable": True, "is_summonable": True, "is_experimental": False,
                         "properties": {"bw:phase": {"type": "int", "range": [0, 3], "default": 0, "client_sync": True},
                                        "bw:parts": {"type": "int", "range": [0, 63], "default": 0, "client_sync": True},
-                                       "bw:crown": {"type": "int", "range": [0, 12], "default": 12, "client_sync": True}}},
+                                       "bw:crown": {"type": "int", "range": [0, 12], "default": 12, "client_sync": True},
+                                       "bw:gait": {"type": "float", "range": [0.0, 1.5], "default": 0.0, "client_sync": True}}},
         "components": {
             "minecraft:type_family": {"family": ["monster", "mob", "bw_titan"]},
             "minecraft:collision_box": {"width": box[0], "height": box[1]},

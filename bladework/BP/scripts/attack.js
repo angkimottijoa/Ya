@@ -245,7 +245,7 @@ function resolve(player, st, cur, hit, index) {
   const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
   let sweet = false, parried = false, struck = null;
   for (const e of targets) {
-    if (!cur.exec && !cur.frenzy && (isMobDodging(e) || REACH.dodging?.(e) || duelistParry(e, player, st))) { parried = true; continue; }    // a duelist slipped or turned the blow
+    if (!cur.exec && !cur.frenzy && (isMobDodging(e) || REACH.dodging?.(e) || REACH.parry?.(e, player, st) || duelistParry(e, player, st))) { parried = true; continue; }    // a duelist slipped or turned the blow
     let trait = 1;
     if (!cur.exec && !cur.bash) {
       const gap = Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z);
