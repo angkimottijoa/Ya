@@ -766,6 +766,8 @@ function runMove(mob, b, t) {
   }
   if (e === m.act) {
     m.spec.done?.(x);
+    { const tg = b.target, dd = alive(tg) ? Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z) : 99;
+      if (b.queue.length && M[b.queue[0].replace(/\+\d*$/, "")]?.light && (dd > b.K.body + 5.5 || t < b.lockUntil)) b.queue = []; }       // nobody left in reach: no swinging at the air
     if ((m.wheel || m.id === "kturn" || m.id === "s3") && alive(b.target) && !b.phaseDue && !b.ultDue) {     // it came round: it stays round, and presses on
       const tg = b.target, dd = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z);
       b.yaw = yawTo(tg.location.x - mob.location.x, tg.location.z - mob.location.z); face(mob, b);
@@ -802,6 +804,7 @@ function runMove(mob, b, t) {
       if (f && f !== m.id) { b.queue = [f]; b.follow = true; }
     }
     if (b.queue.length && alive(b.target) && openingOf(b, b.target, t) && t - b.chargeAt > (b.phase >= 2 ? 300 : 400)) { b.queue = []; b.next = t; }    // an opening: the string is dropped for the charged cut
+    if (b.queue.length && t < b.lockUntil) b.queue = [];
     if (b.queue.length && !b.phaseDue && !b.ultDue) { b.chain = true; const fol = b.follow; b.follow = false; start(mob, b, b.queue.shift(), b.queue.length === 0); if (fol && b.move) b.move.follow = true; }
     else { b.queue = []; b.chain = false; rest(mob); b.next = t + (m.spec.charged || m.spec.grab ? 14 : b.phase >= 2 ? 4 : 7); }
   }
@@ -1009,15 +1012,19 @@ function hopBack(mob, b, player, t) {
   return true;
 }
 /** Struck: for a moment it cannot begin a blow, and a plain cut it was preparing is broken off. */
-function struck(mob, b, t, big) {
-  if (t >= b.lockAgain) { b.lockUntil = t + (big ? 10 : 5); b.lockAgain = b.lockUntil + 40; }       // a giant shrugs most of it off
+function struck(mob, b, t, big, back = false) {
+  // every blow that lands keeps it from starting one of its own for 15 ticks (a big one 21) - but a giant cannot be
+  // pinned: after 50 ticks held like this it shrugs off the next 30
+  if (t >= b.lockAgain && !(back && t < b.lockUntil)) {                 // (blows at its back start the pause but do not stretch it: it must come round)
+    if (t > b.lockUntil) b.lockRun = t;
+    b.lockUntil = Math.max(b.lockUntil, t + (big ? 21 : 15));
+    if (b.lockUntil - b.lockRun > 50) { b.lockUntil = b.lockRun + 50; b.lockAgain = b.lockUntil + 30; }
+  }
   const m = b.move;
-  if (b.state !== "idle" || t < b.flinchAgain) return;
-  if (!big) return;                                                                 // a plain hit does not stop a giant; only a heavy blow does
-  if (m && !(m.stage === "a" && m.spec.light) && !(m.stage === "b" && t >= m.tb + m.act && !m.grabbed)) return;     // a heavy blow is not stopped; a big hit may catch its recovery
-  if (!m && !big) return;
-  b.move = null; b.queue = []; b.flinchAgain = t + 60;
-  busy(mob, b, "flinch", big ? 16 : 9, big ? "stagger" : "flinch");
+  if (b.state !== "idle" || t < b.flinchAgain || t >= b.lockAgain - 30 && t < b.lockAgain) return;
+  if (m && !(m.stage === "a" && m.spec.light) && !(m.stage === "b" && t >= m.tb + m.act && !m.grabbed && (big || m.spec.light))) return;     // a heavy blow is not stopped (super armour); a plain cut is
+  b.move = null; b.queue = []; b.flinchAgain = t + (big ? 40 : 20);
+  busy(mob, b, "flinch", big ? 16 : 10, big ? "stagger" : "flinch");
   sfx(mob, "bw.hit", 0.8, 0.7);
 }
 
@@ -1120,7 +1127,7 @@ world.afterEvents.entityHurt.subscribe(ev => {
     { const f = fwdOf(b.yaw), dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, g = Math.hypot(dx, dz) || 1;
       if ((dx * f.x + dz * f.z) / g < 0.3 && g > 1.2) { b.behind = player; b.behindAt = t; } }       // (one standing inside the coil is not "behind")                // struck from the side or behind: it wheels round (think)
     const w = classify(player), big = dmg >= 13 || (w && (w.cls === "greatsword" || w.cls === "axe" || w.cls === "mace"));
-    struck(mob, b, t, !!big);
+    struck(mob, b, t, !!big, b.behind === player && b.behindAt === t);
     b.hits.push(t); if (b.behind !== player || t !== b.behindAt) hopBack(mob, b, player, t);       // (struck from behind it wheels instead)
   }
   if (bonus > 0) { inner = true; try { mob.applyDamage(bonus); } catch { /* gone */ } finally { inner = false; } }
@@ -1230,7 +1237,7 @@ function think(mob, t) {
   if (b.move) { runMove(mob, b, t); return; }
   if (b.phaseDue) { phaseTurn(mob, b, t); return; }
   const tg = b.target, d = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z);
-  if (b.behind && alive(b.behind) && t - b.behindAt < 30) { const who = b.behind; b.behind = null; if (wheel(mob, b, who, t)) return; }
+  if (b.behind && alive(b.behind) && t - b.behindAt < 60 && t >= b.lockUntil) { const who = b.behind; b.behind = null; if (wheel(mob, b, who, t)) return; }
   if (t < b.next || t < b.lockUntil) { turn(mob, b, tg, b.K.turn); walk(mob, b, tg, d); return; }
   if (Math.abs(tg.location.y - mob.location.y) > 6) { turn(mob, b, tg, b.K.turn); return; }
   choose(mob, b, tg, t);

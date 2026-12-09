@@ -56,6 +56,26 @@ for (const type of ["bw:thorn_king", "bw:coil_sovereign"]) {
   console.log(" ", type, "escaped:", "lost", r.lost);
   ok(r.startAt >= 0 && r.lost < 25 && !r.title, `${type}: leaving the field after it locks escapes the blow`);
 
+  // 2b. struck: no blow of its own starts for 14 ticks (0.7 s) after a hit lands, unless it was already held 50 ticks
+  reset(); { const p = spawnP(0, 5); const m = new Entity(type, 0, 0, 5000); m.rot = { x: 0, y: 180 }; let early = 0, tried = 0, hitAt = -99;
+    for (let i = 0; i < 900; i++) {
+      if (Math.hypot(p.location.x - m.location.x, p.location.z - m.location.z) > 6) p.location = { x: m.location.x, y: 0, z: m.location.z - 4.5 };
+      if (i > 80 && i % 60 === 0) { const sp = getState(p); sp.hitLockUntil = 0; sp.stunUntil = 0; const h0 = m.hp; m.applyDamage(4, { cause: "entityAttack", damagingEntity: p }); if (process.env.DBG) console.log("   hit", i, h0, m.hp, log.filter(l => /cancel|dmg/.test(l)).join(";")); if (m.hp < h0) { hitAt = i; tried++; } }      // (only a blow that landed: one dodged or parried does not count)
+      tick(1); for (const a of anims()) if (/_a$/.test(a) && i - hitAt < 14 && i > hitAt) { early++; if (process.env.DBG) console.log("   early", a, i - hitAt); } log.length = 0; if (p.hp < 2000) p.hp = 5000; }
+    console.log(" ", type, "blows started within 0.7 s of being hit:", early, "of", tried, "hits");
+    ok(early === 0, `${type}: a hit keeps it from starting a blow for 0.7 s`); }
+  // 2c. the player steps out of reach after the first cut of a string: no more cuts at the air
+  reset(); { const p = spawnP(0, 5); const m = new Entity(type, 0, 0, 5000); m.rot = { x: 0, y: 180 }; let air = 0, gone = -1, plains = 0;
+    for (let i = 0; i < 1200; i++) {
+      const d = Math.hypot(p.location.x - m.location.x, p.location.z - m.location.z);
+      if (gone < 0 && d > 6) p.location = { x: m.location.x, y: 0, z: m.location.z - 4.5 };
+      tick(1);
+      for (const a of anims()) { if (/^(kl|sl)\d_b$/.test(a) && gone < 0) { gone = i; const f = { x: p.location.x - m.location.x, z: p.location.z - m.location.z }, n = Math.hypot(f.x, f.z) || 1; p.location = { x: m.location.x + f.x / n * 14, y: 0, z: m.location.z + f.z / n * 14 }; }
+        else if (/^(kl|sl)\d_a$/.test(a) && gone >= 0 && i - gone < 16) { const dd = Math.hypot(p.location.x - m.location.x, p.location.z - m.location.z); if (dd > 9) air++; } }
+      if (gone >= 0 && i - gone > 60) gone = -1;
+      log.length = 0; if (p.hp < 2000) p.hp = 5000; }
+    console.log(" ", type, "plain cuts at the air after the player left:", air);
+    ok(air === 0, `${type}: it does not finish a string at the air`); }
   // 3. grabs are rare: against a player who guards all the time, over 60 s
   reset(); { const p = spawnP(0, 5); const m = new Entity(type, 0, 0, 5000); m.rot = { x: 0, y: 180 }; let grabs = 0;
     for (let i = 0; i < 1200; i++) { if (Math.hypot(p.location.x - m.location.x, p.location.z - m.location.z) > 6) p.location = { x: m.location.x, y: 0, z: m.location.z - 4.5 };
