@@ -1,4 +1,4 @@
-import { world, EntityDamageCause } from "@minecraft/server";
+import { world, EntityDamageCause, MolangVariableMap } from "@minecraft/server";
 import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
 import { efTrail } from "./eftrail.js";
 import { ELEMENTS, SWING, elementHit, elementSkill, elementArc, elementLine, elementDash, crackle, tideCurrent } from "./elements.js";
@@ -7,7 +7,10 @@ import { classify } from "./weapons.js";
 import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
-import { blazing, echo } from "./jujak.js";
+import { blazing, echo, stream } from "./jujak.js";
+import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, expose, exposeTicks, isExposed, seedsOf, addSeeds, takeSeeds, safeSpot, headroom,
+  canL4, shownTier, freezeTicks, impact, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
+import { stun } from "./status.js";
 import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
@@ -42,8 +45,8 @@ function isTamed(e) {
  * Foes a blow reaches. `far` (the spear) is the generous version for long weapons: full nominal reach, more height difference, and thrusts that hit along a lane as well as inside their
  * cone - so a foe at the very end of the spear is hit even when the aim is a little off.
  */
-function findTargets(player, hit, far = false) {
-  const loc = player.location, dir = facing(player);
+function findTargets(player, hit, far = false, aim = null) {
+  const loc = player.location, dir = aim ?? facing(player);
   const cos = Math.cos((hit.arc / 2) * Math.PI / 180);
   let found;
   try { found = player.dimension.getEntities({ location: loc, maxDistance: hit.range + 2 }); } catch { return []; }
@@ -113,7 +116,7 @@ const PALETTES = {
 const themeOf = cur => { const p = ELEMENTS[cur.w.el]?.palette ?? PALETTES[cur.w.cls] ?? PALETTES.sword; return cur.isSkill ? p[3] : p[cur.move.fx ?? 0]; };
 const UP = { x: 0, y: 1, z: 0 };
 
-function hitEffects(player, cur, hit, target) {
+function hitEffects(player, cur, hit, target, tier = 0) {
   const f = facing(player), r = rightOf(f);
   const away = flat({ x: target.location.x - player.location.x, z: target.location.z - player.location.z }) ?? f;
   // a cut throws the target the way the blade travels; thrusts and slams push it straight away
@@ -122,9 +125,10 @@ function hitEffects(player, cur, hit, target) {
   if (!UNSTOPPABLE.has(target.typeId)) {
     const lift = hit.lift, force = hit.kb;
     // thrown a tick after the damage, so the game's own hurt reaction does not swallow it
-    if (force > 0 || lift) after(1, () => { if (alive(target)) hurl(target, dir, force, lift); });
+    const held = tier ? freezeTicks(target, tier) : big ? 4 : 2;      // hit-stop: the target freezes for an instant (longer the harder the blow)
+    if (force > 0 || lift) after(tier ? Math.max(1, held) : 1, () => { if (alive(target)) hurl(target, dir, force, lift); });   // ...and is thrown as it comes loose
     const isMob = target.typeId !== "minecraft:player";
-    effect(target, "slowness", big ? 4 : 2, 255);                  // hit-stop: the target freezes for an instant
+    if (held) effect(target, "slowness", held, 255);
     if (hit.stun > 0) {
       effect(target, "slowness", hit.stun, 6);
       if (isMob) effect(target, "weakness", Math.max(10, hit.stun), 20);
@@ -165,17 +169,73 @@ function hitSound(player, cur) {
   if (big || cur.exec || m.thrust) sfx(player, "bw.thud", 0.9, cur.exec ? 0.8 : 1);
 }
 
+function puff(dim, id, at, vars) {
+  try { const m = new MolangVariableMap(); for (const k in vars) m.setFloat("variable." + k, vars[k]); dim.spawnParticle("bw:" + id, at, m); } catch { /* unloaded, or an older pack */ }
+}
+/**
+ * The Ember Dagger's seeds go off on a foe: one burst for each, two ticks apart. With all five (`full`) it is the
+ * finisher - the wielder holds the blow where it landed (its own clip), then the fire breaks out over the ground
+ * around, hurting and lighting what stands near, and the foe is left stunned.
+ */
+function ignition(player, st, cur, e, spot, dim, n, full, t) {
+  const at = k => { const l = e && alive(e) ? e.location : spot; return { x: l.x, y: l.y + k, z: l.z }; };
+  for (let i = 0; i < n; i++) after(1 + i * 2, () => {
+    const a = i * 2.4, p = at(0.6 + 0.25 * (i % 3));
+    p.x += Math.cos(a) * 0.35; p.z += Math.sin(a) * 0.35;
+    starburst(dim, p, full ? 2.4 : 1.8, [1, 0.75, 0.25]); embers(dim, p, [1, 0.5, 0.1]);
+    puff(dim, "jjr_streak", p, { n: 4, speed: 6, life: 0.3, len: 0.45 });
+    try { dim.playSound("bw.el_flame", p, { volume: 0.5, pitch: 1.2 + i * 0.12 }); } catch { /* */ }
+  });
+  if (!full) { puff(dim, "jjr_lick", at(0), { size: 0.7, life: 0.7 }); return; }
+  st.l4At = t;
+  const pvp = e?.typeId === "minecraft:player";
+  action(player, st, "ember.c4_hit", t);                               // the blow held where it landed, then wrenched free
+  st.busyUntil = t + 14; st.comboUntil = t + 14 + CFG.COMBO_WINDOW; st.prevEnd = t + 14;
+  guardFinisher(player, st, 14, pvp);
+  puff(dim, "jjr_core", at(0.9), { size: 1.6, life: 0.18 });
+  if (e && alive(e)) {
+    const r = rank(e);
+    if (UNSTOPPABLE.has(e.typeId)) { /* nothing holds it */ }
+    else if (r === "boss") noteDamage(e, 0, 40);
+    else after(2, () => { if (alive(e) && !isStunned(e.id)) stun(e, pvp ? 12 : r === "elite" ? 18 : 30); });
+  }
+  after(4, () => {                                                     // the burst
+    const c = at(0);
+    puff(dim, "jjr_ball", at(0.8), { n: 26, speed: 7, k: 6, size: 0.6, life: 0.4, hold: 0.1, rise: 1.2, d0: 0, dd: 0.04, ys: 0.9, yb: 0.15, r0: 0.25 });
+    puff(dim, "jjr_shock", { x: c.x, y: c.y + 0.06, z: c.z }, { size: 5.0, life: 0.22, d0: 0 });
+    puff(dim, "jjr_blast", { x: c.x, y: c.y + 0.15, z: c.z }, { n: 16, speed: 9, k: 5.5, size: 0.42, life: 0.28, hold: 0.04, rise: 1.2, d0: 0, dd: 0.1, ys: 0.06, yb: 0.04, r0: 0.5 });
+    puff(dim, "jjr_streak", at(0.9), { n: 18, speed: 10, life: 0.6, len: 0.7 });
+    after(2, () => puff(dim, "jjr_scorch", { x: c.x, y: c.y + 0.03, z: c.z }, { size: 3.6, life: 1.6, d0: 0 }));
+    for (let k = 0; k < 5; k++) { const a = k * 1.26 + 0.4, d = 0.6 + 0.35 * (k % 3); after(3 + k, () => puff(dim, "jjr_lick", { x: c.x + Math.cos(a) * d, y: c.y, z: c.z + Math.sin(a) * d }, { size: 0.5 + 0.12 * (k % 2), life: 0.9 })); }
+    try { dim.playSound("bw.el_fireblast", c, { volume: 1.1, pitch: 0.95 }); dim.playSound("random.explode", c, { volume: 0.6, pitch: 1.2 }); } catch { /* */ }
+    if (!alive(player)) return;
+    const k = [1, 0.5, 0][st.shk ?? 0]; if (k) shake(player, 0.6 * k, 0.35);
+    for (const o of foesNear(player, at(0.8), 2.5)) {
+      if (e && o.id === e.id) { try { o.setOnFire(5, true); } catch { /* */ } continue; }
+      scriptDamage(player, o, cur.w.dmg * 0.8, spot);
+      if (!alive(o)) continue;
+      try { o.setOnFire(4, true); } catch { /* fire immune */ }
+      const d = flat({ x: o.location.x - c.x, z: o.location.z - c.z }) ?? { x: 1, z: 0 };
+      if (!UNSTOPPABLE.has(o.typeId)) after(1, () => { if (alive(o)) hurl(o, d, 0.9, 0.3); });
+    }
+  });
+}
+
 function resolve(player, st, cur, hit, index) {
   if (!alive(player) || st.cur !== cur) return;
   const cls = CLASSES[cur.w.cls], t = now();
-  let targets;
+  const v5 = !!cls.v5 && !cur.exec && !cur.frenzy && !cur.bash && !cur.isSkill, burning = v5 && blazing(player.id);
+  const aim = v5 ? aimFacing(player, st) : null;
+  let targets, top = 0;
   if (cur.exec) {                                     // the chest thrust only ever hits the stunned target
     const e = cur.exec, d = alive(e) ? Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z) : 99;
     targets = d <= hit.range ? [e] : [];
   } else if (hit.detonate) {
     targets = [...cur.marked.values()].filter(alive);
+  } else if (v5 && hit.only && cur.passed) {             // a pass through one foe strikes that foe
+    targets = alive(cur.passed) ? [cur.passed] : [];
   } else {
-    targets = findTargets(player, hit, !!cls.far);
+    targets = findTargets(player, hit, !!cls.far || !!hit.lane, aim);
     if (hit.mark) {
       targets = targets.filter(e => !cur.marked.has(e.id));
       for (const e of targets) cur.marked.set(e.id, e);
@@ -194,12 +254,33 @@ function resolve(player, st, cur, hit, index) {
         if ((dx * ef.x + dz * ef.z) / d < -0.3) { trait *= cls.back; sweet = true; }
       }
     }
-    const dmg = cur.w.dmg * hit.mult * boost * trait, before = health(e)?.currentValue;
+    let tier = 0, lit = 0, full = false, bonus = 1, exposed = false;
+    const spot = { ...e.location }, dim0 = e.dimension;
+    if (v5) {
+      exposed = isExposed(e, player);
+      tier = Math.max(hit.tier ?? (cur.move.heavy ? 2 : 1), exposed ? 3 : 0);
+      if (hit.ignite && !burning) {                                                                    // the seeds on it go off
+        let n = seedsOf(e);
+        if (n > 0 && exposed && hit.ignite !== "air") n = addSeeds(e, 1, player);
+        if (hit.ignite === "air") { if (n >= 3) lit = takeSeeds(e, Math.ceil(n / 2)); }
+        else if (n >= FEEL.SEEDS && canL4(st, t)) { lit = takeSeeds(e); full = true; }
+        else if (n >= FEEL.SEEDS) lit = takeSeeds(e, Math.ceil(n / 2));                                // (a finisher too soon after the last: half of them, a lesser blaze)
+        else lit = takeSeeds(e);
+        if (lit) { bonus += 0.25 * lit; tier = full ? 4 : 3; }
+        if (full && e.typeId === "minecraft:player") bonus *= 0.8;
+      }
+      tier = shownTier(st, tier, t); top = Math.max(top, tier);
+    }
+    const dmg = cur.w.dmg * hit.mult * boost * trait * bonus, before = health(e)?.currentValue;
     scriptDamage(player, e, dmg, cur.from, cls.parryCut ?? 1);
+    if (lit) ignition(player, st, cur, alive(e) ? e : null, spot, dim0, lit, full, t);
+    if (v5) struck ??= e;
     if (!alive(e)) continue;
+    if (v5 && hit.seed) addSeeds(e, hit.seed + (exposed ? 1 : 0), player, burning ? 10 : FEEL.SEEDS);
+    if (v5 && !softTarget(player, st)) st.target = e;
     const now2 = health(e)?.currentValue;
     const lost = before !== undefined && now2 !== undefined ? Math.max(0, before - now2) : dmg;    // what actually got through armour
-    hitEffects(player, cur, hit, e);
+    hitEffects(player, cur, hit, e, tier);
     struck ??= e;
     if (cur.w.el && !cur.exec) elementHit(player, cur, e, dmg, elementHelp(player, cur, t));
     if (cur.exec) { pierce(e); execImpact(player, e); } else noteDamage(e, lost, hit.stagger);
@@ -215,7 +296,17 @@ function resolve(player, st, cur, hit, index) {
     after(2, () => { if (alive(player) && st.cur === cur) { knock(player, dir, Math.min(2.2, cls.chase + Math.max(0, gap - 2) * 0.3), 0.06); sfx(player, "bw.swing", 0.6, 1.25); } });
   }
   if (parried) targets = targets.filter(e => !isMobDodging(e) && st.cur === cur);
+  if (v5 && hit.ignite && !top) dropCamera(player, st);                 // (the finisher's camera was raised and the blow found nothing)
   if (!targets.length || st.cur !== cur) return;
+  if (v5 && top) {                                                      // the new feel: one of four tiers
+    impact(player, st, top, t);
+    if (sweet) sfx(player, "bw.clash", 0.6, 1.5);
+    st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + cls.gain * Math.min(targets.length, 3));
+    st.lastCombat = t;
+    if (boost > 1) st.buffUntil = 0;
+    if (CFG.WEAR && !cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
+    return;
+  }
   hitSound(player, cur);
   if (sweet) sfx(player, "bw.clash", 0.7, 1.5);
   // the view kicks with every hit that lands - but a flurry lands six blows a second, so there it is only a tremor
@@ -374,8 +465,11 @@ function scheduleTrail(player, st, cur) {
 function pickMove(player, st, w, t) {
   const cls = CLASSES[w.cls];
   const victim = cls.exec && !blazing(player.id) ? stunnedTargetFor(player) : null;    // (not in the Vermilion Bird: just a flurry)
-  if (victim) { st.combo = 0; return { move: cls.exec, exec: victim }; }
-  const open = cls.flurry ? stunnedTargetFor(player, true) : null;        // already pierced: rain blows on it
+  // (the Ember Dagger in the middle of a chain: the chain is finished first - a stunned foe's back is open, so its seeds
+  // come fast and the leap sets them off - and the thrust is for the press that would begin a new one)
+  const igniting = !!cls.v5 && !blazing(player.id) && t <= st.comboUntil && st.combo > 0;
+  if (victim && !igniting) { st.combo = 0; return { move: cls.exec, exec: victim }; }
+  const open = cls.flurry && !igniting ? stunnedTargetFor(player, true) : null;        // already pierced: rain blows on it
   if (open) { st.combo = 0; st.flurry = ((st.flurry ?? -1) + 1) % cls.flurry.length; return { move: cls.flurry[st.flurry], frenzy: open }; }
   if (player.isSneaking && w.shield && st.gauge >= SHIELD_BASH.cost && st.gauge < cls.cost) {     // shield in the off hand: bash
     st.gauge -= SHIELD_BASH.cost; st.combo = 0;
@@ -392,11 +486,22 @@ function pickMove(player, st, w, t) {
     flash(st, "bw.skill." + (w.el ?? w.cls), t, 30);
     return { move: cls.skill, isSkill: true };
   }
+  const v5 = !!cls.v5 && !blazing(player.id);
+  if (v5 && cls.counter && st.dodgeAt > (st.counterAt ?? -999) && t - st.dodgeAt <= CFG.DODGE_LOCK + 6) {     // straight out of a dodge: the counter
+    st.counterAt = t; st.combo = 0;
+    return { move: cls.counter };
+  }
   let falling = false;
   try { falling = !player.isOnGround && player.isFalling && !player.isInWater && !player.isGliding && !player.isFlying; } catch { /* keep false */ }
   if (falling && cls.air) { st.combo = 0; return { move: cls.air }; }
   const burning = blazing(player.id);                     // (the Vermilion Bird: its blows are cuts, never thrusts)
   if (player.isSprinting && cls.dash && !(burning && cls.dash.thrust)) { st.combo = 0; return { move: cls.dash }; }
+  if (v5) {
+    const prev = t <= st.comboUntil && st.dodgeAt < (st.prevStart ?? 0) ? st.prevMove : null;
+    if (prev?.back && cls.back2 && pullingBack(player)) return { move: cls.back2 };                 // stick pulled back: the retreating throw
+    if (prev?.late && cls[prev.late] && isLate(st, t)) return { move: cls[prev.late] };             // pressed late: the move it turns into
+    if (prev?.after === "graze" && t - st.prevEnd >= FEEL.LATE[0]) st.combo = 0;                    // after the graze: at once, the finisher; late, the chain anew
+  }
   if (t > st.comboUntil) st.combo = 0;
   const chain = burning && cls.combo.some(m => !m.thrust) ? cls.combo.filter(m => !m.thrust) : cls.combo;
   const step = st.combo % chain.length;
@@ -444,6 +549,8 @@ export function startAttack(player, st, w) {
     }
     return null;
   }
+  const v5 = !!CLASSES[w.cls].v5;
+  if (v5) retarget(player, st, findTargets(player, { range: FEEL.TARGET_RANGE, arc: 60 }));     // a foe in the middle of the view takes the chain
   const picked = pickMove(player, st, w, t), move = picked.move;
   // a target opened up by the chest thrust can be hammered: no recovery between blows while its stun lasts
   const frenzy = !!picked.frenzy;
@@ -454,6 +561,10 @@ export function startAttack(player, st, w) {
   const dur = frenzy ? CFG.FRENZY_TICKS : (blazing(player.id) && !cur.isSkill) ? Math.max(3, Math.ceil(move.dur * 0.4)) : move.dur;
   st.busyUntil = t + dur;
   st.comboUntil = t + dur + CFG.COMBO_WINDOW;
+  st.prevMove = move; st.prevStart = t; st.prevEnd = t + dur;
+  const plain = v5 && !cur.exec && !frenzy && !cur.bash && !cur.isSkill;
+  if (plain && move.late && !blazing(player.id)) lateCue(player, st, cur, dur);
+  if (plain) v5Motion(player, st, cur, move, t);
   action(player, st, move.anim, t);
   scheduleTrail(player, st, cur);
   efTrail(player, st, cur);                                       // (the Epic Fight-style trail trial, when chosen in the Codex)
@@ -465,7 +576,8 @@ export function startAttack(player, st, w) {
   if (cur.exec) {                                        // the showpiece: shoulder camera, power gathering on the sword arm
     const hitAt = move.hits[0].t;
     holdStun(cur.exec, hitAt + 4);                       // the victim stays stunned at least until the blade arrives
-    execCamera(player, st, cur.exec, hitAt, move.dur - 3);
+    if ((st.cine ?? 0) < 2 && t - (st.camAt ?? -999) >= 41) execCamera(player, st, cur.exec, hitAt, move.dur - 3);   // (not on the heels of a finisher's camera)
+    else after(hitAt, () => showLines(st, now(), 7));
     armAura(player, hitAt - 1);
   }
   if (move.iframes) st.iframeUntil = Math.max(st.iframeUntil, t + move.iframes);
@@ -481,7 +593,9 @@ export function startAttack(player, st, w) {
     if (move.lunge2) after(move.lunge2.t, () => { if (alive(player) && st.cur === cur) knock(player, aimDir(player, !!CLASSES[w.cls].far), move.lunge2.f, 0); });
     after(l.t, () => {
       if (!alive(player) || st.cur !== cur) return;
-      let dir = aimDir(player, !!CLASSES[w.cls].far);
+      let dir = v5 ? aimFacing(player, st) : aimDir(player, !!CLASSES[w.cls].far);
+      if (l.side) { const r = rightOf(dir); dir = flat({ x: dir.x + r.x * l.side, z: dir.z + r.z * l.side }) ?? dir; }
+      if (l.room && !headroom(player)) { knock(player, dir, l.f, 0); return; }
       if (cur.exec && alive(cur.exec)) dir = flat({ x: cur.exec.location.x - player.location.x, z: cur.exec.location.z - player.location.z }) ?? dir;
       knock(player, dir, l.f, l.up ?? 0);
       if (w.el && !cur.exec && l.f >= 0.6) elementDash(player, w.el, dir, l.f);          // the element marks the ground it crosses
@@ -489,6 +603,46 @@ export function startAttack(player, st, w) {
   }
   move.hits.forEach((hit, i) => after(frenzy ? Math.min(hit.t, 1 + i) : hit.t, () => resolve(player, st, cur, hit, i)));
   return cur;
+}
+
+const FINISHER_SHOTS = [          // [tick, back, side, up, lookUp, easeSeconds, easeType] - docs/combat_redesign.md 2.1
+  [6, 2.8, 1.0, 3.0, 1.0, 0.1, "OutCubic"], [8, 2.2, 0.8, 2.6, 1.0, 0.1, "Linear"], [10, 1.3, 0.5, 1.5, 0.9, 0.1, "InCubic"], [14, 3.6, 0.6, 2.0, 1.0, 0.15, "OutBack"],
+];
+/** What the new moves do with the body besides lunging: circle the foe, pass through it, raise the finisher's camera. */
+function v5Motion(player, st, cur, move, t) {
+  const burning = blazing(player.id);
+  if (move.circle) {
+    for (let k = move.circle.from; k <= move.circle.to; k += 2) after(k, () => {
+      if (!alive(player) || st.cur !== cur) return;
+      const e = softTarget(player, st); if (!e) return;
+      const to = flat({ x: e.location.x - player.location.x, z: e.location.z - player.location.z }); if (!to) return;
+      const d = flat({ x: to.z + to.x * 0.25, z: -to.x + to.z * 0.25 }) ?? to;                 // round it to the left, leaning in a little
+      knock(player, d, move.circle.f, 0);
+    });
+  }
+  if (move.pass) {
+    const p = move.pass;
+    after(p.t, () => {
+      if (!alive(player) || st.cur !== cur) return;
+      const e = softTarget(player, st) ?? findTargets(player, { range: p.reach ?? 3.4, arc: 110 })[0];
+      const f = facing(player);
+      if (!e) { knock(player, f, 1.3, 0); return; }                                            // no one there: a plain dash
+      const from = { ...player.location }, c = e.location;
+      const D = flat({ x: c.x - from.x, z: c.z - from.z }) ?? f, far = 0.5 + p.beyond;
+      const spot = safeSpot(player.dimension, { x: c.x, y: c.y, z: c.z }, { x: c.x + D.x * far, y: c.y, z: c.z + D.z * far });
+      if (!spot || Math.hypot(c.x - from.x, c.z - from.z) > (p.reach ?? 3.4) + 1) { knock(player, D, 0.8, 0); return; }
+      if (p.open === true && !burning) finisherCamera(player, st, e, [[0, 0, 2.4, 1.3, 1.0, 0.1, "OutCubic"]], 5, 0);
+      try { player.teleport(spot, { keepVelocity: false, facingLocation: { x: c.x, y: c.y + 1.2, z: c.z } }); } catch { knock(player, D, 0.8, 0); return; }
+      cur.passed = e; st.target = e;
+      stream(player.dimension, from, spot);                                                    // a line of fire where they went
+      sfx(player, "bw.el_swish", 0.8, 1.4);
+      expose(e, p.open === true ? exposeTicks(e) : p.open, Math.max(0, move.dur - p.t));       // its back is theirs once the move is over
+    });
+  }
+  if (!burning && move.hits.some(h => h.ignite === true)) {                                    // five seeds on the target: the finisher's camera rises with the leap
+    const e = softTarget(player, st);
+    if (e && canL4(st, t) && seedsOf(e) + (isExposed(e, player) ? 1 : 0) >= FEEL.SEEDS) finisherCamera(player, st, e, FINISHER_SHOTS, 17, 1);
+  }
 }
 
 export function onSwing(player) {

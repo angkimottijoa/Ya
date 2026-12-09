@@ -5,6 +5,7 @@ import { flash } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { HAS_BEFORE } from "./attack.js";
 import { HUMANOID, stuck, isUnblockable } from "./mobs.js";
+import { expose } from "./feel.js";
 import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring, STRIKE } from "./util.js";
 
 const BLOCKABLE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion]);
@@ -156,6 +157,7 @@ export function justDodge(player, st, t, foe = null) {
     for (const e of player.dimension.getEntities({ location: l, maxDistance: 7 })) {
       if (e.id === player.id || !health(e)) continue;
       effect(e, "slowness", CFG.JUST_DODGE_SLOW, e.typeId === "minecraft:player" ? 2 : 4);
+      expose(e, CFG.JUST_DODGE_SLOW, 0, false);                 // slowed: its back is open to the Ember Dagger meanwhile
     }
   } catch { /* unloaded */ }
   if (alive(foe) && HUMANOID.has(foe.typeId)) stuck(foe, CFG.STUCK_JUST);      // the attacker's blow went into the ground: it has to wrench the weapon free
@@ -200,6 +202,7 @@ export function applyVerdict(player, st, w, verdict, src, damage, t) {
 export function hitReaction(player, st, w, damage, t) {
   st.lastCombat = t;
   if (t < st.stunUntil) return;
+  if (t < (st.armorUntil ?? 0)) return;                     // a finisher's own clip: blows are shrugged off
   st.cur = null;
   if (!st.mode || !w) return;
   if (t < (st.flurryUntil ?? 0)) return;                    // mid-flurry: the blows keep coming, no stagger

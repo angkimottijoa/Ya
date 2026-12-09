@@ -528,19 +528,56 @@ def build_elemental(DUR):
     k += [(5.05, P(back, **legs(0.0, 0.75))), (5.45, P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6], **legs(1.1, 0.5))),
           (5.65, P(out, ra=[-90, 0, 0], it=[94, 0, 0], rp=[0, 0, -6])), (5.9, S)]
     anim("azure.art", k)
-    # ---- Ember Dagger: stab, high stab, cut, backhand, spinning upward rip
+    # ---- Ember Dagger (docs/combat_redesign.md 2.1). Every blow is held for two or three ticks where it lands, so a
+    # hit has weight even though a script cannot stop a clip; the finisher has a clip of its own for when it lands.
     S = STANCE["dagger"]
-    thrust("ember.c1", S, 0.15, 0.36, power=0.8)
-    thrust("ember.c2", S, 0.15, 0.36, start=c("ember.c1", S), power=0.9, high=18)
-    cut_r2l("ember.c3", S, 0.15, 0.46, start=c("ember.c2", S), tilt=30, power=1.0, low=0.35)
-    cut_l2r("ember.c4", S, 0.15, 0.46, start=c("ember.c3", S), tilt=-8, power=1.1, low=0.4)
-    k = [(0, c("ember.c4", S)), (0.06, P(S, ra=HS(-20, 10), rf=-50, it=[0, 180, 0], **torso(40, 6), **legs(0.2, 0.45)))]
-    k += [(t, P(p, it=[0, 180, 0])) for t, p in whirl(S, 0.08, 0.30, 1, low=0.45)]
-    k += [(0.38, turned(P(S, ra=HS(-150, 55), rf=-40, it=[0, 180, 0], **torso(-40, 26), **legs(0.5, 0.7)), 1)),
-          (0.45, turned(P(S, ra=HS(-80, 20), rf=-10, it=[0, 180, 0], **torso(10, 6), **legs(0.7, 0.2), rp=[0, 3, 0]), 1)),
-          (0.52, turned(P(S, ra=HS(-18, -46), rf=-26, it=[0, 180, 0], **torso(42, -12), **legs(0.4, 0.0), rp=[0, 5, 0]), 1)),
-          (0.70, turned(P(S, ra=HS(-14, -48), rf=-30, it=[0, 180, 0], **torso(42, -12), **legs(0.4, 0.1), rp=[0, 1, 0]), 1)), (0.88, turned(S, 1))]
-    anim("ember.c5", k)
+    REV = [0, 180, 0]                                         # the reverse grip
+    # 1: a low stab, diving in under the guard
+    lo1 = P(S, ra=[-56, 0, 0], rf=-6, it=[70, 0, 0], la=[52, 0, -30], lf=-30, **torso(-40, 30), **legs(1.0, 0.6), rp=[0, 0, -3])
+    anim("ember.c1", [(0, S), (0.07, P(S, ra=[52, 0, 18], rf=-100, it=[44, 0, 0], la=[-50, 0, -20], lf=-80, **torso(46, 10), **legs(-0.1, 0.55))),
+                      (0.15, lo1), (0.27, P(lo1, ra=[-59, 0, 0], **torso(-42, 32))), (0.42, S)])
+    # 2: the grip flipped, a rising cut from the left hip, coming up on the toes
+    up2 = P(S, ra=HS(-18, -46), rf=-26, it=REV, la=[30, 0, -36], lf=-40, **torso(44, -12), **legs(0.4, 0.0), rp=[0, 3, 0])
+    anim("ember.c2", [(0, c("ember.c1", S)), (0.07, P(S, ra=HS(-150, 55), rf=-40, it=REV, **torso(-44, 28), **legs(0.5, 0.6))),
+                      (0.15, P(S, ra=HS(-80, 20), rf=-10, it=REV, **torso(10, 6), **legs(0.7, 0.2))), (0.20, up2),
+                      (0.31, P(up2, ra=HS(-14, -49), **torso(46, -13))), (0.47, S)])
+    # 3: turning like a top round the foe, the reversed blade cutting twice
+    k = [(0, c("ember.c2", S)), (0.05, P(S, ra=HS(-20, 10), rf=-50, it=REV, **torso(40, 6), **legs(0.2, 0.5)))]
+    k += [(t, P(p, it=REV)) for t, p in whirl(S, 0.07, 0.31, 1, low=0.5)]
+    end3 = P(S, ra=HS(-128, 24), rf=-16, it=REV, la=[40, 0, -40], lf=-30, **torso(-48, 12), **legs(0.75, 0.4))
+    k += [(0.35, turned(end3, 1)), (0.47, turned(P(end3, ra=HS(-132, 26), **torso(-50, 13)), 1)), (0.67, turned(S, 1))]
+    anim("ember.c3", k)
+    # 4: half a step back and down, a leap, and the dagger driven down with the whole body behind it
+    crouch = P(S, ra=[-60, 0, 10], rf=-90, it=REV, la=[-30, 0, -20], lf=-70, **torso(0, 26), **legs(-0.2, 0.9), rp=[0, 0, 3])
+    tuck = dict(ll=[-74, 0, 0], ls=100, rl=[-34, 8, 0], rs=92)
+    rise = P(S, ra=[-200, 0, 8], rf=-64, it=REV, la=[-150, 0, -20], lf=-40, **torso(0, -18), **tuck, rp=[0, 9, 0])
+    down = P(S, ra=[-42, 0, 2], rf=-10, it=[-30, 180, 0], la=[20, 0, -30], lf=-50, **torso(-8, 42), **legs(1.0, 0.85), rp=[0, 0, -6])
+    held = P(down, ra=[-40, 0, 2], **torso(-8, 46), rp=[0, 0, -7])
+    anim("ember.c4", [(0, c("ember.c3", S)), (0.06, crouch), (0.20, rise), (0.38, P(rise, **torso(0, -26), rp=[0, 14, -3])), (0.50, down), (0.66, held),
+                      (0.80, P(S, ra=[-70, 0, 10], rf=-60, it=REV, **torso(10, 20), **legs(0.5, 0.5))), (1.02, S)])
+    # ...and when all five seeds go off under it: held where it landed while the fire gathers, twisted, and torn free
+    anim("ember.c4_hit", [(0, down), (0.30, held), (0.36, P(held, ra=[-50, 0, 14], rf=-30, **torso(-2, 40))),
+                          (0.46, P(S, ra=HS(-10, -30), rf=-40, it=REV, la=[40, 0, -40], lf=-30, **torso(30, 0), **legs(0.3, 0.2), rp=[0, 0, 2])), (0.72, S)])
+    # late after the third: low and through the foe, the blade drawn across it, skidding to a stop behind (the script
+    # puts the wielder there on the fourth tick, turned to face its back)
+    skid = P(S, ra=HS(2, 0), rf=-36, it=REV, la=[30, 0, -44], lf=-20, **torso(52, 22), **legs(0.8, 0.8))
+    def through(name, t0, end):
+        anim(name, [(0, S), (t0 * 0.4, P(S, ra=HS(-130, 30), rf=-24, it=REV, **torso(-50, 20), **legs(0.3, 0.8), rp=[0, 0, -2])),
+                    (t0, P(S, ra=HS(-118, 16), rf=-16, it=REV, la=[60, 0, -20], lf=-20, **torso(-30, 40), **legs(1.0, 0.7), rp=[0, 0, -6])),
+                    (t0 + 0.05, P(S, ra=HS(-78, 3), rf=-6, it=REV, **torso(14, 30), **legs(0.9, 0.75))),
+                    (t0 + 0.10, P(skid, ra=HS(-8, 0), rf=-30, **torso(48, 24))), (t0 + 0.22, skid), (end, S)])
+    through("ember.graze", 0.20, 0.72)
+    through("ember.dash", 0.15, 0.57)
+    # the stick pulled back: a hop away, the arm cocked over the shoulder in the air, and the dagger's fire thrown down the line
+    cock = P(S, ra=[-190, 0, 20], rf=-80, it=[60, 0, 0], la=[-60, 0, -10], lf=-30, **torso(40, -14), ll=[-40, 0, 0], ls=60, rl=[-10, 8, 0], rs=50, rp=[0, 4, 4])
+    thrown = P(S, ra=[-70, 0, -10], rf=-6, it=[80, 0, 0], la=[40, 0, -30], lf=-40, **torso(-44, 24), **legs(0.4, 0.5), rp=[0, 0, 5])
+    anim("ember.back", [(0, S), (0.05, P(S, **torso(20, -6), **legs(-0.3, 0.5))), (0.15, cock), (0.26, P(cock, **torso(48, -16), rp=[0, 2, 5])),
+                        (0.30, thrown), (0.42, P(thrown, ra=[-66, 0, -12], **torso(-46, 26))), (0.62, S)])
+    # out of a dodge: up from the crouch it ended in, one stab at the throat
+    low = P(S, ra=[52, 0, 18], rf=-98, it=[44, 0, 0], la=[-40, 0, -20], lf=-90, **torso(50, 12), **legs(-0.2, 0.85))
+    stab = P(S, ra=[-88, 0, 0], rf=-4, it=[90, 0, 0], la=[50, 0, -30], lf=-30, **torso(-46, 26), **legs(1.0, 0.5), rp=[0, 0, -5])
+    anim("ember.counter", [(0, low), (0.08, P(low, **torso(56, 14))), (0.15, stab), (0.27, P(stab, ra=[-90, 0, 0], **torso(-48, 28))), (0.47, S)])
+    chop("ember.air", S, 0.15, 0.52, air=True)
     # ---- Storm Blade: lunging thrust, rising cut, chop, two full turns, flashing dash
     S = STANCE["onehand"]
     thrust("storm.c1", S, 0.20, 0.60, power=1.15)

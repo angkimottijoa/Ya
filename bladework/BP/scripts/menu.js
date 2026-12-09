@@ -34,6 +34,9 @@ export function openMenu(player) {
     .button(tr("bw.ui.stroke", tr("bw.ui.stroke" + (st.stroke ?? 0))))
     .button(tr("bw.ui.eft", tr("bw.ui.eft" + (st.eft ?? 0))))
     .button(tr("bw.ui.wdraw", tr("bw.ui.wdraw" + ((st.wdraw ?? 0) % 2))))
+    .button(tr("bw.ui.cine", tr("bw.ui.cine" + (st.cine ?? 0))))
+    .button(tr("bw.ui.late", onOff(st.late !== false)))
+    .button(tr("bw.ui.shk", tr("bw.ui.shk" + (st.shk ?? 0))))
     .button(tr("bw.ui.moves"))
     .button(tr("bw.ui.guide"));
   show(form, player, i => {
@@ -47,7 +50,10 @@ export function openMenu(player) {
     else if (i === 7) { saveSetting(player, st, "stroke", ((st.stroke ?? 0) + 1) % 4); openMenu(player); }
     else if (i === 8) { saveSetting(player, st, "eft", ((st.eft ?? 0) + 1) % 3); openMenu(player); }
     else if (i === 9) { saveSetting(player, st, "wdraw", ((st.wdraw ?? 0) + 1) % 2); openMenu(player); }
-    else if (i === 10) openMoves(player);
+    else if (i === 10) { saveSetting(player, st, "cine", ((st.cine ?? 0) + 1) % 3); openMenu(player); }
+    else if (i === 11) { saveSetting(player, st, "late", st.late === false); openMenu(player); }
+    else if (i === 12) { saveSetting(player, st, "shk", ((st.shk ?? 0) + 1) % 3); openMenu(player); }
+    else if (i === 13) openMoves(player);
     else openGuide(player);
   });
 }

@@ -7,11 +7,12 @@ import { system, MolangVariableMap } from "@minecraft/server";
 import { alive, sfx, effect, starburst, streak, hurl, elementStroke, sprite, shake } from "./util.js";
 import { stun, isStunned } from "./status.js";
 import { UNSTOPPABLE } from "./config.js";
+import { seedsOf, takeSeeds } from "./feel.js";
 import { RING_Y, X_TICK, GONE, EVENTS } from "./jujak_ring_data.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 // the blow each afterimage is frozen in, and the wielder's own
-const BLOW = ["ember.c1", "ember.c3", "ember.c4", "ember.c5", "dagger.f1", "dagger.f2", "dagger.f3", "ember.c2", "dagger.air"];
+const BLOW = ["ember.c1", "ember.c3", "ember.graze", "ember.c2", "dagger.f1", "dagger.f2", "dagger.f3", "ember.counter", "dagger.air"];
 const AIR = 8;                                          // (the leaping cut, from above)
 
 const V = (x, y, z) => ({ x, y, z });
@@ -221,7 +222,8 @@ function burst(player, help, c, base) {
   try { player.dimension.playSound("bw.el_fireblast", mid, { volume: 1.4, pitch: 0.75 }); player.dimension.playSound("bw.el_flame", mid, { volume: 1.2, pitch: 0.6 }); } catch { /* */ }
   try { player.dimension.playSound("random.explode", mid, { volume: 1, pitch: 0.9 }); } catch { /* */ }
   for (const e of help?.near(mid, 4.5) ?? []) {
-    strike(help, e, V(c.x, c.y, c.z), Math.max(1, base * 1.6));
+    strike(help, e, V(c.x, c.y, c.z), Math.max(1, base * 1.6 * (1 + 0.1 * Math.min(10, seedsOf(e)))));      // (each seed of fire on it feeds the burst)
+    takeSeeds(e);
     if (!alive(e)) continue;
     try { e.setOnFire(5, true); } catch { /* */ }
     const d = norm(V(e.location.x - c.x || 0.01, 0, e.location.z - c.z));

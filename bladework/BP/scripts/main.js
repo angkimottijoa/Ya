@@ -14,6 +14,7 @@ import { CLASSES } from "./moves.js";
 import { tickMasters } from "./master.js";
 import { tickBeasts } from "./beast.js";
 import { tickElements } from "./elements.js";
+import { tickFeel } from "./feel.js";
 import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
@@ -33,6 +34,7 @@ system.runInterval(() => {
   guarded("masters", tickMasters)(t);
   guarded("beasts", tickBeasts)(t);
   guarded("elements", tickElements)(t);
+  guarded("feel", tickFeel)(t);
   for (const player of world.getAllPlayers()) {
     guarded("tick", () => {
       if (!alive(player)) return;
@@ -88,7 +90,7 @@ world.afterEvents.entityHurt.subscribe(guarded("hurt", ev => {
   if (!alive(hurt) || !isPlayer(hurt)) return;
   const st = getState(hurt), w = classify(hurt);
   if (!HAS_BEFORE) { onPlayerHurtLegacy(hurt, st, w, ev, t); return; }
-  if (src.damagingEntity || src.damagingProjectile) st.hitLockUntil = Math.max(st.hitLockUntil, t + STUN.HIT_LOCK);   // struck: no attacking for a moment
+  if ((src.damagingEntity || src.damagingProjectile) && t >= (st.armorUntil ?? 0)) st.hitLockUntil = Math.max(st.hitLockUntil, t + STUN.HIT_LOCK);   // struck: no attacking for a moment
   hitReaction(hurt, st, w, ev.damage, t);
 }));
 

@@ -1,4 +1,5 @@
 import { CLASSES } from "./moves.js";
+import { seedsOf } from "./feel.js";
 
 const SEG = 10;
 function bar(ratio, on) {
@@ -17,6 +18,8 @@ export function drawHud(player, st, w, t) {
   const cls = CLASSES[w.cls];
   const ready = st.gauge >= cls.cost;
   const parts = [{ text: `${ready ? "§b§l" : "§3"}✦§r ${bar(st.gauge / cls.cost, "§b")}` }];
+  const seeds = cls.v5 ? seedsOf(st.target) : 0;
+  if (seeds) parts.push({ text: `  ${seeds >= 5 ? "§e§l" : "§6"}${"●".repeat(Math.min(seeds, 10))}§8${"○".repeat(Math.max(0, 5 - seeds))}§r` });      // the seeds of fire on the target
   if (st.hud === 1) {
     if (t < st.flashUntil && st.flash) parts.push({ text: "\n§f§l" }, { translate: st.flash });
     else if (ready) parts.push({ text: "\n§b" }, { translate: "bw.skill." + w.cls }, { text: " §f- " }, { translate: "bw.hud.ready" });

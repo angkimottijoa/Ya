@@ -226,6 +226,9 @@ export function mobStunned(mob, ticks) {
 
 setMobStunHandler(mobStunned);
 
+/** Is this mob heaving at a weapon stuck in the ground? */
+export const isStuck = mob => { const a = active.get(mob.id); return !!a?.cancelled && a.until > now(); };
+
 /** The blow went into the ground: the mob heaves at its weapon and wrenches it free - an opening. */
 export function stuck(mob, ticks = CFG.STUCK_TICKS) {
   if (!HUMANOID.has(mob.typeId) || !alive(mob) || isStunned(mob.id)) return;

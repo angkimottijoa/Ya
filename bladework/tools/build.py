@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [4, 82, 0]
-LABEL = "v4.82"            # the version players see (pack names, Codex title, file name)
+VERSION = [5, 0, 0]
+LABEL = "v5.0"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -234,7 +234,7 @@ LANG.update({
  "bw.skill.azure": ("Azure Dragon Palace", "청룡궁"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
  "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
- "bw.trait.ember": ("Burn - sets foes alight; the art bursts into flame.", "연소 - 적을 불태우고, 스킬로 화염을 터뜨림."),
+ "bw.trait.ember": ("Seeds of fire - hits leave seeds on a foe (up to 5); the 4th hit sets them off. After the 3rd hit, press a little late to slip behind the foe; with all five, the leap is a finisher.", "불씨 - 맞힐 때마다 적에게 불씨(최대 5). 4타가 불씨를 터뜨린다. 3타 뒤 살짝 늦게 누르면 적의 등 뒤로 스쳐 지나가고, 불씨 5개면 4타가 결정타."),
  "bw.trait.storm": ("Chain - sparks jump between foes; the art calls lightning.", "연쇄 - 전기가 적 사이를 튀고, 스킬로 벼락을 부름."),
  "bw.trait.frost": ("Freeze - every third hit freezes; the art freezes the ground.", "빙결 - 3타째마다 얼리고, 스킬로 대지를 얼림."),
  "bw.class.sword": ("Sword", "검"), "bw.class.axe": ("Axe", "도끼"), "bw.class.longsword": ("Longsword", "장검"),
@@ -271,6 +271,9 @@ LANG.update({
  "bw.ui.eft": ("Epic Fight trail (trial, sword cut 1): %s", "에픽파이트 검기 시험 (검 1타): %s"), "bw.ui.eft0": ("Off", "끔"), "bw.ui.eft1": ("A: strands", "A: 파티클 가닥"), "bw.ui.eft2": ("B: swept model", "B: 궤적 모델"),
  "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Sneak x2", "웅크리기 2연타"),
  "bw.ui.cam": ("Camera with the blade: %s", "검을 들었을 때 카메라: %s"),
+ "bw.ui.cine": ("Cinematic cameras: %s", "연출 카메라: %s"), "bw.ui.cine0": ("All", "전체"), "bw.ui.cine1": ("Finishers only", "결정타만"), "bw.ui.cine2": ("Off", "끔"),
+ "bw.ui.late": ("Late-press moves: %s", "늦게 눌러 쓰는 파생기: %s"),
+ "bw.ui.shk": ("Screen shake: %s", "화면 흔들림: %s"), "bw.ui.shk0": ("100%", "100%"), "bw.ui.shk1": ("50%", "50%"), "bw.ui.shk2": ("Off", "끔"),
  "bw.ui.cam0": ("As usual", "기본"), "bw.ui.cam1": ("Third person", "3인칭 고정"), "bw.ui.cam2": ("Dynamic third person", "역동 3인칭"),
  "bw.ui.free": ("Free arts (use every art without gauge): %s", "궁극기 무제한 (기력 없이 사용): %s"),
  "bw.ui.just": ("Just dodge (slow foes on a last-moment dodge): %s", "저스트 회피 (직전 회피 시 적 둔화): %s"),

@@ -71,6 +71,7 @@ export function tickDynamicCamera(player, st, w, t) {
   // moment before the camera follows it, and the switch is eased, so the view moves on purpose instead of twitching.
   const want = player.isSprinting ? "bw:orbit_far" : (st.guarding || t < st.stunUntil) ? "bw:orbit_near" : "bw:orbit";
   if (want !== st.dynWant) { st.dynWant = want; st.dynSince = t; }
+  if (t < (st.nearUntil ?? 0)) return;                        // (leaning in on a heavy blow: feel.js)
   if (st.dynOn && (want === st.dynPreset || t - st.dynSince < 6)) return;
   const preset = st.dynOn ? want : (st.dynPreset = want);
   try { player.camera.setCamera(preset, { easeOptions: { easeTime: 0.45, easeType: "OutCubic" } }); }

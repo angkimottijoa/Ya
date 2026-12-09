@@ -225,17 +225,38 @@ CLASSES.azure = {
   art: m("azure.art", 118, [h(11, 1.0, 5.0, 150, 6, 0.6), h(64, 1.4, 5.6, 360, 10, 1.2), h(109, 2.4, 6.4, 90, 26, 2.4)],
     { iframes: 20, heavy: true, vfx: [arc(12, RIGHT_TO_LEFT, [0.85, -0.1, -0.5], [0, 0.9, 0.3], 4.6, 200)] }),
 };
-// Ember Dagger - a flicker of stabs and cuts: stab, high stab, cut, backhand, and a spinning upward rip.
+// Ember Dagger (docs/combat_redesign.md 2.1) - it sows seeds of fire on a foe and sets them off from behind its back.
+//   seed: seeds a hit leaves; tier: how hard it is shown (1 light, 2 heavy; opened backs and ignitions raise it);
+//   late / back: the move a late press / a press with the stick pulled back turns into after this one.
+const EMBER = {
+  // slips through the foe and stops behind it, facing it: no seed, but its back is the wielder's afterwards
+  graze: m("ember.graze", 14, [h(5, 1.1, 2.6, 360, 4, 0.1, 0, { only: true, tier: 2 })],
+    { pass: { t: 4, beyond: 1.5, open: true }, fx: 1, after: "graze", vfx: [arc(4, LEFT_TO_RIGHT, [-0.85, 0.1, -0.5], [0, 1.15, 0.3], 2.3)] }),
+  // a hop back and a burning dagger thrown down the line
+  back: m("ember.back", 12, [h(6, 0.7, 6.0, 24, 3, 0.2, 0, { seed: 1, tier: 1, lane: true })],
+    { lunge: { t: 1, f: -1.0, up: 0.12 }, fx: 0, thrust: true, vfx: [line(5, [0.25, 1.3, 0.5], [0.25, 1.2, 6.0])] }),
+  // straight out of a dodge: the stab that answers what was dodged
+  counter: m("ember.counter", 9, [h(3, 1.2, 2.3, 70, 4, 0.3, 0, { seed: 2, tier: 2 })],
+    { lunge: { t: 1, f: 0.9 }, fx: 1, thrust: true, vfx: [line(2, [0.25, 1.2, 0.4], [0.25, 1.2, 2.7])] }),
+};
 CLASSES.ember = {
-  ...CLASSES.dagger, kind: "dagger",
+  ...CLASSES.dagger, kind: "dagger", v5: true,
   combo: [
-    m("ember.c1", 8, [h(3, 0.9, 1.9, 60, 3, 0.2)], { lunge: { t: 2, f: 0.7 }, fx: 0, thrust: true, vfx: [line(2, [0.25, 1.2, 0.4], [0.25, 1.2, 2.3])] }),
-    m("ember.c2", 8, [h(3, 0.9, 1.9, 60, 3, 0.2)], { lunge: { t: 2, f: 0.5 }, fx: 0, thrust: true, vfx: [line(2, [0.2, 1.5, 0.4], [0.2, 1.5, 2.3])] }),
-    m("ember.c3", 10, [h(3, 1.1, 1.9, 130, 5, 0.35, 0, { side: -1 })], { lunge: { t: 2, f: 0.6 }, fx: 0, vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.3, -0.5], [0, 1.25, 0.3], 2.1)] }),
-    m("ember.c4", 10, [h(3, 1.1, 1.9, 130, 5, 0.35, 0, { side: 1 })], { lunge: { t: 2, f: 0.6 }, fx: 1, vfx: [arc(2, LEFT_TO_RIGHT, [-0.85, 0, -0.5], [0, 1.15, 0.3], 2.1)] }),
-    m("ember.c5", 18, [h(4, 0.8, 2.0, 360, 4, 0.2), h(9, 1.8, 2.1, 140, 12, 0.7, 0.5)],
-      { lunge: { t: 2, f: 0.7 }, heavy: true, fx: 2, vfx: [arc(2, [0, -1, 0], [1, 0, 0], [0, 1.1, 0], 2.3, 400), arc(7, RISING, [-0.6, -0.65, -0.45], [0, 1.3, 0.3], 2.4, 190)] }),
+    m("ember.c1", 8, [h(3, 0.9, 1.9, 60, 3, 0.15, 0, { seed: 1, tier: 1 })],                                  // a low stab, stepping in
+      { lunge: { t: 2, f: 0.5 }, fx: 0, thrust: true, back: "back", vfx: [line(2, [0.25, 1.0, 0.4], [0.25, 1.05, 2.3])] }),
+    m("ember.c2", 9, [h(3, 1.0, 1.9, 130, 3, 0.2, 0.12, { seed: 1, tier: 1, side: 1 })],                      // the grip reversed: a rising cut, off to the left
+      { lunge: { t: 2, f: 0.6, side: -0.45 }, fx: 0, back: "back", vfx: [arc(2, RISING, [-0.6, -0.65, -0.45], [0, 1.2, 0.3], 2.1, 170)] }),
+    m("ember.c3", 13, [h(3, 0.6, 2.0, 200, 2, 0.05, 0, { tier: 1, side: -1 }), h(7, 0.9, 2.0, 200, 5, 0.35, 0, { seed: 1, tier: 2, side: 1 })],
+      { circle: { from: 2, to: 7, f: 0.34 }, fx: 1, late: "graze", vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.2, -0.5], [0, 1.2, 0.2], 2.2, 230), arc(6, LEFT_TO_RIGHT, [-0.85, 0.05, -0.5], [0, 1.1, 0.2], 2.3, 230)] }),   // two cuts, turning like a top round the foe
+    m("ember.c4", 20, [h(10, 1.6, 2.2, 120, 12, 0.5, 0, { ignite: true, tier: 2 })],             // half a step back, a leap, and the dagger driven down
+      { lunge: { t: 1, f: -0.4, up: 0.3, room: true }, lunge2: { t: 6, f: 0.75 }, heavy: true, fx: 2, vfx: [arc(8, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.3, 0.5], 2.4, 170)] }),
   ],
+  graze: EMBER.graze, back2: EMBER.back, counter: EMBER.counter,
+  // sprinting: the short graze (a block past the foe, a seed, its back for a moment)
+  dash: m("ember.dash", 11, [h(4, 1.3, 2.4, 360, 4, 0.1, 0, { only: true, seed: 1, tier: 2 })],
+    { pass: { t: 3, beyond: 1.0, open: 8, reach: 4.5 }, fx: 1, vfx: [arc(3, LEFT_TO_RIGHT, [-0.85, 0.1, -0.5], [0, 1.0, 0.3], 2.4)] }),
+  // falling: the dagger driven down; three seeds or more go off (never the full blaze)
+  air: m("ember.air", 10, [h(3, 1.3, 1.9, 120, 8, 0.2, 0, { ignite: "air", tier: 2 })], { fx: 2, vfx: [arc(2, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.2, 0.5], 2.3, 150)] }),
   // Sneaking twice: the Vermilion Bird (jujak.js) - for ten seconds every jump leaves a burning Ghost Afterimage where
   // the wielder stood and puts them behind the nearest foe. The move is only the short cast that lights it.
   art: m("ember.art", 12, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 10, jujak: true }),
