@@ -340,7 +340,7 @@ function snatch(how, raw = 12, from = 0) {          // (from: the active tick th
     for (const s of tr) {
       if (s[0] < e - 0.01 || s[0] >= e + 0.99 || x.b.grab || m.caught) continue;
       const a = place(x.b, x.mob.location, s[1]), c = place(x.b, x.mob.location, s[2]);
-      for (const p of x.b.near) if (!x.b.grab && !m.caught && bodyDist(p, a, c) <= s[3] * 0.85 + 0.35 && strike(x.mob, x.b, p, raw, { red: true })) {
+      for (const p of x.b.near) if (!x.b.grab && !m.caught && bodyDist(p, a, c) <= s[3] + 0.6 && strike(x.mob, x.b, p, raw, { red: true })) {      // (a hand or a loop closing: it takes a little more room than a blade)
         if (e >= from) seize(x, p, how(x)); else { m.caught = p; effect(p, "slowness", from - e + 2, 255); }
       }
     }
@@ -547,7 +547,7 @@ function choose(mob, b, target, t) {
   }
   else if (king) {
     if (b.nearSince > 0 && t - b.nearSince > 50) { steps = b.last === "k5" ? null : ["k5"]; if (!steps) { backstep(mob, b); return; } }
-    else if (guardFor > 30 && d < 5) steps = ["k6"];
+    else if (guardFor > 30 && d < 6 && c.front && b.last !== "k6" && b.last !== "kg") steps = [b.D.timing.kg && Math.random() < 0.6 ? "kg" : "k6"];
     else if (b.backSince > 0 && t - b.backSince > 60) steps = ["kturn"];
     else if (b.farSince > 0 && t - b.farSince > 100 && d <= 12 && t - (b.rangedAt ?? -999) > 200 && t - b.ultAt > 200) { steps = ["k7"]; b.rangedAt = t; }
   } else {
