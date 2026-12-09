@@ -343,7 +343,7 @@ KING_CROWN = [(2.75, -0.7, 14.3, 0, 6, 1), (2.2, -2.6, 12.4, 13, 13, 1), (2.8, 1
 KING_PLATES = ((9.0, 9.5), (8.0, 8.6), (7.0, 7.7), (5.6, 6.9), (4.2, 6.0))        # the five leaves of a pauldron, lowest first: (reach, depth)
 KING_CAPE = ((-9.6, 3.0, 2.6, 13.0), (-6.5, 3.6, 3.7, 5.0), (-3.3, 3.8, 4.1, 1.0), (0.0, 4.2, 4.5, 3.4), (3.3, 3.8, 4.1, 1.6), (6.5, 3.6, 3.7, 8.0),
              (9.6, 3.0, 2.6, 20.0))                                                # the cloak's seven strips: (x, width, z, how low the cloth reaches)
-KING_SWORD_BIND = (107.0, -22.0, 6.6)        # the sword's rest pose in the fist: 35 degrees below level, 22 out to his right, rolled 40 to show its flat; the point just off the ground
+KING_SWORD_BIND = (0.0, 0.0, 0.0)        # the sword sits square in the fist (grip across the palm, fingers round it); the arm and the wrist carry it low, point to the ground ahead
 
 
 def turn(rot, v):
@@ -443,14 +443,14 @@ def king():
                                     (2, 0.55, -2.8, 5.0, -38, 25), (2, 0.72, 2.7, 4.0, -46, -25), (2, 0.92, -0.4, 3.0, -58, 4)):
             pv, rot = leaf(i); base = np.array(pv) + turn(rot, (-KING_PLATES[i][0] * f, 0.4, z)); n = 3 if ln > 5.5 else 2
             R.curve(hi, P(base), Rr((rx, 0, rz)), n, ln * k / (1 + 0.82 * (n - 1)), 1.5, 0.45, Rr((-rx * 0.12, 0, 8)), "thorn", d0=0.7, d1=0.35)
-        a = R.bone(f"{side}Arm", "chest", P((-8.3, 33.4, 0)), Rr((14, 0, 9) if s < 0 else (3, 0, 8)))
+        a = R.bone(f"{side}Arm", "chest", P((-8.3, 33.4, 0)), Rr((8, 0, 9) if s < 0 else (3, 0, 8)))
         C(a, (-10.7, 31.0, -2.4), (4.8, 4.6, 4.8), "dark"); C(a, (-10.1, 24.6, -1.8), (3.6, 9.6, 3.6), "dark"); C(a, (-10.5, 27.0, -2.2), (4.4, 3.6, 4.4), "iron")   # shoulder ball, arm, its plate
-        fa = R.bone(f"{side}Forearm", a, P((-8.3, 25.5, 0)), Rr((-84, 0, 0) if s < 0 else (-12, 0, 0)))
+        fa = R.bone(f"{side}Forearm", a, P((-8.3, 25.5, 0)), Rr((-14, 0, 0) if s < 0 else (-12, 0, 0)))
         C(fa, (-10.3, 16.6, -2.1), (4.0, 10.2, 4.2), "iron"); C(fa, (-10.8, 23.8, -2.5), (5, 3.4, 5), "dark")                           # forearm, and a cop that closes the elbow
         C(fa, (-11.0, 21.4, -2.8), (5.4, 1.4, 5.6), "trim"); C(fa, (-10.7, 19.5, -2.5), (4.8, 1.9, 5.0), "iron")                        # the gauntlet's flared cuff
         R.curve(fa, P((-8.3, 25.6, 2.2)), Rr((-58, 0, 0)), 3, 2.4, 1.4, 0.5, Rr((14, 0, 0)), "thorn", d0=0.8, d1=0.4)                    # the elbow's thorn
         for y in (18.2, 20.2): R.spar(fa, P((-10.2, y, 0.5)), Rr((-20, 0, -80)), 2.5, 0.9, "thorn", d=0.6)
-        h = R.bone(f"{side}Hand", fa, P((-8.3, 16.8, 0)))
+        h = R.bone(f"{side}Hand", fa, P((-8.3, 16.8, 0)), (24, 18, 0) if s < 0 else (0, 0, 0))     # (the sword hand cocks its wrist down and out: the blade stays square in the fist)
         C(h, (-9.9, 13.6, -2.0), (3.2, 3.6, 4.0), "dark"); C(h, (-10.3, 14.2, -2.2), (0.8, 2.6, 4.4), "iron")                           # palm, the plate on its back
         fi = R.bone(f"{side}Fingers", h, P((-9.6, 13.6, 0))); th = R.bone(f"{side}Thumb", h, P((-7.0, 14.4, -1.4)))
         for q in range(4):
