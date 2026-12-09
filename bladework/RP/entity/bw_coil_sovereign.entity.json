@@ -1,0 +1,36 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:coil_sovereign",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_coil_sovereign"
+   },
+   "geometry": {
+    "default": "geometry.bw.coil_sovereign"
+   },
+   "scripts": {
+    "scale": "2.0",
+    "pre_animation": [
+     "variable.bw_walk = math.cos(query.modified_distance_moved * 9.0) * math.min(query.modified_move_speed * 3.0, 1.0) * 30.0;"
+    ],
+    "animate": [
+     "idle"
+    ]
+   },
+   "animations": {
+    "idle": "animation.bw.coil_sovereign.idle"
+   },
+   "render_controllers": [
+    "controller.render.bw.duelist"
+   ],
+   "spawn_egg": {
+    "base_color": "#6a1a16",
+    "overlay_color": "#ffb040"
+   }
+  }
+ }
+}

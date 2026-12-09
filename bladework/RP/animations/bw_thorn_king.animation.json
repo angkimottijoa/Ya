@@ -1,0 +1,393 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.thorn_king.idle": {
+   "loop": true,
+   "bones": {
+    "chest": {
+     "rotation": [
+      "math.sin(query.life_time * 70) * 1.4",
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      "query.target_x_rotation * 0.5 + math.sin(query.life_time * 70 - 40) * 1.2",
+      "query.target_y_rotation * 0.6",
+      0
+     ]
+    },
+    "rightArm": {
+     "rotation": [
+      "math.sin(query.life_time * 70) * 1.2",
+      0,
+      "math.sin(query.life_time * 70) * 0.8"
+     ]
+    },
+    "leftArm": {
+     "rotation": [
+      "-math.sin(query.life_time * 70) * 1.2",
+      0,
+      "-math.sin(query.life_time * 70) * 0.8"
+     ]
+    },
+    "rightForearm": {
+     "rotation": [
+      "math.sin(query.life_time * 70 - 30) * 1.5",
+      0,
+      0
+     ]
+    },
+    "sword": {
+     "rotation": [
+      "math.sin(query.life_time * 70 - 60) * 1.2",
+      0,
+      0
+     ]
+    },
+    "leftForearm": {
+     "rotation": [
+      "math.sin(query.life_time * 52) * 2.5",
+      0,
+      0
+     ]
+    },
+    "leftHand": {
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 52 - 40) * 3"
+     ]
+    },
+    "leftFingers": {
+     "rotation": [
+      0,
+      0,
+      "8 + math.sin(query.life_time * 41) * 8"
+     ]
+    },
+    "leftThumb": {
+     "rotation": [
+      0,
+      0,
+      "-4 - math.sin(query.life_time * 41 - 30) * 5"
+     ]
+    },
+    "jaw": {
+     "rotation": [
+      "1.5 + math.sin(query.life_time * 70) * 1.5",
+      0,
+      0
+     ]
+    },
+    "rightPauldron": {
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 70) * 0.9"
+     ]
+    },
+    "leftPauldron": {
+     "rotation": [
+      0,
+      0,
+      "-math.sin(query.life_time * 70) * 0.9"
+     ]
+    },
+    "rightPauldronTop": {
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 70 - 35) * 0.7"
+     ]
+    },
+    "leftPauldronTop": {
+     "rotation": [
+      0,
+      0,
+      "-math.sin(query.life_time * 70 - 35) * 0.7"
+     ]
+    },
+    "tabard": {
+     "rotation": [
+      "math.sin(query.life_time * 80) * 2.0 - query.modified_move_speed * 14",
+      0,
+      "math.sin(query.life_time * 47) * 1.2"
+     ]
+    },
+    "tabardB": {
+     "rotation": [
+      "math.sin(query.life_time * 80 - 70) * 3.5 - query.modified_move_speed * 12",
+      0,
+      0
+     ]
+    },
+    "tassetBack": {
+     "rotation": [
+      "query.modified_move_speed * 10",
+      0,
+      0
+     ]
+    },
+    "cape0": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 0) * 3.0 + query.modified_move_speed * 20",
+      0,
+      "math.sin(query.life_time * 60 + 0) * 1.4"
+     ]
+    },
+    "cape0b": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 0 - 70) * 4.5 + query.modified_move_speed * 14",
+      0,
+      0
+     ]
+    },
+    "cape0c": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 0 - 140) * 6 + query.modified_move_speed * 10",
+      0,
+      "math.sin(query.life_time * 60 + 0 - 90) * 2"
+     ]
+    },
+    "cape1": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 38) * 3.0 + query.modified_move_speed * 20",
+      0,
+      "math.sin(query.life_time * 60 + 38) * 1.4"
+     ]
+    },
+    "cape1b": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 38 - 70) * 4.5 + query.modified_move_speed * 14",
+      0,
+      0
+     ]
+    },
+    "cape1c": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 38 - 140) * 6 + query.modified_move_speed * 10",
+      0,
+      "math.sin(query.life_time * 60 + 38 - 90) * 2"
+     ]
+    },
+    "cape2": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 76) * 3.0 + query.modified_move_speed * 20",
+      0,
+      "math.sin(query.life_time * 60 + 76) * 1.4"
+     ]
+    },
+    "cape2b": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 76 - 70) * 4.5 + query.modified_move_speed * 14",
+      0,
+      0
+     ]
+    },
+    "cape2c": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 76 - 140) * 6 + query.modified_move_speed * 10",
+      0,
+      "math.sin(query.life_time * 60 + 76 - 90) * 2"
+     ]
+    },
+    "cape3": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 114) * 3.0 + query.modified_move_speed * 20",
+      0,
+      "math.sin(query.life_time * 60 + 114) * 1.4"
+     ]
+    },
+    "cape3b": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 114 - 70) * 4.5 + query.modified_move_speed * 14",
+      0,
+      0
+     ]
+    },
+    "cape3c": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 114 - 140) * 6 + query.modified_move_speed * 10",
+      0,
+      "math.sin(query.life_time * 60 + 114 - 90) * 2"
+     ]
+    },
+    "cape4": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 152) * 3.0 + query.modified_move_speed * 20",
+      0,
+      "math.sin(query.life_time * 60 + 152) * 1.4"
+     ]
+    },
+    "cape4b": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 152 - 70) * 4.5 + query.modified_move_speed * 14",
+      0,
+      0
+     ]
+    },
+    "cape4c": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 152 - 140) * 6 + query.modified_move_speed * 10",
+      0,
+      "math.sin(query.life_time * 60 + 152 - 90) * 2"
+     ]
+    },
+    "cape5": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 190) * 3.0 + query.modified_move_speed * 20",
+      0,
+      "math.sin(query.life_time * 60 + 190) * 1.4"
+     ]
+    },
+    "cape5b": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 190 - 70) * 4.5 + query.modified_move_speed * 14",
+      0,
+      0
+     ]
+    },
+    "cape5c": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 190 - 140) * 6 + query.modified_move_speed * 10",
+      0,
+      "math.sin(query.life_time * 60 + 190 - 90) * 2"
+     ]
+    },
+    "cape6": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 228) * 3.0 + query.modified_move_speed * 20",
+      0,
+      "math.sin(query.life_time * 60 + 228) * 1.4"
+     ]
+    },
+    "cape6b": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 228 - 70) * 4.5 + query.modified_move_speed * 14",
+      0,
+      0
+     ]
+    },
+    "cape6c": {
+     "rotation": [
+      "math.sin(query.life_time * 95 + 228 - 140) * 6 + query.modified_move_speed * 10",
+      0,
+      "math.sin(query.life_time * 60 + 228 - 90) * 2"
+     ]
+    }
+   }
+  },
+  "animation.bw.thorn_king.walk": {
+   "loop": true,
+   "bones": {
+    "rightLeg": {
+     "rotation": [
+      "variable.bw_walk * 0.8",
+      0,
+      0
+     ]
+    },
+    "leftLeg": {
+     "rotation": [
+      "-variable.bw_walk * 0.8",
+      0,
+      0
+     ]
+    },
+    "rightShin": {
+     "rotation": [
+      "math.max(0, -variable.bw_walk) * 0.7",
+      0,
+      0
+     ]
+    },
+    "leftShin": {
+     "rotation": [
+      "math.max(0, variable.bw_walk) * 0.7",
+      0,
+      0
+     ]
+    },
+    "rightFoot": {
+     "rotation": [
+      "math.min(0, variable.bw_walk) * 0.3",
+      0,
+      0
+     ]
+    },
+    "leftFoot": {
+     "rotation": [
+      "math.min(0, -variable.bw_walk) * 0.3",
+      0,
+      0
+     ]
+    },
+    "waist": {
+     "rotation": [
+      0,
+      "variable.bw_walk * 0.14",
+      "variable.bw_walk * 0.05"
+     ]
+    },
+    "chest": {
+     "rotation": [
+      "math.abs(variable.bw_walk) * 0.06",
+      "-variable.bw_walk * 0.2",
+      0
+     ]
+    },
+    "leftArm": {
+     "rotation": [
+      "variable.bw_walk * 0.45",
+      0,
+      0
+     ]
+    },
+    "rightArm": {
+     "rotation": [
+      "-variable.bw_walk * 0.18",
+      0,
+      0
+     ]
+    },
+    "leftForearm": {
+     "rotation": [
+      "math.min(0, variable.bw_walk) * 0.3",
+      0,
+      0
+     ]
+    },
+    "tassetFR": {
+     "rotation": [
+      "math.min(0, variable.bw_walk) * 0.7",
+      0,
+      0
+     ]
+    },
+    "tassetFL": {
+     "rotation": [
+      "math.min(0, -variable.bw_walk) * 0.7",
+      0,
+      0
+     ]
+    },
+    "tassetSR": {
+     "rotation": [
+      0,
+      0,
+      "math.abs(variable.bw_walk) * 0.08"
+     ]
+    },
+    "tassetSL": {
+     "rotation": [
+      0,
+      0,
+      "-math.abs(variable.bw_walk) * 0.08"
+     ]
+    }
+   }
+  }
+ }
+}

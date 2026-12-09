@@ -1,0 +1,38 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:thorn_king",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_thorn_king"
+   },
+   "geometry": {
+    "default": "geometry.bw.thorn_king"
+   },
+   "scripts": {
+    "scale": "2.0",
+    "pre_animation": [
+     "variable.bw_walk = math.cos(query.modified_distance_moved * 9.0) * math.min(query.modified_move_speed * 3.0, 1.0) * 30.0;"
+    ],
+    "animate": [
+     "idle",
+     "walk"
+    ]
+   },
+   "animations": {
+    "idle": "animation.bw.thorn_king.idle",
+    "walk": "animation.bw.thorn_king.walk"
+   },
+   "render_controllers": [
+    "controller.render.bw.duelist"
+   ],
+   "spawn_egg": {
+    "base_color": "#1c1a24",
+    "overlay_color": "#8fd8ff"
+   }
+  }
+ }
+}
