@@ -908,42 +908,62 @@ def boss(name, en, ko, health, damage, speed, follow, xp, egg, skin, loot, beast
             "minecraft:behavior.nearest_attackable_target": {"priority": 2, "must_see": True, "reselect_targets": True,
                 "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": follow - 8}]}}}})
 
-def titan(name, en, ko, rig, anims, health, box, egg, bounds):
-    """A giant with a jointed model of its own (tools/titans.py), drawn at twice its authored size. Stage 1: it stands, breathes and looks; its brain comes later."""
+def titan(name, en, ko, rig, anims, health, box, egg, bounds, hide):
+    """A giant with a jointed model of its own (tools/titans.py), drawn at twice its authored size. Its brain is BP/scripts/titan.js:
+    the entity itself neither walks nor attacks. `hide`: bone pattern -> Molang that is true while that part shows."""
     LANG[f"entity.bw:{name}.name"] = (en, ko)
     LANG[f"item.spawn_egg.entity.bw:{name}.name"] = (f"Spawn {en}", f"{ko} 생성 알")
     write(os.path.join(RP, "models", "entity", f"bw_{name}.geo.json"), rig.build(f"geometry.bw.{name}", os.path.join(RP, "textures", "entity", f"bw_{name}.png"), bounds))
     write(os.path.join(RP, "animations", f"bw_{name}.animation.json"), {"format_version": "1.8.0", "animations": {f"animation.bw.{name}.{k}": v for k, v in anims.items()}})
+    write(os.path.join(RP, "render_controllers", f"bw_{name}.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
+        f"controller.render.bw.{name}": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"],
+                                         "part_visibility": [{"*": True}] + [{k: v} for k, v in hide.items()]}}})
     write(os.path.join(RP, "entity", f"bw_{name}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": f"bw:{name}", "materials": {"default": "entity_alphatest"},
         "textures": {"default": f"textures/entity/bw_{name}"}, "geometry": {"default": f"geometry.bw.{name}"},
         "scripts": {"scale": "2.0", "pre_animation": ["variable.bw_walk = math.cos(query.modified_distance_moved * 9.0) * math.min(query.modified_move_speed * 3.0, 1.0) * 30.0;"],
-                    "animate": list(anims)},
-        "animations": {k: f"animation.bw.{name}.{k}" for k in anims},
-        "render_controllers": ["controller.render.bw.duelist"], "spawn_egg": {"base_color": egg[0], "overlay_color": egg[1]}}}})
+                    "animate": [k for k in ("idle", "walk") if k in anims]},
+        "animations": {k: f"animation.bw.{name}.{k}" for k in ("idle", "walk") if k in anims},
+        "render_controllers": [f"controller.render.bw.{name}"], "spawn_egg": {"base_color": egg[0], "overlay_color": egg[1]}}}})
+    write(os.path.join(BP, "loot_tables", "entities", f"bw_titan_{'king' if 'king' in name else 'serpent'}.json"), {"pools": [
+        {"rolls": 1, "entries": [{"type": "item", "name": item, "weight": 1, "functions": [{"function": "set_count", "count": {"min": lo, "max": hi}}]}]}
+        for item, lo, hi in (("minecraft:netherite_ingot", 1, 2), ("minecraft:diamond", 6, 10), ("minecraft:netherite_scrap", 2, 4))]})
     write(os.path.join(BP, "entities", f"{name}.json"), {"format_version": "1.21.0", "minecraft:entity": {
-        "description": {"identifier": f"bw:{name}", "is_spawnable": True, "is_summonable": True, "is_experimental": False},
+        "description": {"identifier": f"bw:{name}", "is_spawnable": True, "is_summonable": True, "is_experimental": False,
+                        "properties": {"bw:phase": {"type": "int", "range": [0, 3], "default": 0, "client_sync": True},
+                                       "bw:parts": {"type": "int", "range": [0, 63], "default": 0, "client_sync": True},
+                                       "bw:crown": {"type": "int", "range": [0, 12], "default": 12, "client_sync": True}}},
         "components": {
             "minecraft:type_family": {"family": ["monster", "mob", "bw_titan"]},
             "minecraft:collision_box": {"width": box[0], "height": box[1]},
             "minecraft:health": {"value": health, "max": health},
-            "minecraft:movement": {"value": 0.16},
+            "minecraft:movement": {"value": 0.0},
             "minecraft:knockback_resistance": {"value": 1.0},
             "minecraft:fire_immune": True,
-            "minecraft:damage_sensor": {"triggers": [{"cause": c, "deals_damage": "no"} for c in ("fall", "suffocation", "drowning", "lava", "fire", "fire_tick")]},
-            "minecraft:follow_range": {"value": 48, "max": 48},
+            "minecraft:damage_sensor": {"triggers": [{"cause": c, "deals_damage": "no"} for c in ("fall", "suffocation", "drowning", "lava", "fire", "fire_tick")]
+                                        + [{"cause": "projectile", "damage_multiplier": 0.5}]},
             "minecraft:boss": {"should_darken_sky": False, "hud_range": 48},
-            "minecraft:nameable": {"always_show": False},
+            "minecraft:nameable": {"always_show": False, "allow_name_tag_renaming": False},
             "minecraft:persistent": {},
-            "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
-            "minecraft:navigation.walk": {"can_path_over_water": True, "avoid_damage_blocks": True},
-            "minecraft:movement.basic": {},
-            "minecraft:behavior.random_stroll": {"priority": 6, "speed_multiplier": 1.0, "interval": 200},
-            "minecraft:behavior.look_at_player": {"priority": 4, "look_distance": 32, "probability": 1.0, "look_time": [4, 8]}}}})
+            "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False}}}})
 
-import titans as TT
-titan("thorn_king", "Thorn-Crowned King", "가시관의 폐왕", TT.king(), {"idle": TT.king_idle(), "walk": TT.king_walk()}, 1000, (2.0, 7.2), ("#1c1a24", "#8fd8ff"), (16, 12))
-titan("coil_sovereign", "Coil Sovereign", "나선의 사왕", TT.serpent(), {"idle": TT.serpent_idle()}, 1200, (4.0, 9.0), ("#6a1a16", "#ffb040"), (24, 14))
+import titans as TT, king_moves as KM, serpent_moves as SM
+_K, _S = TT.king(), TT.serpent()
+_bit = lambda i: f"math.mod(math.floor(query.property('bw:parts') / {2 ** i}), 2) < 1"
+titan("thorn_king", "Thorn-Crowned King", "가시관의 폐왕", _K, {"idle": TT.king_idle(), "walk": TT.king_walk(), **KM.clips(_K)}, 1000, (2.0, 7.2), ("#1c1a24", "#8fd8ff"), (16, 12),
+      {f"crown{i}": f"query.property('bw:crown') > {i}" for i in range(12)})          # the crown is his stance: its thorns break off one by one
+titan("coil_sovereign", "Coil Sovereign", "나선의 사왕", _S, {"idle": TT.serpent_idle(), **SM.clips(_S)}, 1200, (4.0, 9.0), ("#6a1a16", "#ffb040"), (24, 14),
+      {**{f"scythe{i}*": _bit(i) for i in range(4)}, **{k: _bit(4) for k in ("*Arm2", "*Fingers2", "*Thumb2")}})
+_r = lambda v: [round(float(q), 3) for q in v]
+_tracks = lambda T: {k: [[t, _r(a), _r(b), r] for t, a, b, r in v] for k, v in T.items()}
+_sp = SM.parts(_S)
+write(os.path.join(BP, "scripts", "titan_data.js"), "// Generated by tools/build.py from tools/king_moves.py and tools/serpent_moves.py: timings (wind-up, active, recovery), weapon tracks and parts.\n"
+      "export const TITAN = " + json.dumps({
+          "king": {"timing": KM.TIMING, "tracks": _tracks(KM.tracks(_K)), "K8_HITS": KM.K8_HITS},
+          "serpent": {"timing": SM.TIMING, "tracks": _tracks(SM.tracks(_S)), "S1_HITS": SM.S1_HITS, "S4_HITS": SM.S4_HITS, "S8_HITS": SM.S8_HITS,
+                      "S4_SPOTS": [_r(p) for p in SM.S4_SPOTS(_S)] if callable(SM.S4_SPOTS) else [_r(p) for p in SM.S4_SPOTS],
+                      "parts": {k: (_r(v[0] if isinstance(v, (list, tuple)) and v and isinstance(v[0], (list, tuple)) and k != "s4_scythes" else v) if k != "s4_scythes" else [_r(q) for q in v]) for k, v in _sp.items()}},
+      }, separators=(",", ":")) + ";\n")
 
 boss("duelist", "Duelist", "결투가", 200, 6, 0.3, 32, 50, ("#2a2630", "#c41f2c"),
      ((46, 42, 52), (26, 24, 30), (150, 22, 34), (190, 150, 60), (255, 60, 50)),

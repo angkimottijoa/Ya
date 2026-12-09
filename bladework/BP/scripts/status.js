@@ -1,6 +1,6 @@
 // Stun ("기절"): anything that takes a lot of damage from a quick series of hits is stunned for a moment.
 // A stunned target can be pierced once with a chest thrust, which lengthens the stun and opens it up to a combo.
-import { UNSTOPPABLE } from "./config.js";
+import { UNSTOPPABLE, TITANS } from "./config.js";
 import { getState } from "./state.js";
 import { action } from "./living.js";
 import { setStunVeil } from "./overlay.js";
@@ -54,7 +54,7 @@ export function stun(entity, ticks = STUN.TICKS) {
 /** Adds a blow (and the health it took) to the target's stagger meter. Returns true when this blow stunned it. */
 export function noteDamage(target, amount, extra = 0) {
   const t = now(), id = target.id;
-  if (!alive(target) || isStunned(id) || t < (immune.get(id) ?? -1)) return false;
+  if (!alive(target) || isStunned(id) || t < (immune.get(id) ?? -1) || TITANS.has(target.typeId)) return false;
   const boss = UNSTOPPABLE.has(target.typeId), max = health(target)?.effectiveMax ?? 20;
   if (!isPlayer(target) && !boss && max < STUN.MOB_MIN_HEALTH) return false;
   const m = recent.get(id) ?? { v: 0, last: t };

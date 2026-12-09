@@ -195,9 +195,9 @@ export function startMobMove(mob, target, damage, move = null) {
 }
 
 /** Deals a scripted blow from a mob (a shockwave, a projectile of its own) without it being taken for a plain hit. */
-export function mobStrike(mob, target, amount, cause = "entityAttack") {
-  striking = true;
-  try { return target.applyDamage(amount, { cause, damagingEntity: mob }); } catch { return false; } finally { striking = false; }
+export function mobStrike(mob, target, amount, cause = "entityAttack", o = null) {
+  striking = true; unblockable = !!o?.unblockable;
+  try { return target.applyDamage(amount, { cause, damagingEntity: mob }); } catch { return false; } finally { striking = false; unblockable = false; }
 }
 
 /** The mob was hit: it flinches (or staggers), and a light wind-up is broken off. */

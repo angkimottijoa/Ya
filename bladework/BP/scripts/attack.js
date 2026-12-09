@@ -1,5 +1,5 @@
 import { world, EntityDamageCause, MolangVariableMap } from "@minecraft/server";
-import { CFG, UNSTOPPABLE, SWEEP_SAFE } from "./config.js";
+import { CFG, UNSTOPPABLE, SWEEP_SAFE, REACH } from "./config.js";
 import { efTrail } from "./eftrail.js";
 import { ELEMENTS, SWING, elementHit, elementSkill, elementArc, elementLine, elementDash, crackle, tideCurrent } from "./elements.js";
 import { CLASSES, SHIELD_BASH, kindOf } from "./moves.js";
@@ -49,13 +49,14 @@ function findTargets(player, hit, far = false, aim = null) {
   const loc = player.location, dir = aim ?? facing(player);
   const cos = Math.cos((hit.arc / 2) * Math.PI / 180);
   let found;
-  try { found = player.dimension.getEntities({ location: loc, maxDistance: hit.range + 2 }); } catch { return []; }
+  try { found = player.dimension.getEntities({ location: loc, maxDistance: hit.range + 9 }); } catch { return []; }
   const pvp = pvpAllowed(), out = [];
   for (const e of found) {
     if (e.id === player.id || !alive(e) || !health(e)) continue;
     if (e.typeId === "minecraft:player" && !pvp) continue;
     if (SWEEP_SAFE.has(e.typeId) || isTamed(e)) continue;
-    const dx = e.location.x - loc.x, dz = e.location.z - loc.z, dy = e.location.y - loc.y;
+    const at = REACH.fn?.(e, loc) ?? e.location;             // (a giant is struck at its nearest edge or exposed part, not its middle)
+    const dx = at.x - loc.x, dz = at.z - loc.z, dy = e.location.y - loc.y;
     if (far ? dy > 5 || dy < -4 : dy > 4 || dy < -3) continue;
     const d = Math.hypot(dx, dz);
     if (d - 0.5 > hit.range * (far ? 1 : CFG.PLAYER_HIT_SCALE)) continue;

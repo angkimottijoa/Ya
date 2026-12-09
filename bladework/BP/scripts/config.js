@@ -68,8 +68,12 @@ export const PARRY_RATE = { default: 0.8, spear: 0.55, dagger: 0.35 };
 // Mobs that ignore stagger and launch effects.
 export const UNSTOPPABLE = new Set([
   "minecraft:ender_dragon", "minecraft:wither", "minecraft:warden", "minecraft:elder_guardian",
-  "minecraft:ravager", "minecraft:iron_golem", "minecraft:creaking",
+  "minecraft:ravager", "minecraft:iron_golem", "minecraft:creaking", "bw:thorn_king", "bw:coil_sovereign",
 ]);
+// The giants (titan.js): never stunned, never thrown; only their own stance breaks them.
+export const TITANS = new Set(["bw:thorn_king", "bw:coil_sovereign"]);
+// Where a blow at a big body should be measured to (set by titan.js): (entity, from) -> a point, or null for its middle.
+export const REACH = { fn: null };
 // Never hit by arc sweeps (only by a direct, deliberate hit).
 export const SWEEP_SAFE = new Set([
   "minecraft:villager_v2", "minecraft:villager", "minecraft:wandering_trader", "minecraft:iron_golem",

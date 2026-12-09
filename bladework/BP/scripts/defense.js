@@ -130,6 +130,7 @@ function parried(player, st, w, src, to, look, t) {
   shake(player, 0.1, 0.1);
   clash(player.dimension, contactPoint(player, look));
   const foe = src.damagingEntity;
+  if (alive(foe)) STRIKE.onParry?.(foe, player, w);            // (a giant is not turned aside: it loses stance instead)
   if (src.cause === C.entityAttack && alive(foe) && !UNSTOPPABLE.has(foe.typeId)) {
     effect(foe, "slowness", 30, 6);
     if (foe.typeId !== "minecraft:player") effect(foe, "weakness", 30, 20);
