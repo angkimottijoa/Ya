@@ -204,15 +204,17 @@ const M = {
         land: x => { shock(x.mob, x.b, 6, LIGHT, LAVA); const P = x.b.D.parts?.s2_hands; x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P ?? [0, 0.8, 4.4]), r: 2, dmg: 1.2, stance: 2 }); } },
   s3: { tell: WHITE, pitch: 1.5, rattle: true, a: x => { for (const r of [x.b.tailCut ? 4.0 : 4.0, x.b.tailCut ? 4.5 : 5.0]) ring(x.dim, { ...x.mob.location, y: x.mob.location.y + 0.15 }, UP, r, x.w / 20, WHITE); },
         tick: (x, e) => sweep(x.mob, x.b, "s3", e, LIGHT, { only: s => !x.b.tailCut || Math.hypot(s[2][0], s[2][2]) <= 4.6 }), swing: 1.3,
-        done: x => { if (!x.b.tailCut) { const P = x.b.D.parts?.tailTip; x.b.open.push({ part: "tail", until: now() + 18, at: place(x.b, x.mob.location, P ?? [3, 0.6, 3]), r: 1.6, dmg: 1, stance: 1, wear: 90 }); } } },
+        done: x => { if (!x.b.tailCut) { const P = x.b.D.parts?.s3_tailTip ?? x.b.D.parts?.tailTip; x.b.open.push({ part: "tail", until: now() + 18, at: place(x.b, x.mob.location, P ?? [3, 0.6, 3]), r: 1.6, dmg: 1, stance: 1, wear: 90 }); } } },
   s4: { tell: WHITE, pitch: 0.8, a: x => {
           const tg = x.b.target, l = tg.location, v = (() => { try { const q = tg.getVelocity(); const n = Math.hypot(q.x, q.z); return n > 0.02 ? { x: q.x / n, z: q.z / n } : fwdOf(x.b.yaw); } catch { return fwdOf(x.b.yaw); } })();
           const all = [{ x: l.x, z: l.z }, { x: l.x + v.x * 2.5, z: l.z + v.z * 2.5 }, { x: l.x - v.z * 2.5, z: l.z + v.x * 2.5 }, { x: l.x + v.z * 2.5, z: l.z - v.x * 2.5 }];
-          x.b.s4 = all.filter((_, i) => !(x.b.parts & (1 << i))).map(p => ({ x: p.x, y: l.y, z: p.z }));       // a broken scythe does not fall
-          for (const c of x.b.s4) circle(x.dim, c, 1.3, WHITE, x.w / 20 + 0.3);
+          x.b.s4 = all.map((p, i) => (x.b.parts & (1 << i) ? null : { x: p.x, y: l.y, z: p.z }));       // a broken scythe does not fall
+          for (const c of x.b.s4) if (c) circle(x.dim, c, 1.3, WHITE, x.w / 20 + 0.3);
         },
-        tick: (x, e) => { const H = x.b.D.S4_HITS ?? [0, 10, 20, 30]; H.forEach((h, i) => { if (e === Math.max(0, h - 1) && x.b.s4[i]) spot(x.mob, x.b, x.b.s4[i], 1.3, 1, HEAVY, [0.5, 0.4, 0.7]); }); },
-        land: x => { x.b.lastS4 = now(); const S = x.b.D.S4_SPOTS ?? []; for (let i = 0; i < 4; i++) if (!(x.b.parts & (1 << i)) && S[i]) x.b.open.push({ part: "scythe", i, until: now() + x.act + x.r, at: place(x.b, x.mob.location, S[i]), r: 1.8, dmg: 1.5, stance: 1, wear: 45 }); } },
+        tick: (x, e) => { const H = x.b.D.S4_HITS ?? [0, 10, 20, 30]; H.forEach((h, i) => { if (e === Math.max(0, h - 1) && x.b.s4[i]) spot(x.mob, x.b, x.b.s4[i], 1.3, 1, HEAVY, [0.5, 0.4, 0.7]); });
+          const S = x.b.D.parts?.s4_scythes ?? x.b.D.S4_SPOTS ?? [];                                   // each blade, once planted, can be broken until it is wrenched free
+          H.forEach((h, i) => { if (e === h + 2 && !(x.b.parts & (1 << i)) && S[i]) x.b.open.push({ part: "scythe", i, until: x.b.move.tb + 53, at: place(x.b, x.mob.location, S[i]), r: 1.8, dmg: 1.5, stance: 1, wear: 45 }); }); },
+        land: x => { x.b.lastS4 = now(); } },
   s5: { tell: WHITE, pitch: 1.4, lunge: 12, wall: 14, a: x => dots(x.dim, lineMarks(x.mob, x.b, 3, 18, 14), WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.7,
         done: x => { const P = x.b.D.parts?.s5_head; x.b.open.push({ part: "head", until: now() + x.r, at: place(x.b, x.mob.location, P ?? [0, 1, 6]), r: 2.2, dmg: 2, stance: 1 }); } },
   s6: { tell: RED, pitch: 0.6, a: x => dots(x.dim, arcMarks(x.mob, x.b, 4, 5.6, -30, 30, 5), RED, x.w / 20), swing: 1,
@@ -269,16 +271,16 @@ function retarget(x, max) {           // between the blows of the ultimate it tu
 }
 function lowerArms(x) {
   if (x.b.parts & 16) return;
-  const P = x.b.D.parts?.lowerArms;
+  const P = x.b.D.parts?.[x.id + "_lowerArms"] ?? x.b.D.parts?.lowerArms;
   x.b.open.push({ part: "arms", until: now() + x.r, at: place(x.b, x.mob.location, P ?? [0, 3, 3.4]), r: 2.4, dmg: 1, stance: 1, wear: 80 });
 }
 /** The grab: held in front of the chest for 24 ticks, then thrown. No mashing; it is over when it is over. */
 function grab(x, p) {
   const { mob, b } = x; b.grab = p; play(mob, b, "s6_hold"); b.move.until = now() + 24 + 26; b.move.grabbed = true;
   effect(p, "slowness", 26, 255);
-  for (let i = 0; i < 12; i++) after(i * 2, () => { if (alive(mob) && alive(p)) { try { p.teleport(place(b, mob.location, [0, 4.2, 4.2]), { keepVelocity: false }); } catch { /* left */ } } });
+  for (let i = 0; i < 12; i++) after(i * 2, () => { if (alive(mob) && alive(p)) { try { p.teleport(place(b, mob.location, b.D.S6_HELD ?? [0, 4.2, 4.2]), { keepVelocity: false }); } catch { /* left */ } } });
   after(14, () => { if (alive(mob) && alive(p)) { b.struck.delete(p.id); b.safe.delete(p.id); strike(mob, b, p, 8, { red: true }); shake(p, 0.8, 0.3); } });
-  after(24, () => { b.grab = null; if (!alive(p)) return; const f = fwdOf(b.yaw); knock(p, f, 2.4, 0.5); const st = getState(p); st.iframeUntil = Math.max(st.iframeUntil ?? 0, now() + 20); });
+  after(24, () => { b.grab = null; if (alive(mob)) play(mob, b, "s6_throw"); if (!alive(p)) return; const f = fwdOf(b.yaw); knock(p, f, 2.4, 0.5); const st = getState(p); st.iframeUntil = Math.max(st.iframeUntil ?? 0, now() + 20); });
 }
 
 // ---- strings --------------------------------------------------------------------------------------------------------

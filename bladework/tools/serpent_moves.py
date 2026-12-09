@@ -1,0 +1,1391 @@
+"""The Coil Sovereign's moves (docs/bosses.md 4.2): every attack and state clip, baked a key a tick from eased pose functions,
+and the hit tracks the server judges with - worked out by forward kinematics on the very keys the game plays.
+
+    TIMING, S1_HITS, S4_HITS, S8_HITS, S4_SPOTS      the table (ticks; 20 ticks = 1 s)
+    clips(R)   -> {name: Bedrock animation}          <id>_a wind-up (hold_on_last_frame), <id>_b active + recovery back to rest, and the state clips
+    tracks(R)  -> {id: [[t, a, b, radius], ...]}     the striking parts through the active window, t in ticks from the start of <id>_b
+    parts(R)   -> {name: {"pos", "r"}}               the hittable parts at rest and in the windows that expose them
+    python3 serpent_moves.py OUT                     contact sheets of every clip and the table of checks
+
+Spaces. The rig (titans.Rig) keeps model units: +y up, facing -z, its right is -x, drawn at scale 2. Everything this module gives out is in
+BLOCKS in the entity's frame: x to its right, y up from the ground, z forward (x = -mx / 8, y = my / 8, z = -mz / 8). Inside, points are in
+the rig's "flipped" space (x to the right, z to the back, model units), which is what Rig.fk works in.
+
+Poses are {bone: (rx, ry, rz)} added to the bind, as Rig.fk and the game both take them, with "pos": {bone: (x, y, z)} and "scale" beside.
+"""
+import math, re
+import numpy as np
+from rig import _rot, flip
+
+TIMING = {"s1": (14, 28, 20), "s1x": (14, 16, 20), "s2": (20, 3, 30), "s3": (18, 8, 18), "s4": (16, 32, 30), "s5": (16, 10, 32),
+          "s6": (20, 4, 26), "s7": (22, 24, 20), "s8": (44, 72, 56)}
+S1_HITS = [0, 12, 24]                 # active ticks at which a swipe's 4 dangerous ticks begin (s1x: the first two)
+S4_HITS = [0, 10, 20, 30]             # ... at which scythe 0, 1, 2, 3 comes down (2 dangerous ticks each)
+S8_HITS = [0, 24, 48]                 # ... at which a volley leaves; the closing slam lands S8_SLAM ticks into the active part
+S8_SLAM = 69
+S4_SPOTS = [[1.3, 0.0, 6.0], [-1.3, 0.0, 6.0], [3.8, 0.0, 4.2], [-3.8, 0.0, 4.2]]      # where the point of scythe 0..3 is planted (blocks, entity frame)
+STATE = {"enter": 60, "collapse_a": 24, "collapse_b": 24, "phase": 60, "slither": 20, "death": 140, "scythe_break": 20, "s6_hold": 24, "s6_throw": 14}
+U = 8.0                               # model units to a block, at the entity's scale of 2
+
+
+def blocks(v): return np.array((v[0] / U, v[1] / U, -v[2] / U))
+def units(b): return np.array((b[0] * U, b[1] * U, -b[2] * U))
+
+
+# =====================================================================================================================
+# The skeleton: a fast copy of Rig.fk (checked against it in verify()), landmarks read off the cubes, and a small IK
+# =====================================================================================================================
+class Sk:
+    def __init__(self, R):
+        self.R = R; B = R.bones; self.names = list(B)
+        self.par = {n: B[n]["parent"] for n in B}; self.piv = {n: flip(B[n]["pivot"]) for n in B}; self.bind = {n: np.array(B[n]["bind"], float) for n in B}
+        num = lambda pre: sorted((n for n in B if re.fullmatch(pre + r"\d+", n)), key=lambda n: int(n[len(pre):]))
+        self.spine, self.coil = num("spine"), num("coil")
+        self.tail = []; n = self.coil[-1]                                           # the tail: whatever hangs off the last length of the coil
+        while True:
+            kids = [c for c in B if self.par[c] == n]
+            if not kids: break
+            n = kids[0]; self.tail.append(n)
+        self.kids = {n: [c for c in B if self.par[c] == n] for n in B}
+        self.rest = self.fk({})
+        # ---- landmarks: (bone, point in model rest space)
+        L = {}
+        far = lambda bone, ref: max(self.corners(bone), key=lambda c: np.linalg.norm(c - ref))
+        for side in ("right", "left"):
+            for suf in ("", "2"):
+                h = f"{side}HandArm{suf}"; f = f"{side}Fingers{suf}"
+                L[f"wrist{suf}_{side}"] = (h, B[h]["pivot"]); L[f"knuckle{suf}_{side}"] = (h, B[f]["pivot"])
+                L[f"elbow{suf}_{side}"] = (f"{side}ForeArm{suf}", B[f"{side}ForeArm{suf}"]["pivot"]); L[f"shoulder{suf}_{side}"] = (f"{side}Arm{suf}", B[f"{side}Arm{suf}"]["pivot"])
+                c1 = far(f, np.array(B[h]["pivot"])); d1 = np.linalg.norm(c1 - np.array(B[h]["pivot"]))
+                L[f"claw{suf}_{side}"] = (f, tuple(c1))                                      # the longest claw's point, and the point of the claw furthest from it
+                L[f"clawB{suf}_{side}"] = (f, tuple(max((c for c in self.corners(f) if np.linalg.norm(c - np.array(B[h]["pivot"])) > d1 - 2.5), key=lambda c: np.linalg.norm(c - c1))))
+                L[f"palm{suf}_{side}"] = (h, tuple((np.array(B[h]["pivot"]) + np.array(B[f]["pivot"])) / 2))
+        c = self.corners("head"); zmin = c[:, 2].min(); tip = c[c[:, 2] < zmin + 0.6]
+        L["snout"] = ("head", (0.0, float(tip[:, 1].mean()), float(zmin))); L["hinge"] = ("head", B["jaw"]["pivot"]); L["skull"] = ("head", B["head"]["pivot"])
+        c = self.corners("jaw"); L["chin"] = ("jaw", (0.0, float(c[:, 1].min()), float(c[:, 2].min()) + 2.0))
+        L["sting"] = (self.tail[-1], tuple(far(self.tail[-1], np.array(B[self.tail[-1]]["pivot"]))))
+        for k, n in enumerate(self.tail): L[f"tail{k}"] = (n, B[n]["pivot"])
+        for i in range(4):
+            cq = f"scythe{i}c"; pv = np.array(B[cq]["pivot"]); cs = self.corners(cq); tip = max(cs, key=lambda q: np.linalg.norm(q - pv))
+            L[f"sbase{i}"] = (f"scythe{i}", B[f"scythe{i}"]["pivot"]); L[f"sb{i}"] = (f"scythe{i}b", B[f"scythe{i}b"]["pivot"]); L[f"sc{i}"] = (cq, B[cq]["pivot"]); L[f"stip{i}"] = (cq, tuple(tip))
+            cen = [self.cube_centre(cu) for cu in B[cq]["cubes"] if cu["kind"] == "obsid"] or [pv]
+            reach = np.linalg.norm(tip - pv)
+            L[f"smid{i}"] = (cq, tuple(min(cen, key=lambda q: abs(np.linalg.norm(q - pv) - 0.6 * reach))))                 # the middle of the blade
+        for n in ("chest", "waist", "neck"): L[n] = (n, B[n]["pivot"])
+        self.L = L
+
+    def cube_centre(self, cu):
+        M = self.R.cube_mat(np.eye(4), cu); return flip((M @ np.append(flip(np.array(cu["o"]) + np.array(cu["s"]) / 2), 1.0))[:3])
+
+    def corners(self, bone, mat=None):
+        """All the corners of a bone's cubes: in model rest space, or through a world matrix (then in flipped space)."""
+        out = []
+        for cu in self.R.bones[bone]["cubes"]:
+            M = self.R.cube_mat(np.eye(4), cu); o, s = np.array(cu["o"]), np.array(cu["s"])
+            for i in (0, 1):
+                for j in (0, 1):
+                    for k in (0, 1): out.append((M @ np.append(flip(o + s * (i, j, k)), 1.0)))
+        out = np.array(out).reshape(-1, 4)
+        if mat is not None: return (out @ mat.T)[:, :3]
+        out = out[:, :3].copy(); out[:, 0] *= -1; return out
+
+    def local(self, n, pose):
+        Rm = _rot(*(self.bind[n] + np.asarray(pose.get(n, (0, 0, 0)), float))); p = self.piv[n]; t = p - Rm @ p
+        off = pose.get("pos", {}).get(n)
+        if off is not None: t = t + flip(off)
+        if self.par[n] is None and "root_pos" in pose: t = t + flip(pose["root_pos"])
+        M = np.eye(4); M[:3, :3] = Rm; M[:3, 3] = t; return M
+
+    def fk(self, pose, only=None, mats=None):
+        """World matrices. `only` (bones, parents first) recomputes just those over the matrices given."""
+        out = {} if mats is None else dict(mats)
+        for n in (only or self.names):
+            M = self.local(n, pose); p = self.par[n]; out[n] = out[p] @ M if p else M
+        return out
+
+    def at(self, mats, lm):
+        b, p = self.L[lm] if isinstance(lm, str) else lm
+        return (mats[b] @ np.append(flip(p), 1.0))[:3]
+
+    def chain(self, top, leaves):
+        """The bones from `top` down to each of `leaves`, parents first."""
+        keep = set()
+        for n in leaves:
+            path = []
+            while n is not None and n != top: path.append(n); n = self.par[n]
+            if n == top: keep.update(path + [top])
+        return [n for n in self.names if n in keep]
+
+    def ik(self, pose, dofs, goals, iters=24, reg=0.02, stiff=None, step=40.0):
+        """Damped least squares on Euler offsets. dofs: [(bone, axis)], goals: [(landmark, target in flipped space, weight)].
+        `reg` pulls every dof to where it started (the pose given is the hint), `stiff` {(bone, axis): weight} more so. Returns a new pose."""
+        pose = {k: (np.array(v, float) if k not in ("pos", "scale") else v) for k, v in pose.items()}
+        for b, _ in dofs: pose.setdefault(b, np.zeros(3))
+        base = self.fk(pose); tops = [b for b, _ in dofs]; top = next(n for n in self.names if n in tops)
+        ch = self.chain(top, [self.L[g[0]][0] if isinstance(g[0], str) else g[0][0] for g in goals] + tops)
+        q0 = np.array([pose[b][a] for b, a in dofs]); q = q0.copy()
+        w = np.array([reg * (1 + (stiff or {}).get(d, 0)) for d in dofs])
+        def res(q):
+            for (b, a), v in zip(dofs, q): pose[b][a] = v
+            m = self.fk(pose, ch, base)
+            return np.concatenate([(self.at(m, g[0]) - g[1]) * g[2] for g in goals] + [(q - q0) * w])
+        mu = 1e-3; r = res(q); e = float(r @ r)
+        for _ in range(iters):
+            J = np.empty((len(r), len(q)))
+            for k in range(len(q)):
+                q[k] += 0.5; J[:, k] = (res(q) - r) / 0.5; q[k] -= 0.5
+            for _try in range(6):
+                dq = np.linalg.solve(J.T @ J + mu * np.eye(len(q)), -J.T @ r); n = np.abs(dq).max()
+                if n > step: dq *= step / n
+                r2 = res(q + dq); e2 = float(r2 @ r2)
+                if e2 < e: q = q + dq; r, mu = r2, max(mu * 0.4, 1e-6); break
+                mu *= 6
+            else: break
+            done = e - e2 < 1e-7 * (1 + e); e = e2
+            if done: break
+        res(q)
+        return pose
+
+
+# =====================================================================================================================
+# Easing, and a move: keyed poses on one timeline (wind-up, then active + recovery), parts that lag, layers laid over, points pinned
+# =====================================================================================================================
+def ease(u, kind):
+    u = 0.0 if u < 0 else 1.0 if u > 1 else u
+    if kind == "lin": return u
+    if kind == "io": return u * u * (3 - 2 * u)
+    if kind == "io5": return u * u * u * (u * (6 * u - 15) + 10)
+    if kind == "in": return u ** 2.4
+    if kind == "in4": return u ** 4
+    if kind == "out": return 1 - (1 - u) ** 2.4
+    if kind == "out4": return 1 - (1 - u) ** 4
+    if kind == "back": s = 2.2; v = u - 1; return v * v * ((s + 1) * v + s) + 1               # runs past, settles
+    if kind == "sag": return 1 - (1 - u) ** 2 * math.cos(u * math.pi * 2.5)                        # lands, bounces twice
+    if kind == "hold": return 0.0 if u < 1 else 1.0
+    raise KeyError(kind)
+
+
+def bump(t, a, b, c=None, d=None):
+    """0 before a, 1 from b to c, 0 after d - smooth."""
+    if c is None: c, d = b, b + (b - a)
+    if t <= a or t >= d: return 0.0
+    if t < b: return ease((t - a) / (b - a), "io")
+    if t <= c: return 1.0
+    return 1 - ease((t - c) / (d - c), "io")
+
+
+class Move:
+    def __init__(self, sk, na, nb=0, loop=False):
+        self.sk, self.na, self.nb, self.loop = sk, na, nb, loop
+        self.keys, self.lag, self.layers, self.pins, self.wraps = [], {}, [], [], []
+
+    def key(self, t, pose, e="io"):
+        self.keys.append((float(t), pose, e)); self.keys.sort(key=lambda k: k[0]); return pose
+
+    def drag(self, bones, ticks):
+        for b in ([bones] if isinstance(bones, str) else bones): self.lag[b] = ticks
+
+    def layer(self, fn): self.layers.append(fn)
+
+    def pin(self, t0, t1, dofs, goals, release=4, stiff=None, reg=0.01):
+        """From t0 to t1 the landmarks stay on their targets whatever the body does; over `release` ticks after, the chain eases back to the keys."""
+        self.pins.append((t0, t1, dofs, goals, release, stiff, reg))
+
+    def _chan(self, t, bone, ch):
+        K = self.keys
+        zero = (1, 1, 1) if ch == "scale" else (0, 0, 0)
+        if t <= K[0][0]: v = (K[0][1].get(ch, {}) if ch else K[0][1]).get(bone); return np.asarray(zero if v is None else v, float)
+        for i in range(1, len(K)):
+            if t <= K[i][0]:
+                u = ease((t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]), K[i][2])
+                a, b = ((k[1].get(ch, {}) if ch else k[1]).get(bone) for k in (K[i - 1], K[i]))
+                a = np.asarray(zero if a is None else a, float); b = np.asarray(zero if b is None else b, float)
+                return a + (b - a) * u
+        v = (K[-1][1].get(ch, {}) if ch else K[-1][1]).get(bone)
+        return np.asarray(zero if v is None else v, float)
+
+    def bones(self):
+        s = set()
+        for _, p, _ in self.keys: s.update(k for k in p if k not in ("pos", "scale", "root_pos"))
+        return s
+
+    def raw(self, t):
+        """The keys and layers at tick t, before the pins."""
+        out = {}; pos = {}; sc = {}
+        end = self.na + self.nb
+        for b in self._bones:
+            tb = t - self.lag.get(b, 0.0)
+            if self.loop: tb %= end
+            out[b] = self._chan(tb, b, None)
+        for b in self._pos: pos[b] = self._chan(t, b, "pos")
+        for b in self._scale: sc[b] = self._chan(t, b, "scale")
+        for fn in self.layers:
+            for b, v in (fn(t) or {}).items():
+                if b == "pos":
+                    for bb, vv in v.items(): pos[bb] = pos.get(bb, np.zeros(3)) + np.asarray(vv, float)
+                elif b == "scale":
+                    for bb, vv in v.items(): sc[bb] = sc.get(bb, np.ones(3)) * np.asarray(vv, float)
+                else: out[b] = out.get(b, np.zeros(3)) + np.asarray(v, float)
+        if pos: out["pos"] = pos
+        if sc: out["scale"] = sc
+        return out
+
+    def bake(self):
+        """One pose a tick, 0 .. na + nb, pins solved in order (each tick's answer is the next one's hint)."""
+        self._bones = sorted(self.bones()); self._pos = sorted({b for _, p, _ in self.keys for b in p.get("pos", {})}); self._scale = sorted({b for _, p, _ in self.keys for b in p.get("scale", {})})
+        n = self.na + self.nb; frames = []; held = {}
+        for t in range(n + 1):
+            p = self.raw(t)
+            for k, (t0, t1, dofs, goals, release, stiff, reg) in enumerate(self.pins):
+                if t < t0 or t > t1 + release: continue
+                if t <= t1:
+                    seed = dict(p)
+                    if k in held:
+                        for (b, a) in dofs: seed[b] = np.array(seed.get(b, np.zeros(3)), float); seed[b][a] = held[k][(b, a)]
+                    g = [(lm, tg(t) if callable(tg) else tg, w) for lm, tg, w in goals]
+                    s = self.sk.ik(seed, dofs, g, iters=10, reg=reg, stiff=stiff)
+                    held[k] = {(b, a): s[b][a] for b, a in dofs}
+                    for b, _ in dofs: p[b] = s[b]
+                else:
+                    u = ease((t - t1) / release, "io")
+                    for (b, a) in dofs:
+                        p[b] = np.array(p.get(b, np.zeros(3)), float); p[b][a] = held[k][(b, a)] * (1 - u) + p[b][a] * u
+            if self.guard: self._lift(p)
+            frames.append(p)
+        self.pre = {}
+        for T, bone, delta in self.wraps:                                            # a full turn done: from tick T on the same pose is written a turn back
+            self.pre[(T, bone)] = np.array(frames[T][bone], float)
+            for t in range(T, n + 1): frames[t][bone] = np.array(frames[t][bone], float) + np.asarray(delta, float)
+        if not (self.loop or self.hold_end):                                         # the end is the rest pose, exactly
+            last = frames[-1]
+            for b in list(last):
+                if b == "pos": assert all(np.abs(v).max() < 0.05 for v in last[b].values()), "a position does not come home"; last[b] = {k: np.zeros(3) for k in last[b]}
+                elif b == "scale": last[b] = {k: np.ones(3) for k in last[b]}
+                else:
+                    assert np.abs(last[b]).max() < 0.6, f"{b} does not come home: {last[b]}"; last[b] = np.zeros(3)
+        self.frames = frames; return frames
+
+    hold_end = False
+    guard = True
+
+    def _lift(self, p):
+        """Whatever the keys did between two poses, no hand or blade goes down through the ground: the limb that would is raised just clear."""
+        sk = self.sk; m = sk.fk(p)
+        for side in ("right", "left"):
+            for suf in ("", "2"):
+                lms = [f"{k}{suf}_{side}" for k in ("wrist", "knuckle", "claw", "clawB")]; low = [lm for lm in lms if sk.at(m, lm)[1] < -0.15 * U]
+                if low:
+                    dofs = arm_dofs(side, bool(suf)); q = sk.ik(p, dofs, [(lm, np.array((0, 0.1 * U, 0)), np.array((0, 1.0, 0))) for lm in lms if sk.at(m, lm)[1] < 0.1 * U], iters=6, reg=0.05)
+                    for b, _ in dofs: p[b] = q[b]
+        for i in range(4):
+            lms = [f"stip{i}", f"smid{i}", f"sc{i}"]; low = [lm for lm in lms if sk.at(m, lm)[1] < -0.42 * U]
+            if low:
+                dofs = [(f"scythe{i}", a) for a in AX] + [(f"scythe{i}b", 2), (f"scythe{i}c", 2)]
+                q = sk.ik(p, dofs, [(lm, np.array((0, -0.3 * U, 0)), np.array((0, 1.0, 0))) for lm in low], iters=6, reg=0.05)
+                for b, _ in dofs: p[b] = q[b]
+
+    def wrap(self, T, bone, delta): self.wraps.append((T, bone, delta))
+
+    # ---- to the game
+    def clip(self, t0, t1, loop):
+        """Ticks t0..t1 as a Bedrock animation, a key a tick. Bones that never leave rest are left out."""
+        F = self.frames; bones = {}
+        r2 = lambda v: [round(float(x), 2) + 0.0 for x in v]
+        used = [b for b in self._bones + sorted({k for f in F for k in f if k not in ("pos", "scale", "root_pos")} - set(self._bones)) if any(np.abs(f.get(b, np.zeros(3))).max() > 0.004 for f in F)]
+        for b in used:
+            ks = {}
+            for t in range(t0, t1 + 1):
+                v = r2(F[t].get(b, (0, 0, 0)))
+                if (t, b) in self.pre and t0 < t < t1: v = {"pre": r2(self.pre[(t, b)]), "post": v}
+                elif (t, b) in self.pre and t == t1: v = r2(self.pre[(t, b)])
+                ks[str(round((t - t0) * 0.05, 2))] = v
+            bones[b] = {"rotation": ks}
+        for ch, zero in (("pos", 0.0), ("scale", 1.0)):
+            for b in sorted({k for f in F for k in f.get(ch, {})}):
+                if not any(np.abs(np.asarray(f.get(ch, {}).get(b, (zero,) * 3)) - zero).max() > 0.002 for f in F): continue
+                ks = {str(round((t - t0) * 0.05, 2)): [round(float(x), 3) + 0.0 for x in F[t].get(ch, {}).get(b, (zero,) * 3)] for t in range(t0, t1 + 1)}
+                bones.setdefault(b, {})["position" if ch == "pos" else "scale"] = ks
+        return {"loop": loop, "animation_length": round((t1 - t0) * 0.05, 2), "bones": bones}
+
+
+def sample(anim, tick):
+    """The pose a baked clip shows at a tick (fractions lerp between keys, as the game does)."""
+    f = min(max(tick, 0.0), anim["animation_length"] * 20); i = int(math.floor(f + 1e-9)); u = f - i
+    n = int(round(anim["animation_length"] * 20)); j = min(i + 1, n); pose = {}
+    k = lambda t: str(round(t * 0.05, 2))
+    side = lambda v, s: np.asarray(v[s] if isinstance(v, dict) else v, float)
+    for b, ch in anim["bones"].items():
+        for name, key in (("rotation", None), ("position", "pos"), ("scale", "scale")):
+            if name not in ch: continue
+            v = side(ch[name][k(i)], "post") if u < 1e-9 else side(ch[name][k(i)], "post") * (1 - u) + side(ch[name][k(j)], "pre") * u
+            if key: pose.setdefault(key, {})[b] = v
+            else: pose[b] = v
+    return pose
+
+
+# =====================================================================================================================
+# Writing poses: the column by its bow, lean and twist; limbs by where their ends should be (chest space or the world)
+# =====================================================================================================================
+SIDES = (("right", 1), ("left", -1))
+AX = (0, 1, 2)
+
+
+def arm_dofs(side, low=False, hand=True):
+    suf = "2" if low else ""
+    return [(f"{side}{b}{suf}", a) for b in (("Arm", "ForeArm", "HandArm") if hand else ("Arm", "ForeArm")) for a in AX]
+
+
+class Poser:
+    def __init__(self, sk):
+        self.sk = sk
+
+    @staticmethod
+    def add(p, bone, x=0.0, y=0.0, z=0.0):
+        p[bone] = np.asarray(p.get(bone, (0, 0, 0)), float) + (x, y, z); return p
+
+    def both(self, p, name, x=0.0, y=0.0, z=0.0, only=None):
+        """The same turn on the right and (mirrored) on the left bone: right<name>, left<name>."""
+        for side, s in SIDES:
+            if only in (None, side): self.add(p, side + name, x, s * y, s * z)
+        return p
+
+    def col(self, p, fwd=0.0, side=0.0, twist=0.0, lo=1.0, hi=1.0):
+        """Bow the column forward by `fwd` degrees in all (side: lean to its right; twist: turn to its right), shared out along it:
+        lo and hi weigh its foot against its top."""
+        S = self.sk.spine; n = len(S); w = np.array([lo + (hi - lo) * i / (n - 1) for i in range(n)]); w = w / w.sum()
+        for b, k in zip(S, w): self.add(p, b, fwd * k, twist * k, -side * k)
+        return p
+
+    def wave(self, p, amp, phase, turns=1.0, axis=2):
+        """A standing S along the column: amp degrees a joint at most."""
+        S = self.sk.spine; n = len(S)
+        for i, b in enumerate(S):
+            v = [0, 0, 0]; v[axis] = amp * math.sin(phase + turns * 2 * math.pi * i / n); self.add(p, b, *v)
+        return p
+
+    def coil(self, p, tight=0.0, amp=0.0, phase=0.0, turns=2.0, lift=0.0, frm=0):
+        """The coil: `tight` degrees more turn a joint (it draws in), a ripple of amp degrees, `lift` raising each length a little."""
+        C = self.sk.coil; n = len(C)
+        for i, b in enumerate(C[frm:], frm):
+            self.add(p, b, lift, tight + amp * math.sin(phase + turns * 2 * math.pi * i / n), 0)
+        return p
+
+    def tail(self, p, lift=0.0, yaw=0.0, grow=1.0):
+        """The tail's joints: each raised by lift and turned by yaw (toward the coil's turn), growing by `grow` a joint."""
+        for k, b in enumerate(self.sk.tail): self.add(p, b, max(lift * grow ** k, 0.0 if k == 0 else -8.0), yaw * grow ** k, 0)                # (it cannot go down through the ground)
+        return p
+
+    def torso(self, p, chest=None, neck=None, free=(0,), w_neck=0.6, reg=0.03, iters=30, top=1.0):
+        """Bend the column so the chest's root (and the neck's) come to world points (blocks). free: the axes the spine may turn about
+        (0 bow, 1 twist, 2 lean). The pose given is the hint - a column already bowed one way keeps that way."""
+        sk = self.sk; dofs = [(b, a) for b in sk.spine for a in free] + [("waist", 0), ("chest", 0)] + ([("waist", 2), ("chest", 1)] if len(free) > 1 else [])
+        goals = []
+        if chest is not None: goals.append(("chest", units(chest), 1.0))
+        if neck is not None: goals.append(("neck", units(neck), w_neck))
+        q = sk.ik(p, dofs, goals, iters=iters, reg=reg, stiff={("waist", 0): 1.5, ("chest", 0): 1.5})
+        for b, _ in dofs: p[b] = q[b]
+        return p
+
+    # ---- limbs
+    def frame(self, mats, origin_lm, s=1):
+        """Chest space at a landmark: columns = out (to side s), up, forward - in flipped space, model units a block."""
+        Rc = mats["chest"][:3, :3]; o = self.sk.at(mats, origin_lm)
+        return o, np.column_stack((Rc[:, 0] * s, Rc[:, 1], -Rc[:, 2])) * U
+
+    def _target(self, mats, v, space, origin, s):
+        if v is None: return None
+        if space == "w": return units(v)
+        o, F = self.frame(mats, origin, s); return o + F @ np.asarray(v, float)
+
+    def arm(self, p, side, wrist=None, elbow=None, tip=None, low=False, space="c", w_el=0.25, iters=30):
+        """Put an arm's wrist (and, if given, its elbow near, and its claw tips at) points. space "c": (out, up, forward) blocks from its shoulder
+        in the chest's own frame; "w": entity blocks. The pose it is given is the hint for which way the elbow goes."""
+        suf = "2" if low else ""; s = 1 if side == "right" else -1; sk = self.sk
+        m = sk.fk(p); T = lambda v: self._target(m, v, space, f"shoulder{suf}_{side}", s)
+        dofs = [(f"{side}Arm{suf}", a) for a in AX] + [(f"{side}ForeArm{suf}", a) for a in AX]; goals = []
+        if wrist is not None: goals.append((f"wrist{suf}_{side}", T(wrist), 1.0))
+        if elbow is not None: goals.append((f"elbow{suf}_{side}", T(elbow), w_el))
+        if tip is not None:
+            dofs += [(f"{side}HandArm{suf}", a) for a in AX]; goals.append((f"claw{suf}_{side}", T(tip), 0.7 if wrist is not None else 1.0))
+        q = sk.ik(p, dofs, goals, iters=iters)
+        for b, _ in dofs: p[b] = q[b]
+        return p
+
+    def arms(self, p, wrist=None, elbow=None, tip=None, low=False, space="c", **k):
+        """Both arms, mirrored (chest space; in world space x is mirrored)."""
+        for side, s in SIDES:
+            mir = (lambda v: v) if space == "c" else (lambda v: None if v is None else (v[0] * s, v[1], v[2]))
+            self.arm(p, side, mir(wrist), mir(elbow), mir(tip), low, space, **k)
+        return p
+
+    SC_DOF = lambda self, i: [(f"scythe{i}", 0), (f"scythe{i}", 1), (f"scythe{i}", 2), (f"scythe{i}b", 2), (f"scythe{i}c", 2), (f"scythe{i}b", 0), (f"scythe{i}c", 0)]
+    SC_STIFF = lambda self, i: {(f"scythe{i}b", 0): 14, (f"scythe{i}c", 0): 14}
+
+    def scy(self, p, i, tip=None, heel=None, knee=None, space="c", w=0.3, iters=30):
+        """A scythe-limb: its point at `tip`, the heel of its blade near `heel`, its middle joint near `knee`. Chest space is (out, up, forward) blocks
+        from its socket, forward being the chest's front (so the fan at rest is out, up and BACK)."""
+        s = 1 if i % 2 == 0 else -1; sk = self.sk; m = sk.fk(p); T = lambda v: self._target(m, v, space, f"sbase{i}", s); goals = []
+        if tip is not None: goals.append((f"stip{i}", T(tip), 1.0))
+        if heel is not None: goals.append((f"sc{i}", T(heel), w))
+        if knee is not None: goals.append((f"sb{i}", T(knee), w))
+        dofs = self.SC_DOF(i); q = sk.ik(p, dofs, goals, iters=iters, stiff=self.SC_STIFF(i))
+        for b, _ in dofs: p[b] = q[b]
+        return p
+
+    def plant_goals(self, p, side, at, yaw=0.0, low=False, h=None):
+        """Where a hand's wrist and claw tips go for it to lie on the ground at (x, z) blocks, fingers pointing `yaw` degrees to the right of forward."""
+        suf = "2" if low else ""; sk = self.sk; m = sk.fk(p); h = h if h is not None else (0.6 if low else 0.9)
+        d = np.linalg.norm(sk.at(m, f"claw{suf}_{side}") - sk.at(m, f"wrist{suf}_{side}")) / U; f = math.sqrt(max(d * d - (h - 0.2) ** 2, 0.01)); a = math.radians(yaw)
+        return units((at[0], h, at[1])), units((at[0] + f * math.sin(a), 0.2, at[1] + f * math.cos(a)))
+
+    def plant(self, p, side, at, yaw=0.0, elbow=None, low=False, curl=10.0, h=None):
+        """Lay a hand on the ground (world blocks x, z), the elbow near `elbow`."""
+        suf = "2" if low else ""; s = 1 if side == "right" else -1
+        p[f"{side}Fingers{suf}"] = np.array((0, 0, -curl * s), float); p[f"{side}Thumb{suf}"] = np.array((0, 0, -curl * 0.8 * s), float)
+        w, c = self.plant_goals(p, side, at, yaw, low, h); goals = [(f"wrist{suf}_{side}", w, 1.0), (f"claw{suf}_{side}", c, 1.0), (f"clawB{suf}_{side}", c, np.array((0, 1.0, 0)))]
+        if elbow is not None: goals.append((f"elbow{suf}_{side}", units(elbow), 0.2))
+        dofs = arm_dofs(side, low); q = self.sk.ik(p, dofs, goals, iters=30)
+        for b, _ in dofs: p[b] = q[b]
+        return p
+
+    def sc(self, p, i, x=0.0, y=0.0, z=0.0, b=0.0, c=0.0):
+        """A scythe-limb by hand: z raises it, x swings it forward, y rolls it; b and c open (+) or fold (-) its two further joints."""
+        s = 1 if i % 2 == 0 else -1
+        self.add(p, f"scythe{i}", x, s * y, s * z); self.add(p, f"scythe{i}b", 0, 0, s * b); self.add(p, f"scythe{i}c", 0, 0, s * c); return p
+
+    def hang(self, p, side, low=True, dx=0.0, dz=0.3, drop=3.9, bend=0.5):
+        """Let an arm hang from its shoulder (the world's down, not the chest's): the wrist `drop` blocks below, the elbow out a little."""
+        suf = "2" if low else ""; s = 1 if side == "right" else -1; m = self.sk.fk(p); o = blocks(self.sk.at(m, f"shoulder{suf}_{side}"))
+        return self.arm(p, side, wrist=(o[0] + s * dx, max(0.35, o[1] - drop), o[2] + dz), elbow=(o[0] + s * (dx * 0.5 + bend), o[1] - drop * 0.5, o[2] + dz * 0.5 - 0.3), low=low, space="w")
+
+    def look(self, p, at, share=0.5, jaw=None):
+        """Turn the neck and head so the snout points at a world point (blocks)."""
+        sk = self.sk
+        for _ in range(3):
+            m = sk.fk(p); o = sk.at(m, "skull"); d = units(at) - o; L = np.linalg.norm(sk.at(m, "snout") - o)
+            q = sk.ik(p, [("neck", 0), ("neck", 1), ("head", 0), ("head", 1)], [("snout", o + d / np.linalg.norm(d) * L, 1.0)], iters=8, reg=0.05)
+            p["neck"], p["head"] = q["neck"], q["head"]
+        if jaw is not None: self.add(p, "jaw", jaw)
+        return p
+
+    def hands(self, p, curl=0.0, spread=0.0, low=False, only=None):
+        """Fingers and thumbs: curl > 0 closes the fist, < 0 splays the claws back."""
+        suf = "2" if low else ""
+        self.both(p, "Fingers" + suf, z=-curl, only=only); self.both(p, "Thumb" + suf, z=-curl * 0.8 - spread, only=only)
+        return p
+
+
+def cp(p, **over):
+    q = {k: (dict(v) if k in ("pos", "scale") else np.array(v, float)) for k, v in p.items()}
+    q.update(over); return q
+
+
+# =====================================================================================================================
+# Contact sheets
+# =====================================================================================================================
+def _cam(cam):
+    c = np.array(cam, float); c /= np.linalg.norm(c); fwd = -c; right = np.cross(fwd, (0, 1, 0)); right /= np.linalg.norm(right)
+    return right, np.cross(right, fwd)
+
+
+def render_frame(R, pose, cam, W, H, scale, ox, oy, rings=(3, 4, 5), marks=(), label=None, gain=1.15):
+    from PIL import Image, ImageDraw
+    bg = (44, 46, 54); right, up = _cam(cam)
+    pr = lambda q: (ox + float(np.dot(q, right)) * scale, oy - float(np.dot(q, up)) * scale)
+    img = Image.new("RGB", (W, H), bg); d = ImageDraw.Draw(img)
+    for r in rings:                                                                    # the ground: rings a block apart, and the way it faces
+        pts = [pr(units((r * math.sin(a), 0, r * math.cos(a)))) for a in np.linspace(0, 2 * math.pi, 49)]
+        d.line(pts, fill=(84, 88, 100) if r != 3 else (70, 72, 82), width=1)
+    for z in range(0, 9): d.line([pr(units((-0.15, 0, z))), pr(units((0.15, 0, z)))], fill=(110, 114, 130))
+    d.line([pr(units((0, 0, 0))), pr(units((0, 0, 8)))], fill=(70, 72, 82))
+    arr = R.render(pose, cam, scale, W, H, ox, oy, atlas=getattr(R, "atlas", None), gain=gain, bg=bg)
+    mask = Image.fromarray(((arr != np.array(bg, np.uint8)).any(2) * 255).astype(np.uint8))
+    img.paste(Image.fromarray(arr), (0, 0), mask); d = ImageDraw.Draw(img)
+    for mk in marks:
+        x, y = pr(units(mk)); d.ellipse([x - 3, y - 3, x + 3, y + 3], outline=(120, 220, 140))
+    x, y = pr(units((0, 0, 4.5))); x2, y2 = pr(units((0, 1.8, 4.5)))                    # a player's height, 4.5 blocks ahead
+    d.line([(x, y), (x2, y2)], fill=(120, 220, 140), width=2)
+    if label: d.text((6, 4), label, fill=(230, 230, 235))
+    return img
+
+
+VIEWS = {"front": (0.55, 0.3, -1.0), "side": (1.0, 0.12, 0.05), "top": (0.02, 1.0, -0.35), "back": (-0.6, 0.35, 1.0), "left": (-1.0, 0.25, -0.55)}
+
+
+def sheet(R, poses, labels, path, views=("front", "side"), size=(330, 330), scale=2.55, shift=None):
+    """Frames across, a camera a row."""
+    from PIL import Image
+    W, H = size; img = Image.new("RGB", (W * len(poses), H * len(views)), (20, 20, 24))
+    for r, v in enumerate(views):
+        dx = (shift or {}).get(v, {"side": 0.18, "front": 0.0}.get(v, 0.0))
+        for c, (p, lab) in enumerate(zip(poses, labels)):
+            oy = H * (0.62 if v == "top" else 0.86)
+            img.paste(render_frame(R, p, VIEWS[v], W, H, scale, W * (0.5 - dx), oy, label=lab), (c * W, r * H))
+    img.save(path)
+
+
+# =====================================================================================================================
+# The moves
+# =====================================================================================================================
+class Lib:
+    """Everything worked out for one rig: skeleton, poser, the moves and their baked frames."""
+    def __init__(self, R):
+        self.R, self.sk = R, Sk(R); self.P = Poser(self.sk); self.moves = {}
+
+    def body(self, chest, neck=None, twist=0.0, lean=0.0, look=None, jaw=0.0, hint=20.0, roll=0.0, lo=-0.5, hi=2.0, w_neck=0.6):
+        """The trunk of a pose: the column bent to carry the chest's root (and the neck's) to world points, twisted to its right by `twist`
+        (half in the column, the rest in waist and chest), leaning to its right by `lean`; the head turned to look at a point."""
+        P = self.P; p = {}
+        P.col(p, fwd=hint, lo=lo, hi=hi, side=lean, twist=twist * 0.5); P.add(p, "waist", y=twist * 0.2); P.add(p, "chest", y=twist * 0.3, z=-roll)
+        sk = self.sk; dofs = [(b, 0) for b in sk.spine] + [("waist", 0), ("chest", 0)]; goals = [("chest", units(chest), np.array((0.15, 1, 1)))]
+        if neck is not None: goals.append(("neck", units(neck), np.array((0.1, 1, 1)) * w_neck))
+        q = sk.ik(p, dofs, goals, iters=30, reg=0.03, stiff={("waist", 0): 1.5, ("chest", 0): 1.5})
+        for b, _ in dofs: p[b] = q[b]
+        if look is not None: P.look(p, look)
+        if jaw: P.add(p, "jaw", jaw)
+        return p
+
+    def fan(self, p, lift=0.0, fold=0.0, fwd=0.0, only=None, spread=0.0):
+        """The scythes together: lifted, folded in (blades tucked), swung forward; `spread` opens the fan wider."""
+        for i in range(4):
+            if only is None or i in only: self.P.sc(p, i, x=fwd, z=lift + spread * (0.4 if i < 2 else -0.6), b=-fold * 0.7 + spread * 0.5, c=-fold + spread * 0.6)
+        return p
+
+
+SOFT = {"rightHood": 1.5, "leftHood": 1.5, "rightFingers": 1.0, "leftFingers": 1.0, "rightThumb": 1.0, "leftThumb": 1.0,
+        "rightFingers2": 1.0, "leftFingers2": 1.0, "rightThumb2": 1.0, "leftThumb2": 1.0, "jaw": 0.5}
+
+
+def m_s1(L, three=True):
+    """S1 claw flurry: upper arms in turn - right across, left across, then (from phase 2) the right again straight down. The lower arms end limp."""
+    sk, P = L.sk, L.P; na, act, rec = TIMING["s1" if three else "s1x"]; mv = Move(sk, na, act + rec); mv.lag.update(SOFT)
+    oth = {"right": "left", "left": "right"}
+
+    def cock(s, high=False, more=0.0):
+        side = "right" if s > 0 else "left"
+        p = L.body(chest=(0.3 * s, 6.95, -0.25), neck=(0.35 * s, 8.5, -0.1), twist=(12 if high else 34 + more) * s, lean=5 * s, look=(-0.4 * s, 1.3, 5.2), jaw=24, hint=-12)
+        if high: P.arm(p, side, wrist=(1.1, 3.1, -0.9), elbow=(1.9, 1.2, -1.0))
+        else: P.arm(p, side, wrist=(2.3, 1.6, -1.7), elbow=(2.4, 0.1, -1.5))
+        P.arm(p, oth[side], wrist=(0.2, -1.9, 2.4), elbow=(1.5, -1.3, 0.6))
+        P.hands(p, curl=-20, spread=-10, only=side); P.hands(p, curl=14, only=oth[side])
+        P.arms(p, wrist=(0.45, -1.3, 1.5), elbow=(1.5, -1.1, 0.1), low=True); P.hands(p, curl=25, low=True)
+        L.fan(p, lift=12, fold=14, fwd=-10); P.sc(p, 0 if s > 0 else 1, z=8); P.sc(p, 2 if s > 0 else 3, z=10, x=-8)
+        P.coil(p, tight=0.8); P.tail(p, lift=3, yaw=-4 * s)
+        return p
+
+    def strike(s, u, down=False):
+        """u 0: the claws meet the target, 1: the swipe is spent, 2: it has run on past."""
+        side = "right" if s > 0 else "left"
+        if down:
+            chest, neck, tw = zip(((0.1 * s, 5.5, 1.7), (0.1 * s, 5.9, 3.3), 4), ((0.0, 4.7, 2.3), (0.0, 4.5, 3.9), -6), ((0.0, 4.5, 2.35), (0.0, 4.15, 3.95), -8))
+            tip = ((0.7 * s, 2.7, 5.2), (0.45 * s, 0.3, 4.9), (0.45 * s, 0.3, 4.75)); el = ((1.9 * s, 5.2, 3.6), (2.3 * s, 3.6, 3.4), (2.4 * s, 3.3, 3.0))
+        else:
+            chest, neck, tw = zip(((0.0, 5.5, 1.6), (-0.1 * s, 5.9, 3.2), -4), ((-0.35 * s, 4.95, 2.15), (-0.5 * s, 5.0, 3.8), -36), ((-0.4 * s, 5.1, 2.0), (-0.6 * s, 5.3, 3.6), -46))
+            tip = ((1.3 * s, 1.9, 5.1), (-2.2 * s, 0.75, 3.9), (-3.1 * s, 1.7, 2.4)); el = ((2.9 * s, 4.4, 3.4), (0.6 * s, 3.4, 4.2), (-0.6 * s, 4.0, 3.9))
+        p = L.body(chest=chest[u], neck=neck[u], twist=tw[u] * s, lean=(-4, -9, -8)[u] * s, look=((0.5 * s, 1.4, 8.5), (-1.2 * s, 1.2, 8.0), (-0.9 * s, 1.4, 8.5))[u], jaw=(30, 16, 10)[u], hint=30)
+        P.arm(p, side, tip=tip[u], elbow=el[u], space="w"); P.hands(p, curl=(-14, 6, 12)[u], only=side)
+        P.arm(p, oth[side], wrist=((1.2, -2.2, -0.2), (1.9, -0.9, -1.2), (2.2, 0.6, -1.6))[u], elbow=((1.9, -1.0, -1.1), (2.4, -0.2, -1.5), (2.5, 0.0, -1.5))[u]); P.hands(p, curl=(10, 0, -12)[u], only=oth[side])
+        P.arms(p, wrist=(0.5, -1.6, 1.3), elbow=(1.5, -1.2, 0.0), low=True); P.hands(p, curl=20, low=True)
+        L.fan(p, lift=(4, -6, -2)[u], fold=(6, -8, -4)[u], fwd=(-4, 10, 6)[u]); P.sc(p, 0 if s > 0 else 1, x=(0, 12, 8)[u]); P.sc(p, 2 if s > 0 else 3, x=(0, 16, 10)[u], z=-6)
+        P.coil(p, tight=(0.4, -0.6, -0.3)[u], amp=1.2, phase=u); P.tail(p, lift=(2, -2, 0)[u], yaw=(2, 7, 5)[u] * s)
+        return p
+
+    def slump(s, down, u):
+        side = "right" if s > 0 else "left"; d = 0.12 * u
+        p = L.body(chest=(-0.3 * s * (not down), 4.6 - d, 2.25), neck=(-0.4 * s * (not down), 4.2 - d * 1.5, 3.9), twist=(-8 if down else -30) * s, lean=-6 * s * (not down), look=(-0.6 * s, 0.5, 8.0), jaw=12 + 6 * u, hint=30)
+        if down: P.plant(p, side, (0.45 * s, 3.1), yaw=-8 * s, elbow=(2.4 * s, 3.0, 2.9), curl=8)
+        else: P.plant(p, side, (-1.6 * s, 2.9), yaw=-55 * s, elbow=(0.6 * s, 3.2, 3.9), curl=8)
+        P.hang(p, oth[side], low=False, dx=0.5, dz=0.2, drop=3.3, bend=0.9); P.hands(p, curl=10, only=oth[side])
+        for sd in ("right", "left"): P.hang(p, sd, dx=0.25 + 0.1 * u, dz=0.5, drop=3.7, bend=0.35)
+        P.hands(p, curl=-6, spread=6, low=True)
+        L.fan(p, lift=-12 - 3 * u, fold=-6, fwd=12); P.coil(p, tight=-0.5); P.tail(p, lift=-3)
+        return p
+
+    mv.key(0, {}); mv.key(9, cock(1), "out"); mv.key(na, cock(1, more=5), "lin")
+    seq = [(1, False), (-1, False), (1, True)][:3 if three else 2]
+    for k, (s, down) in enumerate(seq):
+        T = na + S1_HITS[k]
+        mv.key(T + 1.6, strike(s, 0, down), "in"); mv.key(T + 3.6, strike(s, 1, down), "lin"); mv.key(T + 6.5, strike(s, 2, down), "out")
+        if k + 1 < len(seq):
+            s2, d2 = seq[k + 1]; mv.key(T + 10, cock(s2, d2), "io"); mv.key(T + 12, cock(s2, d2, more=5), "lin")
+    T = na + act
+    mv.key(T + 5, slump(s, down, 0), "out"); mv.key(T + 11, slump(s, down, 1), "io"); mv.key(T + rec - 1.5, {}, "io"); mv.key(T + rec, {}, "lin")
+    return mv
+
+
+def impulses(times, decay=0.35, freq=1.1):
+    """A layer's envelope: a damped ring after each of `times`."""
+    def f(t):
+        v = 0.0
+        for T in times:
+            if t >= T: d = t - T; v += math.exp(-decay * d) * math.cos(freq * d)
+        return v
+    return f
+
+
+SLAM_AT = (0.55, 0.75, 3.75)          # where a wrist comes down in the double-fist slam (x mirrored; the knuckles and claws lie ahead of it)
+SLAM_CURL = 24.0
+
+
+def hand_pin(L, mv, t0, t1, side, at, yaw, curl, h=None, release=5):
+    """Keep an upper hand where plant() put it."""
+    ref = {f"{side}Fingers": np.array((0, 0, -curl * (1 if side == "right" else -1)), float)}; w, c = L.P.plant_goals(ref, side, at, yaw, h=h)
+    mv.pin(t0, t1, arm_dofs(side), [(f"wrist_{side}", w, 1.0), (f"claw_{side}", c, 1.0), (f"clawB_{side}", c, np.array((0, 1.0, 0)))], release=release, reg=0.02)
+
+
+def slam(L, mv, T0, T, rec, lift=None, hold=None):
+    """The double-fist slam: arms locked overhead by T0 (the caller keys what comes before), the blow lands at T + 3, the hands stay on the
+    ground while the body sags and heaves, and everything is home at T + 3 + rec. Returns the pin's last tick."""
+    sk, P = L.sk, L.P; hold = hold if hold is not None else rec - 11
+
+    def raised(more=0.0):
+        p = L.body(chest=(0, 7.05 + 0.1 * more, -0.55 - 0.15 * more), neck=(0, 8.62 + 0.1 * more, -0.9 - 0.25 * more), look=(0, 3.0 + more, 7.0), jaw=30 + 6 * more, hint=-18, lo=1.5, hi=0.5)
+        P.arms(p, wrist=(-1.5, 3.05, -0.5 - 0.3 * more), elbow=(0.9, 2.0, -0.1)); P.hands(p, curl=42, spread=10); P.both(p, "HandArm", z=-18)
+        P.arms(p, wrist=(1.4, -2.0, 1.2), elbow=(1.7, -1.0, -0.2), low=True); P.hands(p, curl=-10, low=True)
+        L.fan(p, lift=8 + 4 * more, fold=-6, fwd=-14 - 4 * more, spread=6); P.both(p, "Hood", y=10, z=-6); P.coil(p, tight=1.2); P.tail(p, lift=6)
+        return p
+
+    def down(u):
+        """u 0: halfway down, 1: the blow, 2: the sag after it, 3: heaving, 4: pushing up."""
+        chest = ((0, 5.9, 1.3), (0, 3.75, 1.8), (0, 3.45, 1.85), (0, 3.7, 1.8), (0, 4.5, 1.5))[u]; neck = ((0, 6.9, 2.6), (0, 3.4, 3.4), (0, 2.95, 3.45), (0, 3.3, 3.4), (0, 4.6, 3.1))[u]
+        p = L.body(chest=chest, neck=neck, look=((0, 0.5, 6.5), (0, 0.6, 7.5), (0, 0.2, 6.5), (0, 0.8, 8.0), (0, 1.4, 9.0))[u], jaw=(34, 20, 8, 14, 10)[u], hint=40, lo=0.4, hi=1.6)
+        if u == 0: P.arms(p, wrist=(-1.2, 1.5, 2.9), elbow=(1.1, 1.3, 1.2)); P.hands(p, curl=42, spread=10)
+        else:
+            for side, s in SIDES: P.plant(p, side, (SLAM_AT[0] * s, SLAM_AT[2]), yaw=5 * s, elbow=(2.6 * s, (2.5, 2.2, 2.5, 3.0)[u - 1], 3.4), curl=SLAM_CURL, h=SLAM_AT[1])
+        P.arms(p, wrist=((1.2, -1.9, 1.3), (0.9, -1.7, 1.6), (0.8, -1.9, 1.7), (0.8, -1.8, 1.5), (0.6, -2.2, 1.5))[u], elbow=(1.7, -1.0, 0.0), low=True); P.hands(p, curl=(0, 16, 10, 10, 6)[u], low=True)
+        L.fan(p, lift=(6, -14, -8, -6, -2)[u], fold=(4, -14, -6, -2, 0)[u], fwd=(-4, 22, 14, 10, 4)[u]); P.both(p, "Hood", y=(8, -6, 0, 0, 0)[u])
+        P.coil(p, tight=(0.6, -1.2, -0.6, -0.3, 0)[u]); P.tail(p, lift=(4, 9, 2, 0, 0)[u], yaw=(0, -5, -2, 0, 0)[u])
+        return p
+
+    R1 = raised(1.0)
+    if lift is None: lift = raised(0.0)
+    mv.key(T0, lift, "out"); mv.key(T, R1, "lin")
+    mv.key(T + 1.5, down(0), "in"); mv.key(T + 3, down(1), "lin"); mv.key(T + 5.5, down(2), "out"); mv.key(T + 3 + hold * 0.55, down(3), "io"); mv.key(T + 3 + hold, down(4), "io")
+    mv.key(T + 3 + rec - 1, {}, "io"); mv.key(T + 3 + rec, {}, "lin")
+    for side, s in SIDES: hand_pin(L, mv, T + 3, T + 3 + hold - 2, side, (SLAM_AT[0] * s, SLAM_AT[2]), 5 * s, SLAM_CURL, h=SLAM_AT[1])
+    return T + 3 + hold - 2
+
+
+def m_s2(L):
+    """S2 double-fist slam: both upper arms locked overhead, down in three ticks, the hands left on the ground."""
+    na, act, rec = TIMING["s2"]; mv = Move(L.sk, na, act + rec); mv.lag.update(SOFT)
+    mv.key(0, {}); P = L.P
+    dip = L.body(chest=(0, 6.3, 0.7), neck=(0, 7.8, 1.3), look=(0, 1.5, 7), jaw=6, hint=10)                 # a breath in before the arms go up
+    P.arms(dip, wrist=(0.5, -2.6, 1.6), elbow=(1.5, -1.3, 0.2)); P.hands(dip, curl=30); L.fan(dip, lift=-6, fold=8); P.coil(dip, tight=0.6)
+    mv.key(4, dip, "io"); slam(L, mv, 14, na, rec)
+    return mv
+
+
+def _euler_y(sk, bone, th):
+    """Turning a bone about the world's vertical through the origin by th degrees to its right: (its Euler y offset, its position offset)."""
+    assert abs(sk.bind[bone][2]) < 1e-6 and sk.par[sk.par[bone]] == "root" or sk.par[bone] == "root"
+    p = sk.piv[bone]; off = _rot(0, th, 0) @ p - p
+    return (0.0, th, 0.0), flip(off)
+
+
+def m_s3(L):
+    """S3 tail sweep: the whole coil turns once under the column (to its left - the tail trails), the tail's end low on the 4-5 block ring."""
+    sk, P = L.sk, L.P; na, act, rec = TIMING["s3"]; mv = Move(sk, na, act + rec); mv.lag.update(SOFT)
+    T = na; tl = sk.tail
+    # the tail laid out to trail: found once, in the coil's own turning frame
+    pol = lambda r, a, y=0.3: (r * math.sin(math.radians(a)), y, r * math.cos(math.radians(a)))
+    m = sk.fk(P.coil({}, tight=1.0)); root = blocks(sk.at(m, "tail0")); a0 = math.degrees(math.atan2(root[0], root[2])); r0 = math.hypot(root[0], root[2])
+    out = {}; P.coil(out, tight=1.0); P.tail(out, lift=-6, yaw=-20)
+    dofs = [(b, a) for b in tl for a in (0, 1)]; last = len(tl) - 1
+    out = sk.ik(out, dofs, [("sting", units(pol(4.72, a0 + 57, 0.32)), 1.0), (f"tail{last}", units(pol(3.5, a0 + 35, 0.3)), 0.6)] + [(f"tail{k}", units((0, 0.2, 0)), np.array((0, 0.5, 0))) for k in range(1, last)], iters=40, reg=0.005)
+    out = {b: out[b] for b in tl}; L.s3_az = a0 + 57
+    up = {}; P.tail(up, lift=22, yaw=10, grow=1.25)                                    # raised to rattle
+    curl = {}; P.tail(curl, lift=3, yaw=7, grow=1.15)                                  # the whip's end, run on past
+
+    def wind(more=0.0):
+        p = L.body(chest=(-0.35, 6.75, 0.25), neck=(-0.5, 8.3, 0.5), twist=-30 - 6 * more, lean=-6, look=(0.3, 1.2, 6.0), jaw=10, hint=4)
+        P.arm(p, "right", wrist=(-0.6, -1.5, 2.3), elbow=(1.2, -1.2, 0.9)); P.arm(p, "left", wrist=(2.0, -0.7, -1.2), elbow=(1.9, -0.9, -0.9)); P.hands(p, curl=12)
+        P.arms(p, wrist=(0.6, -1.5, 1.5), elbow=(1.6, -1.1, 0.1), low=True); P.hands(p, curl=18, low=True)
+        L.fan(p, lift=4, fold=8, fwd=-6); P.sc(p, 1, x=-12); P.sc(p, 3, x=-14); P.coil(p, tight=1.3 + 0.3 * more)
+        p.update({b: v for b, v in up.items()}); return p
+
+    def swing(u):
+        """u 0: mid-sweep, 1: the stop, 2: settling."""
+        tw = (16, 34, 12)[u]
+        p = L.body(chest=((0.15, 6.2, 0.6), (0.4, 6.35, 0.45), (0.15, 6.5, 0.35))[u], neck=((0.25, 7.7, 1.1), (0.55, 7.9, 0.8), (0.2, 8.1, 0.65))[u], twist=tw, lean=(4, 9, 3)[u], look=(-0.2, 1.2, 6.0), jaw=(26, 14, 6)[u], hint=10)
+        P.arm(p, "left", wrist=((0.4, -1.8, 2.3), (-0.4, -1.6, 2.5), (0.5, -2.6, 1.3))[u], elbow=(1.4, -1.3, 0.6)); P.arm(p, "right", wrist=((2.3, -1.6, 0.2), (2.4, -0.9, -1.1), (1.4, -2.6, 0.4))[u], elbow=(1.9, -1.0, -0.6))
+        P.hands(p, curl=(-10, 4, 0)[u]); P.arms(p, wrist=((1.0, -2.2, 1.4), (0.7, -2.0, 1.5), (0.3, -3.1, 1.4))[u], elbow=(1.5, -1.2, 0.3), low=True)
+        L.fan(p, lift=(-4, 2, 0)[u], fold=(-6, 2, 0)[u]); P.sc(p, 0, x=(10, -6, 0)[u]); P.sc(p, 2, x=(14, -8, 0)[u]); P.sc(p, 1, x=(-12, 8, 0)[u]); P.sc(p, 3, x=(-14, 10, 0)[u])
+        P.coil(p, tight=(1.0, 0.4, 0.1)[u]); p.update({b: np.array(v) for b, v in (out if u == 0 else curl if u == 1 else {}).items()}); return p
+
+    mv.key(0, {}); mv.key(10, wind(), "out"); mv.key(T, wind(1.0), "lin")
+    s0 = swing(0); mv.key(T + 1.0, cp(s0), "in"); mv.key(T + 8.4, cp(s0), "lin"); mv.key(T + 11.5, swing(1), "out"); mv.key(T + 15, swing(2), "io")
+    mv.key(T + act + rec - 1, {}, "io"); mv.key(T + act + rec, {}, "lin")
+    for b in tl: mv.lag[b] = 0.0
+    # the turn itself: wound back a little to its right, then once round to its left, running on past and back
+    TH = [(0, 0, "io"), (10, 34, "out"), (T, 40, "lin"), (T + 1.0, 26, "in"), (T + 8, -360, "lin"), (T + 10, -377, "out"), (T + 14, -360, "io")]
+
+    def theta(t):
+        if t <= 0: return 0.0
+        for i in range(1, len(TH)):
+            if t <= TH[i][0]: return TH[i - 1][1] + (TH[i][1] - TH[i - 1][1]) * ease((t - TH[i - 1][0]) / (TH[i][0] - TH[i - 1][0]), TH[i][2])
+        return TH[-1][1]
+    c0 = sk.coil[0]
+
+    def turn(t):
+        th = theta(t); rot, pos = _euler_y(sk, c0, th); o = {c0: rot, "pos": {c0: pos}}
+        rat = bump(t, 6, 9, T - 0.5, T + 0.8) * 9 * math.sin(t * 2.6)                                   # the rattle
+        o[tl[-1]] = (rat * 0.6, rat, 0); o[tl[-2]] = (0, -rat * 0.4, 0)
+        e = bump(t, T + 0.5, T + 2, T + 7.5, T + 10.5)                                                 # the column leans away from the tail as it goes round
+        az = math.radians(L.s3_az + th); n = len(sk.spine)
+        for b in sk.spine: o[b] = (-math.cos(az) * 9 * e / n, 0, math.sin(az) * 9 * e / n)
+        return o
+    mv.layer(turn); mv.wrap(T + 14, c0, (0, 360, 0)); mv.theta = theta
+    return mv
+
+
+S4_HANDS = (1.6, 0.9, 2.5)            # where the upper hands brace in the scythe rain (x mirrored)
+
+
+def crouch(L, u=0.0, tw=0.0, arms=True):
+    """The scythe rain's stance: hunched far forward on braced upper arms, the back uppermost. u sinks it a little further."""
+    P = L.P
+    p = L.body(chest=(0, 4.58 - 0.12 * u, 2.58), neck=(0, 4.08 - 0.2 * u, 4.14), twist=tw, look=(0, 1.0, 9.0), jaw=8, hint=40)
+    if arms:
+        for side, s in SIDES: P.plant(p, side, (S4_HANDS[0] * s, S4_HANDS[2]), yaw=12 * s, elbow=(2.6 * s, 2.4, 2.2), curl=12)
+    P.arms(p, wrist=(0.15, -0.7, 1.0), elbow=(0.9, -1.5, 0.5), low=True); P.hands(p, curl=35, low=True)                     # the lower arms folded out of the blades' way
+    P.coil(p, tight=0.8)
+    return p
+
+
+def s4_pose(L, p, i, u):
+    """Scythe i over the crouch p - u 0: folded up to strike, 1: planted. World targets."""
+    x, _, z = S4_SPOTS[i]; s = 1 if x > 0 else -1; P = L.P
+    if u == 0:
+        if i < 2: P.scy(p, i, tip=(x * 1.5, 7.1, z - 0.9), heel=(x * 1.2, 8.3, z - 3.2), knee=(x * 0.7, 7.2, z - 3.4), space="w")
+        else: P.scy(p, i, tip=(x + 1.2 * s, 5.6, z - 0.4), heel=(x + 0.3 * s, 7.3, z - 1.6), knee=(x * 0.55, 6.6, z - 1.3), space="w")
+    else:
+        if i < 2: P.scy(p, i, tip=(x, -0.3, z), heel=(x * 0.85, 2.65, z - 1.15), space="w")
+        else: P.scy(p, i, tip=(x, -0.3, z), heel=(x - 0.95 * s, 2.5, z - 0.5), space="w")
+    return p
+
+
+def m_s4(L):
+    """S4 scythe rain: hunched on its hands, the four scythes folded up one after another, then driven into the ground ten ticks apart; they stay there."""
+    sk, P = L.sk, L.P; na, act, rec = TIMING["s4"]; mv = Move(sk, na, act + rec); mv.lag.update(SOFT)
+    hits = [na + h for h in S4_HITS]; end = na + act + rec; free = na + act + rec - 9           # the blades are wrenched out over the last ticks
+
+    ref = crouch(L); sol = {}                                                         # each scythe's two poses, solved once over the plain crouch
+    for i in range(4):
+        f = s4_pose(L, cp(ref), i, 0); g = s4_pose(L, cp(f), i, 1); bs = (f"scythe{i}", f"scythe{i}b", f"scythe{i}c")
+        sol[i] = ({b_: f[b_] for b_ in bs}, {b_: g[b_] for b_ in bs})
+
+    def pose(t_fold, t_plant, u=0.0, arms=True, tw=0.0):
+        """The crouch with each scythe folded (if i < t_fold) or planted (if i < t_plant)."""
+        p = crouch(L, u, tw, arms)
+        for i in range(4):
+            if i < t_plant: p.update(cp(sol[i][1]))
+            elif i < t_fold: p.update(cp(sol[i][0]))
+            else: P.sc(p, i, z=6, b=-6, c=-10)
+        return p
+    mv.key(0, {})
+    half = L.body(chest=(0, 5.6, 1.5), neck=(0, 6.2, 3.0), look=(0, 1.2, 8.0), jaw=14, hint=30)
+    P.arms(half, wrist=(1.3, -2.7, 1.3), elbow=(1.9, -1.2, -0.2)); P.arms(half, wrist=(0.3, -1.0, 1.2), elbow=(1.0, -1.5, 0.4), low=True); half.update(cp(sol[0][0])); L.fan(half, lift=6, only=(1, 2, 3))
+    mv.key(4, half, "io")
+    for k in range(1, 4): mv.key(4 + 3 * k, pose(k + 1, 0, arms=True), "io")                # 7, 10, 13: one more folded each time
+    mv.key(na, pose(4, 0, u=-0.5), "lin")
+    for i, T in enumerate(hits):
+        if i: mv.key(T, pose(4, i, u=-0.4, tw=-3 * (1 if S4_SPOTS[i][0] > 0 else -1)), "io")
+        mv.key(T + 2, pose(4, i + 1, u=1.0, tw=5 * (1 if S4_SPOTS[i][0] > 0 else -1)), "in"); mv.key(T + 5, pose(4, i + 1, u=0.3), "out")
+        dofs = P.SC_DOF(i); x, _, z = S4_SPOTS[i]
+        mv.pin(T + 2, free, dofs, [(f"stip{i}", units((x, -0.3, z)), 1.0), (f"sc{i}", sk.at(sk.fk(mv.keys[-2][1]), f"sc{i}"), 0.12)], release=7, stiff=P.SC_STIFF(i), reg=0.02)
+    mv.key(free - 4, pose(4, 4, u=0.5), "io"); mv.key(free, pose(4, 4, u=1.2), "io")       # a heave down before the wrench
+    mv.key(end - 1, {}, "io"); mv.key(end, {}, "lin")
+    for side, s in SIDES: hand_pin(L, mv, 8, free, side, (S4_HANDS[0] * s, S4_HANDS[2]), 12 * s, 12, release=4)
+    for i in range(4):
+        for b, lag in ((f"scythe{i}b", 0.0), (f"scythe{i}c", 0.0)): mv.lag[b] = lag
+    jolt = impulses([T + 2 for T in hits], decay=0.45, freq=1.3)
+    mv.layer(lambda t: {"head": (jolt(t) * 4, 0, 0), "neck": (jolt(t) * 2, 0, 0), sk.spine[-1]: (jolt(t - 0.5) * 1.5, 0, 0), sk.tail[-1]: (jolt(t - 1) * 6, 0, 0), sk.tail[-2]: (jolt(t - 1) * 4, 0, 0)})
+    return mv
+
+
+def flat(L, head, chest_y=1.75, side=0.0, roll=0.0, jaw=6.0, hint=60.0):
+    """Stretched out along the ground ahead: the skull's root at `head` (blocks), the chest low behind it."""
+    sk, P = L.sk, L.P; hx, hy, hz = head
+    p = L.body(chest=(side * 0.4, chest_y, hz - 3.3), neck=(side * 0.8, max(1.3, hy + 0.5), hz - 1.2 - 0.5), twist=0, lean=side * 14, hint=hint, lo=1.6, hi=0.6, roll=roll)
+    q = sk.ik(p, [("neck", 0), ("neck", 1), ("head", 0), ("head", 1), ("chest", 0), (sk.spine[-1], 0), (sk.spine[-2], 0)],
+              [("skull", units(head), 1.0), ("snout", units((hx * 1.25, max(0.3, hy - 0.45), hz + 2.3)), 0.6)], iters=30, reg=0.02)
+    for b in ("neck", "head", "chest", sk.spine[-1], sk.spine[-2]): p[b] = q[b]
+    P.add(p, "head", z=-roll * 0.6); P.add(p, "jaw", jaw)
+    return p
+
+
+def m_s5(L):
+    """S5 lunging bite: the column folded back into an S, jaws wide; thrown out flat and low (the server carries it 12 blocks), the head left on the ground."""
+    sk, P = L.sk, L.P; na, act, rec = TIMING["s5"]; mv = Move(sk, na, act + rec); mv.lag.update(SOFT); T = na
+
+    def fold(more=0.0):
+        p = L.body(chest=(0, 6.2 - 0.1 * more, -1.0 - 0.3 * more), neck=(0, 7.75 - 0.1 * more, -1.5 - 0.3 * more), hint=-30, lo=-2.0, hi=3.0)
+        P.wave(p, 5, 0.4, 1.0, axis=2); P.look(p, (0, 1.4, 8.0)); P.add(p, "jaw", 40 + 6 * more); P.add(p, "head", -8)
+        P.arms(p, wrist=(1.6, -1.1, -1.5), elbow=(2.2, -0.6, -1.6)); P.hands(p, curl=-18)
+        P.arms(p, wrist=(1.3, -1.7, 0.2), elbow=(1.6, -0.9, -0.8), low=True); P.hands(p, curl=-12, low=True)
+        L.fan(p, lift=-10, fold=24, fwd=-22); P.both(p, "Hood", y=16, z=-8); P.coil(p, tight=1.8 + 0.4 * more); P.tail(p, lift=8, yaw=6)
+        return p
+
+    def dart(u):
+        """u 0: launched, jaws wide at a man's height; 1: at full stretch, the jaws shut; 2: the head come down; 3: lying; 4: gathering itself."""
+        p = flat(L, ((0, 2.0, 5.4), (0, 1.55, 6.7), (0, 0.75, 6.6), (0.25, 0.7, 6.35), (0.1, 1.5, 5.6))[u], chest_y=(3.2, 2.3, 1.75, 1.7, 2.4)[u], jaw=(46, 2, 4, 12, 6)[u], roll=(0, 0, 6, 14, 6)[u], side=(0, 0, 0.3, 0.6, 0.3)[u])
+        if u < 2:                                                                      # arms swept back along the body
+            P.arms(p, wrist=((1.2, -2.6, -2.2), (1.0, -2.2, -2.9))[u], elbow=(1.9, -1.2, -1.3)); P.hands(p, curl=(-10, 20)[u])
+            P.arms(p, wrist=((0.8, -1.3, -1.6), (0.7, -0.9, -2.2))[u], elbow=(1.5, -0.4, -0.9), low=True)
+        else:                                                                          # thrown down beside the head
+            for side, s in SIDES:
+                P.plant(p, side, (2.7 * s + 0.2, (4.9, 4.7, 4.3)[u - 2] - 0.5 * s), yaw=18 * s, elbow=(3.3 * s, 1.7, 3.0), curl=(0, 8, 14)[u - 2])
+                P.plant(p, side, (1.5 * s, (2.9, 2.8, 2.7)[u - 2]), yaw=30 * s, elbow=(2.3 * s, 1.3, 1.6), low=True, curl=6)
+        L.fan(p, lift=(-14, -18, 8, -6, -4)[u], fold=(26, 30, -12, 4, 6)[u], fwd=(-26, -30, 20, 10, 6)[u]); P.both(p, "Hood", y=(-10, -14, 6, 0, 0)[u])
+        P.coil(p, tight=(-1.4, -2.2, -1.8, -1.2, -0.5)[u], amp=(0, 1.5, 1, 0, 0)[u]); P.tail(p, lift=(-4, -8, 6, 0, 0)[u], yaw=(-8, -14, -6, -3, 0)[u])
+        return p
+
+    mv.key(0, {}); mv.key(10, fold(), "out"); mv.key(T, fold(1.0), "lin")
+    mv.key(T + 2.5, dart(0), "in"); mv.key(T + 5.5, dart(1), "out"); mv.key(T + 9.5, dart(2), "in"); mv.key(T + 13, dart(3), "out")
+    mv.key(T + act + 19, dart(3), "lin"); mv.key(T + act + 24, dart(4), "io"); mv.key(T + act + rec - 1, {}, "io"); mv.key(T + act + rec, {}, "lin")
+    thud = impulses([T + 9.5], decay=0.5, freq=1.4)
+    mv.layer(lambda t: {sk.tail[-1]: (thud(t) * 8, 0, 0), sk.tail[-2]: (thud(t) * 5, 0, 0), "rightHorn": (0, 0, 0)})
+    mv.rest_tick = T + 16
+    return mv
+
+
+S6_GRIP = [0.0, 1.1, 3.9]             # where the lower hands close (blocks): the grab's centre
+S6_HELD = [0.0, 4.3, 3.3]             # ... and where they hold what they caught, through s6_hold
+
+
+def s6_pose(L, u):
+    """u 0: lower arms wide, 1: closed on the spot, 2: overbalanced after a miss, 3: the catch lifted before the face."""
+    P = L.P
+    chest, neck = (((0, 5.75, 1.25), (0, 6.75, 2.55)), ((0, 4.5, 2.05), (0, 5.0, 3.6)), ((0, 4.25, 2.1), (0, 4.5, 3.65)), ((0, 6.45, 0.25), (0, 8.0, 0.75)))[u]
+    p = L.body(chest=chest, neck=neck, look=((0, 1.2, 5.5), (0, 0.9, 4.6), (0, 0.3, 6.0), (0, S6_HELD[1] + 0.9, S6_HELD[2] + 0.3))[u], jaw=(20, 30, 10, 34)[u], hint=(20, 40, 40, 0)[u])
+    if u == 0: P.arms(p, wrist=(2.6, -1.7, 1.9), elbow=(1.9, -0.9, 0.2), low=True); P.hands(p, curl=-26, spread=-14, low=True)
+    elif u == 3:
+        for side, s in SIDES: P.arm(p, side, wrist=(0.45 * s, S6_HELD[1], S6_HELD[2] - 0.15), elbow=(2.0 * s, S6_HELD[1] - 0.5, 1.9), low=True, space="w")
+        P.hands(p, curl=34, low=True)
+    else:
+        g = S6_GRIP if u == 1 else (0, 0.75, 4.1)
+        for side, s in SIDES: P.arm(p, side, wrist=(0.42 * s, g[1], g[2] - 0.15), elbow=(1.9 * s, g[1] + 1.9, g[2] - 1.7), low=True, space="w")
+        P.hands(p, curl=(34 if u == 1 else 16), low=True)
+    P.arms(p, wrist=((2.4, 0.4, -1.3), (2.2, -1.6, -0.9), (1.4, -2.7, 0.6), (2.5, -0.3, -0.4))[u], elbow=((2.3, -0.5, -1.2), (2.0, -0.8, -1.3), (1.8, -1.3, -0.3), (2.2, -0.9, -0.9))[u]); P.hands(p, curl=(-16, 10, 6, -10)[u])
+    L.fan(p, lift=(10, -8, -12, 6)[u], fold=(10, -6, -4, 0)[u], fwd=(-10, 14, 12, -4)[u], spread=(6, 0, 0, 8)[u]); P.both(p, "Hood", y=(12, -4, 0, 12)[u])
+    P.coil(p, tight=(1.0, -0.8, -0.5, 0.6)[u]); P.tail(p, lift=(4, -2, 0, 3)[u])
+    return p
+
+
+def m_s6(L):
+    """S6 grab: the lower arms flung wide, then clapped shut low in front; after a miss they hang there."""
+    na, act, rec = TIMING["s6"]; mv = Move(L.sk, na, act + rec); mv.lag.update(SOFT); T = na
+    w = s6_pose(L, 0); w2 = cp(w); L.P.both(w2, "Arm2", z=4); L.fan(w2, lift=3)
+    mv.key(0, {}); mv.key(11, w, "out"); mv.key(T, w2, "lin")
+    mv.key(T + 3.2, s6_pose(L, 1), "in"); mv.key(T + 7, s6_pose(L, 2), "out"); mv.key(T + act + 14, s6_pose(L, 2), "lin")
+    mv.key(T + act + rec - 1, {}, "io"); mv.key(T + act + rec, {}, "lin")
+    return mv
+
+
+def m_s6_hold(L):
+    """What follows a catch (from the closed hands of s6_b's fourth tick): lifted before the face, shaken, thrown at tick 22. The last frame is held."""
+    sk, P = L.sk, L.P; mv = Move(sk, STATE["s6_hold"]); mv.hold_end = True; mv.lag.update(SOFT)
+    held = s6_pose(L, 3)
+    back = cp(held); P.arms(back, wrist=(0.35, -1.5, 0.9), elbow=(1.5, -1.3, -0.4), low=True); P.add(back, "chest", -8); P.add(back, "neck", -6)
+    thrown = L.body(chest=(0, 5.9, 1.2), neck=(0, 7.0, 2.4), look=(0, 3.0, 9.0), jaw=40, hint=20)
+    P.arms(thrown, wrist=(0.9, -0.9, 3.6), elbow=(1.3, -0.9, 1.7), low=True); P.hands(thrown, curl=-28, spread=-10, low=True)
+    P.arms(thrown, wrist=(2.3, -1.3, -1.2), elbow=(2.0, -0.7, -1.3)); L.fan(thrown, lift=-6, fwd=16, fold=-8)
+    mv.key(0, s6_pose(L, 1)); mv.key(7, held, "io"); mv.key(16, cp(held), "lin"); mv.key(19.5, back, "io"); mv.key(22, thrown, "in"); mv.key(24, cp(thrown), "out")
+    sh = lambda t: bump(t, 7, 9, 15, 18)
+    mv.layer(lambda t: {"chest": (0, math.sin(t * 2.1) * 5 * sh(t), 0), "head": (math.sin(t * 2.1 + 1) * 4 * sh(t), 0, math.sin(t * 2.1) * 5 * sh(t)), "jaw": (math.sin(t * 2.1) * 5 * sh(t), 0, 0)})
+    return mv
+
+
+def m_s6_throw(L):
+    """(an extra) from s6_hold's last frame back to rest."""
+    mv = Move(L.sk, 14); mv.lag.update(SOFT); mv.key(0, m_s6_hold(L).keys[-1][1]); mv.key(13, {}, "io"); mv.key(14, {}, "lin"); return mv
+
+
+S7_FAN = (-30.0, 30.0)                # the breath's heading (degrees to its right of forward) at the start and end of the active part; it turns evenly
+
+
+def m_s7(L):
+    """S7 breath: neck reared back and the throat swollen; then the head, low and jaws wide, sweeps from its left to its right."""
+    sk, P = L.sk, L.P; na, act, rec = TIMING["s7"]; mv = Move(sk, na, act + rec); mv.lag.update(SOFT); T = na
+
+    def rear(more=0.0):
+        p = L.body(chest=(-0.25, 6.95, -0.6 - 0.2 * more), neck=(-0.4, 8.45, -1.2 - 0.3 * more), twist=-16, lean=-4, hint=-20)
+        P.add(p, "neck", -24 - 6 * more, -8); P.add(p, "head", -6 + 14 * more, -8); P.add(p, "jaw", 4 + 8 * more)
+        P.arms(p, wrist=(1.9, -2.2, -0.6), elbow=(2.1, -0.9, -1.1)); P.hands(p, curl=24)
+        P.arms(p, wrist=(1.0, -2.2, 1.0), elbow=(1.6, -1.0, -0.3), low=True); P.hands(p, curl=20, low=True)
+        L.fan(p, lift=8, fold=6, fwd=-10, spread=4); P.both(p, "Hood", y=20 + 6 * more, z=-10); P.coil(p, tight=1.0); P.tail(p, lift=5)
+        k = 1 + 0.25 * more; p["scale"] = {"throat": (1.35 * k, 1.1, 1.8 * k), "chest": (1.03, 1.0, 1.06)}
+        return p
+
+    def spew(yaw, u=1.0):
+        a = math.radians(yaw); sx, cz = math.sin(a), math.cos(a)
+        p = L.body(chest=(0.9 * sx, 5.6, 0.7 + 0.7 * cz), neck=(1.7 * sx, 6.45, 0.6 + 1.8 * cz), twist=yaw * 0.55, lean=yaw * 0.2, hint=24)
+        P.look(p, (9 * sx, 0.3, 9 * cz)); P.add(p, "jaw", 44 * u + 4); P.add(p, "head", z=-yaw * 0.25)
+        P.arm(p, "right", wrist=(2.0 + 0.4 * sx, -1.9, 0.2 - 0.6 * sx), elbow=(2.2, -0.8, -0.9)); P.arm(p, "left", wrist=(2.0 - 0.4 * sx, -1.9, 0.2 + 0.6 * sx), elbow=(2.2, -0.8, -0.9)); P.hands(p, curl=-14)
+        P.arms(p, wrist=(1.5, -2.3, 0.9), elbow=(1.7, -1.0, -0.2), low=True); P.hands(p, curl=-10, low=True)
+        L.fan(p, lift=-4, fold=-4, fwd=6, spread=5); P.sc(p, 0, x=10 * sx); P.sc(p, 2, x=14 * sx); P.sc(p, 1, x=-10 * sx); P.sc(p, 3, x=-14 * sx)
+        P.both(p, "Hood", y=26, z=-12); P.coil(p, tight=-0.4, amp=1.0, phase=yaw * 0.05); P.tail(p, lift=2, yaw=-yaw * 0.25)
+        p["scale"] = {"throat": (1.25, 1.05, 1.5), "chest": (1.0, 1.0, 1.0)}
+        return p
+
+    mv.key(0, {}); mv.key(13, rear(), "out"); mv.key(T - 2, rear(1.0), "lin"); mv.key(T, spew(S7_FAN[0], 1.0), "in")
+    n = 6
+    for k in range(1, n + 1): mv.key(T + act * k / n, spew(S7_FAN[0] + (S7_FAN[1] - S7_FAN[0]) * k / n), "lin")
+    droop = L.body(chest=(0.5, 5.9, 0.9), neck=(0.8, 7.0, 1.9), twist=14, lean=4, look=(2.5, 0.5, 7.0), jaw=14, hint=20)
+    P.arms(droop, wrist=(1.2, -2.9, 0.6), elbow=(1.6, -1.4, -0.2)); P.arms(droop, wrist=(0.4, -3.2, 1.1), elbow=(1.2, -1.5, 0.5), low=True); L.fan(droop, lift=-8, fwd=6)
+    droop["scale"] = {"throat": (0.95, 1.0, 0.9)}
+    mv.key(T + act + 7, droop, "out"); mv.key(T + act + rec - 1, {}, "io"); mv.key(T + act + rec, {}, "lin")
+    mv.lag["head"] = 0.0; mv.lag["jaw"] = 0.0
+    puls = lambda t: bump(t, T - 1, T + 1, T + act - 1, T + act + 3)
+    mv.layer(lambda t: {"scale": {"throat": (1 + 0.06 * math.sin(t * 2.4) * puls(t), 1, 1 + 0.12 * math.sin(t * 2.4) * puls(t))}, "jaw": (math.sin(t * 2.4) * 2.5 * puls(t), 0, 0),
+                        "tongue": (0, math.sin(t * 3.1) * 6 * puls(t), 0)})
+    return mv
+
+
+def m_s8(L):
+    """S8 the thousand scythes: gathers, rears to its full height with every blade spread and holds; three casts of the blades; then the slam."""
+    sk, P = L.sk, L.P; na, act, rec = TIMING["s8"]; mv = Move(sk, na, act + rec); mv.lag.update(SOFT); T = na
+
+    def tall(u, cast=0.0, lead=0):
+        """Upright. u 0..1: how far the fan has opened; cast 1: the blades thrown forward (lead +1 / -1: its right / left pair further)."""
+        p = L.body(chest=(0, 7.35 - 0.5 * cast, -0.3 + 0.9 * cast), neck=(0, 8.95 - 0.55 * cast, -0.55 + 1.6 * cast), twist=-10 * lead * cast, look=(0, 2.0 + 3 * (1 - cast), 8.0), jaw=22 + 22 * cast * 0 + 14 * u, hint=-14 + 30 * cast, lo=1.5, hi=0.5)
+        P.arms(p, wrist=(2.9 - 0.6 * cast, 0.9 - 1.6 * cast, -0.9 + 1.6 * cast), elbow=(2.3, -0.3, -1.0)); P.hands(p, curl=-22 + 20 * cast, spread=-10)
+        P.arms(p, wrist=(0.1, -0.9, 1.0), elbow=(1.1, -1.5, 0.2), low=True); P.hands(p, curl=30, low=True)                 # the lower arms crossed on the breast, clear of the blades
+        for i in range(4):
+            s = 1 if i % 2 == 0 else -1; k = 1.0 + 0.35 * (lead * s) if lead else 1.0; c = cast * k
+            if i < 2: P.sc(p, i, x=-6 * u + 46 * c, z=(22 * u) * (1 - c) - 10 * c, b=14 * u * (1 - c) + 26 * c, c=20 * u * (1 - c) + 34 * c)
+            else: P.sc(p, i, x=-10 * u + 58 * c, z=(-8 * u) * (1 - c) + 14 * c, b=16 * u * (1 - c) + 22 * c, c=22 * u * (1 - c) + 30 * c)
+        P.both(p, "Hood", y=24 * u, z=-12 * u); P.coil(p, tight=0.6 - 1.4 * cast, lift=0); P.tail(p, lift=10 * u - 6 * cast, yaw=4)
+        return p
+    gather = L.body(chest=(0, 5.5, 1.3), neck=(0, 6.3, 2.75), look=(0, 0.8, 6.0), jaw=4, hint=30)
+    P.arms(gather, wrist=(-0.6, -1.6, 1.6), elbow=(1.4, -1.5, 0.5)); P.hands(gather, curl=36); P.arms(gather, wrist=(-0.2, -1.3, 1.1), elbow=(1.0, -1.6, 0.4), low=True); P.hands(gather, curl=30, low=True)
+    L.fan(gather, lift=-16, fold=34, fwd=6); P.both(gather, "Hood", y=-8); P.coil(gather, tight=2.4); P.tail(gather, lift=-2, yaw=8)
+    mv.key(0, {}); mv.key(13, gather, "io"); mv.key(16, cp(gather), "lin")
+    mv.key(27, tall(0.35), "out"); mv.key(36, tall(1.0), "back"); mv.key(T, tall(1.08), "lin")
+    for k, h in enumerate(S8_HITS):
+        t0 = T + h; lead = (1, -1, 0)[k]
+        if k: mv.key(t0 - 5, tall(1.0), "io"); mv.key(t0, tall(1.1), "lin")
+        mv.key(t0 + 3, tall(1.0, 1.0, lead), "in"); mv.key(t0 + 7, tall(1.0, 0.8, lead), "out")
+    ts = T + S8_SLAM - 3                                                                # the arms are overhead by here; the blow lands 3 ticks on
+    up = tall(0.7, 0.15); P.arms(up, wrist=(-1.5, 3.05, -0.5), elbow=(0.9, 2.0, -0.1)); P.hands(up, curl=42, spread=10); P.both(up, "HandArm", z=-18)
+    slam(L, mv, ts - 5, ts, rec + (act - S8_SLAM), lift=up, hold=rec + (act - S8_SLAM) - 15)
+    sh = lambda t: bump(t, 30, 36, T - 1, T + 2) * 1.0
+    q = lambda t: math.sin(t * 2.7)
+    def tremble(t):
+        e = sh(t); o = {"chest": (0, q(t) * 1.2 * e, 0), "head": (q(t + 1) * 1.5 * e, 0, 0), "jaw": (q(t) * 3 * e, 0, 0)}
+        for i in range(4): o[f"scythe{i}c"] = (0, 0, math.sin(t * 2.9 + i * 1.7) * 3.5 * e)
+        return o
+    mv.layer(tremble)
+    return mv
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# States
+# ---------------------------------------------------------------------------------------------------------------------
+def m_enter(L):
+    """Entrance: a tight low coil, the head laid on it; the column rises swaying, the arms open, the scythes unfold last."""
+    sk, P = L.sk, L.P; mv = Move(sk, STATE["enter"]); mv.lag.update(SOFT)
+
+    def low(u):
+        """u 0: asleep on its coil, 1: head lifted, 2: half risen, 3: up, arms still folded."""
+        p = L.body(chest=((0, 3.55, 0.7), (0, 3.9, 0.5), (0.3, 5.5, 0.2), (0, 6.6, 0.15))[u], neck=((0, 3.2, 2.25), (0, 4.4, 1.95), (0.4, 7.05, 0.75), (0, 8.2, 0.3))[u],
+                   lean=(0, 0, 8, -3)[u], twist=(0, 10, -14, 4)[u], hint=(-10, -10, -6, 0)[u], lo=(3.0, 3.0, 1.5, 1)[u], hi=(-2.0, -2.0, 0, 1)[u])
+        P.look(p, ((0, 1.6, 6.0), (1.5, 3.0, 8.0), (-1.0, 3.0, 8.0), (0, 3.5, 9.0))[u]); P.add(p, "jaw", (0, 4, 10, 6)[u])
+        f = (1.0, 1.0, 0.85, 0.5)[u]
+        P.arms(p, wrist=(-0.9 * f + 0.8 * (1 - f), -1.3 * f - 3.1 * (1 - f), 1.5 * f + 0.8 * (1 - f)), elbow=(1.4, -1.5, 0.4)); P.hands(p, curl=40 * f)
+        P.arms(p, wrist=(-0.3 * f + 0.1 * (1 - f), -1.2 * f - 3.3 * (1 - f), 1.1 * f + 1.3 * (1 - f)), elbow=(1.0, -1.6, 0.5), low=True); P.hands(p, curl=36 * f, low=True)
+        L.fan(p, lift=-22, fold=40, fwd=4); P.both(p, "Hood", y=-10); P.coil(p, tight=(2.6, 2.4, 1.6, 0.6)[u]); P.tail(p, lift=(-8, -6, 2, 4)[u], yaw=(10, 8, 4, 0)[u])
+        return p
+    mv.key(0, low(0)); mv.key(8, low(0), "lin"); mv.key(18, low(1), "io"); mv.key(29, low(2), "io"); mv.key(38, low(3), "io")
+    opened = {}; L.fan(opened, lift=-22, fold=40, fwd=4); P.coil(opened, tight=0.2)
+    over = {}; L.fan(over, lift=6, fold=-10, spread=4); P.both(over, "Hood", y=14); P.add(over, "jaw", 22); P.add(over, "neck", -8); P.add(over, "head", -6)
+    mv.key(43, opened, "io"); mv.key(47, over, "out"); mv.key(49, {}, "io"); mv.key(60, {}, "lin")
+    for i in range(4):                                                                # the scythes one by one, each joint a little after the one before
+        for bb, lag in zip((f"scythe{i}", f"scythe{i}b", f"scythe{i}c"), (0, 1, 2)): mv.lag[bb] = 3 * i + lag
+    return mv
+
+
+COLLAPSE_HEAD = (0.7, 1.0, 5.6)       # where the skull's root lies when it is down (blocks)
+
+
+def fallen(L, u=1.0):
+    """Stance broken: flat on the ground ahead, head rolled on its side, everything limp. u < 1: not all the way down."""
+    P = L.P; hx, hy, hz = COLLAPSE_HEAD
+    p = flat(L, (hx * u, hy + (1 - u) * 2.2, hz - (1 - u) * 1.2), chest_y=1.75 + (1 - u) * 2.0, side=0.7 * u, roll=15 * u, jaw=9)
+    P.add(p, "tongue", -14); P.add(p, "tongue2", -14)
+    lift = (1 - u) * 2.0
+    P.plant(p, "right", (3.0, 4.2), yaw=24, elbow=(3.4, 1.5 + lift, 2.9), curl=4, h=0.9 + lift); P.plant(p, "left", (-2.9, 1.3 + 1.5 * (1 - u)), yaw=-70, elbow=(-3.3, 1.6 + lift, 2.6), curl=16, h=0.9 + lift)
+    P.plant(p, "right", (1.9, 2.6), yaw=40, elbow=(2.3, 1.2 + lift, 1.7), low=True, curl=4, h=0.6 + lift); P.plant(p, "left", (-1.2, 3.1), yaw=-12, elbow=(-2.0, 1.1 + lift, 2.2), low=True, curl=10, h=0.6 + lift)
+    L.fan(p, lift=-20, fold=-16, fwd=26); P.sc(p, 0, x=14); P.sc(p, 3, z=-10); P.both(p, "Hood", y=-10); P.coil(p, tight=-1.2); P.tail(p, lift=-8, yaw=-6)
+    return p
+
+
+def m_collapse_a(L):
+    """Stance broken: jolted back, then the whole upper body comes down ahead; the head lies on the ground. The last frame is held."""
+    sk, P = L.sk, L.P; mv = Move(sk, STATE["collapse_a"]); mv.hold_end = True; mv.lag.update(SOFT)
+    jolt = L.body(chest=(-0.3, 6.9, -0.7), neck=(-0.5, 8.4, -1.4), twist=-14, lean=-6, hint=-20); P.add(jolt, "neck", -20); P.add(jolt, "head", -16, 0, 10); P.add(jolt, "jaw", 36)
+    P.arms(jolt, wrist=(2.7, -0.4, 0.6), elbow=(2.2, -0.8, -0.8)); P.hands(jolt, curl=-24); P.arms(jolt, wrist=(1.9, -1.6, 1.4), elbow=(1.7, -0.9, 0.0), low=True); P.hands(jolt, curl=-20, low=True)
+    L.fan(jolt, lift=12, fold=-12, fwd=-16, spread=6); P.both(jolt, "Hood", y=18); P.coil(jolt, tight=-0.8); P.tail(jolt, lift=12)
+    sway = L.body(chest=(0.3, 6.2, 0.9), neck=(0.5, 7.4, 2.0), twist=10, lean=6, hint=14); P.add(sway, "head", 26, 0, -14); P.add(sway, "jaw", 18)
+    P.arms(sway, wrist=(1.2, -3.0, 0.9), elbow=(1.6, -1.5, 0.0)); P.arms(sway, wrist=(0.5, -3.3, 1.2), elbow=(1.2, -1.6, 0.5), low=True); L.fan(sway, lift=-12, fold=-8, fwd=10)
+    mv.key(0, {}); mv.key(4, jolt, "out"); mv.key(10, sway, "io"); mv.key(15.5, fallen(L, 0.55), "in"); mv.key(18, fallen(L, 1.0), "lin")
+    dn = fallen(L, 1.0); P.add(dn, "jaw", 3); mv.key(24, dn, "out")
+    thud = impulses([18], decay=0.4, freq=1.5)
+    def f(t):
+        o = {sk.tail[-1]: (thud(t) * 10, 0, 0), sk.tail[-2]: (thud(t) * 6, 0, 0)}
+        for i in range(4): o[f"scythe{i}b"] = (0, 0, thud(t - 1) * 4 * (1 if i % 2 == 0 else -1)); o[f"scythe{i}c"] = (0, 0, thud(t - 2) * 6 * (1 if i % 2 == 0 else -1))
+        return o
+    mv.layer(f)
+    return mv
+
+
+def m_collapse_b(L):
+    """Heaves itself back up from the held last frame of collapse_a."""
+    sk, P = L.sk, L.P; mv = Move(sk, STATE["collapse_b"]); mv.lag.update(SOFT); a = m_collapse_a(L)
+    start = a.bake()[-1]; start = {k: v for k, v in start.items() if k not in ("pos", "scale")}
+    push = L.body(chest=(0.3, 3.7, 1.9), neck=(0.5, 3.6, 3.5), twist=8, lean=4, look=(0.6, 0.3, 6.5), jaw=14, hint=40); P.add(push, "head", z=-10)
+    for side, s in SIDES: P.plant(push, side, (2.2 * s + 0.3, 3.4), yaw=10 * s, elbow=(3.0 * s, 2.6, 3.0), curl=14)
+    for side, s in SIDES: P.hang(push, side, dx=0.2, dz=0.3, drop=2.6); L.fan(push, lift=-16, fold=-10, fwd=18); P.coil(push, tight=0.6)
+    half = L.body(chest=(0.1, 5.7, 1.2), neck=(0.1, 6.9, 2.3), look=(0, 0.8, 7.0), jaw=20, hint=24)
+    P.arms(half, wrist=(1.3, -2.9, 1.0), elbow=(1.7, -1.4, -0.1)); P.arms(half, wrist=(0.3, -3.2, 1.2), elbow=(1.1, -1.5, 0.5), low=True); L.fan(half, lift=-8, fwd=8); P.coil(half, tight=1.0)
+    mv.key(0, start); mv.key(8, push, "io"); mv.key(16, half, "io"); mv.key(23, {}, "io"); mv.key(24, {}, "lin")
+    mv.lag.update({"head": 1.5, "neck": 1.0})
+    return mv
+
+
+def m_phase(L):
+    """The moult at half health: the coil draws tight and the body hunches into itself, shudders harder and harder as it arches back, then flares."""
+    sk, P = L.sk, L.P; mv = Move(sk, STATE["phase"]); mv.lag.update(SOFT)
+    hug = L.body(chest=(0, 5.6, 1.1), neck=(0, 6.2, 2.6), look=(0, 0.5, 4.5), jaw=2, hint=30)
+    P.arms(hug, wrist=(-1.1, -1.5, 1.6), elbow=(1.3, -1.6, 0.6)); P.hands(hug, curl=40); P.arms(hug, wrist=(-0.3, -1.2, 1.1), elbow=(1.0, -1.6, 0.4), low=True); P.hands(hug, curl=36, low=True)
+    L.fan(hug, lift=-20, fold=38, fwd=8); P.both(hug, "Hood", y=-10); P.coil(hug, tight=3.0); P.tail(hug, lift=-4, yaw=12)
+    arch = L.body(chest=(0, 7.1, -0.75), neck=(0, 8.6, -1.5), hint=-24, lo=0.5, hi=1.5); P.add(arch, "neck", -34); P.add(arch, "head", -30); P.add(arch, "jaw", 30)
+    P.arms(arch, wrist=(1.6, -2.0, -1.6), elbow=(2.1, -0.8, -1.4)); P.hands(arch, curl=30); P.arms(arch, wrist=(1.1, -2.6, 0.2), elbow=(1.5, -1.2, -0.6), low=True); P.hands(arch, curl=30, low=True)
+    L.fan(arch, lift=-6, fold=22, fwd=-18); P.both(arch, "Hood", y=6); P.coil(arch, tight=3.4); P.tail(arch, lift=14, yaw=8)
+    flare = L.body(chest=(0, 6.9, 0.35), neck=(0, 8.45, 0.9), look=(0, 2.5, 8.0), jaw=48, hint=0)
+    P.arms(flare, wrist=(3.1, -0.1, 0.4), elbow=(2.5, -0.6, -0.8)); P.hands(flare, curl=-28, spread=-12); P.arms(flare, wrist=(2.7, -1.6, 1.5), elbow=(1.9, -0.9, 0.1), low=True); P.hands(flare, curl=-26, spread=-12, low=True)
+    L.fan(flare, lift=10, fold=-16, spread=10, fwd=4); P.both(flare, "Hood", y=30, z=-14); P.coil(flare, tight=-2.2); P.tail(flare, lift=10, yaw=-8)
+    roar = cp(flare); P.add(roar, "chest", 4); P.add(roar, "jaw", -8); L.fan(roar, lift=-4)
+    mv.key(0, {}); mv.key(14, hug, "io"); mv.key(20, cp(hug), "lin"); mv.key(38, arch, "io"); mv.key(42, cp(arch), "lin"); mv.key(45, flare, "in"); mv.key(51, roar, "out"); mv.key(59, {}, "io"); mv.key(60, {}, "lin")
+    amp = lambda t: bump(t, 12, 40, 42, 44) * (0.25 + 0.75 * max(0.0, min(1.0, (t - 12) / 28))) + 0.5 * bump(t, 44, 46, 49, 55)
+    def shudder(t):
+        e = amp(t); o = {}; n = len(sk.spine)
+        for i, b in enumerate(sk.spine): o[b] = (math.sin(t * 3.3 + i * 1.3) * 1.6 * e, 0, math.sin(t * 2.9 + i * 0.9) * 2.2 * e)
+        o["chest"] = (0, math.sin(t * 3.1) * 3 * e, 0); o["head"] = (math.sin(t * 3.7) * 3 * e, 0, math.sin(t * 3.3) * 4 * e); o["jaw"] = (abs(math.sin(t * 1.9)) * 6 * e, 0, 0)
+        for i in range(4): o[f"scythe{i}"] = (0, 0, math.sin(t * 3.5 + i * 2) * 3 * e)
+        for i, b in enumerate(sk.coil): o[b] = (0, math.sin(t * 2.8 + i * 0.8) * 0.8 * e, 0)
+        return o
+    mv.layer(shudder)
+    return mv
+
+
+def m_slither(L):
+    """Moving: a 20-tick loop - the coil's lengths ripple round, the column leans into the way it goes and sways a little."""
+    sk, P = L.sk, L.P; n = STATE["slither"]; mv = Move(sk, n, loop=True); mv.key(0, {}); w = 2 * math.pi / n
+    def f(t):
+        o = {}; C = sk.coil; S = sk.spine
+        for i, b in enumerate(C): o[b] = (0, math.sin(w * t - i * 0.9) * (1.6 + 1.2 * i / len(C)), 0)
+        for k, b in enumerate(sk.tail): o[b] = (math.sin(w * t - k * 0.8 - 1.0) * 3, math.sin(w * t - k * 0.9 - len(C) * 0.9) * (5 + 2 * k), 0)
+        for i, b in enumerate(S): o[b] = (12.0 / len(S) + math.sin(2 * w * t - i * 0.5) * 0.5, 0, math.sin(w * t - i * 0.7) * 1.8)
+        o["chest"] = (-4 + math.sin(2 * w * t - 3.5) * 1.0, math.sin(w * t - 2.0) * 2.5, 0); o["neck"] = (-5, -math.sin(w * t - 2.0) * 1.5, 0); o["head"] = (-3, -math.sin(w * t - 2.0) * 1.0, math.sin(w * t - 3) * 1.5)
+        for side, s in SIDES:
+            o[f"{side}Arm"] = (-6 + math.sin(w * t - 3 + s) * 3, 0, 0); o[f"{side}ForeArm"] = (-6 + math.sin(w * t - 4 + s) * 4, 0, 0)
+            o[f"{side}Arm2"] = (-5 + math.sin(w * t - 3.5 - s) * 3, 0, 0); o[f"{side}ForeArm2"] = (math.sin(w * t - 4.5 - s) * 5, 0, 0)
+        for i in range(4):
+            s = 1 if i % 2 == 0 else -1; ph = w * t - 4 - i * 0.6
+            o[f"scythe{i}"] = (-8 + math.sin(ph) * 2, 0, s * math.sin(ph) * 3); o[f"scythe{i}b"] = (0, 0, s * math.sin(ph - 0.8) * 4); o[f"scythe{i}c"] = (0, 0, s * math.sin(ph - 1.6) * 5)
+        return o
+    mv.layer(f)
+    return mv
+
+
+def m_death(L):
+    """Death: thrashes, strains up once more as the scythes go slack one by one, topples forward and lies still. The last frame is held."""
+    sk, P = L.sk, L.P; mv = Move(sk, STATE["death"]); mv.hold_end = True; mv.lag.update(SOFT)
+
+    def thrash(s, back, jaw=40):
+        p = L.body(chest=(0.9 * s, 6.5 - 0.3 * back, 0.3 - 1.0 * back), neck=(1.6 * s, 7.9 - 0.2 * back, 0.6 - 1.7 * back), twist=30 * s, lean=14 * s, hint=4 - 20 * back)
+        P.add(p, "neck", -14 * back, 10 * s); P.add(p, "head", -20 * back + 8, 14 * s, -16 * s); P.add(p, "jaw", jaw)
+        P.arm(p, "right", wrist=(2.6, 0.9 * s, 0.3 - s), elbow=(2.3, -0.4, -0.9)); P.arm(p, "left", wrist=(2.6, -0.9 * s, 0.3 + s), elbow=(2.3, -0.4, -0.9)); P.hands(p, curl=-20)
+        P.arm(p, "right", wrist=(1.8, -1.5 + 0.6 * s, 1.3), elbow=(1.7, -0.9, 0), low=True); P.arm(p, "left", wrist=(1.8, -1.5 - 0.6 * s, 1.3), elbow=(1.7, -0.9, 0), low=True); P.hands(p, curl=-16, low=True)
+        L.fan(p, lift=6, fold=-10, spread=6); P.sc(p, 0, x=18 * s); P.sc(p, 2, x=22 * s); P.sc(p, 1, x=-18 * s); P.sc(p, 3, x=-22 * s)
+        P.both(p, "Hood", y=20); P.coil(p, tight=-1.0 * s, amp=2.5, phase=s); P.tail(p, lift=12 + 6 * s, yaw=-12 * s)
+        return p
+    strain = L.body(chest=(0, 7.2, -0.5), neck=(0, 8.75, -1.0), hint=-18, lo=1.4, hi=0.6); P.add(strain, "neck", -30); P.add(strain, "head", -24); P.add(strain, "jaw", 46)
+    P.arms(strain, wrist=(2.4, 1.3, -0.5), elbow=(2.4, -0.3, -0.9)); P.hands(strain, curl=-26); P.arms(strain, wrist=(1.6, -1.9, 1.2), elbow=(1.7, -1.0, -0.1), low=True); P.hands(strain, curl=-18, low=True)
+    L.fan(strain, lift=10, fold=-8, spread=8); P.both(strain, "Hood", y=26); P.coil(strain, tight=1.4); P.tail(strain, lift=16)
+    limp = cp(strain); P.add(limp, "neck", 24); P.add(limp, "head", 40, 0, 12); P.add(limp, "jaw", -26)
+    for i in range(4): P.sc(limp, i, x=10, z=-54 if i < 2 else -34, b=-22, c=-26)
+    P.arms(limp, wrist=(0.9, -3.3, 0.4), elbow=(1.4, -1.6, -0.3)); P.hands(limp, curl=10); P.arms(limp, wrist=(0.3, -3.4, 1.0), elbow=(1.1, -1.6, 0.4), low=True)
+    lie = fallen(L, 1.0)
+    for i in range(4): P.sc(lie, i, z=-16, b=-10, c=-10)
+    P.add(lie, "jaw", 3); P.coil(lie, tight=-1.2); P.tail(lie, lift=-4, yaw=-10)
+    still = cp(lie); P.add(still, "jaw", -8); P.tail(still, lift=-4)
+    mv.key(0, {})
+    for k, (t, s, b) in enumerate(((7, 1, 0.6), (17, -1, 0.2), (26, 1, 0.9), (36, -1, 0.5), (46, 1, 0.1))): mv.key(t, thrash(s, b, 44 - 4 * k), "io")
+    mv.key(60, strain, "io"); mv.key(72, cp(strain), "lin"); mv.key(88, limp, "io"); mv.key(101, fallen(L, 0.5), "in"); mv.key(105, lie, "lin"); mv.key(114, cp(lie), "out"); mv.key(134, still, "io"); mv.key(140, cp(still), "lin")
+    for i in range(4):                                                                # the scythes go slack one after another
+        for bb in (f"scythe{i}", f"scythe{i}b", f"scythe{i}c"): mv.lag[bb] = 0.0
+    droop = [62, 67, 72, 77]
+    def f(t):
+        o = {}; e = bump(t, 56, 62, 80, 90); thud = math.exp(-0.35 * (t - 105)) * math.cos(1.3 * (t - 105)) if t >= 105 else 0.0
+        for i in range(4):                                                            # (laid over the keyed strain: each limb drops early by its own clock)
+            s = 1 if i % 2 == 0 else -1; d = ease((t - droop[i]) / 9.0, "sag") * bump(t, 60, 62, 84, 88)
+            o[f"scythe{i}"] = (6 * d, 0, s * (-44 if i < 2 else -28) * d + s * thud * 4); o[f"scythe{i}b"] = (0, 0, s * (-18 * d + thud * 5)); o[f"scythe{i}c"] = (0, 0, s * (-20 * d + thud * 7))
+        tw = bump(t, 108, 112, 122, 132)
+        o[sk.tail[-1]] = (thud * 10 + math.sin(t * 1.9) * 6 * tw, math.sin(t * 2.3) * 8 * tw, 0); o[sk.tail[-2]] = (thud * 6, math.sin(t * 2.3 - 1) * 5 * tw, 0)
+        o["chest"] = (0, math.sin(t * 2.6) * 2.5 * e, 0); o["head"] = (math.sin(t * 3.0) * 2.5 * e, 0, 0); o["rightFingers"] = (0, 0, math.sin(t * 1.7) * 6 * tw); o["leftFingers2"] = (0, 0, math.sin(t * 2.1) * 6 * tw)
+        return o
+    mv.layer(f)
+    return mv
+
+
+def m_scythe_break(L):
+    """A scythe shattered: flinches back from it with a shriek, and gathers itself. (Generic: the server hides the broken limb.)"""
+    sk, P = L.sk, L.P; mv = Move(sk, STATE["scythe_break"]); mv.lag.update(SOFT)
+    rec = L.body(chest=(-0.3, 6.85, -0.75), neck=(-0.55, 8.35, -1.5), twist=-18, lean=-7, hint=-22); P.add(rec, "neck", -22, -6); P.add(rec, "head", -20, 0, 12); P.add(rec, "jaw", 44)
+    P.arm(rec, "right", wrist=(2.5, 0.3, 0.4), elbow=(2.3, -0.6, -0.9)); P.arm(rec, "left", wrist=(2.0, -1.2, 1.2), elbow=(2.1, -0.8, -0.6)); P.hands(rec, curl=-24)
+    P.arms(rec, wrist=(1.8, -1.7, 1.3), elbow=(1.7, -0.9, 0.0), low=True); P.hands(rec, curl=-20, low=True)
+    L.fan(rec, lift=14, fold=16, fwd=-18); P.both(rec, "Hood", y=22); P.coil(rec, tight=1.6); P.tail(rec, lift=14, yaw=6)
+    sag = L.body(chest=(0.2, 6.2, 0.8), neck=(0.3, 7.5, 1.8), twist=8, lean=3, look=(0.5, 0.8, 6.5), jaw=14, hint=14)
+    P.arms(sag, wrist=(1.0, -3.0, 0.9), elbow=(1.5, -1.5, 0.0)); P.arms(sag, wrist=(0.3, -3.3, 1.2), elbow=(1.1, -1.6, 0.5), low=True); L.fan(sag, lift=-8, fwd=8, fold=-4); P.coil(sag, tight=-0.4)
+    mv.key(0, {}); mv.key(3, rec, "out4"); mv.key(6, cp(rec), "lin"); mv.key(12, sag, "io"); mv.key(19, {}, "io"); mv.key(20, {}, "lin")
+    q = lambda t: bump(t, 2, 3, 6, 9)
+    mv.layer(lambda t: {"head": (math.sin(t * 3.4) * 4 * q(t), 0, 0), "jaw": (math.sin(t * 3.4) * 4 * q(t), 0, 0), "chest": (0, math.sin(t * 3.0) * 2 * q(t), 0)})
+    return mv
+
+
+MOVES = {"s1": lambda L: m_s1(L, True), "s1x": lambda L: m_s1(L, False), "s2": m_s2, "s3": m_s3, "s4": m_s4, "s5": m_s5, "s6": m_s6, "s7": m_s7, "s8": m_s8,
+         "s6_hold": m_s6_hold, "s6_throw": m_s6_throw, "enter": m_enter, "collapse_a": m_collapse_a, "collapse_b": m_collapse_b, "phase": m_phase,
+         "slither": m_slither, "death": m_death, "scythe_break": m_scythe_break}
+
+
+# =====================================================================================================================
+# What the build and the brain take
+# =====================================================================================================================
+IDS = ("s1", "s1x", "s2", "s3", "s4", "s5", "s6", "s7", "s8")
+HOLDS = ("collapse_a", "death", "s6_hold")
+
+
+def lib(R):
+    """Bake everything for this rig, once."""
+    L = getattr(R, "_serpent_moves", None)
+    if L is None:
+        L = Lib(R); L.clips = {}
+        for n, make in MOVES.items():
+            mv = make(L); mv.bake(); L.moves[n] = mv
+            if n in IDS:
+                L.clips[n + "_a"] = mv.clip(0, mv.na, "hold_on_last_frame"); L.clips[n + "_b"] = mv.clip(mv.na, mv.na + mv.nb, False)
+            else: L.clips[n] = mv.clip(0, mv.na, True if mv.loop else "hold_on_last_frame" if n in HOLDS else False)
+        R._serpent_moves = L
+    return L
+
+
+def clips(R):
+    """{name: Bedrock animation}: <id>_a / <id>_b for s1, s1x, s2 .. s8; enter, collapse_a, collapse_b, phase, slither, death, scythe_break, s6_hold (and s6_throw)."""
+    return lib(R).clips
+
+
+def _half(a, b): return [x * 0.5 for x in range(int(round(a * 2)), int(round(b * 2)) + 1)]
+def _r(v): return [round(float(x), 3) + 0.0 for x in v]
+
+
+def tracks(R):
+    """{id: [[t, a, b, radius], ...]}: the striking parts while they are dangerous. t: ticks from the start of <id>_b, in half ticks; a, b: the ends of the
+    capsule's axis, blocks, entity frame."""
+    L = lib(R); sk = L.sk; out = {}
+    def run(n, ts, segs):
+        rows = []; c = L.clips[n + "_b"]
+        for t in ts:
+            m = sk.fk(sample(c, t))
+            for a, b, r in (segs(m, t) if callable(segs) else segs): rows.append([t, _r(blocks(sk.at(m, a)) if isinstance(a, str) else a), _r(blocks(sk.at(m, b)) if isinstance(b, str) else b), r])
+        return rows
+    for n in ("s1", "s1x"):
+        rows = []
+        for k, h in enumerate(S1_HITS[:3 if n == "s1" else 2]):
+            side = "right" if k % 2 == 0 else "left"; rows += run(n, _half(h, h + 4), [(f"elbow_{side}", f"claw_{side}", 0.8)])
+        out[n] = rows
+    fists = [(f"wrist_{side}", f"knuckle_{side}", 1.2) for side, _ in SIDES]
+    out["s2"] = run("s2", _half(0, TIMING["s2"][1]), fists)
+    def tail(m, t):                                                                   # the tail's end, from where it crosses 4.4 blocks out to its point
+        pts = [blocks(sk.at(m, f"tail{len(sk.tail) - 2}")), blocks(sk.at(m, f"tail{len(sk.tail) - 1}")), blocks(sk.at(m, "sting"))]
+        rr = [math.hypot(p[0], p[2]) for p in pts]; a = pts[1]
+        for i in (1, 0):
+            if rr[i] < 4.4 <= rr[i + 1]: u = (4.4 - rr[i]) / (rr[i + 1] - rr[i]); a = pts[i] + (pts[i + 1] - pts[i]) * u; break
+            if rr[i] >= 4.4: a = pts[i]
+        return [(a, pts[2], 0.6)]
+    out["s3"] = run("s3", _half(1.0, TIMING["s3"][1]), tail)
+    out["s4"] = [row for i, h in enumerate(S4_HITS) for row in run("s4", _half(h, h + 2), [(f"sc{i}", f"stip{i}", 0.5)])]
+    out["s4"].sort(key=lambda r: r[0])
+    out["s5"] = run("s5", _half(0, TIMING["s5"][1]), [("hinge", "snout", 1.0)])
+    out["s6"] = run("s6", _half(0, TIMING["s6"][1]), [("palm2_right", "palm2_left", 1.0)])
+    out["s7"] = []
+    out["s8"] = run("s8", _half(S8_SLAM, S8_SLAM + 3), fists)
+    return out
+
+
+def parts(R):
+    """{name: {"pos": [x, y, z] (or a list of them), "r": radius}}: the hittable parts at rest, and where they lie in the windows that expose them."""
+    L = lib(R); sk = L.sk; m = sk.rest
+    mid = lambda m, a, b: _r((blocks(sk.at(m, a)) + blocks(sk.at(m, b))) / 2)
+    at = lambda clip, t: sk.fk(sample(L.clips[clip], t))
+    out = {"head": {"pos": mid(m, "hinge", "snout"), "r": 1.0}, "handR": {"pos": _r(blocks(sk.at(m, "palm_right"))), "r": 0.8}, "handL": {"pos": _r(blocks(sk.at(m, "palm_left"))), "r": 0.8},
+           "lowerArms": {"pos": mid(m, "palm2_right", "palm2_left"), "r": 1.2}, "tailTip": {"pos": mid(m, f"tail{len(sk.tail) - 1}", "sting"), "r": 0.8}}
+    for i in range(4): out[f"scythe{i}"] = {"pos": _r(blocks(sk.at(m, f"smid{i}"))), "r": 0.9}
+    a2, a4, a5 = TIMING["s2"][1], TIMING["s4"][1], TIMING["s5"][1]
+    h = at("s2_b", a2 + 8); out["s2_hands"] = {"pos": [_r(blocks(sk.at(h, "palm_right"))), _r(blocks(sk.at(h, "palm_left")))], "r": 0.9, "from": a2, "to": a2 + 17}
+    h = at("s5_b", a5 + 8); out["s5_head"] = {"pos": mid(h, "hinge", "snout"), "r": 1.1, "from": a5 + 2, "to": a5 + 19}
+    h = sk.fk(sample(L.clips["collapse_a"], STATE["collapse_a"])); out["collapse_head"] = {"pos": mid(h, "hinge", "snout"), "r": 1.1}
+    h = at("s4_b", a4 + 6); out["s4_scythes"] = {"pos": [_r(blocks(sk.at(h, f"smid{i}"))) for i in range(4)], "r": 0.9, "from": [x + 2 for x in S4_HITS], "to": a4 + TIMING["s4"][2] - 9}
+    # (beyond the contract) the other windows
+    for n in ("s1", "s1x", "s6"):
+        a = TIMING[n][1]; h = at(n + "_b", a + 8); out[n + "_lowerArms"] = {"pos": mid(h, "palm2_right", "palm2_left"), "r": 1.2, "from": a + 3, "to": a + 13}
+    a8 = S8_SLAM + 3; h = at("s8_b", a8 + 10); out["s8_hands"] = {"pos": [_r(blocks(sk.at(h, "palm_right"))), _r(blocks(sk.at(h, "palm_left")))], "r": 0.9, "from": a8, "to": a8 + 40}
+    h = at("s3_b", TIMING["s3"][1] + 15); out["s3_tailTip"] = {"pos": mid(h, f"tail{len(sk.tail) - 1}", "sting"), "r": 0.8}
+    h = sk.fk(sample(L.clips["collapse_a"], STATE["collapse_a"])); out["collapse_lowerArms"] = {"pos": mid(h, "palm2_right", "palm2_left"), "r": 1.2}
+    return out
+
+
+# =====================================================================================================================
+# Checks
+# =====================================================================================================================
+def verify(R, out=print):
+    """The numbers the design asks for, from the baked clips. Returns (table rows, list of failures)."""
+    L = lib(R); sk = L.sk; C = L.clips; TR = tracks(R); bad = []; rows = []
+    def say(name, val, ok=True):
+        rows.append((name, val, ok)); out(f"  {'ok  ' if ok else 'FAIL'} {name:34s} {val}")
+        if not ok: bad.append(name)
+    f3 = lambda v: "(" + ", ".join(f"{x:.2f}" for x in v) + ")"
+    rng = np.random.default_rng(3); pose = {n: rng.uniform(-40, 40, 3) for n in sk.names}; pose["pos"] = {sk.coil[0]: (1.0, 2.0, -3.0)}
+    a, b = R.fk(pose), sk.fk(pose); e = max(np.abs(a[n] - b[n]).max() for n in sk.names); say("fk agrees with Rig.fk", f"{e:.1e}", e < 1e-9)
+    # ---- clips join and come home
+    val = lambda v, s: np.asarray(v[s] if isinstance(v, dict) else v, float)
+    for n in IDS:
+        A, B = C[n + "_a"], C[n + "_b"]; na, act, rec = TIMING[n]
+        ok = abs(A["animation_length"] * 20 - na) < 1e-6 and abs(B["animation_length"] * 20 - act - rec) < 1e-6 and set(A["bones"]) == set(B["bones"]); gap = home = 0.0
+        for bn in A["bones"]:
+            for ch in A["bones"][bn]:
+                ka, kb = A["bones"][bn][ch], B["bones"][bn][ch]; z = 1.0 if ch == "scale" else 0.0
+                gap = max(gap, float(np.abs(val(ka[str(round(na * 0.05, 2))], "post") - val(kb["0.0"], "pre")).max())); home = max(home, float(np.abs(val(kb[str(round((act + rec) * 0.05, 2))], "post") - z).max()))
+        say(f"{n}: a {na} + b {act + rec} ticks", f"join gap {gap:.3f}, end offset {home:.3f}, {len(A['bones'])} bones", ok and gap < 1e-6 and home < 1e-6)
+    for n in MOVES:
+        if n not in IDS:
+            c = C[n]; say(f"{n}: {STATE[n]} ticks", f"loop={c['loop']}, {len(c['bones'])} bones", abs(c["animation_length"] * 20 - STATE[n]) < 1e-6)
+    # ---- S3
+    P3 = np.array([r[2] for r in TR["s3"]]); rr = np.hypot(P3[:, 0], P3[:, 2]); az = np.unwrap(np.arctan2(P3[:, 0], P3[:, 2]))
+    A3 = np.array([r[1] for r in TR["s3"]]); ra = np.hypot(A3[:, 0], A3[:, 2])
+    say("s3 tail point: ring radius", f"{rr.min():.2f} .. {rr.max():.2f} blocks (inner end of the capsule {ra.min():.2f} .. {ra.max():.2f})", rr.min() >= 4.0 and rr.max() <= 5.0 and ra.min() >= 3.9)
+    say("s3 tail point: height", f"{P3[:, 1].min():.2f} .. {P3[:, 1].max():.2f} blocks", P3[:, 1].min() > 0.05 and P3[:, 1].max() < 0.7)
+    say("s3 sweep", f"{abs(math.degrees(az[-1] - az[0])):.0f} deg between active ticks {TR['s3'][0][0]} and {TR['s3'][-1][0]}", abs(math.degrees(az[-1] - az[0])) >= 360)
+    # ---- S4
+    a4 = TIMING["s4"][1]
+    for i, h in enumerate(S4_HITS):
+        p0 = blocks(sk.at(sk.fk(sample(C["s4_b"], h + 2)), f"stip{i}")); worst = 0.0
+        for t in range(h + 2, a4 + TIMING["s4"][2] - 9): worst = max(worst, float(np.linalg.norm(blocks(sk.at(sk.fk(sample(C["s4_b"], t)), f"stip{i}")) - p0)))
+        d = np.hypot(p0[0] - S4_SPOTS[i][0], p0[2] - S4_SPOTS[i][2])
+        say(f"s4 scythe {i} planted at", f"{f3(p0)}  r {math.hypot(p0[0], p0[2]):.2f}  off its spot {d:.2f}  drifts {worst:.3f} until b-tick {a4 + TIMING['s4'][2] - 9}", d < 0.15 and worst < 0.12 and 4.0 <= math.hypot(p0[0], p0[2]) <= 7.0)
+    # ---- S2, S5, collapse
+    m = sk.fk(sample(C["s2_b"], 3)); k = [blocks(sk.at(m, f"knuckle_{s}")) for s, _ in SIDES]; w = blocks(sk.at(m, "wrist_right"))
+    say("s2 fists land (knuckles)", f"{f3(k[0])} {f3(k[1])}  wrist y {w[1]:.2f}", all(3.0 <= q[2] <= 5.5 and -0.3 < q[1] < 0.6 for q in k))
+    lo = min(blocks(sk.at(sk.fk(sample(C["s2_b"], t)), "knuckle_right"))[1] for t in _half(0, 3)); say("s2 fists' lowest", f"{lo:.2f}", lo > -0.4)
+    m = sk.fk(sample(C["s8_b"], S8_SLAM + 3)); k = [blocks(sk.at(m, f"knuckle_{s}")) for s, _ in SIDES]
+    say("s8 closing slam lands", f"{f3(k[0])} {f3(k[1])} at active tick {S8_SLAM + 3}", all(3.0 <= q[2] <= 5.5 and -0.3 < q[1] < 0.6 for q in k))
+    m = sk.fk(sample(C["s5_b"], TIMING["s5"][1] + 8)); sn, sku = blocks(sk.at(m, "snout")), blocks(sk.at(m, "skull"))
+    say("s5 head lying (recovery tick 8)", f"skull {f3(sku)} snout {f3(sn)}", sku[1] < 2.0 and sn[1] < 2.0 and sn[2] > 5)
+    m = sk.fk(sample(C["collapse_a"], STATE["collapse_a"])); sn, sku = blocks(sk.at(m, "snout")), blocks(sk.at(m, "skull")); md = (blocks(sk.at(m, "hinge")) + sn) / 2
+    say("collapse head lying", f"skull {f3(sku)} snout {f3(sn)} middle {f3(md)}", sku[1] < 2.0 and sn[1] < 2.0 and 5.0 <= md[2] <= 7.0)
+    for n, tks in (("s1", TIMING["s1"][1] + 8), ("s6", TIMING["s6"][1] + 8)):
+        m = sk.fk(sample(C[n + "_b"], tks)); q = (blocks(sk.at(m, "palm2_right")) + blocks(sk.at(m, "palm2_left"))) / 2; say(f"{n} lower hands hanging", f3(q), q[1] < 2.6)
+    for n, hits in (("s1", S1_HITS),):
+        for k_, h in enumerate(hits):
+            pts = np.array([r[2] for r in TR[n] if h <= r[0] <= h + 4]); say(f"s1 swipe {k_ + 1} claws", f"z {pts[:, 2].min():.1f}..{pts[:, 2].max():.1f}  lowest {pts[:, 1].min():.2f}  x {pts[:, 0].min():.1f}..{pts[:, 0].max():.1f}", pts[:, 1].min() < 1.5 and pts[:, 2].max() > 3.5)
+    pts = np.array([r[2] for r in TR["s5"]]); say("s5 snout through the bite", f"y {pts[:, 1].min():.2f}..{pts[:, 1].max():.2f}  z up to {pts[:, 2].max():.2f}", True)
+    pts = np.array([(np.array(r[1]) + np.array(r[2])) / 2 for r in TR["s6"]]); say("s6 hands' middle through the grab", f"ends {f3(pts[-1])}; gap {np.linalg.norm(np.array(TR['s6'][-1][1]) - np.array(TR['s6'][-1][2])):.2f}", abs(pts[-1][0]) < 0.3)
+    # ---- nothing under the ground or out of sight; scythes clear of the lower arms
+    cn = {n: np.hstack((sk.corners(n) * (-1, 1, 1), np.ones((len(sk.corners(n)), 1)))) for n in sk.names if R.bones[n]["cubes"]}
+    worst = (0, "", 0); ext = np.zeros(3); step = (0, "", "")
+    for n, c in C.items():
+        N = int(round(c["animation_length"] * 20)); lo = 9.0; prev = None
+        for t in range(N + 1):
+            p = sample(c, t); m = sk.fk(p)
+            for bn, q in cn.items():
+                w = (q @ m[bn].T)[:, :3]; y = w[:, 1].min() / U
+                if y < lo: lo, where = y, (bn, t)
+                ext = np.maximum(ext, (np.abs(w[:, 0]).max() / U, w[:, 1].max() / U, np.abs(w[:, 2]).max() / U))
+            if prev is not None:
+                for bn in c["bones"]:
+                    if "rotation" in c["bones"][bn] and not isinstance(c["bones"][bn]["rotation"][str(round(t * 0.05, 2))], dict):
+                        d = float(np.abs(p[bn] - prev[bn]).max())
+                        if d > step[0]: step = (d, n, f"{bn} @ {t}")
+            prev = p
+        if lo < worst[0]: worst = (lo, n, where)
+        if lo < -0.45: say(f"{n}: lowest point", f"{lo:.2f} ({where[0]} @ tick {where[1]})", lo >= -0.6)
+    say("lowest point of any clip", f"{worst[0]:.2f} blocks ({worst[1]}: {worst[2]})", worst[0] >= -0.6)
+    say("furthest reach of any clip", f"|x| {ext[0]:.1f}  y {ext[1]:.1f}  |z| {ext[2]:.1f} blocks", ext[0] <= 12 and ext[1] <= 14 and ext[2] <= 12)
+    say("fastest joint", f"{step[0]:.0f} deg in a tick ({step[1]}: {step[2]})", True)
+    def clear(n, which=(0, 1, 2, 3)):
+        best = (9.0, 0, 0); c = C[n + "_b"]; N = int(round(c["animation_length"] * 20)); u = np.linspace(0, 1, 6)[:, None]
+        for t in _half(0, N):
+            m = sk.fk(sample(c, t)); g = lambda lm: sk.at(m, lm)
+            arm = np.vstack([g(a) + (g(b) - g(a)) * u for side, _ in SIDES for a, b in ((f"shoulder2_{side}", f"elbow2_{side}"), (f"elbow2_{side}", f"wrist2_{side}"), (f"wrist2_{side}", f"claw2_{side}"))])
+            for i in which:
+                sc = np.vstack([g(a) + (g(b) - g(a)) * u for a, b in ((f"sb{i}", f"sc{i}"), (f"sc{i}", f"smid{i}"), (f"smid{i}", f"stip{i}"))])
+                d = np.linalg.norm(sc[:, None] - arm[None], axis=2).min() / U
+                if d < best[0]: best = (d, i, t)
+        return best
+    for n in ("s4", "s8"):
+        d, i, t = clear(n); say(f"{n}: scythes clear of the lower arms", f"nearest {d:.2f} blocks (scythe {i}, b-tick {t})", d > 0.4)
+    return rows, bad
+
+
+SHEET = {"s1": [0, 9, 14, 16, 18, 28, 30, 40, 42, 50], "s1x": [0, 9, 14, 16, 18, 28, 30, 37, 44], "s2": [0, 4, 14, 20, 21.5, 23, 28, 40, 48], "s3": [0, 10, 18, 20, 22, 24, 26, 29, 36],
+         "s4": [4, 10, 16, 18, 28, 38, 48, 60, 72, 75], "s5": [0, 10, 16, 18, 21, 26, 30, 45, 52], "s6": [0, 11, 20, 22, 23, 27, 40, 46], "s7": [0, 13, 20, 22, 28, 34, 40, 46, 53, 60],
+         "s8": [0, 13, 27, 44, 47, 51, 68, 71, 92, 108, 112, 116, 130, 162], "s6_hold": [0, 4, 7, 12, 19, 22, 24], "s6_throw": [0, 5, 10, 14], "enter": [0, 14, 22, 30, 38, 46, 50, 54, 60],
+         "collapse_a": [0, 4, 10, 15, 18, 24], "collapse_b": [0, 4, 8, 12, 16, 20, 24], "phase": [0, 8, 14, 26, 38, 42, 45, 51, 56], "slither": [0, 3, 5, 8, 10, 13, 15, 18],
+         "death": [0, 7, 17, 36, 60, 76, 88, 101, 105, 140], "scythe_break": [0, 2, 3, 6, 9, 12, 16, 20]}
+SHEET_VIEWS = {"s3": ("front", "top"), "s7": ("front", "top"), "slither": ("front", "top")}
+
+
+def _one_sheet(n):
+    import os
+    R, out_dir, size, scale = _CTX; L = lib(R); mv = L.moves[n]; ts = SHEET[n]; lab = []
+    for t in ts:
+        if n in IDS: na, act, rec = TIMING[n]; lab.append(f"{n} {t:g}  " + ("wind-up" if t <= na else f"active {t - na:g}" if t <= na + act else f"recovery {t - na - act:g}"))
+        else: lab.append(f"{n} {t:g}")
+    if n in IDS: poses = [sample(L.clips[n + "_a"], t) if t <= mv.na else sample(L.clips[n + "_b"], t - mv.na) for t in ts]
+    else: poses = [sample(L.clips[n], t) for t in ts]
+    path = os.path.join(out_dir, f"moves_{n}.png"); sheet(R, poses, lab, path, views=SHEET_VIEWS.get(n, ("front", "side")), size=size, scale=scale)
+    return path
+
+
+def sheets(R, out_dir, only=None, size=(300, 300), scale=2.45, jobs=4):
+    """A contact sheet a move: frames across the wind-up, the active part and the recovery, two cameras."""
+    global _CTX
+    L = lib(R); _CTX = (R, out_dir, size, scale); names = [n for n in L.moves if not only or n in only]
+    if jobs > 1 and len(names) > 1:
+        import multiprocessing as mp
+        try:
+            with mp.get_context("fork").Pool(jobs) as pool: return pool.map(_one_sheet, names, chunksize=1)
+        except (ValueError, OSError): pass
+    return [_one_sheet(n) for n in names]
+
+
+if __name__ == "__main__":
+    import sys, os, time, json
+    import titans
+    out_dir = sys.argv[1]; only = sys.argv[2:] or None; os.makedirs(out_dir, exist_ok=True)
+    R = titans.serpent(); t = time.time(); C = clips(R); TR = tracks(R); PT = parts(R); took = time.time() - t
+    print(f"{len(C)} clips, tracks and parts in {took:.1f} s")
+    for n, c in C.items(): print(f"  {n:14s} {int(round(c['animation_length'] * 20)):4d} ticks  loop={c['loop']!s:19s} {len(c['bones']):3d} bones")
+    print("tracks:", ", ".join(f"{k} {len(v)}" for k, v in TR.items()))
+    print("checks:"); rows, bad = verify(R)
+    print("parts:"); [print(f"  {k:20s} {v}") for k, v in PT.items()]
+    print("S4_SPOTS", S4_SPOTS, "| S6_GRIP", S6_GRIP, "S6_HELD", S6_HELD, "| S7_FAN", S7_FAN, "| S8_SLAM", S8_SLAM)
+    with open(os.path.join(out_dir, "serpent_moves_table.txt"), "w") as f:
+        for name, v, ok in rows: f.write(f"{'ok  ' if ok else 'FAIL'} {name:34s} {v}\n")
+    if "--no-sheets" not in sys.argv:
+        R.build("geometry.bw.coil_sovereign", os.path.join(out_dir, "serpent_moves_tex.png"))
+        only = [x for x in (only or []) if not x.startswith("--")] or None
+        for p in sheets(R, out_dir, only): print("wrote", p)
+    print("FAILED: " + ", ".join(bad) if bad else "all checks pass")
