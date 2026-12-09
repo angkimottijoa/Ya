@@ -943,7 +943,7 @@ def titan(name, en, ko, rig, anims, health, box, egg, bounds):
 
 import titans as TT
 titan("thorn_king", "Thorn-Crowned King", "가시관의 폐왕", TT.king(), {"idle": TT.king_idle(), "walk": TT.king_walk()}, 1000, (2.0, 7.2), ("#1c1a24", "#8fd8ff"), (16, 12))
-titan("coil_sovereign", "Coil Sovereign", "똬리의 사왕", TT.serpent(), {"idle": TT.serpent_idle()}, 1400, (4.0, 9.0), ("#6a1a16", "#ffb040"), (24, 14))
+titan("coil_sovereign", "Coil Sovereign", "나선의 사왕", TT.serpent(), {"idle": TT.serpent_idle()}, 1200, (4.0, 9.0), ("#6a1a16", "#ffb040"), (24, 14))
 
 boss("duelist", "Duelist", "결투가", 200, 6, 0.3, 32, 50, ("#2a2630", "#c41f2c"),
      ((46, 42, 52), (26, 24, 30), (150, 22, 34), (190, 150, 60), (255, 60, 50)),
