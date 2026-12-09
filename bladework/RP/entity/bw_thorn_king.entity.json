@@ -15,7 +15,7 @@
    "scripts": {
     "scale": "2.0",
     "pre_animation": [
-     "variable.bw_walk = math.cos(query.modified_distance_moved * 9.0) * math.min(query.modified_move_speed * 3.0, 1.0) * 30.0;"
+     "variable.bw_walk = math.cos(query.life_time * 290.0) * query.property('bw:gait') * 30.0;"
     ],
     "animate": [
      "idle",

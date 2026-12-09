@@ -33,6 +33,15 @@
      ],
      "default": 12,
      "client_sync": true
+    },
+    "bw:gait": {
+     "type": "float",
+     "range": [
+      0.0,
+      1.5
+     ],
+     "default": 0.0,
+     "client_sync": true
     }
    }
   },
