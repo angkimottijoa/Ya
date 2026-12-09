@@ -597,7 +597,7 @@ export function startAttack(player, st, w) {
       if (!alive(player) || st.cur !== cur) return;
       let dir = v5 ? aimFacing(player, st) : aimDir(player, !!CLASSES[w.cls].far);
       if (l.side) { const r = rightOf(dir); dir = flat({ x: dir.x + r.x * l.side, z: dir.z + r.z * l.side }) ?? dir; }
-      if (v5 && !cur.exec) { safeKnock(player, dir, l.f, l.room && !headroom(player) ? 0 : l.up ?? 0); return; }
+      if (v5 && !cur.exec) { if (safeKnock(player, dir, l.f, l.room && !headroom(player) ? 0 : l.up ?? 0) && w.el && l.f >= 0.6) elementDash(player, w.el, dir, l.f); return; }
       if (cur.exec && alive(cur.exec)) dir = flat({ x: cur.exec.location.x - player.location.x, z: cur.exec.location.z - player.location.z }) ?? dir;
       knock(player, dir, l.f, l.up ?? 0);
       if (w.el && !cur.exec && l.f >= 0.6) elementDash(player, w.el, dir, l.f);          // the element marks the ground it crosses
@@ -643,7 +643,10 @@ function v5Motion(player, st, cur, move, t) {
   }
   if (!burning && move.hits.some(h => h.ignite === true)) {                                    // five seeds on the target: the finisher's camera rises with the leap
     const e = softTarget(player, st);
-    if (e && canL4(st, t) && seedsOf(e) + (isExposed(e, player) ? 1 : 0) >= FEEL.SEEDS) finisherCamera(player, st, e, FINISHER_SHOTS, 17, 1, { cur, until: 10 });
+    if (e && canL4(st, t) && seedsOf(e) + (isExposed(e, player) ? 1 : 0) >= FEEL.SEEDS) {
+      st.armorUntil = t + 11;                                                                   // (the leap of a finisher is not knocked out of the air by a chip of damage)
+      finisherCamera(player, st, e, FINISHER_SHOTS, 17, 1, { cur, until: 10 });
+    }
   }
 }
 
