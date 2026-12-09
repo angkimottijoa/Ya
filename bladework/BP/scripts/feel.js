@@ -33,6 +33,7 @@ export function softTarget(player, st) {
   if (!e || !alive(e)) return (st.target = null);
   try { if (e.dimension.id !== player.dimension.id) return (st.target = null); } catch { return (st.target = null); }
   const d = Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z);
+  if (Math.abs(e.location.y - player.location.y) > 3) return (st.target = null);          // (a floor above or below is out of it)
   return d <= FEEL.TARGET_RANGE + 2.5 ? e : (st.target = null);
 }
 /** On a press: another foe near the middle of the view takes the target's place. `foes` are those in reach. */
@@ -89,6 +90,7 @@ export function expose(e, ticks, delay = 0, lock = true) {
   let rot = null;
   if (lock) { try { rot = e.getRotation(); } catch { /* keep null */ } }
   const from = now() + delay;
+  if (!lock) { const o = open.get(e.id); if (o?.rot && from < o.until) return; }      // (a held back is not let go by a passing slow)
   open.set(e.id, { e, from, until: from + ticks, rot });
 }
 export const exposeTicks = e => FEEL.EXPOSE[rank(e)];
@@ -157,12 +159,14 @@ export function tickFeel(t) {
 
 // ------------------------------------------------------------------------------------------------ forced movement
 const SOLID_BAD = /lava|fire|magma|cactus|sweet_berry|powder_snow|wither_rose/;
+const solid = b => b.isSolid ?? !b.isAir;
 function standable(dim, p) {
   try {
-    const feet = dim.getBlock(p), head = dim.getBlock({ x: p.x, y: p.y + 1, z: p.z });
+    // (sampled half a block up: the ground may be a slab, a path or soul sand, a little lower than a full block)
+    const feet = dim.getBlock({ x: p.x, y: p.y + 0.5, z: p.z }), head = dim.getBlock({ x: p.x, y: p.y + 1.5, z: p.z });
     if (!feet || !head) return false;
-    const clear = b => b.isAir || (!b.isSolid && !b.isLiquid && !SOLID_BAD.test(b.typeId));
-    if (!clear(feet) || !clear(head)) return false;
+    const clear = b => b.isAir || (!solid(b) && !b.isLiquid && !SOLID_BAD.test(b.typeId));
+    if (!(clear(feet) || feet.typeId === "minecraft:water") || !clear(head)) return false;      // (ankle-deep water is fine)
     for (let d = 1; d <= 2; d++) {                                           // ground within a block and a half below
       const b = dim.getBlock({ x: p.x, y: p.y - d + 0.5, z: p.z });
       if (!b) return false;
@@ -173,7 +177,7 @@ function standable(dim, p) {
   } catch { return false; }
 }
 /** Where a forced move from `from` towards `to` may end: short of walls, never over a drop or in fire. Null: stay. */
-export function safeSpot(dim, from, to) {
+export function safeSpot(dim, from, to, least = 0.25) {
   const dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz);
   if (len < 0.05) return null;
   let reach = len;
@@ -181,7 +185,7 @@ export function safeSpot(dim, from, to) {
     const hit = dim.getBlockFromRay({ x: from.x, y: from.y + 0.6, z: from.z }, { x: dx / len, y: 0, z: dz / len }, { maxDistance: len + 0.3, includeLiquidBlocks: false, includePassableBlocks: false });
     if (hit) reach = Math.max(0, Math.hypot(hit.block.location.x + 0.5 - from.x, hit.block.location.z + 0.5 - from.z) - 0.9);
   } catch { /* no ray: trust the block checks */ }
-  for (let k = 0; k < 4 && reach > 0.25; k++, reach *= 0.5) {
+  for (let k = 0; k < 4 && reach > least; k++, reach *= 0.5) {
     const p = { x: from.x + dx / len * reach, y: from.y, z: from.z + dz / len * reach };
     if (standable(dim, p)) return p;
   }
@@ -193,7 +197,14 @@ export function safeKnock(player, dir, force, up = 0) {
   if (reach >= 0.4) {
     const s = Math.sign(force), o = player.location;
     let ok = true;
-    try { ok = !!player.isOnGround ? !!safeSpot(player.dimension, o, { x: o.x + dir.x * reach * s, y: o.y, z: o.z + dir.z * reach * s }) : true; } catch { /* keep true */ }
+    try {
+      let y = o.y;
+      if (!player.isOnGround) {                                              // in the air: judged from the ground under them
+        y = null;
+        for (let d = 0; d <= 6 && y === null; d++) { const b = player.dimension.getBlock({ x: o.x, y: o.y - d - 0.5, z: o.z }); if (b && !b.isAir) y = Math.floor(o.y - d - 0.5) + 1; }
+      }
+      if (y !== null) ok = !!safeSpot(player.dimension, { x: o.x, y, z: o.z }, { x: o.x + dir.x * reach * s, y, z: o.z + dir.z * reach * s });
+    } catch { /* keep true */ }
     if (!ok) { if (up) knock(player, dir, 0, up); return false; }
   }
   knock(player, dir, force, up);

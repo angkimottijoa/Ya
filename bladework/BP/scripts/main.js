@@ -40,7 +40,7 @@ system.runInterval(() => {
       if (!alive(player)) return;
       const st = getState(player);
       tickOverlay(player, st, t);
-      if (!st.mode) { if (st.living || st.camOn) release(player, st); tickDynamicCamera(player, st, null, t); return; }
+      if (!st.mode) { if (st.living || st.camOn || st.animUntil) release(player, st); tickDynamicCamera(player, st, null, t); return; }
       const w = classify(player);
       tickDefense(player, st, w, t, !HAS_BUTTONS);
       if (st.artAsked === t && w) startArt(player, st, w);
@@ -145,6 +145,7 @@ function giveElemental(player, box) {
 
 world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   const player = ev.player;
+  try { player.playAnimation("animation.bw.none", { blendOutTime: 0 }); } catch { /* not ready */ }      // (no clip of the last life plays on)
   dropState(player.id);                    // fresh combat state on (re)spawn
   try { player.camera.clear(); } catch { /* camera API unavailable */ }      // (a showpiece camera must never outlive a death)
   if (ev.initialSpawn) giveElemental(player, player.getComponent("minecraft:inventory")?.container);

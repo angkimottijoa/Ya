@@ -273,7 +273,7 @@ LANG.update({
  "bw.ui.cam": ("Camera with the blade: %s", "검을 들었을 때 카메라: %s"),
  "bw.ui.cine": ("Cinematic cameras: %s", "연출 카메라: %s"), "bw.ui.cine0": ("All", "전체"), "bw.ui.cine1": ("Finishers only", "결정타만"), "bw.ui.cine2": ("Off", "끔"),
  "bw.ui.late": ("Late-press moves: %s", "늦게 눌러 쓰는 파생기: %s"),
- "bw.ui.shk": ("Screen shake: %s", "화면 흔들림: %s"), "bw.ui.shk0": ("100%", "100%"), "bw.ui.shk1": ("50%", "50%"), "bw.ui.shk2": ("Off", "끔"),
+ "bw.ui.shk": ("Screen shake: %s", "화면 흔들림: %s"), "bw.ui.shk0": ("Full", "최대"), "bw.ui.shk1": ("Half", "절반"), "bw.ui.shk2": ("Off", "끔"),
  "bw.ui.cam0": ("As usual", "기본"), "bw.ui.cam1": ("Third person", "3인칭 고정"), "bw.ui.cam2": ("Dynamic third person", "역동 3인칭"),
  "bw.ui.free": ("Free arts (use every art without gauge): %s", "궁극기 무제한 (기력 없이 사용): %s"),
  "bw.ui.just": ("Just dodge (slow foes on a last-moment dodge): %s", "저스트 회피 (직전 회피 시 적 둔화): %s"),
@@ -737,6 +737,9 @@ src = src.replace(k3, k3 + ',\n          "variable.bw_fp = math.clamp(1 - variab
 src = src.replace(k4, k4.replace("player.first_person", "bw.first_person_body").replace('!query.is_spectator"', '!query.is_spectator && !variable.bw_plain"')
                   + '\n        },\n        {\n          ' + k4.replace('!query.is_spectator"', '!query.is_spectator && variable.bw_plain"'))
 src = src.replace(k5, k5 + '\n        "bw_fp_body": "animation.bw.fp_body",')
+k6 = '"variable.is_holding_right = 0.0;",'
+assert src.count(k6) >= 1, "vanilla player.entity.json layout changed"
+src = src.replace(k6, k6 + '\n          "variable.bw_plain = 1.0;",', 1)      # (known before the first frame)
 write(os.path.join(JP, "entity", "player.entity.json"), src)
 vis = [{"*": True}, {"helmet": "variable.helmet_layer_visible"}, {"leftLegging": "variable.leg_layer_visible"},
        {"rightLegging": "variable.leg_layer_visible"}, {"leftBoot": "variable.boot_layer_visible"}, {"rightBoot": "variable.boot_layer_visible"},

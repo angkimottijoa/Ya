@@ -453,7 +453,7 @@ function scheduleTrail(player, st, cur) {
   if (!strokes?.length) return;
   const theme = themeOf(cur);
   for (const s of strokes) {
-    after(s.t, () => {
+    after(Math.max(0, Math.min(s.t, (cur.dur ?? 99) - 1)), () => {
       if (!alive(player) || st.cur !== cur) return;
       const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
       const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
@@ -561,6 +561,8 @@ export function startAttack(player, st, w) {
   st.cur = cur; st.attackTick = t; st.lastCombat = t;
   // the Vermilion Bird burning on them (jujak.js): every blow comes quick as a flurry
   const dur = frenzy ? CFG.FRENZY_TICKS : (blazing(player.id) && !cur.isSkill) ? Math.max(3, Math.ceil(move.dur * 0.4)) : move.dur;
+  const quick = !frenzy && dur < move.dur;
+  cur.dur = dur;
   st.busyUntil = t + dur;
   st.comboUntil = t + dur + CFG.COMBO_WINDOW;
   st.prevMove = move; st.prevStart = t; st.prevEnd = t + dur;
@@ -592,7 +594,7 @@ export function startAttack(player, st, w) {
     showLines(st, t, CFG.FRENZY_TICKS + 3);              // white focus lines flickering over the screen: ta-da-da-da
   } else if (move.lunge) {
     const l = move.lunge;
-    if (move.lunge2) after(move.lunge2.t, () => { if (alive(player) && st.cur === cur) { if (v5) safeKnock(player, aimFacing(player, st), move.lunge2.f, 0); else knock(player, aimDir(player, !!CLASSES[w.cls].far), move.lunge2.f, 0); } });
+    if (move.lunge2) after(quick ? Math.max(1, Math.min(move.lunge2.t, dur - 1)) : move.lunge2.t, () => { if (alive(player) && st.cur === cur) { if (v5) safeKnock(player, aimFacing(player, st), move.lunge2.f, 0); else knock(player, aimDir(player, !!CLASSES[w.cls].far), move.lunge2.f, 0); } });
     after(l.t, () => {
       if (!alive(player) || st.cur !== cur) return;
       let dir = v5 ? aimFacing(player, st) : aimDir(player, !!CLASSES[w.cls].far);
@@ -603,8 +605,18 @@ export function startAttack(player, st, w) {
       if (w.el && !cur.exec && l.f >= 0.6) elementDash(player, w.el, dir, l.f);          // the element marks the ground it crosses
     });
   }
-  move.hits.forEach((hit, i) => after(frenzy ? Math.min(hit.t, 1 + i) : hit.t, () => resolve(player, st, cur, hit, i)));
+  // (a shortened move - ablaze - still lands every blow: they are drawn in to fit)
+  move.hits.forEach((hit, i) => after(frenzy ? Math.min(hit.t, 1 + i) : quick ? Math.max(1, Math.min(hit.t, dur - (move.hits.length - i))) : hit.t, () => resolve(player, st, cur, hit, i)));
   return cur;
+}
+
+/** Nothing solid between the wielder's chest and the foe's (no passing through a wall or a floor). */
+function clearWay(dim, a, b) {
+  try {
+    const d = { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }, len = Math.hypot(d.x, d.y, d.z);
+    if (len < 0.3) return true;
+    return !dim.getBlockFromRay({ x: a.x, y: a.y + 1, z: a.z }, { x: d.x / len, y: d.y / len, z: d.z / len }, { maxDistance: len, includeLiquidBlocks: false, includePassableBlocks: false });
+  } catch { return true; }
 }
 
 const FINISHER_SHOTS = [          // [tick, back, side, up, lookUp, easeSeconds, easeType] - docs/combat_redesign.md 2.1
@@ -624,14 +636,14 @@ function v5Motion(player, st, cur, move, t) {
   }
   if (move.pass) {
     const p = move.pass;
-    after(p.t, () => {
+    after(Math.max(1, Math.min(p.t, (cur.dur ?? 99) - 1)), () => {
       if (!alive(player) || st.cur !== cur) return;
       const e = softTarget(player, st) ?? findTargets(player, { range: p.reach ?? 3.4, arc: 110 })[0];
       const f = facing(player);
       if (!e) { knock(player, f, 1.3, 0); return; }                                            // no one there: a plain dash
       const from = { ...player.location }, c = e.location;
       const D = flat({ x: c.x - from.x, z: c.z - from.z }) ?? f, far = 0.5 + p.beyond;
-      const spot = safeSpot(player.dimension, { x: c.x, y: c.y, z: c.z }, { x: c.x + D.x * far, y: c.y, z: c.z + D.z * far });
+      const spot = Math.abs(c.y - from.y) <= 2.5 && clearWay(player.dimension, from, c) ? safeSpot(player.dimension, { x: c.x, y: c.y, z: c.z }, { x: c.x + D.x * far, y: c.y, z: c.z + D.z * far }, 0.8) : null;
       if (!spot || Math.hypot(c.x - from.x, c.z - from.z) > (p.reach ?? 3.4) + 1) { knock(player, D, 0.8, 0); return; }
       if (p.open === true && !burning) finisherCamera(player, st, e, [[0, 0, 2.4, 1.3, 1.0, 0.1, "OutCubic"]], 5, 0, null);
       try { player.teleport(spot, { keepVelocity: false, facingLocation: { x: c.x, y: c.y + 1.2, z: c.z } }); } catch { knock(player, D, 0.8, 0); return; }

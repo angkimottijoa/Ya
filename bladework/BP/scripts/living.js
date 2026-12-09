@@ -41,7 +41,7 @@ export function tickLiving(player, st, w, t) {
   try { busy = player.isSwimming || player.isGliding || player.isSleeping || !!player.getComponent("minecraft:riding"); } catch { /* keep false */ }
   const idleFist = w?.cls === "fist" && t - (st.lastCombat ?? -999) > 200;
   const plain = !!w && CLASSES[w.cls].noStance && t >= st.animUntil;      // the bow keeps the game's own poses (dodges still animate)
-  if (!w || busy || idleFist || plain) { if (st.living || st.camOn || (plain && st.animUntil)) release(player, st); return; }
+  if (!w || busy || idleFist || plain) { if (st.living || st.camOn || (st.animUntil && (t >= st.animUntil || (!w && t >= (st.stunUntil ?? 0))))) release(player, st); return; }
   setCamera(player, st, st.cam === 1);        // 1 = the game's plain third person; 2 (dynamic) is driven from cinema.js
   if (t < st.animUntil) return;
   let state = "idle";
