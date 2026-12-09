@@ -620,7 +620,7 @@ function clearWay(dim, a, b) {
 }
 
 const FINISHER_SHOTS = [          // [tick, back, side, up, lookUp, easeSeconds, easeType] - docs/combat_redesign.md 2.1
-  [6, 2.8, 1.0, 3.0, 1.0, 0.1, "OutCubic"], [8, 2.2, 0.8, 2.6, 1.0, 0.1, "Linear"], [10, 1.3, 1.0, 1.7, 0.9, 0.1, "InCubic"], [14, 3.6, 0.6, 2.0, 1.0, 0.15, "OutBack"],
+  [6, 2.6, 1.3, 1.6, 1.0, 0.1, "OutCubic"], [8, 2.0, 1.1, 1.4, 1.0, 0.1, "Linear"], [10, 1.2, 1.0, 1.3, 0.9, 0.1, "InCubic"], [14, 3.4, 0.6, 1.9, 1.0, 0.15, "OutBack"],      // (low and close: the finisher stays on the ground)
 ];
 /** What the new moves do with the body besides lunging: circle the foe, pass through it, raise the finisher's camera. */
 function v5Motion(player, st, cur, move, t) {

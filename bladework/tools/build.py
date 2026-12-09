@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [5, 1, 0]
-LABEL = "v5.1"            # the version players see (pack names, Codex title, file name)
+VERSION = [5, 2, 0]
+LABEL = "v5.2"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -723,7 +723,12 @@ write(os.path.join(JP, "models", "entity", "bw_player.geo.json"), geometry("geom
 src = open(os.path.join(ROOT, "tools", "vendor", "player.entity.json"), encoding="utf-8-sig").read()
 k1, k2 = '"cape": "geometry.cape"', '"controller.render.player.third_person": "!variable.is_first_person'
 assert src.count(k1) == 1 and src.count(k2) == 1, "vanilla player.entity.json layout changed"
-src = src.replace(k1, k1 + ',\n        "bw": "geometry.bw.player"').replace(k2, k2.replace("player.third_person", "bw.third_person"))
+# The jointed model is drawn only while one of this pack's weapons is held (variable.bw_plain, below): the game sets a
+# block, a tool or food into the hand of its own model, and on ours it ended up at the chest.
+k2b = k2 + ' && !variable.map_face_icon && !query.is_spectator"'
+assert src.count(k2b) == 1, "vanilla player.entity.json layout changed"
+src = src.replace(k1, k1 + ',\n        "bw": "geometry.bw.player"')
+src = src.replace(k2b, k2b[:-1].replace("player.third_person", "bw.third_person") + ' && !variable.bw_plain"\n        },\n        {\n          ' + k2b[:-1] + ' && variable.bw_plain"')
 # first person: the whole body (no head, see-through) is drawn instead of the lone arm
 k3 = '"variable.map_angle = math.clamp(1 - variable.player_x_rotation / 45.1, 0.0, 1.0);"'
 k4 = '"controller.render.player.first_person": "variable.is_first_person && !query.is_spectator"'

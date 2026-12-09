@@ -547,13 +547,16 @@ def build_elemental(DUR):
     end3 = P(S, ra=HS(-128, 24), rf=-16, it=REV, la=[40, 0, -40], lf=-30, **torso(-48, 12), **legs(0.75, 0.4))
     k += [(0.35, turned(end3, 1)), (0.47, turned(P(end3, ra=HS(-132, 26), **torso(-50, 13)), 1)), (0.67, turned(S, 1))]
     anim("ember.c3", k)
-    # 4: half a step back and down, a leap, and the dagger driven down with the whole body behind it
-    crouch = P(S, ra=[-60, 0, 10], rf=-90, it=REV, la=[-30, 0, -20], lf=-70, **torso(0, 26), **legs(-0.2, 0.9), rp=[0, 0, 3])
-    tuck = dict(ll=[-74, 0, 0], ls=100, rl=[-34, 8, 0], rs=92)
-    rise = P(S, ra=[-200, 0, 8], rf=-64, it=REV, la=[-150, 0, -20], lf=-40, **torso(0, -18), **tuck, rp=[0, 9, 0])
+    # 4: no leap - a dagger finishes close and low: two quick stabs driven in from the hip, the grip flipped at the ear,
+    # and the reversed blade plunged in with the whole body behind it
+    wind = P(S, ra=[52, 0, 18], rf=-100, it=[44, 0, 0], la=[-50, 0, -20], lf=-80, **torso(46, 10), **legs(-0.1, 0.55))
+    st1 = P(lo1, ra=[-68, 0, -6], **torso(-38, 26))
+    draw = P(S, ra=[30, 0, 14], rf=-110, it=[44, 0, 0], la=[-30, 0, -24], lf=-70, **torso(22, 16), **legs(0.6, 0.55), rp=[0, 0, -2])
+    st2 = P(lo1, ra=[-84, 0, 6], **torso(-46, 24), rp=[0, 0, -4])
+    ear = P(S, ra=[-150, 0, 10], rf=-84, it=REV, la=[30, 0, -30], lf=-40, **torso(32, 4), **legs(0.8, 0.45), rp=[0, 1, -4])
     down = P(S, ra=[-42, 0, 2], rf=-10, it=[-30, 180, 0], la=[20, 0, -30], lf=-50, **torso(-8, 42), **legs(1.0, 0.85), rp=[0, 0, -6])
     held = P(down, ra=[-40, 0, 2], **torso(-8, 46), rp=[0, 0, -7])
-    anim("ember.c4", [(0, c("ember.c3", S)), (0.06, crouch), (0.20, rise), (0.38, P(rise, root=[24, 0, 0], ra=[-215, 0, 8], ll=[-96, 0, 0], ls=118, rl=[-12, 8, 0], rs=104, **torso(0, 8), rp=[0, 15, -3])), (0.50, down), (0.66, held),
+    anim("ember.c4", [(0, c("ember.c3", S)), (0.05, wind), (0.15, st1), (0.22, draw), (0.30, st2), (0.40, ear), (0.50, down), (0.66, held),
                       (0.80, P(S, ra=[-70, 0, 10], rf=-60, it=REV, **torso(10, 20), **legs(0.5, 0.5))), (1.02, S)])
     # ...and when all five seeds go off under it: held where it landed while the fire gathers, twisted, and torn free
     anim("ember.c4_hit", [(0, down), (0.08, P(down, **torso(-6, 44), rp=[0.4, 0, -6.4])), (0.15, P(down, **torso(-10, 45), rp=[-0.4, 0, -6.6])), (0.22, P(held, **torso(-6, 47), rp=[0.4, 0, -7])), (0.30, P(held, **torso(-8, 50), rp=[0, -0.6, -8])), (0.36, P(held, ra=[-50, 0, 14], rf=-30, **torso(-2, 40))),

@@ -248,8 +248,9 @@ CLASSES.ember = {
       { lunge: { t: 2, f: 0.6, side: -0.45 }, fx: 0, back: "back", vfx: [arc(2, RISING, [-0.6, -0.65, -0.45], [0, 1.2, 0.3], 2.1, 170)] }),
     m("ember.c3", 13, [h(3, 0.6, 2.0, 200, 2, 0.05, 0, { tier: 1, side: -1 }), h(7, 0.9, 2.0, 200, 5, 0.35, 0, { seed: 1, tier: 2, side: 1 })],
       { circle: { from: 2, to: 7, f: 0.34 }, fx: 1, late: "graze", vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.2, -0.5], [0, 1.2, 0.2], 2.2, 230), arc(6, LEFT_TO_RIGHT, [-0.85, 0.05, -0.5], [0, 1.1, 0.2], 2.3, 230)] }),   // two cuts, turning like a top round the foe
-    m("ember.c4", 20, [h(10, 1.6, 2.2, 120, 12, 0.5, 0, { ignite: true, tier: 2 })],             // half a step back, a leap, and the dagger driven down
-      { lunge: { t: 1, f: -0.4, up: 0.3, room: true }, lunge2: { t: 6, f: 0.75 }, heavy: true, fx: 2, vfx: [arc(8, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.3, 0.5], 2.4, 170)] }),
+    m("ember.c4", 20, [h(3, 0.15, 2.0, 60, 2, 0.05, 0, { tier: 1 }), h(6, 0.15, 2.0, 60, 2, 0.05, 0, { tier: 1 }), h(10, 1.6, 2.2, 120, 12, 0.5, 0, { ignite: true, tier: 2 })],   // two quick stabs, the grip flipped, and the blade plunged in (no leap: a dagger finishes close and low)
+      { lunge: { t: 1, f: 0.5 }, lunge2: { t: 8, f: 0.45 }, heavy: true, fx: 2, thrust: true,
+        vfx: [line(2, [0.25, 1.15, 0.4], [0.25, 1.2, 2.3]), line(5, [0.2, 1.3, 0.4], [0.2, 1.35, 2.4]), arc(8, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.25, 0.5], 2.2, 120)] }),
   ],
   graze: EMBER.graze, back2: EMBER.back, counter: EMBER.counter,
   // sprinting: the short graze (a block past the foe, a seed, its back for a moment)
