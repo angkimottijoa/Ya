@@ -684,8 +684,8 @@ const STRINGS = {
     L("pair", near, "kl1", "kl2"), L("trio", near, "kl1", "kl2", "kl3"), L("chop", near, "kl2", "kl1", "kl4"), L("late", near, "kl1", "kl2+", "kl3"),
     L("cut-fall", c => near(c) && c.p >= 2, "kl1", "kl2", "k3"), L("cut-seize", c => near(c) && c.p >= 2, "kl1", "kl2", "kg"), L("four", c => near(c) && c.p >= 2, "kl1", "kl2", "kl3", "kl4"),
     L("step-in", mid, "kl3", "kl1", "kl2"), L("lunge", mid, "kl3", "kl4"),
-    L("cut-spin", near, "kl1", "kl5"), L("sweep-chop", near, "kl6", "kl4"), L("rise-fall", near, "kl7", "kl4"), L("chop-rise", near, "kl2", "kl7", "kl1"),
-    L("whirl", c => near(c) && c.p >= 2, "kl1", "kl6", "kl5", "kl4"), L("rise-spin", c => near(c) && c.p >= 2, "kl7", "kl5", "kl3"),
+    L("flank-spin", c => c.d < 6.5 && !c.front, "kl5", "kl2"), L("sweep-chop", near, "kl6", "kl4"), L("cut-sweep", near, "kl1", "kl6", "kl2"), L("chop-sweep", near, "kl2", "kl4", "kl6"),
+    L("whirl", c => near(c) && c.p >= 2, "kl1", "kl6", "kl2", "kl4"), L("sweep-lunge", c => near(c) && c.p >= 2, "kl6", "kl3", "kl4"),
     S("cut", c => c.d < 7.5, "k1"), S("return", c => c.d < 7.5, "k1", "k2"), S("fall", c => c.d < 7.5, "k3"), S("charge", c => c.d >= 7 && c.d <= 14 && c.lane(10), "k4", "k3"),
     S("grab", c => c.d < 6.2 && c.front, "kg"), S("cut-grab", c => c.p >= 2 && c.d < 7 && c.front, "k2", "kg"),
     S("three", c => c.p >= 2 && c.d < 7.5, "k1", "k2", "k3+"), S("feint", c => c.p >= 2 && c.d >= 5 && c.d <= 13 && c.lane(10), "k6b"), S("rush", c => c.p >= 2 && c.d >= 7 && c.d <= 14 && c.lane(10), "k4", "k1"),
@@ -766,7 +766,7 @@ function runMove(mob, b, t) {
   }
   if (e === m.act) {
     m.spec.done?.(x);
-    if ((m.wheel || m.id === "kturn" || m.id === "s3" || m.spec.spin) && alive(b.target) && !b.phaseDue && !b.ultDue) {     // it came round: it stays round, and presses on
+    if ((m.wheel || m.id === "kturn" || m.id === "s3") && alive(b.target) && !b.phaseDue && !b.ultDue) {     // it came round: it stays round, and presses on
       const tg = b.target, dd = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z);
       b.yaw = yawTo(tg.location.x - mob.location.x, tg.location.z - mob.location.z); face(mob, b);
       const P = b.K.key === "king" ? "kl" : "sl";
@@ -832,7 +832,7 @@ function motion(mob, b, p) {
   r.px = l.x; r.pz = l.z; r.vx ??= 0; r.vz ??= 0;
   const dx = l.x - mob.location.x, dz = l.z - mob.location.z, d = Math.hypot(dx, dz) || 1;
   r.away = (r.vx * dx + r.vz * dz) / d; r.across = Math.abs(r.vx * -dz + r.vz * dx) / d;
-  r.air = p.isOnGround === false || l.y - mob.location.y > 0.8;
+  r.air = p.isOnGround === false;                                     // (a jump, a fall: not merely standing higher)
 }
 /**
  * The plain cut that answers what the player is doing: at its flank, the half-spin (or the tail); circling it, the wide

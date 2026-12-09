@@ -19,7 +19,8 @@ What it gives: TIMING, K8_HITS, clips(R), tracks(R) - and for the grab KG_HOLD, 
 held on its last frame) and `<id>_b` (active + recovery, back to rest) for every move in TIMING, and the single clips enter, phase, parried,
 death, turn_cut, kg_hold (played from the catch instead of the rest of kg_b), dodge_back / dodge_left / dodge_right, k8_roar (then k8_a),
 parry (PARRY_AT at PARRY_TICK), flinch, stagger, kguard_a (a held guard stance), kimp_hold and kslam_hold (two more ends of the grab, with
-kimp_path(R) / kslam_path(R)). kc is the charged slash. kl1..kl4 are the light one-handed chain.
+kimp_path(R) / kslam_path(R)). kc is the charged slash. kl1..kl4 are the light one-handed chain; kl5 (a half-spin
+backhand), kl6 (a wide two-handed sweep) and kl7 (a rising cut) are three more plain cuts that start and end as they do.
 
     python3 tools/king_moves.py <out dir> [move ...]      contact sheets and the table of checks
 """
@@ -34,7 +35,8 @@ AUTHORED = {"k1": (18, 5, 22), "k2": (10, 4, 26), "k3": (22, 3, 34), "k4": (20, 
             "k6b": (18, 6, 28), "k7": (14, 60, 20), "k8": (40, 74, 50), "kturn": (12, 4, 20), "kg": (16, 4, 24)}
 TIMING = {"k1": (10, 4, 14), "k2": (6, 3, 12), "k3": (12, 3, 18), "k4": (10, 6, 16), "k5": (8, 2, 10), "k6": (7, 3, 12),
           "k6b": (11, 5, 16), "k7": (10, 40, 14), "k8": (30, 74, 36), "kturn": (8, 4, 12), "kg": (10, 4, 16),
-          "kl1": (5, 3, 8), "kl2": (4, 3, 8), "kl3": (5, 3, 9), "kl4": (6, 3, 12), "kc": (24, 4, 22)}          # kl*: the light one-handed chain, written at this pace
+          "kl1": (5, 3, 8), "kl2": (4, 3, 8), "kl3": (5, 3, 9), "kl4": (6, 3, 12), "kc": (24, 4, 22),
+          "kl5": (7, 4, 11), "kl6": (8, 4, 12), "kl7": (6, 3, 11)}          # kl*: the light one-handed chain, written at this pace
 # the grab: `kg_hold` is played from the tick of the catch instead of the rest of kg_b (it starts on kg_b's pose at active tick KG_CATCH);
 # the victim rides the palm (kg_path) until the release at tick KG_THROW of kg_hold
 KG_HOLD, KG_THROW, KG_CATCH = 44, 25, 3
@@ -1028,6 +1030,72 @@ def mv_kl4():
     return m
 
 
+def mv_kl5():
+    """The half-spin cut: he turns away to his right with the blade folded across his body, and whirls on round - a backhand that goes from his right,
+    round behind him, to his left front. The whole turn is in the clip (the root comes round to 0 again), most of it in the four active ticks."""
+    w, a, r = TIMING["kl5"]; m = Move(w + a + r, w); A = w; B = A + a
+    m.k(1, "lin", spin=0); m.k(A - 1, "out", spin=56); m.k(A, "lin", spin=60); m.k(B, "lin", spin=250); m.k(B + 8, "out", spin=360)
+    m.k(A - 1, "out", root=(0, -4.2, -1.0), waist=(8, 27, -2), chest=(6, 31, -3), jaw=(4, 0, 0)); m.k(A, "lin", root=(0, -4.6, -1.2), waist=(8, 28, -2), chest=(6, 33, -3))
+    m.k(A - 1, "out", gaze=0, head=(0, -62, 0)); m.k(A, "lin", gaze=0, head=(0, -66, 0))                 # over the left shoulder, at whoever is before him
+    m.sword(3, "io", g=(60, 11, 15), b=(40, -4, -30)); m.sword(A - 1, "out", g=(69, 10, 16.6), b=(-6, -9, -84)); m.sword(A, "lin", g=(70, 10, 17), b=(-10, -10, -90))
+    m.k(1, "lin", lf=FOOT_L); m.k(3, "io", lf=(3.6, 2.2, -3, 0, 8)); m.k(5, "in", lf=(3.8, 0, -5.5, -4, 0)); m.k(A, "lin", lf=(3.8, 0, -5.5, -4, 0), rf=FOOT_R)
+    m.k(A, "io", leftArm=(-30, 0, 10), leftForearm=(-70, 0, 0))
+    # the whirl: the arm opens as he comes round, the blade trailing the hand
+    m.sword(A + 1.5, "in15", g=(74, 12.5, 12.5), b=(-2, -3, -90)); m.sword(A + 3, "lin", g=(82, 12.5, 11.5), b=(18, -2, -90)); m.sword(B, "lin", g=(85, 12, 11.5), b=(30, -2, -90))
+    m.k(A + 2, "io", waist=(12, 12, 0), chest=(8, 10, 0)); m.k(B, "lin", waist=(12, 4, 2), chest=(6, 2, 2), root=(0, -5.2, -1.0))
+    m.k(A + 1.6, "lin", head=(0, -66, 0)); m.k(A + 2.4, "io", head=(0, 60, 0)); m.k(B, "lin", head=(0, 64, 0), gaze=0)      # the head whips round ahead of the body
+    m.k(A + 1.5, "io", rf=(-4.6, 2.4, 1.5, 14, 8)); m.k(B, "in", rf=(-5.2, 0, 2.5, 22, 0)); m.k(B, "lin", lf=(3.8, 0, -5.5, -4, 0))
+    m.k(A + 2, "out", leftArm=(14, 0, -62), leftForearm=(-22, 0, 0), leftFingers=(0, 0, 30), jaw=(13, 0, 0)); m.k(B, "lin", leftArm=(18, 0, -58), leftForearm=(-24, 0, 0))
+    m.k(A, "lin", flare=0); m.k(A + 2, "out", flare=28); m.k(B, "lin", flare=24); m.k(B + 7, "io", flare=0)
+    # spent: the blade runs on a little, the cloak overtakes him, he comes round to his front
+    m.sword(B + 1.5, "out", g=(88, 12, 12), b=(46, -4, -84)); m.k(B + 1.5, "out", waist=(11, -2, 2), chest=(5, -5, 2))
+    m.k(B + 5, "io", waist=(8, -6, 0), chest=(4, -8, 0), root=(0, -3.4, -0.6), head=(0, 20, 0), gaze=0.5, leftArm=(4, 0, -30), leftForearm=(-26, 0, 0), jaw=(5, 0, 0))
+    m.sword(B + 5, "io", g=(80, 13, 13), b=(50, -10, -40))
+    _step(m, "rf", B + 3, B + 6.5, lift=2.0); _step(m, "lf", B + 6.5, B + 10, lift=1.8)
+    m.rest(B + r, "io")
+    return m
+
+
+def mv_kl6():
+    """The wide sweep: both hands, flat, from far out at his right to far out at his left, the whole body leant into it."""
+    w, a, r = TIMING["kl6"]; m = Move(w + a + r, w); A = w; B = A + a
+    m.k(1.5, "lin", lgrip=0); m.k(5, "io", lgrip=1)
+    m.k(A - 1, "out", root=(-1.2, -6.0, 1.0), waist=(14, 31, -2), chest=(10, 33, -3), jaw=(4, 0, 0)); m.k(A, "lin", root=(-1.3, -6.4, 1.2), waist=(14, 32, -2), chest=(10, 35, -3))
+    m.sword(3, "io", g=(50, 11, 15), b=(60, 6, 30)); m.sword(A - 1, "out", g=(67, 11, 12.8), b=(96, 2, 76)); m.sword(A, "lin", g=(68, 11, 12.5), b=(100, 2, 80))
+    m.k(1, "lin", lf=FOOT_L); m.k(3, "io", lf=(4.0, 2.4, -3.5, -3, 8)); m.k(5.5, "in", lf=(4.4, 0, -7, -5, 0)); m.k(B, "lin", lf=(4.4, 0, -7, -5, 0))
+    m.k(2, "lin", rf=FOOT_R); m.k(A, "io", rf=(-4.8, 0, 2.5, 26, 0))
+    m.sword(A + 2.0, "in15", g=(10, 13.5, 12.5), b=(20, 0, 90)); m.sword(A + 3.0, "lin", g=(-24, 13, 12.5), b=(-36, 0, 90)); m.sword(B, "lin", g=(-56, 11, 12.5), b=(-80, -1, 90))
+    m.k(A + 1.8, "out", waist=(20, -6, 0)); m.k(B, "lin", waist=(22, -30, 3)); m.k(A + 2.5, "io", chest=(13, -10, 0)); m.k(B, "lin", chest=(14, -32, 3))
+    m.k(A + 2.5, "io", root=(0.6, -7.0, -3.0)); m.k(B, "out", root=(1.4, -7.4, -4.0), rf=(-4.4, 0, 3.5, 6, 30), jaw=(14, 0, 0))
+    m.k(A, "lin", wind=(0, 0, 0)); m.k(A + 2, "in", wind=(0, 0, 6)); m.k(B + 3, "out", wind=(0, 0, 0))
+    # the blade carries on round his left and drags him after it
+    m.sword(B + 1.5, "out", g=(-64, 11, 12.2), b=(-98, -3, 86)); m.k(B + 1.5, "out", waist=(22, -34, 3), chest=(14, -36, 3), root=(1.6, -7.6, -4.2))
+    m.sword(B + 6, "io", g=(-40, 12, 12), b=(-66, -12, 50)); m.k(B + 6, "io", waist=(14, -16, 2), chest=(9, -16, 2), root=(0.8, -4.5, -2.4), jaw=(5, 0, 0))
+    m.k(B + 3, "lin", lgrip=1); m.k(B + 6.5, "io", lgrip=0)
+    _step(m, "rf", B + 4, B + 8, lift=2.0); _step(m, "lf", B + 8, B + 11.5, lift=2.0)
+    m.rest(B + r, "io")
+    return m
+
+
+def mv_kl7():
+    """The rising cut: the point trailed in the dust behind his right heel, then up from low at his right to high at his left - it finds whoever has jumped."""
+    w, a, r = TIMING["kl7"]; m = Move(w + a + r, w); A = w; B = A + a
+    m.k(A - 1, "out", root=(-1.0, -6.6, 1.0), waist=(16, 27, -3), chest=(12, 30, -4), jaw=(4, 0, 0)); m.k(A, "lin", root=(-1.0, -7.0, 1.2), waist=(17, 28, -3), chest=(13, 32, -4))
+    m.sword(2.5, "io", g=(110, 13, 12), b=(120, -20, 20)); m.sword(A - 1, "out", g=(146, 12.5, 12.4), b=(164, -17, 46)); m.sword(A, "lin", g=(150, 12.5, 12), b=(168, -17, 50))
+    m.k(1, "lin", lf=FOOT_L); m.k(2.6, "io", lf=(3.8, 2.2, -3, -3, 8)); m.k(4.4, "in", lf=(4.0, 0, -5.5, -4, 0)); m.k(B, "lin", lf=(4.0, 0, -5.5, -4, 0))
+    m.k(A, "io", leftArm=(-46, 0, 10), leftForearm=(-30, 0, 0))
+    m.sword(A + 1.3, "in15", g=(48, 14, 11.5), b=(58, -9, 90)); m.sword(A + 2.2, "lin", g=(4, 13.5, 19), b=(4, 14, 90)); m.sword(B, "lin", g=cart(3, 28, -13), b=(-28, 38, 80))
+    m.k(A + 1.4, "out", waist=(14, -2, 0), root=(0, -5.5, 0)); m.k(B, "lin", waist=(-2, -16, 2), root=(0.4, 0.2, -0.6)); m.k(A + 1.6, "io", chest=(8, 0, 0)); m.k(B, "lin", chest=(-9, -20, 3))
+    m.k(B, "out", rf=(-3.8, 0, 1.2, 8, 22), leftArm=(26, 0, -40), leftForearm=(-26, 0, 0), head=(-8, 0, 0)); m.k(A + 1.4, "out", jaw=(13, 0, 0))
+    # it carries up past his left shoulder, he stands tall under it, and it comes down home
+    m.sword(B + 1.5, "out", g=cart(5.5, 31.5, -11), b=(-44, 50, 74)); m.k(B + 1.5, "out", waist=(-4, -19, 2), chest=(-11, -23, 3), root=(0.4, 0.5, -0.6), head=(-10, 0, 0))
+    m.sword(B + 6, "io", g=_gs(m, 0, (0, -8, -12)), b=(-10, -6, 40)); m.k(B + 6, "io", waist=(2, -6, 0), chest=(0, -6, 0), root=(0, -1.5, 0), head=(0, 0, 0), jaw=(4, 0, 0))
+    _step(m, "lf", B + 4, B + 8, lift=1.8)
+    m.rest(B + r, "io")
+    return m
+
+
+
 # ---- answers to being struck
 def mv_parry():
     """The blade snapped across his front, point down, to take a blow from ahead on its flat; half a step back off it."""
@@ -1167,7 +1235,7 @@ def mv_kslam_hold():
 MOVES = {"k1": mv_k1, "k2": mv_k2, "k3": mv_k3, "k4": mv_k4, "k5": mv_k5, "k6": mv_k6, "k6b": mv_k6b, "k7": mv_k7, "k8": mv_k8, "kturn": mv_kturn,
          "enter": mv_enter, "collapse": mv_collapse, "phase": mv_phase, "parried": mv_parried, "death": mv_death,
          "kg": mv_kg, "kg_hold": mv_kg_hold, "dodge_back": mv_dodge_back, "dodge_left": mv_dodge_left, "dodge_right": mv_dodge_right, "k8_roar": mv_k8_roar,
-         "kl1": mv_kl1, "kl2": mv_kl2, "kl3": mv_kl3, "kl4": mv_kl4, "parry": mv_parry, "flinch": mv_flinch, "stagger": mv_stagger,
+         "kl1": mv_kl1, "kl2": mv_kl2, "kl3": mv_kl3, "kl4": mv_kl4, "kl5": mv_kl5, "kl6": mv_kl6, "kl7": mv_kl7, "parry": mv_parry, "flinch": mv_flinch, "stagger": mv_stagger,
          "kguard_a": mv_kguard_a, "kc": mv_kc, "kimp_hold": mv_kimp_hold, "kslam_hold": mv_kslam_hold}
 
 
@@ -1381,7 +1449,7 @@ SHEET_VIEWS = {"k1": ("front", "top"), "k2": ("front", "top"), "k3": ("front", "
                "k6b": ("front", "top"), "k7": ("front", "side"), "k8": ("front", "side", "top"), "kturn": ("front", "top"), "enter": ("front", "side"),
                "collapse": ("front", "side"), "phase": ("front", "side"), "parried": ("front", "side"), "death": ("front", "side"),
                "kg": ("front", "side", "top"), "kg_hold": ("front", "side"), "dodge_back": ("front", "side"), "dodge_left": ("front", "top"), "dodge_right": ("front", "top"),
-               "k8_roar": ("front", "side"), "kl1": ("front", "top"), "kl2": ("front", "top"), "kl3": ("front", "top"), "kl4": ("front", "side"),
+               "k8_roar": ("front", "side"), "kl1": ("front", "top"), "kl2": ("front", "top"), "kl3": ("front", "top"), "kl4": ("front", "side"), "kl5": ("front", "top"), "kl6": ("front", "top"), "kl7": ("front", "side"),
                "parry": ("front", "side"), "flinch": ("front", "side"), "stagger": ("front", "side"),
                "kc": ("front", "side"), "kguard_a": ("front", "side"), "kimp_hold": ("front", "side"), "kslam_hold": ("front", "side")}
 
