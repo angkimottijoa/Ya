@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [5, 5, 0]
-LABEL = "v5.5"            # the version players see (pack names, Codex title, file name)
+VERSION = [5, 6, 0]
+LABEL = "v5.6"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -951,9 +951,9 @@ def titan(name, en, ko, rig, anims, health, box, egg, bounds, hide):
 import titans as TT, king_moves as KM, serpent_moves as SM
 _K, _S = TT.king(), TT.serpent()
 _bit = lambda i: f"math.mod(math.floor(query.property('bw:parts') / {2 ** i}), 2) < 1"
-titan("thorn_king", "Thorn-Crowned King", "가시관의 폐왕", _K, {"idle": TT.king_idle(), "walk": TT.king_walk(), **KM.clips(_K)}, 1000, (2.0, 7.2), ("#1c1a24", "#8fd8ff"), (16, 12),
+titan("thorn_king", "Thorn-Crowned King", "가시관의 폐왕", _K, {"idle": TT.king_idle(), "walk": TT.king_walk(), **KM.clips(_K)}, 1600, (2.0, 7.2), ("#1c1a24", "#8fd8ff"), (16, 12),
       {f"crown{i}": f"query.property('bw:crown') > {i}" for i in range(12)})          # the crown is his stance: its thorns break off one by one
-titan("coil_sovereign", "Coil Sovereign", "나선의 사왕", _S, {"idle": TT.serpent_idle(), **SM.clips(_S)}, 1200, (4.0, 9.0), ("#6a1a16", "#ffb040"), (24, 14),
+titan("coil_sovereign", "Coil Sovereign", "나선의 사왕", _S, {"idle": TT.serpent_idle(), **SM.clips(_S)}, 1900, (4.0, 9.0), ("#6a1a16", "#ffb040"), (24, 14),
       {**{f"scythe{i}*": _bit(i) for i in range(4)}, **{k: _bit(4) for k in ("*Arm2", "*Fingers2", "*Thumb2")}})
 _r = lambda v: [round(float(q), 3) for q in v]
 _tracks = lambda T: {k: [[t, _r(a), _r(b), r] for t, a, b, r in v] for k, v in T.items()}

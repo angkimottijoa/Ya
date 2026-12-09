@@ -30,7 +30,7 @@ ok(r.hurt > 3, "king: a standing player is hit");
 // 2. the same, with the player far back and to the side at times: charge and spikes appear
 r = fight("bw:thorn_king", 1000, 180, (p, m, i) => { if (i % 400 === 0) p.location = { x: m.location.x + 3, y: 0, z: m.location.z - 11 }; });
 console.log("king far:", JSON.stringify(r.seen));
-ok(r.seen.k4_a || r.seen.k7_a, "king: a ranged answer (k4 or k7)");
+ok(r.seen.k4_a || r.seen.k7_a || r.seen.kl3_a, "king: a ranged answer (dash, k4 or k7)");
 // 3. hurting him: stance breaks, the phase turns at half, the ultimate comes at a quarter
 r = fight("bw:thorn_king", 1000, 240, (p, m, i) => { if (i > 80 && i % 6 === 0 && m.isValid) m.applyDamage(9, { cause: "entityAttack", damagingEntity: p }); });
 console.log("king hurt:", JSON.stringify(r.seen), "hp", r.m.hp, "props", JSON.stringify(r.m.properties));

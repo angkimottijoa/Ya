@@ -16,11 +16,11 @@ import { CLASSES } from "./moves.js";
 export const KING = "bw:thorn_king", SERPENT = "bw:coil_sovereign";
 const UP = { x: 0, y: 1, z: 0 };
 const WHITE = [1, 1, 1], RED = [1, 0.08, 0.08], GREEN = [0.35, 1, 0.3], COLD = [0.55, 0.85, 1], LAVA = [1, 0.5, 0.15];
-const LIGHT = 10, HEAVY = 18;                     // raw damage (about 3 and 8 through plain diamond armour)
+const LIGHT = 14, HEAVY = 26;                     // raw damage (a boss: diamond armour does not make it safe)
 
 const KIND = {
-  [KING]: { key: "king", name: "가시관의 폐왕", stance: 90, parry: 15, body: 1.1, top: 7, speed: 0.2, turn: 11, keep: 4.4, tint: COLD, headUp: 6.2, dodge: [0.42, 0.52, 0.62], dodgeCd: 30, slide: 4.6, guard: [0.45, 0.55, 0.65], guardCd: 24 },
-  [SERPENT]: { key: "serpent", name: "나선의 사왕", stance: 110, parry: 8, body: 3.0, top: 4, speed: 0.16, turn: 8, keep: 6.0, tint: LAVA, headUp: 9, dodge: [0.34, 0.44, 0.54], dodgeCd: 36, slide: 5.2, guard: [0.35, 0.45, 0.55], guardCd: 30 },
+  [KING]: { key: "king", name: "가시관의 폐왕", stance: 120, parry: 12, body: 1.1, top: 7, speed: 0.3, turn: 26, keep: 4.2, tint: COLD, headUp: 6.2, dodge: [0.5, 0.6, 0.7], dodgeCd: 26, slide: 4.6, guard: [0.55, 0.65, 0.75], guardCd: 20 },
+  [SERPENT]: { key: "serpent", name: "나선의 사왕", stance: 145, parry: 7, body: 3.0, top: 4, speed: 0.26, turn: 20, keep: 5.6, tint: LAVA, headUp: 9, dodge: [0.42, 0.52, 0.62], dodgeCd: 30, slide: 5.2, guard: [0.45, 0.55, 0.65], guardCd: 24 },
 };
 
 // ---- small geometry -------------------------------------------------------------------------------------------------
@@ -240,15 +240,15 @@ function spot(mob, b, c, radius, delay, raw, color, o = {}) {
 const sw = (raw, o) => (x, e) => sweep(x.mob, x.b, x.id, e, raw, o);
 const M = {
   // ---------------- the King: the plain cuts (fast; a hit breaks their preparation)
-  kl1: { light: true, pitch: 1.1, lunge: 1.2, tick: sw(8), swing: 1.25 },
-  kl2: { light: true, pitch: 1.2, lunge: 1.0, tick: sw(8), swing: 1.35 },
-  kl3: { light: true, pitch: 1.0, lunge: 2.2, tick: sw(9), swing: 1.15 },
-  kl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(11), swing: 1.0, land: x => quake(x, 3, 0.5) },
+  kl1: { light: true, pitch: 1.1, lunge: 1.2, tick: sw(12), swing: 1.25 },
+  kl2: { light: true, pitch: 1.2, lunge: 1.0, tick: sw(12), swing: 1.35 },
+  kl3: { light: true, pitch: 1.0, lunge: 2.2, tick: sw(13), swing: 1.15 },
+  kl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(16), swing: 1.0, land: x => quake(x, 3, 0.5) },
   // ---------------- the Sovereign's plain rakes
-  sl1: { light: true, pitch: 1.2, lunge: 1.0, tick: sw(7), swing: 1.4 },
-  sl2: { light: true, pitch: 1.3, lunge: 1.0, tick: sw(7), swing: 1.45 },
-  sl3: { light: true, pitch: 1.0, lunge: 2.4, tick: sw(9), swing: 1.2 },
-  sl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(11), swing: 1.0, land: x => quake(x, 3, 0.5) },
+  sl1: { light: true, pitch: 1.2, lunge: 1.0, tick: sw(11), swing: 1.4 },
+  sl2: { light: true, pitch: 1.3, lunge: 1.0, tick: sw(11), swing: 1.45 },
+  sl3: { light: true, pitch: 1.0, lunge: 2.4, tick: sw(13), swing: 1.2 },
+  sl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(16), swing: 1.0, land: x => quake(x, 3, 0.5) },
   // ---------------- the King
   k1: { tell: WHITE, pitch: 0.7, a: x => dots(x.dim, arcMarks(x.mob, x.b, 3.2, 5.8, -75, 75, 12), WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.75 },
   k2: { tell: WHITE, pitch: 0.95, a: x => dots(x.dim, arcMarks(x.mob, x.b, 3.2, 5.6, 70, -60, 8), WHITE, x.w / 20), tick: sw(LIGHT), swing: 0.9 },
@@ -468,8 +468,9 @@ function start(mob, b, step, last, fast = 0) {
   const delayed = step.endsWith("+"), id = delayed ? step.slice(0, -1) : step, spec = M[id], tm = b.D.timing[id];
   if (!spec || !tm) { b.next = now() + 10; return; }
   let [w, act, r] = tm;
-  if (fast) w = Math.min(w, fast);                                                  // a riposte or a counter: straight in
-  if (id === "s6" && b.queue.length === 0 && b.chain) w = Math.max(w, 20);          // a red blow inside a string: never quicker than a dodge comes back
+  if (fast) w = Math.min(w, fast);
+  if (b.phase >= 2) { w = spec.light ? Math.max(2, w - (b.phase >= 3 ? 2 : 1)) : Math.round(w * (b.phase >= 3 ? 0.75 : 0.88)); }     // angrier, quicker                                                  // a riposte or a counter: straight in
+  if (id === "s6" && b.queue.length === 0 && b.chain) w = Math.max(w, 14);          // a red blow inside a string: never quicker than a dodge comes back
   if (b.phase >= 3) r = Math.round(r * 0.85);
   const r0 = alive(b.target) ? readOf(b, b.target) : null;
   const bait = !delayed && !spec.hold && !spec.ult && r0 && r0.early > 0.4 && Math.random() < r0.early * 0.8;      // they dodge too soon: it waits for it
@@ -488,7 +489,14 @@ function runMove(mob, b, t) {
   const m = b.move, x = ctx(mob, b);
   if (m.stage === "a") {
     const e = t - m.t0, total = m.w + m.hold;
-    if (e < total - m.lock && alive(b.target)) turn(mob, b, b.target, b.K.turn);
+    if (e < total - m.lock && alive(b.target)) turn(mob, b, b.target, m.spec.light ? 50 : b.K.turn);      // a plain cut snaps round onto its prey
+    if (m.dash && alive(b.target) && Math.hypot(b.target.location.x - mob.location.x, b.target.location.z - mob.location.z) > b.K.body + 2.4) {                     // the dash: across the ground in six ticks, light streaming behind
+      const f = fwdOf(b.yaw), l = mob.location, n = { x: l.x + f.x * m.dash, y: l.y, z: l.z + f.z * m.dash }, dim = mob.dimension;
+      if (clear(dim, { x: n.x + f.x * b.K.body, y: n.y + 0.6, z: n.z + f.z * b.K.body }) && clear(dim, { x: n.x, y: n.y + 1.5, z: n.z })) face(mob, b, n); else m.dash = 0;
+      streak(dim, { x: l.x - f.x * 1.5, y: l.y + b.K.headUp * 0.5, z: l.z - f.z * 1.5 }, { x: f.x, y: 0, z: f.z }, 4, b.K.tint);
+      embers(dim, { x: l.x, y: l.y + 0.2, z: l.z }, b.K.tint); if (e % 2 === 0) ring(dim, { x: l.x, y: l.y + 0.15, z: l.z }, UP, b.K.body + 0.6, 0.25, WHITE);
+      if (e === 0) { sfx(mob, "bw.swing_heavy", 1, 1.4); sfx(mob, "bw.thud", 0.8, 1.2); }
+    }
     if (e >= total) { m.stage = "b"; m.tb = t; m.until = t + m.act + m.r; m.from = { ...mob.location }; play(mob, b, m.id + "_b"); m.spec.go?.(x); if (m.spec.swing) sfx(mob, "bw.swing_heavy", 1, m.spec.swing); }
     else return;
   }
@@ -505,6 +513,13 @@ function runMove(mob, b, t) {
   }
   if (e === m.act) {
     m.spec.done?.(x);
+    if ((m.wheel || m.id === "kturn" || m.id === "s3") && alive(b.target) && !b.phaseDue && !b.ultDue) {     // it came round: it stays round, and presses on
+      const tg = b.target, dd = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z);
+      b.yaw = yawTo(tg.location.x - mob.location.x, tg.location.z - mob.location.z); face(mob, b);
+      const P = b.K.key === "king" ? "kl" : "sl";
+      if (dd < 7.5 && b.D.timing[P + "1"] && !b.queue.length) b.queue = Math.random() < 0.5 ? [P + "1", P + "2"] : [P + "2", P + "1", P + "3"];
+      m.until = Math.min(m.until, t + 2);
+    }
     if (m.spec.light && b.queue.length && !b.phaseDue && !b.ultDue) m.until = Math.min(m.until, t + 3);      // the next cut grows out of this one
   }
   if (e === m.act + 2 && !m.hit && alive(b.target)) {      // a miss: how did they get out of it?
@@ -526,7 +541,7 @@ function runMove(mob, b, t) {
       if (f && f !== m.id) b.queue = [f];
     }
     if (b.queue.length && !b.phaseDue && !b.ultDue) { b.chain = true; start(mob, b, b.queue.shift(), b.queue.length === 0); }
-    else { b.queue = []; b.chain = false; rest(mob); b.next = t + (b.phase >= 2 ? 6 : 10) + Math.floor(Math.random() * 6); }
+    else { b.queue = []; b.chain = false; rest(mob); b.next = t + (b.phase >= 2 ? 2 : 4) + Math.floor(Math.random() * 5); }
   }
 }
 
@@ -539,7 +554,7 @@ function turn(mob, b, target, rate) {
 function walk(mob, b, target, dist) {
   if (dist <= b.K.keep) return;
   b.walkedAt = now();
-  const f = fwdOf(b.yaw), l = mob.location, dim = mob.dimension, s = b.K.speed * (dist > 12 ? 1.8 : dist > 8 ? 1.3 : 1);
+  const f = fwdOf(b.yaw), l = mob.location, dim = mob.dimension, s = b.K.speed * (dist > 12 ? 1.6 : dist > 8 ? 1.25 : 1);
   if (now() % 6 === 0) { const q = { x: l.x - f.x * b.K.body, y: l.y + 0.1, z: l.z - f.z * b.K.body }; embers(dim, q, b.K.tint); if (dist > 12) ring(dim, q, UP, b.K.body + 0.5, 0.3, b.K.tint); }
   let n = { x: l.x + f.x * s, y: l.y, z: l.z + f.z * s };
   const lead = { x: n.x + f.x * b.K.body, y: n.y, z: n.z + f.z * b.K.body };
@@ -574,6 +589,11 @@ function choose(mob, b, target, t) {
     if (steps.length > 1) { b.queue = steps.slice(1); b.idleSince = t; start(mob, b, steps[0], false, 3); return; }
     if (!c.front) steps = [king ? "kturn" : "s3"];
   }
+  else if (d > 7 && d < 20 && c.front && t - (b.dashAt ?? -99) > 36 && Math.abs(target.location.y - l.y) < 3 && b.D.timing[king ? "kl3" : "sl3"]) {      // too far: it is on them in a heartbeat
+    b.dashAt = t; b.idleSince = t; const P = king ? "kl" : "sl";
+    b.queue = Math.random() < 0.7 ? [P + "1", P + "2"] : [P + "2", P + "4"]; start(mob, b, P + "3", false, 6);
+    b.move.dash = Math.max(0, d - b.K.body - 2.6) / 6; return;
+  }
   else if (low && d > 7 && d < 15 && c.lane(10)) steps = [king ? "k4" : "s5"];        // it smells weakness: it closes in at once
   else if (r.guard > 0.5 && st.guarding && d < 6.5 && c.front && Math.random() < 0.45 && !["kg", "k6", "s6", "s10"].includes(b.last)) {      // a wall of a guard: take hold of it
     const g = king ? (Math.random() < 0.6 ? "kg" : "k6") : (!c.tailCut && d > 4.5 ? "s10" : "s6");
@@ -582,11 +602,11 @@ function choose(mob, b, target, t) {
   else if (king) {
     if (b.nearSince > 0 && t - b.nearSince > 50) { steps = b.last === "k5" ? null : ["k5"]; if (!steps) { backstep(mob, b); return; } }
     else if (guardFor > 30 && d < 6 && c.front && b.last !== "k6" && b.last !== "kg") steps = [b.D.timing.kg && Math.random() < 0.6 ? "kg" : "k6"];
-    else if (b.backSince > 0 && t - b.backSince > 60) steps = ["kturn"];
+    else if (b.backSince > 0 && t - b.backSince > 6) steps = ["kturn"];
     else if (b.farSince > 0 && t - b.farSince > 100 && d <= 12 && t - (b.rangedAt ?? -999) > 200 && t - b.ultAt > 200) { steps = ["k7"]; b.rangedAt = t; }
   } else {
     if (c.scythes > 0 && t - b.lastS4 > 400 && d > 4 && d < 14) steps = ["s4"];
-    else if (b.backSince > 0 && t - b.backSince > 40) steps = ["s3"];
+    else if (b.backSince > 0 && t - b.backSince > 6) steps = ["s3"];
   }
   if (!steps) {
     const known = q => q.steps.every(x => typeof x !== "string" || b.D.timing[x.replace("+", "")]);
@@ -614,6 +634,18 @@ function backstep(mob, b) {            // the King gives ground when someone wil
   for (let i = 1; i <= 8; i++) after(i, () => { if (!alive(mob) || b.move) return; const n = { x: mob.location.x - f.x * 0.3, y: l.y, z: mob.location.z - f.z * 0.3 }; if (clear(mob.dimension, { x: n.x - f.x * 1.2, y: n.y + 0.5, z: n.z - f.z * 1.2 })) face(mob, b, n); });
 }
 
+/** Struck from behind: it wheels round at once with a blow that covers its back (or, now and then, springs clear). */
+function wheel(mob, b, who, t) {
+  b.target = who; b.queue = [];
+  const l = mob.location, dx = who.location.x - l.x, dz = who.location.z - l.z, d = Math.hypot(dx, dz) || 1, king = b.K.key === "king";
+  if (Math.random() < 0.25 && t - b.dodgeAt > 20) { b.dodgeAt = -999; dodge(mob, b, { x: -dx / d, z: -dz / d }, t); b.counter = true; return true; }
+  const back = king ? "kturn" : "s3";
+  if (d < (king ? 6 : 6.5) && b.D.timing[back]) { b.idleSince = t; start(mob, b, back, true, 4); b.move.wheel = true; sfx(mob, "bw.swing_heavy", 1, 1.3); return true; }
+  b.yaw = yawTo(dx, dz); face(mob, b);                // farther off: it simply faces them, and the next choice is made at once
+  starburst(mob.dimension, { x: l.x, y: l.y + b.K.headUp * 0.6, z: l.z }, 2.4, b.K.tint); sfx(mob, "bw.swing", 1, 0.9);
+  b.next = Math.min(b.next, t + 1); b.lockUntil = 0;
+  return false;
+}
 /** A sidestep round its prey, without the dodge's evasion: it shifts its angle. */
 function step(mob, b, target, t) {
   const l = mob.location, dx = target.location.x - l.x, dz = target.location.z - l.z, d = Math.hypot(dx, dz) || 1, s = (b.strafe = b.strafe ? -b.strafe : 1);
@@ -637,7 +669,7 @@ REACH.parry = (mob, player, st) => {
   const b = brains.get(mob.id), t = now();
   if (!b || !alive(player) || !canGuard(b, t) || t - b.parryAt < b.K.guardCd) return false;
   const f = fwdOf(b.yaw), dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, gap = Math.hypot(dx, dz) || 1;
-  if ((dx * f.x + dz * f.z) / gap < 0.25) return false;                        // only what it sees coming
+  if ((dx * f.x + dz * f.z) / gap < (t - (b.behindAt ?? -99) < 60 ? -0.6 : -0.1)) return false;      // what it sees coming, or feels at its back once struck there
   const r = readOf(b, player), pressed = r.swings.filter(q => t - q < 60).length;
   const cut = CLASSES[classify(player)?.cls]?.parryCut ?? 1;
   if (Math.random() >= Math.min(0.85, (b.K.guard[Math.min(2, b.phase - 1)] + pressed * 0.04) * cut)) return false;
@@ -657,12 +689,13 @@ REACH.parry = (mob, player, st) => {
 };
 /** Struck: for a moment it cannot begin a blow, and a plain cut it was preparing is broken off. */
 function struck(mob, b, t, big) {
-  if (t >= b.lockAgain) { b.lockUntil = t + (big ? 26 : 18); b.lockAgain = b.lockUntil + 24; }      // (and not again at once, or a combo would hold it forever)
+  if (t >= b.lockAgain) { b.lockUntil = t + (big ? 10 : 5); b.lockAgain = b.lockUntil + 40; }       // a giant shrugs most of it off
   const m = b.move;
   if (b.state !== "idle" || t < b.flinchAgain) return;
-  if (m && !(m.stage === "a" && m.spec.light) && !(big && m.stage === "b" && t >= m.tb + m.act && !m.grabbed)) return;     // a heavy blow is not stopped; a big hit may catch its recovery
+  if (!big) return;                                                                 // a plain hit does not stop a giant; only a heavy blow does
+  if (m && !(m.stage === "a" && m.spec.light) && !(m.stage === "b" && t >= m.tb + m.act && !m.grabbed)) return;     // a heavy blow is not stopped; a big hit may catch its recovery
   if (!m && !big) return;
-  b.move = null; b.queue = []; b.flinchAgain = t + 30;
+  b.move = null; b.queue = []; b.flinchAgain = t + 60;
   busy(mob, b, "flinch", big ? 16 : 9, big ? "stagger" : "flinch");
   sfx(mob, "bw.hit", 0.8, 0.7);
 }
@@ -769,6 +802,8 @@ world.afterEvents.entityHurt.subscribe(ev => {
     } else if (mob.typeId === SERPENT) bonus = -dmg * 0.2;
     if (b.move?.spec.ult && b.move.stage === "a") stanceMult *= 1.5;
     if (b.state !== "down") b.stance -= dmg * 0.62 * stanceMult;
+    { const f = fwdOf(b.yaw), dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, g = Math.hypot(dx, dz) || 1;
+      if ((dx * f.x + dz * f.z) / g < 0.3) { b.behind = player; b.behindAt = t; } }                // struck from the side or behind: it wheels round (think)
     const w = classify(player), big = dmg >= 13 || (w && (w.cls === "greatsword" || w.cls === "axe" || w.cls === "mace"));
     struck(mob, b, t, !!big);
   }
@@ -870,9 +905,11 @@ function think(mob, t) {
   }
   const g = t - (b.walkedAt ?? -99) < 3 ? (Math.hypot(tg0(b).x - mob.location.x, tg0(b).z - mob.location.z) > 12 ? 1.3 : 1) : 0;     // the legs: the game does not see a scripted walk
   if (g !== b.gait) { b.gait = g; setProp(mob, "bw:gait", g); }
+  if (b.move && b.behind && t - b.behindAt < 30 && b.move.spec.light && (b.move.stage === "a" || t >= b.move.tb + b.move.act)) { b.move = null; b.queue = []; }   // a plain cut gives way: it wheels instead
   if (b.move) { runMove(mob, b, t); return; }
   if (b.phaseDue) { phaseTurn(mob, b, t); return; }
   const tg = b.target, d = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z);
+  if (b.behind && alive(b.behind) && t - b.behindAt < 30) { const who = b.behind; b.behind = null; if (wheel(mob, b, who, t)) return; }
   if (t < b.next || t < b.lockUntil) { turn(mob, b, tg, b.K.turn); walk(mob, b, tg, d); return; }
   if (Math.abs(tg.location.y - mob.location.y) > 6) { turn(mob, b, tg, b.K.turn); return; }
   choose(mob, b, tg, t);
