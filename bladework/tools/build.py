@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [5, 0, 0]
-LABEL = "v5.0"            # the version players see (pack names, Codex title, file name)
+VERSION = [5, 1, 0]
+LABEL = "v5.1"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -729,8 +729,13 @@ k3 = '"variable.map_angle = math.clamp(1 - variable.player_x_rotation / 45.1, 0.
 k4 = '"controller.render.player.first_person": "variable.is_first_person && !query.is_spectator"'
 k5 = '"cape": "animation.player.cape",'
 assert all(src.count(k) == 1 for k in (k3, k4, k5)), "vanilla player.entity.json layout changed"
-src = src.replace(k3, k3 + ',\n          "variable.bw_fp = math.clamp(1 - variable.player_x_rotation / 105, 0.0, 1.0);"')
-src = src.replace(k4, k4.replace("player.first_person", "bw.first_person_body"))
+# ...but only while one of this pack's weapons is held: with anything else in hand (a block, a tool, food, a bow) the
+# game's own first-person hand and item are shown, exactly as without the pack. (variable.bw_plain says which.)
+held_ = ", ".join(f"'{i}'" for i in sorted(weapon_table))
+src = src.replace(k3, k3 + ',\n          "variable.bw_fp = math.clamp(1 - variable.player_x_rotation / 105, 0.0, 1.0);"'
+                  + f',\n          "variable.bw_plain = !query.is_item_name_any(\'slot.weapon.mainhand\', 0, {held_});"')
+src = src.replace(k4, k4.replace("player.first_person", "bw.first_person_body").replace('!query.is_spectator"', '!query.is_spectator && !variable.bw_plain"')
+                  + '\n        },\n        {\n          ' + k4.replace('!query.is_spectator"', '!query.is_spectator && variable.bw_plain"'))
 src = src.replace(k5, k5 + '\n        "bw_fp_body": "animation.bw.fp_body",')
 write(os.path.join(JP, "entity", "player.entity.json"), src)
 vis = [{"*": True}, {"helmet": "variable.helmet_layer_visible"}, {"leftLegging": "variable.leg_layer_visible"},
@@ -755,8 +760,12 @@ i = ctl.index('"controller.animation.player.root"'); i = ctl.index('"first_perso
 j, depth = i + len('"animations": ['), 1
 while depth:
     depth += {"[": 1, "]": -1}.get(ctl[j], 0); j += 1
-fp_state = ['"bw_fp_body"', '"humanoid_base_pose"', '"move.arms"', '"move.legs"', '"holding"',
-            '{ "sneaking": "query.is_sneaking && !query.is_sleeping" }', '"bob"']
+own_ = [("bw_fp_body", "1"), ("humanoid_base_pose", "1"), ("move.arms", "1"), ("move.legs", "1"), ("holding", "1"),
+        ("sneaking", "query.is_sneaking && !query.is_sleeping"), ("bob", "1")]
+fp_state = [json.dumps({n: f"!variable.bw_plain && ({c})" if c != "1" else "!variable.bw_plain"}) for n, c in own_]
+for e_ in json.loads(ctl[i + len('"animations": '):j]):          # the game's own first-person list, for everything else
+    n, c = (e_, "1") if isinstance(e_, str) else next(iter(e_.items()))
+    fp_state.append(json.dumps({n: f"variable.bw_plain && ({c})" if c != "1" else "variable.bw_plain"}))
 ctl = ctl[:i] + '"animations": [ ' + ", ".join(fp_state) + " ]" + ctl[j:]
 write(os.path.join(JP, "animation_controllers", "player.animation_controllers.json"), ctl)
 
