@@ -179,6 +179,7 @@ function strike(mob, b, p, raw, o = {}) {
   if (raw >= HEAVY) b.safe.set(p.id, t + 12);
   if (o.heavy !== false && raw >= HEAVY) shake(p, 0.9, 0.3);
   if (hit !== false && b.move) b.move.hit = true;
+  if (b.K.key === "serpent" && b.move?.spec.light && b.move.id !== "sl6" && getState(p).guarding) b.offhand = true;      // one hand stopped: three more
   return hit !== false;
 }
 /** Replays this tick's share of a move's track (two samples a tick) against everyone near. */
@@ -427,10 +428,18 @@ const M = {
   kl2: { light: true, pitch: 1.2, lunge: 1.0, tick: sw(12), swing: 1.35 },
   kl3: { light: true, pitch: 1.0, lunge: 2.2, tick: sw(13), swing: 1.15 },
   kl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(16), swing: 1.0, land: x => { quake(x, 3, 0.5); if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "low", half: 40, range: 12, raw: 12 }); } },
+  kl5: { light: true, spin: true, noTurn: true, pitch: 0.95, lunge: 0.6, tick: sw(14), swing: 1.05,                                     // the half-spin: for whoever is at his flank
+         land: x => { if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "ring", range: 7, raw: 10, speed: 0.9, from: 2 }); } },
+  kl6: { light: true, pitch: 0.85, lunge: 0.8, tick: sw(14), swing: 0.95,                                                                    // the wide flat sweep: for one circling him
+         land: x => { if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "arc", half: 75, range: 11, raw: 10, speed: 1.2 }); } },
+  kl7: { light: true, pitch: 1.15, lunge: 0.8, tick: sw(13), swing: 1.2 },                                                                    // the rising cut: for one in the air
   // ---------------- the Sovereign's plain rakes
   sl1: { light: true, pitch: 1.2, lunge: 1.0, tick: sw(11), swing: 1.4 },
   sl2: { light: true, pitch: 1.3, lunge: 1.0, tick: sw(11), swing: 1.45 },
   sl3: { light: true, pitch: 1.0, lunge: 2.4, tick: sw(13), swing: 1.2 },
+  sl5: { light: true, noTurn: true, pitch: 1.6, rattle: true, tick: (x, e) => sweep(x.mob, x.b, "sl5", e, 12, { only: s => !x.b.tailCut || Math.hypot(s[2][0], s[2][2]) <= 4.6 }), swing: 1.6 },   // the tail, out of nowhere
+  sl6: { light: true, pitch: 1.5, lunge: 0.6, tick: sw(12), swing: 1.5 },                                                                    // the other hand, while the first is held
+  sl7: { light: true, pitch: 1.0, lunge: 0.6, swing: 1.1, tick: (x, e) => { if (e > 0 && (x.b.D.SL7_HITS ?? []).includes(e)) x.b.struck.clear(); sweep(x.mob, x.b, x.id, e, 12); } },
   sl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(16), swing: 1.0, land: x => { quake(x, 3, 0.5); if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "low", half: 45, range: 12, raw: 12 }); } },
   // ---------------- the King
   k1: { tell: WHITE, pitch: 0.7, a: x => dots(x.dim, arcMarks(x.mob, x.b, 3.2, 5.8, -75, 75, 12), WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.75,
@@ -675,6 +684,8 @@ const STRINGS = {
     L("pair", near, "kl1", "kl2"), L("trio", near, "kl1", "kl2", "kl3"), L("chop", near, "kl2", "kl1", "kl4"), L("late", near, "kl1", "kl2+", "kl3"),
     L("cut-fall", c => near(c) && c.p >= 2, "kl1", "kl2", "k3"), L("cut-seize", c => near(c) && c.p >= 2, "kl1", "kl2", "kg"), L("four", c => near(c) && c.p >= 2, "kl1", "kl2", "kl3", "kl4"),
     L("step-in", mid, "kl3", "kl1", "kl2"), L("lunge", mid, "kl3", "kl4"),
+    L("cut-spin", near, "kl1", "kl5"), L("sweep-chop", near, "kl6", "kl4"), L("rise-fall", near, "kl7", "kl4"), L("chop-rise", near, "kl2", "kl7", "kl1"),
+    L("whirl", c => near(c) && c.p >= 2, "kl1", "kl6", "kl5", "kl4"), L("rise-spin", c => near(c) && c.p >= 2, "kl7", "kl5", "kl3"),
     S("cut", c => c.d < 7.5, "k1"), S("return", c => c.d < 7.5, "k1", "k2"), S("fall", c => c.d < 7.5, "k3"), S("charge", c => c.d >= 7 && c.d <= 14 && c.lane(10), "k4", "k3"),
     S("grab", c => c.d < 6.2 && c.front, "kg"), S("cut-grab", c => c.p >= 2 && c.d < 7 && c.front, "k2", "kg"),
     S("three", c => c.p >= 2 && c.d < 7.5, "k1", "k2", "k3+"), S("feint", c => c.p >= 2 && c.d >= 5 && c.d <= 13 && c.lane(10), "k6b"), S("rush", c => c.p >= 2 && c.d >= 7 && c.d <= 14 && c.lane(10), "k4", "k1"),
@@ -686,6 +697,8 @@ const STRINGS = {
     L("rakes", near, "sl1", "sl2"), L("flurry", near, "sl1", "sl2", "sl3"), L("cross", near, "sl2", "sl1", "sl4"), L("late", near, "sl1", "sl2+", "sl3"),
     L("rake-slam", c => near(c) && c.p >= 2, "sl1", "sl2", "s2"), L("rake-snare", c => near(c) && c.p >= 2 && !c.tailCut, "sl1", "sl2", "s10"), L("frenzy", c => near(c) && c.p >= 2, "sl1", "sl2", "sl1", "sl3", "sl4"),
     L("strike-in", mid, "sl3", "sl1", "sl2"), L("lunge", mid, "sl3", "sl4"),
+    L("rake-flick", c => near(c) && !c.tailCut, "sl1", "sl5", "sl2"), L("flick-rake", c => near(c) && !c.tailCut, "sl2", "sl5", "sl3"), L("twist", near, "sl7", "sl4"),
+    L("rake-twist", near, "sl1", "sl7"), L("coil-frenzy", c => near(c) && c.p >= 2 && !c.tailCut, "sl1", "sl5", "sl7", "sl6", "sl4"),
     S("rake", c => c.d < 8 && c.front, c => (c.p >= 2 ? "s1" : "s1x")), S("rake-sweep", c => c.d < 8 && c.front, c => (c.p >= 2 ? "s1" : "s1x"), "s3"), S("slam", c => c.d < 8 && c.front, "s2"),
     S("sweep", c => c.d < 7 && !c.front, "s3"), S("rain", c => c.scythes > 0, "s4"), S("bite", c => c.d >= 6 && c.d <= 16 && c.lane(14), "s5"), S("breath", c => c.d >= 5 && c.d <= 12, "s7"),
     S("whip", c => c.d >= 4.5 && c.d <= 11 && c.front, "s9"), S("snare", c => !c.tailCut && c.d >= 4.5 && c.d <= 10.5 && c.front && c.lane(9), "s10"),
@@ -705,6 +718,7 @@ function start(mob, b, step, last, fast = 0) {
   if (!spec || !tm) { b.next = now() + 10; return; }
   let [w, act, r] = tm;
   if (!b.D.timing[id] && spec.charged) w = 24;                                    // (borrowed clip: the long draw is held on its pose)
+  if (spec.light && !fast) w += 2;                                                 // the plain cuts: quick, but a beat to see them coming
   if (fast) w = Math.min(w, fast);
   if (b.phase >= 2) { w = spec.light ? Math.max(2, w - (b.phase >= 3 ? 2 : 1)) : Math.round(w * (b.phase >= 3 ? 0.75 : 0.88)); }     // angrier, quicker                                                  // a riposte or a counter: straight in
   if (id === "s6" && b.queue.length === 0 && b.chain) w = Math.max(w, 14);          // a red blow inside a string: never quicker than a dodge comes back
@@ -728,7 +742,7 @@ function runMove(mob, b, t) {
   const m = b.move, x = ctx(mob, b);
   if (m.stage === "a") {
     const e = t - m.t0, total = m.w + m.hold;
-    if (e < total - m.lock && alive(b.target)) turn(mob, b, b.target, m.spec.light ? 50 : b.K.turn);      // a plain cut snaps round onto its prey
+    if (e < total - m.lock && alive(b.target) && !m.spec.noTurn) turn(mob, b, b.target, m.spec.light ? 32 : b.K.turn);      // a plain cut snaps round onto its prey
     if (m.dash && alive(b.target) && Math.hypot(b.target.location.x - mob.location.x, b.target.location.z - mob.location.z) > b.K.body + 2.4) {                     // the dash: across the ground in six ticks, light streaming behind
       const f = fwdOf(b.yaw), l = mob.location, n = { x: l.x + f.x * m.dash, y: l.y, z: l.z + f.z * m.dash }, dim = mob.dimension;
       if (clear(dim, { x: n.x + f.x * b.K.body, y: n.y + 0.6, z: n.z + f.z * b.K.body }) && clear(dim, { x: n.x, y: n.y + 1.5, z: n.z })) face(mob, b, n); else m.dash = 0;
@@ -752,14 +766,18 @@ function runMove(mob, b, t) {
   }
   if (e === m.act) {
     m.spec.done?.(x);
-    if ((m.wheel || m.id === "kturn" || m.id === "s3") && alive(b.target) && !b.phaseDue && !b.ultDue) {     // it came round: it stays round, and presses on
+    if ((m.wheel || m.id === "kturn" || m.id === "s3" || m.spec.spin) && alive(b.target) && !b.phaseDue && !b.ultDue) {     // it came round: it stays round, and presses on
       const tg = b.target, dd = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z);
       b.yaw = yawTo(tg.location.x - mob.location.x, tg.location.z - mob.location.z); face(mob, b);
       const P = b.K.key === "king" ? "kl" : "sl";
       if (dd < 7.5 && b.D.timing[P + "1"] && !b.queue.length) b.queue = Math.random() < 0.5 ? [P + "1", P + "2"] : [P + "2", P + "1", P + "3"];
       m.until = Math.min(m.until, t + 2);
     }
-    if (m.spec.light && b.queue.length && !b.phaseDue && !b.ultDue) m.until = Math.min(m.until, t + 3);      // the next cut grows out of this one
+    if (m.spec.light && b.offhand && b.D.timing.sl6 && !b.phaseDue && !b.ultDue) { b.offhand = false; if (b.queue[0] !== "sl6") b.queue.unshift("sl6"); m.until = Math.min(m.until, t + 1); }   // held on a guard: the other hand comes at once
+    else if (m.spec.light && b.queue.length && !b.phaseDue && !b.ultDue) {                                   // the next cut grows out of this one - fitted to what the player does now
+      const alt = plainFor(mob, b, b.target, t, true); if (alt && alt[0] !== b.queue[0] && M[b.queue[0]]?.light && b.D.timing[alt[0]]) b.queue[0] = alt[0];
+      m.until = Math.min(m.until, t + (b.phase >= 2 ? 5 : 6));
+    }
   }
   if (e === m.act + 2 && !m.hit && m.spec.grab && !m.grabbed) {          // a grab that closes on nothing leaves it standing open, long
     m.until += 14; const c = place(b, mob.location, [0, 1.6, b.K.body + 1.6]);
@@ -807,6 +825,33 @@ function walk(mob, b, target, dist) {
   face(mob, b, n);
 }
 
+/** How the player moves, seen from the giant: across its front, away from it, in the air (each tick, smoothed). */
+function motion(mob, b, p) {
+  const r = readOf(b, p), l = p.location;
+  if (r.px !== undefined) { r.vx = r.vx * 0.6 + (l.x - r.px) * 0.4; r.vz = r.vz * 0.6 + (l.z - r.pz) * 0.4; }
+  r.px = l.x; r.pz = l.z; r.vx ??= 0; r.vz ??= 0;
+  const dx = l.x - mob.location.x, dz = l.z - mob.location.z, d = Math.hypot(dx, dz) || 1;
+  r.away = (r.vx * dx + r.vz * dz) / d; r.across = Math.abs(r.vx * -dz + r.vz * dx) / d;
+  r.air = p.isOnGround === false || l.y - mob.location.y > 0.8;
+}
+/**
+ * The plain cut that answers what the player is doing: at its flank, the half-spin (or the tail); circling it, the wide
+ * sweep; in the air, the rising cut; backing off, the thrust; behind a guard, the overhead blow (or a rake, then the other
+ * hand). Null when nothing stands out. (mid: chosen in the middle of a string, so only the first cut counts.)
+ */
+function plainFor(mob, b, p, t, mid = false) {
+  if (!alive(p)) return null;
+  const king = b.K.key === "king", r = readOf(b, p), st = getState(p), f = fwdOf(b.yaw);
+  const dx = p.location.x - mob.location.x, dz = p.location.z - mob.location.z, d = Math.hypot(dx, dz) || 1, cosA = (dx * f.x + dz * f.z) / d;
+  if (d > 7.5) return null;
+  const T = id => b.D.timing[id];
+  if (cosA < 0.35 && d < 6.5) return king ? (T("kl5") ? ["kl5", "kl2"] : null) : (T("sl5") && !b.tailCut ? ["sl5", "sl1"] : T("sl7") ? ["sl7", "sl2"] : null);
+  if (r.air) return king ? (T("kl7") ? ["kl7", "kl4"] : null) : ["sl3", T("sl5") && !b.tailCut ? "sl5" : "sl2"];
+  if ((r.across ?? 0) > 0.11) return king ? (T("kl6") ? ["kl6", "kl1"] : null) : (T("sl7") ? ["sl7", "sl2"] : null);
+  if ((r.away ?? 0) > 0.12 && d > 4) return king ? ["kl3", T("kl6") ? "kl6" : "kl1"] : ["sl3", T("sl5") && !b.tailCut ? "sl5" : "sl1"];
+  if (st.guarding && !mid) return king ? ["kl2", "kl4"] : ["sl1", "sl2"];                 // (the Sovereign: a rake into the guard, and then the other hand)
+  return null;
+}
 function choose(mob, b, target, t) {
   const l = mob.location, dx = target.location.x - l.x, dz = target.location.z - l.z, d = Math.hypot(dx, dz), f = fwdOf(b.yaw);
   const st = getState(target), cosA = d > 0.1 ? (dx * f.x + dz * f.z) / d : 1, king = mob.typeId === KING;
@@ -861,6 +906,10 @@ function choose(mob, b, target, t) {
     if (c.scythes > 0 && t - b.lastS4 > 400 && d > 4 && d < 14) steps = ["s4"];
     else if (b.backSince > 0 && t - b.backSince > 6) steps = ["s3"];
   }
+  if (!steps && d < 7.5 && c.front !== undefined) {                 // up close, what it sees decides the cut (one time in three it keeps to its strings)
+    const re = plainFor(mob, b, target, t);
+    if (re && b.nStr % 3 !== 2 && re.every(x => b.D.timing[x])) { b.nStr++; steps = b.phase >= 2 ? [...re, king ? "kl1" : "sl1"] : re; }
+  }
   if (!steps) {
     const known = q => q.steps.every(x => typeof x !== "string" || timingOf(b, x.replace(/\+\d*$/, "")));
     const grabby = q => q.steps.some(x => typeof x === "string" && M[x.replace(/\+\d*$/, "")]?.grab);
@@ -872,7 +921,7 @@ function choose(mob, b, target, t) {
       if (ids.some(i => firm.has(i))) w *= 1 + 2.5 * r.guard;
       if (ids.some(i => wide.has(i)) || q.steps.some(x => typeof x === "string" && x.includes("+"))) w *= 1 + 2 * r.dodge;
       w *= 1 + 0.4 * (q.steps.length - 1) * (b.phase - 1);
-      if (q.plain) w *= 3;
+      if (q.plain) w *= 1.6;
       return w * (b.score[q.id] ?? 1); };
     let sum = 0; for (const q of list) sum += wt(q);
     let roll = Math.random() * sum, pick = list[list.length - 1];
@@ -1136,6 +1185,7 @@ function think(mob, t) {
   const b = brainOf(mob), hc = health(mob);
   b.scytheCount = () => (mob.typeId === SERPENT ? 4 - [0, 1, 2, 3].filter(i => b.parts & (1 << i)).length : 0);
   b.near = playersNear(mob, 26);
+  if (alive(b.target)) motion(mob, b, b.target);
   // who it fights: the nearest (a change of mind never comes in the middle of a preparation)
   if (!b.move || !alive(b.target)) {
     let best = null, bd = 1e9;

@@ -34,7 +34,7 @@ for (const [type, P] of [["bw:thorn_king", "kl"], ["bw:coil_sovereign", "sl"]]) 
   // chained: the next plain cut's _a starts no later than active + 4 after the previous _b
   let tight = 0;
   for (let i = 1; i < r.order.length; i++) { const [t1, a] = r.order[i - 1], [t2, b] = r.order[i];
-    if (a.startsWith(P) && a.endsWith("_b") && b.startsWith(P) && b.endsWith("_a") && t2 - t1 <= T[a.slice(0, -2)][1] + 4) tight++; }
+    if (a.startsWith(P) && a.endsWith("_b") && b.startsWith(P) && b.endsWith("_a") && t2 - t1 <= T[a.slice(0, -2)][1] + 7) tight++; }
   ok(tight >= 3, `${type}: cuts flow into each other (${tight})`);
   // parry: the player swings every 8 ticks; the attack path asks REACH.parry
   // v5.7: it parries only out of its guard stance, which it takes when pressed (three swings in three seconds)
