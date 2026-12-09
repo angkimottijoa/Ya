@@ -258,7 +258,7 @@ const M = {
   k7: { tell: WHITE, pitch: 0.45, go: x => { for (let i = 0; i < 3; i++) after(1 + i * 20, () => { const tg = x.b.target; if (alive(x.mob) && alive(tg)) spot(x.mob, x.b, { ...tg.location }, 1.5, 20, LIGHT, COLD); });
         x.b.open.push({ part: "hand", until: now() + x.act + x.r, at: place(x.b, x.mob.location, [0.4, 1.4, 2.2]), r: 1.6, dmg: 1.3, stance: 2 }); } },
   kg: { tell: RED, pitch: 0.8, a: x => dots(x.dim, lineMarks(x.mob, x.b, 2.6, 5, 4), RED, x.w / 20), swing: 1.2,
-        tick: snatch(x => ({ clip: "kg_hold", total: x.b.D.KG_HOLD ?? 56, throwAt: x.b.D.KG_THROW ?? 31, path: x.b.D.kg_path, held: [0, 5.6, 2], squeeze: [16], sq: 8, thrown: 12, force: 3.4, up: 0.1, lean: 10 })) },
+        tick: snatch(x => ({ clip: "kg_hold", total: x.b.D.KG_HOLD ?? 56, throwAt: x.b.D.KG_THROW ?? 31, path: x.b.D.kg_path, held: [0, 5.6, 2], squeeze: [16], sq: 8, thrown: 12, force: 3.4, up: 0.1, lean: 10 }), 12, 3) },
   k8: { tell: RED, pitch: 0.35, ult: true, a: x => { fog(x, 8); dots(x.dim, lineMarks(x.mob, x.b, 2.4, 6.6, 8), RED, x.w / 20); },
         tick: (x, e) => {
           const H = x.b.D.K8_HITS ?? [];
@@ -297,7 +297,7 @@ const M = {
           ring(x.dim, c, UP, 2, 0.4, LAVA); embers(x.dim, c, LAVA); sfx(x.mob, "bw.clash", 1, 1.6); for (const p of playersNear(x.mob, 14)) shake(p, 0.6, 0.25);
           if (!x.b.tailCut) x.b.open.push({ part: "tail", until: now() + x.r, at: c, r: 1.6, dmg: 1, stance: 1, wear: 90 }); } },
   s10: { tell: RED, pitch: 1.0, rattle: true, a: x => dots(x.dim, lineMarks(x.mob, x.b, 3.5, 9.5, 8), RED, x.w / 20), swing: 1.3,
-         tick: snatch(x => ({ clip: "s10_hold", total: x.b.D.S10_HOLD ?? 80, throwAt: x.b.D.S10_THROW ?? 55, path: x.b.D.s10_path, held: [0, 5.5, 3.5], squeeze: x.b.D.S10_SQUEEZE ?? [26, 34, 42], sq: 5, thrown: 10, force: 3, up: 0.25, lean: 22, tail: true }), 8) },
+         tick: snatch(x => ({ clip: "s10_hold", total: x.b.D.S10_HOLD ?? 80, throwAt: x.b.D.S10_THROW ?? 55, path: x.b.D.s10_path, held: [0, 5.5, 3.5], squeeze: x.b.D.S10_SQUEEZE ?? [26, 34, 42], sq: 5, thrown: 10, force: 3, up: 0.25, lean: 22, tail: true }), 8, 4) },
   s7: { tell: GREEN, pitch: 0.5, a: x => dots(x.dim, arcMarks(x.mob, x.b, 5, 11, -30, 30, 12), GREEN, x.w / 20),
         tick: (x, e) => {
           const a = -30 + 60 * e / Math.max(1, x.act - 1), f = fwdOf(x.b.yaw + a), l = x.mob.location;
@@ -332,13 +332,17 @@ const M = {
         } },
 };
 /** A grabbing move's active ticks: whoever the hand (or the tail) closes on is seized. */
-function snatch(how, raw = 12) {
+function snatch(how, raw = 12, from = 0) {          // (from: the active tick the hold clip starts at; a catch before it waits for it)
   return (x, e) => {
+    const m = x.b.move;
+    if (m.caught && e >= from && !x.b.grab) { const p = m.caught; m.caught = null; if (alive(p)) seize(x, p, how(x)); return; }
     const tr = x.b.D.tracks[x.id] ?? [];
     for (const s of tr) {
-      if (s[0] < e - 0.01 || s[0] >= e + 0.99 || x.b.grab) continue;
+      if (s[0] < e - 0.01 || s[0] >= e + 0.99 || x.b.grab || m.caught) continue;
       const a = place(x.b, x.mob.location, s[1]), c = place(x.b, x.mob.location, s[2]);
-      for (const p of x.b.near) if (!x.b.grab && bodyDist(p, a, c) <= s[3] * 0.85 + 0.35 && strike(x.mob, x.b, p, raw, { red: true })) seize(x, p, how(x));
+      for (const p of x.b.near) if (!x.b.grab && !m.caught && bodyDist(p, a, c) <= s[3] * 0.85 + 0.35 && strike(x.mob, x.b, p, raw, { red: true })) {
+        if (e >= from) seize(x, p, how(x)); else { m.caught = p; effect(p, "slowness", from - e + 2, 255); }
+      }
     }
   };
 }
