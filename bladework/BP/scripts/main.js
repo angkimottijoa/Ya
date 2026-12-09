@@ -146,6 +146,7 @@ function giveElemental(player, box) {
 world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   const player = ev.player;
   dropState(player.id);                    // fresh combat state on (re)spawn
+  try { player.camera.clear(); } catch { /* camera API unavailable */ }      // (a showpiece camera must never outlive a death)
   if (ev.initialSpawn) giveElemental(player, player.getComponent("minecraft:inventory")?.container);
   if (!ev.initialSpawn || player.getDynamicProperty("bw:init4")) return;
   player.setDynamicProperty("bw:init4", true);

@@ -553,10 +553,10 @@ def build_elemental(DUR):
     rise = P(S, ra=[-200, 0, 8], rf=-64, it=REV, la=[-150, 0, -20], lf=-40, **torso(0, -18), **tuck, rp=[0, 9, 0])
     down = P(S, ra=[-42, 0, 2], rf=-10, it=[-30, 180, 0], la=[20, 0, -30], lf=-50, **torso(-8, 42), **legs(1.0, 0.85), rp=[0, 0, -6])
     held = P(down, ra=[-40, 0, 2], **torso(-8, 46), rp=[0, 0, -7])
-    anim("ember.c4", [(0, c("ember.c3", S)), (0.06, crouch), (0.20, rise), (0.38, P(rise, **torso(0, -26), rp=[0, 14, -3])), (0.50, down), (0.66, held),
+    anim("ember.c4", [(0, c("ember.c3", S)), (0.06, crouch), (0.20, rise), (0.38, P(rise, root=[24, 0, 0], ra=[-215, 0, 8], ll=[-96, 0, 0], ls=118, rl=[-12, 8, 0], rs=104, **torso(0, 8), rp=[0, 15, -3])), (0.50, down), (0.66, held),
                       (0.80, P(S, ra=[-70, 0, 10], rf=-60, it=REV, **torso(10, 20), **legs(0.5, 0.5))), (1.02, S)])
     # ...and when all five seeds go off under it: held where it landed while the fire gathers, twisted, and torn free
-    anim("ember.c4_hit", [(0, down), (0.30, held), (0.36, P(held, ra=[-50, 0, 14], rf=-30, **torso(-2, 40))),
+    anim("ember.c4_hit", [(0, down), (0.08, P(down, **torso(-6, 44), rp=[0.4, 0, -6.4])), (0.15, P(down, **torso(-10, 45), rp=[-0.4, 0, -6.6])), (0.22, P(held, **torso(-6, 47), rp=[0.4, 0, -7])), (0.30, P(held, **torso(-8, 50), rp=[0, -0.6, -8])), (0.36, P(held, ra=[-50, 0, 14], rf=-30, **torso(-2, 40))),
                           (0.46, P(S, ra=HS(-10, -30), rf=-40, it=REV, la=[40, 0, -40], lf=-30, **torso(30, 0), **legs(0.3, 0.2), rp=[0, 0, 2])), (0.72, S)])
     # late after the third: low and through the foe, the blade drawn across it, skidding to a stop behind (the script
     # puts the wielder there on the fourth tick, turned to face its back)
@@ -570,9 +570,9 @@ def build_elemental(DUR):
     through("ember.dash", 0.15, 0.57)
     # the stick pulled back: a hop away, the arm cocked over the shoulder in the air, and the dagger's fire thrown down the line
     cock = P(S, ra=[-190, 0, 20], rf=-80, it=[60, 0, 0], la=[-60, 0, -10], lf=-30, **torso(40, -14), ll=[-40, 0, 0], ls=60, rl=[-10, 8, 0], rs=50, rp=[0, 4, 4])
-    thrown = P(S, ra=[-70, 0, -10], rf=-6, it=[80, 0, 0], la=[40, 0, -30], lf=-40, **torso(-44, 24), **legs(0.4, 0.5), rp=[0, 0, 5])
+    thrown = P(S, ra=[-64, 0, -10], rf=-4, it=[80, 0, 0], la=[60, 0, -40], lf=-20, **torso(-46, -6), **legs(-0.3, 0.55), rp=[0, 0, 6])
     anim("ember.back", [(0, S), (0.05, P(S, **torso(20, -6), **legs(-0.3, 0.5))), (0.15, cock), (0.26, P(cock, **torso(48, -16), rp=[0, 2, 5])),
-                        (0.30, thrown), (0.42, P(thrown, ra=[-66, 0, -12], **torso(-46, 26))), (0.62, S)])
+                        (0.30, thrown), (0.42, P(thrown, ra=[-60, 0, -12], **torso(-48, -8))), (0.62, S)])
     # out of a dodge: up from the crouch it ended in, one stab at the throat
     low = P(S, ra=[52, 0, 18], rf=-98, it=[44, 0, 0], la=[-40, 0, -20], lf=-90, **torso(50, 12), **legs(-0.2, 0.85))
     stab = P(S, ra=[-88, 0, 0], rf=-4, it=[90, 0, 0], la=[50, 0, -30], lf=-30, **torso(-46, 26), **legs(1.0, 0.5), rp=[0, 0, -5])

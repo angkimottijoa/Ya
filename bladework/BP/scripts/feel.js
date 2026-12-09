@@ -3,7 +3,7 @@
 // drop, and the short camera of a finishing blow.
 import { system } from "@minecraft/server";
 import { UNSTOPPABLE } from "./config.js";
-import { now, alive, flat, facing, after, effect, shake, sfx, glow, embers } from "./util.js";
+import { now, alive, flat, facing, after, effect, shake, sfx, glow, embers, knock } from "./util.js";
 import { showLines } from "./overlay.js";
 import { isStunned } from "./status.js";
 import { DUELIST, MASTER, BEAST, isStuck } from "./mobs.js";
@@ -12,12 +12,14 @@ export const FEEL = {
   FREEZE: [0, 2, 4, 5, 10],                 // ticks the struck foe is held, by tier (the finisher: 6 and 4 more)
   SLOW: [0, 2, 2, 3, 0],                    // ticks the attacker is slowed (the finisher has its own clip instead)
   SHAKE: [null, [0.04, 0.08], [0.12, 0.15], [0.25, 0.2], [0.6, 0.35]],
-  L3_GAP: 20,                               // a tier-3 blow is shown as one at most this often
+  L3_GAP: 30,                               // a tier-3 blow is shown as one at most this often
   L4_GAP: 100,                              // a player's finishers are at least this far apart
   CAM_GAP: 30,                              // and their cameras at least this far
   LATE: [7, 13],                            // ticks after a move ends in which a press is "late"
   TARGET_RANGE: 3.5, RETARGET_COS: Math.cos(25 * Math.PI / 180), AIM_COS: Math.cos(80 * Math.PI / 180),
   SEEDS: 5, SEED_REST: 160, SEED_FADE: 40,
+  SEED_BONUS: 0.45,                         // each seed set off adds this share of the blow
+  BACK_BONUS: 1.25,                         // a blow into an opened back
   EXPOSE: { mob: 24, elite: 16, boss: 12 },
 };
 const BOSS = new Set([MASTER, BEAST]);
@@ -131,9 +133,10 @@ export function takeSeeds(e, n = 99) {
 
 // ------------------------------------------------------------------------------------------------ every tick
 export function tickFeel(t) {
+  if (t % 400 === 0 && bossHeld.size > 32) bossHeld.clear();
   for (const [id, o] of open) {
     if (t >= o.until || !alive(o.e)) { open.delete(id); continue; }
-    if (t < o.from || !o.rot) continue;
+    if (!o.rot) continue;                                     // (held from the moment it was opened; the window itself counts from `from`)
     try { o.e.setRotation(o.rot); }                           // it cannot turn (its place and speed are left alone)
     catch { try { o.e.teleport(o.e.location, { rotation: o.rot, keepVelocity: true }); } catch { o.rot = null; } }
   }
@@ -183,6 +186,18 @@ export function safeSpot(dim, from, to) {
     if (standable(dim, p)) return p;
   }
   return null;
+}
+/** A push that is not given when it would carry the wielder over a drop, into fire or into a wall. */
+export function safeKnock(player, dir, force, up = 0) {
+  const reach = Math.abs(force) * 1.3;
+  if (reach >= 0.4) {
+    const s = Math.sign(force), o = player.location;
+    let ok = true;
+    try { ok = !!player.isOnGround ? !!safeSpot(player.dimension, o, { x: o.x + dir.x * reach * s, y: o.y, z: o.z + dir.z * reach * s }) : true; } catch { /* keep true */ }
+    if (!ok) { if (up) knock(player, dir, 0, up); return false; }
+  }
+  knock(player, dir, force, up);
+  return true;
 }
 /** Is there room to leap here (two and a half blocks of air overhead)? */
 export function headroom(player) {
@@ -258,26 +273,29 @@ function endShot(player, st) {
  * the foe (back along the line from attacker to foe, side to its right). Not run in first person, with the cameras
  * switched off, within thirty ticks of the last one, or when a block stands between the first eye and the foe.
  */
-export function finisherCamera(player, st, target, shots, endTick, mode = 1) {
+export function finisherCamera(player, st, target, shots, endTick, mode = 1, blow = null) {
   const t = now();
   if (!thirdPerson(st) || (st.cine ?? 0) > mode || t - (st.camAt ?? -999) < FEEL.CAM_GAP || t < (st.cineUntil ?? 0)) return false;
   if (!alive(target)) return false;
   const P0 = { ...target.location };
   const D = flat({ x: P0.x - player.location.x, z: P0.z - player.location.z }) ?? facing(player), R = { x: -D.z, z: D.x };
   const dim = player.dimension, first = shots[0];
-  if (!clearSight(dim, frame(P0, D, R, first[1], first[2], first[3]), { x: P0.x, y: P0.y + first[4], z: P0.z })) return false;
-  st.camAt = t + first[0]; st.cineUntil = t + endTick; st.camRun = t;
-  const mine = t, live = () => alive(player) && st.camRun === mine;
+  for (const s of shots) if (!clearSight(dim, frame(P0, D, R, s[1], s[2], s[3]), { x: P0.x, y: P0.y + s[4], z: P0.z })) return false;
+  if (mode > 0) st.camAt = t + first[0];                   // (only a finisher's camera holds the next one off)
+  st.cineUntil = t + endTick; st.camRun = t;
+  let P = P0;
+  // (until the blow lands it must still be the move in hand: a dodge or a flinch ends the camera with it)
+  const mine = t, live = () => alive(player) && st.camRun === mine && (!blow || now() >= t + blow.until || st.cur === blow.cur);
   for (const [tick, back, side, up, lookUp, ease, type] of shots) {
     after(tick, () => {
-      if (!live()) return;
-      if (!alive(target)) { endShot(player, st); st.camRun = -1; return; }
-      const P = target.location;
+      if (st.camRun !== mine) return;
+      if (!live()) { endShot(player, st); st.camRun = -1; return; }
+      if (alive(target)) P = { ...target.location };          // (a foe killed by the blow: the camera sees the burst out from where it stood)
       if (Math.hypot(P.x - player.location.x, P.z - player.location.z) > 6 || now() < st.stunUntil) { endShot(player, st); st.camRun = -1; return; }
       if (setShot(player, frame(P, D, R, back, side, up), { x: P.x, y: P.y + lookUp, z: P.z }, ease, type)) st.camOn = true;
     });
   }
-  after(endTick, () => { if (live()) { endShot(player, st); st.camRun = -1; } });
+  after(endTick, () => { if (st.camRun === mine) { endShot(player, st); st.camRun = -1; } });
   return true;
 }
 /** Ends a running finisher camera now (the blow missed, the foe died). */

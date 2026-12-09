@@ -9,7 +9,7 @@ import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
 import { blazing, echo, stream } from "./jujak.js";
 import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, expose, exposeTicks, isExposed, seedsOf, addSeeds, takeSeeds, safeSpot, headroom,
-  canL4, shownTier, freezeTicks, impact, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
+  canL4, shownTier, freezeTicks, impact, safeKnock, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
 import { stun } from "./status.js";
 import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
 import { armAura, execCamera } from "./cinema.js";
@@ -249,7 +249,7 @@ function resolve(player, st, cur, hit, index) {
     if (!cur.exec && !cur.bash) {
       const gap = Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z);
       if (cls.sweet && gap >= cls.sweet.from) { trait *= cls.sweet.mult; sweet = true; }           // spear: struck with the tip
-      if (cls.back) {                                                                                  // dagger: struck from behind
+      if (cls.back && !v5) {                                                                                  // dagger: struck from behind
         const ef = facing(e), dx = player.location.x - e.location.x, dz = player.location.z - e.location.z, d = Math.hypot(dx, dz) || 1;
         if ((dx * ef.x + dz * ef.z) / d < -0.3) { trait *= cls.back; sweet = true; }
       }
@@ -259,6 +259,7 @@ function resolve(player, st, cur, hit, index) {
     if (v5) {
       exposed = isExposed(e, player);
       tier = Math.max(hit.tier ?? (cur.move.heavy ? 2 : 1), exposed ? 3 : 0);
+      if (exposed) bonus *= FEEL.BACK_BONUS;
       if (hit.ignite && !burning) {                                                                    // the seeds on it go off
         let n = seedsOf(e);
         if (n > 0 && exposed && hit.ignite !== "air") n = addSeeds(e, 1, player);
@@ -266,10 +267,11 @@ function resolve(player, st, cur, hit, index) {
         else if (n >= FEEL.SEEDS && canL4(st, t)) { lit = takeSeeds(e); full = true; }
         else if (n >= FEEL.SEEDS) lit = takeSeeds(e, Math.ceil(n / 2));                                // (a finisher too soon after the last: half of them, a lesser blaze)
         else lit = takeSeeds(e);
-        if (lit) { bonus += 0.25 * lit; tier = full ? 4 : 3; }
+        if (lit) { bonus += FEEL.SEED_BONUS * lit; tier = full ? 4 : 3; }
         if (full && e.typeId === "minecraft:player") bonus *= 0.8;
       }
-      tier = shownTier(st, tier, t); top = Math.max(top, tier);
+      if (lit) st.l3At = t; else tier = shownTier(st, tier, t);            // (an ignition is always shown for what it is)
+      top = Math.max(top, tier);
     }
     const dmg = cur.w.dmg * hit.mult * boost * trait * bonus, before = health(e)?.currentValue;
     scriptDamage(player, e, dmg, cur.from, cls.parryCut ?? 1);
@@ -296,7 +298,7 @@ function resolve(player, st, cur, hit, index) {
     after(2, () => { if (alive(player) && st.cur === cur) { knock(player, dir, Math.min(2.2, cls.chase + Math.max(0, gap - 2) * 0.3), 0.06); sfx(player, "bw.swing", 0.6, 1.25); } });
   }
   if (parried) targets = targets.filter(e => !isMobDodging(e) && st.cur === cur);
-  if (v5 && hit.ignite && !top) dropCamera(player, st);                 // (the finisher's camera was raised and the blow found nothing)
+  if (v5 && hit.ignite === true && top < 4) dropCamera(player, st);                 // (the finisher's camera was raised and the blow found nothing)
   if (!targets.length || st.cur !== cur) return;
   if (v5 && top) {                                                      // the new feel: one of four tiers
     impact(player, st, top, t);
@@ -498,7 +500,7 @@ function pickMove(player, st, w, t) {
   if (player.isSprinting && cls.dash && !(burning && cls.dash.thrust)) { st.combo = 0; return { move: cls.dash }; }
   if (v5) {
     const prev = t <= st.comboUntil && st.dodgeAt < (st.prevStart ?? 0) ? st.prevMove : null;
-    if (prev?.back && cls.back2 && pullingBack(player)) return { move: cls.back2 };                 // stick pulled back: the retreating throw
+    if (cls.back2 && pullingBack(player)) return { move: cls.back2 };                               // stick pulled back: the retreating throw
     if (prev?.late && cls[prev.late] && isLate(st, t)) return { move: cls[prev.late] };             // pressed late: the move it turns into
     if (prev?.after === "graze" && t - st.prevEnd >= FEEL.LATE[0]) st.combo = 0;                    // after the graze: at once, the finisher; late, the chain anew
   }
@@ -590,12 +592,12 @@ export function startAttack(player, st, w) {
     showLines(st, t, CFG.FRENZY_TICKS + 3);              // white focus lines flickering over the screen: ta-da-da-da
   } else if (move.lunge) {
     const l = move.lunge;
-    if (move.lunge2) after(move.lunge2.t, () => { if (alive(player) && st.cur === cur) knock(player, aimDir(player, !!CLASSES[w.cls].far), move.lunge2.f, 0); });
+    if (move.lunge2) after(move.lunge2.t, () => { if (alive(player) && st.cur === cur) { if (v5) safeKnock(player, aimFacing(player, st), move.lunge2.f, 0); else knock(player, aimDir(player, !!CLASSES[w.cls].far), move.lunge2.f, 0); } });
     after(l.t, () => {
       if (!alive(player) || st.cur !== cur) return;
       let dir = v5 ? aimFacing(player, st) : aimDir(player, !!CLASSES[w.cls].far);
       if (l.side) { const r = rightOf(dir); dir = flat({ x: dir.x + r.x * l.side, z: dir.z + r.z * l.side }) ?? dir; }
-      if (l.room && !headroom(player)) { knock(player, dir, l.f, 0); return; }
+      if (v5 && !cur.exec) { safeKnock(player, dir, l.f, l.room && !headroom(player) ? 0 : l.up ?? 0); return; }
       if (cur.exec && alive(cur.exec)) dir = flat({ x: cur.exec.location.x - player.location.x, z: cur.exec.location.z - player.location.z }) ?? dir;
       knock(player, dir, l.f, l.up ?? 0);
       if (w.el && !cur.exec && l.f >= 0.6) elementDash(player, w.el, dir, l.f);          // the element marks the ground it crosses
@@ -606,7 +608,7 @@ export function startAttack(player, st, w) {
 }
 
 const FINISHER_SHOTS = [          // [tick, back, side, up, lookUp, easeSeconds, easeType] - docs/combat_redesign.md 2.1
-  [6, 2.8, 1.0, 3.0, 1.0, 0.1, "OutCubic"], [8, 2.2, 0.8, 2.6, 1.0, 0.1, "Linear"], [10, 1.3, 0.5, 1.5, 0.9, 0.1, "InCubic"], [14, 3.6, 0.6, 2.0, 1.0, 0.15, "OutBack"],
+  [6, 2.8, 1.0, 3.0, 1.0, 0.1, "OutCubic"], [8, 2.2, 0.8, 2.6, 1.0, 0.1, "Linear"], [10, 1.3, 1.0, 1.7, 0.9, 0.1, "InCubic"], [14, 3.6, 0.6, 2.0, 1.0, 0.15, "OutBack"],
 ];
 /** What the new moves do with the body besides lunging: circle the foe, pass through it, raise the finisher's camera. */
 function v5Motion(player, st, cur, move, t) {
@@ -617,7 +619,7 @@ function v5Motion(player, st, cur, move, t) {
       const e = softTarget(player, st); if (!e) return;
       const to = flat({ x: e.location.x - player.location.x, z: e.location.z - player.location.z }); if (!to) return;
       const d = flat({ x: to.z + to.x * 0.25, z: -to.x + to.z * 0.25 }) ?? to;                 // round it to the left, leaning in a little
-      knock(player, d, move.circle.f, 0);
+      safeKnock(player, d, move.circle.f, 0);
     });
   }
   if (move.pass) {
@@ -631,17 +633,17 @@ function v5Motion(player, st, cur, move, t) {
       const D = flat({ x: c.x - from.x, z: c.z - from.z }) ?? f, far = 0.5 + p.beyond;
       const spot = safeSpot(player.dimension, { x: c.x, y: c.y, z: c.z }, { x: c.x + D.x * far, y: c.y, z: c.z + D.z * far });
       if (!spot || Math.hypot(c.x - from.x, c.z - from.z) > (p.reach ?? 3.4) + 1) { knock(player, D, 0.8, 0); return; }
-      if (p.open === true && !burning) finisherCamera(player, st, e, [[0, 0, 2.4, 1.3, 1.0, 0.1, "OutCubic"]], 5, 0);
+      if (p.open === true && !burning) finisherCamera(player, st, e, [[0, 0, 2.4, 1.3, 1.0, 0.1, "OutCubic"]], 5, 0, null);
       try { player.teleport(spot, { keepVelocity: false, facingLocation: { x: c.x, y: c.y + 1.2, z: c.z } }); } catch { knock(player, D, 0.8, 0); return; }
       cur.passed = e; st.target = e;
       stream(player.dimension, from, spot);                                                    // a line of fire where they went
       sfx(player, "bw.el_swish", 0.8, 1.4);
-      expose(e, p.open === true ? exposeTicks(e) : p.open, Math.max(0, move.dur - p.t));       // its back is theirs once the move is over
+      expose(e, p.open === true ? exposeTicks(e) : p.open, Math.max(0, move.dur - p.t));       // (it is held from this tick, so it cannot turn after them)       // its back is theirs once the move is over
     });
   }
   if (!burning && move.hits.some(h => h.ignite === true)) {                                    // five seeds on the target: the finisher's camera rises with the leap
     const e = softTarget(player, st);
-    if (e && canL4(st, t) && seedsOf(e) + (isExposed(e, player) ? 1 : 0) >= FEEL.SEEDS) finisherCamera(player, st, e, FINISHER_SHOTS, 17, 1);
+    if (e && canL4(st, t) && seedsOf(e) + (isExposed(e, player) ? 1 : 0) >= FEEL.SEEDS) finisherCamera(player, st, e, FINISHER_SHOTS, 17, 1, { cur, until: 10 });
   }
 }
 
