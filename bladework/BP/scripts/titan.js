@@ -123,12 +123,16 @@ function strike(mob, b, p, raw, o = {}) {
 /** Replays this tick's share of a move's track (two samples a tick) against everyone near. */
 function sweep(mob, b, id, e, raw, o = {}) {
   const tr = b.D.tracks[id]; if (!tr) return;
-  const l = mob.location, K = 0.85;
-  for (const s of tr) {
-    if (s[0] < e - 0.01 || s[0] >= e + 0.99) continue;
+  const l = mob.location, K = 0.85, end = e + (b.lastTick ? 1.01 : 0.99);       // (the last tick takes the landing sample with it)
+  for (let i = 0; i < tr.length; i++) {
+    const s = tr[i], n = tr[i + 1];
+    if (s[0] < e - 0.01 || s[0] >= end) continue;
     if (o.only && !o.only(s)) continue;
     const a = place(b, l, s[1]), c = place(b, l, s[2]);
     for (const p of b.near) if (bodyDist(p, a, c) <= s[3] * K + 0.35) strike(mob, b, p, raw, o);
+    if (!n || n[0] - s[0] > 0.51 || n[0] >= end) continue;                      // and the place halfway to the next sample: a fast blade does not skip anyone
+    const a2 = place(b, l, s[1].map((v, k) => (v + n[1][k]) / 2)), c2 = place(b, l, s[2].map((v, k) => (v + n[2][k]) / 2));
+    for (const p of b.near) if (bodyDist(p, a2, c2) <= s[3] * K + 0.35) strike(mob, b, p, raw, o);
   }
 }
 /** A low ring racing outward along the ground: jump it, or take it on a guard. */
@@ -328,6 +332,7 @@ function runMove(mob, b, t) {
       const f = fwdOf(b.yaw), step = m.spec.lunge / m.act, l = mob.location, n = { x: l.x + f.x * step, y: l.y, z: l.z + f.z * step };
       if (clear(mob.dimension, { x: n.x + f.x * b.K.body, y: n.y + 0.5, z: n.z + f.z * b.K.body }) && clear(mob.dimension, { x: n.x, y: n.y + 1.5, z: n.z })) face(mob, b, n);
     }
+    b.lastTick = e === m.act - 1;
     m.spec.tick?.(x, e);
     if (e === m.act - 1) m.spec.land?.(x);
   }
