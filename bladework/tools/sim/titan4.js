@@ -37,9 +37,10 @@ for (const [type, P] of [["bw:thorn_king", "kl"], ["bw:coil_sovereign", "sl"]]) 
     if (a.startsWith(P) && a.endsWith("_b") && b.startsWith(P) && b.endsWith("_a") && t2 - t1 <= T[a.slice(0, -2)][1] + 4) tight++; }
   ok(tight >= 3, `${type}: cuts flow into each other (${tight})`);
   // parry: the player swings every 8 ticks; the attack path asks REACH.parry
-  r = fight(type, 60, (p, m, i) => (i > 60 && i % 8 === 0 ? REACH.parry(m, p, getState(p)) : false));
+  // v5.7: it parries only out of its guard stance, which it takes when pressed (three swings in three seconds)
+  r = fight(type, 60, (p, m, i) => { if (i <= 60 || i % 8) return false; REACH.react?.(p, system.currentTick); return REACH.parry(m, p, getState(p)); });
   console.log("  parries", r.parries, JSON.stringify(r.seen));
-  ok(r.parries >= 5 && r.seen.parry >= 5, `${type}: it parries (${r.parries})`);
+  ok(r.parries >= 3 && r.seen.parry >= 3, `${type}: it parries (${r.parries})`);
   ok((r.seen[P + "3_a"] ?? 0) >= r.parries * 0.6, `${type}: and ripostes with the thrust`);
   // hit while preparing a plain cut: it flinches; and it does not attack for a while after a hit
   r = fight(type, 60, (p, m, i) => { if (i > 60 && i % 7 === 0) m.applyDamage(14, { cause: "entityAttack", damagingEntity: p }); });

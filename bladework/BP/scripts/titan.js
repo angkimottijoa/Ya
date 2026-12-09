@@ -8,7 +8,7 @@ import { getState } from "./state.js";
 import { TITANS, REACH } from "./config.js";
 import { mobStrike } from "./mobs.js";
 import { TITAN } from "./titan_data.js";
-import { now, alive, sfx, effect, health, shake, after, starburst, streak, ring, embers, mark, knock, clash, STRIKE } from "./util.js";
+import { now, alive, sfx, effect, health, shake, after, starburst, streak, ring, embers, mark, knock, clash, strokeArc, STRIKE } from "./util.js";
 import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
 import { CLASSES } from "./moves.js";
@@ -60,7 +60,8 @@ function brainOf(mob) {
   b = { K, D: TITAN[K.key], yaw, phase: Math.max(1, getProp(mob, "bw:phase", 1)), parts: getProp(mob, "bw:parts", 0), stance: K.stance, need: K.stance, breaks: 0,
         lastHurt: -999, next: t + 20, move: null, queue: [], state: "idle", until: 0, home: { ...mob.location }, idleSince: t, lone: 0,
         struck: new Set(), safe: new Map(), nearSince: -1, farSince: -1, backSince: -1, last: null, lastString: null, lastS4: t, ultAt: -9999, ultDue: false,
-        phaseDue: false, parries: [], wear: {}, open: [], waves: [], dodgeAt: -999, dodgeUntil: 0, reads: new Map(), score: {}, counter: false, parryAt: -999, lockUntil: 0, lockAgain: 0, flinchAgain: 0, riposte: null, gait: 0 };
+        phaseDue: false, parries: [], wear: {}, open: [], waves: [], dodgeAt: -999, dodgeUntil: 0, reads: new Map(), score: {}, counter: false, parryAt: -999, lockUntil: 0, lockAgain: 0, flinchAgain: 0, riposte: null, gait: 0,
+        chargeAt: -999, grabAt: -999, guardAt: -999, hits: [], thrown: new Map(), nStr: 0, grabN: 0, field: null };
   brains.set(mob.id, b);
   if (!seen) { setProp(mob, "bw:phase", 1); enter(mob, b, t); }
   gauge(mob, b);
@@ -117,10 +118,11 @@ function readOf(b, p) {
   return r;
 }
 const mix = (old, v, k = 0.3) => old * (1 - k) + (v ? 1 : 0) * k;
-/** Each swing while held loosens the grip; enough of them and the player tears free with a blow of their own. */
+/** Each swing while held loosens the grip: every one takes something off what the hold will do, and enough of them tear the player free. */
+const holdCut = h => Math.min(0.55, (h?.n ?? 0) * 0.07);
 function struggle(mob, b, p) {
   const h = b.hold; if (!h || h.p !== p) return;
-  h.n++;
+  h.n++; h.cut = holdCut(h);
   const dim = mob.dimension, at = { x: p.location.x, y: p.location.y + 1, z: p.location.z };
   starburst(dim, at, 1.4 + h.n * 0.3, [1, 0.9, 0.5]); sfx(p, "bw.clash", 0.7, 1.2 + h.n * 0.08); shake(p, 0.3, 0.15);
   try { p.onScreenDisplay.setActionBar(`§e§l${"■".repeat(h.n)}${"□".repeat(Math.max(0, h.need - h.n))}`); } catch { /* old API */ }
@@ -181,7 +183,7 @@ function strike(mob, b, p, raw, o = {}) {
 }
 /** Replays this tick's share of a move's track (two samples a tick) against everyone near. */
 function sweep(mob, b, id, e, raw, o = {}) {
-  const tr = b.D.tracks[id]; if (!tr) return;
+  const tr = b.D.tracks[id] ?? b.D.tracks[clipOf(b, id)]; if (!tr) return;
   const l = mob.location, K = 0.85, end = e + (b.lastTick ? 1.01 : 0.99);       // (the last tick takes the landing sample with it)
   for (let i = 0; i < tr.length; i++) {
     const s = tr[i], n = tr[i + 1];
@@ -234,6 +236,187 @@ function spot(mob, b, c, radius, delay, raw, color, o = {}) {
   });
 }
 
+// ---- sword waves (검기) ----------------------------------------------------------------------------------------------
+// A cut thrown off the blade travels over the ground. Each kind asks for its own answer, and each looks its own way:
+//   arc   a crescent lying flat at chest height, `half` degrees to each side: roll through it, or be out of its reach
+//   low   the same crescent along the ground: jump it
+//   line  an upright blade running straight: step aside of it
+//   ring  a circle spreading out from the giant (low): jump it
+// scar: a slash hung in the air where a blade passed, that bursts a moment later.
+const THEMES = {
+  king: { main: [0.55, 0.85, 1], deep: [0.12, 0.25, 0.7], alt: [0.9, 0.97, 1] },
+  serpent: { main: [1, 0.5, 0.15], deep: [0.55, 0.08, 0.03], alt: [1, 0.85, 0.5] },
+  red: { main: [1, 0.12, 0.08], deep: [0.35, 0, 0.02], alt: [1, 0.6, 0.4] },
+};
+const rightOfYaw = yaw => { const f = fwdOf(yaw); return { x: -f.z, y: 0, z: f.x }; };
+function wave(mob, b, o) {
+  const dim = mob.dimension, base = { ...mob.location }, yaw0 = wrap(b.yaw + (o.yaw ?? 0)), f = fwdOf(yaw0), right = rightOfYaw(yaw0);
+  const r0 = o.from ?? b.K.body + 1, v = o.speed ?? 1.1, range = o.range ?? 16, n = Math.ceil((range - r0) / v), th = THEMES[o.theme ?? b.K.key];
+  const raw = o.raw ?? LIGHT, half = o.half ?? 50, shape = o.shape ?? "arc", low = shape === "low" || shape === "ring" || !!o.low, hit = new Set();
+  let dead = false;
+  later(o.delay ?? 0, () => { if (alive(mob)) sfx(mob, "bw.swing_heavy", 0.9, o.pitch ?? (low ? 0.8 : 1.4)); });
+  for (let i = 0; i <= n; i++) later((o.delay ?? 0) + i, () => {
+    if (dead || !alive(mob)) return;
+    const r = r0 + i * v, y = base.y + (low ? 0.35 : 1.25);
+    // drawn
+    if (shape === "line") {
+      const c = { x: base.x + f.x * r, y, z: base.z + f.z * r };
+      if (!clear(dim, { ...c, y: base.y + 1.2 })) { dead = true; starburst(dim, c, 2.5, th.main); return; }       // it breaks on a wall
+      if (i % 2 === 0) strokeArc(dim, { ...c, y: base.y + 1.4 }, right, (o.height ?? 2.2) * 0.75, 0.3, 0, th);
+      streak(dim, { ...c, y: base.y + 1.2 }, UP, o.height ?? 2.6, th.alt); embers(dim, { ...c, y: base.y + 0.2 }, th.main);
+    } else {
+      const span = shape === "ring" ? 360 : half * 2, k = Math.max(3, Math.round(span * r / 260));
+      for (let j = 0; j < k; j += 1) {
+        const a = shape === "ring" ? j * 360 / k : -half + span * j / Math.max(1, k - 1), g = fwdOf(yaw0 + a), c = { x: base.x + g.x * r, y, z: base.z + g.z * r };
+        if (j % 2 === i % 2) streak(dim, c, rightOfYaw(yaw0 + a), 1.4, j % 3 ? th.main : th.alt); else embers(dim, c, th.main);
+      }
+      if (shape !== "ring" && i % 2 === 0) strokeArc(dim, { x: base.x + f.x * r * 0.5, y, z: base.z + f.z * r * 0.5 }, UP, r * 0.55, 0.25, 0, th);
+      if (shape === "ring" && i % 2 === 0) ring(dim, { x: base.x, y: base.y + 0.2, z: base.z }, UP, r, 0.25, th.main);
+    }
+    // what it cuts
+    for (const p of playersNear(mob, range + 4)) {
+      if (hit.has(p.id)) continue;
+      const dx = p.location.x - base.x, dz = p.location.z - base.z, dy = p.location.y - base.y, d = Math.hypot(dx, dz);
+      if (low ? dy > 0.75 : (dy > 2.4 || dy < -1.5)) continue;                                   // over a low one; under or over a high one
+      if (shape === "line") {
+        const along = dx * f.x + dz * f.z, lat = dx * right.x + dz * right.z;
+        if (Math.abs(along - r) > v / 2 + 0.55 || Math.abs(lat) > (o.width ?? 0.85)) continue;
+      } else {
+        if (Math.abs(d - r) > v / 2 + 0.55) continue;
+        if (shape !== "ring" && Math.abs(wrap(yawTo(dx, dz) - yaw0)) > half + 6) continue;
+      }
+      hit.add(p.id); b.struck.delete(p.id); b.safe.delete(p.id);
+      if (strike(mob, b, p, raw, { heavy: raw >= HEAVY, red: !!o.red })) {
+        starburst(dim, { x: p.location.x, y: p.location.y + 1, z: p.location.z }, 2.2, th.main);
+        strokeArc(dim, { x: p.location.x, y: p.location.y + 1, z: p.location.z }, shape === "line" ? right : UP, 1.4, 0.3, 0, th);
+        if (o.knock) knock(p, d > 0.1 ? { x: dx / d, z: dz / d } : f, o.knock, low ? 0.45 : 0.15);
+      }
+    }
+  });
+}
+/** A fan of upright blades: n of them, spread over `spread` degrees. */
+const fan = (x, n, spread, o) => { for (let i = 0; i < n; i++) wave(x.mob, x.b, { shape: "line", ...o, yaw: (o.yaw ?? 0) + (n > 1 ? -spread / 2 + spread * i / (n - 1) : 0) }); };
+/** Slashes hung in the air along a line, that burst in turn. */
+function scars(x, z0, z1, n, delay, raw, o = {}) {
+  const th = THEMES[o.theme ?? x.b.K.key], l = { ...x.mob.location };
+  for (let i = 0; i < n; i++) {
+    const c = place(x.b, l, [((i * 5) % 3 - 1) * 0.8, 1.2, z0 + (z1 - z0) * i / Math.max(1, n - 1)]), tilt = (i % 2 ? 1 : -1) * 0.7;
+    const nn = { x: rightOfYaw(x.b.yaw).x + fwdOf(x.b.yaw).x * tilt, y: 0.6, z: rightOfYaw(x.b.yaw).z + fwdOf(x.b.yaw).z * tilt };
+    later(i * 2, () => { strokeArc(x.dim, c, nn, 1.3, (delay + 4) / 20, 0, th); starburst(x.dim, c, 1.2, th.alt); });
+    later(delay + i * 2, () => {
+      if (!alive(x.mob)) return;
+      strokeArc(x.dim, c, { x: -nn.x, y: 0.6, z: -nn.z }, 1.8, 0.35, 0, th); starburst(x.dim, c, 3, th.main); sfx(x.mob, "bw.clash", 0.6, 1.5 + i * 0.05);
+      for (const p of playersNear(x.mob, 30)) {
+        if (Math.hypot(p.location.x - c.x, p.location.z - c.z) > 1.5 || Math.abs(p.location.y + 1 - c.y) > 1.6) continue;
+        x.b.struck.delete(p.id); x.b.safe.delete(p.id); strike(x.mob, x.b, p, raw, { heavy: false });
+      }
+    });
+  }
+}
+
+// ---- the charged cut (대기검기) --------------------------------------------------------------------------------------
+// Kept for an opening: a player drinking or eating, stunned, thrown down, guard broken, out of breath, or deep in a
+// heavy swing of their own. A field opens under them and follows them while the giant draws back; it stops following
+// LOCK ticks before the blow (the glyph flares red and a bell rings). Out of it, or rolling as it bursts, and it misses.
+// Caught in it: the blade comes down through the field and a storm of cuts carries them up and throws them down.
+const using = new Map();          // who is drinking, eating or drawing (from when)
+world.afterEvents.itemStartUse?.subscribe(ev => { const p = ev.source; if (p?.typeId === "minecraft:player") using.set(p.id, now()); });
+world.afterEvents.itemStopUse?.subscribe(ev => { using.delete(ev.source?.id); });
+world.afterEvents.itemCompleteUse?.subscribe(ev => { using.delete(ev.source?.id); });
+/** What opening this player shows, if any. */
+function openingOf(b, p, t) {
+  const st = getState(p);
+  if (using.has(p.id) && t - using.get(p.id) < 80) return "heal";
+  if (t < (st.stunUntil ?? 0)) return "stun";
+  if (t - (b.thrown.get(p.id) ?? -999) < 30) return "down";
+  if (t < (st.brokenUntil ?? 0)) return "broken";
+  if (st.cur && st.busyUntil - t > 8 && (st.cur.move?.heavy || st.cur.isSkill)) return "commit";
+  if ((st.stamina ?? 99) < 6) return "spent";
+  return null;
+}
+const OPEN_SAY = { heal: "회복하는 틈", stun: "비틀거리는 틈", down: "쓰러진 틈", broken: "가드가 깨진 틈", commit: "큰 기술의 틈", spent: "숨이 찬 틈" };
+function charge(x) {
+  const { mob, b } = x, p = b.target, total = x.w, lock = Math.max(4, total - (b.phase >= 3 ? 13 : 16)), R = b.phase >= 3 ? 3.8 : 3.4, th = THEMES[b.K.key], dim = x.dim;
+  if (!alive(p)) return;
+  const F = b.field = { p, c: { ...p.location }, R, locked: false, mob };
+  try { p.onScreenDisplay.setActionBar(`§c§l${b.K.name}이(가) ${OPEN_SAY[b.why] ?? "틈"}을 노린다 — 장판에서 벗어나라!`); } catch { /* old API */ }
+  sfx(p, "bw.draw", 1, 0.35); sfx(mob, "bw.clash", 1, 0.3);
+  for (let i = 0; i < total; i++) later(i, () => {
+    if (!alive(mob) || b.field !== F) return;
+    if (!F.locked && alive(p)) F.c = { ...p.location };
+    if (i === lock) {
+      F.locked = true; sfx(mob, "bw.clash", 1, 1.9); sfx(p, "bw.clash", 1, 1.9);
+      ring(dim, { ...F.c, y: F.c.y + 0.15 }, UP, R + 0.4, (total - lock) / 20, RED); mark(dim, { ...F.c, y: F.c.y + 0.1 }, R * 0.9, (total - lock) / 20);
+      starburst(dim, { ...F.c, y: F.c.y + 0.5 }, 4, RED);
+    }
+    const k = i / total, c = F.c, col = F.locked ? RED : th.main;
+    if (i % 3 === 0) { ring(dim, { ...c, y: c.y + 0.12 }, UP, R, 0.2, col); ring(dim, { ...c, y: c.y + 0.14 }, UP, R * (1 - k * 0.85), 0.2, F.locked ? WHITE : th.alt); }
+    if (i % 2 === 0) for (let j = 0; j < 6; j++) { const g = fwdOf(j * 60 + i * 9), q = { x: c.x + g.x * R * 0.92, y: c.y + 0.15, z: c.z + g.z * R * 0.92 }; embers(dim, q, col); if (F.locked && j % 2 === 0) streak(dim, { ...q, y: q.y + 0.8 }, UP, 1.6, RED); }
+    if (i % 4 === 0) sfx(mob, "bw.draw", 0.5, 0.4 + k * 1.2);
+    if (i % 3 === 0) { const h = place(b, mob.location, [0, b.K.headUp + 1, 0.4]); starburst(dim, h, 1.5 + k * 4, col); }        // and the gathering above the giant
+  });
+}
+function detonate(x) {
+  const { mob, b } = x, F = b.field, th = THEMES[b.K.key], dim = x.dim;
+  b.field = null;
+  if (!F) return;
+  const c = F.c, R = F.R;
+  // the blade comes down through the field: a storm of cuts all over it
+  for (let i = 0; i < 12; i++) later(i % 6, () => {
+    const g = fwdOf(i * 30 + 15), q = { x: c.x + g.x * R * 0.45 * ((i % 3) / 2), y: c.y + 1.1, z: c.z + g.z * R * 0.45 * ((i % 3) / 2) };
+    strokeArc(dim, q, { x: g.z, y: 0.5 * (i % 2 ? 1 : -1), z: -g.x }, R * 0.7, 0.45, 0, i % 4 === 0 ? THEMES.red : th);
+  });
+  for (let k = 0; k < 10; k++) { const g = fwdOf(k * 36); streak(dim, { x: c.x + g.x * R * 0.7, y: c.y + 2, z: c.z + g.z * R * 0.7 }, UP, 5, k % 2 ? WHITE : th.main); }
+  for (let i = 0; i < 3; i++) later(i * 2, () => ring(dim, { ...c, y: c.y + 0.2 + i * 0.4 }, UP, R * (0.6 + i * 0.35), 0.5, i % 2 ? WHITE : RED));
+  starburst(dim, { ...c, y: c.y + 1.2 }, 9, th.main); starburst(dim, { ...c, y: c.y + 0.4 }, 6, RED);
+  sfx(mob, "bw.thud", 1, 0.35); sfx(mob, "bw.clash", 1, 0.45); sfx(mob, "bw.swing_heavy", 1, 0.5);
+  for (const p of playersNear(mob, 34)) shake(p, 1.3, 0.5);
+  quake(x, 6, 1.2);
+  for (const p of playersNear(mob, 34)) {
+    if (Math.hypot(p.location.x - c.x, p.location.z - c.z) > R || Math.abs(p.location.y - c.y) > 3) continue;
+    const hc = health(p), raw = Math.max(HEAVY * 1.6, (hc?.effectiveMax ?? 20) * 0.4 * 2.4);
+    b.struck.delete(p.id); b.safe.delete(p.id);
+    if (strike(mob, b, p, raw, { red: true })) ravage(mob, b, p, c);
+  }
+}
+/** Caught by the charged cut: carried up through a storm of blades and thrown down. The camera circles them. */
+function ravage(mob, b, p, c) {
+  const dim = mob.dimension, st = getState(p), th = THEMES[b.K.key], t0 = now(), side = Math.random() < 0.5 ? 1 : -1;
+  st.cur = null; st.guarding = false; st.stunUntil = Math.max(st.stunUntil ?? 0, t0 + 34); st.hitLockUntil = Math.max(st.hitLockUntil ?? 0, t0 + 34);
+  effect(p, "slowness", 30, 255); effect(p, "darkness", 40, 0); effect(p, "levitation", 10, 6);
+  try { p.onScreenDisplay.setTitle("§c§l일 섬", { subtitle: `§7${b.K.name}의 대기검기`, fadeInDuration: 0, stayDuration: 24, fadeOutDuration: 10 }); } catch { /* old API */ }
+  const P = () => ({ x: p.location.x, y: p.location.y + 1, z: p.location.z });
+  closeUp([p], 44, [
+    [0, () => ({ x: c.x + side * 6, y: c.y + 1.5, z: c.z + 5 }), P, 0.15],
+    [8, () => ({ x: c.x - side * 4.5, y: c.y + 4.5, z: c.z + 3.5 }), P, 0.5],
+    [20, () => ({ x: c.x - side * 3, y: c.y + 8, z: c.z - 4 }), P, 0.4],
+    [30, () => ({ x: c.x + side * 5, y: c.y + 2.5, z: c.z - 6 }), P, 0.35],
+  ]);
+  for (let i = 0; i < 8; i++) later(2 + i * 3, () => {          // the storm: a cut from every side as they rise
+    if (!alive(p)) return;
+    const q = P(), a = i * 67, g = fwdOf(a);
+    strokeArc(dim, q, { x: g.x, y: (i % 2 ? 0.8 : -0.8), z: g.z }, 2.2, 0.35, 0, i % 3 === 2 ? THEMES.red : th);
+    streak(dim, q, { x: g.z, y: (i % 2 ? 0.6 : -0.6), z: -g.x }, 4, i % 2 ? WHITE : th.main);
+    starburst(dim, q, 2 + (i % 3), i % 2 ? WHITE : RED);
+    sfx(p, "bw.hit", 1, 0.8 + i * 0.08); sfx(p, "bw.clash", 0.6, 1.4 + i * 0.05); shake(p, 0.5 + i * 0.08, 0.15);
+    b.struck.delete(p.id); b.safe.delete(p.id); const keep = st.iframeUntil; st.iframeUntil = 0;
+    strike(mob, b, p, 3, { red: true, heavy: false }); st.iframeUntil = keep;
+  });
+  later(27, () => {                                                // and down
+    if (!alive(p)) return;
+    try { p.removeEffect("levitation"); } catch { /* gone */ }
+    knock(p, { x: 0, z: 0 }, 0, -2.2);
+    const q = P(); strokeArc(dim, q, rightOfYaw(b.yaw), 3.2, 0.5, 0, THEMES.red); for (let k = 0; k < 6; k++) streak(dim, { ...q, y: q.y + 2 - k * 0.3 }, { x: 0, y: -1, z: 0 }, 5, k % 2 ? WHITE : RED);
+    sfx(p, "bw.thud", 1, 0.4); sfx(p, "bw.swing_heavy", 1, 0.4);
+  });
+  later(31, () => {
+    if (!alive(p)) return;
+    const q = { ...p.location }; ring(dim, { ...q, y: q.y + 0.15 }, UP, 3, 0.5, RED); ring(dim, { ...q, y: q.y + 0.2 }, UP, 1.6, 0.4, WHITE); starburst(dim, { ...q, y: q.y + 0.4 }, 6, th.main);
+    shake(p, 1.8, 0.6); b.thrown.set(p.id, -999);
+    st.iframeUntil = Math.max(st.iframeUntil ?? 0, now() + 24);          // getting up: nothing touches them for a moment
+  });
+}
+
 // ---- the moves ------------------------------------------------------------------------------------------------------
 // tell: the colour of its flash (white: guard or parry it. red: neither. green: guarding halves it, no parry).
 // a(ctx): at the first tick of the preparation (the marks). go(ctx): the moment the blow starts. tick(ctx, e): each active tick.
@@ -243,19 +426,24 @@ const M = {
   kl1: { light: true, pitch: 1.1, lunge: 1.2, tick: sw(12), swing: 1.25 },
   kl2: { light: true, pitch: 1.2, lunge: 1.0, tick: sw(12), swing: 1.35 },
   kl3: { light: true, pitch: 1.0, lunge: 2.2, tick: sw(13), swing: 1.15 },
-  kl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(16), swing: 1.0, land: x => quake(x, 3, 0.5) },
+  kl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(16), swing: 1.0, land: x => { quake(x, 3, 0.5); if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "low", half: 40, range: 12, raw: 12 }); } },
   // ---------------- the Sovereign's plain rakes
   sl1: { light: true, pitch: 1.2, lunge: 1.0, tick: sw(11), swing: 1.4 },
   sl2: { light: true, pitch: 1.3, lunge: 1.0, tick: sw(11), swing: 1.45 },
   sl3: { light: true, pitch: 1.0, lunge: 2.4, tick: sw(13), swing: 1.2 },
-  sl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(16), swing: 1.0, land: x => quake(x, 3, 0.5) },
+  sl4: { light: true, pitch: 0.9, lunge: 1.0, tick: sw(16), swing: 1.0, land: x => { quake(x, 3, 0.5); if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "low", half: 45, range: 12, raw: 12 }); } },
   // ---------------- the King
-  k1: { tell: WHITE, pitch: 0.7, a: x => dots(x.dim, arcMarks(x.mob, x.b, 3.2, 5.8, -75, 75, 12), WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.75 },
-  k2: { tell: WHITE, pitch: 0.95, a: x => dots(x.dim, arcMarks(x.mob, x.b, 3.2, 5.6, 70, -60, 8), WHITE, x.w / 20), tick: sw(LIGHT), swing: 0.9 },
+  k1: { tell: WHITE, pitch: 0.7, a: x => dots(x.dim, arcMarks(x.mob, x.b, 3.2, 5.8, -75, 75, 12), WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.75,
+        land: x => wave(x.mob, x.b, { shape: "arc", half: 60, range: 15, raw: LIGHT + 2, speed: 1.2 }) },                    // a crescent off the edge: roll through it
+  k2: { tell: WHITE, pitch: 0.95, a: x => dots(x.dim, arcMarks(x.mob, x.b, 3.2, 5.6, 70, -60, 8), WHITE, x.w / 20), tick: sw(LIGHT), swing: 0.9,
+        land: x => { if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "low", half: 55, range: 13, raw: LIGHT, speed: 1.0 }); } },
   kturn: { tell: WHITE, pitch: 1.05, a: x => dots(x.dim, arcMarks(x.mob, x.b, 3, 5.4, 100, 260, 10), WHITE, x.w / 20), tick: sw(LIGHT), swing: 0.9 },
   k3: { tell: WHITE, pitch: 0.55, a: x => dots(x.dim, lineMarks(x.mob, x.b, 2.4, 6.6, 8), WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.6,
-        land: x => { quake(x, 5, 1.0); x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, [0.6, 1.4, 3.2]), r: 1.6, dmg: 1.3, stance: 2 }); } },
-  k4: { tell: WHITE, pitch: 0.85, lunge: 8, a: x => dots(x.dim, lineMarks(x.mob, x.b, 2, 14, 12), WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.8, wall: 10 },
+        land: x => { quake(x, 5, 1.0); x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, [0.6, 1.4, 3.2]), r: 1.6, dmg: 1.3, stance: 2 });
+          fan(x, x.b.phase >= 3 ? 5 : x.b.phase >= 2 ? 3 : 1, x.b.phase >= 3 ? 48 : 28, { range: 20, raw: 18, speed: 1.4 });       // the ground-splitting line: step aside
+          if (x.b.phase >= 2) scars(x, 3, 9, 4, 14, 10); } },
+  k4: { tell: WHITE, pitch: 0.85, lunge: 8, a: x => dots(x.dim, lineMarks(x.mob, x.b, 2, 14, 12), WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.8, wall: 10,
+        done: x => { if (x.b.phase >= 2) scars(x, -6, 1, 4, 10, 10); } },                                   // the charge leaves its cuts hanging behind it
   k6b: { tell: WHITE, pitch: 0.7, lunge: 8, hold: [6, 8], a: x => { dots(x.dim, arcMarks(x.mob, x.b, 3.2, 5.8, -75, 75, 8), WHITE, 0.6); after(12, () => { if (alive(x.mob)) dots(x.dim, lineMarks(x.mob, x.b, 2, 14, 12), WHITE, 0.7); }); },
          tick: sw(HEAVY), swing: 0.8, wall: 10 },
   k5: { tell: WHITE, pitch: 1.2, a: x => circle(x.dim, x.mob.location, 3.5, WHITE, x.w / 20), tick: sw(LIGHT), land: x => shock(x.mob, x.b, 3.5, LIGHT, COLD), swing: 0.7 },
@@ -269,10 +457,10 @@ const M = {
               const f = fwdOf(x.b.yaw); knock(p, f, 1.6, 0.3); shake(p, 0.7, 0.3); sfx(p, "bw.thud", 1, 0.8);
             } }
         } },
-  k7: { tell: WHITE, pitch: 0.45, go: x => { for (const [i, k] of (x.b.D.K7_PULSES ?? [0, 20, 40]).entries()) after(1 + k, () => { const tg = x.b.target; if (alive(x.mob) && alive(tg)) spot(x.mob, x.b, { ...tg.location }, 1.5, 20, LIGHT, COLD); });
+  k7: { tell: WHITE, pitch: 0.45, go: x => { for (const [i, k] of (x.b.D.K7_PULSES ?? [0, 20, 40]).entries()) after(1 + k, () => { const tg = x.b.target; if (alive(x.mob) && alive(tg)) { spot(x.mob, x.b, { ...tg.location }, 1.5, 20, LIGHT, COLD); wave(x.mob, x.b, { shape: i === 1 ? "line" : "arc", half: 35, range: 18, raw: LIGHT, speed: 1.3 }); } });
         x.b.open.push({ part: "hand", until: now() + x.act + x.r, at: place(x.b, x.mob.location, [0.4, 1.4, 2.2]), r: 1.6, dmg: 1.3, stance: 2 }); } },
-  kg: { tell: RED, pitch: 0.8, a: x => dots(x.dim, lineMarks(x.mob, x.b, 2.6, 5, 4), RED, x.w / 20), swing: 1.2,
-        tick: snatch(x => ({ clip: "kg_hold", total: x.b.D.KG_HOLD ?? 56, throwAt: x.b.D.KG_THROW ?? 31, path: x.b.D.kg_path, held: [0, 5.6, 2], squeeze: [16], sq: 8, thrown: 12, force: 3.4, up: 0.1, lean: 10 }), 12, 3) },
+  kg: { tell: RED, pitch: 0.8, grab: true, a: x => { dots(x.dim, lineMarks(x.mob, x.b, 2.6, 5, 4), RED, x.w / 20); glow(x, [x.b.D.LHAND_A ?? [-1.1, 3.2, 1.6]]); }, swing: 1.2,
+        tick: snatch(x => kingHold(x), 12, x => x.b.D.KG_CATCH ?? 3) },
   k8: { tell: RED, pitch: 0.35, ult: true, a: x => { fog(x, 8); dots(x.dim, lineMarks(x.mob, x.b, 2.4, 6.6, 8), RED, x.w / 20); },
         tick: (x, e) => {
           const H = x.b.D.K8_HITS ?? [];
@@ -281,13 +469,24 @@ const M = {
             if (e === h + 1 && i === H.length - 1) burst(x, 7, COLD); });
           sweep(x.mob, x.b, "k8", e, HEAVY, { share: e >= (H[H.length - 1] ?? 999) - 2 ? 0.3 : 0.25 });
         } },
+  kc: { tell: RED, pitch: 0.3, alt: "k3", charged: true, a: x => charge(x), tick: sw(HEAVY), swing: 0.4,
+        land: x => { detonate(x); fan(x, 3, 30, { range: 22, raw: 16, speed: 1.6, theme: "red" });
+          const P = x.b.D.KC_TIP ?? [0.4, 0.3, 5.5]; x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P), r: 2.2, dmg: 1.6, stance: 2.4 }); } },
   // ---------------- the Sovereign
+  sc: { tell: RED, pitch: 0.3, alt: "s2", charged: true, a: x => charge(x), tick: sw(HEAVY), swing: 0.4,
+        land: x => { detonate(x); fan(x, 2, 40, { range: 20, raw: 16, speed: 1.5, theme: "red" }); wave(x.mob, x.b, { shape: "ring", range: 9, raw: LIGHT, speed: 0.9 });
+          const P = x.b.D.SC_LAND?.[0] ?? x.b.D.parts?.s2_hands ?? [0, 0.6, 5]; x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P), r: 2.4, dmg: 1.5, stance: 2.2 }); } },
+  sx: { tell: RED, pitch: 0.7, grab: true, rattle: true, a: x => { dots(x.dim, lineMarks(x.mob, x.b, 3, 6.2, 4), RED, x.w / 20); glow(x, x.b.D.SX_TELL ?? [[-1.4, 2.2, 2.5], [1.4, 2.2, 2.5]]); }, swing: 1.4,
+        tick: snatch(x => ({ clip: "sx_hold", total: x.b.D.SX_HOLD ?? 46, throwAt: x.b.D.SX_THROW ?? 28, path: x.b.D.sx_path, held: [0, 4.5, 4], squeeze: [2], sq: 14, thrown: 10, force: 2.8, up: 0.2, lean: 10,
+          at: { [x.b.D.SX_BITE ?? 16]: (p, c, k) => { x.b.struck.delete(p.id); x.b.safe.delete(p.id); strike(x.mob, x.b, p, 18 * k, { red: true }); starburst(x.dim, c, 4, RED); strokeArc(x.dim, c, UP, 1.6, 0.4, 0, THEMES.red); sfx(p, "bw.thud", 1, 1.4); shake(p, 1.3, 0.35); } } }), 10, x => x.b.D.SX_CATCH ?? 3) },
   s1x: { tell: WHITE, pitch: 1.1, a: x => dots(x.dim, arcMarks(x.mob, x.b, 4.2, 6.4, -55, 55, 8), WHITE, x.w / 20), swing: 1.1,
          tick: (x, e) => { if (e > 0 && (x.b.D.S1_HITS ?? [0, 12]).includes(e)) x.b.struck.clear(); sweep(x.mob, x.b, x.id, e, LIGHT); }, done: x => lowerArms(x) },
   s1: { tell: WHITE, pitch: 1.1, a: x => dots(x.dim, arcMarks(x.mob, x.b, 4.2, 6.4, -55, 55, 8), WHITE, x.w / 20), swing: 1.1,
-        tick: (x, e) => { if (e > 0 && (x.b.D.S1_HITS ?? [0, 12, 24]).includes(e)) x.b.struck.clear(); sweep(x.mob, x.b, x.id, e, LIGHT); }, done: x => lowerArms(x) },
+        tick: (x, e) => { const H = x.b.D.S1_HITS ?? [0, 12, 24]; if (e > 0 && H.includes(e)) x.b.struck.clear();
+          const i = H.indexOf(e - 2); if (i >= 0) wave(x.mob, x.b, { shape: "arc", half: 30, yaw: i % 2 ? 18 : -18, range: 12, raw: 10, speed: 1.3, from: x.b.K.body + 3 });     // each rake throws a crescent off
+          sweep(x.mob, x.b, x.id, e, LIGHT); }, done: x => lowerArms(x) },
   s2: { tell: WHITE, pitch: 0.5, a: x => circle(x.dim, place(x.b, x.mob.location, [0, 0, 4.4]), 2.2, WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.55,
-        land: x => { shock(x.mob, x.b, 6, LIGHT, LAVA); const P = x.b.D.parts?.s2_hands; x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P ?? [0, 0.8, 4.4]), r: 2, dmg: 1.2, stance: 2 }); } },
+        land: x => { shock(x.mob, x.b, 6, LIGHT, LAVA); if (x.b.phase >= 2) fan(x, 2, 36, { range: 16, raw: 14, speed: 1.3 }); const P = x.b.D.parts?.s2_hands; x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P ?? [0, 0.8, 4.4]), r: 2, dmg: 1.2, stance: 2 }); } },
   s3: { tell: WHITE, pitch: 1.5, rattle: true, a: x => { for (const r of [x.b.tailCut ? 4.0 : 4.0, x.b.tailCut ? 4.5 : 5.0]) ring(x.dim, { ...x.mob.location, y: x.mob.location.y + 0.15 }, UP, r, x.w / 20, WHITE); },
         tick: (x, e) => sweep(x.mob, x.b, "s3", e, LIGHT, { only: s => !x.b.tailCut || Math.hypot(s[2][0], s[2][2]) <= 4.6 }), swing: 1.3,
         done: x => { if (!x.b.tailCut) { const P = x.b.D.parts?.s3_tailTip ?? x.b.D.parts?.tailTip; x.b.open.push({ part: "tail", until: now() + 18, at: place(x.b, x.mob.location, P ?? [3, 0.6, 3]), r: 1.6, dmg: 1, stance: 1, wear: 90 }); } } },
@@ -302,15 +501,16 @@ const M = {
           H.forEach((h, i) => { if (e === h + 2 && !(x.b.parts & (1 << i)) && S[i]) x.b.open.push({ part: "scythe", i, until: x.b.move.tb + 53, at: place(x.b, x.mob.location, S[i]), r: 1.8, dmg: 1.5, stance: 1, wear: 45 }); }); },
         land: x => { x.b.lastS4 = now(); } },
   s5: { tell: WHITE, pitch: 1.4, lunge: 12, wall: 14, a: x => dots(x.dim, lineMarks(x.mob, x.b, 3, 18, 14), WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.7,
+        land: x => { if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "arc", half: 70, range: 10, raw: LIGHT, speed: 1.0, from: 2 }); },
         done: x => { const P = x.b.D.parts?.s5_head; x.b.open.push({ part: "head", until: now() + x.r, at: place(x.b, x.mob.location, P ?? [0, 1, 6]), r: 2.2, dmg: 2, stance: 1 }); } },
-  s6: { tell: RED, pitch: 0.6, a: x => dots(x.dim, arcMarks(x.mob, x.b, 4, 5.6, -30, 30, 5), RED, x.w / 20), swing: 1,
+  s6: { tell: RED, pitch: 0.6, grab: true, a: x => dots(x.dim, arcMarks(x.mob, x.b, 4, 5.6, -30, 30, 5), RED, x.w / 20), swing: 1,
         tick: snatch(x => ({ clip: "s6_hold", throwClip: "s6_throw", total: 50, throwAt: 24, held: x.b.D.S6_HELD ?? [0, 4.2, 4.2], squeeze: [14], sq: 8, thrown: 0, force: 2.4, up: 0.5, lean: 6 })) },
   s9: { tell: WHITE, pitch: 1.7, rattle: true, a: x => dots(x.dim, lineMarks(x.mob, x.b, 3.5, x.b.tailCut ? 7 : 10, 8), WHITE, x.w / 20), swing: 1.5,
         tick: (x, e) => sweep(x.mob, x.b, "s9", e, LIGHT + 3, { only: s => !x.b.tailCut || Math.hypot(s[2][0], s[2][2]) <= 7 }),
         land: x => { const P = x.b.D.S9_LAND ?? [0, 0.2, 8.5], c = place(x.b, x.mob.location, [P[0], 0.15, x.b.tailCut ? Math.min(P[2], 6.5) : P[2]]);
           ring(x.dim, c, UP, 2, 0.4, LAVA); embers(x.dim, c, LAVA); sfx(x.mob, "bw.clash", 1, 1.6); for (const p of playersNear(x.mob, 14)) shake(p, 0.6, 0.25);
           if (!x.b.tailCut) x.b.open.push({ part: "tail", until: now() + x.r, at: c, r: 1.6, dmg: 1, stance: 1, wear: 90 }); } },
-  s10: { tell: RED, pitch: 1.0, rattle: true, a: x => dots(x.dim, lineMarks(x.mob, x.b, 3.5, 9.5, 8), RED, x.w / 20), swing: 1.3,
+  s10: { tell: RED, pitch: 1.0, grab: true, rattle: true, a: x => dots(x.dim, lineMarks(x.mob, x.b, 3.5, 9.5, 8), RED, x.w / 20), swing: 1.3,
          tick: snatch(x => ({ clip: "s10_hold", total: x.b.D.S10_HOLD ?? 80, throwAt: x.b.D.S10_THROW ?? 55, path: x.b.D.s10_path, held: [0, 5.5, 3.5], squeeze: x.b.D.S10_SQUEEZE ?? [26, 34, 42], sq: 5, thrown: 10, force: 3, up: 0.25, lean: 22, tail: true }), 8, 4) },
   s7: { tell: GREEN, pitch: 0.5, a: x => dots(x.dim, arcMarks(x.mob, x.b, 5, 11, -30, 30, 12), GREEN, x.w / 20),
         tick: (x, e) => {
@@ -346,9 +546,9 @@ const M = {
         } },
 };
 /** A grabbing move's active ticks: whoever the hand (or the tail) closes on is seized. */
-function snatch(how, raw = 12, from = 0) {          // (from: the active tick the hold clip starts at; a catch before it waits for it)
+function snatch(how, raw = 12, from0 = 0) {          // (from: the active tick the hold clip starts at; a catch before it waits for it)
   return (x, e) => {
-    const m = x.b.move;
+    const m = x.b.move, from = typeof from0 === "function" ? from0(x) : from0;
     if (m.caught && e >= from && !x.b.grab) { const p = m.caught; m.caught = null; if (alive(p)) seize(x, p, how(x)); return; }
     const tr = x.b.D.tracks[x.id] ?? [];
     for (const s of tr) {
@@ -359,6 +559,29 @@ function snatch(how, raw = 12, from = 0) {          // (from: the active tick th
       }
     }
   };
+}
+/** The grab's own tell: the empty hand (or the drawn-back scythe tips) burning red, and a low bell, all through the wind-up. */
+function glow(x, pts) {
+  const { mob, b } = x;
+  sfx(mob, "bw.clash", 1, 0.3); sfx(mob, "bw.draw", 1, 0.25);
+  for (let i = 0; i < x.w; i += 2) later(i, () => { if (!alive(mob) || b.move?.stage !== "a") return;
+    for (const q of pts) { const c = place(b, mob.location, q); starburst(x.dim, c, 1.4 + (i % 4 ? 0 : 1), RED); embers(x.dim, c, RED); }
+    if (i % 6 === 0) sfx(mob, "bw.clash", 0.5, 0.35); });
+}
+/** What the King does with whoever he catches: in turn, the throw, the impaling (from the second phase) and the smash. */
+function kingHold(x) {
+  const D = x.b.D, k = x.b.grabN++, opts = ["throw"];
+  if (D.kimp_path && D.timing.kg && x.b.phase >= 2) opts.push("impale");
+  if (D.kslam_path) opts.push("slam");
+  const how = opts[k % opts.length];
+  if (how === "impale") return { clip: "kimp_hold", total: D.KIMP_HOLD ?? 48, throwAt: D.KIMP_THROW ?? 30, path: D.kimp_path, held: [0, 4, 3], squeeze: [], sq: 0, thrown: 12, force: 3.2, up: 0.35, lean: 12,
+    at: { [D.KIMP_STAB ?? 12]: (p, c, m) => { x.b.struck.delete(p.id); x.b.safe.delete(p.id); strike(x.mob, x.b, p, 24 * m, { red: true }); for (let i = 0; i < 6; i++) streak(x.dim, c, fwdOf(x.b.yaw + (i - 2.5) * 25), 2.6, i % 2 ? WHITE : RED);
+      starburst(x.dim, c, 5, RED); strokeArc(x.dim, c, rightOfYaw(x.b.yaw), 1.8, 0.5, 0, THEMES.red); sfx(p, "bw.thud", 1, 0.6); sfx(p, "bw.clash", 1, 0.5); shake(p, 1.5, 0.4); } } };
+  if (how === "slam") return { clip: "kslam_hold", total: D.KSLAM_HOLD ?? 44, throwAt: (D.KSLAM_STOMP ?? 24) + 2, path: D.kslam_path, held: [0, 4, 2], squeeze: [], sq: 0, thrown: 0, force: 0.4, up: 0.1, lean: 8,
+    at: { [D.KSLAM_IMPACT ?? 19]: (p, c, m) => { x.b.struck.delete(p.id); x.b.safe.delete(p.id); strike(x.mob, x.b, p, 22 * m, { red: true }); quake(x, 6, 1.4); ring(x.dim, { ...c, y: x.mob.location.y + 0.2 }, UP, 3.5, 0.5, x.b.K.tint);
+            for (let i = 0; i < 8; i++) { const g = fwdOf(i * 45); streak(x.dim, { x: c.x + g.x * 1.5, y: c.y + 0.6, z: c.z + g.z * 1.5 }, UP, 2.4, i % 2 ? WHITE : x.b.K.tint); } shake(p, 1.6, 0.5); },
+          [D.KSLAM_STOMP ?? 24]: (p, c, m) => { x.b.struck.delete(p.id); x.b.safe.delete(p.id); strike(x.mob, x.b, p, 12 * m, { red: true }); starburst(x.dim, c, 4, RED); sfx(p, "bw.thud", 1, 0.9); shake(p, 1.1, 0.3); } } };
+  return { clip: "kg_hold", total: D.KG_HOLD ?? 56, throwAt: D.KG_THROW ?? 31, path: D.kg_path, held: [0, 5.6, 2], squeeze: [16], sq: 8, thrown: 12, force: 3.4, up: 0.1, lean: 10 };
 }
 /** The ground splits along the line of a blow. */
 function fissure(x, len, color) {
@@ -396,7 +619,7 @@ function lowerArms(x) {
  */
 function seize(x, p, o) {
   const { mob, b } = x, t0 = now(), st = getState(p), H = b.K.headUp;
-  b.hold = { p, n: 0, need: (b.K.key === "king" ? 5 : 7) + (b.phase - 1), o };
+  b.hold = { p, n: 0, cut: 0, need: (b.K.key === "king" ? 8 : 10) + 2 * (b.phase - 1), o };
   try { p.onScreenDisplay.setActionBar("§c§l잡혔다!§r  공격을 연타해 벗어나라"); } catch { /* old API */ }
   const at = i => { const q = o.path?.[Math.min(i, (o.path?.length ?? 1) - 1)] ?? o.held; return place(b, mob.location, [q[0], Math.max(0.1, q[1] - 0.9), q[2]]); };
   const head = () => place(b, mob.location, [0, H, 0.6]);
@@ -420,20 +643,24 @@ function seize(x, p, o) {
     if (i < o.throwAt) {
       try { p.teleport(at(i), { keepVelocity: false, facingLocation: head() }); } catch { /* left */ }
       b.safe.set(p.id, now() + 4);
+      const k = 1 - (b.hold?.cut ?? 0);
       if (o.squeeze.includes(i)) {
-        b.struck.delete(p.id); b.safe.delete(p.id); strike(mob, b, p, o.sq, { red: true, heavy: false });
+        b.struck.delete(p.id); b.safe.delete(p.id); strike(mob, b, p, o.sq * k, { red: true, heavy: false });
         shake(p, 0.9, 0.25); sfx(p, "bw.hit", 1, 0.6); starburst(mob.dimension, at(i), 2.4, RED);
       }
+      o.at?.[i]?.(p, at(i), k);                           // the finish's own beats (the impaling, the smash, the bite)
       return;
     }
+    const cut = 1 - (b.hold?.cut ?? 0);
     free();                                               // thrown
+    b.thrown.set(p.id, now());
     if (o.throwClip) play(mob, b, o.throwClip);
     const f = fwdOf(b.yaw); knock(p, f, o.force, o.up); sfx(mob, "bw.swing_heavy", 1, 0.7);
     st.iframeUntil = Math.max(st.iframeUntil ?? 0, now() + 22);
     if (o.thrown) after(7, () => {                        // and where they come down
       if (!alive(p) || !alive(mob)) return;
       b.struck.delete(p.id); b.safe.delete(p.id); const keep = st.iframeUntil; st.iframeUntil = 0;
-      strike(mob, b, p, o.thrown, { red: true }); st.iframeUntil = keep;
+      strike(mob, b, p, o.thrown * cut, { red: true }); st.iframeUntil = keep;
       const c = { ...p.location }; ring(mob.dimension, { ...c, y: c.y + 0.15 }, UP, 2.2, 0.4, b.K.tint); embers(mob.dimension, c, b.K.tint); sfx(p, "bw.thud", 1, 0.6); shake(p, 1.2, 0.4);
     });
   });
@@ -451,6 +678,9 @@ const STRINGS = {
     S("cut", c => c.d < 7.5, "k1"), S("return", c => c.d < 7.5, "k1", "k2"), S("fall", c => c.d < 7.5, "k3"), S("charge", c => c.d >= 7 && c.d <= 14 && c.lane(10), "k4", "k3"),
     S("grab", c => c.d < 6.2 && c.front, "kg"), S("cut-grab", c => c.p >= 2 && c.d < 7 && c.front, "k2", "kg"),
     S("three", c => c.p >= 2 && c.d < 7.5, "k1", "k2", "k3+"), S("feint", c => c.p >= 2 && c.d >= 5 && c.d <= 13 && c.lane(10), "k6b"), S("rush", c => c.p >= 2 && c.d >= 7 && c.d <= 14 && c.lane(10), "k4", "k1"),
+    // at range, the blade reaches: crescents, the splitting line
+    S("crescents", c => c.d >= 6.5 && c.d <= 14 && c.front, "k1", "k2"), S("split", c => c.d >= 6.5 && c.d <= 16 && c.front, "k3"),
+    S("split-run", c => c.p >= 2 && c.d >= 8 && c.d <= 16 && c.lane(10), "k3", "k4"), S("crescent-split", c => c.p >= 2 && c.d >= 6.5 && c.d <= 14 && c.front, "k1", "k3+6"),
   ],
   [SERPENT]: [
     L("rakes", near, "sl1", "sl2"), L("flurry", near, "sl1", "sl2", "sl3"), L("cross", near, "sl2", "sl1", "sl4"), L("late", near, "sl1", "sl2+", "sl3"),
@@ -461,24 +691,33 @@ const STRINGS = {
     S("whip", c => c.d >= 4.5 && c.d <= 11 && c.front, "s9"), S("snare", c => !c.tailCut && c.d >= 4.5 && c.d <= 10.5 && c.front && c.lane(9), "s10"),
     S("whip-bite", c => c.p >= 2 && c.d >= 4.5 && c.d <= 11 && c.front && c.lane(14), "s9", "s5"), S("rake-snare", c => c.p >= 2 && !c.tailCut && c.d < 8 && c.front, "s1x", "s10"),
     S("seize", c => c.p >= 2 && c.d < 8 && c.front && !c.armsGone, "s1", "s6"), S("rain-bite", c => c.p >= 2 && c.scythes > 0 && c.d >= 5 && c.lane(14), "s4", "s5"), S("sweep-slam", c => c.p >= 2 && c.d < 7.5, "s3", "s2+"),
+    S("rake-waves", c => c.d >= 6.5 && c.d <= 13 && c.front, c => (c.p >= 2 ? "s1" : "s1x")), S("cross", c => c.p >= 2 && c.d >= 5 && c.d < 10 && c.front, "s2"),
+    S("impale", c => c.d >= 3.5 && c.d <= 6.5 && c.front && !c.armsGone, "sx"), L("rake-impale", c => near(c) && c.p >= 2 && !c.armsGone, "sl1", "sl2", "sx"),
   ],
 };
 
+/** Its own timing, or the clip it borrows until its own exists (a charged cut drawn from the plain one, held longer). */
+const timingOf = (b, id) => b.D.timing[id] ?? (M[id]?.alt ? b.D.timing[M[id].alt] : null);
+const clipOf = (b, id) => (b.D.timing[id] ? id : M[id]?.alt ?? id);
 function start(mob, b, step, last, fast = 0) {
-  const delayed = step.endsWith("+"), id = delayed ? step.slice(0, -1) : step, spec = M[id], tm = b.D.timing[id];
+  // "id+" holds the blow 8 ticks longer than its usual timing, "id+N" N ticks: a fixed delay, learnt like any other
+  const mm = /^(\w+?)(\+(\d*))?$/.exec(step), id = mm ? mm[1] : step, delayed = !!mm?.[2], spec = M[id], tm = timingOf(b, id);
   if (!spec || !tm) { b.next = now() + 10; return; }
   let [w, act, r] = tm;
+  if (!b.D.timing[id] && spec.charged) w = 24;                                    // (borrowed clip: the long draw is held on its pose)
   if (fast) w = Math.min(w, fast);
   if (b.phase >= 2) { w = spec.light ? Math.max(2, w - (b.phase >= 3 ? 2 : 1)) : Math.round(w * (b.phase >= 3 ? 0.75 : 0.88)); }     // angrier, quicker                                                  // a riposte or a counter: straight in
   if (id === "s6" && b.queue.length === 0 && b.chain) w = Math.max(w, 14);          // a red blow inside a string: never quicker than a dodge comes back
   if (b.phase >= 3) r = Math.round(r * 0.85);
-  const r0 = alive(b.target) ? readOf(b, b.target) : null;
-  const bait = !delayed && !spec.hold && !spec.ult && r0 && r0.early > 0.4 && Math.random() < r0.early * 0.8;      // they dodge too soon: it waits for it
-  const hold = bait ? 6 + Math.floor(Math.random() * 6) : delayed ? 6 + Math.floor(Math.random() * 5) : spec.hold ? spec.hold[0] + Math.floor(Math.random() * (spec.hold[1] - spec.hold[0] + 1)) : 0;
-  b.move = { id, spec, stage: "a", t0: now(), w, act, r, hold, lock: spec.light ? 2 : delayed ? 3 : 5, last };
+  if (spec.charged) w = Math.max(w, 20);                                         // the field must have time to be left
+  const hold = delayed ? (mm[3] ? Number(mm[3]) : 8) : spec.hold ? spec.hold[1] : 0;           // never a random wait: the same delay every time
+  const clip = clipOf(b, id);
+  b.move = { id, clip, spec, stage: "a", t0: now(), w, act, r, hold, lock: spec.light ? 2 : delayed ? 3 : 5, last };
   b.struck.clear(); b.last = id;
+  if (spec.grab) b.grabAt = now();
+  if (spec.charged) b.chargeAt = now();
   if (id === "s8") b.laneSeed = Math.floor(Math.random() * 8);
-  play(mob, b, id + "_a");
+  play(mob, b, clip + "_a");
   tell(mob, b, spec.tell, spec.pitch, !!spec.light);
   if (spec.rattle) for (let i = 0; i < 4; i++) after(1 + i * 3, () => sfx(mob, "bw.clash", 0.5, 1.9));
   spec.a?.(ctx(mob, b));
@@ -497,7 +736,7 @@ function runMove(mob, b, t) {
       embers(dim, { x: l.x, y: l.y + 0.2, z: l.z }, b.K.tint); if (e % 2 === 0) ring(dim, { x: l.x, y: l.y + 0.15, z: l.z }, UP, b.K.body + 0.6, 0.25, WHITE);
       if (e === 0) { sfx(mob, "bw.swing_heavy", 1, 1.4); sfx(mob, "bw.thud", 0.8, 1.2); }
     }
-    if (e >= total) { m.stage = "b"; m.tb = t; m.until = t + m.act + m.r; m.from = { ...mob.location }; play(mob, b, m.id + "_b"); m.spec.go?.(x); if (m.spec.swing) sfx(mob, "bw.swing_heavy", 1, m.spec.swing); }
+    if (e >= total) { m.stage = "b"; m.tb = t; m.until = t + m.act + m.r; m.from = { ...mob.location }; play(mob, b, m.clip + "_b"); m.spec.go?.(x); if (m.spec.swing) sfx(mob, "bw.swing_heavy", 1, m.spec.swing); }
     else return;
   }
   const e = t - m.tb;
@@ -522,6 +761,10 @@ function runMove(mob, b, t) {
     }
     if (m.spec.light && b.queue.length && !b.phaseDue && !b.ultDue) m.until = Math.min(m.until, t + 3);      // the next cut grows out of this one
   }
+  if (e === m.act + 2 && !m.hit && m.spec.grab && !m.grabbed) {          // a grab that closes on nothing leaves it standing open, long
+    m.until += 14; const c = place(b, mob.location, [0, 1.6, b.K.body + 1.6]);
+    b.open.push({ part: "hand", until: m.until, at: c, r: 2.4, dmg: 1.5, stance: 2.2 }); starburst(mob.dimension, c, 3, [1, 1, 0.6]);
+  }
   if (e === m.act + 2 && !m.hit && alive(b.target)) {      // a miss: how did they get out of it?
     const r = readOf(b, b.target), st = getState(b.target), dodged = t - (st.dodgeAt ?? -999) < m.act + 14;
     r.dodge = mix(r.dodge, dodged); if (dodged) r.early = mix(r.early, (st.dodgeAt ?? 0) < m.tb - 3);
@@ -535,13 +778,14 @@ function runMove(mob, b, t) {
   }
   if (t >= m.until) {
     b.move = null;
-    if (m.hit && !b.queue.length && !m.grabbed && !b.phaseDue && !b.ultDue && b.phase >= 2 && Math.random() < 0.55 && alive(b.target)) {      // it felt the blow land: one more
+    if (m.hit && !b.queue.length && !m.grabbed && !b.phaseDue && !b.ultDue && b.phase >= 2 && !m.spec.light && !m.spec.charged && !m.follow && alive(b.target)) {      // it felt a heavy blow land: one more, always (once)
       const tg = b.target, d = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z), king = b.K.key === "king";
       const f = king ? (d < 6 ? (m.id === "k2" ? "k3" : "k2") : d < 14 ? "k4" : null) : (d < 7 ? "s2" : d < 11 ? "s9" : d < 16 ? "s5" : null);
-      if (f && f !== m.id) b.queue = [f];
+      if (f && f !== m.id) { b.queue = [f]; b.follow = true; }
     }
-    if (b.queue.length && !b.phaseDue && !b.ultDue) { b.chain = true; start(mob, b, b.queue.shift(), b.queue.length === 0); }
-    else { b.queue = []; b.chain = false; rest(mob); b.next = t + (b.phase >= 2 ? 2 : 4) + Math.floor(Math.random() * 5); }
+    if (b.queue.length && alive(b.target) && openingOf(b, b.target, t) && t - b.chargeAt > (b.phase >= 2 ? 300 : 400)) { b.queue = []; b.next = t; }    // an opening: the string is dropped for the charged cut
+    if (b.queue.length && !b.phaseDue && !b.ultDue) { b.chain = true; const fol = b.follow; b.follow = false; start(mob, b, b.queue.shift(), b.queue.length === 0); if (fol && b.move) b.move.follow = true; }
+    else { b.queue = []; b.chain = false; rest(mob); b.next = t + (m.spec.charged || m.spec.grab ? 14 : b.phase >= 2 ? 4 : 7); }
   }
 }
 
@@ -578,10 +822,19 @@ function choose(mob, b, target, t) {
   let steps = null;
   if (b.ultDue && d < 16) { b.ultDue = false; b.ultAt = t; roar(mob, b, king ? "k8" : "s8"); return; }
   else if (b.phase >= 3 && t - b.ultAt > (king ? 1000 : 1200) && d < 14) { b.ultAt = t; roar(mob, b, king ? "k8" : "s8"); return; }
-  else if (st.cur && st.busyUntil - t > 5 && d < 8 && c.front && (st.cur.move?.heavy || st.cur.isSkill) && Math.random() < 0.8 && b.D.timing[king ? "kl3" : "sl3"]) {
+  const why = openingOf(b, target, t), CK = king ? "kc" : "sc", grabOk = t - b.grabAt > (b.phase >= 2 ? 240 : 320);
+  if (why && d >= 2.5 && d <= 16 && t - b.chargeAt > (b.phase >= 2 ? 300 : 400) && timingOf(b, CK) && Math.abs(target.location.y - l.y) < 4) {       // an opening: the charged cut
+    b.why = why; b.queue = []; b.idleSince = t; b.yaw = yawTo(dx, dz); face(mob, b); start(mob, b, CK, true); return;
+  }
+  if (why === "heal" && d < 6.5 && c.front && grabOk) {                                     // drinking at its feet: it takes hold
+    const g = king ? "kg" : (b.D.timing.sx ? "sx" : "s6"); if (b.D.timing[g]) { b.queue = []; b.idleSince = t; start(mob, b, g, true); return; }
+  }
+  if (st.cur && st.busyUntil - t > 5 && d < 8 && c.front && (st.cur.move?.heavy || st.cur.isSkill) && b.D.timing[king ? "kl3" : "sl3"]) {
     b.queue = []; b.idleSince = t; start(mob, b, king ? "kl3" : "sl3", true, 3); return;          // they committed: the thrust, now
   }
-  else if (d < 6 && c.front && Math.random() < 0.12 && t - b.dodgeAt > 30) { step(mob, b, target, t); return; }      // now and then it circles instead
+  const pressed = r.swings.filter(q => t - q < 60).length;
+  if (pressed >= 3 && d < 8 && c.front && t - b.guardAt > (b.phase >= 2 ? 160 : 220)) { guardUp(mob, b, t); return; }       // pressed: it levels its blade and waits
+  if (d < 6 && c.front && b.nStr % 5 === 4 && t - b.dodgeAt > 30 && b.last !== "step") { b.nStr++; b.last = "step"; step(mob, b, target, t); return; }      // every fifth time, it circles instead
   else if (b.counter) {                                    // straight out of a dodge, at whoever swung
     b.counter = false;
     const P = king ? ["kl3", "kl1", "kl2"] : ["sl3", "sl1", "sl2"];
@@ -591,17 +844,17 @@ function choose(mob, b, target, t) {
   }
   else if (d > 7 && d < 20 && c.front && t - (b.dashAt ?? -99) > 36 && Math.abs(target.location.y - l.y) < 3 && b.D.timing[king ? "kl3" : "sl3"]) {      // too far: it is on them in a heartbeat
     b.dashAt = t; b.idleSince = t; const P = king ? "kl" : "sl";
-    b.queue = Math.random() < 0.7 ? [P + "1", P + "2"] : [P + "2", P + "4"]; start(mob, b, P + "3", false, 6);
+    b.queue = b.nStr++ % 3 === 2 ? [P + "2", P + "4"] : [P + "1", P + "2"]; start(mob, b, P + "3", false, 6);
     b.move.dash = Math.max(0, d - b.K.body - 2.6) / 6; return;
   }
   else if (low && d > 7 && d < 15 && c.lane(10)) steps = [king ? "k4" : "s5"];        // it smells weakness: it closes in at once
-  else if (r.guard > 0.5 && st.guarding && d < 6.5 && c.front && Math.random() < 0.45 && !["kg", "k6", "s6", "s10"].includes(b.last)) {      // a wall of a guard: take hold of it
-    const g = king ? (Math.random() < 0.6 ? "kg" : "k6") : (!c.tailCut && d > 4.5 ? "s10" : "s6");
+  else if (r.guard > 0.5 && st.guarding && d < 6.5 && c.front && grabOk && !["kg", "k6", "s6", "s10", "sx"].includes(b.last)) {      // a wall of a guard: take hold of it
+    const g = king ? (b.grabN % 2 ? "k6" : "kg") : (!c.tailCut && d > 4.5 ? "s10" : b.D.timing.sx && b.grabN % 2 ? "sx" : "s6"); if (g === "k6") b.grabN++;
     if (b.D.timing[g]) steps = [g];
   }
   else if (king) {
     if (b.nearSince > 0 && t - b.nearSince > 50) { steps = b.last === "k5" ? null : ["k5"]; if (!steps) { backstep(mob, b); return; } }
-    else if (guardFor > 30 && d < 6 && c.front && b.last !== "k6" && b.last !== "kg") steps = [b.D.timing.kg && Math.random() < 0.6 ? "kg" : "k6"];
+    else if (guardFor > 30 && d < 6 && c.front && b.last !== "k6" && b.last !== "kg") steps = [b.D.timing.kg && grabOk ? "kg" : "k6"];
     else if (b.backSince > 0 && t - b.backSince > 6) steps = ["kturn"];
     else if (b.farSince > 0 && t - b.farSince > 100 && d <= 12 && t - (b.rangedAt ?? -999) > 200 && t - b.ultAt > 200) { steps = ["k7"]; b.rangedAt = t; }
   } else {
@@ -609,21 +862,22 @@ function choose(mob, b, target, t) {
     else if (b.backSince > 0 && t - b.backSince > 6) steps = ["s3"];
   }
   if (!steps) {
-    const known = q => q.steps.every(x => typeof x !== "string" || b.D.timing[x.replace("+", "")]);
-    const list = STRINGS[mob.typeId].filter(s => known(s) && s.when(c) && s.id !== b.lastString && !(b.last && s.steps[0] === b.last && b.lastTwice));
+    const known = q => q.steps.every(x => typeof x !== "string" || timingOf(b, x.replace(/\+\d*$/, "")));
+    const grabby = q => q.steps.some(x => typeof x === "string" && M[x.replace(/\+\d*$/, "")]?.grab);
+    const list = STRINGS[mob.typeId].filter(s => known(s) && s.when(c) && s.id !== b.lastString && !(b.last && s.steps[0] === b.last && b.lastTwice) && (grabOk || !grabby(s)));
     if (!list.length) { if (alive(target)) { turn(mob, b, target, b.K.turn); walk(mob, b, target, d); } return; }
     // it weighs what it knows: against a guard, what a guard does not stop; against a dodger, the late and the wide
     const firm = new Set(["kg", "k6", "s6", "s10", "s7", "k6b"]), wide = new Set(["k6b", "s3", "s4", "k5", "s1"]);
-    const wt = q => { const ids = q.steps.filter(x => typeof x === "string").map(x => x.replace("+", "")); let w = 1;
+    const wt = q => { const ids = q.steps.filter(x => typeof x === "string").map(x => x.replace(/\+\d*$/, "")); let w = 1;
       if (ids.some(i => firm.has(i))) w *= 1 + 2.5 * r.guard;
-      if (ids.some(i => wide.has(i)) || q.steps.some(x => typeof x === "string" && x.endsWith("+"))) w *= 1 + 2 * r.dodge;
+      if (ids.some(i => wide.has(i)) || q.steps.some(x => typeof x === "string" && x.includes("+"))) w *= 1 + 2 * r.dodge;
       w *= 1 + 0.4 * (q.steps.length - 1) * (b.phase - 1);
       if (q.plain) w *= 3;
       return w * (b.score[q.id] ?? 1); };
     let sum = 0; for (const q of list) sum += wt(q);
     let roll = Math.random() * sum, pick = list[list.length - 1];
     for (const q of list) { roll -= wt(q); if (roll <= 0) { pick = q; break; } }
-    b.lastString = pick.id; steps = pick.steps.map(s => (typeof s === "function" ? s(c) : s));
+    b.lastString = pick.id; b.nStr++; steps = pick.steps.map(s => (typeof s === "function" ? s(c) : s));
   }
   b.lastTwice = b.last === steps[0];
   b.queue = steps.slice(1); b.chain = false; b.idleSince = t;
@@ -638,7 +892,6 @@ function backstep(mob, b) {            // the King gives ground when someone wil
 function wheel(mob, b, who, t) {
   b.target = who; b.queue = [];
   const l = mob.location, dx = who.location.x - l.x, dz = who.location.z - l.z, d = Math.hypot(dx, dz) || 1, king = b.K.key === "king";
-  if (Math.random() < 0.25 && t - b.dodgeAt > 20) { b.dodgeAt = -999; dodge(mob, b, { x: -dx / d, z: -dz / d }, t); b.counter = true; return true; }
   const back = king ? "kturn" : "s3";
   if (d < (king ? 6 : 6.5) && b.D.timing[back]) { b.idleSince = t; start(mob, b, back, true, 4); b.move.wheel = true; sfx(mob, "bw.swing_heavy", 1, 1.3); return true; }
   b.yaw = yawTo(dx, dz); face(mob, b);                // farther off: it simply faces them, and the next choice is made at once
@@ -667,12 +920,9 @@ function canGuard(b, t) {
 REACH.parry = (mob, player, st) => {
   if (!TITANS.has(mob.typeId)) return false;
   const b = brains.get(mob.id), t = now();
-  if (!b || !alive(player) || !canGuard(b, t) || t - b.parryAt < b.K.guardCd) return false;
+  if (!b || !alive(player) || b.state !== "guard") return false;                   // only out of its guard stance: never a dice roll
   const f = fwdOf(b.yaw), dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, gap = Math.hypot(dx, dz) || 1;
-  if ((dx * f.x + dz * f.z) / gap < (t - (b.behindAt ?? -99) < 60 ? -0.6 : -0.1)) return false;      // what it sees coming, or feels at its back once struck there
-  const r = readOf(b, player), pressed = r.swings.filter(q => t - q < 60).length;
-  const cut = CLASSES[classify(player)?.cls]?.parryCut ?? 1;
-  if (Math.random() >= Math.min(0.85, (b.K.guard[Math.min(2, b.phase - 1)] + pressed * 0.04) * cut)) return false;
+  if ((dx * f.x + dz * f.z) / gap < 0.1) return false;                               // the guard faces one way: go round it
   b.parryAt = t; b.move = null; b.queue = [];
   b.state = "parry"; b.until = t + 6; b.riposte = player;
   b.yaw = yawTo(dx, dz); face(mob, b);
@@ -687,6 +937,28 @@ REACH.parry = (mob, player, st) => {
   try { player.onScreenDisplay.setActionBar("§7튕겨냈다"); } catch { /* old API */ }
   return true;
 };
+/**
+ * The guard stance: blade (or crossed scythes) levelled at the player, a glint every few ticks. Strike into it and it turns
+ * the blow aside and answers at once. Wait it out and it lowers its guard with a slow thrust, held, that can be punished.
+ */
+function guardUp(mob, b, t) {
+  const n = b.phase >= 2 ? 26 : 32, own = !!(b.D.clips?.includes?.(b.K.key === "king" ? "kguard_a" : "sguard_a") || (b.K.key === "king" && b.D.KC_TIP));       // (the King's guard came with his charged cut)
+  busy(mob, b, "guard", n, own ? (b.K.key === "king" ? "kguard_a" : "sguard_a") : "parry");
+  b.guardAt = t; sfx(mob, "bw.draw", 1, 1.6); sfx(mob, "bw.clash", 0.6, 1.8);
+  const P = b.D.PARRY_AT ?? [0, 1.6, 2.4];
+  for (let i = 0; i < n; i += 5) later(i, () => { if (!alive(mob) || b.state !== "guard") return; const c = place(b, mob.location, P); starburst(mob.dimension, c, 2.4, WHITE); streak(mob.dimension, c, rightOfYaw(b.yaw), 2, b.K.tint); });
+  try { const tg = b.target; if (alive(tg)) tg.onScreenDisplay.setActionBar("§7검을 겨눈다 — 치지 마라"); } catch { /* old API */ }
+}
+/** Pressed hard: after the third blow it takes in a moment, it springs back out of reach - and comes straight back in. */
+function hopBack(mob, b, player, t) {
+  if (t - b.dodgeAt < 90 || !canGuard(b, t) || b.grab) return false;
+  b.hits = b.hits.filter(q => t - q < 40);
+  if (b.hits.length < 3) return false;
+  b.hits = []; b.move = null; b.queue = [];
+  const dx = mob.location.x - player.location.x, dz = mob.location.z - player.location.z, g = Math.hypot(dx, dz) || 1;
+  dodge(mob, b, { x: dx / g, z: dz / g }, t); b.counter = true;
+  return true;
+}
 /** Struck: for a moment it cannot begin a blow, and a plain cut it was preparing is broken off. */
 function struck(mob, b, t, big) {
   if (t >= b.lockAgain) { b.lockUntil = t + (big ? 10 : 5); b.lockAgain = b.lockUntil + 40; }       // a giant shrugs most of it off
@@ -729,13 +1001,7 @@ REACH.react = (player, t) => {
     if (b?.grab === player) { struggle(mob, b, player); continue; }
     if (!b || b.grab || !canGuard(b, t)) continue;
     const r = readOf(b, player); r.swings.push(t); if (r.swings.length > 6) r.swings.shift();
-    if (t - b.dodgeAt < b.K.dodgeCd) continue;
-    const dx = mob.location.x - player.location.x, dz = mob.location.z - player.location.z, gap = Math.hypot(dx, dz) || 1;
-    if ((dx * vd.x + dz * vd.z) / gap < 0.4 || gap > b.K.body + 5) continue;
-    const pressed = r.swings.filter(q => t - q < 60).length;           // the more they press, the readier it is
-    if (Math.random() > Math.min(0.85, b.K.dodge[Math.min(2, b.phase - 1)] + pressed * 0.06)) continue;
-    b.move = null; b.queue = [];
-    dodge(mob, b, { x: dx / gap, z: dz / gap }, t);
+    void vd;                                                    // (it no longer guesses at a swing: it answers what lands - hopBack, the guard)
   }
 };
 REACH.dodging = e => TITANS.has(e.typeId) && (brains.get(e.id)?.dodgeUntil ?? 0) > now();
@@ -745,9 +1011,9 @@ function dodge(mob, b, away, t) {
   const room = v => { for (let k = 1; k <= b.K.slide + b.K.body; k += 1) if (!clear(dim, { x: l.x + v.x * k, y: l.y + 0.6, z: l.z + v.z * k }) || !clear(dim, { x: l.x + v.x * k, y: l.y + 2, z: l.z + v.z * k })) return false; return true; };
   const free = opts.filter(([, v]) => room(v)); if (!free.length) return;
   // (left and right are as the giant sees them: it faces the player)
-  const [clip, v] = free[Math.random() < 0.5 ? 0 : Math.floor(Math.random() * free.length)];
+  const [clip, v] = free[0];                                             // straight back, if there is room; else to its right, else its left
   const fw = fwdOf(b.yaw), rr = { x: -fw.z, z: fw.x }, sideOf = v.x * rr.x + v.z * rr.z, name = clip === "dodge_back" ? clip : sideOf > 0 ? "dodge_right" : "dodge_left";
-  b.dodgeAt = t; b.dodgeUntil = t + 10; b.state = "dodge"; b.until = t + 12; b.counter = Math.random() < 0.5 + 0.2 * (b.phase - 1);
+  b.dodgeAt = t; b.dodgeUntil = t + 10; b.state = "dodge"; b.until = t + 12; b.counter = true;
   play(mob, b, name); sfx(mob, "bw.swing_heavy", 0.8, 1.3); sfx(mob, "bw.thud", 0.7, 1.1);
   ring(dim, { x: l.x, y: l.y + 0.15, z: l.z }, UP, b.K.body + 1, 0.4, b.K.tint);
   for (let i = 1; i <= 8; i++) after(i, () => {
@@ -803,9 +1069,10 @@ world.afterEvents.entityHurt.subscribe(ev => {
     if (b.move?.spec.ult && b.move.stage === "a") stanceMult *= 1.5;
     if (b.state !== "down") b.stance -= dmg * 0.62 * stanceMult;
     { const f = fwdOf(b.yaw), dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, g = Math.hypot(dx, dz) || 1;
-      if ((dx * f.x + dz * f.z) / g < 0.3) { b.behind = player; b.behindAt = t; } }                // struck from the side or behind: it wheels round (think)
+      if ((dx * f.x + dz * f.z) / g < 0.3 && g > 1.2) { b.behind = player; b.behindAt = t; } }       // (one standing inside the coil is not "behind")                // struck from the side or behind: it wheels round (think)
     const w = classify(player), big = dmg >= 13 || (w && (w.cls === "greatsword" || w.cls === "axe" || w.cls === "mace"));
     struck(mob, b, t, !!big);
+    b.hits.push(t); if (b.behind !== player || t !== b.behindAt) hopBack(mob, b, player, t);       // (struck from behind it wheels instead)
   }
   if (bonus > 0) { inner = true; try { mob.applyDamage(bonus); } catch { /* gone */ } finally { inner = false; } }
   else if (bonus < 0) { try { hc.setCurrentValue(Math.min(hc.effectiveMax, hc.currentValue - bonus)); } catch { /* gone */ } }
@@ -899,7 +1166,11 @@ function think(mob, t) {
     const was = b.state; b.state = "idle"; b.next = t + 6; b.open = [];
     if (was === "roar" && b.pending) { const u = b.pending; b.pending = null; b.queue = []; start(mob, b, u, true); return; }
     if (was === "parry" && alive(b.riposte) && b.D.timing[b.K.key === "king" ? "kl3" : "sl3"]) {            // the riposte
-      b.riposte = null; b.queue = Math.random() < 0.5 + 0.15 * b.phase ? [b.K.key === "king" ? "kl1" : "sl1"] : []; start(mob, b, b.K.key === "king" ? "kl3" : "sl3", !b.queue.length, 2); return;
+      b.riposte = null; b.queue = b.phase >= 2 ? [b.K.key === "king" ? "kl1" : "sl1"] : []; start(mob, b, b.K.key === "king" ? "kl3" : "sl3", !b.queue.length, 2); return;
+    }
+    if (was === "guard" && alive(b.target)) {                        // waited out: it lowers its guard with a slow thrust, held
+      const tg = b.target, dd = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z), king = b.K.key === "king";
+      b.queue = []; start(mob, b, dd < 8 ? (king ? "kl3+10" : "sl3+10") : (king ? "k1" : "s1x"), true); return;
     }
     b.pending = null; b.riposte = null; if (was !== "dodge" && was !== "step") rest(mob);
   }
@@ -945,3 +1216,6 @@ world.afterEvents.entityDie.subscribe(ev => {
   try { dim.runCommand(`xp 400 @a[x=${Math.floor(l.x)},y=${Math.floor(l.y)},z=${Math.floor(l.z)},r=48]`); } catch { /* */ }
   void b; void system;
 });
+
+/** For the offline checks (tools/sim): the wave and the brains, nothing a game needs. */
+export const TITAN_TEST = { wave, brains, openingOf };
