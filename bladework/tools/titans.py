@@ -77,7 +77,7 @@ class Rig:
             c = items[k]; sx, sy, sz = c["px"]; w, h = 2 * (sx + sz), sz + sy
             if cx + w > T: cx, cy, shelf = 0, cy + shelf, 0
             assert cy + h <= T, f"{self.name}: texture too small"
-            paint(img, cx, cy, sx, sy, sz, c["kind"], self.pal, random.Random(7919 * k + 11), ao=occ[k], grad=c.get("grad"))
+            paint(img, cx, cy, sx, sy, sz, c["kind"], self.pal, random.Random(7919 * k + 11), ao=occ[k], grad=c.get("grad"), res=self.density)
             c["uv"] = (cx, cy); cx += w; shelf = max(shelf, h)
         img.save(texture_path)
         self.count, self.used, self.atlas = len(items), (cy + shelf) / T, img
@@ -212,10 +212,11 @@ def axis(rot):
 
 # Each style's shadows and highlights lean to a hue of their own: (what a shadow adds, what a highlight adds) per unit of darkening / brightening.
 TINTS = {"plate": ((2, -3, 15), (30, 38, 50)), "trim": ((8, -6, 10), (40, 30, 10)), "scale": ((12, -10, 26), (72, 30, -12)), "belly": ((10, -8, 12), (30, 24, 10)),
-         "flesh": ((14, -8, 16), (44, 22, 6)), "bone": ((2, -6, 16), (30, 30, 22)), "thorn": ((2, -4, 18), (34, 42, 56)), "blade": ((0, 0, 20), (50, 62, 84)),
+         "flesh": ((14, -8, 16), (44, 22, 6)), "bone": ((2, -6, 16), (30, 30, 22)), "thorn": ((2, -4, 18), (22, 28, 40)), "blade": ((0, 0, 20), (50, 62, 84)),
          "cloth": ((-4, -4, 14), (34, 10, 6)), "wrap": ((0, -2, 8), (30, 18, 8))}
 RUST = {"plate": (66, 42, 32), "trim": (58, 98, 86)}            # what gathers low on a plate: rust on iron, verdigris on bronze
-SCALLOP = {3: ((0.74, 1.20, 1.06), (0.58, 0.92, 0.78)), 4: ((0.78, 1.12, 1.22, 1.04), (0.70, 1.00, 1.06, 0.92), (0.56, 0.72, 0.84, 0.66))}
+# One scale, in texels: a light upper arc, a dark lower edge, all within +-12% (hide, not brickwork). Rows are laid half a scale apart.
+SCALLOP = {3: ((0.95, 1.12, 1.05), (0.88, 0.97, 0.90)), 4: ((0.96, 1.08, 1.12, 1.03), (0.94, 1.02, 1.04, 0.98), (0.88, 0.91, 0.92, 0.88))}
 
 
 def tone(base, v, style):
@@ -231,7 +232,7 @@ def _hash(a, b, c=0):
     return ((n ^ (n >> 16)) & 0xFFFF) / 65536.0
 
 
-def paint(img, cx, cy, sx, sy, sz, kind, pal, rnd, ao=None, grad=None):
+def paint(img, cx, cy, sx, sy, sz, kind, pal, rnd, ao=None, grad=None, res=1):
     """One cube's patch (box-UV layout), painted face by face with features sized to the face: plates get a bevel, rivets, scratches and rust
     low down; scales lie in offset rows of scallops; bellies in scute bands; flesh in fibres; blades have one bright edge; thorns run dark root
     to pale tip; cloth is woven and holed toward its hem (alpha 0: the material is alpha-tested); lights have a rimmed core.
@@ -279,17 +280,18 @@ def paint(img, cx, cy, sx, sy, sz, kind, pal, rnd, ao=None, grad=None):
                         if n1 < 0.10 + 0.14 * t * side: mix = (rust, 0.6)                                         # verdigris flecks
                     v *= 0.96 + 0.08 * _hash(seed + 7, x, y)
                 elif style == "scale":
-                    tile = SCALLOP[4 if small >= 10 else 3]; w_, h_ = len(tile[0]), len(tile); row = y // h_
-                    v *= tile[y % h_][(x + (row % 2) * w_ // 2 + (row % 2) * (w_ == 3 and row % 4 == 1)) % w_] * (0.95 + 0.10 * n1)
+                    tile = SCALLOP[4 if small >= 10 * res else 3]; w_, h_ = len(tile[0]), len(tile); row = y // h_      # (big scales on the coil and column, small on the rest)
+                    v *= tile[y % h_][(x + (row % 2) * w_ // 2 + (row % 2) * (w_ == 3 and row % 4 == 1)) % w_] * (0.98 + 0.04 * n1)
+                    if not side: v *= 1.0 if f == 4 else 0.9
                 elif style == "belly":
                     v *= (1.16, 1.0, 0.64)[y % 3] * (0.9 + 0.2 * (1 - abs(2 * u - 1))) * (0.97 + 0.06 * n1)
                 elif style == "flesh":
-                    v *= (0.78 + 0.36 * (1 - abs(2 * u - 1) ** 1.5)) * (0.97 + 0.05 * (x % 2)) * (0.74 if (x, y) in marks else 1.0) * (0.98 + 0.04 * n1)
+                    v *= (0.94 + 0.10 * (1 - abs(2 * u - 1))) * (0.95 + 0.10 * _hash(seed + f, x, 0)) * (0.78 if (x, y) in marks else 1.0) * (0.98 + 0.04 * n1)   # fibres: each column its own tone
                 elif style == "bone":
                     c_ = (1 - abs(2 * u - 1)) if tall else (1 - abs(2 * t - 1))
                     v *= (0.86 + 0.22 * c_) * (1.05 if (x if tall else y) % 3 == 1 else 1.0) * (0.82 if n1 < 0.04 else 1.0) * ((0.84 + 0.3 * along) if grad else 1.0)
                 elif style == "thorn":
-                    v *= (0.62 + 0.62 * (along if tall or not side else u)) * ((1.18 if x == (fw - 1) // 2 else 0.9) if tall and side else 1.0)
+                    v *= (0.60 + 0.92 * (along if tall or not side else u)) * ((1.2 if x == 0 else 0.86 if x == fw - 1 and fw > 2 else 1.0) if tall and side else 1.0)   # tip 1.5x the root, one lit edge
                 elif style == "blade":
                     if tall or not side:                                         # an upright blade: its edge is the cube's -x side
                         v *= (0.80 + 0.26 * along) * (1.6 if (f == 1 and x == 0) or (f == 3 and x == fw - 1) else 1.0)
@@ -300,7 +302,7 @@ def paint(img, cx, cy, sx, sy, sz, kind, pal, rnd, ao=None, grad=None):
                 elif style == "cloth":
                     v *= (1.05 if x % 2 else 0.90) * (0.93 if y % 4 == 3 else 1.0) * (0.96 + 0.08 * n1)
                     down = g0 + (g1 - g0) * t
-                    if side: v *= 1.06 - 0.42 * down
+                    if side: v *= (1.06 - 0.36 * down) * (1 - 0.32 * max(0.0, (down - 0.66) / 0.34))          # darkest in the lowest third
                     if side and fw == wide and fh >= 5 and fw >= 2:
                         xc = x if f in (0, 1) else fw - 1 - x; r = _hash(seed, xc, y)          # (the same hole through front and back)
                         if (down > 0.7 and r < (down - 0.7) / 0.3 * 0.40) or r < 0.012: alpha = 0
@@ -314,7 +316,7 @@ def paint(img, cx, cy, sx, sy, sz, kind, pal, rnd, ao=None, grad=None):
                 else:
                     if side and fh >= 4 and style not in ("thorn", "blade", "cloth"): v *= 1.10 - 0.30 * t           # lit from above
                     for o_, d_, n_ in ((oL, x, fw), (oR, fw - 1 - x, fw), (oT, y, fh), (oB, fh - 1 - y, fh)):          # ambient occlusion
-                        if o_ and d_ < 2: v *= (0.60, 0.82)[d_] if n_ >= 4 else (0.76, 1.0)[d_]
+                        if o_ and d_ < 2: v *= (0.86, 1.0)[d_] if style == "flesh" else (0.60, 0.82)[d_] if n_ >= 4 else (0.76, 1.0)[d_]     # (flesh: a thin crease only, no frame)
                     col = tone(base, v, style)
                     if mix and mix[0]: col = tuple(int(c + (m * min(1.2, v) - c) * mix[1]) for c, m in zip(col, mix[0]))
                 img.putpixel((cx + fx + x, cy + fy + y), col + (alpha,))
@@ -332,14 +334,14 @@ def mr(r):
 # =====================================================================================================================
 # The Thorn-Crowned King: 57.6 units tall as authored, ground to the tip of the tallest thorn of his crown (7.2 blocks at scale 2)
 # =====================================================================================================================
-KING_PAL = {"iron": ((60, 62, 78), "plate"), "dark": ((28, 28, 40), "plate"), "void": ((11, 11, 17), "plate"), "trim": ((82, 58, 38), "trim"),
-            "thorn": ((66, 69, 88), "thorn"), "blade": ((62, 66, 84), "blade"), "cloth": ((58, 19, 27), "cloth"), "leather": ((50, 35, 28), "wrap"),
+KING_PAL = {"iron": ((69, 71, 90), "plate"), "steel": ((88, 92, 114), "plate"), "frac": ((150, 156, 180), "bone"), "dark": ((28, 28, 40), "plate"), "void": ((11, 11, 17), "plate"), "trim": ((82, 58, 38), "trim"),
+            "thorn": ((66, 69, 88), "thorn"), "blade": ((62, 66, 84), "blade"), "cloth": ((66, 22, 30), "cloth"), "clothD": ((50, 16, 25), "cloth"), "leather": ((50, 35, 28), "wrap"),
             "rift": ((120, 200, 255), "glow"), "eye": ((170, 225, 255), "glow")}
 # The crown, one bone a thorn (the stance gauge breaks them off one by one): (x, z, length, lean forward, lean to his left, broad side on).
 # His left is the tall side; the right is short, and two of its thorns are already stumps.
-KING_CROWN = [(2.75, -0.7, 14.3, 0, 6, 1), (2.2, -2.6, 12.4, 13, 13, 1), (2.8, 1.5, 10.4, -20, 20, 0), (0.5, -3.0, 9.0, 14, 3, 1),
-              (-1.3, -3.0, 7.0, 13, -7, 1), (1.0, 2.9, 10.0, -26, 7, 1), (-1.0, 2.9, 8.0, -28, -8, 1), (-2.5, -2.3, 6.0, 10, -20, 1),
-              (-3.0, -0.3, 5.0, -2, -26, 0), (-2.6, 1.9, 4.2, -22, -22, 0), (-2.9, -1.4, 2.0, 4, -18, 0), (-1.9, 2.7, 2.2, -20, -10, 1)]
+KING_CROWN = [(2.75, -0.7, 14.3, 0, 6, 1), (2.2, -2.6, 12.4, 13, 13, 1), (2.8, 1.5, 10.4, -34, 20, 0), (0.5, -3.0, 9.0, 14, 3, 1),
+              (-1.3, -3.0, 7.0, 13, -7, 1), (1.0, 2.9, 10.0, -40, 7, 1), (-1.0, 2.9, 8.0, -42, -8, 1), (-2.5, -2.3, 6.0, 10, -20, 1),
+              (-3.0, -0.3, 5.0, -2, -26, 0), (-2.6, 1.9, 4.2, -36, -22, 0), (-2.9, -1.4, 2.0, 4, -18, 0), (-1.9, 2.7, 2.2, -30, -10, 1)]
 KING_PLATES = ((9.0, 9.5), (8.0, 8.6), (7.0, 7.7), (5.6, 6.9), (4.2, 6.0))        # the five leaves of a pauldron, lowest first: (reach, depth)
 KING_CAPE = ((-9.6, 3.0, 2.6, 13.0), (-6.5, 3.6, 3.7, 5.0), (-3.3, 3.8, 4.1, 1.0), (0.0, 4.2, 4.5, 3.4), (3.3, 3.8, 4.1, 1.6), (6.5, 3.6, 3.7, 8.0),
              (9.6, 3.0, 2.6, 20.0))                                                # the cloak's seven strips: (x, width, z, how low the cloth reaches)
@@ -409,24 +411,28 @@ def king():
     R.cube("head", (-1.9, 40.8, -3.45), (1.4, 0.8, 0.3), "eye"); R.cube("head", (0.5, 40.8, -3.45), (1.4, 0.8, 0.3), "eye")              # two cold eyes in it
     for s in (-1, 1):
         C, P, Rr = tools(s)
-        C("head", (-3.4, 42.0, -3.9), (3.5, 1.1, 1.3), "dark", rot=(0, 0, 9), pivot=(0, 42.4, -3.3))                                  # the brow, drawn down in the middle
-        C("head", (-3.3, 38.2, -3.5), (1.1, 2.9, 3.6), "iron"); C("head", (-3.36, 41.0, -3.6), (0.95, 1.2, 0.8), "iron")                  # cheek guards
+        C("head", (-3.4, 42.0, -3.9), (3.5, 1.1, 1.3), "steel", rot=(0, 0, 9), pivot=(0, 42.4, -3.3))                                  # the brow, drawn down in the middle
+        C("head", (-3.3, 38.2, -3.5), (1.1, 2.9, 3.6), "steel"); C("head", (-3.36, 41.0, -3.6), (0.95, 1.2, 0.8), "steel")                  # cheek guards
         for z in (-0.6, 1.5): C("head", (-3.35, 40.6, z - 0.5), (0.8, 3.2, 1.0), "thorn", rot=(0, 0, -4), pivot=(-3, 43.8, z), grad=(0, 0.45))   # roots of the crown down the helm
         C("head", (-1.5, 40.6, 2.75), (1.0, 3.2, 0.8), "thorn", rot=(-4, 0, 0), pivot=(-1, 43.8, 3.1), grad=(0, 0.45))
-    R.cube("head", (-0.45, 39.2, -3.7), (0.9, 3.4, 0.6), "iron")                                                                      # nasal bar
+    R.cube("head", (-0.45, 39.2, -3.7), (0.9, 3.4, 0.6), "steel")                                                                      # nasal bar
     R.cube("head", (-2.8, 37.5, 1.7), (5.6, 2.8, 1.5), "dark", rot=(-12, 0, 0), pivot=(0, 40, 3))                                      # the tail of the helm over the nape
     R.cube("head", (-3.3, 43.2, -3.4), (6.6, 1.0, 6.8), "dark")                                                                       # the band: iron now, the crown grows out of it
     for i, (x, z, ln, rx, rz, broad) in enumerate(KING_CROWN):
-        b = R.bone(f"crown{i}", "head", (x, 43.9, z)); w, d = (1.6, 0.7) if broad else (0.7, 1.6)
-        if ln < 3:                                                                                                                 # broken off: a stump, flat-topped
-            R.spar(b, (x, 43.5, z), (rx, 0, rz), ln + 0.4, 1.5 if broad else 1.0, "thorn", d=1.0 if broad else 1.5, grad=(0, 0.3))
+        b = R.bone(f"crown{i}", "head", (x, 43.9, z)); w, d, w1, d1 = (2.2, 1.0, 0.6, 0.6) if i < 3 else (1.6, 0.7, 0.4, 0.3)       # (the three great ones of his left are thicker)
+        if not broad: w, d, w1, d1 = d, w, d1, w1
+        if ln < 3:                                                                                                                 # broken off: a thick stump, flat-topped, its break pale,
+            w, d = (2.2, 1.4) if broad else (1.4, 2.2)
+            e = R.spar(b, (x, 43.4, z), (rx, 0, rz), 2.9, w, "thorn", d=d, grad=(0, 0.25))
+            R.spar(b, tuple(np.array(e) - axis((rx, 0, rz)) * 0.15), (rx, 0, rz), 0.4, w - 0.4, "frac", d=d - 0.4)
+            R.spar(b, tuple(np.array(e) + turn((rx, 0, rz), (w / 2 - 0.3, -0.2, d / 2 - 0.3) if broad else (w / 2 - 0.3, -0.2, 0.3 - d / 2))), (rx, 0, rz), 1.1, 0.5, "frac")   # one splinter left standing
         else:
-            R.curve(b, (x, 43.5, z), (rx, 0, rz), 4, ln / 3.46, w, w / 4, (-6, 0, -rz * 0.12), "thorn", d0=d, d1=d * 0.42)
-    for x, z, ln, rx, rz in ((1.4, -3.1, 3.4, 16, 8), (-0.4, -3.1, 2.6, 18, -2), (3.1, 0.5, 3.5, -4, 24), (-3.1, 0.8, 2.5, -6, -30), (0.0, 3.1, 3.2, -30, 0), (2.0, 2.8, 2.8, -26, 16)):
+            R.curve(b, (x, 43.5, z), (rx, 0, rz), 4, ln / 3.46, w, w1, (-6, 0, -rz * 0.12), "thorn", d0=d, d1=d1)
+    for x, z, ln, rx, rz in ((1.4, -3.1, 3.4, 16, 8), (-0.4, -3.1, 2.6, 18, -2), (3.1, 0.5, 3.5, -4, 24), (0.0, 3.1, 3.2, -40, 0), (2.0, 2.8, 2.8, -26, 16)):
         R.spar("head", (x, 43.9, z), (rx, 0, rz), ln, 0.8, "thorn", d=0.6, grad=(0.2, 0.9))                                           # lesser thorns between
     R.curve("head", (3.2, 43.6, -1.6), (10, 0, 150), 3, 2.4, 1.3, 0.4, (12, 0, 12), "thorn", d0=0.7, d1=0.3)                           # one grown down over his left cheek
     R.bone("jaw", "head", (0, 39.6, -1.5)); R.cube("jaw", (-2.5, 37.5, -4.2), (5.0, 2.3, 2.9), "dark"); R.cube("jaw", (-0.7, 36.8, -4.0), (1.4, 0.9, 1.8), "iron")
-    for x in (-1.8, -0.6, 0.6, 1.8): R.cube("jaw", (x - 0.25, 37.8, -4.45), (0.5, 1.7, 0.3), "iron")                                   # the grille
+    for x in (-1.8, -0.6, 0.6, 1.8): R.cube("jaw", (x - 0.25, 37.8, -4.45), (0.5, 1.7, 0.3), "steel")                                   # the grille
     # ---- arms: pauldrons of five fanned leaves bristling upward, long thin limbs, a hand that can close
     for s, side in ((-1, "right"), (1, "left")):
         C, P, Rr = tools(s); k = 1.0 if s < 0 else 1.25                                                                             # (the left bristles taller, like the crown)
@@ -435,32 +441,33 @@ def king():
         leaf = lambda i: ((-5.8 - 0.25 * i, 36.9 + 1.4 * i, 0.0), (0, 0, 14.0 * i - 10))
         for i, (w, d) in enumerate(KING_PLATES):
             pv, rot = leaf(i); b = lo if i < 2 else hi; kind = ("iron", "dark")[i % 2]
-            C(b, (pv[0] - w, pv[1] - 0.8, -d / 2), (w, 1.6, d), kind, rot=rot, pivot=pv)
+            C(b, (pv[0] - w, pv[1] - 1.1, -d / 2), (w, 2.2, d), kind, rot=rot, pivot=pv)
+            C(b, (pv[0] - w + 1.0, pv[1] - 2.3, -d * 0.3), (w, 1.4, d * 0.6), "dark" if i % 2 == 0 else "void", rot=rot, pivot=pv)        # and a liner under it: no daylight between the leaves
             tip = np.array(pv) + turn(rot, (-w + 0.4, 0, 0))
-            R.curve(b, P(tip), Rr((0, 0, -68 + 14 * i)), 2, 1.5, 1.6, 0.6, Rr((0, 0, 28)), kind, d0=d * 0.5, d1=1.0)                    # each leaf ends in a hooked point
+            R.curve(b, P(tip), Rr((0, 0, -68 + 14 * i)), 2, 1.5, 2.2, 0.7, Rr((0, 0, 28)), kind, d0=d * 0.5, d1=1.0)                    # each leaf ends in a hooked point
         C(lo, (-14.9, 35.9, -4.95), (1.0, 1.0, 9.9), "trim", rot=(0, 0, -10), pivot=(-5.8, 36.9, 0))                                                                         # (only the lowest keeps its bronze lip)
-        for i, f, z, ln, rz, rx in ((4, 0.45, 0.4, 8.6, -12, -4), (3, 0.6, -1.6, 7.6, -24, 12), (3, 0.5, 2.0, 7.5, -20, -24), (2, 0.62, 0.2, 6.5, -36, 2),
+        for i, f, z, ln, rz, rx in ((4, 0.45, 0.4, 5.0, -27, -4), (3, 0.6, -1.6, 5.3, -39, 12), (3, 0.5, 2.0, 5.3, -35, -24), (2, 0.62, 0.2, 6.5, -36, 2),
                                     (2, 0.55, -2.8, 5.0, -38, 25), (2, 0.72, 2.7, 4.0, -46, -25), (2, 0.92, -0.4, 3.0, -58, 4)):
-            pv, rot = leaf(i); base = np.array(pv) + turn(rot, (-KING_PLATES[i][0] * f, 0.4, z)); n = 3 if ln > 5.5 else 2
+            pv, rot = leaf(i); base = np.array(pv) + turn(rot, (-KING_PLATES[i][0] * f, 0.4, z)); n = 3 if ln > 5.2 else 2
             R.curve(hi, P(base), Rr((rx, 0, rz)), n, ln * k / (1 + 0.82 * (n - 1)), 1.5, 0.45, Rr((-rx * 0.12, 0, 8)), "thorn", d0=0.7, d1=0.35)
         a = R.bone(f"{side}Arm", "chest", P((-8.3, 33.4, 0)), Rr((8, 0, 9) if s < 0 else (3, 0, 8)))
         C(a, (-10.7, 31.0, -2.4), (4.8, 4.6, 4.8), "dark"); C(a, (-10.1, 24.6, -1.8), (3.6, 9.6, 3.6), "dark"); C(a, (-10.5, 27.0, -2.2), (4.4, 3.6, 4.4), "iron")   # shoulder ball, arm, its plate
         fa = R.bone(f"{side}Forearm", a, P((-8.3, 25.5, 0)), Rr((-14, 0, 0) if s < 0 else (-12, 0, 0)))
-        C(fa, (-10.3, 16.6, -2.1), (4.0, 10.2, 4.2), "iron"); C(fa, (-10.8, 23.8, -2.5), (5, 3.4, 5), "dark")                           # forearm, and a cop that closes the elbow
+        C(fa, (-10.3, 16.6, -2.1), (4.0, 10.2, 4.2), "iron"); C(fa, (-9.8, 15.3, -1.7), (3.0, 1.7, 3.4), "dark"); C(fa, (-10.8, 23.8, -2.5), (5, 3.4, 5), "dark")                           # forearm, and a cop that closes the elbow
         C(fa, (-11.0, 21.4, -2.8), (5.4, 1.4, 5.6), "trim"); C(fa, (-10.7, 19.5, -2.5), (4.8, 1.9, 5.0), "iron")                        # the gauntlet's flared cuff
         R.curve(fa, P((-8.3, 25.6, 2.2)), Rr((-58, 0, 0)), 3, 2.4, 1.4, 0.5, Rr((14, 0, 0)), "thorn", d0=0.8, d1=0.4)                    # the elbow's thorn
         for y in (18.2, 20.2): R.spar(fa, P((-10.2, y, 0.5)), Rr((-20, 0, -80)), 2.5, 0.9, "thorn", d=0.6)
         h = R.bone(f"{side}Hand", fa, P((-8.3, 16.8, 0)), (24, 18, 0) if s < 0 else (0, 0, 0))     # (the sword hand cocks its wrist down and out: the blade stays square in the fist)
-        C(h, (-9.9, 13.6, -2.0), (3.2, 3.6, 4.0), "dark"); C(h, (-10.3, 14.2, -2.2), (0.8, 2.6, 4.4), "iron")                           # palm, the plate on its back
-        fi = R.bone(f"{side}Fingers", h, P((-9.6, 13.6, 0))); th = R.bone(f"{side}Thumb", h, P((-7.0, 14.4, -1.4)))
+        C(h, (-9.9, 12.4, -2.0), (3.2, 4.8, 4.0), "dark"); C(h, (-10.3, 13.2, -2.2), (0.8, 3.4, 4.4), "iron")                           # palm, the plate on its back
+        fi = R.bone(f"{side}Fingers", h, P((-9.6, 12.6, 0))); th = R.bone(f"{side}Thumb", h, P((-7.2, 13.4, -1.6)))
         for q in range(4):
             z = -2.0 + q * 1.05
             if s < 0:                                                                                                              # the sword hand, closed round the grip
-                C(fi, (-10.2, 11.7, z), (1.0, 2.1, 0.85), "iron"); C(fi, (-10.0, 11.0, z + 0.03), (2.5, 0.9, 0.79), "iron")
+                C(fi, (-10.15, 11.2, z), (1.05, 1.9, 0.85), "iron"); C(fi, (-10.0, 10.9, z + 0.03), (2.1, 0.9, 0.79), "iron")      # (down the back of the grip, then under it)
             else:
-                C(fi, (-10.1, 11.9, z), (1.0, 1.9, 0.85), "iron"); C(fi, (-10.0, 10.3 + 0.2 * (q % 3 == 0), z), (0.9, 1.8, 0.8), "iron", rot=(0, 0, -16), pivot=(-9.6, 12.0, z))
-        if s < 0: C(th, (-7.5, 11.6, -2.0), (0.9, 2.9, 1.0), "iron"); C(th, (-8.6, 11.2, -1.96), (1.6, 0.8, 0.92), "iron")
-        else: C(th, (-7.2, 12.2, -2.2), (1.0, 2.6, 1.0), "iron", rot=(0, 0, 14), pivot=(-6.8, 14.4, -1.7))
+                C(fi, (-10.1, 10.7, z), (1.0, 1.9, 0.85), "iron"); C(fi, (-10.0, 9.1 + 0.2 * (q % 3 == 0), z), (0.9, 1.8, 0.8), "iron", rot=(0, 0, -16), pivot=(-9.6, 10.8, z))
+        if s < 0: C(th, (-7.9, 10.95, -2.25), (1.0, 2.9, 1.1), "iron")                                                                      # the thumb closes the ring on the near side
+        else: C(th, (-7.2, 11.0, -2.2), (1.0, 2.6, 1.0), "iron", rot=(0, 0, 14), pivot=(-6.8, 13.2, -1.7))
     # ---- the saw-backed greatsword, 44 long. It is authored pointing forward out of the fist; its rest pose carries it low, point to the ground ahead
     R.bone("sword", "rightHand", (-8.5, 12.4, 0), KING_SWORD_BIND)
     R.cube("sword", (-9.1, 11.8, -3.0), (1.2, 1.2, 11.0), "leather"); R.cube("sword", (-9.4, 11.5, 8.0), (1.8, 1.8, 1.6), "trim")             # grip (room for both hands), pommel
@@ -499,16 +506,16 @@ def king():
     # ---- the cloak: seven strips hung on an arc under the pauldrons, three joints each, each its own length, torn and slit
     for i, (x, w, z, low) in enumerate(KING_CAPE):
         z += 0.3 * (i % 2); top = 35.4; tongues = ((0.0, 0.34, 1.0), (0.4, 0.24, 0.35), (0.68, 0.32, 0.7)) if i % 2 == 0 else ((0.0, 0.42, 0.55), (0.55, 0.45, 1.0))
-        tl = 2.2 + 0.5 * (i % 3); total = top - low - tl; ls = (total * 0.36, total * 0.34, total * 0.30); y = top; par = "chest"; g = 0.0
+        ck = ("cloth", "clothD")[i % 2]; tl = 2.2 + 0.5 * (i % 3); total = top - low - tl; ls = (total * 0.36, total * 0.34, total * 0.30); y = top; par = "chest"; g = 0.0
         for j, (L, bind) in enumerate(zip(ls, ((8 + abs(x) * 0.35, x * 2.6, -x * 0.5), (3, 0, 0), (-4, 0, 0)))):
             b = R.bone(f"cape{i}" + ("", "b", "c")[j], par, (x, y, z + 0.25), bind); par = b; g1 = g + L / (total + tl)
             if j == 1 and i in (1, 3, 5):                                                                                           # a slit up the middle length
-                R.cube(b, (x - w / 2, y - L * 0.4, z), (w, L * 0.4, 0.5), "cloth", grad=(g, g + (g1 - g) * 0.4))
-                for x0, w0 in ((x - w / 2, w / 2 - 0.5), (x + 0.5, w / 2 - 0.5)): R.cube(b, (x0, y - L, z), (w0, L * 0.6, 0.5), "cloth", grad=(g + (g1 - g) * 0.4, g1))
+                R.cube(b, (x - w / 2, y - L * 0.4, z), (w, L * 0.4, 0.5), ck, grad=(g, g + (g1 - g) * 0.4))
+                for x0, w0 in ((x - w / 2, w / 2 - 0.5), (x + 0.5, w / 2 - 0.5)): R.cube(b, (x0, y - L, z), (w0, L * 0.6, 0.5), ck, grad=(g + (g1 - g) * 0.4, g1))
             else:
-                R.cube(b, (x - w / 2, y - L, z), (w, L, 0.5), "cloth", grad=(g, g1))
+                R.cube(b, (x - w / 2, y - L, z), (w, L, 0.5), ck, grad=(g, g1))
             y -= L; g = g1
-        for f0, fw, fl in tongues: R.cube(par, (x - w / 2 + f0 * w, y - tl * fl, z), (fw * w, tl * fl, 0.5), "cloth", grad=(g, g + (1 - g) * fl))
+        for f0, fw, fl in tongues: R.cube(par, (x - w / 2 + f0 * w, y - tl * fl, z), (fw * w, tl * fl, 0.5), ck, grad=(g, g + (1 - g) * fl))
     return R
 
 
@@ -545,23 +552,28 @@ def king_walk():
         "waist": b(0, f"{w} * 0.14", f"{w} * 0.05"), "chest": b(f"math.abs({w}) * 0.06", f"-{w} * 0.2", 0),
         "leftArm": b(f"{w} * 0.45", 0, 0), "rightArm": b(f"-{w} * 0.18", 0, 0), "leftForearm": b(f"math.min(0, {w}) * 0.3", 0, 0),
         "tassetFR": b(f"math.min(0, {w}) * 0.7", 0, 0), "tassetFL": b(f"math.min(0, -{w}) * 0.7", 0, 0),          # the thigh plates ride up on the leg that swings forward
-        "tassetSR": b(0, 0, f"math.abs({w}) * 0.08"), "tassetSL": b(0, 0, f"-math.abs({w}) * 0.08")}}
+        "tassetSR": b(0, 0, f"math.abs({w}) * 0.08"), "tassetSL": b(0, 0, f"-math.abs({w}) * 0.08"),
+        # Cloth has no collision: whatever swings a thigh must also push the cloth off it, by about half the thigh's angle - the tabard forward
+        # with the leading leg, the cloak strip behind each leg (cape2 right, cape4 left) back with the trailing one. Attack clips: the same rule.
+        "tabard": b(f"-math.abs({w}) * 0.4", 0, 0), "cape2": b(f"math.max(0, {w}) * 0.4", 0, 0), "cape4": b(f"math.max(0, -{w}) * 0.4", 0, 0)}}
 
 
 # =====================================================================================================================
 # The Coil Sovereign: about 86 units to the tips of its scythes as authored (10.8 blocks at scale 2)
 # =====================================================================================================================
-SERP_PAL = {"scale": ((126, 36, 28), "scale"), "ridge": ((70, 20, 20), "scale"), "belly": ((182, 172, 176), "belly"), "skin": ((140, 54, 40), "flesh"),
+SERP_PAL = {"scale": ((126, 36, 28), "scale"), "ridge": ((70, 20, 20), "scale"), "belly": ((182, 172, 176), "belly"), "bellyD": ((150, 140, 145), "belly"), "skin": ((140, 54, 40), "flesh"),
             "skinD": ((104, 36, 32), "flesh"), "skinL": ((162, 72, 50), "flesh"), "pale": ((172, 154, 160), "flesh"), "paleD": ((138, 120, 130), "flesh"),
             "bone": ((222, 208, 180), "bone"), "rattle": ((176, 150, 112), "bone"), "obsid": ((30, 28, 36), "blade"), "edge": ((74, 72, 92), "blade"), "horn": ((40, 36, 44), "thorn"),
             "eye": ((255, 190, 60), "glow"), "maw": ((70, 14, 20), "flesh"), "tongue": ((150, 30, 44), "flesh"), "ember": ((255, 120, 40), "glow")}
 COIL_N, TAIL_N, COLUMN_N = 21, 4, 7
-# the coil's centre line, in turns from where the column leaves it: (turn, radius, height of the underside, width of the body, its middle's x and z)
-_COIL = ((0.00, 7.4, 12.0, 12.0, 0.0, -1.0), (0.45, 8.2, 11.0, 12.0, 0.0, -1.0), (0.70, 11.6, 7.4, 12.0, 1.4, 1.6), (1.40, 12.4, 3.8, 12.0, 1.4, 1.6),
-         (1.62, 13.6, 0.0, 11.6, 0.0, 0.0), (2.00, 15.2, 0.0, 10.4, 0.0, 0.0), (2.34, 16.4, 0.0, 8.4, 0.0, 0.0), (2.56, 19.4, 0.0, 5.6, 0.0, 0.0),
-         (2.70, 21.0, 0.0, 4.4, 0.0, 0.0), (2.78, 21.2, 2.4, 3.6, 0.0, 0.0), (2.86, 20.2, 9.0, 3.0, 0.0, 0.0))
+# the coil's centre line, in turns from where the column leaves it: (turn, radius, height of the underside, width of the body, its middle's x and z,
+# how its plane tips toward +x and +z) - three loops, none level with or centred on another
+_COIL = ((0.00, 7.0, 11.8, 10.0, 0.0, 1.2, 0.11, -0.06), (0.45, 7.8, 11.4, 10.2, 0.0, 1.2, 0.11, -0.06), (0.70, 11.0, 6.8, 11.0, -2.0, -1.8, -0.10, 0.08),
+         (1.40, 11.8, 5.6, 12.0, -2.0, -1.8, -0.10, 0.08), (1.62, 12.8, 0.5, 13.0, 0.6, 0.4, 0, 0), (2.00, 14.2, 0.0, 12.4, 0.6, 0.4, 0, 0),
+         (2.34, 15.4, 0.0, 9.5, 0.6, 0.4, 0, 0), (2.56, 18.8, 0.0, 6.0, 0.3, 0.2, 0, 0), (2.70, 20.4, 0.0, 4.4, 0, 0, 0, 0), (2.78, 20.6, 2.4, 3.6, 0, 0, 0, 0),
+         (2.86, 19.8, 9.0, 3.0, 0, 0, 0, 0))
 _COIL_END = 2.86                                                         # ...which leaves the rattle raised at its front left
-_COLUMN = ((-36, 8), (-30, -4), (-12, -10), (10, -4), (20, 7), (10, 6), (-2, 0))     # each segment's lean forward and to its left, from upright
+_COLUMN = ((-40, 8), (-34, -4), (-14, -10), (10, -4), (20, 7), (10, 6), (-2, 0))     # each segment's lean forward and to its left, from upright
 
 
 def _euler(M):
@@ -583,8 +595,9 @@ def _frame(up, out):
 
 
 def _coil_at(u):
-    k = np.array(_COIL); r, y, w, cx, cz = (float(np.interp(u, k[:, 0], k[:, i])) for i in (1, 2, 3, 4, 5)); a = math.radians(-360 * u)
-    return np.array((cx - 1.4 + r * math.sin(a), y, cz - 1.3 - r * math.cos(a))), r, w
+    k = np.array(_COIL); r, y, w, cx, cz, tx, tz = (float(np.interp(u, k[:, 0], k[:, i])) for i in range(1, 8)); a = math.radians(-360 * u)
+    dx, dz = r * math.sin(a), -r * math.cos(a)
+    return np.array((cx - 0.9 + dx, y + tx * dx + tz * dz, cz - 0.8 + dz)), r, w
 
 
 def _coil_path():
@@ -608,7 +621,7 @@ def _coil_path():
 
 
 def serpent():
-    R = Rig("serpent", 512, SERP_PAL)
+    R = Rig("serpent", 1024, SERP_PAL, density=2)
     R.bone("root", None, (0, 0, 0))
     R.bone("base", "root", (0, 0, 0))
 
@@ -637,13 +650,14 @@ def serpent():
         x = np.cross((0, 1, 0), t); x /= np.linalg.norm(x); W = np.column_stack((x, np.cross(t, x), t))
         name = f"coil{i}" if i < COIL_N else "tailTip" if i == COIL_N else f"tail{i - COIL_N - 1}"
         R.bone(name, prev, tuple(q), _euler(world.T @ W))
-        h = 0.66 * w; ext = 0.19 * w + 0.3; z = q[2]; inf = 0.04 * (i % 2)
+        h = 0.69 * w; ext = 0.19 * w + 0.3; z = q[2]; inf = 0.04 * (i % 2)
         o = 1 if np.dot(flip(W @ flip((1, 0, 0))), (p[0], 0, p[2])) > 0 else -1                                      # which side is the outside of the bend
         R.cube(name, (q[0] - w / 2, q[1] + 0.14 * h, z - ext), (w, 0.6 * h, L + 2 * ext), "scale", inflate=inf)
         R.cube(name, (q[0] - 0.36 * w, q[1], z - ext + 0.2), (0.72 * w, h, L + 2 * ext - 0.4), "scale", inflate=inf)
         R.cube(name, (q[0] - 0.2 * w, q[1] + h - 0.1, z - ext * 0.5), (0.4 * w, 0.6, L + ext), "ridge")
-        R.cube(name, (q[0] - w / 2 - 0.5, q[1] + 0.04 * h, z + 0.5), (w + 1.0, 0.36 * h, L - 0.2), "belly", inflate=inf)       # the belly scute showing along the flank
-        if i < COIL_N: R.cube(name, (q[0] - w / 2 - 0.3, q[1] + 0.08 * h, z - 0.8), (w + 0.6, 0.74 * h, 1.6), "ridge")            # a collar over the joint
+        bh = 0.35 * h if q[1] > 0.5 or i >= COIL_N else 1.5                                                           # the belly: one unbroken band low on the flank
+        R.cube(name, (q[0] - w / 2 - 0.5, q[1], z - ext), (w + 1.0, bh, L + 2 * ext), "bellyD", inflate=inf)
+        if i < COIL_N: R.cube(name, (q[0] - w / 2 - 0.3, q[1] + bh, z - 0.8), (w + 0.6, 0.82 * h - bh, 1.6), "ridge")           # a collar over the joint, above it
         top = u < 0.5; lean = 12 if top else 40 if u < 1.5 else 0; sl = 4.6 - 2.0 * i / COIL_N
         if i >= COIL_N: sl = 2.2
         for k in range(2 if top else 1 if u < 1.5 or i >= COIL_N else 0):                                                                           # the keel: blades raked toward the tail
@@ -655,10 +669,10 @@ def serpent():
     R.spar(prev, (q[0], q[1] + 0.9, q[2] + 6.0), (-90, 0, 0), 3.2, 0.9, "horn")
 
     # ---- the column: a cobra's S rising from the front of the coil, swaying back over its middle
-    S0 = np.array((0.0, 12.4, -4.6)); L = 5.0
+    S0 = np.array((0.0, 12.4, -6.2)); L = 5.0
     prev, world, p = "base", np.eye(3), S0.copy()
     for i in range(COLUMN_N):
-        w = (13.0, 12.2, 11.2, 10.6, 10.8, 11.2, 10.4)[i]; d = 10.0 - 0.4 * i; ext = 1.3
+        w = (11.8, 11.6, 11.2, 10.6, 10.8, 11.2, 10.4)[i]; d = 10.0 - 0.4 * i; ext = 1.3
         W = _rot(_COLUMN[i][0], 0, _COLUMN[i][1])
         name = R.bone(f"spine{i}", prev, tuple(p), _euler(world.T @ W))
         R.cube(name, (-w / 2, p[1] - ext, p[2] - 0.26 * d), (w, L + 2 * ext, 0.62 * d), "scale", inflate=0.04 * (i % 2))
@@ -731,7 +745,7 @@ def serpent():
     def hc(bone, o, sz, kind, s=-1, rot=None, piv=None):
         o = (o[0], o[1], o[2]) if s < 0 else (-(o[0] + sz[0]), o[1], o[2])
         R.cube(bone, H(*o), tuple(v * HS for v in sz), kind, rot=(rot if s < 0 else mr(rot)) if rot else None, pivot=H(-s * piv[0], piv[1], piv[2]) if piv else None)
-    R.bone("head", "neck", (0, hy, hz), (14, 0, 0))
+    R.bone("head", "neck", (0, hy, hz), (11, 0, 0))
     hc("head", (-3.25, -1.0, -6.0), (6.5, 5.0, 7.0), "scale")                                                      # the skull
     hc("head", (-2.5, -0.6, -10.0), (5.0, 3.7, 4.4), "scale"); hc("head", (-2.0, -0.4, -13.6), (4.0, 3.0, 4.0), "scale")
     hc("head", (-1.5, -0.2, -17.0), (3.0, 2.3, 3.6), "ridge")                                                      # the snout, in three steps
@@ -740,8 +754,8 @@ def serpent():
     for s, side in ((-1, "right"), (1, "left")):
         P = lambda x, y, z: H(s * -x, y, z)
         hc("head", (-4.2, 0.2, -6.4), (1.7, 3.3, 4.8), "scale", s)                                                 # the orbit
-        hc("head", (-4.05, 1.7, -6.9), (1.5, 1.0, 1.0), "eye", s)
-        hc("head", (-4.7, 2.9, -7.5), (3.7, 1.3, 4.6), "ridge", s, (0, 0, -14), (-1.2, 3.2, -6))                     # the brow, hanging over it
+        hc("head", (-4.36, 1.55, -6.56), (1.8, 1.0, 1.2), "eye", s)
+        hc("head", (-4.7, 3.0, -7.0), (3.7, 1.3, 4.2), "ridge", s, (0, 0, -12), (-1.2, 3.3, -6))                     # the brow, hanging over it
         hc("head", (-1.7, 1.6, -17.2), (0.7, 0.5, 0.5), "maw", s)                                                  # nostril
         for k in range(4): hc("head", (-2.2 + 0.14 * k, -1.5, -9.4 - k * 1.5), (0.6, 1.0, 0.7), "bone", s)           # teeth
         chain("head", [P(-1.3, -0.1, -16.2), P(-1.45, -1.9, -16.5), P(-1.45, -3.4, -15.9), P(-1.3, -4.4, -14.9)], 1.2, 0.5, "bone")           # the long fangs
@@ -749,8 +763,8 @@ def serpent():
         g = R.bone(f"{side}Horn", "head", P(-2.9, 3.0, -1.8))                                                     # the great horns: out and back, then up and forward
         chain(g, bez([P(-2.9, 3.0, -1.8), P(-10.5, 2.6, 2.6), P(-12.6, 7.4, 4.4), P(-9.8, 11.4, -0.6)], 7), 3.8, 0.8, "horn", ext=0.5)
         g = R.bone(f"{side}Horn2", "head", P(-3.4, 0.6, -2.2))                                                    # a lesser pair, hooking down past the jaw
-        chain(g, bez([P(-3.4, 0.4, -2.2), P(-8.5, 1.2, 0.5), P(-10.0, -2.6, -4.0), P(-7.6, -4.4, -9.0)], 4), 2.5, 0.7, "horn", ext=0.4)
-    for k in range(5): R.spar("head", H(0, 3.5, -8.6 + k * 2.3), (-30 - k * 7, 0, 0), (2.5 + k * 0.85) * HS, 0.9, "obsid", d=2.6)   # the crest
+        chain(g, bez([P(-3.4, 0.4, -2.2), P(-9.0, 1.2, 0.5), P(-11.0, -2.4, -4.0), P(-9.0, -3.8, -9.4)], 4), 2.5, 0.7, "horn", ext=0.4)
+    for k in range(5): R.spar("head", H(0, 3.5, -8.6 + k * 2.3), (-34 - k * 7, 0, 0), 2.4 + k * 0.4, 0.8, "obsid", d=2.2)   # the crest
     jy, jz = -0.8, -2.6
     R.bone("jaw", "head", H(0, jy, jz), (-12, 0, 0))
     hc("jaw", (-2.9, jy - 2.0, jz - 4.4), (5.8, 2.4, 5.0), "ridge"); hc("jaw", (-2.3, jy - 1.7, jz - 8.2), (4.6, 1.7, 4.2), "ridge")
@@ -760,7 +774,7 @@ def serpent():
         P = lambda x, y, z: H(s * -x, jy + y, jz + z)
         for k in range(3): hc("jaw", (-2.0, jy - 0.2, jz - 6.0 - k * 1.7), (0.6, 0.9, 0.6), "bone", s)
         chain("jaw", [P(-0.95, -0.4, -13.3), P(-1.05, 1.2, -13.7), P(-1.0, 2.5, -13.2)], 0.9, 0.45, "bone")             # lower hooks
-        chain("jaw", [P(-2.7, -1.2, -2.6), P(-3.5, -3.3, -3.6), P(-3.3, -4.9, -5.4), P(-2.9, -5.5, -7.0)], 1.5, 0.6, "bone")   # the mandible's hooks
+        chain("jaw", [P(-2.7, -1.2, -2.6), P(-3.5, -3.0, -3.8), P(-3.4, -4.1, -5.4), P(-3.0, -4.4, -6.8)], 1.5, 0.6, "bone")   # the mandible's hooks
     R.bone("tongue", "jaw", H(0, jy - 0.1, jz - 9.0))
     hc("tongue", (-0.6, jy - 0.1, jz - 15.6), (1.2, 0.4, 6.6), "tongue")
     R.bone("tongue2", "tongue", H(0, jy + 0.1, jz - 15.4))
@@ -775,7 +789,7 @@ def serpent():
         c = lambda bone, o, sz, kind, **k: R.cube(bone, M(o, sz), sz, kind, **k)
         sy = cy + 12.0; L1, L2 = 15.0, 15.0
         rel = lambda a, b: rr(_euler(_rot(*a).T @ _rot(*b)))                                                        # a joint's rest turn, from the leans of the two parts it joins
-        A1, A2, A3 = (2, 0, 37), (-48, 0, -10), (-64, 0, 0)
+        A1, A2, A3 = (2, 0, 38), (-28, 0, -12), (-40, 0, -2)
         u = R.bone(f"{side}Arm", "chest", X((-15, sy, z0)), rr(A1))
         c(u, (-18, sy - L1, z0 - 3), (6, L1, 6), "skin")
         c(u, (-19.6, sy - 4.6, z0 - 4.5), (9, 8, 9), "scale"); c(u, (-18.8, sy + 3.0, z0 - 3.5), (7.2, 1.4, 7), "ridge")       # the cap of the shoulder
@@ -801,14 +815,15 @@ def serpent():
         bar(th, X((-14.6, wy - 1.4, z0 - 3.2)), X((-13.6, wy - 3.6, z0 - 5.4)), 1.6, "skin")
         chain(th, [X((-13.6, wy - 3.4, z0 - 5.3)), X((-12.6, wy - 6.2, z0 - 6.2)), X((-11.0, wy - 8.4, z0 - 5.6))], 1.3, 0.5, "horn")
         # the lower pair
-        sy, sz = cy + 0.6, z0 - 4.6; L1, L2 = 16.0, 17.0
-        A1, A2, A3 = (-25, 0, 40), (-56, 0, -26), (-76, 0, -10)
+        sy, sz = cy + 0.6, z0 - 5.6; L1, L2 = 16.0, 17.0
+        X = lambda p: (s * (1.0 - p[0]), p[1], p[2]); c = lambda bone, o, sz, kind, **k: R.cube(bone, M((o[0] - 1.0, o[1], o[2]), sz), sz, kind, **k)   # (set one unit further out than drawn)
+        A1, A2, A3 = (-25, 0, 34), (-14, 0, -26), (-24, 0, -50)
         u = R.bone(f"{side}Arm2", "chest", X((-8, sy, sz)), rr(A1))
-        c(u, (-9.4, sy - L1, sz - 1.4), (2.8, L1 + 0.6, 2.8), "skin"); c(u, (-10.2, sy - 2.2, sz - 2.2), (4.4, 4.4, 4.4), "skinD")
+        c(u, (-9.4, sy - L1, sz - 1.4), (2.8, L1 + 0.6, 2.8), "skin"); c(u, (-9.8, sy - 1.9, sz - 1.7), (3.8, 3.8, 3.6), "skinD")
         c(u, (-9.8, sy - 8.5, sz - 1.8), (3.4, 5.5, 3.4), "skinL")
         ey = sy - L1
         f = R.bone(f"{side}ForeArm2", u, X((-8, ey, sz)), rel(A1, A2))
-        c(f, (-9.6, ey - 1.6, sz - 1.6), (3.2, 3.2, 3.2), "skinD")
+        c(f, (-9.4, ey - 1.4, sz - 1.4), (2.8, 2.8, 2.8), "skinD")
         c(f, (-9.2, ey - L2, sz - 1.2), (2.4, L2 + 0.4, 2.4), "skin"); c(f, (-7.0, ey - L2 + 0.6, sz - 0.8), (0.5, L2 - 3, 1.6), "pale")
         c(f, (-9.5, ey - L2 - 0.2, sz - 1.5), (3.0, 2.2, 3.0), "scale")
         chain(f, [X((-8, ey - 0.2, sz + 1.2)), X((-8, ey + 1.4, sz + 3.0)), X((-8, ey + 3.4, sz + 3.6))], 1.1, 0.5, "horn")
