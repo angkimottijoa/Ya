@@ -245,7 +245,7 @@ function resolve(player, st, cur, hit, index) {
   const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
   let sweet = false, parried = false, struck = null;
   for (const e of targets) {
-    if (!cur.exec && !cur.frenzy && (isMobDodging(e) || duelistParry(e, player, st))) { parried = true; continue; }    // a duelist slipped or turned the blow
+    if (!cur.exec && !cur.frenzy && (isMobDodging(e) || REACH.dodging?.(e) || duelistParry(e, player, st))) { parried = true; continue; }    // a duelist slipped or turned the blow
     let trait = 1;
     if (!cur.exec && !cur.bash) {
       const gap = Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z);
@@ -298,7 +298,7 @@ function resolve(player, st, cur, hit, index) {
     const dir = flat({ x: dx, z: dz }) ?? facing(player);
     after(2, () => { if (alive(player) && st.cur === cur) { knock(player, dir, Math.min(2.2, cls.chase + Math.max(0, gap - 2) * 0.3), 0.06); sfx(player, "bw.swing", 0.6, 1.25); } });
   }
-  if (parried) targets = targets.filter(e => !isMobDodging(e) && st.cur === cur);
+  if (parried) targets = targets.filter(e => !isMobDodging(e) && !REACH.dodging?.(e) && st.cur === cur);
   if (v5 && hit.ignite === true && top < 4) dropCamera(player, st);                 // (the finisher's camera was raised and the blow found nothing)
   if (!targets.length || st.cur !== cur) return;
   if (v5 && top) {                                                      // the new feel: one of four tiers
@@ -573,7 +573,7 @@ export function startAttack(player, st, w) {
   action(player, st, move.anim, t);
   scheduleTrail(player, st, cur);
   efTrail(player, st, cur);                                       // (the Epic Fight-style trail trial, when chosen in the Codex)
-  if (!cur.exec && !cur.frenzy) duelistsReact(player, t);
+  if (!cur.exec && !cur.frenzy) { duelistsReact(player, t); REACH.react?.(player, t); }       // (a giant may step out of it too)
   swingSound(player, cur);
   if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));
   else if (blazing(player.id) && !cur.exec && !cur.frenzy) echo(player, cur, elementHelp(player, cur, t));   // (the Vermilion Bird: an echo strikes with them)
