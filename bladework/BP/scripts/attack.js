@@ -645,7 +645,6 @@ function v5Motion(player, st, cur, move, t) {
       const D = flat({ x: c.x - from.x, z: c.z - from.z }) ?? f, far = 0.5 + p.beyond;
       const spot = Math.abs(c.y - from.y) <= 2.5 && clearWay(player.dimension, from, c) ? safeSpot(player.dimension, { x: c.x, y: c.y, z: c.z }, { x: c.x + D.x * far, y: c.y, z: c.z + D.z * far }, 0.8) : null;
       if (!spot || Math.hypot(c.x - from.x, c.z - from.z) > (p.reach ?? 3.4) + 1) { knock(player, D, 0.8, 0); return; }
-      if (p.open === true && !burning) finisherCamera(player, st, e, [[0, 0, 2.4, 1.3, 1.0, 0.1, "OutCubic"]], 5, 0, null);
       try { player.teleport(spot, { keepVelocity: false, facingLocation: { x: c.x, y: c.y + 1.2, z: c.z } }); } catch { knock(player, D, 0.8, 0); return; }
       cur.passed = e; st.target = e;
       stream(player.dimension, from, spot);                                                    // a line of fire where they went
@@ -657,7 +656,7 @@ function v5Motion(player, st, cur, move, t) {
     const e = softTarget(player, st);
     if (e && canL4(st, t) && seedsOf(e) + (isExposed(e, player) ? 1 : 0) >= FEEL.SEEDS) {
       st.armorUntil = t + 11;                                                                   // (the leap of a finisher is not knocked out of the air by a chip of damage)
-      finisherCamera(player, st, e, FINISHER_SHOTS, 17, 1, { cur, until: 10 });
+      // (no showpiece camera: the view stays the player's own through the finisher - v5.3)
     }
   }
 }
