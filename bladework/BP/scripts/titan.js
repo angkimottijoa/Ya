@@ -446,8 +446,8 @@ world.afterEvents.entityHurt.subscribe(ev => {
   if (!alive(mob)) return;
   // the fight holds at half and at a quarter until its turn has been played
   const max = hc.effectiveMax, cur = hc.currentValue;
-  if (b.phase === 1 && cur <= max * 0.5) { try { hc.setCurrentValue(Math.max(cur, max * 0.5)); } catch { /* */ } b.phaseDue = true; }
-  else if (b.phase === 2 && cur <= max * 0.25) { try { hc.setCurrentValue(Math.max(cur, max * 0.25)); } catch { /* */ } b.phase = 3; setProp(mob, "bw:phase", 3); b.ultDue = true; }
+  if ((b.phase === 1 || b.phaseDue) && cur <= max * 0.5) { try { hc.setCurrentValue(max * 0.5); } catch { /* */ } b.phaseDue = true; }
+  else if ((b.phase === 2 || b.ultDue) && cur <= max * 0.25) { try { hc.setCurrentValue(max * 0.25); } catch { /* */ } b.phase = 3; setProp(mob, "bw:phase", 3); b.ultDue = true; }
   if (b.stance <= 0 && b.state !== "down" && b.state !== "enter" && b.state !== "phase") { b.stance = 0; gauge(mob, b); collapse(mob, b, t); return; }
   gauge(mob, b);
 });

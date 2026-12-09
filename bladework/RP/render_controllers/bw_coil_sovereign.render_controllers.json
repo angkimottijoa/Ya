@@ -1,0 +1,42 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.bw.coil_sovereign": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Texture.default"
+   ],
+   "part_visibility": [
+    {
+     "*": true
+    },
+    {
+     "scythe0*": "math.mod(math.floor(query.property('bw:parts') / 1), 2) < 1"
+    },
+    {
+     "scythe1*": "math.mod(math.floor(query.property('bw:parts') / 2), 2) < 1"
+    },
+    {
+     "scythe2*": "math.mod(math.floor(query.property('bw:parts') / 4), 2) < 1"
+    },
+    {
+     "scythe3*": "math.mod(math.floor(query.property('bw:parts') / 8), 2) < 1"
+    },
+    {
+     "*Arm2": "math.mod(math.floor(query.property('bw:parts') / 16), 2) < 1"
+    },
+    {
+     "*Fingers2": "math.mod(math.floor(query.property('bw:parts') / 16), 2) < 1"
+    },
+    {
+     "*Thumb2": "math.mod(math.floor(query.property('bw:parts') / 16), 2) < 1"
+    }
+   ]
+  }
+ }
+}

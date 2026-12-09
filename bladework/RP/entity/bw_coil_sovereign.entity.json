@@ -25,7 +25,7 @@
     "idle": "animation.bw.coil_sovereign.idle"
    },
    "render_controllers": [
-    "controller.render.bw.duelist"
+    "controller.render.bw.coil_sovereign"
    ],
    "spawn_egg": {
     "base_color": "#6a1a16",

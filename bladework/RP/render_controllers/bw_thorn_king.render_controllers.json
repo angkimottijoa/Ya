@@ -1,0 +1,57 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.bw.thorn_king": {
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Texture.default"
+   ],
+   "part_visibility": [
+    {
+     "*": true
+    },
+    {
+     "crown0": "query.property('bw:crown') > 0"
+    },
+    {
+     "crown1": "query.property('bw:crown') > 1"
+    },
+    {
+     "crown2": "query.property('bw:crown') > 2"
+    },
+    {
+     "crown3": "query.property('bw:crown') > 3"
+    },
+    {
+     "crown4": "query.property('bw:crown') > 4"
+    },
+    {
+     "crown5": "query.property('bw:crown') > 5"
+    },
+    {
+     "crown6": "query.property('bw:crown') > 6"
+    },
+    {
+     "crown7": "query.property('bw:crown') > 7"
+    },
+    {
+     "crown8": "query.property('bw:crown') > 8"
+    },
+    {
+     "crown9": "query.property('bw:crown') > 9"
+    },
+    {
+     "crown10": "query.property('bw:crown') > 10"
+    },
+    {
+     "crown11": "query.property('bw:crown') > 11"
+    }
+   ]
+  }
+ }
+}

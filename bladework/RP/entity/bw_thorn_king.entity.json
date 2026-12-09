@@ -27,7 +27,7 @@
     "walk": "animation.bw.thorn_king.walk"
    },
    "render_controllers": [
-    "controller.render.bw.duelist"
+    "controller.render.bw.thorn_king"
    ],
    "spawn_egg": {
     "base_color": "#1c1a24",
