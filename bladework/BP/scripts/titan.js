@@ -283,9 +283,9 @@ const M = {
         } },
   // ---------------- the Sovereign
   s1x: { tell: WHITE, pitch: 1.1, a: x => dots(x.dim, arcMarks(x.mob, x.b, 4.2, 6.4, -55, 55, 8), WHITE, x.w / 20), swing: 1.1,
-         tick: (x, e) => { if (e === 12) x.b.struck.clear(); sweep(x.mob, x.b, x.id, e, LIGHT); }, done: x => lowerArms(x) },
+         tick: (x, e) => { if (e > 0 && (x.b.D.S1_HITS ?? [0, 12]).includes(e)) x.b.struck.clear(); sweep(x.mob, x.b, x.id, e, LIGHT); }, done: x => lowerArms(x) },
   s1: { tell: WHITE, pitch: 1.1, a: x => dots(x.dim, arcMarks(x.mob, x.b, 4.2, 6.4, -55, 55, 8), WHITE, x.w / 20), swing: 1.1,
-        tick: (x, e) => { if (e === 12 || e === 24) x.b.struck.clear(); sweep(x.mob, x.b, x.id, e, LIGHT); }, done: x => lowerArms(x) },
+        tick: (x, e) => { if (e > 0 && (x.b.D.S1_HITS ?? [0, 12, 24]).includes(e)) x.b.struck.clear(); sweep(x.mob, x.b, x.id, e, LIGHT); }, done: x => lowerArms(x) },
   s2: { tell: WHITE, pitch: 0.5, a: x => circle(x.dim, place(x.b, x.mob.location, [0, 0, 4.4]), 2.2, WHITE, x.w / 20), tick: sw(HEAVY), swing: 0.55,
         land: x => { shock(x.mob, x.b, 6, LIGHT, LAVA); const P = x.b.D.parts?.s2_hands; x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P ?? [0, 0.8, 4.4]), r: 2, dmg: 1.2, stance: 2 }); } },
   s3: { tell: WHITE, pitch: 1.5, rattle: true, a: x => { for (const r of [x.b.tailCut ? 4.0 : 4.0, x.b.tailCut ? 4.5 : 5.0]) ring(x.dim, { ...x.mob.location, y: x.mob.location.y + 0.15 }, UP, r, x.w / 20, WHITE); },
