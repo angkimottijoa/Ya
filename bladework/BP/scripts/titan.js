@@ -471,7 +471,7 @@ const M = {
         } },
   kc: { tell: RED, pitch: 0.3, alt: "k3", charged: true, a: x => charge(x), tick: sw(HEAVY), swing: 0.4,
         land: x => { detonate(x); fan(x, 3, 30, { range: 22, raw: 16, speed: 1.6, theme: "red" });
-          const P = x.b.D.KC_TIP ?? [0.4, 0.3, 5.5]; x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P), r: 2.2, dmg: 1.6, stance: 2.4 }); } },
+          const P = [0.1, 0.5, 5.4]; /* where the blade bites the ground */ x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P), r: 2.2, dmg: 1.6, stance: 2.4 }); } },
   // ---------------- the Sovereign
   sc: { tell: RED, pitch: 0.3, alt: "s2", charged: true, a: x => charge(x), tick: sw(HEAVY), swing: 0.4,
         land: x => { detonate(x); fan(x, 2, 40, { range: 20, raw: 16, speed: 1.5, theme: "red" }); wave(x.mob, x.b, { shape: "ring", range: 9, raw: LIGHT, speed: 0.9 });

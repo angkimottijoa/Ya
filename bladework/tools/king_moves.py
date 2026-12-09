@@ -18,7 +18,8 @@ positive = to his right. Rotations: rx + bows forward (an arm or a thigh swings 
 What it gives: TIMING, K8_HITS, clips(R), tracks(R) - and for the grab KG_HOLD, KG_THROW, KG_CATCH and kg_path(R). Clips: `<id>_a` (wind-up,
 held on its last frame) and `<id>_b` (active + recovery, back to rest) for every move in TIMING, and the single clips enter, phase, parried,
 death, turn_cut, kg_hold (played from the catch instead of the rest of kg_b), dodge_back / dodge_left / dodge_right, k8_roar (then k8_a),
-parry (PARRY_AT at PARRY_TICK), flinch, stagger. kl1..kl4 are the light one-handed chain.
+parry (PARRY_AT at PARRY_TICK), flinch, stagger, kguard_a (a held guard stance), kimp_hold and kslam_hold (two more ends of the grab, with
+kimp_path(R) / kslam_path(R)). kc is the charged slash. kl1..kl4 are the light one-handed chain.
 
     python3 tools/king_moves.py <out dir> [move ...]      contact sheets and the table of checks
 """
@@ -33,14 +34,22 @@ AUTHORED = {"k1": (18, 5, 22), "k2": (10, 4, 26), "k3": (22, 3, 34), "k4": (20, 
             "k6b": (18, 6, 28), "k7": (14, 60, 20), "k8": (40, 74, 50), "kturn": (12, 4, 20), "kg": (16, 4, 24)}
 TIMING = {"k1": (10, 4, 14), "k2": (6, 3, 12), "k3": (12, 3, 18), "k4": (10, 6, 16), "k5": (8, 2, 10), "k6": (7, 3, 12),
           "k6b": (11, 5, 16), "k7": (10, 40, 14), "k8": (30, 74, 36), "kturn": (8, 4, 12), "kg": (10, 4, 16),
-          "kl1": (5, 3, 8), "kl2": (4, 3, 8), "kl3": (5, 3, 9), "kl4": (6, 3, 12)}          # kl*: the light one-handed chain, written at this pace
+          "kl1": (5, 3, 8), "kl2": (4, 3, 8), "kl3": (5, 3, 9), "kl4": (6, 3, 12), "kc": (24, 4, 22)}          # kl*: the light one-handed chain, written at this pace
 # the grab: `kg_hold` is played from the tick of the catch instead of the rest of kg_b (it starts on kg_b's pose at active tick KG_CATCH);
 # the victim rides the palm (kg_path) until the release at tick KG_THROW of kg_hold
 KG_HOLD, KG_THROW, KG_CATCH = 44, 25, 3
 KG_BEATS = [0, 8, 17, 24, 25, 27, 44]                    # kg_hold: lift to here, held to here, cocked to here, the release, the hand down, the end
+# the two other ends of a grab, also played from the catch: impaled and flung off the blade, or lifted and smashed into the ground and stamped on
+KIMP_HOLD, KIMP_STAB, KIMP_THROW = 48, 12, 30
+KSLAM_HOLD, KSLAM_IMPACT, KSLAM_STOMP = 44, 19, 24
+IMPALE = (-8.5, 12.05, -29.0)                            # the place on the blade (in the sword bone) the impaled victim's chest rides
+THROAT = 0.35                                            # a victim held by the throat: the chest is this far (blocks) under the palm
+LHAND_A = [-2.25, 1.77, -0.94]                                # the left palm on the last frame of kg_a...
+KC_TIP = [2.17, 9.64, -2.79]                                 # ...and the blade's tip on the last frame of kc_a (both checked against the baked clips in the table)
 PALM = (8.5, 12.4, 0.0)                                   # the middle of the left palm, in the leftHand bone
 RETIME = {"k1": ([0, 12, 18, 23, 45], [0, 7, 10, 14, 28]), "k6b": ([0, 12, 18, 24, 52], [0, 7, 11, 16, 32]),            # (the feint is K1 to the tick for 7 ticks)
           "k7": ([0, 14, 34, 54, 74, 94], [0, 10, 23, 37, 50, 64]),                                                      # (its pulses on whole ticks)
+          "kimp_hold": ([0, 16, 19, 19 + KIMP_HOLD], [0, 10, 13, 13 + KIMP_HOLD]), "kslam_hold": ([0, 16, 19, 19 + KSLAM_HOLD], [0, 10, 13, 13 + KSLAM_HOLD]),
           "kg_hold": ([0, 16, 19] + [19 + t for t in (10, 22, 30, 31, 33, 56)], [0, 10, 13] + [13 + t for t in KG_BEATS[1:]])}
 
 
@@ -68,7 +77,7 @@ K8_HITS = [6, 28, 42, 64]
 K8_WINDOWS = [(3, 6), (25, 28), (39, 42), (64, 74)]      # ...and the ticks the blade is actually dangerous in (falling, falling, falling, spinning)
 K7_PULSES = [0, 13, 27]                                  # ticks of k7_b he bears down on the planted sword (the server's three spikes)
 # ticks of the `_b` clip during which the blade stands fixed in the ground (the gripping hand is the weak point)
-STUCK = {"k3": _b_ticks("k3", 3, 29), "k7": _b_ticks("k7", 0, 63), "k8": _b_ticks("k8", 84, 110)}
+STUCK = {"k3": _b_ticks("k3", 3, 29), "k7": _b_ticks("k7", 0, 63), "k8": _b_ticks("k8", 84, 110), "kc": (4, 16)}
 PARRY_TICK = 3                                           # the tick of `parry` the blade meets the blow...
 PARRY_AT = [-0.05, 1.37, 2.23]                               # ...and where (blocks, the entity's frame): checked against the baked clip in the table
 PARRY_POINT = (-8.5, 12.2, -20.0)                        # (the place on the blade, in the sword bone, that is there)
@@ -1057,10 +1066,109 @@ def mv_stagger():
     return m
 
 
+# ---- round 4: the guard, the charged slash, two more ends of the grab
+def mv_kguard_a():
+    """The guard he waits in: weight on the back foot, the blade held out low with its point at a man's chest, the open left hand before him."""
+    m = Move(8); m.keep = True
+    m.k(6, "io", root=(0, -3.4, 2.2), waist=(3, 11, 0), chest=(1, 8, 0), jaw=(2, 0, 0)); m.k(8, "out", root=(0, -3.6, 2.4), waist=(3, 12, 0), chest=(1, 9, 0))
+    m.k(0.5, "lin", rf=FOOT_R); m.k(2.5, "io", rf=(-4.4, 2.2, 3, 16, 6)); m.k(4.5, "in", rf=(-5.0, 0, 6.5, 30, 0)); m.k(8, "lin", rf=(-5.0, 0, 6.5, 30, 0))
+    m.k(4, "lin", lf=FOOT_L); m.k(5.5, "io", lf=(3.6, 1.6, -3, -3, 4)); m.k(7, "in", lf=(3.6, 0, -5.5, -4, 0)); m.k(8, "lin", lf=(3.6, 0, -5.5, -4, 0))
+    m.sword(3, "io", g=cart(-9, 20, -8), b=(4, -26, 0)); m.sword(6.5, "out", g=cart(-7, 23.4, -11), b=(-9, -17, 0)); m.sword(8, "io", g=cart(-7, 23, -11.4), b=(-10, -18, 0))
+    m.k(6.5, "out", leftArm=(-62, 0, -14), leftForearm=(-22, 0, 0), leftHand=(0, 0, 0), leftFingers=(0, 0, -24), leftThumb=(0, 0, 26)); m.k(8, "io", leftArm=(-64, 0, -14), leftForearm=(-20, 0, 0))
+    return m
+
+
+def mv_kc():
+    """The charged slash: both hands, the sword wound up high behind the right of his head and held there, then all of him down the line."""
+    w, a, r = TIMING["kc"]; m = Move(w + a + r, w); A = w; B = A + a; top = dict(g=cart(-5.5, 49, 4.5), b=(-30, 124, 0))
+    m.k(3, "io", lgrip=0); m.k(8, "io", lgrip=1)
+    m.k(5, "io", root=(0, -2.5, 0), waist=(8, 6, 0), chest=(6, 8, 0)); m.sword(5, "io", g=cart(-8, 16, -6), b=(10, -6, 0))
+    m.sword(9.5, "in", g=_gs(m, 9.5, (0, 2, -14)), b=(2, 46, 0)); m.sword(14, "out", **top)
+    m.k(14, "io", root=(0, 0.2, 0.8), waist=(-8, 18, 0), chest=(-15, 22, 0), head=(-12, 0, 0), jaw=(3, 0, 0))
+    m.k(9, "io", lf=(3.6, 2.5, -4, 0, 8)); m.k(13, "in", lf=(3.8, 0, -7, -3, 0)); m.k(14, "io", rf=(-4.4, 0, 2.5, 22, 12)); m.k(8, "lin", flare=0)
+    for t in range(15, A):                                # the held beat: still winding, the blade shivering with it
+        f = (t - 14) / (A - 14.0); q = 0.9 * math.sin(t * 2.7)
+        m.k(t, "lin", root=(0, 0.2 + 0.5 * f, 0.8 + 0.5 * f), waist=(-8 - 3 * f, 18 + 4 * f, 0), chest=(-15 - 5 * f + q * 0.4, 22 + 5 * f, 0), head=(-12 - 8 * f, 0, 0), flare=30 * f)
+        m.sword(t, "lin", g=cart(-5.5 - 0.6 * f, 49 + 1.6 * f, 4.5 + 1.0 * f), b=(-30 - 4 * f + q, 124 + 4 * f + q, 0))
+    m.k(A, "lin", root=(0, 0.7, 1.3), waist=(-11, 22, 0), chest=(-20, 27, 0), head=(-20, 0, 0), jaw=(6, 0, 0), flare=30, rf=(-4.4, 0, 2.5, 22, 16), lf=(3.8, 0, -7, -3, 0))
+    m.sword(A, "lin", g=cart(-6.1, 50.6, 5.5), b=(-34, 128, 0))
+    _slam(m, A, B, reach=-5.0, deep=1.0); m.k(A + 1.8, "in", b=(-14, 58, 0)); m.k(B, "out", flare=0, rf=(-4, 0, 5, 8, 34))
+    # bitten in: he heaves at it twice, and the third pull frees it
+    land = dict(g=cart(-1.0, 12.6, -14.0), b=(0, -22, 0)); low = dict(root=(0, -7.6, 0), waist=(38, 0, 0), chest=(28, 0, 0))
+    for t in (B + 7, B + 11.5):
+        m.k(t, "io", head=(6, 0, 0), **low); m.k(t + 2, "out", root=(0, -6.0, 1.6), waist=(38, 0, 0), chest=(20, 0, 0), head=(-6, 0, 0)); m.k(t + 4.5, "io", head=(6, 0, 0), **low)
+    m.sword(B + 16, "lin", **land); m.k(B + 16, "io", lgrip=1, lf=(3.8, 0, -7, -3, 0), rf=(-4, 0, 5, 8, 34))
+    m.sword(B + 19, "in", g=cart(-6, 16, -8), b=(12, -4, 0)); m.k(B + 19, "io", lgrip=0, root=(0, -4, 0), waist=(14, 0, 0), chest=(10, 0, 0), head=(0, 0, 0))
+    _step(m, "rf", B + 16, B + 19, lift=2.0); _step(m, "lf", B + 18.5, B + 21.5, lift=2.0)
+    m.rest(B + r, "io")
+    return m
+
+
+def mv_kimp_hold():
+    """The grab's cruel end: held up by the throat, dragged down onto the point at his hip, lifted on the blade over his head and flung off it."""
+    m = Move(AUTHORED["kg"][0] + KG_CATCH + KIMP_HOLD); A, C = _kg_common(m); m.start = C; T = lambda t: C + t
+    stance = dict(lf=(4.6, 0, -17, 0, 0), rf=(-6, 0, -6, 10, 0)); shut = dict(leftFingers=(0, 0, 58), leftThumb=(0, 0, -34))
+    # 0..8 lifted to his chest at arm's length, the sword drawn right back
+    m.k(T(4), "io", lreach=(0.3, 20, -35, 1)); m.k(T(8), "out", lreach=(0.5, 30, -30, 1))
+    m.k(T(8), "io", root=(0, -2.5, -6), waist=(0, 28, 0), chest=(-4, 30, 0), head=(0, 0, 0), jaw=(8, 0, 0), wind=(0, 0, 0), **stance, **shut)
+    m.sword(T(4), "io", g=_gs(m, T(4), (-11, -8, 2)), b=(70, -10, 40)); m.sword(T(8), "io", g=cart(-12, 20.5, 10), b=(-17, 0, 0)); m.sword(T(9), "lin", g=cart(-12.2, 20.5, 10.6), b=(-17, 0, 0))
+    # 8..14 the victim is pulled on as the point is driven through
+    m.k(T(9), "lin", lreach=(0.5, 30, -30, 1)); m.k(T(KIMP_STAB), "in", lreach=(0.5, 22.6, -24, 1)); m.k(T(14), "out", lreach=(0.5, 22.7, -23.6, 1))
+    m.k(T(9), "lin", root=(0, -2.4, -5.6), waist=(0, 30, 0), chest=(-4, 32, 0)); m.k(T(KIMP_STAB), "in", root=(0, -3.5, -7.5), waist=(6, -6, 0), chest=(4, -8, 0), jaw=(22, 0, 0))
+    m.k(T(14), "out", root=(0, -3.6, -7.9), waist=(6, -8, 0), chest=(3, -9, 0))
+    m.sword(T(KIMP_STAB), "in", g=cart(-11, 19.8, 2.6), b=(-23.4, 0, 0)); m.sword(T(14), "out", g=cart(-10.8, 19.8, 1.8), b=(-23.4, 0.5, 0))
+    # 14..26 raised on the blade in both hands until it stands upright over him
+    m.k(T(14), "lin", **shut); m.k(T(15.5), "io", leftFingers=(0, 0, -10), leftThumb=(0, 0, 10)); m.k(T(14.5), "lin", lreach=(0.5, 22.7, -23.6, 1)); m.k(T(17), "io", lreach=(2, 24, -18, 0))
+    m.k(T(17), "lin", lgrip=0); m.k(T(20.5), "io", lgrip=1); m.k(T(21), "io", leftFingers=(0, 0, 30))
+    m.sword(T(20), "in", g=cart(-5, 31, -21), b=(-6, 44, 0)); m.sword(T(26), "out", g=cart(-1.5, 40, -18.5), b=(0, 87, 0))
+    m.k(T(20), "io", root=(0, -3.0, -8.5), waist=(2, 0, 0), chest=(-2, 0, 0), head=(-8, 0, 0)); m.k(T(26), "out", root=(0, -1.4, -9.0), waist=(-6, 0, 0), chest=(-13, 0, 0), head=(-18, 0, 0), jaw=(10, 0, 0), **stance)
+    # 26..32 flung off it forward (the blade lets go of them at 30)
+    m.sword(T(27.5), "io", g=cart(-1.5, 41, -17), b=(0, 101, 0)); m.sword(T(KIMP_THROW), "in", g=cart(-1.5, 39, -24), b=(0, 40, 0)); m.sword(T(32), "lin", g=cart(-1.5, 17, -26), b=(0, -22, 0))
+    m.k(T(27.5), "io", root=(0, -1.2, -8.6), waist=(-8, 0, 0), chest=(-17, 0, 0)); m.k(T(32), "in", root=(0, -5.5, -11), waist=(26, 0, 0), chest=(18, 0, 0), head=(2, 0, 0), jaw=(24, 0, 0), rf=(-6, 0, -6, 10, 30))
+    m.k(T(27.5), "lin", wind=(0, 0, 0)); m.k(T(31), "in", wind=(0, 0, 8)); m.k(T(35), "out", wind=(0, 0, 0))
+    # 32..48 back up and back to his stance
+    m.sword(T(34), "out", g=cart(-1.5, 16.4, -26.4), b=(0, -24, 0)); m.k(T(34), "out", root=(0, -6.0, -11.2)); m.k(T(34), "lin", lgrip=1); m.k(T(37), "io", lgrip=0)
+    m.k(T(40), "io", root=(0, -3.2, -6.5), waist=(9, 0, 0), chest=(6, 0, 0), jaw=(4, 0, 0)); m.sword(T(40), "io", g=_gs(m, T(40), (-6, -9, -11)), b=(6, -32, 0))
+    _step(m, "lf", T(35), T(40)); _step(m, "rf", T(40), T(45))
+    m.k(T(44), "io", root=(0, -1, -1.5), waist=(3, 0, 0), chest=(2, 0, 0))
+    m.rest(T(KIMP_HOLD), "io")
+    return m
+
+
+def mv_kslam_hold():
+    """The grab's brutal end: hoisted over his head by the throat, held, driven into the ground before him and stamped on."""
+    m = Move(AUTHORED["kg"][0] + KG_CATCH + KSLAM_HOLD); A, C = _kg_common(m); m.start = C; T = lambda t: C + t
+    stance = dict(lf=(4.6, 0, -17, 0, 0), rf=(-6, 0, -6, 10, 0)); shut = dict(leftFingers=(0, 0, 58), leftThumb=(0, 0, -34)); I = KSLAM_IMPACT
+    m.k(T(4), "io", lreach=(0.5, 24, -33, 1)); m.k(T(10), "out", lreach=(4, 52, -12, 1))
+    m.k(T(10), "io", root=(0, -1.5, -10.5), waist=(-6, 10, 0), chest=(-10, 12, 0), head=(-14, -8, 0), gaze=0.6, jaw=(8, 0, 0), wind=(0, 0, 0), **stance, **shut)
+    m.sword(T(10), "io", g=_gs(m, T(10), (-10, -13, 1)), b=(70, -22, 40))
+    for t in range(11, 16):                               # the pause: the arm shaking with the weight
+        q = math.sin(t * 2.5); m.k(T(t), "lin", lreach=(4 + 0.5 * q, 52.2 + 0.3 * q, -11.5 + 0.4 * math.sin(t * 3.1), 1), jaw=(12 + 4 * q, 0, 0))
+    m.k(T(16), "io", lreach=(4.5, 52.6, -10.0, 1), root=(0, -1.0, -9.6), waist=(-9, 8, 0), chest=(-14, 10, 0), head=(-16, -8, 0), jaw=(8, 0, 0), **stance)
+    m.sword(T(16), "io", g=_gs(m, T(16), (-10.5, -12.5, 2)), b=(76, -20, 40))
+    # 16..20 down: the whole body goes over the arm
+    m.k(T(17.5), "in", lreach=(3, 41, -25, 1)); m.k(T(I), "lin", lreach=(1, 4.5, -21, 1)); m.k(T(20.5), "lin", lreach=(1, 4.2, -21, 1))
+    m.k(T(I), "in", root=(0, -9.5, -11), waist=(44, 14, 0), chest=(30, 16, 0), head=(6, 0, 0), gaze=1.0, jaw=(28, 0, 0), rf=(-6, 0, -6, 10, 30), lf=(4.6, 0, -17, 0, 0))
+    m.sword(T(I), "in", g=_gs(m, T(I), (-11, -4, 11)), b=(150, 10, 0)); m.k(T(16), "lin", wind=(0, 0, 0)); m.k(T(18.5), "in", wind=(0, 0, 9)); m.k(T(21), "out", wind=(0, 0, 0))
+    m.k(T(I + 1), "out", root=(0, -10.0, -11.2), waist=(46, 14, 0)); m.k(T(I + 1), "lin", **shut)
+    # 20..26 he straightens, lifts the right boot and brings it down on them
+    m.k(T(21.5), "io", leftFingers=(0, 0, -10), leftThumb=(0, 0, 10)); m.k(T(23), "io", lreach=(4, 14, -20, 0)); m.k(T(23), "io", leftArm=(-14, 0, -22), leftForearm=(-36, 0, 0))
+    m.k(T(22), "io", root=(1.2, -4.6, -13), waist=(18, 4, 0), chest=(10, 6, 0), head=(14, 0, 0)); m.k(T(KSLAM_STOMP), "in", root=(0.6, -7.6, -14.5), waist=(27, 0, 0), chest=(15, 0, 0), head=(18, 0, 0), jaw=(22, 0, 0))
+    m.k(T(20), "lin", rf=(-6, 0, -6, 10, 30)); m.k(T(22), "io", rf=(-3, 9.5, -15, 4, -18)); m.k(T(KSLAM_STOMP), "in", rf=(-1.5, 0, -20.5, 0, 0)); m.k(T(27), "lin", rf=(-1.5, 0, -20.5, 0, 0))
+    m.k(T(25.5), "out", root=(0.6, -8.2, -14.6)); m.sword(T(KSLAM_STOMP), "io", g=_gs(m, T(KSLAM_STOMP), (-12, -6, 8)), b=(140, -4, 40))
+    # 26..44 recovery
+    m.k(T(31), "io", root=(0, -4.5, -11), waist=(12, 0, 0), chest=(7, 0, 0), head=(0, 0, 0), jaw=(4, 0, 0), leftArm=(0, 0, -8), leftForearm=(-20, 0, 0)); m.sword(T(32), "io", g=_gs(m, T(31), (-8, -11, -7)), b=(30, -24, 0))
+    _step(m, "rf", T(27), T(32), to=(-3.8, 0, -8, 4, 0), lift=2.0); _step(m, "lf", T(32), T(36.5)); _step(m, "rf", T(36.5), T(41))
+    m.k(T(39), "io", root=(0, -1, -2), waist=(3, 0, 0), chest=(2, 0, 0))
+    m.rest(T(KSLAM_HOLD), "io")
+    return m
+
+
 MOVES = {"k1": mv_k1, "k2": mv_k2, "k3": mv_k3, "k4": mv_k4, "k5": mv_k5, "k6": mv_k6, "k6b": mv_k6b, "k7": mv_k7, "k8": mv_k8, "kturn": mv_kturn,
          "enter": mv_enter, "collapse": mv_collapse, "phase": mv_phase, "parried": mv_parried, "death": mv_death,
          "kg": mv_kg, "kg_hold": mv_kg_hold, "dodge_back": mv_dodge_back, "dodge_left": mv_dodge_left, "dodge_right": mv_dodge_right, "k8_roar": mv_k8_roar,
-         "kl1": mv_kl1, "kl2": mv_kl2, "kl3": mv_kl3, "kl4": mv_kl4, "parry": mv_parry, "flinch": mv_flinch, "stagger": mv_stagger}
+         "kl1": mv_kl1, "kl2": mv_kl2, "kl3": mv_kl3, "kl4": mv_kl4, "parry": mv_parry, "flinch": mv_flinch, "stagger": mv_stagger,
+         "kguard_a": mv_kguard_a, "kc": mv_kc, "kimp_hold": mv_kimp_hold, "kslam_hold": mv_kslam_hold}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1085,7 +1193,7 @@ def baked(R):
         B = Baker(R); out = {}
         for name, fn in MOVES.items():
             mv = fn(); _retime(mv, name)
-            if name == "kg_hold": mv.seed = (out["kg"][0].XA, 2 * mv.start)
+            if name in ("kg_hold", "kimp_hold", "kslam_hold"): mv.seed = (out["kg"][0].XA, 2 * mv.start)
             out[name] = (mv, B.bake(mv))
         _CACHE.clear(); _CACHE[key] = out
     return _CACHE[key]
@@ -1121,8 +1229,8 @@ def _tk(t):
     return repr(round(t * TICK, 3))
 
 
-SINGLE = ("enter", "phase", "parried", "death", "kg_hold", "dodge_back", "dodge_left", "dodge_right", "k8_roar", "parry", "flinch", "stagger")
-HOLDS = ("death",)
+SINGLE = ("enter", "phase", "parried", "death", "kg_hold", "dodge_back", "dodge_left", "dodge_right", "k8_roar", "parry", "flinch", "stagger", "kguard_a", "kimp_hold", "kslam_hold")
+HOLDS = ("death", "kguard_a")
 
 
 def clips(R):
@@ -1189,6 +1297,38 @@ def parry_at(R):
     return _blocks(_pt(Kin(R).world(clip_pose(clips(R)["parry"], PARRY_TICK), ("sword",))["sword"], PARRY_POINT))
 
 
+def _at(R, clip, t, bone, p):
+    return _blocks(_pt(Kin(R).world(clip_pose(clips(R)[clip], t), (bone,))[bone], p))
+
+
+def lhand_a(R):
+    """LHAND_A from the baked clip: the left palm on the last frame of kg_a."""
+    return _at(R, "kg_a", TIMING["kg"][0], "leftHand", PALM)
+
+
+def kc_tip(R):
+    """KC_TIP from the baked clip: the blade's tip on the last frame of kc_a."""
+    return _at(R, "kc_a", TIMING["kc"][0], "sword", BLADE[1])
+
+
+def kimp_path(R):
+    """The victim's chest at ticks 0..KIMP_THROW of kimp_hold: under the hand at its throat until the blade goes in, then on the blade."""
+    out = []
+    for t in range(KIMP_THROW + 1):
+        if t < KIMP_STAB: p = _at(R, "kimp_hold", t, "leftHand", PALM); p[1] = round(p[1] - THROAT, 3)
+        else: p = _at(R, "kimp_hold", t, "sword", IMPALE)
+        out.append(p)
+    return out
+
+
+def kslam_path(R):
+    """The victim at ticks 0..26 of kslam_hold: in the hand until it is driven into the ground, then lying where it struck."""
+    out = []
+    for t in range(27):
+        p = _at(R, "kslam_hold", min(t, KSLAM_IMPACT), "leftHand", PALM); p[1] = max(p[1], 0.0); out.append(p)
+    return out
+
+
 def kg_path(R):
     """Where the victim is held: the middle of the left palm at ticks 0..KG_THROW of kg_hold - [x, y, z] in blocks, the entity's frame."""
     K = Kin(R); c = clips(R)["kg_hold"]
@@ -1242,7 +1382,8 @@ SHEET_VIEWS = {"k1": ("front", "top"), "k2": ("front", "top"), "k3": ("front", "
                "collapse": ("front", "side"), "phase": ("front", "side"), "parried": ("front", "side"), "death": ("front", "side"),
                "kg": ("front", "side", "top"), "kg_hold": ("front", "side"), "dodge_back": ("front", "side"), "dodge_left": ("front", "top"), "dodge_right": ("front", "top"),
                "k8_roar": ("front", "side"), "kl1": ("front", "top"), "kl2": ("front", "top"), "kl3": ("front", "top"), "kl4": ("front", "side"),
-               "parry": ("front", "side"), "flinch": ("front", "side"), "stagger": ("front", "side")}
+               "parry": ("front", "side"), "flinch": ("front", "side"), "stagger": ("front", "side"),
+               "kc": ("front", "side"), "kguard_a": ("front", "side"), "kimp_hold": ("front", "side"), "kslam_hold": ("front", "side")}
 
 
 def sheet_frames(name, mv, n=8):
@@ -1253,11 +1394,15 @@ def sheet_frames(name, mv, n=8):
         if name == "k8": return played([0, 14, 28, 40, 44.5, 46, 55, 64, 68, 80, 82, 96, 104, 107, 110, 114, 120, 132, 150, 158])
         if name == "k7": return played([0, 7, 14, 16, 36, 74, 82, 94])
         if name == "kg": return played([0, 8, 16, 17, 18, 19, 20, 24, 30, 38])
+        if name == "kc": return [0, 7, 14, 24, 25, 26, 27, 28, 32, 36, 41, 46]
         if name.startswith("kl"): return [0, round(w / 2), w, w + 1, w + 2, w + a, w + a + 1, w + a + 2, w + a + 3, w + a + 3 + (r - 3) // 2]
         if name in ("k4", "k6b"): return [0, round(w * 0.5), w - 3, w - 1, w, w + 1, w + 2, w + a, w + a + 6, round(w + a + r * 0.6)]
         return [0, round(w * 0.5), w, w + a * 0.4, w + a * 0.75, w + a, w + a + min(5, r // 4), round(w + a + r * 0.6)]
     if name == "kg_hold": return [round(_mapt(name, 19 + t) * 2) / 2 - mv.start for t in (0, 5, 10, 16, 22, 27, 30, 31, 32, 33, 38, 48)]
     if name in ("parry", "flinch"): return [0, 1, 2, 3, 4, 5, 7, 9]
+    if name == "kguard_a": return [0, 3, 5, 8]
+    if name == "kimp_hold": return [0, 4, 8, 10, 12, 14, 20, 26, 28, 30, 32, 40]
+    if name == "kslam_hold": return [0, 5, 10, 16, 17.5, 19, 20, 22, 24, 26, 32, 38]
     if name == "stagger": return [0, 2, 3, 5, 8, 10, 12, 14, 16, 18]
     if name.startswith("dodge"): return [0, 2, 3, 4, 5, 6, 7, 8, 10, 12]
     if name == "k8_roar": return [0, 3, 5, 7, 9, 12, 16, 20, 24, 27]
@@ -1307,8 +1452,17 @@ def checks(R):
     rows.append(f"kg_hold first frame against kg_b tick {KG_CATCH}: biggest difference {max(abs(x - y) for n in set(a_) | set(b_) if n != 'pos' for x, y in zip(a_.get(n, (0, 0, 0)), b_.get(n, (0, 0, 0)))):.3f} (deg / units)")
     kp = kg_path(R); rows.append("kg_path (palm, blocks): " + " ".join(f"t{t}=({kp[t][0]:+.1f},{kp[t][1]:.2f},{kp[t][2]:+.1f})" for t in (0, 4, 8, 12, 17, 21, 24, 25)))
     pe = [at("kg_hold", t, "leftHand", PALM) for t in (26, 27, 28)]; rows.append("kg_hold palm after the release, t=26,27,28: " + " ".join(f"({p[0]:+.1f},{p[1]:.2f},{p[2]:+.1f})" for p in pe))
+    ip, sp = kimp_path(R), kslam_path(R); fmt = lambda p: f"({p[0]:+.1f},{p[1]:.2f},{p[2]:+.1f})"
+    rows.append("kimp_path (chest, blocks): " + " ".join(f"t{t}={fmt(ip[t])}" for t in (0, 4, 8, 11, 12, 14, 20, 26, 28, 30)) + f" | at the stab the hand has it at {fmt([v - (THROAT if i == 1 else 0) for i, v in enumerate(_at(R, 'kimp_hold', KIMP_STAB, 'leftHand', PALM))])}")
+    rows.append("kslam_path (victim, blocks): " + " ".join(f"t{t}={fmt(sp[t])}" for t in (0, 5, 10, 16, 17, 18, 19, 26)) + " | the stamping foot at t24: " + fmt(_at(R, "kslam_hold", KSLAM_STOMP, "rightFoot", (-2.7, 1.2, -3.0))))
+    for nm in ("kimp_hold", "kslam_hold"):
+        a_, b_ = clip_pose(C["kg_b"], KG_CATCH), clip_pose(C[nm], 0)
+        rows.append(f"{nm} first frame against kg_b tick {KG_CATCH}: biggest difference {max(abs(x - y) for n in set(a_) | set(b_) if n != 'pos' for x, y in zip(a_.get(n, (0, 0, 0)), b_.get(n, (0, 0, 0)))):.3f}")
+    la, kt = lhand_a(R), kc_tip(R)
+    rows.append(f"LHAND_A {LHAND_A} (baked: {la}, off by {math.dist(la, LHAND_A):.2f}) | KC_TIP {KC_TIP} (baked: {kt}, off by {math.dist(kt, KC_TIP):.2f})")
+    gt = [_at(R, "kguard_a", 8, "sword", q) for q in (GRIP, BLADE[1])]; rows.append(f"kguard_a last frame: grip {fmt(gt[0])} point {fmt(gt[1])}")
     pa = parry_at(R); rows.append(f"parry: the blade at tick {PARRY_TICK} is at ({pa[0]:+.2f},{pa[1]:.2f},{pa[2]:+.2f}); PARRY_AT says {PARRY_AT} (off by {math.dist(pa, PARRY_AT):.2f} blocks)")
-    for name in ("dodge_back", "dodge_left", "dodge_right", "k8_roar", "kg_hold", "parry", "flinch", "stagger"):
+    for name in ("dodge_back", "dodge_left", "dodge_right", "k8_roar", "kg_hold", "parry", "flinch", "stagger", "kimp_hold", "kslam_hold"):
         c = C[name]; n = int(round(c["animation_length"] / TICK)); last = clip_pose(c, n); rp = c["bones"].get("root", {}).get("position", {})
         rows.append(f"{name}: {n} ticks | last frame furthest from rest {max([abs(v) for b, val in last.items() if b != 'pos' for v in val] + [0.0]):.3f} | root x/z travel {max([max(abs(v[0]), abs(v[2])) for v in rp.values()] + [0.0]):.2f} units, y {min([v[1] for v in rp.values()] + [0.0]) / 8:+.2f}..{max([v[1] for v in rp.values()] + [0.0]) / 8:+.2f} blocks")
     f0 = clip_pose(C["k8_a"], 0); rows.append(f"k8_a first frame furthest from rest {max([abs(v) for b, val in f0.items() if b != 'pos' for v in val] + [0.0]):.3f}")
@@ -1329,6 +1483,8 @@ if __name__ == "__main__":
         ticks = sheet_frames(name, mv); w, a, r = TIMING.get(name, (0, 0, 0)); fr = []
         for t in ticks:
             tag = "" if name not in TIMING else "wind-up" if t < w else "ACTIVE" if t <= w + a else "recovery"
+            if name == "kimp_hold": tag = "lift" if t < 8 else "STAB" if t <= 14 else "raise" if t < 26 else "FLING" if t <= 32 else "recovery"
+            if name == "kslam_hold": tag = "lift" if t < 10 else "pause" if t < 16 else "SMASH" if t <= 20 else "STAMP" if t <= 26 else "recovery"
             if name == "kg_hold": tag = "lift" if t < KG_BEATS[1] else "hold" if t < KG_BEATS[2] else "cock" if t < KG_BEATS[3] else "THROW" if t <= KG_BEATS[5] else "recovery"
             fr.append((f"{name} t={t:g} {tag}", _pose_at(R, name, t)))
         big = len(fr) > 8
