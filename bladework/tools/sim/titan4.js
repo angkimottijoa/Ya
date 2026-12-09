@@ -42,7 +42,7 @@ for (const [type, P] of [["bw:thorn_king", "kl"], ["bw:coil_sovereign", "sl"]]) 
   ok(r.parries >= 5 && r.seen.parry >= 5, `${type}: it parries (${r.parries})`);
   ok((r.seen[P + "3_a"] ?? 0) >= r.parries * 0.6, `${type}: and ripostes with the thrust`);
   // hit while preparing a plain cut: it flinches; and it does not attack for a while after a hit
-  r = fight(type, 60, (p, m, i) => { if (i > 60 && i % 30 === 0) m.applyDamage(5, { cause: "entityAttack", damagingEntity: p }); });
+  r = fight(type, 60, (p, m, i) => { if (i > 60 && i % 7 === 0) m.applyDamage(2, { cause: "entityAttack", damagingEntity: p }); });
   ok((r.seen.flinch ?? 0) >= 2, `${type}: a hit breaks a plain cut (${r.seen.flinch ?? 0} flinches)`);
 }
 ok(warns.length === 0, "no script warnings" + (warns.length ? ": " + warns.slice(0, 3).join(" | ") : ""));

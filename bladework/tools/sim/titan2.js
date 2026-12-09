@@ -18,7 +18,7 @@ function run(type, seconds, pos) {
 const front = d => (p, m) => { p.location = { x: m.location.x, y: 0, z: m.location.z - d }; };
 let since = 0, was = "";
 const late = (d, move, wind, side) => (p, m, i, cur) => { if (cur !== was) { was = cur; since = 0; } since++; const off = cur === move && since >= wind - 3 && since < wind + 14 ? side : 0; if (cur !== move || since < wind + 14) p.location = { x: off, y: 0, z: -d }; };
-console.log("king, late sidestep k3 :", run("bw:thorn_king", 150, late(4.5, "k3", 22, 2.2)));
-console.log("king, late sidestep k4 :", run("bw:thorn_king", 150, late(10, "k4", 20, 2.6)));
-console.log("serpent, late side s5  :", run("bw:coil_sovereign", 200, late(11, "s5", 16, 3.2)));
-console.log("serpent, late side s2  :", run("bw:coil_sovereign", 200, late(5, "s2", 20, 3.0)));
+console.log("king, late sidestep k3 :", run("bw:thorn_king", 150, late(4.5, "k3", 12, 2.2)));
+console.log("king, late sidestep k4 :", run("bw:thorn_king", 150, late(10, "k4", 10, 2.6)));
+console.log("serpent, late side s5  :", run("bw:coil_sovereign", 200, late(11, "s5", 10, 3.2)));
+console.log("serpent, late side s2  :", run("bw:coil_sovereign", 200, late(5, "s2", 12, 3.0)));

@@ -23,6 +23,9 @@ function fight(type, hp, seconds, script) {
       if (l.startsWith("camera minecraft:free")) { cam.free++; lastCam = "free"; } if (l === "camera clear") { cam.clear++; lastCam = "clear"; } if (l === `move #${p.id}`) tp++; }
     log.length = 0;
   }
+  // the fight over (the player walks away): whatever camera was on must come back
+  p.location = { x: 500, y: 0, z: 500 };
+  for (let i = 0; i < 120; i++) { tick(1); for (const l of log) { if (l.startsWith("camera minecraft:free")) lastCam = "free"; if (l === "camera clear") lastCam = "clear"; } log.length = 0; }
   return { p, m, seen, cam, lastCam, tp, bars: [...bars].join(" ") };
 }
 const guard = (p, m, i) => { const st = getState(p); st.guarding = true; st.guardStart = 0; if (Math.hypot(p.location.x - m.location.x, p.location.z - m.location.z) > 7) p.location = { x: m.location.x, y: 0, z: m.location.z - 5 }; };

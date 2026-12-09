@@ -190,7 +190,7 @@ function sweep(mob, b, id, e, raw, o = {}) {
     const a = place(b, l, s[1]), c = place(b, l, s[2]);
     for (const p of b.near) if (bodyDist(p, a, c) <= s[3] * K + 0.35) strike(mob, b, p, raw, o);
     trail(mob, b, a, c, raw >= HEAVY);
-    if (!n || n[0] - s[0] > 0.51 || n[0] >= end) continue;                      // and the place halfway to the next sample: a fast blade does not skip anyone
+    if (!n || n[0] - s[0] > 0.51 || (s[0] + n[0]) / 2 >= end) continue;           // (the halfway place belongs to this tick even when the next sample does not)                      // and the place halfway to the next sample: a fast blade does not skip anyone
     const a2 = place(b, l, s[1].map((v, k) => (v + n[1][k]) / 2)), c2 = place(b, l, s[2].map((v, k) => (v + n[2][k]) / 2));
     for (const p of b.near) if (bodyDist(p, a2, c2) <= s[3] * K + 0.35) strike(mob, b, p, raw, o);
   }
@@ -269,7 +269,7 @@ const M = {
               const f = fwdOf(x.b.yaw); knock(p, f, 1.6, 0.3); shake(p, 0.7, 0.3); sfx(p, "bw.thud", 1, 0.8);
             } }
         } },
-  k7: { tell: WHITE, pitch: 0.45, go: x => { for (let i = 0; i < 3; i++) after(1 + i * 20, () => { const tg = x.b.target; if (alive(x.mob) && alive(tg)) spot(x.mob, x.b, { ...tg.location }, 1.5, 20, LIGHT, COLD); });
+  k7: { tell: WHITE, pitch: 0.45, go: x => { for (const [i, k] of (x.b.D.K7_PULSES ?? [0, 20, 40]).entries()) after(1 + k, () => { const tg = x.b.target; if (alive(x.mob) && alive(tg)) spot(x.mob, x.b, { ...tg.location }, 1.5, 20, LIGHT, COLD); });
         x.b.open.push({ part: "hand", until: now() + x.act + x.r, at: place(x.b, x.mob.location, [0.4, 1.4, 2.2]), r: 1.6, dmg: 1.3, stance: 2 }); } },
   kg: { tell: RED, pitch: 0.8, a: x => dots(x.dim, lineMarks(x.mob, x.b, 2.6, 5, 4), RED, x.w / 20), swing: 1.2,
         tick: snatch(x => ({ clip: "kg_hold", total: x.b.D.KG_HOLD ?? 56, throwAt: x.b.D.KG_THROW ?? 31, path: x.b.D.kg_path, held: [0, 5.6, 2], squeeze: [16], sq: 8, thrown: 12, force: 3.4, up: 0.1, lean: 10 }), 12, 3) },
