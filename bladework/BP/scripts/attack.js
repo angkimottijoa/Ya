@@ -650,7 +650,7 @@ function v5Motion(player, st, cur, move, t) {
       cur.passed = e; st.target = e;
       stream(player.dimension, from, spot);                                                    // a line of fire where they went
       sfx(player, "bw.el_swish", 0.8, 1.4);
-      expose(e, p.open === true ? exposeTicks(e) : p.open, Math.max(0, move.dur - p.t));       // (it is held from this tick, so it cannot turn after them)       // its back is theirs once the move is over
+      expose(e, p.open === true ? exposeTicks(e) : p.open, Math.max(0, (cur.dur ?? move.dur) - p.t));       // (it is held from this tick, so it cannot turn after them)       // its back is theirs once the move is over
     });
   }
   if (!burning && move.hits.some(h => h.ignite === true)) {                                    // five seeds on the target: the finisher's camera rises with the leap

@@ -331,7 +331,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
   const run = { left: LAST }; active.set(id, run);
   let tick = 0, was = false, ready = 0, k = 0;
   const free = (dim, p) => { try { const a = dim.getBlock(p), b = dim.getBlock({ x: p.x, y: p.y + 1, z: p.z }); return (!a || a.isAir || a.isLiquid) && (!b || b.isAir || b.isLiquid); } catch { return true; } };
-  const step = () => { try { beat(); } catch { active.delete(id); } };      // (an error never leaves it burning for good)
+  const step = () => { try { beat(); } catch (err) { active.delete(id); console.warn(`[bladework] vermilion: ${err}`); } };      // (an error never leaves it burning for good)
   const beat = () => {
     if (run.left-- <= 0 || !live()) { active.delete(id); if (alive(player)) { sfx(player, "bw.el_burning", 0.6, 0.8); finale(player, help, base); } return; }
     const dim = player.dimension, at = { ...player.location };

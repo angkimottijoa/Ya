@@ -40,7 +40,7 @@ system.runInterval(() => {
       if (!alive(player)) return;
       const st = getState(player);
       tickOverlay(player, st, t);
-      if (!st.mode) { if (st.living || st.camOn || st.animUntil) release(player, st); tickDynamicCamera(player, st, null, t); return; }
+      if (!st.mode) { if (st.living || st.camOn || (st.animUntil && t >= (st.stunUntil ?? 0))) release(player, st); tickDynamicCamera(player, st, null, t); return; }
       const w = classify(player);
       tickDefense(player, st, w, t, !HAS_BUTTONS);
       if (st.artAsked === t && w) startArt(player, st, w);
