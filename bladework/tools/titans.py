@@ -90,7 +90,7 @@ class Rig:
             "bones": bones}]}
 
     # ---- preview
-    def draw(self, d, pose, ox, oy, cam, scale, light=(0.35, 0.8, -0.5)):
+    def draw(self, d, pose, ox, oy, cam, scale, light=(0.35, 0.8, -0.5), gain=1.0):
         m = self.fk(pose); c = np.array(cam, float); c /= np.linalg.norm(c); fwd = -c
         right = np.cross(fwd, (0, 1, 0)); right /= np.linalg.norm(right); upv = np.cross(right, fwd)
         L = np.array(light, float); L /= np.linalg.norm(L); polys = []
@@ -109,7 +109,7 @@ class Rig:
                     col = self.pal[cu["kind"]][0]
                     if cu["kind"] in GLOWS: shade = 1.0
                     polys.append((np.mean([np.dot(p, fwd) for p in pts]), [(ox + np.dot(p, right) * scale, oy - np.dot(p, upv) * scale) for p in pts],
-                                  tuple(min(255, int(v * shade)) for v in col)))
+                                  tuple(min(255, int(v * shade * (1.0 if cu["kind"] in GLOWS else gain))) for v in col)))
         for _, pts, col in sorted(polys, key=lambda t: -t[0]):
             d.polygon(pts, fill=col, outline=tuple(int(v * 0.55) for v in col))
 
@@ -433,13 +433,13 @@ def serpent_idle():
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-def preview(R, path, views, size=(900, 900), scale=7.0, ground=0.86, pose=None, man=True):
+def preview(R, path, views, size=(900, 900), scale=7.0, ground=0.86, pose=None, man=True, gain=1.0):
     W, H = size
     img = Image.new("RGB", (W * len(views), H), (30, 30, 36)); d = ImageDraw.Draw(img)
     for i, cam in enumerate(views):
         ox, oy = i * W + W / 2, H * ground
         d.line([(i * W, oy), ((i + 1) * W, oy)], fill=(70, 72, 80))
-        R.draw(d, pose or {}, ox, oy, cam, scale)
+        R.draw(d, pose or {}, ox, oy, cam, scale, gain=gain)
         if man:                                                   # a player for size: 1.8 blocks = 14.4 authored units at scale 2
             x = ox + W * 0.36
             d.rectangle([x - 2.4 * scale, oy - 14.4 * scale, x + 2.4 * scale, oy], outline=(120, 220, 140), width=2)
@@ -454,5 +454,5 @@ if __name__ == "__main__":
     K.build("geometry.bw.thorn_king", os.path.join(out, "king_tex.png")); S.build("geometry.bw.coil_sovereign", os.path.join(out, "serpent_tex.png"))
     print("king", len(K.bones), "bones", K.count, "cubes | serpent", len(S.bones), "bones", S.count, "cubes")
     V = [(0.55, 0.25, -1.0), (1.0, 0.15, 0.15), (-0.6, 0.35, 1.0)]
-    preview(K, os.path.join(out, "king.png"), V, scale=11.0)
+    preview(K, os.path.join(out, "king.png"), V, scale=11.0, gain=1.9)
     preview(S, os.path.join(out, "serpent.png"), V, scale=7.4)

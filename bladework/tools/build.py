@@ -908,6 +908,43 @@ def boss(name, en, ko, health, damage, speed, follow, xp, egg, skin, loot, beast
             "minecraft:behavior.nearest_attackable_target": {"priority": 2, "must_see": True, "reselect_targets": True,
                 "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": follow - 8}]}}}})
 
+def titan(name, en, ko, rig, anims, health, box, egg, bounds):
+    """A giant with a jointed model of its own (tools/titans.py), drawn at twice its authored size. Stage 1: it stands, breathes and looks; its brain comes later."""
+    LANG[f"entity.bw:{name}.name"] = (en, ko)
+    LANG[f"item.spawn_egg.entity.bw:{name}.name"] = (f"Spawn {en}", f"{ko} 생성 알")
+    write(os.path.join(RP, "models", "entity", f"bw_{name}.geo.json"), rig.build(f"geometry.bw.{name}", os.path.join(RP, "textures", "entity", f"bw_{name}.png"), bounds))
+    write(os.path.join(RP, "animations", f"bw_{name}.animation.json"), {"format_version": "1.8.0", "animations": {f"animation.bw.{name}.{k}": v for k, v in anims.items()}})
+    write(os.path.join(RP, "entity", f"bw_{name}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+        "identifier": f"bw:{name}", "materials": {"default": "entity_alphatest"},
+        "textures": {"default": f"textures/entity/bw_{name}"}, "geometry": {"default": f"geometry.bw.{name}"},
+        "scripts": {"scale": "2.0", "pre_animation": ["variable.bw_walk = math.cos(query.modified_distance_moved * 9.0) * math.min(query.modified_move_speed * 3.0, 1.0) * 30.0;"],
+                    "animate": list(anims)},
+        "animations": {k: f"animation.bw.{name}.{k}" for k in anims},
+        "render_controllers": ["controller.render.bw.duelist"], "spawn_egg": {"base_color": egg[0], "overlay_color": egg[1]}}}})
+    write(os.path.join(BP, "entities", f"{name}.json"), {"format_version": "1.21.0", "minecraft:entity": {
+        "description": {"identifier": f"bw:{name}", "is_spawnable": True, "is_summonable": True, "is_experimental": False},
+        "components": {
+            "minecraft:type_family": {"family": ["monster", "mob", "bw_titan"]},
+            "minecraft:collision_box": {"width": box[0], "height": box[1]},
+            "minecraft:health": {"value": health, "max": health},
+            "minecraft:movement": {"value": 0.16},
+            "minecraft:knockback_resistance": {"value": 1.0},
+            "minecraft:fire_immune": True,
+            "minecraft:damage_sensor": {"triggers": [{"cause": c, "deals_damage": "no"} for c in ("fall", "suffocation", "drowning", "lava", "fire", "fire_tick")]},
+            "minecraft:follow_range": {"value": 48, "max": 48},
+            "minecraft:boss": {"should_darken_sky": False, "hud_range": 48},
+            "minecraft:nameable": {"always_show": False},
+            "minecraft:persistent": {},
+            "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+            "minecraft:navigation.walk": {"can_path_over_water": True, "avoid_damage_blocks": True},
+            "minecraft:movement.basic": {},
+            "minecraft:behavior.random_stroll": {"priority": 6, "speed_multiplier": 1.0, "interval": 200},
+            "minecraft:behavior.look_at_player": {"priority": 4, "look_distance": 32, "probability": 1.0, "look_time": [4, 8]}}}})
+
+import titans as TT
+titan("thorn_king", "Thorn-Crowned King", "가시관의 폐왕", TT.king(), {"idle": TT.king_idle(), "walk": TT.king_walk()}, 1000, (2.0, 7.2), ("#1c1a24", "#8fd8ff"), (16, 12))
+titan("coil_sovereign", "Coil Sovereign", "똬리의 사왕", TT.serpent(), {"idle": TT.serpent_idle()}, 1400, (4.0, 9.0), ("#6a1a16", "#ffb040"), (24, 14))
+
 boss("duelist", "Duelist", "결투가", 200, 6, 0.3, 32, 50, ("#2a2630", "#c41f2c"),
      ((46, 42, 52), (26, 24, 30), (150, 22, 34), (190, 150, 60), (255, 60, 50)),
      [("minecraft:iron_ingot", 4, 8), ("minecraft:diamond", 1, 2)])
