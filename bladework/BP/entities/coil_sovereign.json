@@ -58,8 +58,8 @@
     "height": 9.0
    },
    "minecraft:health": {
-    "value": 1200,
-    "max": 1200
+    "value": 1900,
+    "max": 1900
    },
    "minecraft:movement": {
     "value": 0.0
