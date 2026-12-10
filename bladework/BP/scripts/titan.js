@@ -478,10 +478,18 @@ const M = {
             if (e === h + 1 && i === H.length - 1) burst(x, 7, COLD); });
           sweep(x.mob, x.b, "k8", e, HEAVY, { share: e >= (H[H.length - 1] ?? 999) - 2 ? 0.3 : 0.25 });
         } },
+  // ---------------- moving (the clip leaps or glides; the server carries the body along its travel curve)
+  kleap: { move: true, single: "kleap", len: 22, travel: "KLEAP_TRAVEL", push: 6, stop: 6, landAt: 18 },
+  kskid: { move: true, single: "kskid", len: 12, travel: "KSKID_TRAVEL", push: 1, stop: 3.6, sparks: "KSKID_TIP" },
+  kleapc: { tell: WHITE, pitch: 0.6, travel: "KLEAPC_TRAVEL", push: 6, stop: 3.4, tick: sw(HEAVY), swing: 0.7,
+            land: x => { quake(x, 6, 1.2); fissure(x, 8, x.b.K.tint); if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "ring", range: 8, raw: LIGHT, speed: 1.0, from: 2 }); } },
   kc: { tell: RED, pitch: 0.3, alt: "k3", charged: true, a: x => charge(x), tick: sw(HEAVY), swing: 0.4,
         land: x => { detonate(x); fan(x, 3, 30, { range: 22, raw: 16, speed: 1.6, theme: "red" });
           const P = [0.1, 0.5, 5.4]; /* where the blade bites the ground */ x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P), r: 2.2, dmg: 1.6, stance: 2.4 }); } },
   // ---------------- the Sovereign
+  sspring: { tell: WHITE, pitch: 1.3, rattle: true, travel: "SSPRING_TRAVEL", push: 8, stop: 3.6, tick: sw(HEAVY - 4), swing: 1.0,
+             land: x => { quake(x, 4, 0.9); if (x.b.phase >= 2) wave(x.mob, x.b, { shape: "arc", half: 50, range: 11, raw: LIGHT, speed: 1.2 }); } },
+  srear: { move: true, single: "srear", len: 14, rattle: true, a: x => { sfx(x.mob, "bw.draw", 1, 0.4); for (let i = 0; i < 4; i++) later(2 + i * 3, () => { if (alive(x.mob)) { const l = x.mob.location; starburst(x.dim, { x: l.x, y: l.y + x.b.K.headUp + 2, z: l.z }, 3 + i, LAVA); } }); } },
   sc: { tell: RED, pitch: 0.3, alt: "s2", charged: true, a: x => charge(x), tick: sw(HEAVY), swing: 0.4,
         land: x => { detonate(x); fan(x, 2, 40, { range: 20, raw: 16, speed: 1.5, theme: "red" }); wave(x.mob, x.b, { shape: "ring", range: 9, raw: LIGHT, speed: 0.9 });
           const P = x.b.D.SC_LAND?.[0] ?? x.b.D.parts?.s2_hands ?? [0, 0.6, 5]; x.b.open.push({ part: "hand", until: now() + x.r, at: place(x.b, x.mob.location, P), r: 2.4, dmg: 1.5, stance: 2.2 }); } },
@@ -705,12 +713,16 @@ const STRINGS = {
     S("whip-bite", c => c.p >= 2 && c.d >= 4.5 && c.d <= 11 && c.front && c.lane(14), "s9", "s5"), S("rake-snare", c => c.p >= 2 && !c.tailCut && c.d < 8 && c.front, "s1x", "s10"),
     S("seize", c => c.p >= 2 && c.d < 8 && c.front && !c.armsGone, "s1", "s6"), S("rain-bite", c => c.p >= 2 && c.scythes > 0 && c.d >= 5 && c.lane(14), "s4", "s5"), S("sweep-slam", c => c.p >= 2 && c.d < 7.5, "s3", "s2+"),
     S("rake-waves", c => c.d >= 6.5 && c.d <= 13 && c.front, c => (c.p >= 2 ? "s1" : "s1x")), S("cross", c => c.p >= 2 && c.d >= 5 && c.d < 10 && c.front, "s2"),
+    S("rear-slam", c => c.d < 8 && c.front, "srear", "s2"), S("rear-rain", c => c.scythes > 0 && c.d > 4 && c.d < 14, "srear", "s4"), S("rear-snare", c => c.p >= 2 && !c.tailCut && c.d >= 4.5 && c.d <= 10.5 && c.front && c.lane(9), "srear", "s10"),
     S("impale", c => c.d >= 3.5 && c.d <= 6.5 && c.front && !c.armsGone, "sx"), L("rake-impale", c => near(c) && c.p >= 2 && !c.armsGone, "sl1", "sl2", "sx"),
   ],
 };
 
 /** Its own timing, or the clip it borrows until its own exists (a charged cut drawn from the plain one, held longer). */
-const timingOf = (b, id) => b.D.timing[id] ?? (M[id]?.alt ? b.D.timing[M[id].alt] : null);
+/** Whether the round-6 movement clips are in this build (the King's module lists no clip names: his leap marks them). */
+const hasClip = (b, name) => !!(b.D.clips?.includes?.(name) || (b.K.key === "king" && b.D.KLEAP_TRAVEL && /^k(leap|skid|circle|stalk)/.test(name)));
+const timingOf = (b, id) => { const sp = M[id]; if (sp?.single) return hasClip(b, sp.single) && (!sp.travel || b.D[sp.travel]) ? [1, sp.len - 1, 0] : null;
+  if (sp?.travel && !b.D[sp.travel]) return null; return b.D.timing[id] ?? (sp?.alt ? b.D.timing[sp.alt] : null); };
 const clipOf = (b, id) => (b.D.timing[id] ? id : M[id]?.alt ?? id);
 function start(mob, b, step, last, fast = 0) {
   // "id+" holds the blow 8 ticks longer than its usual timing, "id+N" N ticks: a fixed delay, learnt like any other
@@ -724,6 +736,7 @@ function start(mob, b, step, last, fast = 0) {
   if (id === "s6" && b.queue.length === 0 && b.chain) w = Math.max(w, 14);          // a red blow inside a string: never quicker than a dodge comes back
   if (b.phase >= 3) r = Math.round(r * 0.85);
   if (spec.charged) w = Math.max(w, 20);                                         // the field must have time to be left
+  if (spec.travel || spec.single) { [w, act, r] = tm; }                          // (a leap is the clip's own length: no quickening)
   const hold = delayed ? (mm[3] ? Number(mm[3]) : 8) : spec.hold ? spec.hold[1] : 0;           // never a random wait: the same delay every time
   const clip = clipOf(b, id);
   b.move = { id, clip, spec, stage: "a", t0: now(), w, act, r, hold, lock: spec.light ? 2 : delayed ? 3 : 5, last };
@@ -731,7 +744,12 @@ function start(mob, b, step, last, fast = 0) {
   if (spec.grab) b.grabAt = now();
   if (spec.charged) b.chargeAt = now();
   if (id === "s8") b.laneSeed = Math.floor(Math.random() * 8);
-  play(mob, b, clip + "_a");
+  play(mob, b, spec.single ?? clip + "_a");
+  if (spec.travel && alive(b.target)) {                                          // how far to carry it: to just short of its prey, never through them
+    const T = b.D[spec.travel], full = T[T.length - 1] || 1, tg = b.target, d = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z);
+    b.move.scale = Math.max(0, Math.min(1.15, (d - b.K.body - (spec.stop ?? 3.5)) / full));
+    b.yaw = yawTo(tg.location.x - mob.location.x, tg.location.z - mob.location.z); face(mob, b);
+  }
   tell(mob, b, spec.tell, spec.pitch, !!spec.light);
   if (spec.rattle) for (let i = 0; i < 4; i++) after(1 + i * 3, () => sfx(mob, "bw.clash", 0.5, 1.9));
   spec.a?.(ctx(mob, b));
@@ -742,7 +760,8 @@ function runMove(mob, b, t) {
   const m = b.move, x = ctx(mob, b);
   if (m.stage === "a") {
     const e = t - m.t0, total = m.w + m.hold;
-    if (e < total - m.lock && alive(b.target) && !m.spec.noTurn) turn(mob, b, b.target, m.spec.light ? 32 : b.K.turn);      // a plain cut snaps round onto its prey
+    if (m.spec.travel) carry(mob, b, m, e);
+    if (e < total - m.lock && alive(b.target) && !m.spec.noTurn && !(m.spec.travel && e >= (m.spec.push ?? 0))) turn(mob, b, b.target, m.spec.light ? 32 : b.K.turn);      // a plain cut snaps round onto its prey
     if (m.dash && alive(b.target) && Math.hypot(b.target.location.x - mob.location.x, b.target.location.z - mob.location.z) > b.K.body + 2.4) {                     // the dash: across the ground in six ticks, light streaming behind
       const f = fwdOf(b.yaw), l = mob.location, n = { x: l.x + f.x * m.dash, y: l.y, z: l.z + f.z * m.dash }, dim = mob.dimension;
       if (clear(dim, { x: n.x + f.x * b.K.body, y: n.y + 0.6, z: n.z + f.z * b.K.body }) && clear(dim, { x: n.x, y: n.y + 1.5, z: n.z })) face(mob, b, n); else m.dash = 0;
@@ -750,10 +769,11 @@ function runMove(mob, b, t) {
       embers(dim, { x: l.x, y: l.y + 0.2, z: l.z }, b.K.tint); if (e % 2 === 0) ring(dim, { x: l.x, y: l.y + 0.15, z: l.z }, UP, b.K.body + 0.6, 0.25, WHITE);
       if (e === 0) { sfx(mob, "bw.swing_heavy", 1, 1.4); sfx(mob, "bw.thud", 0.8, 1.2); }
     }
-    if (e >= total) { m.stage = "b"; m.tb = t; m.until = t + m.act + m.r; m.from = { ...mob.location }; play(mob, b, m.clip + "_b"); m.spec.go?.(x); if (m.spec.swing) sfx(mob, "bw.swing_heavy", 1, m.spec.swing); }
+    if (e >= total) { m.stage = "b"; m.tb = t; m.until = t + m.act + m.r; m.from = { ...mob.location }; if (!m.spec.single) play(mob, b, m.clip + "_b"); m.spec.go?.(x); if (m.spec.swing) sfx(mob, "bw.swing_heavy", 1, m.spec.swing); }
     else return;
   }
   const e = t - m.tb;
+  if (m.spec.travel && e < m.act) carry(mob, b, m, m.w + m.hold + e);
   if (e < m.act) {
     const tg = b.target, gap = alive(tg) ? Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z) : 99;
     if (m.spec.lunge && (!m.spec.light || gap > b.K.body + 2.4)) {        // carried forward, a step at a time, stopping at a wall (a plain cut stops at its prey)
@@ -785,7 +805,7 @@ function runMove(mob, b, t) {
     m.until += 14; const c = place(b, mob.location, [0, 1.6, b.K.body + 1.6]);
     b.open.push({ part: "hand", until: m.until, at: c, r: 2.4, dmg: 1.5, stance: 2.2 }); starburst(mob.dimension, c, 3, [1, 1, 0.6]);
   }
-  if (e === m.act + 2 && !m.hit && alive(b.target)) {      // a miss: how did they get out of it?
+  if (e === m.act + 2 && !m.hit && alive(b.target) && !m.spec.move) {      // a miss: how did they get out of it?
     const r = readOf(b, b.target), st = getState(b.target), dodged = t - (st.dodgeAt ?? -999) < m.act + 14;
     r.dodge = mix(r.dodge, dodged); if (dodged) r.early = mix(r.early, (st.dodgeAt ?? 0) < m.tb - 3);
     if (dodged && (st.dodgeAt ?? 0) >= m.tb - 3 && !m.spec.ult) {          // slipped at the last instant: an opening, for a moment
@@ -828,6 +848,45 @@ function walk(mob, b, target, dist) {
   face(mob, b, n);
 }
 
+/** One tick along a move's travel curve: the body goes where the clip's feet say, scaled to stop short of its prey. */
+function carry(mob, b, m, i) {
+  const T = b.D[m.spec.travel]; if (!T || i + 1 >= T.length) return;
+  const step = (T[i + 1] - T[i]) * (m.scale ?? 1), dim = mob.dimension, l = mob.location, f = fwdOf(b.yaw);
+  if (i === (m.spec.push ?? -1)) {                                              // the push-off: the ground breaks under the back foot
+    sfx(mob, "bw.thud", 1, 0.7); sfx(mob, "bw.swing_heavy", 0.8, 0.6); ring(dim, { x: l.x, y: l.y + 0.15, z: l.z }, UP, b.K.body + 1.4, 0.4, WHITE);
+    for (let k = 0; k < 6; k++) embers(dim, { x: l.x - f.x * (k * 0.4), y: l.y + 0.2, z: l.z - f.z * (k * 0.4) }, b.K.tint);
+    for (const p of playersNear(mob, 16)) shake(p, 0.4, 0.2);
+  }
+  if (m.spec.landAt === i) { sfx(mob, "bw.thud", 1, 0.5); ring(dim, { x: l.x, y: l.y + 0.15, z: l.z }, UP, b.K.body + 2.2, 0.5, b.K.tint); for (const p of playersNear(mob, 20)) shake(p, 0.8, 0.3); }
+  if (m.spec.sparks) { const P = b.D[m.spec.sparks]?.[i - 3]; if (P) { const c = place(b, l, P); embers(dim, c, LAVA); starburst(dim, c, 0.9, [1, 0.8, 0.4]); if (i % 2) sfx(mob, "bw.clash", 0.4, 1.8); } }
+  if (step > 0.01) {
+    if (i % 2 === 0) streak(dim, { x: l.x - f.x * 1.2, y: l.y + b.K.headUp * 0.45, z: l.z - f.z * 1.2 }, { x: f.x, y: 0, z: f.z }, 3, b.K.tint);
+    const n = { x: l.x + f.x * step, y: l.y, z: l.z + f.z * step };
+    if (clear(dim, { x: n.x + f.x * b.K.body, y: n.y + 0.6, z: n.z + f.z * b.K.body }) && clear(dim, { x: n.x, y: n.y + 1.5, z: n.z })) face(mob, b, n); else m.scale = 0;
+  }
+}
+/**
+ * Before it strikes: it circles its prey with the blade levelled, or stalks in low and slow - then attacks the moment it
+ * ends. (circle keeps its distance; stalk stops once it is close enough.) A blow that lands ends it.
+ */
+function prowl(mob, b, target, t, kind, n) {
+  const king = b.K.key === "king", s = (b.strafe = b.strafe ? -b.strafe : 1), dim = mob.dimension;
+  const clip = kind === "circle" ? (king ? "kcircle_" : "scircle_") + (s > 0 ? "r" : "l") : king ? "kstalk" : "sweave";
+  const want = Math.max(b.K.keep + 1, Math.min(8, Math.hypot(target.location.x - mob.location.x, target.location.z - mob.location.z)));
+  play(mob, b, clip); b.state = "prowl"; b.until = t + n; b.next = t + n; b.prowlAt = t;
+  if (kind === "stalk") sfx(mob, "bw.draw", 0.8, 0.5);
+  for (let i = 1; i <= n; i++) after(i, () => {
+    if (!alive(mob) || b.state !== "prowl" || !alive(target)) return;
+    const q = mob.location, dx = target.location.x - q.x, dz = target.location.z - q.z, d = Math.hypot(dx, dz) || 1;
+    let mv;
+    if (kind === "circle") { const sp = king ? 0.17 : 0.15, k = (d - want) * 0.08; mv = { x: -dz / d * s * sp + dx / d * k, z: dx / d * s * sp + dz / d * k }; }
+    else { if (d < b.K.keep + 1.5) { b.until = now(); return; } const sp = king ? 0.14 : 0.12; mv = { x: dx / d * sp, z: dz / d * sp }; }
+    const nn = { x: q.x + mv.x, y: q.y, z: q.z + mv.z }, dir = Math.hypot(mv.x, mv.z) || 1;
+    if (!clear(dim, { x: nn.x + mv.x / dir * b.K.body, y: nn.y + 0.6, z: nn.z + mv.z / dir * b.K.body })) { b.until = now(); return; }
+    b.yaw = yawTo(target.location.x - nn.x, target.location.z - nn.z); face(mob, b, nn);
+    if (i % 8 === 0) embers(dim, { x: q.x, y: q.y + 0.2, z: q.z }, b.K.tint);
+  });
+}
 /** How the player moves, seen from the giant: across its front, away from it, in the air (each tick, smoothed). */
 function motion(mob, b, p) {
   const r = readOf(b, p), l = p.location;
@@ -890,6 +949,18 @@ function choose(mob, b, target, t) {
     if (steps.length > 1) { b.queue = steps.slice(1); b.idleSince = t; start(mob, b, steps[0], false, 3); return; }
     if (!c.front) steps = [king ? "kturn" : "s3"];
   }
+  else if (d > 16 && d < 30 && king && c.front && c.lane(14) && t - (b.leapAt ?? -999) > 80 && timingOf(b, "kleap") && Math.abs(target.location.y - l.y) < 3) {      // far off: he leaps in
+    b.leapAt = t; b.idleSince = t; b.queue = []; start(mob, b, "kleap", true); return;
+  }
+  else if (d >= 8 && d <= 16 && c.front && c.lane(10) && t - (b.dashAt ?? -99) > 50 && Math.abs(target.location.y - l.y) < 3 && (king ? timingOf(b, "kleapc") || timingOf(b, "kskid") : timingOf(b, "sspring"))) {      // the gap closed with a leap, a glide or a spring
+    b.dashAt = t; b.idleSince = t; const k = (b.nApp = (b.nApp ?? 0) + 1) % 3;
+    if (king && k === 1 && timingOf(b, "kskid")) { b.queue = b.nStr % 2 ? ["kl1", "kl2"] : ["kl6", "kl4"]; start(mob, b, "kskid", false); return; }
+    if (king && timingOf(b, "kleapc") && k !== 1) { b.queue = b.phase >= 2 ? ["kl1"] : []; start(mob, b, "kleapc", !b.queue.length); return; }
+    if (!king && k !== 2) { b.queue = b.phase >= 2 ? ["sl1", "sl5"] : []; start(mob, b, "sspring", !b.queue.length); return; }
+    b.dashAt = -99;                                               // (this time: the old dash below)
+  }
+  else if (d > 4.5 && d < 9 && c.front && b.nStr % 4 === 1 && t - (b.prowlAt ?? -999) > 100 && hasClip(b, king ? "kcircle_r" : "scircle_r")) { b.nStr++; prowl(mob, b, target, t, "circle", 14 + 4 * ((b.nStr >> 2) % 3)); return; }      // it circles, measuring
+  else if (d >= 9 && d < 14 && c.front && b.nStr % 3 === 0 && t - (b.prowlAt ?? -999) > 100 && hasClip(b, king ? "kstalk" : "sweave")) { b.nStr++; prowl(mob, b, target, t, "stalk", 28); return; }         // it stalks in
   else if (d > 7 && d < 20 && c.front && t - (b.dashAt ?? -99) > 36 && Math.abs(target.location.y - l.y) < 3 && b.D.timing[king ? "kl3" : "sl3"]) {      // too far: it is on them in a heartbeat
     b.dashAt = t; b.idleSince = t; const P = king ? "kl" : "sl";
     b.queue = b.nStr++ % 3 === 2 ? [P + "2", P + "4"] : [P + "1", P + "2"]; start(mob, b, P + "3", false, 6);
@@ -1020,6 +1091,7 @@ function struck(mob, b, t, big, back = false) {
     b.lockUntil = Math.max(b.lockUntil, t + (big ? 21 : 15));
     if (b.lockUntil - b.lockRun > 50) { b.lockUntil = b.lockRun + 50; b.lockAgain = b.lockUntil + 30; }
   }
+  if (b.state === "prowl") { b.until = t; }                                   // struck while circling: it stops circling
   const m = b.move;
   if (b.state !== "idle" || t < b.flinchAgain || t >= b.lockAgain - 30 && t < b.lockAgain) return;
   if (m && !(m.stage === "a" && m.spec.light) && !(m.stage === "b" && t >= m.tb + m.act && !m.grabbed && (big || m.spec.light))) return;     // a heavy blow is not stopped (super armour); a plain cut is
@@ -1225,6 +1297,7 @@ function think(mob, t) {
     if (was === "parry" && alive(b.riposte) && b.D.timing[b.K.key === "king" ? "kl3" : "sl3"]) {            // the riposte
       b.riposte = null; b.queue = b.phase >= 2 ? [b.K.key === "king" ? "kl1" : "sl1"] : []; start(mob, b, b.K.key === "king" ? "kl3" : "sl3", !b.queue.length, 2); return;
     }
+    if (was === "prowl") { b.next = t; b.prowlEnd = t; return; }               // done measuring: the blow comes now
     if (was === "guard" && alive(b.target)) {                        // waited out: it lowers its guard with a slow thrust, held
       const tg = b.target, dd = Math.hypot(tg.location.x - mob.location.x, tg.location.z - mob.location.z), king = b.K.key === "king";
       b.queue = []; start(mob, b, dd < 8 ? (king ? "kl3+10" : "sl3+10") : (king ? "k1" : "s1x"), true); return;
