@@ -20,7 +20,7 @@ from rig import _rot, flip
 TIMING = {"s1": (9, 20, 12), "s1x": (9, 12, 12), "s2": (12, 3, 18), "s3": (11, 7, 12), "s4": (10, 26, 18), "s5": (10, 8, 18),
           "s6": (12, 4, 16), "s7": (14, 20, 14), "s8": (32, 72, 40), "s9": (8, 4, 12), "s10": (12, 6, 16),
           "sl1": (5, 3, 8), "sl2": (4, 3, 8), "sl3": (5, 3, 9), "sl4": (6, 3, 12), "sc": (24, 4, 22), "sx": (14, 4, 20),
-          "sl5": (6, 3, 10), "sl6": (3, 3, 9), "sl7": (8, 5, 12)}
+          "sl5": (6, 3, 10), "sl6": (3, 3, 9), "sl7": (8, 5, 12), "sspring": (14, 4, 14)}
 S1_HITS = [0, 8, 16]                  # active ticks at which a swipe's dangerous ticks begin (s1x: the first two)
 S1_DANGER = [3, 3, 4]                 # ... and how many of them each swipe has
 S4_HITS = [0, 8, 16, 24]              # ... at which scythe 0, 1, 2, 3 comes down (2 dangerous ticks each)
@@ -40,7 +40,7 @@ S10_SQUEEZE = [21, 27, 34]
 S10_THROW = 44
 HOLD_RETIME = [(0, 0), (26, 21), (34, 27), (42, 34), (55, 44), (80, 64)]
 S10_BIND = [0.0, 5.4, 3.4]            # about where the bound victim is held (s10_path gives it tick by tick)
-STATE = {"sguard_a": 8, "sx_hold": 46, "parry": 10, "flinch": 10, "stagger": 18, "s10_hold": S10_HOLD, "dodge_back": 12, "dodge_left": 12, "dodge_right": 12, "s8_roar": 30, "enter": 60, "collapse_a": 24, "collapse_b": 24, "phase": 60, "slither": 20, "death": 140, "scythe_break": 20, "s6_hold": 24, "s6_throw": 14}
+STATE = {"scircle_l": 20, "scircle_r": 20, "srear": 14, "sweave": 20, "sguard_a": 8, "sx_hold": 46, "parry": 10, "flinch": 10, "stagger": 18, "s10_hold": S10_HOLD, "dodge_back": 12, "dodge_left": 12, "dodge_right": 12, "s8_roar": 30, "enter": 60, "collapse_a": 24, "collapse_b": 24, "phase": 60, "slither": 20, "death": 140, "scythe_break": 20, "s6_hold": 24, "s6_throw": 14}
 U = 8.0                               # model units to a block, at the entity's scale of 2
 
 
@@ -1862,19 +1862,141 @@ def m_twist(L):
     return _quick(mv, na, act, rec, wound, keys, wind_at=0.6)
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Moving about (the server carries the entity; nothing here moves the root): the spring-rake, circling, rearing, weaving in
+# ---------------------------------------------------------------------------------------------------------------------
+SSPRING_TRAVEL = [0.0] * 9 + [2.11, 3.94, 5.48, 6.75, 7.73, 8.44, 8.86, 9.0, 9.0, 9.0]      # blocks forward the server has carried it by each tick of sspring_a + the active part (0..18)
+SSPRING_AT = (0.4, 0.5, 5.3)          # where the upper claws come down together (x mirrored)
+
+
+def m_spring(L):
+    """SSPRING: a long squeeze - the coil wound tight, the column drawn far back and down, head low, blades folded - then let go: chest and head thrown out
+    low ahead, the coil paying out behind; arriving, both upper claws rake down and in onto the centre line."""
+    sk, P = L.sk, L.P; na, act, rec = TIMING["sspring"]; mv = Move(sk, na, act + rec); mv.lag.update(SOFT); T = na
+
+    def squeeze(more):
+        p = L.body(chest=(0, 5.0 - 0.25 * more, -1.35 - 0.2 * more), neck=(0, 5.75 - 0.35 * more, -0.45 - 0.15 * more), look=(0, 1.2, 7.0), jaw=6 + 6 * more, hint=-30, lo=-2.0, hi=3.0)
+        P.arms(p, wrist=(1.2, -1.2, 1.2), elbow=(2.0, -1.0, -0.6)); P.hands(p, curl=30); P.arms(p, wrist=(0.6, -1.0, 1.2), elbow=(1.5, -1.0, -0.2), low=True); P.hands(p, curl=30, low=True)
+        L.fan(p, lift=-10 - 4 * more, fold=26 + 6 * more, fwd=-18); P.both(p, "Hood", y=-8); P.coil(p, tight=1.6 + 0.8 * more); P.tail(p, lift=6 + 6 * more, yaw=8)
+        return p
+
+    def flight(u):
+        """u 0: let go, the chest thrown out; 1: stretched, the claws thrown up to strike."""
+        p = flat(L, ((0, 3.2, 4.2), (0, 2.7, 5.5))[u], chest_y=(3.8, 3.3)[u], jaw=(20, 38)[u], hint=50)
+        P.arms(p, wrist=((2.0, 0.6, -1.4), (2.2, 2.2, -0.4))[u], elbow=((2.3, -0.2, -1.6), (2.6, 0.6, -1.2))[u]); P.hands(p, curl=-24, spread=-12)
+        P.arms(p, wrist=(1.0, -1.2, -1.6), elbow=(1.6, -0.4, -1.0), low=True); P.hands(p, curl=10, low=True)
+        L.fan(p, lift=-14, fold=26, fwd=-26); P.both(p, "Hood", y=-12); P.coil(p, tight=(-1.6, -2.4)[u], amp=1.5, phase=u * 1.5); P.tail(p, lift=-4, yaw=(-8, -14)[u])
+        return p
+
+    def rake(u):
+        """u 0: the claws at the top of the blow, 1: brought down together, 2: leaning on them."""
+        p = L.body(chest=((0, 5.2, 2.0), (0, 4.5, 2.55), (0, 4.4, 2.6))[u], neck=((0, 5.5, 3.6), (0, 4.2, 4.15), (0, 4.05, 4.2))[u], look=(0, 0.8, 9.0), jaw=(40, 20, 12)[u], hint=38)
+        x, y, z = SSPRING_AT
+        P.arms(p, tip=((2.3, 3.4, 5.0), (x, y, z), (x, y - 0.1, z - 0.1))[u], elbow=((3.0, 5.0, 3.6), (2.3, 3.0, 3.9), (2.4, 2.8, 3.8))[u], space="w"); P.hands(p, curl=(-18, 4, 10)[u])
+        P.arms(p, wrist=(0.9, -1.5, -0.4), elbow=(1.6, -0.6, -0.8), low=True); P.hands(p, curl=14, low=True)
+        L.fan(p, lift=(-8, 4, 2)[u], fold=(14, -6, -2)[u], fwd=(-14, 14, 10)[u]); P.coil(p, tight=(-2.0, -1.4, -1.0)[u]); P.tail(p, lift=(0, 8, 2)[u], yaw=(-10, -4, -2)[u])
+        return p
+    mv.key(0, {}); mv.key(6, squeeze(0.0), "io"); mv.key(8, squeeze(1.0), "lin"); mv.key(10.5, flight(0), "in"); mv.key(T, flight(1), "lin")
+    mv.key(T + 0.8, rake(0), "lin"); mv.key(T + 2, rake(1), "in"); mv.key(T + 4, rake(2), "out"); mv.key(T + act + 3, cp(mv.keys[-1][1]), "lin")
+    mv.key(T + act + rec - 1, {}, "io"); mv.key(T + act + rec, {}, "lin")
+    e = lambda t: bump(t, 2, 5, 7.5, 8.5); thud = impulses([T + 2], decay=0.5, freq=1.4)
+    mv.layer(lambda t: {sk.tail[-1]: (thud(t) * 6, math.sin(t * 2.6) * 9 * e(t), 0), sk.tail[-2]: (thud(t) * 4, -math.sin(t * 2.6) * 4 * e(t), 0), "head": (thud(t) * 3, 0, math.sin(t * 3.2) * 1.5 * e(t))})
+    return mv
+
+
+def m_circle(L, s):
+    """SCIRCLE_L (s -1) / SCIRCLE_R (s 1): sidling to that side, a 20-tick loop - the coil rippling that way, the column leaning into it and swaying,
+    chest and head kept square to the front, blades up and ready."""
+    sk, P = L.sk, L.P; n = STATE["scircle_l"]; mv = Move(sk, n, loop=True); mv.key(0, {}); w = 2 * math.pi / n; C, S = sk.coil, sk.spine
+
+    def f(t):
+        o = {}; lean = 13.0
+        for i, b in enumerate(C): o[b] = (0, math.sin(w * t - s * i * 0.9) * (2.0 + 1.4 * i / len(C)), 0)
+        for k, b in enumerate(sk.tail): o[b] = (2 + math.sin(w * t - k * 0.8) * 3, s * 4 + math.sin(w * t - s * (k * 0.9 + len(C) * 0.9)) * (5 + 2 * k), 0)
+        for i, b in enumerate(S): o[b] = (4.0 / len(S) + math.sin(2 * w * t - i * 0.5) * 0.4, 0, -s * lean / len(S) + math.sin(w * t - i * 0.8) * 1.6)
+        sway = math.sin(w * t - 0.8 * len(S)) * 1.6 * 0.5
+        o["waist"] = (0, 0, s * lean * 0.35 - sway); o["chest"] = (-2 + math.sin(2 * w * t - 3.5) * 0.8, 0, s * lean * 0.4 - sway); o["neck"] = (-2, 0, s * lean * 0.15); o["head"] = (math.sin(2 * w * t - 4) * 1.0, 0, s * lean * 0.1)
+        o["jaw"] = (6 + math.sin(2 * w * t) * 2, 0, 0)
+        for side, sg in SIDES:
+            o[f"{side}Arm"] = (-10 + math.sin(w * t - 3 + sg) * 2, 0, sg * (8 + math.sin(w * t - 2) * 2)); o[f"{side}ForeArm"] = (-14 + math.sin(w * t - 4 + sg) * 3, 0, 0); o[f"{side}Fingers"] = (0, 0, sg * 14)
+            o[f"{side}Arm2"] = (-6 + math.sin(w * t - 3.5 - sg) * 2, 0, 0); o[f"{side}ForeArm2"] = (-8 + math.sin(w * t - 4.5 - sg) * 3, 0, 0)
+            o[f"{side}Hood"] = (0, sg * 10, 0)
+        for i in range(4):
+            sg = 1 if i % 2 == 0 else -1; ph = w * t - 4 - i * 0.6
+            o[f"scythe{i}"] = (12 + math.sin(ph) * 2, 0, sg * (8 + math.sin(ph) * 2)); o[f"scythe{i}b"] = (0, 0, sg * (6 + math.sin(ph - 0.8) * 3)); o[f"scythe{i}c"] = (0, 0, sg * (8 + math.sin(ph - 1.6) * 4))
+        return o
+    mv.layer(f)
+    return mv
+
+
+def _raise(L, p, h, k=6):
+    """Lift the column's foot h blocks off the pile: the coil's top lengths (its first k) rise with it as a ramp, the rest of the pile stays where it lies."""
+    sk = L.sk; rest = [sk.at(sk.rest, c) for c in sk.coil]
+    p["pos"] = {**p.get("pos", {}), sk.spine[0]: np.array((0, h * U, 0.0)), sk.coil[0]: np.array((0, h * U, 0.0))}
+    q = sk.ik(p, [(c, a) for c in sk.coil[:k] for a in (0, 1)], [(sk.coil[j], rest[j], 1.0) for j in range(k, k + 4)], iters=60, reg=0.004)
+    for c in sk.coil[:k]: p[c] = q[c]
+    return p
+
+
+SREAR_LIFT = 1.5                      # blocks the column's foot rises off the pile in srear
+
+
+def m_rear(L):
+    """SREAR (held): the threat before a big move - reared to its full height, hood wide, all four blades and the upper claws spread, the tail's end up and rattling."""
+    sk, P = L.sk, L.P; mv = Move(sk, STATE["srear"]); mv.hold_end = True; mv.lag.update(SOFT)
+    dip = L.body(chest=(0, 6.2, 0.7), neck=(0, 7.7, 1.3), look=(0, 1.5, 7.0), jaw=4, hint=12); P.arms(dip, wrist=(0.8, -2.6, 1.4), elbow=(1.6, -1.3, 0.1)); L.fan(dip, lift=-6, fold=10); P.coil(dip, tight=0.8)
+
+    def tall(more):
+        p = L.body(chest=(0.5, 8.6 + 0.2 * more, 0.3), neck=(0.6, 10.2 + 0.2 * more, 0.4), twist=-8, lean=4, look=(0, 1.5, 6.0), jaw=22 + 8 * more, hint=0)      # (drawn up straight it turns a little; twist and lean square it)
+        P.arms(p, wrist=(3.1, 0.5, 0.4), elbow=(2.5, -0.2, -0.8)); P.hands(p, curl=-28, spread=-12); P.arms(p, wrist=(2.6, -1.4, 1.3), elbow=(1.9, -0.9, 0.0), low=True); P.hands(p, curl=-24, spread=-10, low=True)
+        for i in range(4):
+            if i < 2: P.sc(p, i, x=4, z=24 + 3 * more, b=14, c=20)
+            else: P.sc(p, i, x=2, z=-4, b=16, c=22)
+        P.both(p, "Hood", y=30 + 4 * more, z=-14); P.tail(p, lift=13 + 2 * more, yaw=4, grow=1.2)
+        return _raise(L, p, SREAR_LIFT * (0.9 + 0.1 * more))
+    mv.key(0, {}); mv.key(3.5, dip, "io"); mv.key(10, tall(0.0), "out"); mv.key(14, tall(1.0), "io")
+    e = lambda t: bump(t, 5, 8, 13.4, 14.0)
+    mv.layer(lambda t: {sk.tail[-1]: (math.sin(t * 2.9) * 6 * e(t), math.sin(t * 2.9) * 12 * e(t), 0), sk.tail[-2]: (0, -math.sin(t * 2.9) * 5 * e(t), 0), "tongue": (0, math.sin(t * 2.4) * 8 * e(t), 0)})
+    return mv
+
+
+def m_weave(L):
+    """SWEAVE: coming on, a 20-tick loop - the head low and forward, the column weaving from side to side in an S that runs up it, blades swept back."""
+    sk, P = L.sk, L.P; n = STATE["sweave"]; mv = Move(sk, n, loop=True); mv.key(0, {}); w = 2 * math.pi / n; C, S = sk.coil, sk.spine
+
+    def f(t):
+        o = {}; yaw = 0.0
+        for i, b in enumerate(C): o[b] = (0, math.sin(w * t - i * 0.9) * (2.2 + 1.6 * i / len(C)), 0)
+        for k, b in enumerate(sk.tail): o[b] = (math.sin(w * t - k * 0.8 - 1.0) * 3, math.sin(w * t - k * 0.9 - len(C) * 0.9) * (6 + 2 * k), 0)
+        for i, b in enumerate(S):
+            a = math.sin(w * t - i * 0.85) * (3.0 + 2.5 * i / len(S)); o[b] = (58.0 / len(S), a, -a * 0.5); yaw += a
+        o["waist"] = (-6, -yaw * 0.4, 0); o["chest"] = (-18 + math.sin(2 * w * t - 3.5) * 1.0, -yaw * 0.4, 0); o["neck"] = (-16, -yaw * 0.2, 0); o["head"] = (-8, 0, math.sin(w * t - 3) * 3)
+        o["jaw"] = (10 + math.sin(2 * w * t) * 4, 0, 0); o["tongue"] = (0, math.sin(3 * w * t) * 8, 0)
+        for side, sg in SIDES:
+            o[f"{side}Arm"] = (-16 + math.sin(w * t - 3 + sg) * 5, 0, 0); o[f"{side}ForeArm"] = (-10 + math.sin(w * t - 4 + sg) * 5, 0, 0)
+            o[f"{side}Arm2"] = (-10 + math.sin(w * t - 3.5 - sg) * 4, 0, 0); o[f"{side}ForeArm2"] = (-6 + math.sin(w * t - 4.5 - sg) * 5, 0, 0); o[f"{side}Hood"] = (0, -sg * 8, 0)
+        for i in range(4):
+            sg = 1 if i % 2 == 0 else -1; ph = w * t - 4 - i * 0.6
+            o[f"scythe{i}"] = (-18 + math.sin(ph) * 3, 0, sg * (-8 + math.sin(ph) * 3)); o[f"scythe{i}b"] = (0, 0, sg * (-10 + math.sin(ph - 0.8) * 4)); o[f"scythe{i}c"] = (0, 0, sg * (-14 + math.sin(ph - 1.6) * 5))
+        return o
+    mv.layer(f)
+    return mv
+
+
 MOVES = {"s1": lambda L: m_s1(L, True), "s1x": lambda L: m_s1(L, False), "s2": m_s2, "s3": m_s3, "s4": m_s4, "s5": m_s5, "s6": m_s6, "s7": m_s7, "s8": m_s8,
          "s9": m_s9, "s10": m_s10, "s10_hold": m_s10_hold, "s6_hold": m_s6_hold, "s6_throw": m_s6_throw, "enter": m_enter, "collapse_a": m_collapse_a, "collapse_b": m_collapse_b,
          "phase": m_phase, "slither": m_slither, "death": m_death, "scythe_break": m_scythe_break,
          "dodge_back": lambda L: m_dodge(L, "back"), "dodge_left": lambda L: m_dodge(L, "left"), "dodge_right": lambda L: m_dodge(L, "right"), "s8_roar": m_s8_roar,
          "sl1": lambda L: m_rake(L, 1), "sl2": lambda L: m_rake(L, -1), "sl3": m_stab, "sl4": m_chop, "parry": m_parry, "flinch": m_flinch, "stagger": m_stagger,
-         "sguard_a": m_sguard, "sc": m_sc, "sx": m_sx, "sx_hold": m_sx_hold, "sl5": m_flick, "sl6": m_offhand, "sl7": m_twist}
+         "sguard_a": m_sguard, "sc": m_sc, "sx": m_sx, "sx_hold": m_sx_hold, "sl5": m_flick, "sl6": m_offhand, "sl7": m_twist,
+         "sspring": m_spring, "scircle_l": lambda L: m_circle(L, -1), "scircle_r": lambda L: m_circle(L, 1), "srear": m_rear, "sweave": m_weave}
 
 
 # =====================================================================================================================
 # What the build and the brain take
 # =====================================================================================================================
-IDS = ("s1", "s1x", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "sl1", "sl2", "sl3", "sl4", "sc", "sx", "sl5", "sl6", "sl7")
-HOLDS = ("collapse_a", "death", "s6_hold", "sguard_a")
+IDS = ("s1", "s1x", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10", "sl1", "sl2", "sl3", "sl4", "sc", "sx", "sl5", "sl6", "sl7", "sspring")
+HOLDS = ("collapse_a", "death", "s6_hold", "sguard_a", "srear")
 
 
 def build(L, n):
@@ -1957,6 +2079,7 @@ def tracks(R):
     out["sl5"] = run("sl5", _half(0, TIMING["sl5"][1]), [(tl[i], tl[i + 1], 0.6) for i in range(len(tl) - 1)])
     out["sl6"] = run("sl6", _half(0, TIMING["sl6"][1]), [("smid3", "stip3", 0.7)])
     out["sl7"] = sorted(run("sl7", _half(0, SL7_HITS[0] + 2), [("elbow_right", "claw_right", 0.8)]) + run("sl7", _half(SL7_HITS[1] - 2, TIMING["sl7"][1]), [("elbow_left", "claw_left", 0.8)]), key=lambda r: r[0])
+    out["sspring"] = run("sspring", _half(0, TIMING["sspring"][1]), [(f"elbow_{side}", f"claw_{side}", 0.8) for side, _ in SIDES])
     out["sl4"] = run("sl4", _half(0, TIMING["sl4"][1]), [(f"sc{i}", f"stip{i}", 0.5) for i in (0, 1)])
     return out
 
@@ -2050,6 +2173,21 @@ def verify(R, out=print):
             val = f"right claw at active {SL7_HITS[0]} {f3(cr)}, bearing {ar[0]:.0f} .. {ar[1]:.0f}; left at active {SL7_HITS[1]} {f3(cl)}, bearing {al[0]:.0f} .. {al[1]:.0f}; tips' reach {np.hypot(E[:, 0], E[:, 2]).min():.1f}..{np.hypot(E[:, 0], E[:, 2]).max():.1f}, height {E[:, 1].min():.2f}..{E[:, 1].max():.2f}"
             okk = abs(cr[0]) < 0.5 and abs(cl[0]) < 0.5 and cr[2] > 4.5 and cl[2] > 4.5 and ar[0] - al[1] >= 130
         say(f"{n}: a {na} + b {act + rec}", val + f"; {100 * (1 - d(act + 3) / d(act)):.0f}% home 3 ticks into recovery", okk)
+    # ---- moving about
+    g = lambda c, t, lm: blocks(sk.at(sk.fk(sample(C[c], t)), lm)); na, act, rec = TIMING["sspring"]; rest = lambda lm: blocks(sk.at(sk.rest, lm))
+    say("sspring: a 14 + b 18; claws at active 0..4", "  ".join(f"{f3(g('sspring_b', t, 'claw_right'))}" for t in range(act + 1)) + f"; left at active 2 {f3(g('sspring_b', 2, 'claw_left'))}",
+        all(4.5 <= g("sspring_b", 2, f"claw_{sd}")[2] <= 6.0 and abs(g("sspring_b", 2, f"claw_{sd}")[0]) < 0.8 and g("sspring_b", 2, f"claw_{sd}")[1] < 1.0 for sd, _ in SIDES))
+    say("sspring: skull through the wind-up", "  ".join(f"t{t} {f3(g('sspring_a', t, 'skull'))}" for t in (0, 4, 8, 11, 14)) + f"; chest at 8 {f3(g('sspring_a', 8, 'chest'))}, at 14 {f3(g('sspring_a', 14, 'chest'))}", g("sspring_a", 8, "skull")[1] < 7.0 and g("sspring_a", 14, "skull")[2] > 4.5)
+    say("SSPRING_TRAVEL", " ".join(f"{v:g}" for v in SSPRING_TRAVEL), len(SSPRING_TRAVEL) == na + act + 1 and SSPRING_TRAVEL[8] == 0 and abs(SSPRING_TRAVEL[na + 2] - 9.0) < 0.01 and all(b >= a for a, b in zip(SSPRING_TRAVEL, SSPRING_TRAVEL[1:])))
+    for n in ("scircle_l", "scircle_r", "sweave"):
+        c = C[n]; N = STATE[n]; ch = np.array([g(n, t, "chest") for t in range(N)]); skl = np.array([g(n, t, "skull") for t in range(N)])
+        fw = np.array([sk.fk(sample(c, t))["chest"][:3, 2] for t in range(N)]); hd = np.array([g(n, t, "snout") - g(n, t, "skull") for t in range(N)]); yawc = np.degrees(np.arctan2(fw[:, 0], fw[:, 2])); yawh = np.degrees(np.arctan2(hd[:, 0], hd[:, 2]))
+        yawc = yawc - np.degrees(math.atan2(sk.rest["chest"][0, 2], sk.rest["chest"][2, 2])); seam = max(float(np.abs(np.asarray(sample(c, 0)[b]) - np.asarray(sample(c, N)[b])).max()) for b in c["bones"])
+        val = f"chest x {ch[:, 0].min():.2f}..{ch[:, 0].max():.2f} y {ch[:, 1].min():.2f}..{ch[:, 1].max():.2f} z {ch[:, 2].min():.2f}..{ch[:, 2].max():.2f}; skull x {skl[:, 0].min():.2f}..{skl[:, 0].max():.2f} y {skl[:, 1].min():.2f}..{skl[:, 1].max():.2f} z {skl[:, 2].min():.2f}..{skl[:, 2].max():.2f}; chest turned {np.abs(yawc).max():.1f} deg at most, snout {np.abs(yawh).max():.1f}; loop seam {seam:.3f}"
+        okk = seam < 1e-6 and np.abs(yawh).max() < 12 and (ch[:, 0].mean() < -0.3 if n == "scircle_l" else ch[:, 0].mean() > 0.3 if n == "scircle_r" else (skl[:, 1].max() < 7.2 and skl[:, 2].min() > 3.0 and ch[:, 0].max() - ch[:, 0].min() > 0.5))
+        say(f"{n}: {N}-tick loop", val, okk)
+    m = sk.fk(sample(C["srear"], STATE["srear"])); gg = lambda lm: blocks(sk.at(m, lm))
+    say("srear: held pose", f"skull {f3(gg('skull'))} (rest {f3(rest('skull'))}: +{gg('skull')[1] - rest('skull')[1]:.2f}); chest {f3(gg('chest'))}; blade points " + " ".join(f3(gg(f'stip{i}')) for i in range(4)) + f"; upper claws {f3(gg('claw_right'))} {f3(gg('claw_left'))}; tail's point {f3(gg('sting'))} (rest {f3(rest('sting'))})", gg("skull")[1] - rest("skull")[1] >= 1.8)
     m = sk.fk(sample(C["parry"], PARRY_TICK)); g = lambda lm: blocks(sk.at(m, lm)); uu = np.linspace(0, 1, 41)[:, None]; A1, B1 = g("stip0"), g("stip1")
     PA, PB = (np.vstack([g(a + str(i)) + (g(b + str(i)) - g(a + str(i))) * uu for a, b in (("sc", "smid"), ("smid", "stip"))]) for i in (0, 1)); D = np.linalg.norm(PA[:, None] - PB[None], axis=2); i, j = np.unravel_index(D.argmin(), D.shape); X = (PA[i] + PB[j]) / 2
     say(f"parry: blades cross at tick {PARRY_TICK}", f"{f3(X)} (blades {D.min():.2f} apart there; points {f3(A1)} {f3(B1)})", np.linalg.norm(X - np.array(PARRY_AT)) < 0.35 and D.min() < 0.6)
@@ -2140,8 +2278,9 @@ SHEET = {"s1": [0, 9, 14, 16, 18, 28, 30, 40, 42, 50], "s1x": [0, 9, 14, 16, 18,
          "sl1": [0, 3, 5, 5.5, 6.5, 8, 9, 11, 16], "sl2": [0, 3, 4, 4.5, 5.5, 7, 8, 10, 15], "sl3": [0, 3, 5, 5.5, 6.5, 8, 9, 11, 17], "sl4": [0, 4, 6, 6.5, 7.5, 9, 10, 12, 21],
          "sguard_a": [0, 2, 4, 6, 8], "sc": [0, 6, 11, 14, 24, 25, 26, 28, 34, 40, 44, 50], "sx": [0, 4, 7, 14, 15, 16, 18, 24, 30, 38], "sx_hold": [0, 2, 5, 8, 13, 16, 20, 22, 24, 26, 28, 30, 38, 46],
          "sl5": [0, 3, 6, 7, 7.5, 8, 9, 11, 13, 19], "sl6": [0, 2, 3, 4, 4.5, 6, 7, 9, 15], "sl7": [0, 5, 8, 9, 10, 11, 12, 13, 14, 16, 25],
+         "sspring": [0, 4, 8, 10, 12, 14, 15, 16, 18, 22, 27, 32], "scircle_l": [0, 3, 5, 8, 10, 13, 15, 18], "scircle_r": [0, 3, 5, 8, 10, 13, 15, 18], "srear": [0, 3, 6, 8, 10, 12, 14], "sweave": [0, 3, 5, 8, 10, 13, 15, 18],
          "parry": [0, 1, 2, 3, 4, 5, 7, 10], "flinch": [0, 1, 2, 3, 5, 7, 10], "stagger": [0, 2, 3, 5, 8, 11, 14, 18]}
-SHEET_VIEWS = {"s3": ("front", "top"), "s7": ("front", "top"), "slither": ("front", "top"), "s9": ("front", "side", "top"), "s10": ("front", "top"), "s10_hold": ("front", "side", "top"), "sc": ("front", "side", "top"), "sl5": ("front", "top"), "sl7": ("front", "top")}
+SHEET_VIEWS = {"s3": ("front", "top"), "s7": ("front", "top"), "slither": ("front", "top"), "s9": ("front", "side", "top"), "s10": ("front", "top"), "s10_hold": ("front", "side", "top"), "sc": ("front", "side", "top"), "sl5": ("front", "top"), "sl7": ("front", "top"), "sspring": ("front", "side", "top"), "scircle_l": ("front", "top"), "scircle_r": ("front", "top"), "sweave": ("front", "side", "top")}
 SHEET_SCALE = {"s9": 1.9, "s10": 1.9, "s10_hold": 1.9}
 
 
@@ -2183,6 +2322,7 @@ if __name__ == "__main__":
     print("S9_LAND", S9_LAND, "| S10_HOLD", S10_HOLD, "S10_SQUEEZE", S10_SQUEEZE, "S10_THROW", S10_THROW)
     print("s10_path:", " ".join(f"{t}:({p[0]:.1f},{p[1]:.1f},{p[2]:.1f})" for t, p in enumerate(s10_path(R)) if t % 3 == 0 or t == S10_THROW))
     print("TIMING", TIMING); print("S1_HITS", S1_HITS, "S1_DANGER", S1_DANGER, "| S4_HITS", S4_HITS, "| S8_HITS", S8_HITS, "| PARRY_AT", PARRY_AT, "PARRY_TICK", PARRY_TICK, "| SL3_AT", SL3_AT, "SL4_AT", SL4_AT)
+    print("SSPRING_TRAVEL", SSPRING_TRAVEL, "SSPRING_AT", SSPRING_AT)
     print("SL6_AT", SL6_AT, "| SL7_HITS", SL7_HITS, "SL7_R", SL7_R, "SL7_Y", SL7_Y)
     print("SC_TIPS", SC_TIPS, "SC_LAND", SC_LAND, "SC_STUCK", SC_STUCK, "| SX_TELL", SX_TELL, "SX_CATCH", SX_CATCH, "SX_HOLD", SX_HOLD, "SX_BITE", SX_BITE, "SX_THROW", SX_THROW)
     print("sx_path:", " ".join(f"{t}:({p[0]:.1f},{p[1]:.1f},{p[2]:.1f})" for t, p in enumerate(sx_path(R)) if t % 2 == 0))
