@@ -20,7 +20,7 @@ for (const type of ["bw:thorn_king", "bw:coil_sovereign"]) {
       tick(1);
       for (const a of anims()) seen[a] = (seen[a] ?? 0) + 1;
       const st = Math.hypot(m.location.x - last.x, m.location.z - last.z); maxStep = Math.max(maxStep, st); last = { ...m.location };
-      const dd = Math.hypot(p.location.x - m.location.x, p.location.z - m.location.z); if (dd < 2) close++;
+      const dd = Math.hypot(p.location.x - m.location.x, p.location.z - m.location.z); if (dd < 2 && p.location.y < 1) close++;          // (held up in a hand does not count)
       log.length = 0; if (p.hp < 5000) p.hp = 9000;
     }
     console.log(" ", type, name, JSON.stringify(seen), "max step", maxStep.toFixed(2), "inside", close);

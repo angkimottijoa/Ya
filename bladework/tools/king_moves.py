@@ -21,6 +21,9 @@ death, turn_cut, kg_hold (played from the catch instead of the rest of kg_b), do
 parry (PARRY_AT at PARRY_TICK), flinch, stagger, kguard_a (a held guard stance), kimp_hold and kslam_hold (two more ends of the grab, with
 kimp_path(R) / kslam_path(R)). kc is the charged slash. kl1..kl4 are the light one-handed chain; kl5 (a half-spin
 backhand), kl6 (a wide two-handed sweep) and kl7 (a rising cut) are three more plain cuts that start and end as they do.
+Getting about (the root never travels in a clip - the server carries him by KLEAP_TRAVEL / KLEAPC_TRAVEL / KSKID_TRAVEL, blocks forward per tick):
+kleap (a leap, his weight down at KLEAP_LAND), kleapc (the leap cut), kskid (a low rush, the point dragging at KSKID_TIP) and the loops
+kcircle_l / kcircle_r (0.17 blocks a tick sideways) and kstalk (0.14 forward).
 
     python3 tools/king_moves.py <out dir> [move ...]      contact sheets and the table of checks
 """
@@ -36,7 +39,7 @@ AUTHORED = {"k1": (18, 5, 22), "k2": (10, 4, 26), "k3": (22, 3, 34), "k4": (20, 
 TIMING = {"k1": (10, 4, 14), "k2": (6, 3, 12), "k3": (12, 3, 18), "k4": (10, 6, 16), "k5": (8, 2, 10), "k6": (7, 3, 12),
           "k6b": (11, 5, 16), "k7": (10, 40, 14), "k8": (30, 74, 36), "kturn": (8, 4, 12), "kg": (10, 4, 16),
           "kl1": (5, 3, 8), "kl2": (4, 3, 8), "kl3": (5, 3, 9), "kl4": (6, 3, 12), "kc": (24, 4, 22),
-          "kl5": (7, 4, 11), "kl6": (8, 4, 12), "kl7": (6, 3, 11)}          # kl*: the light one-handed chain, written at this pace
+          "kl5": (7, 4, 11), "kl6": (8, 4, 12), "kl7": (6, 3, 11), "kleapc": (17, 3, 14)}          # kl*: the light one-handed chain, written at this pace
 # the grab: `kg_hold` is played from the tick of the catch instead of the rest of kg_b (it starts on kg_b's pose at active tick KG_CATCH);
 # the victim rides the palm (kg_path) until the release at tick KG_THROW of kg_hold
 KG_HOLD, KG_THROW, KG_CATCH = 44, 25, 3
@@ -47,6 +50,8 @@ KSLAM_HOLD, KSLAM_IMPACT, KSLAM_STOMP = 44, 19, 24
 IMPALE = (-8.5, 12.05, -29.0)                            # the place on the blade (in the sword bone) the impaled victim's chest rides
 THROAT = 0.35                                            # a victim held by the throat: the chest is this far (blocks) under the palm
 LHAND_A = [-2.25, 1.77, -0.94]                                # the left palm on the last frame of kg_a...
+KSKID_TIP = [[1.49, 0.15, -4.8], [1.49, 0.14, -4.78], [1.48, 0.15, -4.77], [1.46, 0.15, -4.77], [1.45, 0.14, -4.78], [1.37, 0.09, -4.77]]
+                                                                                        # the blade's tip at ticks 3..8 of kskid, where it drags in the ground
 KC_TIP = [2.17, 9.64, -2.79]                                 # ...and the blade's tip on the last frame of kc_a (both checked against the baked clips in the table)
 PALM = (8.5, 12.4, 0.0)                                   # the middle of the left palm, in the leftHand bone
 RETIME = {"k1": ([0, 12, 18, 23, 45], [0, 7, 10, 14, 28]), "k6b": ([0, 12, 18, 24, 52], [0, 7, 11, 16, 32]),            # (the feint is K1 to the tick for 7 ticks)
@@ -1096,6 +1101,142 @@ def mv_kl7():
 
 
 
+# ---- getting about. The root never travels in these clips (the server carries him: the *_TRAVEL tables); it only rises and sinks.
+def _leap_y(t, t0, t1, top=20.0):
+    """How high the hips are carried at tick t of a leap that leaves the ground at t0 and comes down at t1."""
+    return 0.0 if not t0 < t < t1 else top * (1.0 - ((t - (t0 + t1) / 2.0) / ((t1 - t0) / 2.0)) ** 2)
+
+
+def _leap(m, t1, two):
+    """The crouch (0..5), the push off the back foot (5..7) and the flight to tick t1, the sword high in one hand or overhead in both."""
+    low = dict(g=(140, 12.5, 7.5), b=(166, -13, 40))
+    m.k(4, "io", root=(0, -8.4, 0), waist=(27, 14, 0), chest=(17, 16, 0), head=(4, 0, 0), jaw=(4, 0, 0)); m.k(5, "lin", root=(0, -9.0, 0), waist=(28, 15, 0), chest=(18, 17, 0))
+    m.k(0.5, "lin", rf=FOOT_R); m.k(2, "io", rf=(-4.0, 2.0, 3, 6, 8)); m.k(3.5, "in", rf=(-4.2, 0, 6, 10, 14)); m.k(5, "lin", rf=(-4.2, 0, 6, 10, 24), lf=FOOT_L)
+    m.k(4, "io", leftArm=(-74, 0, -8), leftForearm=(-14, 0, 0), leftFingers=(0, 0, -20)); m.k(5, "lin", leftArm=(-78, 0, -8), leftForearm=(-12, 0, 0))
+    if two: m.sword(4, "io", g=cart(-9, 13, 3), b=(60, -20, 0)); m.sword(5, "lin", g=cart(-9, 12.6, 3.4), b=(64, -21, 0)); m.k(5, "lin", lgrip=0); m.k(9, "io", lgrip=1)
+    else: m.sword(4, "io", **low); m.sword(5, "lin", g=(141, 12.5, 7.3), b=(167, -13, 42))
+    m.k(7, "in", root=(0, 0.0, 0), waist=(6, 4, 0), chest=(0, 4, 0), head=(-6, 0, 0), jaw=(12, 0, 0), rf=(-4.2, 1.0, 7, 8, 56), lf=(3.8, 3.5, -6, 0, -18))
+    m.k(5, "lin", wind=(0, 0, 0)); m.k(7, "in", wind=(0, 0, 7)); m.k(t1, "lin", wind=(0, 0, 7))
+    m.k(5, "lin", **{f"crown{i}": (0, 0, 0) for i in range(12)}); m.k(8, "out", **{f"crown{i}": (-13, 0, 0) for i in range(12)}); m.k(t1, "lin", **{f"crown{i}": (-11, 0, 0) for i in range(12)})
+    mid = (7 + t1) / 2.0
+    m.k(mid, "out", waist=(-6, 0 if two else 7, 0), chest=(-12 if two else -11, 0 if two else 9, 0), head=(-4, 0, 0)); m.k(t1, "io", waist=(4, 0, 0), chest=(-4, 0, 0), head=(4, 0, 0))
+    if not two: m.k(mid, "out", leftArm=(-50, 0, -40), leftForearm=(-20, 0, 0)); m.k(t1, "io", leftArm=(-30, 0, -50), leftForearm=(-30, 0, 0))
+    for h in range(15, 2 * t1 + 1):                       # in the air everything is keyed against the hips' height
+        t = h / 2.0; y = _leap_y(t, 7, t1); f = (t - 7) / (t1 - 7.0); u = math.sin(math.pi * f)
+        if h % 2 == 0 and t > 7: m.k(t, "lin", root=(0, y, 0), lf=(3.8, y + 3.5 * (1 - f) + 4.0 * u, -6 - 1.5 * u, 0, -18 + 8 * f), rf=(-4.2, y + 1.0 + 9.0 * u + 1.0 * f, 7 - 4 * f, 8, 56 - 30 * f))
+        if t >= 9:
+            e = EASE["io"](min(1.0, (t - 9) / 3.0))
+            if two and t > t1 - 2: pass                   # (the cut has begun)
+            elif two: m.sword(t, "lin", g=cart(-2.0, 49.5 + 1.5 * f + y, 3.0 + 1.0 * f), b=(0, 116 + 8 * f, 0))
+            else: m.sword(t, "lin", g=cart(-8.5, 47.6 + y, 2.6 + f), b=(4, 110 + 10 * f, 0))
+    if two: m.sword(7, "in", g=cart(-7, 24, -8), b=(10, 30, 0)); m.sword(8, "lin", g=cart(-4.5, 40 + _leap_y(8, 7, t1), -7), b=(4, 76, 0))
+    else: m.sword(7, "in", g=cart(-12, 22, -2), b=(40, 10, 20)); m.sword(8, "lin", g=cart(-10.5, 38 + _leap_y(8, 7, t1), 0), b=(14, 70, 6))
+
+
+def _leap_travel(n, t1, d, slide=0.0):
+    """Cumulative forward travel (blocks) per tick: nothing until tick 6, level flight to the landing at t1, a short slide after."""
+    return [round(0.0 if t <= 6 else d * (0.055 + 0.945 * (t - 7) / (t1 - 7.0)) if t <= t1 else d + slide * min(1.0, (t - t1) / 2.0) ** 0.7, 2) for t in range(n + 1)]
+
+
+KLEAP_LAND = 18                                          # the tick of `kleap` his weight comes down (the feet touch at 17)
+KLEAP_TRAVEL = _leap_travel(22, 17, 9.0, 0.5)
+KLEAPC_TRAVEL = _leap_travel(sum(TIMING["kleapc"][:2]), 19, 9.0)       # (he comes down at active tick 2, the blade a tick after)
+KSKID_TRAVEL = [0.0, 0.2, 0.7, 1.6, 2.6, 3.6, 4.6, 5.6, 6.4, 6.8, 6.95, 7.0, 7.0]
+
+
+def mv_kleap():
+    """The leap: a deep crouch with the left hand out before him, off the back foot, a long flat arc with the sword high, and down hard onto a hand."""
+    m = Move(22); _leap(m, 17, False)
+    m.k(17, "lin", root=(0, 0, 0), lf=(4.2, 0, -5.0, -4, 0), rf=(-4.2, 1.2, 3.0, 10, 20)); m.k(18, "in", rf=(-4.4, 0, 3.4, 12, 16)); m.k(19, "lin", lf=(4.2, 0, -5.0, -4, 0), rf=(-4.4, 0, 3.4, 12, 20))
+    m.k(18.6, "out", root=(0, -11.0, 0), waist=(36, -6, 0), chest=(24, -8, 0), head=(8, 0, 0), jaw=(15, 0, 0)); m.k(19, "lin", root=(0, -10.6, 0))
+    m.sword(18.6, "out", g=(118, 14, 8.5), b=(150, -10, 40)); m.sword(19.4, "io", g=(112, 14, 9), b=(140, -12, 36))
+    m.k(17, "lin", lreach=(9.5, 14, -9, 0)); m.k(18.6, "out", lreach=(9.5, 2.4, -12.5, 1)); m.k(19.2, "lin", lreach=(9.5, 2.6, -12.5, 1)); m.k(20.6, "io", lreach=(9, 10, -9, 0))
+    m.k(18.6, "out", leftFingers=(0, 0, 20), wind=(0, 0, -3), **{f"crown{i}": (9, 0, 0) for i in range(12)}); m.k(20.5, "io", wind=(0, 0, 0))
+    _step(m, "rf", 19, 20.6, lift=1.2); _step(m, "lf", 20.4, 22, lift=1.2)
+    m.rest(22, "io")
+    return m
+
+
+def mv_kleapc():
+    """The leap cut: the same leap with the sword overhead in both hands, and he comes down behind it - the blade is in the ground a tick after his feet."""
+    w, a, r = TIMING["kleapc"]; m = Move(w + a + r, w); A = w; B = A + a; land = dict(g=cart(-1.0, 12.6, -11.5), b=(0, -22, 0))
+    _leap(m, B - 1, True)
+    m.sword(A + 1.5, "in", g=cart(-2.0, 45 + _leap_y(A + 1.5, 7, B - 1), -8), b=(0, 60, 0)); m.sword(B, "lin", **land)
+    m.k(B - 1, "lin", root=(0, 0, 0), lf=(3.8, 0, -7, -3, 0), rf=(-4.0, 0, 5, 8, 26), waist=(14, 0, 0), chest=(8, 0, 0))
+    m.k(B, "in", root=(0, -7.2, 0), waist=(38, 0, 0), chest=(28, 0, 0), head=(6, 0, 0), jaw=(16, 0, 0), rf=(-4.0, 0, 5, 8, 34), wind=(0, 0, -3), **{f"crown{i}": (9, 0, 0) for i in range(12)})
+    m.k(B + 2, "out", root=(0, -8.8, 0), waist=(41, 0, 0)); m.k(B + 5, "io", root=(0, -7.6, 0), waist=(38, 0, 0), jaw=(7, 0, 0), wind=(0, 0, 0))
+    m.sword(B + 5, "lin", **land); m.k(B + 5, "lin", lgrip=1, lf=(3.8, 0, -7, -3, 0), rf=(-4.0, 0, 5, 8, 34))
+    m.sword(B + 9, "in", g=cart(-6, 16, -8), b=(12, -4, 0)); m.k(B + 9, "io", lgrip=0, root=(0, -4, 0), waist=(14, 0, 0), chest=(10, 0, 0), head=(0, 0, 0))
+    _step(m, "rf", B + 6.5, B + 10, lift=2.0); _step(m, "lf", B + 10, B + 13.5, lift=2.0)
+    m.rest(B + r, "io")
+    return m
+
+
+def mv_kskid():
+    """The rush: kicked off the back foot, he goes forward low over the front knee with the point dragging in the ground behind him, and brakes on the front foot."""
+    m = Move(12); drag = dict(g=(140, 10, 13), b=(170, -20.5, 30))
+    m.k(2, "out", root=(0, -7.6, 0), waist=(36, 6, 0), chest=(22, 8, 0), head=(6, 0, 0), jaw=(8, 0, 0)); m.k(3, "lin", root=(0, -8.0, 0), waist=(38, 6, 0), chest=(24, 8, 0))
+    m.k(0.4, "lin", lf=FOOT_L); m.k(1.4, "io", lf=(3.8, 2.0, -5, 0, -10)); m.k(2.6, "in", lf=(3.8, 0.5, -9.5, 0, -4)); m.k(8, "lin", lf=(3.8, 0.4, -9.5, 0, 0))
+    m.k(1, "lin", rf=(-3.6, 0, 1.0, 4, 20)); m.k(2.6, "out", rf=(-4.0, 1.0, 10, 8, 62)); m.k(8, "lin", rf=(-4.0, 0.8, 10.5, 8, 64))
+    m.sword(1.6, "io", g=(120, 13, 9), b=(140, -24, 20)); m.sword(3, "out", **drag); m.sword(8, "lin", g=(141, 10, 13), b=(171, -20.5, 30))
+    m.k(3, "out", leftArm=(-46, 0, -14), leftForearm=(-64, 0, 0), leftFingers=(0, 0, 20)); m.k(8, "lin", leftArm=(-48, 0, -14), leftForearm=(-64, 0, 0))
+    for t in (4.25, 5.5, 6.75): m.k(t, "io", root=(0, -7.5 if t == 5.5 else -8.3, 0))
+    m.k(8, "io", root=(0, -8.0, 0), waist=(38, 6, 0), chest=(24, 8, 0))
+    m.k(0.5, "lin", wind=(0, 0, 0)); m.k(3, "in", wind=(0, 0, 10)); m.k(7.5, "lin", wind=(0, 0, 10)); m.k(9.5, "out", wind=(0, 0, -5)); m.k(11.5, "io", wind=(0, 0, 0))
+    m.k(3, "out", **{f"crown{i}": (-12, 0, 0) for i in range(12)}); m.k(7.5, "lin", **{f"crown{i}": (-12, 0, 0) for i in range(12)}); m.k(9.5, "out", **{f"crown{i}": (8, 0, 0) for i in range(12)})
+    # the brake: the front foot bites, he rocks back over it and the sword comes round
+    m.k(8.6, "in", lf=(3.8, 0, -9.5, 0, 0)); m.k(9.5, "out", root=(0, -6.4, 0), waist=(8, 4, 0), chest=(0, 4, 0), head=(0, 0, 0), jaw=(12, 0, 0), leftArm=(-30, 0, -30), leftForearm=(-40, 0, 0))
+    m.sword(9.8, "io", g=(110, 14, 10), b=(120, -20, 20))
+    _step(m, "rf", 8.4, 10.6, lift=1.6); m.k(10.4, "lin", lf=(3.8, 0, -9.5, 0, 0)); m.k(12, "io", lf=FOOT_L)
+    m.rest(12, "io")
+    return m
+
+
+LOOP = 16                                                # the looped walks: three turns of the cycle are baked and the middle one is the clip
+
+
+def _loop(body):
+    m = Move(3 * LOOP); m.start, m.stop, m.keep, m.loop = LOOP, 2 * LOOP, True, True
+    for o in (0, LOOP, 2 * LOOP): body(m, o)
+    return m
+
+
+def _circle(s):
+    """Sideways round his man, s = +1 to his left, -1 to his right (0.17 blocks a tick): the leading foot reaches out, the other crosses before it; the guard never leaves the front."""
+    v = 0.17 * 8; lead, trail = ("lf", "rf") if s > 0 else ("rf", "lf")
+    def body(m, o):
+        m.k(o, "lin", **{lead: (10.0 * s, 0, 1.0, -8 * s, 0)}); m.k(o + 9, "lin", **{lead: ((10.0 - 9 * v) * s, 0, 1.0, -8 * s, 0)})
+        m.k(o + 12.5, "io", **{lead: (4.5 * s, 2.4, 0.6, -10 * s, 6)}); m.k(o + 16, "in", **{lead: (10.0 * s, 0, 1.0, -8 * s, 0)})
+        m.k(o + 1, "lin", **{trail: ((3.5 - 9 * v) * s, 0, -1.5, 6 * s, 0)}); m.k(o + 4.5, "io", **{trail: (-2.5 * s, 2.6, -5.0, 4 * s, 6)}); m.k(o + 8, "in", **{trail: (3.5 * s, 0, -4.0, 4 * s, 0)})
+        if o == 2 * LOOP: m.k(o + 17, "lin", **{trail: ((3.5 - 9 * v) * s, 0, -1.5, 6 * s, 0)})
+        for i, t in enumerate((0, 4, 8, 12, 16)):
+            dn = i % 2 == 0; y = -4.4 if dn else -3.2
+            m.k(o + t, "io", root=(0, y, 0), waist=(3, 12, -2.5 * s if dn else 0), chest=(1, 9, -1.5 * s if dn else 0))
+            m.sword(o + t, "io", g=cart(-7, 22.8 + 0.6 * (y + 3.8), -13.8), b=(-10, -17 - (0.8 if dn else -0.8), 0))
+            m.k(o + t, "io", leftArm=(-62 - (2 if dn else -2), 0, -14), leftForearm=(-22, 0, 0), leftFingers=(0, 0, -24), leftThumb=(0, 0, 26), jaw=(2, 0, 0), wind=(6 * s, 0, 0))
+    return _loop(body)
+
+
+def mv_kcircle_l(): return _circle(1)
+def mv_kcircle_r(): return _circle(-1)
+
+
+def mv_kstalk():
+    """The slow advance (0.14 blocks a tick): low on bent knees, the blade drawn back at the hip with its point to the front, the head down."""
+    v = 0.14 * 8
+    def body(m, o):
+        m.k(o, "lin", lf=(3.9, 0, -6.0, -6, 0)); m.k(o + 9, "lin", lf=(3.9, 0, -6.0 + 9 * v, -6, 10)); m.k(o + 12.5, "io", lf=(3.9, 2.4, -1.5, -6, 12)); m.k(o + 16, "in", lf=(3.9, 0, -6.0, -6, 0))
+        m.k(o + 1, "lin", rf=(-3.9, 0, -6.0 + 9 * v, 8, 10)); m.k(o + 4.5, "io", rf=(-3.9, 2.4, -1.5, 8, 12)); m.k(o + 8, "in", rf=(-3.9, 0, -6.0, 8, 0))
+        if o == 2 * LOOP: m.k(o + 17, "lin", rf=(-3.9, 0, -6.0 + 9 * v, 8, 10))
+        for i, t in enumerate((0, 4, 8, 12, 16)):
+            dn = i % 2 == 0; y = -6.2 if dn else -5.0; sw = (0, 1, 0, -1, 0)[i]          # (the hips sink as each foot takes the weight; the shoulders roll against the step)
+            m.k(o + t, "io", root=(0, y, 0), waist=(15, 14 + 3 * sw, 1.5 * sw), chest=(9, 12 + 3 * sw, 0), head=(9, 0, 0), gaze=0.45, jaw=(3, 0, 0))
+            m.sword(o + t, "io", g=cart(-9.0, 12.4 + 0.7 * (y + 5.6), 1.5 - 0.5 * sw), b=(-4, -1 + sw, 0))
+            m.k(o + t, "io", leftArm=(-22 - 5 * sw, 0, -12), leftForearm=(-34, 0, 0), leftFingers=(0, 0, 26), leftThumb=(0, 0, -10), wind=(0, 0, 1.5))
+    return _loop(body)
+
+
+
 # ---- answers to being struck
 def mv_parry():
     """The blade snapped across his front, point down, to take a blow from ahead on its flat; half a step back off it."""
@@ -1235,7 +1376,8 @@ def mv_kslam_hold():
 MOVES = {"k1": mv_k1, "k2": mv_k2, "k3": mv_k3, "k4": mv_k4, "k5": mv_k5, "k6": mv_k6, "k6b": mv_k6b, "k7": mv_k7, "k8": mv_k8, "kturn": mv_kturn,
          "enter": mv_enter, "collapse": mv_collapse, "phase": mv_phase, "parried": mv_parried, "death": mv_death,
          "kg": mv_kg, "kg_hold": mv_kg_hold, "dodge_back": mv_dodge_back, "dodge_left": mv_dodge_left, "dodge_right": mv_dodge_right, "k8_roar": mv_k8_roar,
-         "kl1": mv_kl1, "kl2": mv_kl2, "kl3": mv_kl3, "kl4": mv_kl4, "kl5": mv_kl5, "kl6": mv_kl6, "kl7": mv_kl7, "parry": mv_parry, "flinch": mv_flinch, "stagger": mv_stagger,
+         "kl1": mv_kl1, "kl2": mv_kl2, "kl3": mv_kl3, "kl4": mv_kl4, "kl5": mv_kl5, "kl6": mv_kl6, "kl7": mv_kl7, "kleap": mv_kleap, "kleapc": mv_kleapc, "kskid": mv_kskid, "kcircle_l": mv_kcircle_l, "kcircle_r": mv_kcircle_r, "kstalk": mv_kstalk,
+         "parry": mv_parry, "flinch": mv_flinch, "stagger": mv_stagger,
          "kguard_a": mv_kguard_a, "kc": mv_kc, "kimp_hold": mv_kimp_hold, "kslam_hold": mv_kslam_hold}
 
 
@@ -1263,6 +1405,14 @@ def baked(R):
             mv = fn(); _retime(mv, name)
             if name in ("kg_hold", "kimp_hold", "kslam_hold"): mv.seed = (out["kg"][0].XA, 2 * mv.start)
             out[name] = (mv, B.bake(mv))
+            if getattr(mv, "loop", False):                # a looped clip: what the last frame still differs from the first by is taken off over its last six ticks
+                a, b = mv.start, mv.stop; poses = out[name][1]
+                d = {n: np.array(poses[b][n], float) - np.array(poses[a][n], float) for n in poses[b] if n[0] != "_" and n != "pos" and n in poses[a]}
+                for j in range(1, 7):
+                    p = poses[b - 6 + j]
+                    for n in d: p[n] = np.array(p[n], float) - j / 6.0 * d[n]
+                    if "_half" in p and j < 6:
+                        for n in p["_half"]: p["_half"][n] = p["_half"][n] - (j + 0.5) / 6.0 * d[n]
         _CACHE.clear(); _CACHE[key] = out
     return _CACHE[key]
 
@@ -1290,21 +1440,23 @@ def _clip(poses, t0, t1, hold):
     if any(any(v) for v in rp): bones.setdefault("root", {})["position"] = {_tk(t - t0): rp[t] for t in range(t0, t1 + 1)}
     sp = [[round(float(v), 3) + 0.0 for v in p.get("pos", {}).get("sword", (0, 0, 0))] for p in poses]
     if any(any(v) for v in sp): bones.setdefault("sword", {})["position"] = {_tk(t - t0): sp[t] for t in range(t0, t1 + 1)}
-    return {"loop": "hold_on_last_frame" if hold else False, "animation_length": round((t1 - t0) * TICK, 2), "bones": bones}
+    return {"loop": True if hold == "loop" else "hold_on_last_frame" if hold else False, "animation_length": round((t1 - t0) * TICK, 2), "bones": bones}
 
 
 def _tk(t):
     return repr(round(t * TICK, 3))
 
 
-SINGLE = ("enter", "phase", "parried", "death", "kg_hold", "dodge_back", "dodge_left", "dodge_right", "k8_roar", "parry", "flinch", "stagger", "kguard_a", "kimp_hold", "kslam_hold")
+SINGLE = ("enter", "phase", "parried", "death", "kg_hold", "dodge_back", "dodge_left", "dodge_right", "k8_roar", "parry", "flinch", "stagger", "kguard_a", "kimp_hold", "kslam_hold",
+          "kleap", "kskid", "kcircle_l", "kcircle_r", "kstalk")
 HOLDS = ("death", "kguard_a")
+LOOPS = ("kcircle_l", "kcircle_r", "kstalk")
 
 
 def clips(R):
     out = {}
     for name, (mv, poses) in baked(R).items():
-        if name in SINGLE: out[name] = _clip(poses, mv.start, mv.n, name in HOLDS)
+        if name in SINGLE: out[name] = _clip(poses, mv.start, getattr(mv, "stop", mv.n), "loop" if name in LOOPS else name in HOLDS)
         else:
             out[name + "_a"] = _clip(poses, 0, mv.split, True); out[name + "_b"] = _clip(poses, mv.split, mv.n, False)
             if name == "kturn": out["turn_cut"] = _clip(poses, 0, mv.n, False)
@@ -1379,6 +1531,11 @@ def kc_tip(R):
     return _at(R, "kc_a", TIMING["kc"][0], "sword", BLADE[1])
 
 
+def kskid_tip(R):
+    """KSKID_TIP from the baked clip: the blade's tip at ticks 3..8 of kskid (the entity's frame: it is carried along with him)."""
+    return [_at(R, "kskid", t, "sword", BLADE[1]) for t in range(3, 9)]
+
+
 def kimp_path(R):
     """The victim's chest at ticks 0..KIMP_THROW of kimp_hold: under the hand at its throat until the blade goes in, then on the blade."""
     out = []
@@ -1451,7 +1608,8 @@ SHEET_VIEWS = {"k1": ("front", "top"), "k2": ("front", "top"), "k3": ("front", "
                "kg": ("front", "side", "top"), "kg_hold": ("front", "side"), "dodge_back": ("front", "side"), "dodge_left": ("front", "top"), "dodge_right": ("front", "top"),
                "k8_roar": ("front", "side"), "kl1": ("front", "top"), "kl2": ("front", "top"), "kl3": ("front", "top"), "kl4": ("front", "side"), "kl5": ("front", "top"), "kl6": ("front", "top"), "kl7": ("front", "side"),
                "parry": ("front", "side"), "flinch": ("front", "side"), "stagger": ("front", "side"),
-               "kc": ("front", "side"), "kguard_a": ("front", "side"), "kimp_hold": ("front", "side"), "kslam_hold": ("front", "side")}
+               "kc": ("front", "side"), "kguard_a": ("front", "side"), "kimp_hold": ("front", "side"), "kslam_hold": ("front", "side"),
+               "kleap": ("side",), "kleapc": ("side", "front"), "kskid": ("side",), "kcircle_l": ("front",), "kcircle_r": ("front",), "kstalk": ("side", "front")}
 
 
 def sheet_frames(name, mv, n=8):
@@ -1463,12 +1621,16 @@ def sheet_frames(name, mv, n=8):
         if name == "k7": return played([0, 7, 14, 16, 36, 74, 82, 94])
         if name == "kg": return played([0, 8, 16, 17, 18, 19, 20, 24, 30, 38])
         if name == "kc": return [0, 7, 14, 24, 25, 26, 27, 28, 32, 36, 41, 46]
+        if name == "kleapc": return [0, 5, 7, 10, 13, 17, 18, 19, 20, 22, 26, 30]
         if name.startswith("kl"): return [0, round(w / 2), w, w + 1, w + 2, w + a, w + a + 1, w + a + 2, w + a + 3, w + a + 3 + (r - 3) // 2]
         if name in ("k4", "k6b"): return [0, round(w * 0.5), w - 3, w - 1, w, w + 1, w + 2, w + a, w + a + 6, round(w + a + r * 0.6)]
         return [0, round(w * 0.5), w, w + a * 0.4, w + a * 0.75, w + a, w + a + min(5, r // 4), round(w + a + r * 0.6)]
     if name == "kg_hold": return [round(_mapt(name, 19 + t) * 2) / 2 - mv.start for t in (0, 5, 10, 16, 22, 27, 30, 31, 32, 33, 38, 48)]
     if name in ("parry", "flinch"): return [0, 1, 2, 3, 4, 5, 7, 9]
     if name == "kguard_a": return [0, 3, 5, 8]
+    if name == "kleap": return [0, 3, 5, 6, 7, 9, 12, 15, 17, 18, 19, 22]
+    if name == "kskid": return [0, 1, 2, 3, 5, 8, 9, 10, 11, 12]
+    if name in LOOPS: return [0, 2, 4, 6, 8, 10, 12, 14]
     if name == "kimp_hold": return [0, 4, 8, 10, 12, 14, 20, 26, 28, 30, 32, 40]
     if name == "kslam_hold": return [0, 5, 10, 16, 17.5, 19, 20, 22, 24, 26, 32, 38]
     if name == "stagger": return [0, 2, 3, 5, 8, 10, 12, 14, 16, 18]
@@ -1530,9 +1692,15 @@ def checks(R):
     rows.append(f"LHAND_A {LHAND_A} (baked: {la}, off by {math.dist(la, LHAND_A):.2f}) | KC_TIP {KC_TIP} (baked: {kt}, off by {math.dist(kt, KC_TIP):.2f})")
     gt = [_at(R, "kguard_a", 8, "sword", q) for q in (GRIP, BLADE[1])]; rows.append(f"kguard_a last frame: grip {fmt(gt[0])} point {fmt(gt[1])}")
     pa = parry_at(R); rows.append(f"parry: the blade at tick {PARRY_TICK} is at ({pa[0]:+.2f},{pa[1]:.2f},{pa[2]:+.2f}); PARRY_AT says {PARRY_AT} (off by {math.dist(pa, PARRY_AT):.2f} blocks)")
-    for name in ("dodge_back", "dodge_left", "dodge_right", "k8_roar", "kg_hold", "parry", "flinch", "stagger", "kimp_hold", "kslam_hold"):
+    for name in ("dodge_back", "dodge_left", "dodge_right", "k8_roar", "kg_hold", "parry", "flinch", "stagger", "kimp_hold", "kslam_hold", "kleap", "kskid"):
         c = C[name]; n = int(round(c["animation_length"] / TICK)); last = clip_pose(c, n); rp = c["bones"].get("root", {}).get("position", {})
         rows.append(f"{name}: {n} ticks | last frame furthest from rest {max([abs(v) for b, val in last.items() if b != 'pos' for v in val] + [0.0]):.3f} | root x/z travel {max([max(abs(v[0]), abs(v[2])) for v in rp.values()] + [0.0]):.2f} units, y {min([v[1] for v in rp.values()] + [0.0]) / 8:+.2f}..{max([v[1] for v in rp.values()] + [0.0]) / 8:+.2f} blocks")
+    for name in LOOPS + ("kleapc_a", "kleapc_b"):
+        c = C[name]; n = int(round(c["animation_length"] / TICK)); a_, b_ = clip_pose(c, 0), clip_pose(c, n); rp = c["bones"].get("root", {}).get("position", {})
+        rows.append(f"{name}: {n} ticks, loop {c['loop']} | last frame against first {max(abs(x - y) for k in set(a_) | set(b_) if k != 'pos' for x, y in zip(a_.get(k, (0, 0, 0)), b_.get(k, (0, 0, 0)))):.3f}"
+                    f" | root x/z travel {max([max(abs(v[0]), abs(v[2])) for v in rp.values()] + [0.0]):.2f} units, y {min([v[1] for v in rp.values()] + [0.0]) / 8:+.2f}..{max([v[1] for v in rp.values()] + [0.0]) / 8:+.2f} blocks")
+    st = kskid_tip(R); rows.append("KSKID_TIP t3..8 baked: " + " ".join(fmt(q) for q in st) + f" | off the constant by {max(math.dist(x, y) for x, y in zip(st, KSKID_TIP)):.2f}")
+    rows.append(f"KLEAP_TRAVEL {KLEAP_TRAVEL}"); rows.append(f"KLEAPC_TRAVEL {KLEAPC_TRAVEL}"); rows.append(f"KSKID_TRAVEL {KSKID_TRAVEL}")
     f0 = clip_pose(C["k8_a"], 0); rows.append(f"k8_a first frame furthest from rest {max([abs(v) for b, val in f0.items() if b != 'pos' for v in val] + [0.0]):.3f}")
     rows.append("")
     for name, c in C.items():

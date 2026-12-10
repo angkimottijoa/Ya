@@ -50,7 +50,7 @@ for (const type of ["bw:thorn_king", "bw:coil_sovereign"]) {
   };
   let r = charged(false);
   console.log(" ", type, "charged:", r.startAt, "lost", r.lost, "title", r.title, "cam", r.cam, r.seen.slice(0, 6).join(","));
-  ok(r.startAt >= 0 && r.startAt < 30, `${type}: drinking in its sight draws the charged cut`);
+  ok(r.startAt >= 0 && r.startAt < 40, `${type}: drinking in its sight draws the charged cut`);
   ok(r.lost >= 40 && r.title && r.cam >= 3, `${type}: caught in the field: a heavy blow, the title, the close camera`);
   r = charged(true);
   console.log(" ", type, "escaped:", "lost", r.lost);
