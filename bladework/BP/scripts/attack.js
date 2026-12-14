@@ -1,5 +1,5 @@
 import { world, EntityDamageCause, MolangVariableMap } from "@minecraft/server";
-import { CFG, UNSTOPPABLE, SWEEP_SAFE, REACH } from "./config.js";
+import { CFG, UNSTOPPABLE, SWEEP_SAFE, REACH, TITANS } from "./config.js";
 import { efTrail } from "./eftrail.js";
 import { ELEMENTS, SWING, elementHit, elementSkill, elementArc, elementLine, elementDash, crackle, tideCurrent } from "./elements.js";
 import { CLASSES, SHIELD_BASH, kindOf } from "./moves.js";
@@ -14,7 +14,7 @@ import { stun } from "./status.js";
 import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
-import { rpgOn, markHit, rpgCrit } from "./rpg.js";
+import { rpgOn, markHit, rpgCrit, TITAN_UNIT } from "./rpg.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak, STRIKE, elementStroke } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
@@ -31,6 +31,7 @@ function scriptDamage(player, target, amount, from = null, parryCut = 1, level =
   dealing = true; STRIKE.from = from; STRIKE.parryCut = parryCut;
   if (rpgOn()) {                                   // with the RPG pack: this hit is the whole damage (its listener skips tagged targets)
     markHit(target, level);
+    if (TITANS.has(target.typeId)) { const w = classify(player); if (w?.rpg && w.dmg > 0) amount *= TITAN_UNIT / w.dmg; }   // a giant is built for Bladework-sized blows
     const c = rpgCrit();
     if (c > 1) { amount *= c; try { target.dimension.spawnParticle("minecraft:critical_hit_emitter", { ...target.location, y: target.location.y + 1 }); } catch { /* unloaded */ } }
   }

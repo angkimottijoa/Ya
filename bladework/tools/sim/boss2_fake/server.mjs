@@ -26,7 +26,7 @@ export class Entity {
     all.set(this.id, this);
   }
   isValid() { return this.alive; }
-  addTag(t) { this.tags.add(t); } removeTag(t) { this.tags.delete(t); } hasTag(t) { return this.tags.has(t); }
+  getTags() { return [...this.tags]; } addTag(t) { this.tags.add(t); } removeTag(t) { this.tags.delete(t); } hasTag(t) { return this.tags.has(t); }
   getComponent(n) { return n === "minecraft:health" ? this.health : null; }
   getProperty(k) { return this.props[k]; } setProperty(k, v) { this.props[k] = v; }
   triggerEvent(e) { this.events.push(e); this.locked = e === "rpg:lock_for_attack" ? true : e === "rpg:unlock_after_attack" ? false : this.locked; }

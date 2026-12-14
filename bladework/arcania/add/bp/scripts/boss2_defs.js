@@ -5,19 +5,10 @@
 // ═══════════════════════════════════════════════════════════════════════
 import { system } from "@minecraft/server";
 import { FX, FX4, fx, ground, toward, rand, dist2, later, valid, sound, shake, combatants, title } from "./bosses.js";
-import { defineBoss2, strike, hint, glide, posture, groggy, hpOf, tag, has, dirOf } from "./boss2.js";
+import { defineBoss2, strike, hint, glide, posture, groggy, hpOf, dirOf } from "./boss2.js";
+import { now, shadow, heal } from "./boss2_kit.js";
 
-const now = () => system.currentTick;
 const T = (pct) => pct / 0.7;                                                     // 교본 보스 표 값 → 엔진 값
-/** 바닥 그림자(떨어지는 자리): 테두리 + 차오르는 속. 마지막 6틱은 붉게 진해짐 */
-function shadow(c, at, r, ticks, color = "green") {
-  const g = ground(c.dim, at);
-  fx(c.dim, "disc", `circle_${color}`, g, { size: r * 2, dur: ticks });
-  fx(c.dim, "disc", `fill_${color}`, { ...g, y: g.y + 0.02 }, { size: r * 2, dur: ticks, mode: 1 });
-  if (ticks > 8) later(ticks - 6, () => valid(c.boss) && fx(c.dim, "disc", "circle_red", { ...g, y: g.y + 0.04 }, { size: r * 2, dur: 6 }));
-  return g;
-}
-const heal = (boss, frac) => { try { const h = hpOf(boss); if (h && h.currentValue > 0) h.setCurrentValue(Math.min(h.effectiveMax, h.currentValue + h.effectiveMax * frac)); } catch {} };
 
 // ───────── 4.1 젤리 왕 푸딩 (db_meadow) — 첫 보스: 「그림자를 보고 굴러라」 ─────────
 // 덩이: 스크립트가 모는 초록 슬라임. 맞으면 튕겨 나가고(한 번 더 맞으면 터짐) 40틱 뒤부터 왕에게 기어가 흡수됨(왕 체력 +2%)
@@ -211,7 +202,7 @@ defineBoss2("db_meadow", {
     }
     if (t % 100 === 0 && !p) for (const o of [...(b.vars.blobs ?? [])]) pop(c, b, o, true);      // 싸움이 끝나면 치움
   },
-  onHurt(c, b, by, damage, lvl) { if (lvl >= 3 && b.mode !== "phase") spawnBlob(c, b, by.location ? { x: (c.boss.location.x * 2 + by.location.x) / 3 + rand(-1, 1), y: c.boss.location.y, z: (c.boss.location.z * 2 + by.location.z) / 3 + rand(-1, 1) } : c.boss.location); return 1; },
+  onHurt(c, b, by, damage, lvl) { if (lvl >= 3 && b.mode !== "phase" && now() >= (b.vars.blobCd ?? 0)) (b.vars.blobCd = now() + 60) && spawnBlob(c, b, by.location ? { x: (c.boss.location.x * 2 + by.location.x) / 3 + rand(-1, 1), y: c.boss.location.y, z: (c.boss.location.z * 2 + by.location.z) / 3 + rand(-1, 1) } : c.boss.location); return 1; },
   onParry(c, b) { const l = c.boss.location, d = dirOf(rand(0, 360)); spawnBlob(c, b, { x: l.x + d.x * 2.5, y: l.y, z: l.z + d.z * 2.5 }); },
   onPhase(c, b, to) {
     if (to !== 2) return;

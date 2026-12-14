@@ -230,6 +230,7 @@ function groggy(c, b) {
   try { boss.setProperty("rpg:attack_state", "idle"); } catch {}
   lockBody(boss, true);
   sound(c.dim, boss.location, "random.anvil_land", 0.6, 1.4); shake(c.dim, boss.location, 0.5, 0.5);
+  title(c.dim, boss.location, "", "§e§l자세 붕괴! §r§f지금 몰아치세요", 48, 30);
   FX4.dust(c.dim, boss.location, "brown", 7);
   for (let k = 0; k < POSTURE.groggy; k += 20) later(k, () => valid(boss) && b.mode === "groggy" && FX.orb(c.dim, { ...boss.location, y: boss.location.y + (c.spec?.height ?? 3.2) }, "pearl", 1.2, 20));
   try { boss.runCommand(`scriptevent bw:groggy ${POSTURE.groggy}`); } catch {}       // Bladework: 처형 가능
@@ -288,6 +289,17 @@ function common(c, b) {
   }
   if (b.posture < b.postureMax && t - b.lastHit > POSTURE.regenDelay && t % 10 === 0) b.posture = Math.min(b.postureMax, b.posture + POSTURE.regen / 2);
   for (const [id, v] of b.dmgBy) if (t - v.t > 200) b.dmgBy.delete(id);
+  // 자세 게이지: 이름표 끝에 6칸 (가득이면 숨김, 그로기면 「무너짐」)
+  if (t % 4 === 0) {
+    const seg = b.mode === "groggy" ? -1 : Math.ceil(6 * Math.max(0, b.posture) / b.postureMax);
+    if (seg !== b.seg) {
+      try {
+        b.name0 ??= String(boss.nameTag ?? "").split(" §8‖")[0];
+        boss.nameTag = b.name0 + (seg < 0 ? " §8‖ §e§l무너짐" : seg >= 6 ? "" : ` §8‖ §e${"▰".repeat(seg)}§8${"▱".repeat(6 - seg)}`);
+        b.seg = seg;
+      } catch {}
+    }
+  }
 }
 function brain(boss, b) {
   const def = b.def, spec = SPEC.get(def.key), t = now();
@@ -350,6 +362,8 @@ function hurt(c, source, damage) {
 
 /** 보스가 플레이어에게 주는 최종 피해 상한 (combat.js 가 부름): 한 타 45% · 궁극기 한 번에 80% */
 function cap(boss, p, want, maxHp) {
+  let share = null; try { share = boss.getTags().find((x) => x.startsWith("b2_pct_")); } catch {}
+  if (share) return Math.min(maxHp * 0.45, maxHp * (parseInt(share.slice(7)) || 1) / 100);     // Bladework 의 거인: 최대 HP 의 그 % 그대로
   if (!has(boss, "rpg_b2")) return want;
   const b = ST.get(boss.id), t = now();
   const ex = b?.pct.get(p.id);
@@ -364,6 +378,7 @@ function cap(boss, p, want, maxHp) {
 }
 
 export function defineBoss2(key, spec) { SPEC.set(key, spec); }
+export const b2Specs = () => SPEC;
 export { hint, state as b2Init, strike, hitShape, inShape, flash, glide, face, posture, groggy, dirOf, angDiff, setAnim, lockBody, hpOf, tag, has, startMove, endMove };
 globalThis.__boss2 = { tick, hurt, cap, tell: tellOld, has: (key) => SPEC.has(key), state: (boss) => ST.get(boss.id) };
 world.afterEvents.entityDie?.subscribe(({ deadEntity }) => { try { const b = ST.get(deadEntity.id); if (b) { const spec = SPEC.get(b.key); spec?.onDeath?.({ boss: deadEntity, def: b.def, spec, dim: deadEntity.dimension, b }, b); ST.delete(deadEntity.id); } } catch {} });

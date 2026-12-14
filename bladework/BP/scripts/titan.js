@@ -12,6 +12,7 @@ import { now, alive, sfx, effect, health, shake, after, starburst, streak, ring,
 import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
 import { CLASSES } from "./moves.js";
+import { sharePct } from "./rpg.js";
 
 export const KING = "bw:thorn_king", SERPENT = "bw:coil_sovereign";
 const UP = { x: 0, y: 1, z: 0 };
@@ -174,6 +175,7 @@ function strike(mob, b, p, raw, o = {}) {
   const hc = health(p);
   if (o.share && hc) raw = Math.max(raw, hc.effectiveMax * o.share * 2.4);             // the ultimate takes a share of health, armour or not
   STRIKE.from = { ...mob.location };
+  sharePct(mob, raw, o.share);                    // (in an Arcania world the blow costs a share of max health)
   let hit = false;
   try { hit = mobStrike(mob, p, raw, "entityAttack", { unblockable: !!o.red }); } finally { STRIKE.from = null; }
   if (raw >= HEAVY) b.safe.set(p.id, t + 12);
@@ -1207,8 +1209,8 @@ world.afterEvents.entityHurt.subscribe(ev => {
   if (!alive(mob)) return;
   // the fight holds at half and at a quarter until its turn has been played
   const max = hc.effectiveMax, cur = hc.currentValue;
-  if ((b.phase === 1 || b.phaseDue) && cur <= max * 0.5) { try { hc.setCurrentValue(max * 0.5); } catch { /* */ } b.phaseDue = true; }
-  else if ((b.phase === 2 || b.ultDue) && cur <= max * 0.25) { try { hc.setCurrentValue(max * 0.25); } catch { /* */ } b.phase = 3; setProp(mob, "bw:phase", 3); b.ultDue = true; }
+  if ((b.phase === 1 || b.phaseDue) && cur <= max * 0.6) { try { hc.setCurrentValue(max * 0.6); } catch { /* */ } b.phaseDue = true; }
+  else if ((b.phase === 2 || b.ultDue) && cur <= max * 0.3) { try { hc.setCurrentValue(max * 0.3); } catch { /* */ } b.phase = 3; setProp(mob, "bw:phase", 3); b.ultDue = true; }
   if (b.stance <= 0 && b.state !== "down" && b.state !== "enter" && b.state !== "phase") { b.stance = 0; gauge(mob, b); collapse(mob, b, t); return; }
   gauge(mob, b);
 });

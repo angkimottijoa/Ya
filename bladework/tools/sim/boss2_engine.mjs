@@ -64,8 +64,9 @@ A = arena(); run(A, 10); log.length = 0;
 for (let k = 0; k < 8; k++) hit(A, 5, 4);
 let b = E.state(A.boss);
 ok(b.mode === "groggy" && log.includes("cmd scriptevent bw:groggy 80"), "8 execution-weight hits (16 x 8 >= 120) break the stance and tell Bladework");
-let n = 0; run(A, 120, () => { if (b.mode === "groggy") n++; });
-ok(n >= 78 && n <= 82 && Math.abs(b.postureMax - 138) < 0.01 && b.posture === b.postureMax, `groggy for ${n} ticks, then stance max 120 -> ${b.postureMax}`);
+run(A, 4); ok(A.boss.nameTag.endsWith("무너짐"), "the name tag shows the broken stance: " + JSON.stringify(A.boss.nameTag));
+let n = 4; run(A, 120, () => { if (b.mode === "groggy") n++; });
+ok(n >= 78 && n <= 82 && Math.abs(b.postureMax - 138) < 0.01 && b.posture === b.postureMax && A.boss.nameTag === "", `groggy for ${n} ticks, then stance max 120 -> ${b.postureMax}`);
 
 // 4. flinch: light hits every 5 ticks lock at most 50 ticks, then 30 ticks free of flinching
 A = arena(); run(A, 45); b = E.state(A.boss); b.posture = 1e6; b.mode = "idle"; b.cur = null; b.q = []; b.next = system.currentTick + 2;
@@ -137,6 +138,12 @@ A.boss.addTag("b2_strike"); hits.length = 0; A.p.applyDamage(900, { cause: "enti
 ok(hits[0]?.pct === 45, "an old skill hit is capped at 45% of max HP: " + hits[0]?.pct + "%");
 ok(A.p.applyDamage(50, { cause: "entityAttack", damagingEntity: A.boss }) === false, "boss contact damage without an announced move never lands");
 tick(90); ok(E.tick(A.c) === false, "after 80 ticks it gets up");
+
+// 10. Bladework's own giants: a blow carries its share of max HP as a tag
+const giant = new Entity("bw:thorn_king", 0, 0, 1600); giant.addTag("b2_pct_29");
+ok(E.cap(giant, A.p, 26 * 3.1, 1000) === 290 && E.cap(giant, A.p, 5, 400) === 116, "a giant's heavy blow (26 raw) costs 29% of max HP whatever the level");
+giant.removeTag("b2_pct_29"); giant.addTag("b2_pct_80"); ok(E.cap(giant, A.p, 9999, 1000) === 450, "…and never more than 45%");
+giant.remove();
 
 ok(warns.length === 0, "no script errors: " + warns.slice(0, 3).join(" | "));
 console.log(fails ? `\n${fails} FAILED` : "\nall passed");

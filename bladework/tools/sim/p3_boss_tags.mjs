@@ -50,5 +50,21 @@ system.afterEvents.scriptEventReceive.fire({ id: "bw:groggy", message: "80", sou
 ok(isStunned(boss.id), "scriptevent bw:groggy stuns the boss for Bladework (execution prompt)");
 tick(90); ok(!isStunned(boss.id), "…for its 80 ticks");
 
+// 5. Bladework's own giants in an Arcania world
+const pow = world.scoreboard.getObjective("bw_rpg_pow") ?? world.scoreboard.addObjective("bw_rpg_pow"); pow.setScore(p, 4000); system.currentTick += 300; tick(1);
+const { TITAN_UNIT, sharePct } = await import("./scripts/rpg.js");
+const dummy = new Entity("minecraft:slime", 0, 2.5, 1e6); dummy.max = 1e6; dummy.setOnFire = () => {}; boss.remove?.(); boss.location = { x: 500, y: 0, z: 500 };
+const hitsOn = (id) => log.filter((l) => l.startsWith("dmg " + id)).map((l) => +l.split(" ")[2]);
+st.hitLockUntil = 0; st.busyUntil = 0; st.combo = 0; log.length = 0; const r0 = Math.random; Math.random = () => 0.5;
+swing(); tick(16); const onMob = hitsOn("minecraft:slime")[0];
+dummy.location = { x: 600, y: 0, z: 600 };
+const king = new Entity("bw:thorn_king", 0, 2.5, 1600); king.max = 1600; king.setOnFire = () => {};
+let onKing;                                    // (the King may guard or step away: take the first opening cut that lands)
+for (let i = 0; i < 40 && onKing === undefined; i++) { king.location = { x: p.location.x, y: 0, z: p.location.z + 2.5 }; st.hitLockUntil = 0; st.busyUntil = 0; st.combo = 0; st.comboUntil = 0; st.cur = null; log.length = 0; swing(); tick(16); onKing = hitsOn("bw:thorn_king")[0]; }
+Math.random = r0;
+ok(onMob >= 400 * 0.3 && onKing > 0 && Math.abs(onKing / onMob - TITAN_UNIT / 400) < 1e-6, `an Arcania weapon (power 400) hits a mob for ${onMob} and a giant for ${onKing} (as a ${TITAN_UNIT}-damage blade)`);
+sharePct(king, 26); ok(king.hasTag("b2_pct_29"), "a giant's 26-damage blow is tagged as 29% of max HP"); sharePct(king, 26, 0.3); ok(king.hasTag("b2_pct_30") && !king.hasTag("b2_pct_29"), "its ultimate as its own share (30%)");
+tick(4); ok(!king.getTags().some((t) => t.startsWith("b2_pct_")), "the share tag is gone after the blow");
+
 console.log(fails ? `${fails} FAILED` : "all passed");
 process.exit(fails ? 1 : 0);

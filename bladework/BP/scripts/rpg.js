@@ -99,3 +99,16 @@ export function rpgTell(e) {
 
 /** The RPG critical hit: 5% for x1.5 (docs 7.2.1). */
 export const rpgCrit = () => (Math.random() < 0.05 ? 1.5 : 1);
+
+// ---- Bladework's own giants inside an Arcania world ------------------------------------------------------------------
+// Their numbers are vanilla-sized (1,600 health, blows of 14 - 26). Arcania players have hundreds of health and hit for hundreds, so:
+//   a giant's blow costs a share of the player's max health (its raw damage x 1.1 %, an ultimate its own share; never above 45%):
+//     the giant carries the share as a tag for an instant and Arcania's damage rule (boss2.cap) reads it;
+//   an Arcania weapon hits a giant as a Bladework weapon of TITAN_UNIT damage would (the move's multiplier still counts).
+export const TITAN_UNIT = 10;
+export function sharePct(mob, raw, share = 0) {
+  if (!rpgOn()) return;
+  const tag = "b2_pct_" + Math.max(1, Math.min(45, Math.round(share ? share * 100 : raw * 1.1)));
+  try { for (const t of mob.getTags()) if (t.startsWith("b2_pct_") && t !== tag) mob.removeTag(t); mob.addTag(tag); } catch { return; }
+  system.runTimeout(() => { try { mob.removeTag(tag); } catch { /* gone */ } }, 2);
+}
