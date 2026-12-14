@@ -57,7 +57,7 @@ PATCHES = [
     # ── boss engine v2 (add/bp/scripts/boss2.js) ──
     ("scripts/main.js", 'import "./bw_bridge.js"; // Bladework 연결 (공격력 · 액션바 알림 · 스킬 입력 끔)\n',
      'import "./bw_bridge.js"; // Bladework 연결 (공격력 · 액션바 알림 · 스킬 입력 끔)\n'
-     'import "./boss2.js"; import "./boss2_defs.js"; // 보스 엔진 v2: 자세 · 멈칫 · 페이즈 · 고정 연계\n', 1),
+     'import "./boss2.js"; import "./boss2_defs.js"; import "./boss2_defs_02.js"; import "./boss2_defs_03.js"; import "./boss2_defs_04.js"; // 보스 엔진 v2: 자세 · 멈칫 · 페이즈 · 고정 연계\n', 1),
     # v2 bosses are driven by boss2's own 1-tick brain; old-table bosses stand still while groggy / flinching
     ("scripts/bosses.js", "        if (now < s.groggyUntil) continue;\n",
      "        if (globalThis.__boss2?.tick(c)) continue;\n        if (now < s.groggyUntil) continue;\n", 1),
@@ -258,7 +258,8 @@ def boss_hp(lv):
 
 def rescale_v2(bp):
     """Bosses with a v2 definition fight on the new tempo, so their health follows the new formula (never below the original)."""
-    defs = open(os.path.join(ADD, "bp", "scripts", "boss2_defs.js"), encoding="utf-8").read()
+    sdir = os.path.join(ADD, "bp", "scripts")
+    defs = "".join(open(os.path.join(sdir, f), encoding="utf-8").read() for f in sorted(os.listdir(sdir)) if f.startswith("boss2_defs"))
     keys = re.findall(r'defineBoss2\("([a-z0-9_]+)"', defs)
     table = open(os.path.join(bp, "scripts", "dboss_table.js"), encoding="utf-8").read()
     rows = {r["key"]: r for r in json.loads(table[table.index("["):table.rindex("]") + 1])}

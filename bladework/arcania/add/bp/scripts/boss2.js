@@ -171,6 +171,7 @@ function tickMove(c, b) {
     // 헛공격 금지: 근접인데 표적이 몸 반경 + 5.5 밖이면 버리고 쫓아감
     if (m.melee && target && dist2(target.location, boss.location) > (c.spec.radius ?? 1.2) + 5.5) { b.q = []; endMove(c, b); return; }
     b.mode = "act"; cur.act0 = t; cur.dir = dirOf(b.yaw); cur.at = { ...boss.location };
+    if (cur.id === "U") { b.ultSeen = true; b.ultCd = t + 600; }
     try { m.onAct?.(c, b, cur); } catch (e) { console.warn(`[boss2] ${c.def.key}.${cur.id} act: ${e}`); }
   }
   if (b.mode === "act") {
@@ -319,11 +320,12 @@ function brain(boss, b) {
   face(boss, b, target, 14);
   if (t < b.next) return;
   if (!b.q.length) {
-    if (b.phase === 3 && spec.moves.U && t >= b.ultCd && b.ultSeen) b.q = [{ m: "U" }];
+    if (b.phase === 3 && spec.moves.U && t >= b.ultCd) b.q = [{ m: "U" }];
     else { const seq = pickCombo(c, b); if (!seq) { lockBody(boss, false); return; } b.q = seq.map((x) => (typeof x === "string" ? { m: x } : { ...x })); }
   }
   const step = b.q.shift();
-  if (step.m === "U") { b.ultSeen = true; b.ultCd = t + 600 + (spec.moves.U.wu ?? 40); tag(boss, "b2_ult", true); later((spec.moves.U.wu ?? 40) + (spec.moves.U.act ?? 80) + 20, () => tag(boss, "b2_ult", false)); }
+  if (step.m === "U") { b.ultCd = t + (spec.moves.U.wu ?? 40) + 8;          // (쿨은 판정이 시작돼야 돈다: 예비 중 무너지면 다시 씀)
+    tag(boss, "b2_ult", true); later((spec.moves.U.wu ?? 40) + (spec.moves.U.act ?? 80) + 20, () => tag(boss, "b2_ult", false)); }
   startMove(c, b, step.m, step.d ?? 0);
 }
 system.runInterval(() => {
