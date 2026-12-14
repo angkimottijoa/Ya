@@ -6,6 +6,7 @@ import { action, STYLE } from "./living.js";
 import { HAS_BEFORE } from "./attack.js";
 import { HUMANOID, stuck, isUnblockable } from "./mobs.js";
 import { expose } from "./feel.js";
+import { rpgOn, rpgTell, isRpgBoss } from "./rpg.js";
 import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring, STRIKE } from "./util.js";
 
 const BLOCKABLE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion]);
@@ -100,6 +101,7 @@ export function tickDefense(player, st, w, t, pollJump) {
     st.guardSpam = t - (st.guardRaised ?? -999) < CFG.PARRY_SPAM;      // mashing the guard does not parry everything
     st.guardStart = t; st.guardRaised = t;
   }
+  if (guarding !== st.guarding && rpgOn()) { try { if (guarding) player.addTag("bw_guard"); else player.removeTag("bw_guard"); } catch { /* not ready */ } }   // (Arcania bosses answer a held guard)
   st.guarding = guarding;
   if (guarding && !HAS_BEFORE) effect(player, "resistance", 3, CFG.GUARD_RESIST);
   const hc = health(player);
@@ -130,7 +132,8 @@ function parried(player, st, w, src, to, look, t) {
   shake(player, 0.1, 0.1);
   clash(player.dimension, contactPoint(player, look));
   const foe = src.damagingEntity;
-  if (alive(foe)) STRIKE.onParry?.(foe, player, w);            // (a giant is not turned aside: it loses stance instead)
+  if (alive(foe)) STRIKE.onParry?.(foe, player, w);
+  if (alive(foe) && foe.typeId.startsWith("rpg:")) { try { foe.addTag("bw_parried"); } catch { /* gone */ } if (isRpgBoss(foe)) return; }   // (its engine takes the stance damage and the recoil)            // (a giant is not turned aside: it loses stance instead)
   if (src.cause === C.entityAttack && alive(foe) && !UNSTOPPABLE.has(foe.typeId)) {
     effect(foe, "slowness", 30, 6);
     if (foe.typeId !== "minecraft:player") effect(foe, "weakness", 30, 20);
@@ -184,9 +187,12 @@ export function judge(player, st, w, src, damage, t) {
   if (t < st.iframeUntil && EVADABLE.has(src.cause))
     return st.just && !st.justDone && t - st.dodgeAt <= CFG.JUST_DODGE_WINDOW && BLOCKABLE.has(src.cause) ? "just" : "evade";
   if (!st.guarding || !w) return null;
+  const tell = rpgTell(src.damagingEntity);
+  if (tell === "red") return null;                  // an Arcania boss's red blow: no guard, no parry - only the dodge
   if (!BLOCKABLE.has(src.cause) || !frontal(player, src, w.shield).front) return null;
   if (t - st.guardStart <= (st.guardSpam ? 2 : CFG.PARRY_WINDOW) + (w.shield ? 3 : 0)          // (a shield makes the parry easier to time)
-      && Math.random() < (PARRY_RATE[kindOf(w.cls)] ?? PARRY_RATE.default) * STRIKE.parryCut) return "parry";             // heavier blades turn blows aside more surely
+      && tell !== "green" && Math.random() < (PARRY_RATE[kindOf(w.cls)] ?? PARRY_RATE.default) * STRIKE.parryCut) return "parry";             // heavier blades turn blows aside more surely
+  if (tell === "green") return null;                // breath: cannot be turned aside; the guard only halves it (the engine does)
   return isUnblockable() ? null : "block";        // a guard-breaker goes through a held guard - only the timed parry turns it
 }
 export function applyVerdict(player, st, w, verdict, src, damage, t) {

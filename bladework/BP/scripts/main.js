@@ -5,7 +5,7 @@ import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
 import { now, alive, shake } from "./util.js";
 import { onSwing, isInternal, HAS_BEFORE, startArt, clawHelp } from "./attack.js";
-import { tickStatus, STUN } from "./status.js";
+import { tickStatus, STUN, stun } from "./status.js";
 import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
 import { tickDynamicCamera } from "./cinema.js";
 import { tickOverlay, showLines, setStunVeil } from "./overlay.js";
@@ -21,7 +21,7 @@ import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
 import { openMenu, toggleMode } from "./menu.js";
 import { tigerClaw } from "./tiger.js";
-import { rpgOn } from "./rpg.js";
+import { rpgOn, isRpgBoss } from "./rpg.js";
 import { vermilion } from "./jujak.js";
 import { action } from "./living.js";
 
@@ -60,6 +60,7 @@ world.beforeEvents?.entityHurt?.subscribe(guarded("before-hurt", ev => {
   // a humanoid mob's instant melee hit becomes a wind-up and a strike (on anyone, so their fights have motions too)
   const mob = src.damagingEntity;
   if (mob && !isPlayer(mob) && src.cause === EntityDamageCause.entityAttack && !src.damagingProjectile && !isMobStrike()) {
+    if (isRpgBoss(mob) && !mob.hasTag("b2_strike")) { ev.cancel = true; return; }      // an Arcania boss hurts only through its announced moves
     const what = interceptMobHit(mob);
     if (what) {
       ev.cancel = true;
@@ -175,6 +176,7 @@ world.afterEvents.playerLeave.subscribe(ev => { dropState(ev.playerId); lastKick
 
 system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   const player = ev.sourceEntity;
+  if (ev.id === "bw:groggy" && player && !isPlayer(player) && alive(player)) { stun(player, Math.max(20, Math.min(200, parseInt(ev.message) || 80))); return; }   // an Arcania boss's stance broke: open to an execution
   if (!isPlayer(player)) return;
   if (ev.id === "bw:menu") openMenu(player);
   else if (ev.id === "bw:toggle") toggleMode(player);

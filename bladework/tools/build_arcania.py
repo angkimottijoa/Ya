@@ -54,6 +54,47 @@ PATCHES = [
      '  "rpg:baekho_axe": 240, "rpg:cheongryong_sword": 240, "rpg:hyeonmu_shield": 240, "rpg:jujak_bow": 240,\n'
      '  "rpg:heukryong_sword": 260,\n'
      '});', 1),
+    # ── boss engine v2 (add/bp/scripts/boss2.js) ──
+    ("scripts/main.js", 'import "./bw_bridge.js"; // Bladework 연결 (공격력 · 액션바 알림 · 스킬 입력 끔)\n',
+     'import "./bw_bridge.js"; // Bladework 연결 (공격력 · 액션바 알림 · 스킬 입력 끔)\n'
+     'import "./boss2.js"; import "./boss2_defs.js"; // 보스 엔진 v2: 자세 · 멈칫 · 페이즈 · 고정 연계\n', 1),
+    # v2 bosses are driven by boss2's own 1-tick brain; old-table bosses stand still while groggy / flinching
+    ("scripts/bosses.js", "        if (now < s.groggyUntil) continue;\n",
+     "        if (globalThis.__boss2?.tick(c)) continue;\n        if (now < s.groggyUntil) continue;\n", 1),
+    # phases at 60% / 30%; the ultimate comes back every 600 ticks below 30%
+    ("scripts/bosses.js", "        if (!s.enraged && frac <= 0.5) { enrage(c); continue; }\n",
+     "        if (!s.enraged && frac <= 0.6) { enrage(c); continue; }\n", 1),
+    ("scripts/bosses.js", "        if (s.enraged && !s.ult && def.ult && frac <= 0.25) { ultimate(c); continue; }\n",
+     "        if (s.enraged && def.ult && frac <= 0.3 && now >= (s.ultCd ?? 0)) { s.ultCd = now + def.ult.dur + 600; ultimate(c); continue; }\n", 1),
+    # an ultimate is a red (unguardable) attack for its whole length
+    ("scripts/bosses.js", "  const u = c.def.ult; c.st.ult = true;\n",
+     "  const u = c.def.ult; c.st.ult = true;\n"
+     "  try { c.boss.addTag(\"b2_ult\"); later(u.dur + 20, () => { try { c.boss.removeTag(\"b2_ult\"); } catch {} }); } catch {}\n", 1),
+    # no cast bar: a flash and a sound announce the skill
+    ("scripts/bosses.js", "  const id = (c.st.castId = (c.st.castId ?? 0) + 1);\n  if (ticks >= 14 && valid(c.boss) && !SIGIL_TIER.has(c.def.key))",
+     "  const id = (c.st.castId = (c.st.castId ?? 0) + 1);\n  if (globalThis.__boss2) { try { globalThis.__boss2.tell(c, ticks, color); } catch {} name = null; }\n"
+     "  if (ticks >= 14 && valid(c.boss) && !SIGIL_TIER.has(c.def.key))", 1),
+    ("scripts/bosses.js", "    if (!valid(c.boss) || c.st.castId !== id) return;\n    const left = Math.max(0, ticks - t), n = 12,",
+     "    if (!valid(c.boss) || c.st.castId !== id || name === null) return;\n    const left = Math.max(0, ticks - t), n = 12,", 1),
+    # being hit: stance, flinch, phase hold and party sharing replace the old 15% stagger
+    ("scripts/bosses.js", "  const now = system.currentTick, max = hurtEntity.getComponent(\"minecraft:health\")?.effectiveMax ?? 1000;\n",
+     "  if (globalThis.__boss2) { try { globalThis.__boss2.hurt(c, damageSource, damage); } catch (e) { console.warn(`[boss2] hurt: ${e}`); } return; }\n"
+     "  const now = system.currentTick, max = hurtEntity.getComponent(\"minecraft:health\")?.effectiveMax ?? 1000;\n", 1),
+    # an old-table skill hit is an announced strike too (Bladework removes boss contact damage that is not)
+    ("scripts/bosses.js", "  try { p.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: c.boss }); } catch { try { p.applyDamage(amount); } catch {} }\n",
+     "  try { c.boss.addTag(\"b2_strike\"); if (c.boss.hasTag(\"b2_ult\")) c.boss.addTag(\"bw_red\"); } catch {}\n"
+     "  try { p.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: c.boss }); } catch { try { p.applyDamage(amount); } catch {} }\n"
+     "  try { c.boss.removeTag(\"b2_strike\"); c.boss.removeTag(\"bw_red\"); } catch {}\n", 1),
+    ("scripts/prism_boss.js", "  try { p.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: boss }); } catch { try { p.applyDamage(amount); } catch {} }\n",
+     "  try { boss.addTag(\"b2_strike\"); } catch {}\n"
+     "  try { p.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: boss }); } catch { try { p.applyDamage(amount); } catch {} }\n"
+     "  try { boss.removeTag(\"b2_strike\"); } catch {}\n", 1),
+    # what a boss's blow finally costs: the table's "% of max HP" for v2 moves, and never more than 45% in one hit (80% over one ultimate)
+    ("scripts/combat.js", "      const want = dodged ? 0 : damage * mul",
+     "      let want = dodged ? 0 : damage * mul", 1),
+    ("scripts/combat.js", "      if (dodged) { try { hurtEntity.onScreenDisplay.setActionBar(\"§b§l회피!\"); } catch {} }\n",
+     "      if (!dodged && !fromPlayer && damageSource.damagingEntity && globalThis.__boss2) { try { want = globalThis.__boss2.cap(damageSource.damagingEntity, hurtEntity, want, hp?.effectiveMax ?? 100); } catch {} }\n"
+     "      if (dodged) { try { hurtEntity.onScreenDisplay.setActionBar(\"§b§l회피!\"); } catch {} }\n", 1),
 ]
 
 
@@ -190,6 +231,52 @@ def zip_dir(z, src, name, skip=()):
             z.write(full, f"{name}/{rel}")
 
 
+OLD_KNOTS = [1, 6, 11, 16, 26, 40, 46, 54, 66, 81, 96, 100]
+NEW_KNOTS = [1, 10, 18, 29, 37, 46, 54, 63, 77, 87, 100, 120]
+
+
+def legacy(lv):
+    """New level -> the old curve's level (levels.js)."""
+    if lv >= 120:
+        return 100 + (lv - 120)
+    for k in range(len(NEW_KNOTS) - 1):
+        a, b = NEW_KNOTS[k], NEW_KNOTS[k + 1]
+        if lv <= b:
+            return OLD_KNOTS[k] + (OLD_KNOTS[k + 1] - OLD_KNOTS[k]) * (lv - a) / (b - a)
+    return 100
+
+
+def boss_hp(lv):
+    """Dungeon boss health (docs 7.2.4): what a level-appropriate player deals per second x the fight's target length x 0.45 uptime."""
+    c = legacy(lv)
+    atk = 75 if lv < 32 else 115 if lv < 46 else 160
+    stat = 5 + 3.4 * (c - 1)
+    dps = atk * (1 + 3 * stat / (stat + 200)) * 1.8
+    secs = 60 if lv <= 10 else 75 if lv < 32 else 90 if lv < 40 else 150
+    return int(round(dps * secs * 0.45 / 10) * 10)
+
+
+def rescale_v2(bp):
+    """Bosses with a v2 definition fight on the new tempo, so their health follows the new formula (never below the original)."""
+    defs = open(os.path.join(ADD, "bp", "scripts", "boss2_defs.js"), encoding="utf-8").read()
+    keys = re.findall(r'defineBoss2\("([a-z0-9_]+)"', defs)
+    table = open(os.path.join(bp, "scripts", "dboss_table.js"), encoding="utf-8").read()
+    rows = {r["key"]: r for r in json.loads(table[table.index("["):table.rindex("]") + 1])}
+    out = []
+    for key in keys:
+        r = rows.get(key)
+        if not r:
+            continue
+        path = os.path.join(bp, "entities", r["id"].split(":")[1] + ".json")
+        j = json.load(open(path, encoding="utf-8"))
+        h = j["minecraft:entity"]["components"]["minecraft:health"]
+        new = max(h["max"], boss_hp(r["lv"]))
+        out.append(f"{key} {h['max']}->{new}")
+        h["value"] = h["max"] = new
+        json.dump(j, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    return out
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix="bw_arc_")
     try:
@@ -197,6 +284,7 @@ def main():
         unpack(os.path.join(ORIG, "Arcania_V12.319_bp.mcpack"), bp)
         unpack(os.path.join(ORIG, "Arcania_V12.319_rp.mcpack"), rp)
         patch_bp(bp)
+        hp = rescale_v2(bp)
         bump(bp, "BP")
         merge_player(rp)
         merge_hud(rp)
@@ -213,6 +301,7 @@ def main():
             keep = os.path.join(ROOT, ".arcania_build")
             shutil.rmtree(keep, ignore_errors=True)
             shutil.copytree(tmp, keep)
+        print("v2 bosses:", ", ".join(hp))
         print(f"{len(PATCHES)} patches, {geos} weapon models re-parented, {len(rpg_weapon_ids())} Arcania weapons -> {out}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

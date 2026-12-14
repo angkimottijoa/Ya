@@ -84,9 +84,17 @@ export function rpgPower(player, typeId) {
 }
 
 /** Marks a target as struck by Bladework for the next two ticks, so the RPG damage listener does not add its own bonus to the hit. */
-export function markHit(target) {
-  try { target.addTag(HIT_TAG); } catch { return; }
-  system.runTimeout(() => { try { target.removeTag(HIT_TAG); } catch { /* gone */ } }, 2);
+export function markHit(target, level = 1) {
+  const lv = level >= 2 ? "bw_h" + Math.min(4, level) : null;          // (the boss engine reads the blow's weight for stance damage)
+  try { target.addTag(HIT_TAG); if (lv) target.addTag(lv); } catch { return; }
+  system.runTimeout(() => { try { target.removeTag(HIT_TAG); if (lv) target.removeTag(lv); } catch { /* gone */ } }, 2);
+}
+
+/** An Arcania boss driven by its v2 engine (boss2.js): its stance, flinches and tells are the engine's, not Bladework's. */
+export const isRpgBoss = e => { try { return e.typeId.startsWith("rpg:") && e.hasTag("rpg_b2"); } catch { return false; } };
+/** How the blow an Arcania boss is landing right now may be answered: "red" (no guard, no parry), "green" (no parry; guarding halves it - the engine halves), or null. */
+export function rpgTell(e) {
+  try { if (!e?.typeId?.startsWith("rpg:")) return null; return e.hasTag("bw_red") ? "red" : e.hasTag("bw_green") ? "green" : null; } catch { return null; }
 }
 
 /** The RPG critical hit: 5% for x1.5 (docs 7.2.1). */

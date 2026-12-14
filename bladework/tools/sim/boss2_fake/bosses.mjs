@@ -1,0 +1,24 @@
+// Stand-in for the original bosses.js exports that boss2.js uses (effects are counted, not drawn).
+import { system, dim } from "@minecraft/server";
+export const fxLog = [];
+const noop = (name) => new Proxy({}, { get: (_, k) => (...a) => { fxLog.push(`${name}.${String(k)}`); return null; } });
+export const FX = noop("FX"), FX4 = noop("FX4");
+export const fx = (d, shape, tex) => { fxLog.push(`fx.${tex}`); return null; };
+export const ground = (d, at) => ({ x: at.x, y: 0.02, z: at.z });
+export const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
+export const rotY = (d) => d;
+export const yawOf = (d) => Math.atan2(-d.x, d.z) * 180 / Math.PI;
+export const toward = (from, to) => { const x = to.x - from.x, z = to.z - from.z, l = Math.hypot(x, z) || 1; return { x: x / l, y: 0, z: z / l }; };
+export const rand = (a, b) => a + Math.random() * (b - a);
+export const dist2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const later = (t, fn) => system.runTimeout(() => { try { fn(); } catch (e) { console.warn(`[boss] ${e}`); } }, Math.max(1, Math.round(t)));
+export const valid = (e) => { try { return !!e && e.isValid(); } catch { return false; } };
+export const sounds = [];
+export const sound = (d, at, id) => { sounds.push(id); };
+export const EAST = { x: 1, y: 0, z: 0 };
+export const titles = [];
+export const title = (d, at, big, small) => { titles.push(`${big} / ${small}`); };
+export const shake = () => {};
+export const combatants = (d, at, range) => dim.getPlayers({ location: at, maxDistance: range });
+export const teleCircle = () => {};
+export const bossDefOf = () => null, bossAngry = () => true;

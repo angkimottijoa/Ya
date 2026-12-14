@@ -25,12 +25,12 @@ let dealing = false;
 const internal = new Map();
 export const isInternal = id => dealing || (internal.get(id) ?? -99) >= now() - 1;
 
-function scriptDamage(player, target, amount, from = null, parryCut = 1) {
+function scriptDamage(player, target, amount, from = null, parryCut = 1, level = 1) {
   if (internal.size > 256) internal.clear();
   internal.set(target.id, now());
   dealing = true; STRIKE.from = from; STRIKE.parryCut = parryCut;
   if (rpgOn()) {                                   // with the RPG pack: this hit is the whole damage (its listener skips tagged targets)
-    markHit(target);
+    markHit(target, level);
     const c = rpgCrit();
     if (c > 1) { amount *= c; try { target.dimension.spawnParticle("minecraft:critical_hit_emitter", { ...target.location, y: target.location.y + 1 }); } catch { /* unloaded */ } }
   }
@@ -281,7 +281,7 @@ function resolve(player, st, cur, hit, index) {
       top = Math.max(top, tier);
     }
     const dmg = cur.w.dmg * hit.mult * boost * trait * bonus, before = health(e)?.currentValue;
-    scriptDamage(player, e, dmg, cur.from, cls.parryCut ?? 1);
+    scriptDamage(player, e, dmg, cur.from, cls.parryCut ?? 1, cur.exec ? 4 : Math.max(tier, cur.isSkill ? 3 : cur.move.heavy ? 2 : 1));
     if (lit) ignition(player, st, cur, alive(e) ? e : null, spot, dim0, lit, full, t);
     if (v5) struck ??= e;
     if (!alive(e)) continue;
