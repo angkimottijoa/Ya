@@ -21,6 +21,7 @@ import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
 import { openMenu, toggleMode } from "./menu.js";
 import { tigerClaw } from "./tiger.js";
+import { rpgOn } from "./rpg.js";
 import { vermilion } from "./jujak.js";
 import { action } from "./living.js";
 
@@ -150,6 +151,14 @@ world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   try { player.playAnimation("animation.bw.none", { blendOutTime: 0 }); } catch { /* not ready */ }      // (no clip of the last life plays on)
   dropState(player.id);                    // fresh combat state on (re)spawn
   try { player.camera.clear(); } catch { /* camera API unavailable */ }      // (a showpiece camera must never outlive a death)
+  if (ev.initialSpawn && rpgOn()) {        // with the Arcania RPG pack: its own weapons are the weapons; only the Codex (settings, move list)
+    if (!player.getDynamicProperty("bw:init")) {
+      player.setDynamicProperty("bw:init", true);
+      player.getComponent("minecraft:inventory")?.container?.addItem(new ItemStack(CODEX, 1));
+      player.sendMessage({ translate: "bw.msg.welcome" });
+    }
+    return;
+  }
   if (ev.initialSpawn) giveElemental(player, player.getComponent("minecraft:inventory")?.container);
   if (!ev.initialSpawn || player.getDynamicProperty("bw:init4")) return;
   player.setDynamicProperty("bw:init4", true);
@@ -173,5 +182,6 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines
   else if (ev.id === "bw:claw") tigerClaw(player, clawHelp(player));                                  // the White Tiger's claw marks, on their own (a test)
   else if (ev.id === "bw:jujak") vermilion(player, clawHelp(player), 7, name => action(player, getState(player), name, now()));   // the Vermilion Bird's art, on its own (a test)
+  else if (ev.id === "bw:ntf") { const st = getState(player); st.notice = ev.message; st.noticeUntil = now() + 50; }   // an Arcania action-bar notice, shown inside the HUD
   else if (ev.id === "bw:veil") { const st = getState(player); setStunVeil(st, true); system.runTimeout(() => setStunVeil(st, false), 60); }
 }));

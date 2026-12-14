@@ -25,5 +25,6 @@ export function drawHud(player, st, w, t) {
     else if (ready) parts.push({ text: "\n§b" }, { translate: "bw.skill." + w.cls }, { text: " §f- " }, { translate: "bw.hud.ready" });
     else if (st.comboShown && t <= st.comboUntil) parts.push({ text: "\n§6" }, { translate: "bw.hud.combo" }, { text: ` §f${st.comboShown}§7/${cls.combo.length}` });
   }
+  if (st.notice && t < (st.noticeUntil ?? 0)) parts.push({ text: "\n§r" + st.notice });     // (Arcania notices would be overwritten by this HUD otherwise)
   try { player.onScreenDisplay.setActionBar({ rawtext: parts }); } catch { /* player not ready */ }
 }

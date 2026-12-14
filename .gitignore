@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 generated/
+.arcania_build/
+bladework/dist/Bladework_Arcania_*.mcaddon

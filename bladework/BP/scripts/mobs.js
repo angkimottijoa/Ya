@@ -77,6 +77,7 @@ const isLocked = (mob, t = now()) => (locked.get(mob.id)?.until ?? 0) > t;
 
 /** Read-only check, used before damage lands: should this mob's instant hit be replaced by a move? */
 export function interceptMobHit(mob) {
+  if (mob.typeId.startsWith("rpg:")) return null;       // Arcania mobs keep their own AI until they move to this grammar (overhaul phases 2-4)
   if (BRAINED.has(mob.typeId)) return "busy";          // its own brain chooses its moves; plain hits never land
   if (!CFG.MOB_MOVES || !HUMANOID.has(mob.typeId)) return null;
   if (isStunned(mob.id) || isLocked(mob)) return "busy";    // stunned or just hit: it cannot strike

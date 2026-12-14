@@ -5823,6 +5823,25 @@
 | X16 | 강제 이동 안전: RPG의 텔레포트·넉백 이동은 경로 검사 없음 | 변환된 모든 이동기는 BW 1.8 이동 안전 함수만 쓴다 | 대상은 손 목록이 아니라 **동작 데이터에서 자동 수집**: `lunge`·`lunge2`·`pass`·`blink`·`pull`(끌어옴)·`leap` 필드가 있는 모든 동작. 손 목록으로는 빠지기 쉬운 것: 월하 일섬 전진 2.2, 돌진 베기·검풍 돌진·작열 질주·질풍조·흑룡 비행·낫 회전 돌진·영혼 수확 돌격(두 번째 돌진), 멈추지 않는 돌진(20틱 직진), 업화 강림·폭주·사신 강하 도약, 영혼 사슬·쇄박·끌어당기는 손(적을 끌어옴) | p1_mover |
 | X17 | **스크립트 API 버전**: RPG `@minecraft/server` 1.19.0 / `server-ui` 1.3.0, BW 2.7.0 / 2.0.0. 한 BP는 한 버전만 쓴다. RPG는 2.x에서 없어진 `world.afterEvents.worldInitialize`를 6파일(`explore`·`hub_lure`·`mobs`·`perf`·`waystone`·`worldnpcs`)에서 쓰고, 여러 파일이 모듈 최상위에서 `world`를 바로 읽는다(2.x 초기 실행 제한) | **BW 버전(2.7.0 / 2.0.0)으로 통일.** RPG 스크립트 167개를 2.x로 옮김: `worldInitialize` → `worldLoad`, 최상위 `world` 접근 → `worldLoad` 뒤로, 바뀐 API(이름·인자) 목록을 기계 검사로 찾아 고침 | 0g(아래) | p0_api |
 
+### 7.1a 실제 구현(v6.1) — 두 BP를 나란히 두는 다리
+
+0단계를 구현하면서 **한 BP로 합치지 않고 BP 2개 + RP 2개를 한 `.mcaddon`으로 묶는 방식**으로 바꿨다. RPG 스크립트 167개를 API 2.x로 옮기는 0g(X17)가 필요 없어지고, 원본은 `arcania/orig/*.mcpack` 그대로 두고 `tools/build_arcania.py`가 정해진 패치만 덧씌운다(패치는 정확히 몇 번 맞아야 하는지까지 검사, 하나라도 어긋나면 빌드 실패).
+
+| 항목 | 한 BP 계획(위 표) | 실제 v6.1 |
+|---|---|---|
+| X1 피해 주인 | BW가 계산, `skillHit` 표시 | 같음. RPG가 4틱마다 플레이어별 `ATK × dealMul × 10`을 점수판 `bw_rpg_pow`에 씀 → BW가 그 값을 무기 `dmg`로 써서 동작 배율·치명(5%, ×1.5)까지 넣어 한 번 적용. 맞은 대상에 태그 `bw_hit`(2틱) → RPG `combat.js`가 기록(처치자·보상)만 하고 보너스는 건너뜀 |
+| X3 ATK | 7.2.2 새 표 | 같음(`item_atk.js` 뒤에 새 표를 덮어씀). 렉스 7종은 `bw_bridge.js`의 190 |
+| X4·X5 입력 | 스킬 입력 삭제 | `castKey`·대시·③④·현무 막기·`w3dSwing`을 `globalThis.__bwBridge`로 끔(코드는 남김, 1단계에서 지움) |
+| X6 액션바 | titleBus | RPG `setActionBar`를 감싸 같은 글을 `scriptevent bw:ntf`로 BW에 보냄 → BW HUD가 50틱 동안 한 줄로 같이 그림. 타이틀 버스는 1단계 이후 |
+| X8 RP | 손으로 1개 | `player.entity.json`은 BW 것 + RPG 3D 무기 모델·렌더 컨트롤러(`rpgw_*` 클립 제외), Arcania 무기 41종을 들면 BW 몸(팔꿈치 뼈)으로 그림. 3D 무기 모델 32개에 `bw_fp`·`rightForearm` 뼈를 넣어 BW 팔을 따라가게 함. `hud_screen.json`은 RPG 것 + BW 요소, 타이틀 표시 조건에 `bwfx:`/`bwst:` 제외 추가. BW RP의 두 파일은 묶을 때 뺌 |
+| X10 파일 이름 | `bw_` 접두사 | 필요 없음(팩마다 스크립트 폴더가 따로) |
+| X13 지급 | `giveElemental` 끔 | RPG 팩이 있으면(아이템 `rpg:training_sword`가 존재) BW는 코덱스만 줌 |
+| X12 | `rpg:*` 제외 | 같음 |
+| X14 틱 루프 | BW 루프 하나 | 팩마다 따로(합치지 않음) |
+| X17 API | 2.7.0으로 통일 | **하지 않음** — RPG 1.19.0, BW 2.7.0 그대로 |
+
+임시 계열(1단계 전까지): 활·지팡이 → 창, 낫 → 대검, 쌍조 → 단검, 대망치 → 철퇴, 방패 → 맨손, 주작의 활 → 창. 시험: `tools/sim/p0_bridge.mjs`(무기 41종 분류, 타마다 HP 1번 변경 = 힘 × 배율, RPG 보너스 0, 바닐라 근접 취소, `rpg:*` 가로채기 제외, 알림 표시).
+
 ### 7.2 피해 척도 통일
 
 **7.2.1 공식 (플레이어 → 적, 한 타)**

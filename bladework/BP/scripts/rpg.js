@@ -1,0 +1,93 @@
+// Bridge to the Arcania RPG pack (Line Age). Both packs run side by side; nothing here does anything when that pack is absent.
+// The RPG pack publishes each player's attack power (ATK of the held item x its stat, buff, enhancement and rank multipliers, x10)
+// on the scoreboard objective below; Bladework then deals every hit itself and tags the target so the RPG combat listener skips it.
+import { ItemTypes, world, system } from "@minecraft/server";
+
+const POWER_OBJ = "bw_rpg_pow";
+const HIT_TAG = "bw_hit";
+
+let on;
+/** True when the Arcania RPG pack is loaded (its items exist). */
+export function rpgOn() {
+  if (on === undefined) { try { on = !!ItemTypes.get("rpg:training_sword"); } catch { return false; } }
+  return on;
+}
+
+/**
+ * Arcania weapons -> Bladework weapon class (docs/arcania_overhaul.md 6.1). Phase 0 uses the nearest existing class; the five new classes
+ * (scythe, staff, twin claws, greathammer, shield) and the bow draw come with phase 1. atk = the new ATK table (7.2.2), used until the
+ * RPG pack has published a power value for the player.
+ */
+export const RPG_WEAPONS = {
+  "rpg:training_sword": { cls: "sword", atk: 20 },
+  "rpg:jt_warrior": { cls: "sword", atk: 75 },
+  "rpg:jt_swordmaster": { cls: "longsword", atk: 115 },
+  "rpg:jt_sword_emperor": { cls: "longsword", atk: 160 },
+  "rpg:jt_berserker": { cls: "axe", atk: 115 },
+  "rpg:jt_destroyer": { cls: "axe", atk: 160 },
+  "rpg:jt_archer": { cls: "spear", atk: 75 },           // bow until phase 1-6
+  "rpg:jt_sniper": { cls: "spear", atk: 115 },
+  "rpg:jt_hawkeye": { cls: "spear", atk: 160 },
+  "rpg:jt_hunter": { cls: "spear", atk: 115 },
+  "rpg:jt_beastlord": { cls: "spear", atk: 160 },
+  "rpg:jt_mage": { cls: "spear", atk: 75 },             // staff until phase 1-6
+  "rpg:jt_elementalist": { cls: "spear", atk: 115 },
+  "rpg:jt_archmage": { cls: "spear", atk: 160 },
+  "rpg:jt_stormcaller": { cls: "spear", atk: 115 },
+  "rpg:jt_stormlord": { cls: "spear", atk: 160 },
+  "rpg:jt_cleric": { cls: "mace", atk: 75 },
+  "rpg:jt_priest": { cls: "spear", atk: 115 },
+  "rpg:jt_archbishop": { cls: "spear", atk: 160 },
+  "rpg:jt_paladin": { cls: "mace", atk: 115 },          // greathammer until phase 1-3
+  "rpg:jt_crusader": { cls: "mace", atk: 160 },
+  "rpg:jt_soul_reaper": { cls: "greatsword", atk: 180 }, // scythe until phase 1-4
+  "rpg:jt_chronomancer": { cls: "saber", atk: 180 },
+  "rpg:jt_abyss_knight": { cls: "greatsword", atk: 180 },
+  "rpg:jt_spirit_shepherd": { cls: "fist", atk: 180 },
+  "rpg:cheongryong_sword": { cls: "azure", atk: 240, el: "azure" },
+  "rpg:baekho_axe": { cls: "axe", atk: 240 },
+  "rpg:jujak_bow": { cls: "spear", atk: 240 },
+  "rpg:hyeonmu_shield": { cls: "fist", atk: 240 },     // shield until phase 1-4
+  "rpg:heukryong_sword": { cls: "saber", atk: 260 },
+  "rpg:hundun_scythe": { cls: "greatsword", atk: 210 },
+  "rpg:qiongqi_claws": { cls: "dagger", atk: 210 },
+  "rpg:taowu_hammer": { cls: "mace", atk: 210 },
+  "rpg:taotie_maw": { cls: "fist", atk: 210 },
+  "rpg:rex_trident": { cls: "tide", atk: 190, el: "tide" },
+  "rpg:rex_ice_spear": { cls: "spear", atk: 190 },
+  "rpg:rex_judgment_staff": { cls: "spear", atk: 190 },
+  "rpg:rex_judgment_hammer": { cls: "mace", atk: 190 },
+  "rpg:rex_nightmare": { cls: "saber", atk: 190 },
+  "rpg:rex_leviathan": { cls: "dagger", atk: 190 },
+  "rpg:rex_balmung": { cls: "greatsword", atk: 190 },
+};
+
+let obj = null, objAt = -999;
+function powerObjective() {
+  const t = system.currentTick;
+  if (obj && t - objAt < 200) return obj;
+  objAt = t;
+  try { obj = world.scoreboard.getObjective(POWER_OBJ) ?? null; } catch { obj = null; }
+  return obj;
+}
+
+/** The per-unit damage of a held Arcania weapon: its ATK with the player's RPG multipliers, as the RPG pack last published it. */
+export function rpgPower(player, typeId) {
+  const o = powerObjective();
+  if (o) {
+    try {
+      const s = o.getScore(player);
+      if (s !== undefined && s > 0) return s / 10;
+    } catch { /* not on the board yet */ }
+  }
+  return RPG_WEAPONS[typeId]?.atk ?? 1;
+}
+
+/** Marks a target as struck by Bladework for the next two ticks, so the RPG damage listener does not add its own bonus to the hit. */
+export function markHit(target) {
+  try { target.addTag(HIT_TAG); } catch { return; }
+  system.runTimeout(() => { try { target.removeTag(HIT_TAG); } catch { /* gone */ } }, 2);
+}
+
+/** The RPG critical hit: 5% for x1.5 (docs 7.2.1). */
+export const rpgCrit = () => (Math.random() < 0.05 ? 1.5 : 1);
