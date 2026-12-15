@@ -46,7 +46,7 @@ export const RPG_WEAPONS = {
   "rpg:jt_spirit_shepherd": { cls: "fist", atk: 180 },
   "rpg:cheongryong_sword": { cls: "azure", atk: 240, el: "azure" },
   "rpg:baekho_axe": { cls: "axe", atk: 240 },
-  "rpg:jujak_bow": { cls: "spear", atk: 240 },
+  "rpg:jujak_bow": { cls: "ember", atk: 240, el: "ember" },   // the Vermilion Bird kit: fire seeds, jump-blink afterimages, the 3D ring of fire (jujak.js)
   "rpg:hyeonmu_shield": { cls: "fist", atk: 240 },     // shield until phase 1-4
   "rpg:heukryong_sword": { cls: "saber", atk: 260 },
   "rpg:hundun_scythe": { cls: "greatsword", atk: 210 },

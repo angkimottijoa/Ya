@@ -1479,3 +1479,12 @@ body_b2  initial idle
 5. **백호 실루엣**: 타원 덩어리를 뭉친 방식이라 어느 각도에서 봐도 호랑이로 잘 읽히지 않는다(갤러리 가운데). 머리 · 귀 · 줄무늬 같은 특징 선을 `cr_line`처럼 덧그리는 편이 낫다.
 
 재현: `tools/sim/fx/setup.sh <dir> <Arcania BP scripts>` → `node probe.mjs cheongryong.js dragonDive 200` → `RP=<Arcania RP> node evalpts.mjs dragonDive 110` → `python3 render.py a.png 900 600 90 0 cr_big out/dragonDive_110.pts.json`.
+
+### D.4 반영 (v6.5)
+
+- 주작의 활 `rpg:jujak_bow`를 Bladework 주작 무기(`ember`)에 연결했다(청룡의 창 → `azure`와 같은 방식, `BP/scripts/rpg.js`).
+  - 쉬프트 두 번: 주작 고유기. 10초 동안 점프할 때마다 불꽃 잔상(3D `bw:jujak_ghost`)이 남고 적의 등 뒤로 순간이동한다.
+  - 마지막에 3D 불의 고리 `bw:jujak_ring`이 적을 세 바퀴 휘감고 구로 뭉쳤다가 터진다.
+  - 평타는 주작 단검 콤보(불씨 심기 · 등 뒤 점화)다. 피해 단위는 Arcania 공격력(ATK 240)이다.
+- 원본 Arcania 주작 스킬(파티클 불새)은 통합 빌드에서 원래 꺼져 있어(`castKey`) 바뀌지 않았다.
+- 오프라인 검사: `tools/sim/p5_jujak_bow.mjs`.
