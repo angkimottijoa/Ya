@@ -388,6 +388,20 @@ def build_attacks(DUR):
         (0.58, P(S, ra=[-212, 0, 8], rf=-76, **torso(8, -24), ll=[-70, 0, 0], ls=96, rl=[-30, 8, 0], rs=88, rp=[0, 4, 0])),
         (0.65, P(S, ra=[-30, 0, 2], rf=-6, **torso(-8, 44), **legs(1.0, 0.75))),
         (1.05, P(S, ra=[-26, 0, 2], rf=-8, **torso(-8, 44), **legs(1.0, 0.75))), (1.4, S)])
+    # ---- the White Tiger's Axe: raked like a paw (the claw marks themselves are tiger.js) - a rake from the upper
+    #      right, one from the upper left, then a pounce into a great level rake; the dash is a rush of rakes, left
+    #      and right, wound up overhead into the X
+    cut_r2l("tiger.c1", S, 0.15, 0.6, tilt=50, power=1.1)
+    cut_l2r("tiger.c2", S, 0.15, 0.6, start=c("tiger.c1", S), tilt=50, power=1.1)
+    cut_r2l("tiger.c3", S, 0.40, 1.1, start=c("tiger.c2", S), tilt=4, power=1.45, low=0.35)
+    rk_r = lambda pw: P(S, ra=HS(-128, 30), rf=-16, **torso(-44 * pw, 12), **legs(0.8, 0.25))
+    rk_l = lambda pw: P(S, ra=HS(-6, 0), rf=-30, it=[0, 180, 0], **torso(44 * pw, 4), **legs(0.8, 0.25))
+    anim("tiger.dash", [(0, S), (0.05, P(S, ra=HS(28, 40), rf=-78, **torso(40, -2), **legs(0.4, 0.2))),
+        (0.12, rk_r(1)), (0.3, rk_l(1)), (0.5, rk_r(1)),
+        (0.68, P(S, ra=[-205, 0, 10], rf=-72, **torso(14, -16), **legs(-0.1, 0.1))),
+        (0.82, P(S, ra=HS(-110, 40), rf=-10, **torso(-30, 30), **legs(1.0, 0.45))),
+        (0.98, P(S, ra=HS(-118, 40), rf=-12, **torso(-32, 32), **legs(1.0, 0.45))), (1.2, S)])
+    chop("tiger.air", S, 0.20, 0.75, power=1.2, air=True)
     # ---- longsword (two hands)
     S = STANCE["twohand"]
     cut_r2l("longsword.c1", S, 0.20, 0.65, two=True, tilt=15)

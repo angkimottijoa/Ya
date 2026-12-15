@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 5, 0]
-LABEL = "v6.5"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 6, 0]
+LABEL = "v6.6"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -230,6 +230,9 @@ write(os.path.join(BP, "scripts", "generated_weapons.js"),
 LANG.update({
  "bw.class.tide": ("Tide Spear", "바다의 창"), "bw.class.ember": ("Vermilion Bird", "주작"),
  "bw.class.azure": ("Azure Dragon Spear", "청룡의 창"),
+ "bw.class.tiger": ("White Tiger's Axe", "백호의 도끼"), "bw.skill.tiger": ("Ambush", "습격"), "bw.skill.tiger_art": ("Heaven's Fall", "천붕"),
+ "bw.trait.tiger": ("White Tiger's claws - every blow tears three claw marks through the air; sneak twice for Heaven's Fall: the White Tiger itself comes down on them.", "백호의 발톱 - 모든 공격이 허공에 세 줄 발톱 자국을 남긴다. 웅크리기 두 번으로 천붕: 백호가 직접 덮친다."),
+ "bw.skilldesc.tiger": ("Leap and slam, then strike from behind each foe in turn; every one marked bursts at the end.", "뛰어올라 내려찍은 뒤 적들의 등 뒤로 차례로 나타나 할퀴고, 마지막에 표식이 모두 폭발한다."),
  "bw.trait.azure": ("Thunder Tide - soaks foes and sparks leap between them; sneak twice for the Azure Dragon.", "뇌수 - 적을 적시고 전기가 튀며, 웅크리기 두 번으로 청룡궁."),
  "bw.skill.azure": ("Azure Dragon Palace", "청룡궁"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
@@ -1076,27 +1079,32 @@ trails.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:trail_c1
 with zipfile.ZipFile(os.path.join(ROOT, "water_dragon_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
     for f_ in ("water_dragon.geo.json", "water_dragon.png", "water_dragon.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)
 
-# The white tiger: a model of a few hundred cuboids with its stripes painted over them (tools/tiger3d.py). For now it only
-# stands where it is summoned (/summon bw:white_tiger), to be looked at; nothing in the game calls it yet.
+# The white tiger: a model of a few hundred cuboids with its stripes painted over them (tools/tiger3d.py). /summon bw:white_tiger
+# stands it idle; the White Tiger's Axe art (tiger.js apex) calls it up giant (bw:size) and flings it in its pounce (bw:pose 1).
 import tiger3d
 tiger3d.write(RP, os.path.join(ROOT, "blockbench"))
 LANG["entity.bw:white_tiger.name"] = ("White Tiger", "백호")
 write(os.path.join(RP, "entity", "bw_white_tiger.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
     "identifier": "bw:white_tiger", "materials": {"default": "entity_alphatest"},
     "textures": {"default": "textures/entity/bw_white_tiger"}, "geometry": {"default": "geometry.bw.white_tiger"},
-    "animations": {"idle": "animation.bw.white_tiger.idle"}, "scripts": {"animate": ["idle"]},
+    "animations": {"idle": "animation.bw.white_tiger.idle", "pounce": "animation.bw.white_tiger.pounce"},
+    "scripts": {"scale": "query.property('bw:size')", "animate": [{"idle": "query.property('bw:pose') == 0"}, {"pounce": "query.property('bw:pose') == 1"}]},
     "render_controllers": ["controller.render.bw.white_tiger"]}}})
 write(os.path.join(RP, "render_controllers", "bw_white_tiger.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
     "controller.render.bw.white_tiger": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}}})
 write(os.path.join(BP, "entities", "white_tiger.json"), {"format_version": "1.21.0", "minecraft:entity": {
-    "description": {"identifier": "bw:white_tiger", "is_spawnable": False, "is_summonable": True, "is_experimental": False},
+    "description": {"identifier": "bw:white_tiger", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
+                    "properties": {"bw:pose": {"type": "int", "range": [0, 1], "default": 0, "client_sync": True},     # 1: the pounce (tiger.js apex)
+                                   "bw:size": {"type": "float", "range": [0.2, 6.0], "default": 1.0, "client_sync": True}}},
+    "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}}, "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}},
     "components": {
         "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},
         "minecraft:collision_box": {"width": 1.2, "height": 1.8},
         "minecraft:health": {"value": 20, "max": 20},
         "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]},
-        "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
-        "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {}}}})
+        "minecraft:physics": {"has_gravity": False, "has_collision": False}, "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
+        "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
+        "minecraft:timer": {"time": 12, "looping": False, "time_down_event": {"event": "bw:despawn"}}}}})
 with zipfile.ZipFile(os.path.join(ROOT, "white_tiger_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
     for f_ in ("white_tiger.geo.json", "white_tiger.png", "white_tiger.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)
 

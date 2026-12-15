@@ -75,7 +75,7 @@ export function onJumpPress(player, st, w, t) {
 
 /** Per-tick upkeep: tap detection that needs polling, guard state, stamina regeneration. */
 export function tickDefense(player, st, w, t, pollJump) {
-  const sneaking = player.isSneaking, art = w?.el === "azure" || w?.el === "ember";      // (the Azure Dragon Spear and the Ember Dagger have sneak-twice arts)
+  const sneaking = player.isSneaking, art = !!(w && CLASSES[w.cls]?.art);      // (the Azure Dragon Spear, the Vermilion Bird and the White Tiger's Axe have sneak-twice arts)
   if (sneaking && !st.sneaking && (st.dodge === 2 || art)) {
     if (t - st.lastTap <= (art ? CFG.ART_TAP : CFG.DOUBLE_TAP)) {
       st.lastTap = -999;

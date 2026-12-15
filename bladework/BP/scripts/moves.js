@@ -262,6 +262,30 @@ CLASSES.ember = {
   // the wielder stood and puts them behind the nearest foe. The move is only the short cast that lights it.
   art: m("ember.art", 12, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 10, jujak: true }),
 };
+// White Tiger's Axe (백호의 도끼) - the axe's weight, raked like a tiger's paw. No sword-qi: every blow tears three 3D
+// claw marks through the air (tiger.js tigerClaw, tools/tigerclaw.py). claws: [{ t, roll, size, dist, y }] - roll in
+// degrees about the line of sight (0 rakes left to right, 90 straight down).
+//   combo: 할퀴기 - a rake from the upper right, one from the upper left (an X between them), then a pounce and one
+//   giant level rake. dash: 질풍조 - a rush of claws, left and right, ending in a giant X. air: a rake straight down.
+//   sneak + attack: ③ 습격 - leap, slam, then out behind each foe in turn. sneak twice: ④ 천붕 - the White Tiger itself.
+CLASSES.tiger = {
+  ...CLASSES.axe, kind: "axe", artKey: "tiger_art",
+  combo: [
+    m("tiger.c1", 12, [h(3, 0.95, 3.4, 120, 6, 0.4, 0, { side: -1 })], { lunge: { t: 1, f: 0.6 }, claws: [{ t: 2, roll: -50, size: 1.1, dist: 2.6 }] }),
+    m("tiger.c2", 12, [h(3, 1.0, 3.4, 120, 6, 0.4, 0, { side: 1 })], { lunge: { t: 1, f: 0.6 }, claws: [{ t: 2, roll: 50, size: 1.1, dist: 2.6 }] }),
+    m("tiger.c3", 22, [h(8, 1.9, 4.6, 160, 18, 1.4, 0.35, { quake: true })],
+      { lunge: { t: 3, f: 1.7, up: 0.3 }, heavy: true, claws: [{ t: 7, roll: 6, size: 1.5, dist: 3.2 }, { t: 8, roll: 6, size: 1.8, dist: 3.8, y: 1.5 }] }),
+  ],
+  dash: m("tiger.dash", 24, [h(3, 0.5, 3.6, 140, 4, 0.2, 0, { side: -1 }), h(7, 0.5, 3.6, 140, 4, 0.2, 0, { side: 1 }), h(11, 0.5, 3.6, 140, 4, 0.2, 0, { side: -1 }),
+    h(17, 1.8, 4.4, 160, 18, 1.4, 0.3)],
+    { lunge: { t: 1, f: 2.0 }, lunge2: { t: 9, f: 1.0 }, heavy: true,
+      claws: [{ t: 2, roll: -48, size: 1.3 }, { t: 6, roll: 48, size: 1.3 }, { t: 10, roll: -48, size: 1.3 }, { t: 16, roll: -42, size: 1.8, dist: 3.2 }, { t: 16, roll: 42, size: 1.8, dist: 3.2 }] }),
+  air: m("tiger.air", 15, [h(5, 1.9, 3.4, 100, 16, 0.5)], { heavy: true, claws: [{ t: 4, roll: 90, size: 1.4, dist: 2.2, y: 0.8 }] }),
+  // ③ 습격: the axe's leap and slam, then the ambush (tiger.js) carries on from the landing
+  skill: m("axe.skill", 28, [h(13, 2.4, 4.6, 360, 26, 0.8, 0.45, { quake: true })], { lunge: { t: 2, f: 0.6, up: 0.6 }, iframes: 40, heavy: true, ambush: true }),
+  // ④ 천붕: the White Tiger (tiger.js apex) - the move only holds the wielder while it plays out
+  art: m("axe.skill", 50, [], { iframes: 60, heavy: true, apex: true }),
+};
 // Storm Blade - straight lines and sudden turns: a lunging thrust, a rising cut, a chop, two full turns, and a flashing dash.
 CLASSES.storm = {
   ...CLASSES.sword, kind: "sword",

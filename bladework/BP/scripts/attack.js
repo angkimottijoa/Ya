@@ -8,6 +8,7 @@ import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
 import { blazing, echo, stream } from "./jujak.js";
+import { tigerClaw, ambush, apex } from "./tiger.js";
 import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, expose, exposeTicks, isExposed, seedsOf, addSeeds, takeSeeds, safeSpot, headroom,
   canL4, shownTier, freezeTicks, impact, safeKnock, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
 import { stun } from "./status.js";
@@ -488,7 +489,7 @@ function pickMove(player, st, w, t) {
   }
   if (st.forceArt) {                                                     // sneaking twice with the Azure Dragon Spear: its art
     if (!st.free) st.gauge -= cls.cost; st.combo = 0;
-    flash(st, "bw.skill." + (w.el ?? w.cls), t, 40);
+    flash(st, "bw.skill." + (cls.artKey ?? w.el ?? w.cls), t, 40);
     return { move: cls.art, isSkill: true };
   }
   if (player.isSneaking && cls.skill && (st.free || st.gauge >= cls.cost)) {     // (free: the Codex option that lets every art be used without gauge)
@@ -582,7 +583,12 @@ export function startAttack(player, st, w) {
   efTrail(player, st, cur);                                       // (the Epic Fight-style trail trial, when chosen in the Codex)
   if (!cur.exec && !cur.frenzy) { duelistsReact(player, t); REACH.react?.(player, t); }       // (a giant may step out of it too)
   swingSound(player, cur);
-  if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));
+  if (move.claws) move.claws.forEach((c, i) => after(c.t, () => {          // (the White Tiger's Axe: 3D claw marks, not sword-qi)
+    if (alive(player) && st.cur === cur) tigerClaw(player, null, c.dist ?? 2.6, { roll: c.roll, size: c.size, y: c.y, quiet: i > 0 && move.claws[i - 1].t === c.t });
+  }));
+  if (cur.isSkill && move.ambush) ambush(player, elementHelp(player, cur, t), w.dmg);
+  else if (cur.isSkill && move.apex) apex(player, elementHelp(player, cur, t), w.dmg);
+  else if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));
   else if (blazing(player.id) && !cur.exec && !cur.frenzy) echo(player, cur, elementHelp(player, cur, t));   // (the Vermilion Bird: an echo strikes with them)
   else if (w.el === "tide" && !cur.exec) tideCurrent(player, t);          // every cut of the Tide Spear leaves a current behind
   if (cur.exec) {                                        // the showpiece: shoulder camera, power gathering on the sword arm

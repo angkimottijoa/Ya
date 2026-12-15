@@ -171,6 +171,7 @@ if __name__ == "__main__":
 
 
 # ---- in game: bw:tiger_claw, the three tears as ribbons that a paw rakes in, open, close and wipe away -------------------
+ROLL_SIGN = -1                                 # (bw:roll is counter-clockwise as the player sees it; the model's x runs to its left)
 FX = np.array([-1.0, 1.0, -1.0])              # (model space: x to the model's left, z to its back - seen in game: +z drew the bend away from the player)
 K, M = 32, 4                                   # (segments a claw - each its own bone, so each can appear in turn - and quads a segment)
 PICK = list(range(6))                          # (the in-game frames, game_strip: white-hot, opening, open, settled, cracking, cracked)
@@ -264,7 +265,7 @@ def atlas():
 
 
 def geometry():
-    bones = [{"name": "root", "pivot": [0, 0, 0]}]; W_, H_ = TW * len(PICK), TH * len(CLAWS); hw = half_w()
+    bones = [{"name": "root", "pivot": [0, 0, 0]}, {"name": "tilt", "parent": "root", "pivot": [0, 0, 0]}]; W_, H_ = TW * len(PICK), TH * len(CLAWS); hw = half_w()
     for j, (name, *_) in enumerate(CLAWS):
         vt, vb = 1 - j * TH / H_, 1 - (j + 1) * TH / H_                                      # (normalised v counts up from the bottom)
         for k in range(K):
@@ -281,11 +282,11 @@ def geometry():
                     a0, b0, a1, b1 = 4 * q + 2 * card, 4 * q + 2 * card + 1, 4 * q + 4 + 2 * card, 4 * q + 5 + 2 * card; n0, n1 = 4 * q + 2 * card, 4 * q + 2 * card + 1
                     polys.append([[a0, n0, a0], [b0, n0, b0], [b1, n0, b1], [a1, n0, a1]])
                     polys.append([[a1, n1, a1], [b1, n1, b1], [b0, n1, b0], [a0, n1, a0]])
-            bones.append({"name": f"{name}_{k}", "parent": "root", "pivot": [round(x, 3) for x in path(name, k / K) * 16 * FX],
+            bones.append({"name": f"{name}_{k}", "parent": "tilt", "pivot": [round(x, 3) for x in path(name, k / K) * 16 * FX],
                           "poly_mesh": {"normalized_uvs": True, "positions": pos, "normals": nor, "uvs": uvs, "polys": polys}})
     return {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": "geometry.bw.tiger_claw", "texture_width": W_, "texture_height": H_,
-                        "visible_bounds_width": 7, "visible_bounds_height": 5, "visible_bounds_offset": [0, 0, 0]}, "bones": bones}]}
+                        "visible_bounds_width": 20, "visible_bounds_height": 16, "visible_bounds_offset": [0, 0, 0]}, "bones": bones}]}
 
 
 def animation():
@@ -296,7 +297,11 @@ def animation():
             bones[f"{name}_{k}"] = {"scale": {"0.0": 0, f"{max(ta - 0.001, 0):.3f}": 0, f"{ta + 0.02:.3f}": 1, f"{tw:.3f}": 1, f"{tw + 0.04:.3f}": 0}}
     # the strike jars it: a hard jolt along the rake as it bites, settling
     bones["root"] = {"position": {"0.0": [0, 0, 0], "0.06": [0, 0, 0], "0.09": [-1.6, -0.8, 0], "0.13": [0.9, 0.4, 0], "0.18": [-0.35, -0.15, 0], "0.25": [0, 0, 0]}}
-    face = {"loop": True, "bones": {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}}}
+    # turned to the swipe's yaw; tilted about the line of sight by bw:roll (degrees, counter-clockwise as the player sees it:
+    # model x is the model's left, so the bone turns the other way - ROLL_SIGN) and grown by bw:size (tiger.js)
+    face = {"loop": True, "bones": {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]},
+                                    "tilt": {"rotation": [0, 0, f"{ROLL_SIGN} * query.property('bw:roll')"],
+                                             "scale": "query.property('bw:size')"}}}
     return {"format_version": "1.8.0", "animations": {"animation.bw.tiger_claw.rake": {"animation_length": END, "bones": bones},
                                                        "animation.bw.tiger_claw.face": face}}
 
@@ -335,7 +340,9 @@ def write(rp, bp, root=None):
         "render_controllers": ["controller.render.bw.tiger_claw"]}}}, open(os.path.join(rp, "entity", "bw_tiger_claw.entity.json"), "w"), indent=1)
     json.dump({"format_version": "1.21.0", "minecraft:entity": {
         "description": {"identifier": "bw:tiger_claw", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
-                        "properties": {"bw:yaw": {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True}}},
+                        "properties": {"bw:yaw": {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True},
+                                       "bw:roll": {"type": "float", "range": [-360.0, 360.0], "default": 0.0, "client_sync": True},
+                                       "bw:size": {"type": "float", "range": [0.1, 6.0], "default": 1.0, "client_sync": True}}},
         "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}},
         "components": {
             "minecraft:type_family": {"family": ["inanimate", "bw_effect"]},

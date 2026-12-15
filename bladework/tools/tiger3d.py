@@ -231,7 +231,24 @@ def animation():
              "body": {"position": [0, "math.sin(query.life_time * 120) * 0.25", 0]}}
     for k in range(4): bones[f"tail{k}"] = {"rotation": [f"math.sin(query.life_time * 150 - {k * 50}) * 5", f"math.sin(query.life_time * 110 - {k * 60}) * 9", 0]}
     for n in "LR": bones[f"ear{n}"] = {"rotation": [0, 0, f"math.sin(query.life_time * 400) > 0.96 ? {'-' if n == 'R' else ''}12 : 0"]}
-    return {"format_version": "1.8.0", "animations": {"animation.bw.white_tiger.idle": {"loop": True, "bones": bones}}}
+    # the pounce (백호의 도끼 ④ 천붕, tiger.js apex): gathered, then flung out long - forelegs reaching, claws spread, hind legs
+    # thrown back, jaw wide, tail streaming up - and the forepaws raking down as it lands. (Bedrock x: minus swings a limb forward.)
+    K = lambda *kv: {f"{t:.2f}": v for t, v in kv}
+    pounce = {"body": {"rotation": K((0, [-8, 0, 0]), (0.15, [4, 0, 0]), (0.4, [10, 0, 0]), (0.55, [16, 0, 0])),
+                       "position": K((0, [0, -2, 0]), (0.15, [0, 1, 0]), (0.55, [0, 0, 0]))},
+              "head": {"rotation": K((0, [6, 0, 0]), (0.15, [-14, 0, 0]), (0.55, [-6, 0, 0]))},
+              "jaw": {"rotation": K((0, [0, 0, 0]), (0.15, [28, 0, 0]), (0.45, [30, 0, 0]), (0.55, [12, 0, 0]))},
+              "tail0": {"rotation": K((0, [10, 0, 0]), (0.2, [28, 0, 0]), (0.55, [18, 0, 0]))},
+              "tail1": {"rotation": K((0, [0, 0, 0]), (0.2, [-12, 0, 0]), (0.55, [-6, 0, 0]))}}
+    for n in "LR":
+        pounce[f"legF{n}"] = {"rotation": K((0, [18, 0, 0]), (0.15, [-62, 0, 0]), (0.4, [-88, 0, 0]), (0.55, [-30, 0, 0]))}
+        pounce[f"shinF{n}"] = {"rotation": K((0, [-20, 0, 0]), (0.15, [-8, 0, 0]), (0.4, [4, 0, 0]), (0.55, [-10, 0, 0]))}
+        pounce[f"pawF{n}"] = {"rotation": K((0, [10, 0, 0]), (0.15, [-24, 0, 0]), (0.4, [-34, 0, 0]), (0.55, [6, 0, 0]))}
+        pounce[f"legH{n}"] = {"rotation": K((0, [-22, 0, 0]), (0.15, [48, 0, 0]), (0.4, [56, 0, 0]), (0.55, [20, 0, 0]))}
+        pounce[f"shinH{n}"] = {"rotation": K((0, [26, 0, 0]), (0.15, [-10, 0, 0]), (0.55, [6, 0, 0]))}
+        pounce[f"footH{n}"] = {"rotation": K((0, [-10, 0, 0]), (0.15, [24, 0, 0]), (0.55, [10, 0, 0]))}
+    return {"format_version": "1.8.0", "animations": {"animation.bw.white_tiger.idle": {"loop": True, "bones": bones},
+                                                       "animation.bw.white_tiger.pounce": {"animation_length": 0.6, "loop": "hold_on_last_frame", "bones": pounce}}}
 
 def coat_face(tex, q, face, pack):
     """Paints one face of a coated cuboid into a tile of its own: fur at that face's brightness, with the stripes that cross it."""
