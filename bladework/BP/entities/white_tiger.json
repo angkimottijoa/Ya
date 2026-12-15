@@ -5,7 +5,41 @@
    "identifier": "bw:white_tiger",
    "is_spawnable": false,
    "is_summonable": true,
-   "is_experimental": false
+   "is_experimental": false,
+   "properties": {
+    "bw:pose": {
+     "type": "int",
+     "range": [
+      0,
+      1
+     ],
+     "default": 0,
+     "client_sync": true
+    },
+    "bw:size": {
+     "type": "float",
+     "range": [
+      0.2,
+      6.0
+     ],
+     "default": 1.0,
+     "client_sync": true
+    }
+   }
+  },
+  "component_groups": {
+   "bw:gone": {
+    "minecraft:instant_despawn": {}
+   }
+  },
+  "events": {
+   "bw:despawn": {
+    "add": {
+     "component_groups": [
+      "bw:gone"
+     ]
+    }
+   }
   },
   "components": {
    "minecraft:type_family": {
@@ -30,7 +64,10 @@
      }
     ]
    },
-   "minecraft:physics": {},
+   "minecraft:physics": {
+    "has_gravity": false,
+    "has_collision": false
+   },
    "minecraft:pushable": {
     "is_pushable": false,
     "is_pushable_by_piston": false
@@ -38,7 +75,14 @@
    "minecraft:knockback_resistance": {
     "value": 1.0
    },
-   "minecraft:fire_immune": {}
+   "minecraft:fire_immune": {},
+   "minecraft:timer": {
+    "time": 12,
+    "looping": false,
+    "time_down_event": {
+     "event": "bw:despawn"
+    }
+   }
   }
  }
 }
