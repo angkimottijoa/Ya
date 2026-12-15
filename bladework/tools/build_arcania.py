@@ -95,6 +95,32 @@ PATCHES = [
     ("scripts/combat.js", "      if (dodged) { try { hurtEntity.onScreenDisplay.setActionBar(\"§b§l회피!\"); } catch {} }\n",
      "      if (!dodged && !fromPlayer && damageSource.damagingEntity && globalThis.__boss2) { try { want = globalThis.__boss2.cap(damageSource.damagingEntity, hurtEntity, want, hp?.effectiveMax ?? 100); } catch {} }\n"
      "      if (dodged) { try { hurtEntity.onScreenDisplay.setActionBar(\"§b§l회피!\"); } catch {} }\n", 1),
+    # ── lag: the boss helpers looked players (and Jujak decoys) up with an engine query on every call - several per boss
+    #    per tick (every hit test, sound, title). Now one query per dimension per tick, filtered here by distance.
+    ("scripts/bosses.js",
+     'function players(dim, at, range) { try { return dim.getPlayers({ location: at, maxDistance: range }); } catch { return []; } }\n'
+     'function combatants(dim, at, range) {\n'
+     '  try { return [...dim.getPlayers({ location: at, maxDistance: range }), ...dim.getEntities({ type: "rpg:jj_decoy", location: at, maxDistance: range })]; }\n'
+     '  catch { return []; }\n'
+     '}\n',
+     '// 렉: 주변 플레이어 찾기를 차원마다 틱당 한 번만 엔진에 묻고, 거리는 여기서 거름 (보스마다 · 판정마다 묻던 것)\n'
+     'const NEAR = new Map();\n'
+     'function nearOf(dim) {\n'
+     '  let id; try { id = dim.id; } catch { return null; }\n'
+     '  const t = system.currentTick; let n = NEAR.get(id);\n'
+     '  if (!n || n.t !== t) { n = { t, ps: [], ds: null }; try { n.ps = dim.getPlayers(); } catch {} NEAR.set(id, n); }\n'
+     '  return n;\n'
+     '}\n'
+     'function within(list, at, range, out = []) { for (const e of list) { try { const l = e.location; if ((l.x - at.x) ** 2 + (l.y - at.y) ** 2 + (l.z - at.z) ** 2 <= range * range) out.push(e); } catch {} } return out; }\n'
+     'function players(dim, at, range) { const n = nearOf(dim); return n ? within(n.ps, at, range) : []; }\n'
+     'function combatants(dim, at, range) {\n'
+     '  const n = nearOf(dim); if (!n) return [];\n'
+     '  if (!n.ds) { n.ds = []; try { n.ds = dim.getEntities({ type: "rpg:jj_decoy" }); } catch {} }\n'
+     '  return within(n.ds, at, range, within(n.ps, at, range));\n'
+     '}\n', 1),
+    # ── lag: Bladework combos land a hit every few ticks; merge them into one floating number for 12 ticks (was 6)
+    ("scripts/dmgfx.js", "const same = nums.find((n) => n.target === e.id && now - n.t0 < 6 && n.e.isValid);",
+     "const same = nums.find((n) => n.target === e.id && now - n.t0 < 12 && n.e.isValid);   // (Bladework 연타: 12틱)", 1),
 ]
 
 

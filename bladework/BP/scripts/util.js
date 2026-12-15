@@ -1,5 +1,41 @@
-import { system, MolangVariableMap } from "@minecraft/server";
+import { world, system, MolangVariableMap } from "@minecraft/server";
 
+/**
+ * Lag: mobs of one kind near any player. The engine is asked (one query per player) only every `every` ticks; in between
+ * the mobs found last time are reused (the dead dropped). Returns Map id -> { mob, player, d } (d: flat distance to the
+ * nearest player at the last scan).
+ */
+const FOUND = new Map();
+export function foundNear(key, t, every, range, filter) {
+  let f = FOUND.get(key);
+  if (f && t - f.t < every) { for (const [id, v] of f.map) if (!alive(v.mob)) f.map.delete(id); return f.map; }
+  const map = new Map();
+  for (const player of world.getAllPlayers()) {
+    let near; try { near = player.dimension.getEntities({ location: player.location, maxDistance: range, ...filter }); } catch { continue; }
+    for (const mob of near) {
+      if (!alive(mob)) continue;
+      const d = Math.hypot(player.location.x - mob.location.x, player.location.z - mob.location.z), cur = map.get(mob.id);
+      if (!cur || d < cur.d) map.set(mob.id, { mob, player, d });
+    }
+  }
+  FOUND.set(key, f = { t, map });
+  return map;
+}
+/** The nearest living player in the mob's dimension within `range` (no engine query: the world's player list). */
+export function nearestPlayer(mob, range) {
+  let best = null, bd = range; let dim; try { dim = mob.dimension.id; } catch { return null; }
+  for (const p of world.getAllPlayers()) {
+    try { if (p.dimension.id !== dim) continue; const d = Math.hypot(p.location.x - mob.location.x, p.location.z - mob.location.z); if (d < bd) { bd = d; best = p; } } catch { /* leaving */ }
+  }
+  return best;
+}
+/** A mob of that kind just appeared: the next call scans again. */
+export const rescan = key => FOUND.delete(key);
+const KIND_OF = new Map();                     // entity type -> scan key
+export function rescanOn(key, ...types) { for (const t of types) KIND_OF.set(t, key); }
+world.afterEvents.entitySpawn?.subscribe(ev => { try { const k = KIND_OF.get(ev.entity?.typeId); if (k) FOUND.delete(k); } catch { /* gone */ } });
+/** Whether any mob of that kind was near a player at the last scan (cheap: no engine query). */
+export const anyFound = key => (FOUND.get(key)?.map.size ?? 0) > 0;
 export const now = () => system.currentTick;
 /** Set while a scripted blow is being dealt: where it was launched from (a lunging attacker may be past its target by now). */
 export const STRIKE = { from: null, parryCut: 1 };        // parryCut: how much harder this blow is to parry (the spear)

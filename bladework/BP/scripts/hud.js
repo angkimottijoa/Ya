@@ -11,7 +11,7 @@ export function drawHud(player, st, w, t) {
   if (st.hud === 0) return;
   const idleFist = w && w.cls === "fist" && t - (st.lastCombat ?? -999) > 200;
   if (!w || idleFist) {
-    if (st.hudShown) { st.hudShown = false; try { player.onScreenDisplay.setActionBar(" "); } catch { /* ignore */ } }
+    if (st.hudShown) { st.hudShown = false; st.hudKey = null; try { player.onScreenDisplay.setActionBar(" "); } catch { /* ignore */ } }
     return;
   }
   st.hudShown = true;
@@ -26,5 +26,8 @@ export function drawHud(player, st, w, t) {
     else if (st.comboShown && t <= st.comboUntil) parts.push({ text: "\n§6" }, { translate: "bw.hud.combo" }, { text: ` §f${st.comboShown}§7/${cls.combo.length}` });
   }
   if (st.notice && t < (st.noticeUntil ?? 0)) parts.push({ text: "\n§r" + st.notice });     // (Arcania notices would be overwritten by this HUD otherwise)
-  try { player.onScreenDisplay.setActionBar({ rawtext: parts }); } catch { /* player not ready */ }
+  // lag: the bar is sent only when it changes (and again every 30 ticks, before the game fades it out)
+  const key = JSON.stringify(parts);
+  if (key === st.hudKey && t - (st.hudAt ?? -999) < 30) return;
+  try { player.onScreenDisplay.setActionBar({ rawtext: parts }); st.hudKey = key; st.hudAt = t; } catch { /* player not ready */ }
 }

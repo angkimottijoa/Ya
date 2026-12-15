@@ -6,7 +6,7 @@ import { getState } from "./state.js";
 import { isStunned } from "./status.js";
 import { CFG } from "./config.js";
 import { BEAST, startMobMove, isFree, mobStrike } from "./mobs.js";
-import { now, alive, flat, facing, rightOf, knock, sfx, effect, health, shake, after, starburst, streak, ring, embers } from "./util.js";
+import { foundNear, rescanOn, nearestPlayer, now, alive, flat, facing, rightOf, knock, sfx, effect, health, shake, after, starburst, streak, ring, embers } from "./util.js";
 
 const VOID = { main: [0.78, 0.22, 1], alt: [1, 0.5, 0.9], deep: [0.22, 0, 0.36] };
 const RAGE = { main: [1, 0.1, 0.45], alt: [1, 0.6, 0.15], deep: [0.4, 0, 0.1] };          // second phase
@@ -193,19 +193,12 @@ function nextStep(mob, target, b) {
   if (name === "slam") slam(mob, target, b, wait); else if (name === "rift") rift(mob, target, b, wait); else act(mob, target, b, name, wait);
 }
 
+rescanOn("beast", BEAST);
 /** Runs every tick from main.js. Each beast fights the nearest player. */
 export function tickBeasts(t) {
   if (t % 2) return;
-  const best = new Map();
-  for (const player of world.getAllPlayers()) {
-    let near;
-    try { near = player.dimension.getEntities({ location: player.location, maxDistance: 22, type: BEAST }); } catch { continue; }
-    for (const mob of near) {
-      if (!alive(mob)) continue;
-      const d = Math.hypot(player.location.x - mob.location.x, player.location.z - mob.location.z), cur = best.get(mob.id);
-      if (!cur || d < cur.d) best.set(mob.id, { mob, player, d });
-    }
-  }
+  const best = foundNear("beast", t, 20, 22, { type: BEAST });                // (looked for once a second; the nearest player is checked every time)
+  for (const v of best.values()) v.player = nearestPlayer(v.mob, 22) ?? v.player;
   for (const { mob, player } of best.values()) { try { think(mob, player, t); } catch (err) { console.warn(`[Bladework] ravener: ${err}`); } }
   if (t % 400 === 0) for (const id of brains.keys()) if (!best.has(id)) brains.delete(id);
 }

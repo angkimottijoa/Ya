@@ -8,7 +8,7 @@ import { getState } from "./state.js";
 import { TITANS, REACH } from "./config.js";
 import { mobStrike } from "./mobs.js";
 import { TITAN } from "./titan_data.js";
-import { now, alive, sfx, effect, health, shake, after, starburst, streak, ring, embers, mark, knock, clash, strokeArc, STRIKE } from "./util.js";
+import { foundNear, anyFound, rescanOn, now, alive, sfx, effect, health, shake, after, starburst, streak, ring, embers, mark, knock, clash, strokeArc, STRIKE } from "./util.js";
 import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
 import { CLASSES } from "./moves.js";
@@ -1124,6 +1124,7 @@ function roar(mob, b, ult) {
 }
 /** A player has just begun a swing. A giant that is free may step out of it, and answer. */
 REACH.react = (player, t) => {
+  if (!anyFound("titan")) return;                                // (no giant about: no query)
   let near; try { near = player.dimension.getEntities({ location: player.location, maxDistance: 10, families: ["bw_titan"] }); } catch { return; }
   const vd = (() => { try { return player.getViewDirection(); } catch { return { x: 0, y: 0, z: 1 }; } })();
   for (const mob of near) {
@@ -1318,17 +1319,12 @@ function think(mob, t) {
   choose(mob, b, tg, t);
 }
 
+rescanOn("titan", ...TITANS);
 /** Runs every tick from main.js. */
 export function tickTitans(t) {
-  const seen = new Set();
-  for (const player of world.getAllPlayers()) {
-    let near;
-    try { near = player.dimension.getEntities({ location: player.location, maxDistance: 64, families: ["bw_titan"] }); } catch { continue; }
-    for (const mob of near) {
-      if (seen.has(mob.id) || !alive(mob)) continue;
-      seen.add(mob.id);
-      try { think(mob, t); } catch (err) { console.warn(`[Bladework] titan: ${err} ${err?.stack ?? ""}`); }
-    }
+  const seen = foundNear("titan", t, 20, 64, { families: ["bw_titan"] });      // (looked for once a second; the ones found think every tick)
+  for (const { mob } of seen.values()) {
+    try { think(mob, t); } catch (err) { console.warn(`[Bladework] titan: ${err} ${err?.stack ?? ""}`); }
   }
   if (t % 400 === 0) for (const id of brains.keys()) if (!seen.has(id)) brains.delete(id);
 }

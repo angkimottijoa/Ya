@@ -19,7 +19,8 @@ for (const type of ["bw:thorn_king", "bw:coil_sovereign"]) {
   // 1. waves, one at a time against a still player (the giant faces +z: rot 0)
   const waveCase = (o, px, pz, py = 0) => {
     reset(); const p = spawnP(px, pz); p.location.y = py; const m = new Entity(type, 0, 0, 5000); m.rot = { x: 0, y: 0 };
-    tick(1); const b = TITAN_TEST.brains.get(m.id); b.yaw = 0; b.state = "enter"; b.until = system.currentTick + 999;   // (frozen: only the wave acts)
+    tick(21); const b = TITAN_TEST.brains.get(m.id);       // (a giant is found within a second: in the game its spawn event makes it at once)
+    b.yaw = 0; b.state = "enter"; b.until = system.currentTick + 999;   // (frozen: only the wave acts)
     const h0 = p.hp; TITAN_TEST.wave(m, b, o);
     for (let i = 0; i < 30; i++) { p.location.y = py; tick(1); }
     log.length = 0; return h0 - p.hp;

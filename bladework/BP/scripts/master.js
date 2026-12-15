@@ -5,7 +5,7 @@ import { getState } from "./state.js";
 import { isStunned } from "./status.js";
 import { CFG } from "./config.js";
 import { MASTER, startMobMove, isFree, mobAnim, setMasterParryHandler } from "./mobs.js";
-import { now, alive, flat, facing, rightOf, hurl, sfx, effect, health, after, starburst, streak, ring, embers } from "./util.js";
+import { foundNear, rescanOn, nearestPlayer, now, alive, flat, facing, rightOf, hurl, sfx, effect, health, after, starburst, streak, ring, embers } from "./util.js";
 
 const GOLD = { main: [1, 0.8, 0.25], alt: [1, 1, 0.85], deep: [0.6, 0.35, 0.05] };
 const BLOOD = { main: [1, 0.12, 0.18], alt: [1, 0.55, 0.2], deep: [0.4, 0, 0.05] };      // second phase
@@ -158,18 +158,13 @@ setMasterParryHandler((mob, player) => {
   if (alive(mob) && alive(player)) { b.next = now(); act(mob, player, b, "counter", 12); }
 });
 
+rescanOn("master", MASTER);
 /** Runs every tick from main.js. */
 export function tickMasters(t) {
   if (t % 2) return;
-  const seen = new Set();
-  for (const player of world.getAllPlayers()) {
-    let near;
-    try { near = player.dimension.getEntities({ location: player.location, maxDistance: 20, type: MASTER }); } catch { continue; }
-    for (const mob of near) {
-      if (seen.has(mob.id) || !alive(mob)) continue;
-      seen.add(mob.id);
-      try { think(mob, player, t); } catch (err) { console.warn(`[Bladework] blademaster: ${err}`); }
-    }
+  const seen = foundNear("master", t, 20, 20, { type: MASTER });             // (looked for once a second; the nearest player is checked every time)
+  for (const v of seen.values()) {
+    try { think(v.mob, nearestPlayer(v.mob, 20) ?? v.player, t); } catch (err) { console.warn(`[Bladework] blademaster: ${err}`); }
   }
   if (t % 400 === 0) for (const id of brains.keys()) if (!seen.has(id)) brains.delete(id);
 }

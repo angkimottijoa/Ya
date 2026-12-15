@@ -1,4 +1,4 @@
-import { EquipmentSlot } from "@minecraft/server";
+import { system, EquipmentSlot } from "@minecraft/server";
 import { CUSTOM_WEAPONS } from "./generated_weapons.js";
 import { rpgOn, RPG_WEAPONS, rpgPower } from "./rpg.js";
 
@@ -23,8 +23,18 @@ export function heldItem(player) {
   catch { return undefined; }
 }
 
-/** Weapon info for whatever the player holds, or null when it is not a combat item. */
+/** Weapon info for whatever the player holds, or null when it is not a combat item.
+ *  Lag: read once per player per tick (the main loop, the defence, the attack and the events of one tick share it). */
+const MEMO = new Map();
 export function classify(player) {
+  let id; try { id = player.id; } catch { return classifyNow(player); }
+  const t = system.currentTick, m = MEMO.get(id);
+  if (m && m.t === t) return m.w;
+  const w = classifyNow(player);
+  MEMO.set(id, { t, w }); if (MEMO.size > 64) for (const [k, v] of MEMO) if (v.t !== t) MEMO.delete(k);
+  return w;
+}
+function classifyNow(player) {
   const item = heldItem(player);
   if (!item) return null;
   if (item.typeId === "minecraft:bow") return { cls: "bow", dmg: 0, fire: 0, item, shield: false };
