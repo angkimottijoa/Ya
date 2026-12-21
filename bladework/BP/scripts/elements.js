@@ -750,7 +750,7 @@ export function azureDebris(dim, centre, S, T, radius, sweep, big, floorY) {
       after(Math.min(12, tk + 3 + Math.round(fall * 0.45 + Math.random() * 2)), () => strike(a, { x: q.x, z: q.z }, tan, false));
     }
   }
-  for (const q of knots) if (q < turn) after(tickAt(q) + 1, () => {      // (the end has its own, below)        // at the tips and knots, the water bursts apart: a handful of shards as wide as the ribbon, and a fan
+  for (const q of knots) if (q < turn && at(q, radius * 0.9).y >= floorY + 0.3) after(tickAt(q) + 1, () => {      // (the end has its own, below)        // at the tips and knots, the water bursts apart: a handful of shards as wide as the ribbon, and a fan
     const [o, t] = dirs(q);
     for (let j = 0, m = 2 + Math.floor(Math.random() * 2); j < m; j++) piece("chunk", at(q + rnd(-0.12, 0.05), radius * rnd(0.82, 1.02)), mix(o, t, 1, rnd(-0.2, 0.7), 0.25, 0.5), rnd(0.4, 0.6), rnd(1.5, 3.5), rnd(0.45, 0.65));
     piece("fan", at(q, radius * 0.95), mix(t, o, 0.8, 0.6, 0.1), rnd(1.0, 1.3), rnd(4, 6), 0.4);
