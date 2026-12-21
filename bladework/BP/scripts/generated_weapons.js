@@ -36,5 +36,220 @@ export const CUSTOM_WEAPONS = {
   "cls": "frost",
   "dmg": 10,
   "el": "frost"
+ },
+ "bw:qi_crane": {
+  "cls": "longsword",
+  "dmg": 8,
+  "qi": "crane"
+ },
+ "bw:qi_galaxy": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "galaxy"
+ },
+ "bw:qi_lotus": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "lotus"
+ },
+ "bw:qi_lotus_bloom": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "lotus_bloom"
+ },
+ "bw:qi_qilin": {
+  "cls": "spear",
+  "dmg": 8,
+  "qi": "qilin"
+ },
+ "bw:qi_qilin_hoof": {
+  "cls": "spear",
+  "dmg": 8,
+  "qi": "qilin_hoof"
+ },
+ "bw:qi_ninetails": {
+  "cls": "saber",
+  "dmg": 8,
+  "qi": "ninetails"
+ },
+ "bw:qi_whale": {
+  "cls": "greatsword",
+  "dmg": 8,
+  "qi": "whale"
+ },
+ "bw:qi_ink": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "ink"
+ },
+ "bw:qi_ink_seal": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "ink_seal"
+ },
+ "bw:qi_butterfly": {
+  "cls": "dagger",
+  "dmg": 8,
+  "qi": "butterfly"
+ },
+ "bw:qi_butterfly_wing": {
+  "cls": "dagger",
+  "dmg": 8,
+  "qi": "butterfly_wing"
+ },
+ "bw:qi_aurora": {
+  "cls": "longsword",
+  "dmg": 8,
+  "qi": "aurora"
+ },
+ "bw:qi_glassrose": {
+  "cls": "saber",
+  "dmg": 8,
+  "qi": "glassrose"
+ },
+ "bw:qi_wind": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "wind"
+ },
+ "bw:qi_chain": {
+  "cls": "longsword",
+  "dmg": 8,
+  "qi": "chain"
+ },
+ "bw:qi_earth": {
+  "cls": "greatsword",
+  "dmg": 8,
+  "qi": "earth"
+ },
+ "bw:qi_venom": {
+  "cls": "dagger",
+  "dmg": 8,
+  "qi": "venom"
+ },
+ "bw:qi_mirror": {
+  "cls": "saber",
+  "dmg": 8,
+  "qi": "mirror"
+ },
+ "bw:qi_sand": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "sand"
+ },
+ "bw:qi_magma": {
+  "cls": "greatsword",
+  "dmg": 8,
+  "qi": "magma"
+ },
+ "bw:qi_smoke": {
+  "cls": "dagger",
+  "dmg": 8,
+  "qi": "smoke"
+ },
+ "bw:qi_swordrain": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "swordrain"
+ },
+ "bw:qi_resonance": {
+  "cls": "longsword",
+  "dmg": 8,
+  "qi": "resonance"
+ },
+ "bw:qi_magnet": {
+  "cls": "axe",
+  "dmg": 8,
+  "qi": "magnet"
+ },
+ "bw:qi_silk": {
+  "cls": "saber",
+  "dmg": 8,
+  "qi": "silk"
+ },
+ "bw:qi_paper": {
+  "cls": "dagger",
+  "dmg": 8,
+  "qi": "paper"
+ },
+ "bw:qi_thorn": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "thorn"
+ },
+ "bw:qi_obsidian": {
+  "cls": "greatsword",
+  "dmg": 8,
+  "qi": "obsidian"
+ },
+ "bw:qi_soul": {
+  "cls": "longsword",
+  "dmg": 8,
+  "qi": "soul"
+ },
+ "bw:qi_gravity": {
+  "cls": "mace",
+  "dmg": 8,
+  "qi": "gravity"
+ },
+ "bw:qi_prism": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "prism"
+ },
+ "bw:qi_cloud": {
+  "cls": "longsword",
+  "dmg": 8,
+  "qi": "cloud"
+ },
+ "bw:qi_clockwork": {
+  "cls": "axe",
+  "dmg": 8,
+  "qi": "clockwork"
+ },
+ "bw:qi_moon": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "moon"
+ },
+ "bw:qi_flash": {
+  "cls": "saber",
+  "dmg": 8,
+  "qi": "flash"
+ },
+ "bw:qi_crimson": {
+  "cls": "longsword",
+  "dmg": 8,
+  "qi": "crimson"
+ },
+ "bw:qi_petal": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "petal"
+ },
+ "bw:qi_void": {
+  "cls": "greatsword",
+  "dmg": 8,
+  "qi": "void"
+ },
+ "bw:qi_flame": {
+  "cls": "longsword",
+  "dmg": 8,
+  "qi": "flame"
+ },
+ "bw:qi_radiant": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "radiant"
+ },
+ "bw:qi_radiant_cross": {
+  "cls": "sword",
+  "dmg": 8,
+  "qi": "radiant_cross"
+ },
+ "bw:qi_blackdragon": {
+  "cls": "saber",
+  "dmg": 8,
+  "qi": "blackdragon"
  }
 };

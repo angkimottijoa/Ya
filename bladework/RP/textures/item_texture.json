@@ -26,6 +26,135 @@
   "bw_frost_greatsword": {
    "textures": "textures/items/bw_frost_greatsword"
   },
+  "bw_qi_crane": {
+   "textures": "textures/items/bw_qi_crane"
+  },
+  "bw_qi_galaxy": {
+   "textures": "textures/items/bw_qi_galaxy"
+  },
+  "bw_qi_lotus": {
+   "textures": "textures/items/bw_qi_lotus"
+  },
+  "bw_qi_lotus_bloom": {
+   "textures": "textures/items/bw_qi_lotus_bloom"
+  },
+  "bw_qi_qilin": {
+   "textures": "textures/items/bw_qi_qilin"
+  },
+  "bw_qi_qilin_hoof": {
+   "textures": "textures/items/bw_qi_qilin_hoof"
+  },
+  "bw_qi_ninetails": {
+   "textures": "textures/items/bw_qi_ninetails"
+  },
+  "bw_qi_whale": {
+   "textures": "textures/items/bw_qi_whale"
+  },
+  "bw_qi_ink": {
+   "textures": "textures/items/bw_qi_ink"
+  },
+  "bw_qi_ink_seal": {
+   "textures": "textures/items/bw_qi_ink_seal"
+  },
+  "bw_qi_butterfly": {
+   "textures": "textures/items/bw_qi_butterfly"
+  },
+  "bw_qi_butterfly_wing": {
+   "textures": "textures/items/bw_qi_butterfly_wing"
+  },
+  "bw_qi_aurora": {
+   "textures": "textures/items/bw_qi_aurora"
+  },
+  "bw_qi_glassrose": {
+   "textures": "textures/items/bw_qi_glassrose"
+  },
+  "bw_qi_wind": {
+   "textures": "textures/items/bw_qi_wind"
+  },
+  "bw_qi_chain": {
+   "textures": "textures/items/bw_qi_chain"
+  },
+  "bw_qi_earth": {
+   "textures": "textures/items/bw_qi_earth"
+  },
+  "bw_qi_venom": {
+   "textures": "textures/items/bw_qi_venom"
+  },
+  "bw_qi_mirror": {
+   "textures": "textures/items/bw_qi_mirror"
+  },
+  "bw_qi_sand": {
+   "textures": "textures/items/bw_qi_sand"
+  },
+  "bw_qi_magma": {
+   "textures": "textures/items/bw_qi_magma"
+  },
+  "bw_qi_smoke": {
+   "textures": "textures/items/bw_qi_smoke"
+  },
+  "bw_qi_swordrain": {
+   "textures": "textures/items/bw_qi_swordrain"
+  },
+  "bw_qi_resonance": {
+   "textures": "textures/items/bw_qi_resonance"
+  },
+  "bw_qi_magnet": {
+   "textures": "textures/items/bw_qi_magnet"
+  },
+  "bw_qi_silk": {
+   "textures": "textures/items/bw_qi_silk"
+  },
+  "bw_qi_paper": {
+   "textures": "textures/items/bw_qi_paper"
+  },
+  "bw_qi_thorn": {
+   "textures": "textures/items/bw_qi_thorn"
+  },
+  "bw_qi_obsidian": {
+   "textures": "textures/items/bw_qi_obsidian"
+  },
+  "bw_qi_soul": {
+   "textures": "textures/items/bw_qi_soul"
+  },
+  "bw_qi_gravity": {
+   "textures": "textures/items/bw_qi_gravity"
+  },
+  "bw_qi_prism": {
+   "textures": "textures/items/bw_qi_prism"
+  },
+  "bw_qi_cloud": {
+   "textures": "textures/items/bw_qi_cloud"
+  },
+  "bw_qi_clockwork": {
+   "textures": "textures/items/bw_qi_clockwork"
+  },
+  "bw_qi_moon": {
+   "textures": "textures/items/bw_qi_moon"
+  },
+  "bw_qi_flash": {
+   "textures": "textures/items/bw_qi_flash"
+  },
+  "bw_qi_crimson": {
+   "textures": "textures/items/bw_qi_crimson"
+  },
+  "bw_qi_petal": {
+   "textures": "textures/items/bw_qi_petal"
+  },
+  "bw_qi_void": {
+   "textures": "textures/items/bw_qi_void"
+  },
+  "bw_qi_flame": {
+   "textures": "textures/items/bw_qi_flame"
+  },
+  "bw_qi_radiant": {
+   "textures": "textures/items/bw_qi_radiant"
+  },
+  "bw_qi_radiant_cross": {
+   "textures": "textures/items/bw_qi_radiant_cross"
+  },
+  "bw_qi_blackdragon": {
+   "textures": "textures/items/bw_qi_blackdragon"
+  },
   "bw_combat_codex": {
    "textures": "textures/items/bw_combat_codex"
   }
