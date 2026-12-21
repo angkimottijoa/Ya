@@ -6,19 +6,22 @@ import { MolangVariableMap } from "@minecraft/server";
 import { QI } from "./qi_data.js";
 import { alive, facing, rightOf, after, sfx } from "./util.js";
 
+// lookat_direction lays the picture's +y on the camera's side of its +x: travelling left, it would be upside down. FLIP 1 turns
+// those over (bw:qi_<name><v>f, the picture flipped top to bottom); -1 if the game proves the other way round (untested).
+const FLIP = 1;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const unit = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
 const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
 
 /** One picture of `name` (variant `v`) centred on `at`, lying along `dir`, `len` blocks long; moving along `move` at `speed`, with `acc`. */
-export function picture(dim, name, v, at, dir, len, { move = null, speed = 0, acc = null, life = null, bare = false } = {}) {
+export function picture(dim, name, v, at, dir, len, { move = null, speed = 0, acc = null, life = null, bare = false, flip = false } = {}) {
   const q = QI[name]; if (!q) return;
   const m = new MolangVariableMap(), d = unit(dir), mv = move ? unit(move) : d, set = (k, x) => m.setFloat(`variable.${k}`, x);
   set("dx", d.x); set("dy", d.y); set("dz", d.z);
   set("mx", mv.x); set("my", mv.y); set("mz", mv.z);
   set("speed", speed); set("size", len); set("life", life ?? q.life);
   set("ax", acc?.x ?? 0); set("ay", acc?.y ?? 0); set("az", acc?.z ?? 0);
-  try { dim.spawnParticle(`bw:qi_${name}${Math.min(v, q.v - 1)}`, at, m); } catch { /* unloaded, or an older pack */ }
+  try { dim.spawnParticle(`bw:qi_${name}${Math.min(v, q.v - 1)}${flip && q.face === "along" ? "f" : ""}`, at, m); } catch { /* unloaded, or an older pack */ }
   if (!bare && q.pieces) companions(dim, name, at, d, len, move && speed ? { v: mv, speed, acc } : null);
 }
 
@@ -89,8 +92,10 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
   const q = QI[name]; if (!q || !alive(player)) return;
   const b = q.beh, step = (cur.step ?? 0) + 1;
   const plain = b.every && !b.every.includes(step) && !cur.isSkill;       // (its behaviour only on those blows of the chain: the rest just lie along the cut)
+  if (plain && depth > 0) return;                                          // (a paired qi with its own blows: on the others, none of it)
   const dim = player.dimension, f = facing(player), r = rightOf(f), o = player.location;
   const W = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
+  const pic = (n, v, at_, d_, ln, o = {}) => picture(dim, n, v, at_, d_, ln, { ...o, flip: FLIP * (d_.x * r.x + d_.z * r.z) < -0.05 });   // (a cut going right to left: its picture turned over, so its top stays up)
   const D = p => unit({ x: r.x * p[0] + f.x * p[2], y: p[1], z: r.z * p[0] + f.z * p[2] });
   const cut = cutOf(s), big = cur.isSkill || cur.move?.heavy ? 1.15 : 1;
   const len = q.len * Math.min(1.5, Math.max(0.75, cut.scale)) * big, at = W(cut.c), dir = D(cut.d);
@@ -108,7 +113,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       const sp = b.speed ?? 12, range = b.range ?? 10;
       if (b.b === "fly") {
         const life = Math.min(q.life, range / sp + 0.15);
-        picture(dim, name, v0, at, dir, len, { move: fwd, speed: sp, life });
+        pic(name, v0, at, dir, len, { move: fwd, speed: sp, life });
         const hit = new Set(); let pierced = 0;
         for (let k = 1; k <= Math.ceil(life * 20); k++) after(k, () => {
           if (pierced > (b.pierce ?? 1)) return;
@@ -117,7 +122,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
         });
       } else {
         const a = sp * sp / (2 * range), T = 2 * sp / a;           // out to `range`, and back again
-        picture(dim, name, v0, at, dir, len, { move: fwd, speed: sp, acc: add({ x: 0, y: 0, z: 0 }, fwd, -a), life: Math.min(T, q.life * 3) });
+        pic(name, v0, at, dir, len, { move: fwd, speed: sp, acc: add({ x: 0, y: 0, z: 0 }, fwd, -a), life: Math.min(T, q.life * 3) });
         const out = new Set(), back = new Set();
         for (let k = 1; k <= Math.ceil(T * 20); k++) after(k, () => {
           const t = k / 20, x = sp * t - a * t * t / 2, p = add(at, fwd, x);
@@ -127,21 +132,21 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       break;
     }
     case "delay": {
-      picture(dim, name, 0, at, dir, len);
-      after(b.ticks ?? 8, () => { picture(dim, name, 1, at, dir, len); strikeNear(at, len * 0.5, 1.4); sfx(player, "bw.clash", 0.8, 1.4); });
+      pic(name, 0, at, dir, len);
+      after(b.ticks ?? 8, () => { pic(name, 1, at, dir, len); strikeNear(at, len * 0.5, 1.4); sfx(player, "bw.clash", 0.8, 1.4); });
       break;
     }
     case "echo": {
-      picture(dim, name, v0, at, dir, len);
+      pic(name, v0, at, dir, len);
       const mc = [-cut.c[0], cut.c[1], cut.c[2]], md = [-cut.d[0], cut.d[1], cut.d[2]];
-      after(b.ticks ?? 10, () => { if (!alive(player)) return; picture(dim, name, v0, W(mc), D(md), len); strikeNear(W(mc), len * 0.45, 0.8); });
+      after(b.ticks ?? 10, () => { if (!alive(player)) return; pic(name, v0, W(mc), D(md), len); strikeNear(W(mc), len * 0.45, 0.8); });
       break;
     }
     case "fall": {
       const n = b.count ?? 5, h = b.height ?? 6, life = q.life, sp = h / Math.max(0.2, life * 0.55);
       for (let i = 0; i < n; i++) after(i * 2, () => {
         const g = W([rnd(-2.2, 2.2), 0, rnd(1.5, 5)]), top = { x: g.x, y: g.y + h, z: g.z };
-        picture(dim, name, i % q.v, top, { x: 0, y: -1, z: 0 }, len, { move: { x: 0, y: -1, z: 0 }, speed: sp, life });
+        pic(name, i % q.v, top, { x: 0, y: -1, z: 0 }, len, { move: { x: 0, y: -1, z: 0 }, speed: sp, life });
         after(Math.round(h / sp * 20), () => strikeNear(g, 1.3, 0.7));
       });
       break;
@@ -149,7 +154,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
     case "ground": {
       const sp = b.speed ?? 10, range = b.range ?? 10, life = Math.min(q.life * 1.5, range / sp + 0.1);
       const g = add(W([0, 0, 1.2]), { x: 0, y: 0.25, z: 0 });
-      picture(dim, name, v0, g, fwd, len, { move: fwd, speed: sp, life });
+      pic(name, v0, g, fwd, len, { move: fwd, speed: sp, life });
       const hit = new Set();
       for (let k = 1; k <= Math.ceil(life * 20); k++) after(k, () => strikeNear(add(g, fwd, sp * k / 20), 1.4, 1, hit));
       break;
@@ -159,14 +164,14 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       for (let i = 0; i < n; i++) {
         const u = rnd(-0.5, 0.5), p = add(at, dir, u * len);
         const mv = unit({ x: dir.x * rnd(-0.3, 0.3) + rnd(-1, 1), y: rnd(-0.2, 1), z: dir.z * rnd(-0.3, 0.3) + rnd(-1, 1) });
-        picture(dim, name, i % q.v, p, mv, len, { move: mv, speed: sp * rnd(0.5, 1.2) });
+        pic(name, i % q.v, p, mv, len, { move: mv, speed: sp * rnd(0.5, 1.2) });
       }
       if (depth === 0) strikeNear(at, len * 0.6 + 1, 0.5);
       break;
     }
     case "ring": {
       const c = b.at === "self" ? add(o, { x: 0, y: 1.1, z: 0 }) : W([0, 1.25, 2.4]);
-      picture(dim, name, v0, c, fwd, len);
+      pic(name, v0, c, fwd, len);
       strikeNear(c, len * 0.5, 0.8);
       break;
     }
@@ -176,12 +181,12 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       for (const [i, along, ln, fan, delay] of b.layout ?? [[0, 0, 1, 0, 0]]) {
         const fa = fan * Math.PI / 180, dd = unit(add({ x: dir.x * Math.cos(fa), y: dir.y * Math.cos(fa), z: dir.z * Math.cos(fa) }, ac, Math.sin(fa)));
         const p = add(add(at, dir, along * len), ac, i * 0.15 * len);
-        after(Math.max(1, delay), () => picture(dim, name, Math.floor(Math.random() * q.v), p, dd, len * ln));
+        after(Math.max(1, delay), () => pic(name, Math.floor(Math.random() * q.v), p, dd, len * ln));
       }
       break;
     }
     default:                                                   // "stay": it lies where it was cut
-      picture(dim, name, v0, at, dir, len);
+      pic(name, v0, at, dir, len);
   }
   if (b.pair && depth === 0) qiCut(player, cur, s, help, b.pair, 1);
 }

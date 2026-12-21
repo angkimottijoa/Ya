@@ -672,7 +672,8 @@ for n_, q_ in qiart.QI.items():
                    "base_UV": [0, 0], "size_UV": [q_["W"] * qiart.SCALE, q_["H"] * qiart.SCALE], "step_UV": [q_["W"] * qiart.SCALE, 0],
                    "max_frame": q_["N"], "stretch_to_lifetime": True}}}
         if q_["face"] == "along": bb_["direction"] = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
-        particle(f"bw:qi_{n_}{v_}", {
+        for fl_ in (["", "f"] if q_["face"] == "along" else [""]):     # (and turned over, for a cut going right to left)
+          particle(f"bw:qi_{n_}{v_}{fl_}", {
             "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
             "minecraft:emitter_shape_point": {"direction": ["variable.mx", "variable.my", "variable.mz"]},
             "minecraft:particle_initial_speed": "variable.speed",
@@ -680,7 +681,7 @@ for n_, q_ in qiart.QI.items():
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
             "minecraft:particle_appearance_billboard": bb_,
             "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, 1]}},
-            tex=f"bw_qi_{n_}{v_}", material="particles_add" if q_["material"] == "add" else "particles_blend")
+            tex=f"bw_qi_{n_}{v_}{fl_}", material="particles_add" if q_["material"] == "add" else "particles_blend")
 for n_, pcs_ in qiart.PIECES.items():       # each qi's companions: small pictures thrown off it (qiart.piece)
     for pc_ in pcs_:
         for v_ in range(pc_["V"]):

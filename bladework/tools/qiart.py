@@ -286,6 +286,8 @@ def write(folder):
     for name in QI:
         for v, fr in enumerate(render(name)):
             Image.fromarray(sheet(fr), "RGBA").save(os.path.join(folder, f"bw_qi_{name}{v}.png"))
+            if QI[name]["face"] == "along":       # (turned over, for a cut going right to left: qi.js FLIP)
+                Image.fromarray(sheet([np.ascontiguousarray(f[::-1]) for f in fr]), "RGBA").save(os.path.join(folder, f"bw_qi_{name}{v}f.png"))
     for qi, pcs in PIECES.items():
         for pc in pcs:
             for v, fr in enumerate(render_piece(pc)):
@@ -330,6 +332,7 @@ def play(q, fr, path):
             bg[int(Hd * 0.66):, :, :3] = (70, 100, 58)
             scene = Image.fromarray(bg, "RGBA")
             f = fr[min(len(fr) - 1, k % len(fr))][min(q["N"] - 1, int(t * q["N"]))]
+            if q["face"] == "along" and 90 < ang % 360 < 270: f = f[::-1]     # (in play a right-to-left cut shows its picture turned over: qi.js FLIP)
             im = Image.fromarray(f, "RGBA")
             L = q["length"] * PX
             hgt = L * q["H"] / q["W"]
