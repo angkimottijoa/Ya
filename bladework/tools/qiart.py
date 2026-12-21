@@ -212,9 +212,12 @@ TESTS = {}      # name: (English, Korean, sword kind, blade tint (r, g, b), icon
 
 
 def register(name, painter, W, H, N=12, V=1, face="along", life=0.8, length=3.0, material="blend", beh=None,
-             en="", ko="", kind="sword", tint=(1, 1, 1), icon=("#ffffff", "#cccccc", "#666666"), tier="A", module=None):
+             en="", ko="", kind="sword", tint=(1, 1, 1), icon=("#ffffff", "#cccccc", "#666666"), tier="A", module=None,
+             own_flip=False):
+    """own_flip: the painter draws the turned-over picture itself (q["flip"] is True) instead of the frames being
+    mirrored top-to-bottom - for a qi with lettering or a mark that must not read back to front (a seal, a glyph)."""
     QI[name] = dict(name=name, painter=painter, W=W, H=H, N=N, V=V, face=face, life=life, length=length, material=material,
-                    beh=beh or {"b": "stay"}, module=module)
+                    beh=beh or {"b": "stay"}, module=module, own_flip=own_flip)
     TESTS[name] = dict(en=en, ko=ko, kind=kind, tint=tint, icon=icon, tier=tier)
 
 
@@ -263,12 +266,14 @@ def load():
     return QI
 
 
-def render(name):
-    """All frames of every variant: (V, N) list of uint8 frames."""
+def render(name, flip=False):
+    """All frames of every variant: (V, N) list of uint8 frames. flip: the turned-over picture (a right-to-left cut)."""
     q = QI[name]; out = []
+    if flip and not q.get("own_flip"):
+        return [[np.ascontiguousarray(f[::-1]) for f in fr] for fr in render(name)]
     for v in range(q["V"]):
         random.seed(hash((name, v)) & 0xFFFF)
-        fr = q["painter"](dict(q, v=v))
+        fr = q["painter"](dict(q, v=v, flip=bool(flip)))
         assert len(fr) == q["N"], f"{name}: {len(fr)} frames, expected {q['N']}"
         exp = (int(q["H"] * SCALE), int(q["W"] * SCALE), 4)
         for f in fr: assert f.shape == exp, f"{name}: frame {f.shape}, expected {exp}"
@@ -285,10 +290,13 @@ def write(folder):
     from PIL import Image
     load()
     for name in QI:
-        for v, fr in enumerate(render(name)):
+        frs = render(name)
+        for v, fr in enumerate(frs):
             Image.fromarray(sheet(fr), "RGBA").save(os.path.join(folder, f"bw_qi_{name}{v}.png"))
-            if QI[name]["face"] == "along":       # (turned over, for a cut going right to left: qi.js FLIP)
-                Image.fromarray(sheet([np.ascontiguousarray(f[::-1]) for f in fr]), "RGBA").save(os.path.join(folder, f"bw_qi_{name}{v}f.png"))
+        if QI[name]["face"] == "along":           # (turned over, for a cut going right to left: qi.js FLIP)
+            ffs = render(name, flip=True) if QI[name].get("own_flip") else [[np.ascontiguousarray(f[::-1]) for f in fr] for fr in frs]
+            for v, fr in enumerate(ffs):
+                Image.fromarray(sheet(fr), "RGBA").save(os.path.join(folder, f"bw_qi_{name}{v}f.png"))
     for qi, pcs in PIECES.items():
         for pc in pcs:
             for v, fr in enumerate(render_piece(pc)):
@@ -333,7 +341,11 @@ def play(q, fr, path):
             bg[int(Hd * 0.66):, :, :3] = (70, 100, 58)
             scene = Image.fromarray(bg, "RGBA")
             f = fr[min(len(fr) - 1, k % len(fr))][min(q["N"] - 1, int(t * q["N"]))]
-            if q["face"] == "along" and 90 < ang % 360 < 270: f = f[::-1]     # (in play a right-to-left cut shows its picture turned over: qi.js FLIP)
+            if q["face"] == "along" and 90 < ang % 360 < 270:                 # (in play a right-to-left cut shows its picture turned over: qi.js FLIP)
+                if q.get("own_flip"):
+                    if "_ffr" not in q: q["_ffr"] = render(q["name"], flip=True)
+                    f = q["_ffr"][min(len(fr) - 1, k % len(fr))][min(q["N"] - 1, int(t * q["N"]))]
+                else: f = f[::-1]
             im = Image.fromarray(f, "RGBA")
             L = q["length"] * PX
             hgt = L * q["H"] / q["W"]
