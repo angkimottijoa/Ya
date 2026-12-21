@@ -363,7 +363,7 @@ def _pieces_at(q, pfr, ang, T, PX, seed, var=0):
             pos = d * (u - 0.5) * L + (-d * 0.3 if pc["at"] == "trail" else 0)
             side = up_n if rng.random() < 0.6 else -up_n
             base = {"in": -side, "out": side, "up": np.array([0, -1.0]), "down": np.array([0, 1.0]), "fwd": d, "back": -d,
-                    "random": np.array([math.cos(rng.uniform(0, 6.283)), math.sin(rng.uniform(0, 6.283))])}[pc["dir"]]
+                    "random": (lambda a_: np.array([math.cos(a_), math.sin(a_)]))(rng.uniform(0, 6.283))}[pc["dir"]]
             j = rng.uniform(-math.pi, math.pi) * pc["spread"] * 0.5; c_, s_ = math.cos(j), math.sin(j)
             dv = np.array([base[0] * c_ - base[1] * s_, base[0] * s_ + base[1] * c_])
             sp, sz, lf = rng.uniform(*pc["speed"]), rng.uniform(*pc["size"]), rng.uniform(*pc["life"])

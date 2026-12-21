@@ -157,7 +157,8 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
     case "ground": {
       const sp = b.speed ?? 10, range = b.range ?? 10, life = Math.min(q.life * 1.5, range / sp + 0.1);
       const g = add(W([0, 0, 1.2]), { x: 0, y: 0.25, z: 0 });
-      pic(name, v0, g, fwd, len, { move: fwd, speed: sp, life });
+      const hd = Math.hypot(dir.x, dir.z) > 0.3 ? unit({ x: dir.x, y: 0, z: dir.z }) : r;   // (it stands across its path, as the blade crossed: a wall rolling on, not a line seen end-on)
+      pic(name, v0, g, hd, len, { move: fwd, speed: sp, life });
       const hit = new Set();
       for (let k = 1; k <= Math.ceil(life * 20); k++) after(k, () => strikeNear(add(g, fwd, sp * k / 20), 1.4, 1, hit));
       break;
