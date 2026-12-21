@@ -223,18 +223,19 @@ PIECES = {}     # qi name: [piece, ...] - its companion particles (embers, drops
 
 def piece(qi, pname, painter, W, H, N=6, V=2, face="xyz", gravity=0.0, drag=1.5, spin=0.0, material="blend",
           count=6, speed=(1.0, 3.0), size=(0.25, 0.45), life=(0.4, 0.7), at="along", dir="out", spread=0.4,
-          delay=0, stagger=4, chance=1.0):
+          delay=0, stagger=4, chance=1.0, only=None):
     """A companion of qi `qi`: small pictures thrown off it as it plays (painter(q) -> N frames of W*SCALE x H*SCALE,
     like a qi's painter; q has v, W, H, N, name). Each cut spawns `count` (times `chance`) of them:
       at: "along" (anywhere on the cut), "tip" (its far end), "start", "centre", "trail" (behind its middle)
-      dir: "out" (off the cut's face, either side), "up", "down", "fwd" (the way it travels), "back", "random"
+      dir: "out" (off the cut's face, either side), "in" (from off its face, pulled into it), "up", "down", "fwd" (the way it travels), "back", "random"
       spread: how much the direction is jittered (0..1); speed/size/life: (lo, hi) in blocks/s, blocks, seconds
       delay: ticks after the picture appears; stagger: ticks the cut takes to reach its far end (pieces along it
       come off as the edge passes); gravity (blocks/s^2, down) and drag shape the flight; spin: deg/s (xyz only)
-      face: "xyz" (always faces the camera) or "dir" (its +x lies along its flight: streaks, drops, needles)."""
+      face: "xyz" (always faces the camera) or "dir" (its +x lies along its flight: streaks, drops, needles)
+      only: the qi's variants that throw it (e.g. [1]: only its burst picture); None: all."""
     PIECES.setdefault(qi, []).append(dict(qi=qi, name=pname, painter=painter, W=W, H=H, N=N, V=V, face=face, gravity=gravity,
                                           drag=drag, spin=spin, material=material, count=count, speed=speed, size=size,
-                                          life=life, at=at, dir=dir, spread=spread, delay=delay, stagger=stagger, chance=chance))
+                                          life=life, at=at, dir=dir, spread=spread, delay=delay, stagger=stagger, chance=chance, only=only))
 
 
 def render_piece(pc):
@@ -339,13 +340,13 @@ def play(q, fr, path):
             im = im.resize((max(2, int(L)), max(2, int(hgt))), Image.NEAREST)
             if q["face"] == "along": im = im.rotate(ang, expand=True, resample=Image.NEAREST)
             scene.alpha_composite(im, (int(Wd / 2 - im.width / 2), int(Hd * 0.45 - im.height / 2)))
-            for pim, (px, py) in _pieces_at(q, pfr, ang if q["face"] == "along" else 0, t * q["life"], PX, r):
+            for pim, (px, py) in _pieces_at(q, pfr, ang if q["face"] == "along" else 0, t * q["life"], PX, r, k % len(fr)):
                 scene.alpha_composite(pim, (int(Wd / 2 + px - pim.width / 2), int(Hd * 0.45 + py - pim.height / 2)))
             out.paste(scene, (c * Wd, r * Hd))
     out.save(path)
 
 
-def _pieces_at(q, pfr, ang, T, PX, seed):
+def _pieces_at(q, pfr, ang, T, PX, seed, var=0):
     """The companions of qi q at T seconds into a cut lying at `ang` degrees on screen: [(image, (x, y) px from the cut's centre)]."""
     from PIL import Image
     out = []; rng = random.Random(seed * 7919 + 11)
@@ -353,6 +354,7 @@ def _pieces_at(q, pfr, ang, T, PX, seed):
     up_n = n if n[1] < 0 else -n                                   # (the cut's face nearer up)
     L = q["length"]
     for pc in PIECES.get(q["name"], []):
+        if pc.get("only") is not None and var not in pc["only"]: continue
         fr = pfr[pc["name"]]
         cnt = int(pc["count"]) + (1 if rng.random() < pc["count"] % 1 else 0)
         for i in range(cnt):
@@ -360,14 +362,14 @@ def _pieces_at(q, pfr, ang, T, PX, seed):
             u = {"along": rng.random(), "tip": rng.uniform(0.9, 1.0), "start": rng.uniform(0, 0.1), "centre": rng.uniform(0.4, 0.6), "trail": rng.uniform(0.3, 0.7)}[pc["at"]]
             pos = d * (u - 0.5) * L + (-d * 0.3 if pc["at"] == "trail" else 0)
             side = up_n if rng.random() < 0.6 else -up_n
-            base = {"out": side, "up": np.array([0, -1.0]), "down": np.array([0, 1.0]), "fwd": d, "back": -d,
+            base = {"in": -side, "out": side, "up": np.array([0, -1.0]), "down": np.array([0, 1.0]), "fwd": d, "back": -d,
                     "random": np.array([math.cos(rng.uniform(0, 6.283)), math.sin(rng.uniform(0, 6.283))])}[pc["dir"]]
             j = rng.uniform(-math.pi, math.pi) * pc["spread"] * 0.5; c_, s_ = math.cos(j), math.sin(j)
             dv = np.array([base[0] * c_ - base[1] * s_, base[0] * s_ + base[1] * c_])
             sp, sz, lf = rng.uniform(*pc["speed"]), rng.uniform(*pc["size"]), rng.uniform(*pc["life"])
             t0 = (pc["delay"] + u * pc["stagger"]) / 20; age = T - t0; vv = rng.randrange(pc["V"])
             if age < 0 or age > lf: continue
-            p = pos.copy(); vel = dv * sp; dt = 1 / 60
+            p = pos.copy() + (side * sp * lf * 0.55 if pc["dir"] == "in" else 0); vel = dv * sp; dt = 1 / 60   # ("in": from off the cut, pulled into it)
             for _ in range(int(age / dt)): vel = vel + (np.array([0, pc["gravity"]]) - pc["drag"] * vel) * dt; p = p + vel * dt
             f = fr[vv][min(pc["N"] - 1, int(age / lf * pc["N"]))]
             im = Image.fromarray(f, "RGBA"); w = max(2, int(sz * PX)); h = max(2, int(sz * PX * pc["H"] / pc["W"]))
