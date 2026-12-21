@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 6, 0]
-LABEL = "v6.6"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 7, 0]
+LABEL = "v6.7"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -1069,8 +1069,8 @@ LANG["entity.bw:azure_river.name"] = ("Azure Stream", "청룡의 물줄기")
 LANG["entity.bw:azure_flood.name"] = ("Azure Flood", "청룡의 물결")
 import coil3d                                                                    # the Azure Spear's sneak + attack: water coiling round the dash, then driven into the ground
 coil3d.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:azure_coil.name"] = ("Azure Coil", "청룡의 소용돌이")
-import tigerclaw                                                                 # the White Tiger's claw marks (scriptevent bw:claw)
-tigerclaw.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:tiger_claw.name"] = ("Tiger Claw", "백호의 발톱자국")
+import tigermark                                                                 # the White Tiger's claw marks: one picture, three to a swipe (scriptevent bw:claw)
+tigermark.write_data(BP)
 import jujak                                                                     # the Vermilion Bird's art: Ghost Afterimages, Ember Dagger fire, cuts, the bird
 jujak.write(RP, BP); LANG["entity.bw:jujak_ghost.name"] = ("Vermilion Afterimage", "주작의 잔상"); LANG["entity.bw:jujak_river.name"] = ("Vermilion Stream", "주작의 불결")
 import jujakring                                                                 # the Vermilion ring: a 3D band of fire round the foe, wound into a ball, burst

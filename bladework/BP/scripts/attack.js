@@ -584,7 +584,7 @@ export function startAttack(player, st, w) {
   if (!cur.exec && !cur.frenzy) { duelistsReact(player, t); REACH.react?.(player, t); }       // (a giant may step out of it too)
   swingSound(player, cur);
   if (move.claws) move.claws.forEach((c, i) => after(c.t, () => {          // (the White Tiger's Axe: 3D claw marks, not sword-qi)
-    if (alive(player) && st.cur === cur) tigerClaw(player, null, c.dist ?? 2.6, { roll: c.roll, size: c.size, y: c.y, quiet: i > 0 && move.claws[i - 1].t === c.t });
+    if (alive(player) && st.cur === cur) tigerClaw(player, null, c.dist ?? 2.6, { ang: c.ang, size: c.size, y: c.y, quiet: i > 0 && move.claws[i - 1].t === c.t });
   }));
   if (cur.isSkill && move.ambush) ambush(player, elementHelp(player, cur, t), w.dmg);
   else if (cur.isSkill && move.apex) apex(player, elementHelp(player, cur, t), w.dmg);

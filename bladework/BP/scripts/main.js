@@ -182,9 +182,9 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines
-  else if (ev.id === "bw:claw") {                                                                      // the White Tiger's claw marks, on their own (a test): /scriptevent bw:claw <roll> <size>
-    const [roll, size] = (ev.message ?? "").trim().split(/\s+/).map(Number);
-    tigerClaw(player, clawHelp(player), 3, { roll: Number.isFinite(roll) ? roll : 0, size: Number.isFinite(size) && size > 0 ? size : 1 });
+  else if (ev.id === "bw:claw") {                                                                      // the White Tiger's claw marks, on their own (a test): /scriptevent bw:claw <ang> <size>
+    const [ang, size] = (ev.message ?? "").trim() ? ev.message.trim().split(/\s+/).map(Number) : [];
+    tigerClaw(player, clawHelp(player), 3, { ang: Number.isFinite(ang) ? ang : -45, size: Number.isFinite(size) && size > 0 ? size : 1 });
   }
   else if (ev.id === "bw:jujak") vermilion(player, clawHelp(player), 7, name => action(player, getState(player), name, now()));   // the Vermilion Bird's art, on its own (a test)
   else if (ev.id === "bw:ntf") { const st = getState(player); st.notice = ev.message; st.noticeUntil = now() + 50; }   // an Arcania action-bar notice, shown inside the HUD

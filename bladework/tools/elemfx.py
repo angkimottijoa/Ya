@@ -1449,6 +1449,7 @@ def build(rp, particle):
         for v_ in range(nv_): waterstyle.save(rows_[v_ * h_ * 2:(v_ + 1) * h_ * 2], os.path.join(folder, f"bw_el_d_{n_}{v_}.png"))
     waterstyle.SCALE = 1
     import tigerstyle; tigerstyle.write(folder)                                         # the White Tiger's pieces (steel, wind, fur, stripes...)
+    import tigermark; tigermark.write(folder)                                           # (and its claw mark, one gash: three make a swipe)
     waterstyle.SCALE = 2; _bk = waterstyle.breaker_frames(); waterstyle.SCALE = 1
     waterstyle.save(_bk, os.path.join(folder, "bw_el_breaker.png"))
     waterstyle.save(np.concatenate([fr[:, ::-1] for fr in np.split(_bk, 6, axis=1)], axis=1), os.path.join(folder, "bw_el_breaker_l.png"))   # (the same, breaking the other way)
@@ -1515,6 +1516,19 @@ def build(rp, particle):
                 "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}
             if spin_: comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-150, 150)" if n_ in ("shard", "fur") else "math.random(-40, 40)"}
             particle(f"bw:tiger_{n_}{v_}", comp_, tex=f"bw_el_t_{n_}{v_}", material="particles_alpha")
+    # the White Tiger's claw mark (tools/tigermark.py): one gash lying along the way the claw travels (dx, dy, dz), facing
+    # the eye as best it can; `size` its length in blocks. It does not move: the frames tear it in, hold it and break it.
+    import tigermark
+    for v_ in range(tigermark.V):
+        particle(f"bw:tiger_mark{v_}", {
+            "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+            "minecraft:emitter_shape_point": {}, "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+            "minecraft:particle_appearance_billboard": {"size": ["variable.size*0.5", f"variable.size*{0.5 * tigermark.ASPECT:.4f}"],
+                "facing_camera_mode": "lookat_direction", "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]},
+                "uv": {"texture_width": tigermark.W * 2 * tigermark.N, "texture_height": tigermark.H * 2, "flipbook": {
+                    "base_UV": [0, 0], "size_UV": [tigermark.W * 2, tigermark.H * 2], "step_UV": [tigermark.W * 2, 0], "max_frame": tigermark.N, "stretch_to_lifetime": True}}},
+            "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, 1]}}, tex=f"bw_el_t_mark{v_}", material="particles_blend")
     for pid_, tex_ in (("bw:azure_breaker", "bw_el_breaker"), ("bw:azure_breaker_l", "bw_el_breaker_l")):   # white waves breaking, thrown off the cut
         particle(pid_, {
             "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
