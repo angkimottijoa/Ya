@@ -15,6 +15,8 @@ BW_BP, BW_RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
 ORIG = os.path.join(ROOT, "arcania", "orig")
 ADD = os.path.join(ROOT, "arcania", "add")
 LABEL = re.search(r'^LABEL = "([^"]+)"', open(os.path.join(ROOT, "tools", "build.py"), encoding="utf-8").read(), re.M).group(1)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import joints  # noqa: E402  (elbows and knees for Arcania monsters)
 ARC_VERSION = [4, 12, 371]          # Line Age V12.370 -> +1 so the game replaces the installed copy
 
 # (file, old, new, times)
@@ -316,6 +318,7 @@ def main():
         merge_player(rp)
         merge_hud(rp)
         geos = patch_w3d(rp)
+        jt = joints.patch_rp(rp)
         bump(rp, "RP")
         os.makedirs(DIST, exist_ok=True)
         out = os.path.join(DIST, f"Bladework_Arcania_{LABEL}.mcaddon")
@@ -329,6 +332,7 @@ def main():
             shutil.rmtree(keep, ignore_errors=True)
             shutil.copytree(tmp, keep)
         print("v2 bosses:", ", ".join(hp))
+        print("joints:", jt)
         print(f"{len(PATCHES)} patches, {geos} weapon models re-parented, {len(rpg_weapon_ids())} Arcania weapons -> {out}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
