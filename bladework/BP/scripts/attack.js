@@ -9,6 +9,7 @@ import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
 import { blazing, echo, stream } from "./jujak.js";
 import { tigerClaw, ambush, apex } from "./tiger.js";
+import { qiCut } from "./qi.js";
 import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, expose, exposeTicks, isExposed, seedsOf, addSeeds, takeSeeds, safeSpot, headroom,
   canL4, shownTier, freezeTicks, impact, safeKnock, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
 import { stun } from "./status.js";
@@ -464,6 +465,7 @@ function scheduleTrail(player, st, cur) {
   for (const s of strokes) {
     after(Math.max(0, Math.min(s.t, (cur.dur ?? 99) - 1)), () => {
       if (!alive(player) || st.cur !== cur) return;
+      if (cur.w.qi) { qiCut(player, cur, s, elementHelp(player, cur, cur.start)); return; }      // (a qi sword: its own picture instead of the stroke)
       const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
       const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
       const dir = p => { const l = Math.hypot(...p) || 1; return { x: (r.x * p[0] + f.x * p[2]) / l, y: p[1] / l, z: (r.z * p[0] + f.z * p[2]) / l }; };
@@ -583,6 +585,9 @@ export function startAttack(player, st, w) {
   efTrail(player, st, cur);                                       // (the Epic Fight-style trail trial, when chosen in the Codex)
   if (!cur.exec && !cur.frenzy) { duelistsReact(player, t); REACH.react?.(player, t); }       // (a giant may step out of it too)
   swingSound(player, cur);
+  if (w.qi && !move.vfx?.length) move.hits.forEach(hit => after(Math.max(1, hit.t - 1), () => {     // (a qi sword's move with no stroke of its own: a cut from the blow)
+    if (alive(player) && st.cur === cur) qiCut(player, cur, hit, elementHelp(player, cur, t));
+  }));
   if (move.claws) move.claws.forEach((c, i) => after(c.t, () => {          // (the White Tiger's Axe: 3D claw marks, not sword-qi)
     if (alive(player) && st.cur === cur) tigerClaw(player, null, c.dist ?? 2.6, { ang: c.ang, size: c.size, y: c.y, quiet: i > 0 && move.claws[i - 1].t === c.t });
   }));

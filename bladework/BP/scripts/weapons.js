@@ -53,5 +53,5 @@ function classifyNow(player) {
   } catch { /* enchantments unavailable */ }
   let shield = false;        // a shield in the off hand changes how this player guards, and adds the bash
   try { shield = player.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Offhand)?.typeId === "minecraft:shield"; } catch { /* keep false */ }
-  return { cls: base.cls, dmg, fire, item, shield, el: base.el };       // el: the element of an elemental weapon
+  return { cls: base.cls, dmg, fire, item, shield, el: base.el, qi: base.qi };       // el: the element of an elemental weapon; qi: a qi sword's qi (qi.js)
 }

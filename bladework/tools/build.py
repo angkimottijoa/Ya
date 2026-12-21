@@ -128,10 +128,20 @@ ELEMENTAL = {
 for el, (iid, shape, *_rest) in ELEMENTAL.items():
     TIERS[el] = _rest[-2]
     sprites[iid] = sprite(shape, el)
+# The qi test swords (docs/sword_qi_design.md): one per sword qi painted in tools/qi_*.py (tools/qiart.py holds the table)
+import qiart; qiart.load()
+QI_SWORDS = {n: t for n, t in qiart.TESTS.items() if t["en"]}          # (a qi with no name is another's companion: no sword)
+QI_SHAPE = {"sword": "longsword", "longsword": "longsword", "saber": "saber", "dagger": "dagger", "greatsword": "greatsword",
+            "spear": "spear", "axe": "greatsword", "mace": "greatsword"}
+QI_MODEL = {"sword": "blade", "longsword": "blade", "saber": "blade", "dagger": "dagger", "greatsword": "greatsword",
+            "spear": "spear", "axe": "greatsword", "mace": "greatsword"}
+for n_, t_ in QI_SWORDS.items():
+    TIERS["qi_" + n_] = (t_["icon"][0], t_["icon"][1], t_["icon"][2], "#0c0c14", t_["icon"][0], t_["icon"][2])
+    sprites[f"qi_{n_}"] = sprite(QI_SHAPE[t_["kind"]], "qi_" + n_)
 sprites["combat_codex"] = codex()
 tex = {}
 for name, img in sprites.items():
-    if name not in ("iron_blade", "iron_spear", "iron_dagger", "combat_codex") and name not in [v[0] for v in ELEMENTAL.values()]: continue
+    if name not in ("iron_blade", "iron_spear", "iron_dagger", "combat_codex") and name not in [v[0] for v in ELEMENTAL.values()] and not name.startswith("qi_"): continue
     p = os.path.join(RP, "textures", "items", f"bw_{name}.png")
     os.makedirs(os.path.dirname(p), exist_ok=True); img.save(p)
     tex[f"bw_{name}"] = {"textures": f"textures/items/bw_{name}"}
@@ -212,6 +222,18 @@ for el, (iid, shape, model, move_cls, dmg, en, ko, pat, mat, _pal, _tint) in ELE
     write(os.path.join(BP, "recipes", f"{iid}.json"), {"format_version": "1.20.10", "minecraft:recipe_shaped": {
         "description": {"identifier": f"bw:{iid}"}, "tags": ["crafting_table"], "pattern": pat,
         "key": {"M": {"item": mat}, "S": {"item": "minecraft:stick"}}, "unlock": [{"item": mat}], "result": {"item": f"bw:{iid}"}}})
+
+for n_, t_ in QI_SWORDS.items():                                        # the qi test swords: no recipe (/scriptevent bw:qikit)
+    iid = f"qi_{n_}"
+    weapon_table[f"bw:{iid}"] = {"cls": t_["kind"], "dmg": 8, "qi": n_}
+    LANG[f"item.bw.{iid}.name"] = (f"{t_['en']} (qi test)", f"{t_['ko']} (검기 시험)")
+    write(os.path.join(BP, "items", f"{iid}.json"), {"format_version": "1.21.60", "minecraft:item": {
+        "description": {"identifier": f"bw:{iid}", "menu_category": {"category": "equipment", "group": "minecraft:itemGroup.name.sword"}},
+        "components": {
+            "minecraft:icon": f"bw_{iid}", "minecraft:display_name": {"value": f"item.bw.{iid}.name"}, "minecraft:max_stack_size": 1,
+            "minecraft:hand_equipped": True, "minecraft:damage": 8, "minecraft:glint": t_["tier"] == "S",
+            "minecraft:can_destroy_in_creative": False,
+            "minecraft:tags": {"tags": ["minecraft:is_sword", "bw:weapon", "bw:qi"]}}}})
 
 LANG["item.bw.combat_codex.name"] = ("Combat Codex", "전투 교본")
 write(os.path.join(BP, "items", "combat_codex.json"), {"format_version": "1.21.60", "minecraft:item": {
@@ -638,6 +660,30 @@ write(os.path.join(RP, "particles", "dust.particle.json"), {"format_version": "1
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import elemfx
 ELEMENT_PARTICLES = elemfx.build(RP, particle)
+# The sword qi pictures (tools/qiart.py and its painters): one particle per qi and variant - the picture lying along the
+# cut (lookat_direction: dx, dy, dz) or facing the eye (lookat_xyz), `size` blocks long, moving along (mx, my, mz) at
+# `speed` with an acceleration (ax, ay, az) - BP/scripts/qi.js sets them.
+qiart.write(os.path.join(RP, "textures", "particle"))
+for n_, q_ in qiart.QI.items():
+    for v_ in range(q_["V"]):
+        bb_ = {"size": ["variable.size*0.5", f"variable.size*{0.5 * q_['H'] / q_['W']:.4f}"],
+               "facing_camera_mode": "lookat_direction" if q_["face"] == "along" else "lookat_xyz",
+               "uv": {"texture_width": q_["W"] * qiart.SCALE * q_["N"], "texture_height": q_["H"] * qiart.SCALE, "flipbook": {
+                   "base_UV": [0, 0], "size_UV": [q_["W"] * qiart.SCALE, q_["H"] * qiart.SCALE], "step_UV": [q_["W"] * qiart.SCALE, 0],
+                   "max_frame": q_["N"], "stretch_to_lifetime": True}}}
+        if q_["face"] == "along": bb_["direction"] = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
+        particle(f"bw:qi_{n_}{v_}", {
+            "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+            "minecraft:emitter_shape_point": {"direction": ["variable.mx", "variable.my", "variable.mz"]},
+            "minecraft:particle_initial_speed": "variable.speed",
+            "minecraft:particle_motion_dynamic": {"linear_acceleration": ["variable.ax", "variable.ay", "variable.az"]},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+            "minecraft:particle_appearance_billboard": bb_,
+            "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, 1]}},
+            tex=f"bw_qi_{n_}{v_}", material="particles_add" if q_["material"] == "add" else "particles_blend")
+write(os.path.join(BP, "scripts", "qi_data.js"), "// Generated by tools/build.py from tools/qiart.py - the sword qi: variants, life (s), length (blocks), facing, behaviour, test sword.\nexport const QI = "
+      + json.dumps({n_: {"v": q_["V"], "life": q_["life"], "len": q_["length"], "face": q_["face"], "beh": q_["beh"],
+                         **({"item": f"bw:qi_{n_}"} if n_ in QI_SWORDS else {})} for n_, q_ in qiart.QI.items()}, separators=(",", ":")) + ";\n")
 
 def sigil(path):
     """Pixel-art mark for a stunned target: a broken ring with a slanted cross through it."""
@@ -710,6 +756,8 @@ def attachable(item, model, texture):
         "geometry": {"default": f"geometry.bw.{model}"},
         "render_controllers": ["controller.render.item_default"]}}})
 for el, v in ELEMENTAL.items(): attachable(v[0], v[2], f"bw_blade_{el}")
+for n_, t_ in QI_SWORDS.items():                                        # (each qi sword's steel tinted its own colour)
+    blade_texture(os.path.join(RP, "textures", "entity", f"bw_blade_qi_{n_}.png"), t_["tint"]); attachable(f"qi_{n_}", QI_MODEL[t_["kind"]], f"bw_blade_qi_{n_}")
 for k, cubes in MODELS.items():
     bones = [dict({"name": n, "pivot": pv}, **({"parent": par} if par else {})) for n, par, pv in SKEL]
     bones.append({"name": "bw_" + k, "parent": "rightItem", "pivot": [-6, 13, 0],

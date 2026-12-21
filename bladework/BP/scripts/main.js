@@ -21,6 +21,7 @@ import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
 import { openMenu, toggleMode } from "./menu.js";
 import { tigerClaw } from "./tiger.js";
+import { QI_SWORDS } from "./qi.js";
 import { rpgOn, isRpgBoss } from "./rpg.js";
 import { vermilion } from "./jujak.js";
 import { action } from "./living.js";
@@ -186,7 +187,16 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
     const [ang, size] = (ev.message ?? "").trim() ? ev.message.trim().split(/\s+/).map(Number) : [];
     tigerClaw(player, clawHelp(player), 3, { ang: Number.isFinite(ang) ? ang : -45, size: Number.isFinite(size) && size > 0 ? size : 1 });
   }
+  else if (ev.id === "bw:qikit") giveQiKit(player, parseInt(ev.message) || 1);                    // the qi test swords, a page at a time
   else if (ev.id === "bw:jujak") vermilion(player, clawHelp(player), 7, name => action(player, getState(player), name, now()));   // the Vermilion Bird's art, on its own (a test)
   else if (ev.id === "bw:ntf") { const st = getState(player); st.notice = ev.message; st.noticeUntil = now() + 50; }   // an Arcania action-bar notice, shown inside the HUD
   else if (ev.id === "bw:veil") { const st = getState(player); setStunVeil(st, true); system.runTimeout(() => setStunVeil(st, false), 60); }
 }));
+
+/** The qi test swords (docs/sword_qi_design.md), 18 to a page: /scriptevent bw:qikit 1, 2, 3 ... */
+function giveQiKit(player, page) {
+  const list = QI_SWORDS.slice((page - 1) * 18, page * 18);
+  const inv = player.getComponent("minecraft:inventory")?.container;
+  for (const id of list) { try { inv?.addItem(new ItemStack(id, 1)); } catch { /* full, or not in this pack */ } }
+  try { player.sendMessage(`§b[Bladework]§r qi swords ${(page - 1) * 18 + 1}-${(page - 1) * 18 + list.length} of ${QI_SWORDS.length}` + (page * 18 < QI_SWORDS.length ? ` - /scriptevent bw:qikit ${page + 1} for more` : "")); } catch { /* */ }
+}
