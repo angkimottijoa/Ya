@@ -11,14 +11,48 @@ const unit = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / 
 const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
 
 /** One picture of `name` (variant `v`) centred on `at`, lying along `dir`, `len` blocks long; moving along `move` at `speed`, with `acc`. */
-export function picture(dim, name, v, at, dir, len, { move = null, speed = 0, acc = null, life = null } = {}) {
+export function picture(dim, name, v, at, dir, len, { move = null, speed = 0, acc = null, life = null, bare = false } = {}) {
   const q = QI[name]; if (!q) return;
-  const m = new MolangVariableMap(), d = unit(dir), mv = move ? unit(move) : d;
-  m.setFloat("dx", d.x); m.setFloat("dy", d.y); m.setFloat("dz", d.z);
-  m.setFloat("mx", mv.x); m.setFloat("my", mv.y); m.setFloat("mz", mv.z);
-  m.setFloat("speed", speed); m.setFloat("size", len); m.setFloat("life", life ?? q.life);
-  m.setFloat("ax", acc?.x ?? 0); m.setFloat("ay", acc?.y ?? 0); m.setFloat("az", acc?.z ?? 0);
+  const m = new MolangVariableMap(), d = unit(dir), mv = move ? unit(move) : d, set = (k, x) => m.setFloat(`variable.${k}`, x);
+  set("dx", d.x); set("dy", d.y); set("dz", d.z);
+  set("mx", mv.x); set("my", mv.y); set("mz", mv.z);
+  set("speed", speed); set("size", len); set("life", life ?? q.life);
+  set("ax", acc?.x ?? 0); set("ay", acc?.y ?? 0); set("az", acc?.z ?? 0);
   try { dim.spawnParticle(`bw:qi_${name}${Math.min(v, q.v - 1)}`, at, m); } catch { /* unloaded, or an older pack */ }
+  if (!bare && q.pieces) companions(dim, name, at, d, len, move && speed ? { v: mv, speed, acc } : null);
+}
+
+/**
+ * The qi's companions (tools/qiart.py piece()): small pictures thrown off it - embers, drops, petals, shards - each
+ * from where on the cut its kind belongs, as the edge passes there, and on the way its kind would go.
+ * A moving picture carries them with it: each is put where the picture has got to when it comes off.
+ */
+function companions(dim, name, at, d, len, motion) {
+  const q = QI[name], L = len / (q.len || 1);
+  let up = { x: -d.x * d.y, y: 1 - d.y * d.y, z: -d.z * d.y };            // the cut's face: world up, made square to it
+  if (Math.hypot(up.x, up.y, up.z) < 0.2) up = { x: -d.z, y: 0, z: d.x };
+  up = unit(up);
+  for (const pc of q.pieces) {
+    const n = Math.floor(pc.count * pc.chance + Math.random());
+    for (let i = 0; i < n; i++) {
+      const u = pc.at === "tip" ? rnd(0.9, 1) : pc.at === "start" ? rnd(0, 0.1) : pc.at === "centre" ? rnd(0.4, 0.6) : pc.at === "trail" ? rnd(0.3, 0.7) : Math.random();
+      const t = Math.max(0, Math.round(pc.delay + u * pc.stagger));
+      const side = Math.random() < 0.6 ? 1 : -1;
+      let b = pc.dir === "up" ? { x: 0, y: 1, z: 0 } : pc.dir === "down" ? { x: 0, y: -1, z: 0 } : pc.dir === "fwd" ? d : pc.dir === "back" ? add({ x: 0, y: 0, z: 0 }, d, -1)
+        : pc.dir === "random" ? unit({ x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(-1, 1) }) : add({ x: 0, y: 0, z: 0 }, up, side);
+      const j = pc.spread;
+      b = unit({ x: b.x + rnd(-j, j), y: b.y + rnd(-j, j), z: b.z + rnd(-j, j) });
+      after(t, () => {
+        let p = add(at, d, (u - 0.5) * len);
+        if (pc.at === "trail") p = add(p, d, -0.3 * L);
+        if (motion) { const s = t / 20; p = add(add(p, motion.v, motion.speed * s), motion.acc ?? { x: 0, y: 0, z: 0 }, 0.5 * s * s); }
+        const m = new MolangVariableMap(), set = (k, x) => m.setFloat(`variable.${k}`, x);
+        set("dx", b.x); set("dy", b.y); set("dz", b.z);
+        set("speed", rnd(pc.speed[0], pc.speed[1])); set("size", rnd(pc.size[0], pc.size[1]) * Math.min(1.6, Math.max(0.6, L))); set("life", rnd(pc.life[0], pc.life[1]));
+        try { dim.spawnParticle(`bw:qp_${name}_${pc.p}${Math.floor(Math.random() * pc.V)}`, p, m); } catch { /* unloaded, or an older pack */ }
+      });
+    }
+  }
 }
 
 // ---------------------------------------------------------------- where a cut lies (from the move's strokes)
