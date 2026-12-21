@@ -415,12 +415,13 @@ def void(q):
     out = []
     for f in range(q["N"]):
         p = f / (q["N"] - 1); cv = Canvas(W, H)
-        fold = smooth(0.62, 0.9, p)
+        zipk = smooth(0.6, 0.9, p)                 # the lips zip shut from both ends toward the centre
+        fold = smooth(0.84, 0.95, p)
         lf = [0.55, 0.9, 1.0][f] if f < 3 else 1.0
-        lf *= 1 - 0.92 * smooth(0.72, 0.92, p)
         of = ([0.25, 0.75, 1.05][f] if f < 3 else 1.0 + 0.04 * math.sin(f * 1.3)) * (1 - fold) ** 1.4
-        if of > 0.02:
-            poly = [P(x, -h, lf, of) for x, h in zip(xu, hu)] + [P(x, h, lf, of) for x, h in zip(xd[::-1], hd[::-1])]
+        zf = lambda x: float(np.clip(((1.2 - zipk * 1.3) - abs(x)) / 0.3, 0, 1)) ** 0.7
+        if of > 0.02 and zipk < 0.98:
+            poly = [P(x, -h * zf(x), lf, of) for x, h in zip(xu, hu)] + [P(x, h * zf(x), lf, of) for x, h in zip(xd[::-1], hd[::-1])]
             cov = polygon(cv, poly)
             e = blur(cov, 2.4 * cv.S)
             neb = fbm(cv.xx * 0.09 + f * 0.25, cv.yy * 0.2, 61 + v)
@@ -448,20 +449,13 @@ def void(q):
                     cv.over(_seg(cv, a, b, 0.8 * (1 - t0), 0.8 * (1 - t1)), VIO)
         # (the splinters drawn in are the void 'shard' pieces)
         cv.outline(DARK, 0.5, alpha=0.8)
-        if p > 0.74:    # it shuts by imploding: a violet ring and in-falling streaks collapse to one point
-            k = smooth(0.74, 1.0, p)                  # 0 -> 1: the collapse
-            X, Y = P(0, 0, 1, 1)
-            rr = H * 0.32 * (1 - k) ** 1.2
-            ring = np.clip((0.45 + 0.3 * (1 - k) - np.abs(np.hypot((cv.xx - X) * 0.7, cv.yy - Y) - rr)) * cv.S / 0.6 + 0.5, 0, 1)
-            cv.over(ring * (1 - smooth(0.85, 1.0, k)), VIO)
-            for i in range(8):
-                a_ = i * 0.785 + 0.4; ro = rr + 5 * (1 - k) + 1.5; ri = rr + 0.8
-                ex, ey = X + math.cos(a_) * ro / 0.7, Y + math.sin(a_) * ro
-                ix, iy = X + math.cos(a_) * ri / 0.7, Y + math.sin(a_) * ri
-                cv.over(_seg(cv, (ex, ey), (ix, iy), 0.0, 0.7) * (1 - smooth(0.8, 1.0, k)), LIL)
-            cv.over(disc(cv, X, Y, 1.6 * (1 - smooth(0.7, 1.0, k)) + 0.2 * (k < 1)), VIO)
-            cv.over(disc(cv, X, Y, 0.7 * (1 - smooth(0.6, 1.0, k))), EDGE)
-            cv.glow(VIO, 2.0, 0.7 * (1 - smooth(0.85, 1.0, k)))
+        if zipk > 0:    # the shut seam: a thin violet line where the lips have met, ending as one thin white glint
+            L0 = 0.97 * (1 - 0.55 * smooth(0.82, 1.0, p))
+            sc = _seg(cv, P(-L0, 0, lf, 1), P(L0, 0, lf, 1), 0.55 * (1 - 0.4 * smooth(0.85, 1.0, p)), 0.55 * (1 - 0.4 * smooth(0.85, 1.0, p)))
+            seam = _seg(cv, P(-L0, 0, lf, 1), P(0, 0, lf, 1), 0.0, 0.6) + _seg(cv, P(0, 0, lf, 1), P(L0, 0, lf, 1), 0.6, 0.0)
+            ak = smooth(0.0, 0.3, zipk) * (1 - smooth(0.93, 1.0, p))
+            cv.under(np.clip(seam, 0, 1) * ak, mix(LIL, EDGE, smooth(0.7, 0.9, p)))   # (behind the still-open part)
+            cv.glow(VIO, 1.6, 0.6 * ak * smooth(0.7, 0.85, p))
         cv.glow(VIO, 2.6, 0.6 * (1 - fold))
         cv.fade(_end(p, 0.95))
         out.append(cv.frame())
@@ -538,7 +532,7 @@ def flame(q):
 GOLD_D, GOLD, GOLD_L, GLT, GWHITE = hexc("6e4200"), hexc("e8a21c"), hexc("ffcf4a"), hexc("fff0b5"), (255, 255, 252)
 
 
-def _lozenge(cv, a, b, wmax, peak=0.45, lo=0.0, hi=1.0, flash=0.0, thin=1.0, dissolve=0.0, seed=0, bar=0.0, cvx=1.1, dfreq=0.5):
+def _lozenge(cv, a, b, wmax, peak=0.45, lo=0.0, hi=1.0, flash=0.0, thin=1.0, dissolve=0.0, seed=0, bar=0.0, cvx=1.1, dfreq=0.5, bow=0.0):
     """A faceted blade of light from a to b: a sharp lozenge (straight-tapered both ways), the upper facet light, the
     lower facet gold, a white ridge down its middle - and engraved into it, like a consecrated blade, a fine inset line
     along both facets and a chain of small diamonds down the ridge. Returns its cover."""
@@ -546,7 +540,11 @@ def _lozenge(cv, a, b, wmax, peak=0.45, lo=0.0, hi=1.0, flash=0.0, thin=1.0, dis
     wf = lambda u: np.minimum(np.clip(u / peak, 0, 1), np.clip((1 - u) / (1 - peak), 0, 1)) ** cvx
     if bar > 0: wf = lambda u: np.minimum(np.clip(u / bar, 0, 1), np.clip((1 - u) / bar, 0, 1)) ** 0.9   # (a bar with pointed ends)
     wid = lambda u: wmax * thin * wf(u)
-    cov, u, ac = stroke(cv, [a, b], wid, lo, hi)
+    if bow:      # a shallow crescent: the line bows out to one side (+bow: to the left of a->b, i.e. up for a left-to-right cut)
+        nx_, ny_ = (a[1] - b[1]) / L, (b[0] - a[0]) / L
+        line = [(a[0] + (b[0] - a[0]) * t - nx_ * bow * math.sin(math.pi * t), a[1] + (b[1] - a[1]) * t - ny_ * bow * math.sin(math.pi * t)) for t in np.linspace(0, 1, 24)]
+    else: line = [a, b]
+    cov, u, ac = stroke(cv, line, wid, lo, hi)
     if hi < 1: cov = cov * smooth(0, 0.4, (hi - u) / 0.12 - np.abs(ac))
     if dissolve > 0: cov = cov * smooth(dissolve, dissolve + 0.08, noise(cv.xx * dfreq, cv.yy * dfreq, 91 + seed) * 0.8 + 0.2 * (1 - np.abs(ac)))
     A = np.abs(ac)
@@ -619,40 +617,62 @@ def radiant(q):
     return out
 
 
+def _spark(cv, x, y, s, col=None):
+    """A tiny 4-point glint of light."""
+    if s <= 0.05: return
+    for (dx, dy, l) in ((0, -1, 2.6), (0, 1, 2.6), (1, 0, 1.7), (-1, 0, 1.7)):
+        cv.over(_seg(cv, (x, y), (x + dx * l * s, y + dy * l * s), 0.5 * s + 0.1, 0.02), col or GOLD_L)
+    cv.over(disc(cv, x, y, 0.55 * s + 0.1), GWHITE)
+
+
 def radiant_cross(q):
-    """The finisher: two consecrated blades of gold light cross - the cut's stroke first, then the downstroke through
-    it (a Latin cross) - a holy halo and a thin ring of light flare where they meet; it holds as an oath sign, then
-    flares white and dissolves into motes of light."""
+    """The finisher, a true double cut: two separate slashes of consecrated gold light - radiant's needle-ended
+    lens - the first drawn along the cut, the second, ~20% shorter, slashing obliquely (~65 deg) through it a moment
+    later. Where they meet, a short white flash and a sun-glint for two frames. They hold, cooling from white to
+    gold, then each sparkles out along its own line, a few frames apart."""
     W, H, v = q["W"], q["H"], q["v"]
     r_ = random.Random(760 + v)
-    cx, cy = W * 0.5, H * 0.4
-    motes = [(r_.uniform(0, 6.28), r_.uniform(0.1, 0.95), r_.uniform(0.5, 1.1)) for _ in range(30)]
+    # the two slashes cross off-centre (A at 60% of its length, B at 42% of its own), so it reads as two cuts, not a star
+    aA, aB = math.radians(-7), math.radians(58)          # 65 deg apart
+    LA, LB = W * 0.92, W * 0.92 * 0.79                   # B ~21% shorter
+    dA, dB = (math.cos(aA), math.sin(aA)), (math.cos(aB), math.sin(aB))
+    A0 = (-dA[0] * LA * 0.6, -dA[1] * LA * 0.6); A1 = (dA[0] * LA * 0.4, dA[1] * LA * 0.4)
+    B0 = (-dB[0] * LB * 0.42, -dB[1] * LB * 0.42); B1 = (dB[0] * LB * 0.58, dB[1] * LB * 0.58)
+    xs_ = [A0[0], A1[0], B0[0], B1[0]]; ys_ = [A0[1], A1[1], B0[1], B1[1]]
+    ox, oy = W / 2 - (min(xs_) + max(xs_)) / 2, H / 2 - (min(ys_) + max(ys_)) / 2
+    A0, A1, B0, B1 = [(x + ox, y + oy) for x, y in (A0, A1, B0, B1)]
+    cx, cy = ox, oy                                      # the crossing
+    jit = [(r_.uniform(-1, 1), r_.uniform(0, 1)) for _ in range(10)]
     out = []
     for f in range(q["N"]):
         p = f / (q["N"] - 1); cv = Canvas(W, H)
-        flare = smooth(0.45, 0.72, p) ** 1.4 * (1 - smooth(0.8, 0.94, p))
-        dis = smooth(0.72, 0.95, p) * 1.05
-        hA = [0.55, 1.0][f] if f < 2 else 1.0
-        hB = [0.0, 0.55, 1.0][f] if f < 3 else 1.0
-        flA = [0.9, 0.75, 0.6, 0.45, 0.32, 0.2, 0.1][f] if f < 7 else 0.0
-        flB = [0.0, 0.8, 1.0, 0.82, 0.62, 0.44, 0.28, 0.14][f] if f < 8 else 0.0
-        if 2 <= f <= 8:                 # the ring of light flaring out from the crossing (stays inside the picture)
-            rr = W * (0.1 + 0.04 * (f - 2)); k = 1 - (f - 2) / 7
-            ring = np.clip((0.6 * k + 0.2 - np.abs(np.hypot(cv.xx - cx, cv.yy - cy) - rr)) * cv.S / 0.6 + 0.5, 0, 1)
-            cv.over(ring * k, GOLD_L)
-        _lozenge(cv, (W * 0.03, cy), (W * 0.97, cy), H * 0.075, 0.5, 0, hA, max(flA, flare), 1.0, dis, v, cvx=0.6, dfreq=1.1)
-        if hB > 0: _lozenge(cv, (cx, H * 0.02), (cx, H * 0.98), W * 0.075, 0.4, 0, hB, max(flB, flare), 1.0, dis, v + 5, cvx=0.6, dfreq=1.1)
-        st = [0, 0.4, 1.3, 1.15, 1.05, 1.0, 1.05, 1.15, 1.35, 0.6, 0.15, 0][f]
-        _halo(cv, cx, cy, st, 0.12 * f)
-        if dis > 0:
-            for (ang, rr, s) in motes:
-                t = min(1, dis * 1.3)
-                X = cx + math.cos(ang) * rr * W * 0.45; Y = cy + math.sin(ang) * rr * H * 0.4 - t * H * 0.12 * s
-                k = 1 - smooth(0.55, 1.0, t)
-                cv.over(disc(cv, X, Y, (0.35 + 0.3 * s) * k), GLT if s > 0.8 else GWHITE)
-        cv.outline(GOLD_D, 0.6, thresh=0.3, alpha=0.85 * (1 - flare))
-        cv.glow(GOLD_L, 2.8, 0.6 + 0.3 * flB + 0.5 * flare)
-        cv.fade(_end(p, 0.9))
+        hA = [0.4, 0.75, 1.0][f] if f < 3 else 1.0
+        hB = [0, 0, 0, 0.3, 0.62, 1.0][f] if f < 6 else 1.0
+        flA = [1.0, 0.85, 0.7, 0.5, 0.36, 0.24, 0.12][f] if f < 7 else 0.0
+        flB = [0, 0, 0, 1.0, 0.85, 0.62, 0.42, 0.26, 0.12][f] if f < 9 else 0.0
+        loA = smooth(0.55, 0.82, p) * 1.02                # A sparkles out first, along its own line
+        loB = smooth(0.68, 0.94, p) * 1.02                # then B
+        for (a, b, wm, hi, fl, lo, sd, bw) in ((A0, A1, H * 0.05, hA, flA, loA, v, H * 0.09), (B0, B1, H * 0.045, hB, flB, loB, v + 5, -H * 0.07)):
+            if hi <= 0 or lo >= 0.97: continue
+            a2 = (a[0] + (b[0] - a[0]) * lo, a[1] + (b[1] - a[1]) * lo)     # it goes out by retracting to a needle at its tip
+            _lozenge(cv, a2, b, wm * (1 - 0.6 * lo), 0.5, 0, hi, fl, 1.0, 0.0, sd, cvx=1.25, bow=bw * (1 - lo))
+        cv.outline(GOLD_D, 0.6, thresh=0.3, alpha=0.85)
+        # contact: a short white flash and a sun-glint where the second slash crosses the first (2 frames)
+        ck = {4: 1.0, 5: 0.55}.get(f, 0.0)
+        if ck:
+            cv.over(disc(cv, cx, cy, 3.2 * ck) * 0.9, GWHITE)
+            _spark(cv, cx, cy, 2.4 * ck, GOLD_L)
+            cv.glow(GWHITE, 2.4, 0.8 * ck)
+        # the sparkle fronts running down each line as it goes out
+        for (a, b, lo, ph) in ((A0, A1, loA, 0), (B0, B1, loB, 1)):
+            if 0.02 < lo < 1.0:
+                for i, (o, d) in enumerate(jit[:6]):
+                    u_ = lo - d * 0.12
+                    if u_ < 0: continue
+                    x = a[0] + (b[0] - a[0]) * u_ + o * 2.0; y = a[1] + (b[1] - a[1]) * u_ + o * 1.6 * (1 - ph)
+                    _spark(cv, x, y, (0.7 + 0.5 * ((i + f) % 2)) * (1 - d * 0.8), GLT)
+        cv.glow(GOLD_L, 2.4, 0.5 + 0.3 * max(flA, flB))
+        cv.fade(_end(p, 0.94))
         out.append(cv.frame())
     return out
 
@@ -664,88 +684,106 @@ _HEAD = [(0, -6.5), (7, -8.5), (1, -14.5), (-13, -23.5), (6, -12.5), (10, -10.5)
 
 
 def blackdragon(q):
-    """Jet-black qi that is a dragon: a black ribbon of qi swimming along the cut, a saw-ridge of mane down its back,
-    a dull steel sheen and a blood-red underglow, and at its leading end a dragon's head - swept-back horn, open jaws,
-    bone fangs, whiskers trailing - with a burning red eye. It surges in head first, writhes, then breaks into black
-    scales from the tail forward; the red eye is the last thing to go."""
+    """A black crescent slash with the dragon living inside it: a jet crescent blade, needle-ended, its outer curve a
+    hot red cutting edge; the body is laid with overlapping black scale plates and its inner (back) curve carries a
+    row of small dorsal spines that shrink toward both tips; the leading tip hooks into a bone fang-barb with one red
+    eye-glint behind it. As it opens, a dragon's head flickers over the tip for two frames as an after-image. It ends
+    by crumbling to ember-edged scales from the tail forward; the red eye-glint is the last thing to go."""
     W, H, v = q["W"], q["H"], q["v"]
-    JET, STEEL, SHEEN, BLOOD, RED, EYE, FANG = hexc("07070b"), hexc("23232f"), hexc("6b7088"), hexc("7a0a18"), hexc("e01530"), hexc("ff3a3a"), hexc("efe6d4")
+    JET, STEEL, SHEEN, BLOOD, RED, EYE, FANG = hexc("07070b"), hexc("2a2a38"), hexc("6b7088"), hexc("7a0a18"), hexc("e01530"), hexc("ff3a3a"), hexc("efe6d4")
     r_ = random.Random(850 + v)
-    xA, xB = W * 0.03, W * 0.74; yc = H * 0.62; A = H * 0.13
-    flakes = [(r_.uniform(0, 1.15), r_.uniform(-1, 1), r_.uniform(0.7, 1.4), r_.uniform(0, 6.28)) for _ in range(56)]
+    sag = H * (0.34 if v == 0 else 0.3)
+    Pf = lambda u: (W * 0.03 + u * W * 0.9, H * 0.7 - sag * math.sin(math.pi * u) ** 0.9 - H * 0.04 * u)
+    path = [Pf(u) for u in np.linspace(0, 1, 48)]
+    hw = lambda u: H * 0.16 * crescent_w(u, 0.55, 0.8)
+    def frame_at(u):
+        x, y = Pf(u); x2, y2 = Pf(min(1, u + 0.01)); x1, y1 = Pf(max(0, u - 0.01))
+        tx, ty = x2 - x1, y2 - y1; n = math.hypot(tx, ty) + 1e-9; tx, ty = tx / n, ty / n
+        return x, y, tx, ty, -ty, tx            # point, tangent, inner (down/back) normal
+    PB = [0.0, 0.07, 0.16, 0.27, 0.4, 0.55, 0.72, 1.01]             # 7 plates, longer toward the head
+    spines = [0.3, 0.45, 0.58, 0.69, 0.78, 0.86]
+    flakes = [(r_.uniform(0, 1.15), r_.uniform(-1, 1), r_.uniform(0.7, 1.4), r_.uniform(0, 6.28)) for _ in range(48)]
+    Ls = W * 0.95
     out = []
     for f in range(q["N"]):
         p = f / (q["N"] - 1); cv = Canvas(W, H)
-        ph = f * 0.55
-        sh = 0.35 + 0.65 * ease_out(min(1, (f + 0.6) / 3.2))
-        yfun = lambda u: yc + A * math.sin(2 * math.pi * (0.95 * u) + ph) * (1 - u / sh) ** 1.0 * (u < sh)
-        path = [(xA + u * (xB - xA), yfun(u)) for u in np.linspace(0, sh, 40)]
-        hx, hy = path[-1]; tx, ty = path[-2]; ang = math.atan2(hy - ty, hx - tx) * 0.6
-        L = sh
-        body_w = lambda u: 7.0 * np.clip(u / L, 0, 1) ** 0.85
-        mane = lambda u: body_w(u) * (1 + 0.85 * (1 - _frac(u / L * 9 + 0.3)) ** 3 * smooth(0.1, 0.3, u / L))
-        cov, u, ac = _sides(cv, path, mane, body_w)
-        # scales + sheen + red underglow
-        sc = _frac((u / L) * 34 - np.abs(ac) * 0.9)
-        col = mix(JET, STEEL, smooth(0.8, 0.95, sc) * (np.abs(ac) < 0.7) * 0.45)
-        dr = ac * np.where(ac < 0, mane(u), body_w(u)) / np.maximum(body_w(u), 1e-3)
-        col = np.where(((dr < -0.4) & (dr > -0.6))[..., None], np.asarray(SHEEN, float), col)
-        col = np.where((dr < -1.02)[..., None], mix(JET, BLOOD, 0.35), col)
-        col = np.where((ac > 0.7)[..., None], mix(BLOOD, RED, smooth(0.7, 1.0, ac)), col)
-        e = smooth(0.4, 0.96, p) * 1.2                  # breaks up from the tail, scale by scale
-        brk = fbm(cv.xx * 0.25, cv.yy * 0.25, 90 + v)
-        rag = noise(cv.xx * 1.3, cv.yy * 1.3, 95 + v)
+        head = [0.45, 0.8, 1.0][f] if f < 3 else 1.0
+        e = smooth(0.42, 0.96, p) * 1.2                 # it crumbles from the tail
+        brk = fbm(cv.xx * 0.25, cv.yy * 0.25, 90 + v); rag = noise(cv.xx * 1.3, cv.yy * 1.3, 95 + v)
         edge_x = cv.xx / W + 0.1 * (brk - 0.5) + 0.08 * (rag - 0.5)
-        keepf = lambda X: smooth(e - 0.006, e + 0.012, edge_x)
-        front = (edge_x > e - 0.004) & (edge_x < e + 0.03) & (e > 0.02)       # the crumbling edge smoulders red
+        keep = smooth(e - 0.006, e + 0.012, edge_x)
+        front = (edge_x > e - 0.004) & (edge_x < e + 0.03) & (e > 0.02)
+        cov, u, ac = stroke(cv, path, lambda t: hw(t), 0, head)
+        if head < 1: cov = cov * smooth(0, 0.35, (head - u) / 0.1 - np.abs(ac))
+        # seven large overlapping armour plates, growing toward the head; each laps back over the one behind it
+        bnd = np.zeros(cov.shape); tloc = np.zeros(cov.shape)
+        curv = 0.045 * (1 - ac ** 2)                       # plate edges bow toward the head
+        uu = u - curv
+        for k in range(len(PB) - 1):
+            a_, b_ = PB[k], PB[k + 1]
+            m = (uu >= a_) & (uu < b_)
+            tloc = np.where(m, (uu - a_) / (b_ - a_), tloc)
+        col = mix(JET, STEEL, 0.12 + 0.55 * tloc ** 1.6)                    # each plate brightens to its front edge
+        col = mix(col, SHEEN, 0.35 * smooth(0.82, 0.97, tloc) * (np.abs(ac) < 0.55))
+        col = np.where(((tloc < 0.07) & (u > PB[1] - 0.02))[..., None], mix(col, RED, 0.55), col)   # faint red rim at each lap
+        # the hot red cutting edge along the outer curve
+        col = np.where((ac < -0.62)[..., None], mix(BLOOD, RED, smooth(-0.62, -0.8, ac)), col)
+        col = np.where((ac < -0.86)[..., None], mix(RED, np.asarray((255, 196, 190), float), smooth(-0.86, -0.97, ac) * 0.8), col)
         col = np.where(front[..., None], mix(RED, BLOOD, smooth(e + 0.005, e + 0.03, edge_x)), col)
-        cv.over(cov * keepf(cv.xx), col)
-        # the head
-        hp = _rot(_HEAD, ang, hx - 1.0, hy, 0.95)
-        hc = polygon(cv, hp)
-        hcol = mix(JET, STEEL, 0.25)
-        cv.over(hc * keepf(cv.xx), hcol)
-        sh_ = 2 * cv.S; rim = np.clip(hc - np.pad(hc, ((sh_, 0), (0, 0)))[:hc.shape[0]], 0, 1)     # a lit rim along its top
-        cv.over(rim * keepf(cv.xx) * 0.9, SHEEN)
-        # brow sheen and jaw glow
-        brow = polygon(cv, _rot([(12, -9.4), (21, -8.2), (29, -5.6), (21, -7.0)], ang, hx - 1.0, hy, 0.95))
-        cv.over(brow * keepf(cv.xx), SHEEN)
-        for (P0, P1, P2) in (((11, -9.8), (20, -9.2), (29.5, -6.2)),):   # the brow line
-            lp = _rot(curve(lambda t: ((1 - t) ** 2 * P0[0] + 2 * t * (1 - t) * P1[0] + t * t * P2[0],
-                                       (1 - t) ** 2 * P0[1] + 2 * t * (1 - t) * P1[1] + t * t * P2[1]), 12), ang, hx - 1.0, hy, 0.95)
-            cv.over(stroke(cv, lp, lambda t: 0.62 * np.sin(np.pi * np.clip(t, 0, 1)) ** 0.5 + 0.1)[0] * keepf(cv.xx), EYE)
-        for fp in ([(33.8, -0.6), (33.2, 2.4), (32.2, -0.6)], [(29.6, 3.0), (30.6, 5.6), (29.0, 5.4)]):
-            cv.over(polygon(cv, _rot(fp, ang, hx - 1.0, hy, 0.95)) * keepf(cv.xx), FANG)
-        # whiskers (drawn after the rim, as fine blood-red wisps)
-        wh = []
-        for (sx, sy, ex, ey, c2x, c2y) in ((35, -2.5, 8, 2, 22, 6), (31, 7.5, 4, 16, 20, 16)):
-            wp = _rot(curve(lambda t: ((1 - t) ** 2 * sx + 2 * t * (1 - t) * c2x + t * t * ex,
-                                       (1 - t) ** 2 * sy + 2 * t * (1 - t) * c2y + t * t * ey + 1.2 * math.sin(t * 6 + f)), 16),
-                      ang, hx - 1.0, hy, 0.95)
-            wh.append(wp)
-        belly = cov * (ac > 0.55) * keepf(cv.xx)
-        cv.outline(RED, 0.55, thresh=0.3, alpha=0.95 * (1 - 0.5 * smooth(0.7, 1.0, p)))
-        for wp in wh:
-            cv.over(stroke(cv, wp, lambda t: 0.4 * (1 - t) + 0.06)[0] * keepf(cv.xx) * (1 - smooth(0.7, 0.9, p)), mix(RED, BLOOD, 0.35))
-        # the eye: burns on after the rest has gone
-        ex, ey = _rot([(22.5, -5.0)], ang, hx - 1.0, hy, 0.95)[0]
-        ek = (1 - smooth(0.9, 1.0, p)) * (0.8 + 0.2 * math.sin(f * 2.0))
-        eyem = polygon(cv, _rot([(18.5, -4.0), (22.5, -6.8), (26.5, -5.6), (23, -3.6)], ang, hx - 1.0, hy, 0.95))
-        cv.over(eyem * ek, EYE)
-        cv.over(disc(cv, ex + 0.5, ey - 0.3, 0.85) * ek, (255, 245, 235))
-        cv.glow(EYE, 1.8, 1.2 * ek, src=eyem)
-        # black scales shed where it breaks
+        cv.over(cov * keep, col)
+        outer = cov * (ac < -0.55) * keep
+        # dorsal spines on the inner (back) curve: few, swept back toward the tail, tallest near the head, red-tipped
+        for us in spines:
+            if us > head - 0.04: continue
+            x, y, tx, ty, nx, ny = frame_at(us)
+            hl = hw(us); hh = 1.0 + 4.0 * smooth(0.2, 0.86, us)
+            bx0, by0 = x + nx * hl * 0.75 - tx * 1.0, y + ny * hl * 0.75 - ty * 1.0
+            bx1, by1 = x + nx * hl * 0.75 + tx * 2.6, y + ny * hl * 0.75 + ty * 2.6
+            ax, ay = x + nx * (hl + hh) - tx * hh * 1.25, y + ny * (hl + hh) - ty * hh * 1.25
+            sp = polygon(cv, [(bx0, by0), (bx1, by1), (ax, ay)])
+            cv.over(sp * keep, mix(JET, STEEL, 0.3))
+            tip = polygon(cv, [(ax, ay), (ax * 0.55 + bx0 * 0.45, ay * 0.55 + by0 * 0.45), (ax * 0.55 + bx1 * 0.45, ay * 0.55 + by1 * 0.45)])
+            cv.over(tip * keep, RED)
+        # the leading tip hooks into a bone fang-barb
+        if head > 0.97:
+            x, y, tx, ty, nx, ny = frame_at(0.985)
+            tipx, tipy = Pf(1.0)
+            barb = [(tipx, tipy), (x + nx * 2.0 - tx * 3.0, y + ny * 2.0 - ty * 3.0),
+                    (x + nx * 6.5 - tx * 7.5, y + ny * 6.5 - ty * 7.5),          # the barb point, curling back
+                    (x + nx * 3.2 - tx * 4.0, y + ny * 3.2 - ty * 4.0), (x - tx * 7.0, y - ty * 7.0)]
+            bc = polygon(cv, barb)
+            cv.over(bc * keep, FANG)
+        cv.outline(RED, 0.5, thresh=0.3, alpha=0.95 * (1 - 0.5 * smooth(0.7, 1.0, p)))
+        cv.glow(RED, 2.0, 0.65 * (1 - 0.7 * smooth(0.6, 1.0, p)), src=outer)
+        # the after-image: a dragon's head flickers over the tip as the slash opens (two frames only)
+        ai = {1: 0.5, 2: 0.5, 3: 0.32}.get(f, 0.0)
+        if ai:
+            x, y, tx, ty, nx, ny = frame_at(min(head, 1.0) - 0.22)
+            ang = math.atan2(ty, tx)
+            hp = polygon(cv, _rot(_HEAD, ang, x, y - 2.0, 1.0)) * smooth(x - 1, x + 9, cv.xx)
+            hm = hp > 0.5; ring = dilate(hm, max(1, int(round(0.5 * cv.S)))) & ~hm
+            cv.over(hp * ai, mix(BLOOD, JET, 0.35))
+            cv.over(ring * smooth(x + 3, x + 9, cv.xx) * min(1.0, ai * 1.8), RED)     # (no line across the open neck)
+        # the eye-glint: one red slit behind the barb; burns on after the rest has gone
+        if head > 0.9:
+            x, y, tx, ty, nx, ny = frame_at(0.9)
+            ex, ey = x - nx * 0.6, y - ny * 0.6
+            ek = (1 - smooth(0.9, 1.0, p)) * (0.85 + 0.15 * math.sin(f * 2.0))
+            eyem = polygon(cv, [(ex - tx * 3.2, ey - ty * 3.2), (ex - nx * 1.1, ey - ny * 1.1), (ex + tx * 2.4, ey + ty * 2.4), (ex + nx * 0.8, ey + ny * 0.8)])
+            cv.over(eyem * ek, EYE)
+            cv.over(disc(cv, ex + tx * 0.6, ey + ty * 0.6, 0.55) * ek, (255, 240, 232))
+            cv.glow(EYE, 1.6, 1.1 * ek, src=eyem)
+        # ember-edged black scales shed where it crumbles
         if e > 0:
             for (uk, o, s, a0) in flakes:
                 t = (e - uk * 1.05) * 2.2
                 if t <= 0 or t > 1: continue
-                fx = xA + uk * (xB - xA) + 22 * (uk > 0.95) - t * 8; fy = yfun(min(uk, sh)) + o * 7 - t * 9 * (0.5 + abs(o))
-                sz = s * 1.4 * (1 - t)
-                rot = a0 + t * 3; sq = 0.5 + 0.5 * abs(math.cos(a0 + t * 4))
-                pts_ = [(fx + math.cos(rot + k_ * 1.5708) * sz * (1 if k_ % 2 == 0 else 0.6 * sq), fy + math.sin(rot + k_ * 1.5708) * sz * (1 if k_ % 2 == 0 else 0.6 * sq)) for k_ in range(4)]
-                dm = polygon(cv, pts_); cv.over(dm, mix(BLOOD, RED, 0.5))
-                cv.over(polygon(cv, [(fx + (x_ - fx) * 0.6, fy + (y_ - fy) * 0.6) for x_, y_ in pts_]), JET)
-        cv.glow(RED, 2.2, 0.6 * (1 - 0.7 * smooth(0.6, 1.0, p)), src=belly)
+                x, y, tx, ty, nx, ny = frame_at(min(uk, 1.0))
+                fx_, fy_ = x - t * 8 + o * 2, y + o * hw(min(uk, 1.0)) - t * 9 * (0.5 + abs(o))
+                sz = s * 1.5 * (1 - t); rot = a0 + t * 3; sq = 0.5 + 0.5 * abs(math.cos(a0 + t * 4))
+                pts_ = [(fx_ + math.cos(rot + k_ * 1.5708) * sz * (1 if k_ % 2 == 0 else 0.6 * sq), fy_ + math.sin(rot + k_ * 1.5708) * sz * (1 if k_ % 2 == 0 else 0.6 * sq)) for k_ in range(4)]
+                cv.over(polygon(cv, pts_), mix(BLOOD, RED, 0.5))
+                cv.over(polygon(cv, [(fx_ + (x_ - fx_) * 0.6, fy_ + (y_ - fy_) * 0.6) for x_, y_ in pts_]), JET)
         cv.fade(_end(p, 0.95))
         out.append(cv.frame())
     return out
@@ -770,7 +808,7 @@ register("flame", flame, 160, 44, N, V=2, face="along", life=1.0, length=3.6, ma
 register("radiant", radiant, 160, 36, N, V=1, face="along", life=0.8, length=3.2, material="blend",
          beh={"b": "stay", "pair": "radiant_cross"},
          en="Radiant Oath", ko="성휘검", kind="sword", tint=(1.0, 0.86, 0.45), icon=("#fff6d0", "#ffc83a", "#7a4a00"), tier="A", module="qi_b1")
-register("radiant_cross", radiant_cross, 96, 96, N, V=1, face="along", life=1.0, length=3.0, material="blend",
+register("radiant_cross", radiant_cross, 128, 88, N, V=1, face="along", life=1.0, length=3.4, material="blend",
          beh={"b": "stay", "every": [3]},
          en="Radiant Oath (cross)", ko="성휘검 십자", kind="sword", tint=(1.0, 0.86, 0.45), icon=("#fff6d0", "#ffc83a", "#7a4a00"), tier="A", module="qi_b1")
 register("blackdragon", blackdragon, 160, 48, N, V=2, face="along", life=1.1, length=4.0, material="blend",
@@ -1028,8 +1066,10 @@ def blackdragon_wisp(q):
 
 piece("moon", "dust", moon_dust, 10, 10, N=6, V=2, face="xyz", gravity=0.5, drag=2.0, count=7, speed=(0.3, 0.8),
       size=(0.09, 0.12), life=(0.55, 0.85), at="along", dir="down", spread=0.6, delay=2, stagger=3)
-piece("flash", "ink", flash_ink, 32, 8, N=6, V=2, face="dir", gravity=1.0, drag=1.4, count=7, speed=(6.0, 8.5),
-      size=(0.75, 1.0), life=(0.3, 0.42), at="centre", dir="random", spread=1.0, delay=1, stagger=0, only=[1])
+piece("flash", "ink", flash_ink, 32, 8, N=6, V=2, face="dir", gravity=1.0, drag=1.4, count=4, speed=(6.0, 8.5),
+      size=(0.75, 1.0), life=(0.3, 0.42), at="tip", dir="fwd", spread=0.25, delay=1, stagger=0, only=[1])
+piece("flash", "ink_back", flash_ink, 32, 8, N=6, V=2, face="dir", gravity=1.0, drag=1.4, count=3, speed=(5.0, 7.5),
+      size=(0.65, 0.9), life=(0.3, 0.4), at="start", dir="back", spread=0.25, delay=1, stagger=0, only=[1])
 piece("crimson", "drop", crimson_drop, 16, 7, N=6, V=2, face="dir", gravity=5.0, drag=1.2, count=5, speed=(1.2, 2.4),
       size=(0.22, 0.3), life=(0.55, 0.85), at="trail", dir="out", spread=0.5, delay=1, stagger=2)
 piece("petal", "petal", petal_petal, 24, 24, N=10, V=2, face="xyz", gravity=0.3, drag=2.4, spin=90, count=6, speed=(0.7, 1.5),
@@ -1044,8 +1084,8 @@ piece("flame", "soot", flame_soot, 8, 8, N=6, V=2, face="xyz", gravity=-1.0, dra
       size=(0.1, 0.14), life=(0.6, 0.9), at="along", dir="up", spread=0.6, delay=6, stagger=3)
 piece("radiant", "mote", radiant_mote, 12, 12, N=6, V=2, face="xyz", gravity=-0.5, drag=2.2, count=4, speed=(0.3, 0.6),
       size=(0.16, 0.22), life=(0.7, 1.0), at="along", dir="up", spread=0.6, delay=3, stagger=3)
-piece("radiant_cross", "shard", radiant_shard, 24, 6, N=8, V=2, face="dir", gravity=0.0, drag=2.5, count=8, speed=(4.2, 5.4),
-      size=(0.45, 0.58), life=(0.32, 0.45), at="centre", dir="out", spread=1.0, delay=4, stagger=0)
+piece("radiant_cross", "mote", radiant_mote, 12, 12, N=6, V=2, face="xyz", gravity=-0.5, drag=2.2, count=6, speed=(0.3, 0.6),
+      size=(0.16, 0.22), life=(0.6, 0.9), at="along", dir="up", spread=0.6, delay=11, stagger=5)
 piece("blackdragon", "scale", blackdragon_scale, 10, 10, N=6, V=2, face="xyz", gravity=1.5, drag=2.0, spin=220, count=6, speed=(0.5, 1.2),
       size=(0.13, 0.18), life=(0.5, 0.8), at="along", dir="out", spread=0.6, delay=9, stagger=10)
 piece("blackdragon", "wisp", blackdragon_wisp, 24, 8, N=6, V=2, face="dir", gravity=-0.4, drag=2.5, count=2, speed=(0.8, 1.4),
