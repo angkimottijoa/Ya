@@ -11,6 +11,7 @@ import json, math, os, re, sys
 import numpy as np
 from PIL import Image
 import dragon3d as D
+import print3d
 from dragon3d import chain, rod, bone, frame_of, pitch, yaw, roll, I3, BONES
 from rig import _rot, _mat, flip
 
@@ -708,15 +709,15 @@ def sky_bolt():
 def build(name):
     m = MODELS[name]
     with using(m):
-        BONES.clear(); bone("facing", None, (0, 0, 0)); bone("stage", "facing", (0, 0, 0)); mo = m["fn"](); [b.update(parent="stage") for n_, b in BONES.items() if b["parent"] is None and n_ != "facing"]; mo["facing"] = {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}; mo["stage"] = {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:roll')"]}; tex = D.texture(); rest = D._rest(); bones = []; n = 0
+        BONES.clear(); bone("facing", None, (0, 0, 0)); bone("stage", "facing", (0, 0, 0)); mo = m["fn"](); [b.update(parent="stage") for n_, b in BONES.items() if b["parent"] is None and n_ != "facing"]; mo["facing"] = {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}; mo["stage"] = {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:roll')"]}; rest = D._rest(); bones = []; n = 0; tex = print3d.paint([(q, rest[nm]) for nm, b in BONES.items() for q in b["cubes"]], m["mats"], m["lit"], m["pale"])
         for nm, b in BONES.items():
             d = {"name": nm, "pivot": [round(float(v), 3) for v in b["pivot"]]}
             if b["parent"]: d["parent"] = b["parent"]
             if any(b["rot"]): d["rotation"] = list(b["rot"])
             cubes = []
             for q in b["cubes"]:
-                n += 1; q["faces"] = D.faces(q, rest[nm], n); r = _euler(q["F"])
-                e = {"origin": [round(float(v), 2) for v in q["c"] - q["s"] / 2], "size": [round(float(v), 2) for v in q["s"]], "uv": {f: {"uv": [u, v], "uv_size": [fw, fh]} for f, (u, v, fw, fh), _ in q["faces"]}}
+                n += 1; r = _euler(q["F"])
+                e = {"origin": [round(float(v), 2) for v in q["c"] - q["s"] / 2], "size": [round(float(v), 2) for v in q["s"]], "uv": {print3d.GAME.get(f, f): {"uv": [u, v], "uv_size": [fw, fh]} for f, (u, v, fw, fh), _ in q["faces"]}}
                 if any(abs(v) > 0.01 for v in r): e["pivot"] = [round(float(v), 2) for v in q["c"]]; e["rotation"] = r
                 cubes.append(e)
             if cubes: d["cubes"] = cubes

@@ -39,8 +39,8 @@ export function skyBolt(dim, g, size = 1.5, near = null) {
   near?.();
 }
 
-const GATHER = 26, SPIRAL = 7.0, SIZE = 1.35, UP = 21;       // (ticks the cloud gathers before the dragon shows; how far round it winds, radians; its size; the cloud's height)
-export const DESCENT_TICKS = 190;
+const GATHER = 26, SPIRAL = 5.7, CLIMB = 2.5, SIZE = 1.35, UP = 21;       // (ticks the cloud gathers before the dragon shows; how far round it winds, radians; its size; the cloud's height)
+export const DESCENT_TICKS = 205;
 export function azureDescent(player, st, h, base) {
   const dim = player.dimension, f = { ...facing(player), y: 0 }, r = { ...rightOf(f), y: 0 }, o = { ...player.location };
   const live = () => alive(player) && player.dimension.id === dim.id;
@@ -54,7 +54,7 @@ export function azureDescent(player, st, h, base) {
   // the spear strikes the ground: water runs out from it, and the sky answers
   const foot = { x: o.x, y: groundY(dim, { x: o.x, y: o.y + 0.5, z: o.z }, 6), z: o.z };
   after(5, () => { if (!live()) return; elementStroke(dim, "azure", { ...foot, y: foot.y + 0.1 }, { x: 0, y: 1, z: 0 }, 4.6, 1.1, 0, 0, "flood"); sfx(player, "bw.el_wave", 0.9, 0.55); sfx(player, "bw.el_zap", 0.8, 0.55); shake(player, 0.35, 0.5); });
-  stormCloud(dim, sky, wide, 7.4); play(dim, "ambient.weather.thunder", c, 1, 0.6);
+  stormCloud(dim, sky, wide, 8.4); play(dim, "ambient.weather.thunder", c, 1, 0.6);
   for (let k = 10; k < DESCENT_TICKS - 24; k += 9) after(k + Math.floor(rnd(0, 4)), () => { if (live()) cloudFlash(dim, sky, wide, k % 2 === 0); });
   const foes = () => h.near({ x: c.x, y: c.y + 1, z: c.z }, ring + 4).filter(alive);
   // the lightning: on whoever stands there, one after another; on open ground if no one does
@@ -68,19 +68,22 @@ export function azureDescent(player, st, h, base) {
     if (Math.hypot(g.x - player.location.x, g.z - player.location.z) < 16) shake(player, 0.35, 0.25);
   });
   // the dragon's way: out of the dark, winding down round the field, low past the wielder, up and round into the dark again; and then down
-  const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, on = (a, q, y) => ({ x: c.x + Math.cos(a) * q, y: c.y + y, z: c.z + Math.sin(a) * q });
-  const near0 = Math.atan2(-f.z, -f.x), a0 = near0 - SPIRAL * 0.78, pts = [];                 // (so that it is lowest as it goes by before them)
-  pts.push(on(a0 - 1.6, 5 * fit, top + 2.5), on(a0 - 0.8, 4 * fit, top + 1.5));
-  const n = 13; for (let i = 0; i <= n; i++) { const u = i / n; pts.push(on(a0 + SPIRAL * u, ring * (0.35 + 0.65 * sm(u * 1.7)), top - 1 + (low - top + 1) * sm(u * 1.22) + (u > 0.9 ? 1.0 * fit : 0))); }
-  const m = 7; for (let i = 1; i <= m; i++) { const u = i / m; pts.push(on(a0 + SPIRAL + 3.7 * u, ring * (1 - 0.42 * u), low + 1 * fit + (top + 0.5 - low) * sm(u * 1.05))); }
-  const climbed = pts.length, way = new Way([...pts, on(a0 + SPIRAL + 4.4, ring * 0.35, top + 1)]);
+  // Everything here is measured by its own body (BULK: how thick it is). A beast this long bends no tighter than five times its thickness, keeps
+  // twice that between one turn of itself and the next, and its belly well off the ground: so the field it winds round is as wide as it needs.
+  const BULK = 1.6 * size, bendR = 4.6 * BULK, round = Math.max(ring, 5.6 * BULK), away = Math.max(0, round + 1.1 * BULK - ahead + 1), hub = { x: c.x + f.x * away, z: c.z + f.z * away }, by = Math.max(low, 2.1 * BULK + 0.4);
+  const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, on = (a, q, y) => ({ x: hub.x + Math.cos(a) * q, y: c.y + y, z: hub.z + Math.sin(a) * q });
+  const near0 = Math.atan2(-f.z, -f.x), a0 = near0 - SPIRAL * 0.72, pts = [];                 // (so that it is lowest as it goes by before them)
+  pts.push(on(a0 - 1.5, round * 1.12, top + 4), on(a0 - 0.75, round * 1.06, top + 1.8));
+  const n = 13; for (let i = 0; i <= n; i++) { const u = i / n; pts.push(on(a0 + SPIRAL * u, round, top - 1 + (by - top + 1) * sm(u * 1.28) + (u > 0.8 ? 6 * (u - 0.8) * fit : 0))); }
+  const m = 6; for (let i = 1; i <= m; i++) { const u = i / m; pts.push(on(a0 + SPIRAL + CLIMB * u, round, by + 1.2 * fit + (top + 3 - by) * sm(u * 1.02))); }
+  const climbed = pts.length, way = new Way([...pts, on(a0 + SPIRAL + CLIMB * 1.16, round * 0.96, top + 4), on(a0 + SPIRAL + CLIMB * 1.3, round * 0.86, top + 4.5)]);
   let head = way.at(0), course = nrm(sub(way.at(1), way.at(0))), turn = 0, k = 0, s = 0, v = 0.7, aimed = null, S1 = 1e9; const lengthTo = i => new Way(pts.slice(0, i)).length;      // (S1: where the dive begins)
   const dive = () => {                                                                     // (chosen while it is still climbing: the line is only carried on, never broken)
     const t = foes()[0], g = t ? { ...t.location } : { ...c }; g.y = groundY(dim, { x: g.x, y: g.y + 1, z: g.z }, 6);
     const last = pts.at(-1), d = nrm({ x: g.x - last.x, y: 0, z: g.z - last.z }), H = sky.y - g.y;
-    const from = { x: g.x - d.x * 5 * fit, y: 0, z: g.z - d.z * 5 * fit };
-    S1 = way.length - 1; way.set([...pts, { x: last.x * 0.55 + from.x * 0.45, y: sky.y + 1.5, z: last.z * 0.55 + from.z * 0.45 }, { ...from, y: g.y + H * 0.88 }, { x: g.x - d.x * 3.2 * fit, y: g.y + H * 0.58, z: g.z - d.z * 3.2 * fit }, { x: g.x - d.x * 1.4 * fit, y: g.y + H * 0.27, z: g.z - d.z * 1.4 * fit },
-      { ...g }, { x: g.x + d.x, y: g.y - 9, z: g.z + d.z }, { x: g.x + d.x * 1.5, y: g.y - 20, z: g.z + d.z * 1.5 }, { x: g.x + d.x * 1.5, y: g.y - 32, z: g.z + d.z * 1.5 }, { x: g.x + d.x * 1.5, y: g.y - 46, z: g.z + d.z * 1.5 }, { x: g.x + d.x * 1.5, y: g.y - 60, z: g.z + d.z * 1.5 }]);
+    const at = (b, y) => ({ x: g.x - d.x * b, y, z: g.z - d.z * b }), R = Math.min(bendR, H * 0.7), span = Math.hypot(g.x - last.x, g.z - last.z), T = sky.y + 3;
+    const over = []; for (let b = span - 6; b > R + 3; b -= 6) over.push(at(b, T + 0.8)); for (let i = 0; i <= 3; i++) { const w = i / 3 * 1.35; over.push(at(R * (1 - Math.sin(w)) + 0.4, T - R * (1 - Math.cos(w)))); }        // (over the top inside the cloud, on a bend as wide as its body asks; then down)
+    S1 = way.length - 1; way.set([...pts, ...over, at(0, g.y + (T - R - g.y) * 0.4), { ...g }, at(-1, g.y - 10), at(-1.5, g.y - 22), at(-1.5, g.y - 34), at(-1.5, g.y - 48), at(-1.5, g.y - 62)]);
     aimed = g; sfx(player, "bw.el_roar", 1, 0.55); for (let i = 0; i < 3; i++) after(i * 3, () => cloudFlash(dim, sky, wide));
   };
   const lowAt = lengthTo(2 + Math.round(n * 0.6)), chooseAt = lengthTo(climbed - 3);
@@ -88,13 +91,13 @@ export function azureDescent(player, st, h, base) {
     if (!live()) { D?.remove(); return; }
     if (!D) { D = new Stream(dim, "bw:azure_dragon", way.at(0), { size, joints: 40, joint: 0.5625, dragon: true }); D.gape = 0.5; sfx(player, "bw.el_roar", 1, 0.7); shake(player, 0.6, 0.7); cloudFlash(dim, sky, wide); }
     k++;
-    const want = s < lowAt * 0.5 ? 0.85 : s < S1 ? 1.02 : 2.05; v += (want - v) * (s > S1 ? 0.13 : 0.06); s += v * (0.7 + 0.3 * fit);
+    const want = s < lowAt * 0.5 ? 0.98 : s < S1 ? 1.2 : 2.1; v += (want - v) * (s > S1 ? 0.13 : 0.06); s += v * (0.7 + 0.3 * fit);
     // (it swims: a long swell from side to side all down its way, dying out in the dive)
-    const p0 = way.at(s + 3), ah = way.at(s + 4.2), d = nrm(sub(ah, p0)), side = nrm({ x: -d.z, y: 0, z: d.x }), A = 0.5 * fit * sm(s / 9) * (1 - sm((s - S1) / 9)), sw = A * Math.sin(s * TAU / 19);
-    const aim = { x: p0.x + side.x * sw, y: p0.y + 0.45 * A * Math.sin(s * TAU / 17 + 1), z: p0.z + side.z * sw };
+    const p0 = way.at(s + 3), ah = way.at(s + 4.2), d = nrm(sub(ah, p0)), side = nrm({ x: -d.z, y: 0, z: d.x }), A = 0.8 * fit * sm(s / 12) * (1 - sm((s - S1) / 9)), sw = A * Math.sin(s * TAU / 27);
+    const aim = { x: p0.x + side.x * sw, y: p0.y + 0.45 * A * Math.sin(s * TAU / 23 + 1), z: p0.z + side.z * sw };
     // (it is not on that line, it goes after it: its head may only turn so much at a time, however the line bends, so nothing in its way is ever sudden)
     const to = nrm(sub(aim, head)), dot = Math.max(-1, Math.min(1, to.x * course.x + to.y * course.y + to.z * course.z)), ang = Math.acos(dot);
-    turn += (Math.min(0.19, ang * 0.45) - turn) * 0.45; if (ang > 0.002) { const w = Math.min(1, turn / ang), a1 = Math.sin((1 - w) * ang) / Math.sin(ang), a2 = Math.sin(w * ang) / Math.sin(ang); if (Number.isFinite(a1 + a2)) course = nrm({ x: course.x * a1 + to.x * a2, y: course.y * a1 + to.y * a2, z: course.z * a1 + to.z * a2 }); }
+    turn += (Math.min(v / bendR, ang * 0.4) - turn) * 0.35; if (ang > 0.002) { const w = Math.min(1, turn / ang), a1 = Math.sin((1 - w) * ang) / Math.sin(ang), a2 = Math.sin(w * ang) / Math.sin(ang); if (Number.isFinite(a1 + a2)) course = nrm({ x: course.x * a1 + to.x * a2, y: course.y * a1 + to.y * a2, z: course.z * a1 + to.z * a2 }); }
     if (len(sub(aim, head)) > 5) s -= v * 0.35; else if (len(sub(aim, head)) < 1.6) s += v * 0.3;
     const p = head = add(head, course, v * (0.7 + 0.3 * fit));
     if (!aimed && s > chooseAt) dive();

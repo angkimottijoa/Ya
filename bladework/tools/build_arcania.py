@@ -322,7 +322,7 @@ def main():
         bump(bp, "BP")
         merge_player(rp)
         merge_hud(rp)
-        import spectacle3d, rex3d; rex3d.write(rp)             # (Rex's Masterworks, carved anew: tools/rex3d.py)
+        import rexdot; rexdot.write(rp)             # (Rex's Masterworks, their own pictures given a body: tools/rexdot.py)
         geos = patch_w3d(rp)
         jt = joints.patch_rp(rp)
         bump(rp, "RP")
