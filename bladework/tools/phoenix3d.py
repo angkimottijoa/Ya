@@ -189,7 +189,7 @@ def assemble():
     return BONES
 
 def animation():
-    T = "query.life_time"; bones = {"body": {"position": [0, f"math.sin({T} * 150) * 1.6", 0], "rotation": [f"math.sin({T} * 150 + 60) * 3", 0, 0]},
+    T = "query.life_time"; bones = {"phoenix": {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:roll')"]}, "facing": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}, "body": {"position": [0, f"math.sin({T} * 150) * 1.6", 0], "rotation": [f"math.sin({T} * 150 + 60) * 3", 0, 0]},
              "neck": {"rotation": [f"math.sin({T} * 150 + 120) * 4", f"math.sin({T} * 70) * 6", 0]}, "head": {"rotation": [f"12 + math.sin({T} * 150 + 170) * 5", f"math.sin({T} * 70 + 40) * 8", 0]}}
     for n, s in (("L", 1), ("R", -1)):
         bones[f"wing{n}"] = {"rotation": [0, f"{s} * math.sin({T} * 150 - 40) * 6", f"{-s} * (math.sin({T} * 150) * 22 - 6)"]}
@@ -201,7 +201,7 @@ def animation():
 
 def build():
     with _as_phoenix():
-        assemble(); tex = D.texture(); rest = D._rest(); bones = []; n = 0
+        assemble(); bone("facing", None, (0, 0, 0)); BONES["phoenix"]["parent"] = "facing"; BONES["facing"] = BONES.pop("facing"); keep = dict(BONES); BONES.clear(); BONES["facing"] = keep.pop("facing"); BONES.update(keep); tex = D.texture(); rest = D._rest(); bones = []; n = 0
         for name, b in BONES.items():
             d = {"name": name, "pivot": [round(float(v), 3) for v in b["pivot"]]}
             if b["parent"]: d["parent"] = b["parent"]

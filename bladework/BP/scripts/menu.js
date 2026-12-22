@@ -37,6 +37,7 @@ export function openMenu(player) {
     .button(tr("bw.ui.cine", tr("bw.ui.cine" + (st.cine ?? 0))))
     .button(tr("bw.ui.late", onOff(st.late !== false)))
     .button(tr("bw.ui.shk", tr("bw.ui.shk" + (st.shk ?? 0))))
+    .button(tr("bw.ui.ember", tr("bw.ui.ember" + (st.ember ?? 0))))
     .button(tr("bw.ui.moves"))
     .button(tr("bw.ui.guide"));
   show(form, player, i => {
@@ -53,7 +54,8 @@ export function openMenu(player) {
     else if (i === 10) { saveSetting(player, st, "cine", ((st.cine ?? 0) + 1) % 3); openMenu(player); }
     else if (i === 11) { saveSetting(player, st, "late", st.late === false); openMenu(player); }
     else if (i === 12) { saveSetting(player, st, "shk", ((st.shk ?? 0) + 1) % 3); openMenu(player); }
-    else if (i === 13) openMoves(player);
+    else if (i === 13) { saveSetting(player, st, "ember", ((st.ember ?? 0) + 1) % 3); openMenu(player); }
+    else if (i === 14) openMoves(player);
     else openGuide(player);
   });
 }

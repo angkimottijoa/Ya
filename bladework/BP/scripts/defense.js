@@ -3,11 +3,11 @@ import { CFG, UNSTOPPABLE, PARRY_RATE } from "./config.js";
 import { CLASSES, kindOf } from "./moves.js";
 import { flash } from "./state.js";
 import { action, STYLE } from "./living.js";
-import { HAS_BEFORE } from "./attack.js";
+import { HAS_BEFORE, startDescent } from "./attack.js";
 import { HUMANOID, stuck, isUnblockable } from "./mobs.js";
 import { expose } from "./feel.js";
 import { rpgOn, rpgTell, isRpgBoss } from "./rpg.js";
-import { alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring, STRIKE } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring, STRIKE } from "./util.js";
 
 const BLOCKABLE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion]);
 // What a dodge's invulnerable frames let pass: blows and blasts. Falls, fire, lava and the void still hurt mid-dodge.
@@ -68,15 +68,32 @@ export function dodge(player, st, w, t) {
 
 /** A press of the jump button (from the button event, or from polling on engines without it). */
 export function onJumpPress(player, st, w, t) {
+  if (w && artKey(player, st, t) && startDescent(player, st, w, t)) { spendKey(st); return; }      // (the parry button, then a jump: 청룡 강림)
   if (st.dodge !== 1) return;
   if (t - st.lastJump <= CFG.DOUBLE_TAP) { st.lastJump = -999; dodge(player, st, w, t); }
   else st.lastJump = t;
 }
 
+/**
+ * The parry button. With Arcania it is hotbar slot 8 (a button of its own on the HUD), and it takes over everything sneaking
+ * does in Bladework alone: a press raises the guard for a moment (parry at its start), press + attack is the weapon's art,
+ * and two presses call the sneak-twice arts.
+ */
+export function onParryKey(player, st, t) {
+  if (t - st.keyAt <= 2) return;                                        // (the same press, reported twice)
+  st.keyAt = t; st.keyEdge = true; st.keyUntil = st.artKeyUntil = t + CFG.KEY_GUARD;
+}
+/** Is the art modifier held (press + attack)? */
+export const artKey = (player, st, t = now()) => rpgOn() ? t <= st.artKeyUntil : player.isSneaking;
+/** An attack uses the press up: the guard comes down with the swing. */
+export function spendKey(st) { st.keyUntil = st.artKeyUntil = 0; }
+
 /** Per-tick upkeep: tap detection that needs polling, guard state, stamina regeneration. */
 export function tickDefense(player, st, w, t, pollJump) {
-  const sneaking = player.isSneaking, art = !!(w && CLASSES[w.cls]?.art);      // (the Azure Dragon Spear, the Vermilion Bird and the White Tiger's Axe have sneak-twice arts)
-  if (sneaking && !st.sneaking && (st.dodge === 2 || art)) {
+  const button = rpgOn(), pressed = st.keyEdge;
+  st.keyEdge = false;
+  const sneaking = button ? t < st.keyUntil : player.isSneaking, art = !!(w && CLASSES[w.cls]?.art);      // (the Azure Dragon Spear, the Vermilion Bird and the White Tiger's Axe have sneak-twice arts)
+  if ((button ? pressed : sneaking && !st.sneaking) && (st.dodge === 2 || art)) {
     if (t - st.lastTap <= (art ? CFG.ART_TAP : CFG.DOUBLE_TAP)) {
       st.lastTap = -999;
       if (art) st.artAsked = t;                                        // sneaking twice is its art, not a dodge
@@ -97,7 +114,8 @@ export function tickDefense(player, st, w, t, pollJump) {
     st.jumping = jumping;
   }
   const guarding = sneaking && !!w && CLASSES[w.cls].guard && t >= st.iframeUntil && t >= st.stunUntil;
-  if (guarding && !st.guarding) {
+  if (guarding && !st.guarding) st.guardHeld = t;
+  if (guarding && (!st.guarding || (button && pressed))) {               // (a new press while the guard is up is a new parry)
     st.guardSpam = t - (st.guardRaised ?? -999) < CFG.PARRY_SPAM;      // mashing the guard does not parry everything
     st.guardStart = t; st.guardRaised = t;
   }
@@ -125,6 +143,7 @@ function contactPoint(player, look) {
 function parried(player, st, w, src, to, look, t) {
   st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + CFG.GAUGE_PARRY);
   st.guardStart = t - CFG.PARRY_WINDOW + 3;       // a short grace so a flurry can be deflected in rhythm
+  st.guardHeld = st.guardStart;
   flash(st, "bw.msg.parry", t);
   if (CLASSES[w.cls].riposte) st.buffUntil = t + 30;       // long blade: the blow after a parry hits harder
   sfx(player, "bw.clash", 1, 1.15 + Math.random() * 0.1);
@@ -199,6 +218,7 @@ export function applyVerdict(player, st, w, verdict, src, damage, t) {
   if (!alive(player) || (!w && verdict !== "just")) return;
   const { to, look } = frontal(player, src);
   st.lastCombat = t;
+  if (verdict === "parry" || verdict === "block") st.artKeyUntil = 0;      // the answer to a parry is a plain blow, not the art
   if (verdict === "just") justDodge(player, st, t, src.damagingEntity);
   else if (verdict === "evade") evaded(player, st, t);
   else if (verdict === "parry") parried(player, st, w, src, to, look, t);

@@ -394,6 +394,11 @@ def build_attacks(DUR):
     cut_r2l("tiger.c1", S, 0.15, 0.6, tilt=50, power=1.1)
     cut_l2r("tiger.c2", S, 0.15, 0.6, start=c("tiger.c1", S), tilt=50, power=1.1)
     cut_r2l("tiger.c3", S, 0.40, 1.1, start=c("tiger.c2", S), tilt=4, power=1.45, low=0.35)
+    # Heaven's Fall: it springs up with the axe drawn across it, hangs with it held out and back, in sight all the way, as
+    # the tiger comes, then over and down with everything it has, and stays bent over the blow
+    aw = P(S, ra=HS(-10, 10), rf=-36, la=[-40, 0, -40], lf=-40, **torso(38, 4), ll=[-70, 0, -4], ls=92, rl=[-30, 8, 4], rs=84); ah = P(S, ra=HS(-112, 38), rf=-24, la=[-66, 0, -58], lf=-16, **torso(-34, -6), ll=[-52, 0, -8], ls=70, rl=[12, 8, 8], rs=62)
+    af = P(S, ra=[-34, 0, 4], rf=-8, la=[24, 0, -46], lf=-40, **torso(-10, 42), **legs(1.0, 0.85))
+    anim("tiger.art", [(0, S), (0.08, P(S, ra=HS(-134, 20), rf=-30, **torso(-40, 20), **legs(0.3, 0.9))), (0.24, aw), (0.7, P(aw, **torso(32, 0))), (1.0, ah), (1.5, P(ah, **torso(-38, -8))), (1.66, P(ah, ra=[-176, 0, 14], rf=-50, **torso(10, -18))), (1.78, af), (2.25, P(af, **torso(-10, 44))), (2.6, S)])
     rk_r = lambda pw: P(S, ra=HS(-128, 30), rf=-16, **torso(-44 * pw, 12), **legs(0.8, 0.25))
     rk_l = lambda pw: P(S, ra=HS(-6, 0), rf=-30, it=[0, 180, 0], **torso(44 * pw, 4), **legs(0.8, 0.25))
     anim("tiger.dash", [(0, S), (0.05, P(S, ra=HS(28, 40), rf=-78, **torso(40, -2), **legs(0.4, 0.2))),
@@ -530,6 +535,15 @@ def build_elemental(DUR):
     # the whole body turning and tumbling with it; then the point swept down as the coil is driven into the ground.
     import coilpose
     anim("azure.coil", coilpose.keys(P, to_rig, STANCE["spear"]))
+    # the same art as it is now (flow.js): the wielder is free to run, so the clip is their upper body alone (FREE_LEGS) - the
+    # spear wheeling in figures of eight, right over left, overhead and round, for as long as the water turns
+    fl_r = P(S, ra=HS(-128, 34), rf=-22, la=[-30, 0, -46], lf=-30, **torso(-42, 6)); fl_l = P(S, ra=HS(-10, -8), rf=-42, la=[24, 0, -40], lf=-30, **torso(42, 2)); fl_u = P(S, ra=[-172, 0, 24], rf=-26, it=[40, 0, 0], la=[-60, 0, -70], lf=-24, **torso(6, -10)); fl_d = P(S, ra=HS(-58, 60), rf=-14, la=[10, 0, -54], lf=-20, **torso(-14, 12))
+    k = [(0, S)]
+    for i in range(5): k += [(0.14 + 1.2 * i, fl_u), (0.36 + 1.2 * i, fl_r), (0.62 + 1.2 * i, fl_d), (0.86 + 1.2 * i, fl_l), (1.12 + 1.2 * i, P(fl_u, **torso(-8, -8)))]
+    anim("azure.flow", k + [(6.4, S)])
+    # letting the dragon go (and calling it down): the spear drawn back and up, then thrown out at arm's length and held there
+    go = P(S, ra=[-86, 0, 0], rf=-6, it=[90, 0, 0], la=[-44, 0, -30], lf=-20, **torso(-34, 12))
+    anim("azure.loose", [(0, fl_u), (0.12, P(S, ra=[-150, 0, 26], rf=-60, it=[60, 0, 0], la=[-70, 0, -24], lf=-20, **torso(36, -10))), (0.24, go), (0.62, P(go, **torso(-36, 13))), (0.9, S)])
     # ---- Azure Dragon Spear: its art, Azure Dragon Palace (sneak twice). It crouches and draws the spear far back; the
     # crescent cut and the dash; spin on spin, carried forward, the dragon forming; the last great thrust.
     draw = P(S, ra=[64, 0, 22], rf=-104, it=[44, 0, 0], grip=True, **torso(64, 2), **legs(-0.3, 0.95))

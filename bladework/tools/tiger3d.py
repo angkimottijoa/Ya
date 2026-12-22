@@ -234,21 +234,39 @@ def animation():
     # the pounce (백호의 도끼 ④ 천붕, tiger.js apex): gathered, then flung out long - forelegs reaching, claws spread, hind legs
     # thrown back, jaw wide, tail streaming up - and the forepaws raking down as it lands. (Bedrock x: minus swings a limb forward.)
     K = lambda *kv: {f"{t:.2f}": v for t, v in kv}
-    pounce = {"body": {"rotation": K((0, [-8, 0, 0]), (0.15, [4, 0, 0]), (0.4, [10, 0, 0]), (0.55, [16, 0, 0])),
-                       "position": K((0, [0, -2, 0]), (0.15, [0, 1, 0]), (0.55, [0, 0, 0]))},
-              "head": {"rotation": K((0, [6, 0, 0]), (0.15, [-14, 0, 0]), (0.55, [-6, 0, 0]))},
-              "jaw": {"rotation": K((0, [0, 0, 0]), (0.15, [28, 0, 0]), (0.45, [30, 0, 0]), (0.55, [12, 0, 0]))},
-              "tail0": {"rotation": K((0, [10, 0, 0]), (0.2, [28, 0, 0]), (0.55, [18, 0, 0]))},
-              "tail1": {"rotation": K((0, [0, 0, 0]), (0.2, [-12, 0, 0]), (0.55, [-6, 0, 0]))}}
-    for n in "LR":
-        pounce[f"legF{n}"] = {"rotation": K((0, [18, 0, 0]), (0.15, [-62, 0, 0]), (0.4, [-88, 0, 0]), (0.55, [-30, 0, 0]))}
-        pounce[f"shinF{n}"] = {"rotation": K((0, [-20, 0, 0]), (0.15, [-8, 0, 0]), (0.4, [4, 0, 0]), (0.55, [-10, 0, 0]))}
-        pounce[f"pawF{n}"] = {"rotation": K((0, [10, 0, 0]), (0.15, [-24, 0, 0]), (0.4, [-34, 0, 0]), (0.55, [6, 0, 0]))}
-        pounce[f"legH{n}"] = {"rotation": K((0, [-22, 0, 0]), (0.15, [48, 0, 0]), (0.4, [56, 0, 0]), (0.55, [20, 0, 0]))}
-        pounce[f"shinH{n}"] = {"rotation": K((0, [26, 0, 0]), (0.15, [-10, 0, 0]), (0.55, [6, 0, 0]))}
-        pounce[f"footH{n}"] = {"rotation": K((0, [-10, 0, 0]), (0.15, [24, 0, 0]), (0.55, [10, 0, 0]))}
+    # A leap in the round: coiled in the wound it comes out of; the hind legs drive and it is stretched out flat, one foreleg a
+    # little ahead of the other, never the pair of them stiff together; it gathers in the air, turns a shoulder, reaches down.
+    pounce = {"body": {"rotation": K((0, [-14, 0, 0]), (0.12, [-20, 0, 0]), (0.3, [-4, 4, 5]), (0.46, [14, 6, 9]), (0.6, [22, 4, 6])),
+                       "position": K((0, [0, -6, 6]), (0.12, [0, -2, 2]), (0.3, [0, 0, 0]), (0.6, [0, 0, 0]))},
+              "neck": {"rotation": K((0, [16, 0, 0]), (0.12, [10, 0, 0]), (0.3, [-4, 0, 0]), (0.6, [-14, 0, 0]))},
+              "head": {"rotation": K((0, [14, 0, 0]), (0.12, [4, 0, 0]), (0.3, [-8, -4, -4]), (0.6, [-10, -5, -6]))},
+              "jaw": {"rotation": K((0, [0, 0, 0]), (0.16, [20, 0, 0]), (0.36, [32, 0, 0]), (0.6, [36, 0, 0]))}}
+    for k in range(4): pounce[f"tail{k}"] = {"rotation": K((0, [-12 + 4 * k, 0, 0]), (0.14 + 0.03 * k, [26 - 9 * k, 8, 0]), (0.36 + 0.04 * k, [12 - 10 * k, -10, 0]), (0.6, [18 - 12 * k, 6, 0]))}
+    for n, lag, r in (("R", 0.0, 1.0), ("L", 0.05, 0.78)):                             # (the right forepaw leads: it is the one that strikes)
+        pounce[f"legF{n}"] = {"rotation": K((0, [34, 0, 0]), (0.12 + lag, [-30 * r, 0, 0]), (0.28 + lag, [-84 * r, 0, 0]), (0.46, [-96 * r, 0, 0]), (0.6, [-78 * r, 0, 0]))}
+        pounce[f"shinF{n}"] = {"rotation": K((0, [-58, 0, 0]), (0.12 + lag, [-46, 0, 0]), (0.28 + lag, [-6, 0, 0]), (0.46, [-26 if n == "R" else -12, 0, 0]), (0.6, [4, 0, 0]))}
+        pounce[f"pawF{n}"] = {"rotation": K((0, [26, 0, 0]), (0.14 + lag, [34, 0, 0]), (0.3 + lag, [-20, 0, 0]), (0.6, [-38, 0, 0]))}
+        pounce[f"legH{n}"] = {"rotation": K((0, [-46, 0, 0]), (0.14 + lag, [30, 0, 0]), (0.28 + lag, [62 - 10 * lag / 0.05, 0, 0]), (0.46, [38, 0, 0]), (0.6, [-6 - 60 * lag, 0, 0]))}
+        pounce[f"shinH{n}"] = {"rotation": K((0, [52, 0, 0]), (0.14 + lag, [6, 0, 0]), (0.28 + lag, [-8, 0, 0]), (0.46, [30, 0, 0]), (0.6, [38, 0, 0]))}
+        pounce[f"footH{n}"] = {"rotation": K((0, [-34, 0, 0]), (0.14 + lag, [18, 0, 0]), (0.28 + lag, [34, 0, 0]), (0.6, [-14, 0, 0]))}
+    # where it lands (bw:pose 2): the fall taken in the shoulders, the right paw flung up and raked down across, the weight
+    # rolling after it; then it lifts its head and roars, and stands over them
+    strike = {"body": {"rotation": K((0, [20, 0, 0]), (0.08, [12, 0, 0]), (0.24, [-24, 12, 6]), (0.36, [16, -14, -8]), (0.5, [14, -12, -6]), (0.72, [-6, 0, 0]), (1.25, [-8, 0, 0]), (1.5, [0, 0, 0])),
+                       "position": K((0, [0, 0, 0]), (0.08, [0, -5, 0]), (0.24, [0, 3, 0]), (0.36, [0, -5, -5]), (0.5, [0, -5, -5]), (0.72, [0, -1, 0]), (1.5, [0, 0, 0]))},
+              "neck": {"rotation": K((0, [-14, 0, 0]), (0.24, [6, -8, 0]), (0.36, [-12, 10, 0]), (0.5, [-10, 8, 0]), (0.72, [-20, 0, 0]), (1.25, [-24, 0, 0]), (1.5, [0, 0, 0]))},
+              "head": {"rotation": K((0, [-8, 0, 0]), (0.24, [10, -10, 0]), (0.36, [0, 10, 4]), (0.5, [4, 6, 4]), (0.72, [-18, 0, 0]), (0.85, [-22, 6, 0]), (1.0, [-20, -6, 0]), (1.25, [-22, 4, 0]), (1.5, [0, 0, 0]))},
+              "jaw": {"rotation": K((0, [36, 0, 0]), (0.24, [22, 0, 0]), (0.36, [34, 0, 0]), (0.5, [8, 0, 0]), (0.72, [40, 0, 0]), (1.25, [38, 0, 0]), (1.5, [2, 0, 0]))},
+              "legFR": {"rotation": K((0, [-60, 0, 0]), (0.08, [-20, 0, 0]), (0.24, [-120, 0, 22]), (0.36, [-34, 0, -22]), (0.5, [-26, 0, -20]), (0.72, [0, 0, 0]), (1.5, [0, 0, 0]))},
+              "shinFR": {"rotation": K((0, [0, 0, 0]), (0.24, [-44, 0, 0]), (0.36, [6, 0, 0]), (0.5, [2, 0, 0]), (0.72, [0, 0, 0]))}, "pawFR": {"rotation": K((0, [-30, 0, 0]), (0.24, [-44, 0, 0]), (0.36, [18, 0, 0]), (0.72, [0, 0, 0]))},
+              "legFL": {"rotation": K((0, [-52, 0, 0]), (0.08, [-14, 0, 0]), (0.24, [22, 0, 0]), (0.36, [-16, 0, 0]), (0.5, [-14, 0, 0]), (0.72, [6, 0, 0]), (1.5, [0, 0, 0]))}, "shinFL": {"rotation": K((0, [0, 0, 0]), (0.08, [-18, 0, 0]), (0.24, [2, 0, 0]), (0.36, [-10, 0, 0]), (0.72, [0, 0, 0]))}}
+    for n, lag in (("R", 0.0), ("L", 0.04)):
+        strike[f"legH{n}"] = {"rotation": K((0, [-6, 0, 0]), (0.08 + lag, [-30, 0, 0]), (0.24 + lag, [22, 0, 0]), (0.36 + lag, [-20, 0, 0]), (0.72, [6, 0, 0]), (1.5, [0, 0, 0]))}
+        strike[f"shinH{n}"] = {"rotation": K((0, [38, 0, 0]), (0.08 + lag, [34, 0, 0]), (0.24 + lag, [0, 0, 0]), (0.36 + lag, [26, 0, 0]), (0.72, [0, 0, 0]))}
+        strike[f"footH{n}"] = {"rotation": K((0, [-14, 0, 0]), (0.08 + lag, [-14, 0, 0]), (0.24 + lag, [2, 0, 0]), (0.36 + lag, [-20, 0, 0]), (0.72, [0, 0, 0]))}
+    for k in range(4): strike[f"tail{k}"] = {"rotation": K((0, [18 - 12 * k, 0, 0]), (0.2 + 0.03 * k, [-6, 18, 0]), (0.38 + 0.03 * k, [8, -22, 0]), (0.72, [22 - 6 * k, 10, 0]), (1.1, [20 - 6 * k, -12, 0]), (1.5, [0, 0, 0]))}
     return {"format_version": "1.8.0", "animations": {"animation.bw.white_tiger.idle": {"loop": True, "bones": bones},
-                                                       "animation.bw.white_tiger.pounce": {"animation_length": 0.6, "loop": "hold_on_last_frame", "bones": pounce}}}
+                                                       "animation.bw.white_tiger.pounce": {"animation_length": 0.6, "loop": "hold_on_last_frame", "bones": pounce},
+                                                       "animation.bw.white_tiger.strike": {"animation_length": 1.5, "loop": "hold_on_last_frame", "bones": strike}}}
 
 def coat_face(tex, q, face, pack):
     """Paints one face of a coated cuboid into a tile of its own: fur at that face's brightness, with the stripes that cross it."""

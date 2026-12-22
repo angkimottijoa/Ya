@@ -17,6 +17,8 @@ export const CFG = {
   ART_TAP: 16,                // max ticks (0.8 s) between the two sneaks that call the Azure Dragon Spear's art
   SIDESTEP_FORCE: 1.5,
   BLOCK_COST: 0.5,            // stamina per point of damage stopped by a guard
+  KEY_GUARD: 14,              // the parry button (Arcania: hotbar 8): how long one press holds the guard up
+  KEY_VOLLEY: 60,             // ... and how long it arms the bow's volley
   PARRY_WINDOW: 5,            // ticks after guard start that count as a parry
   GUARD_RESIST: 3,            // resistance amplifier while guarding (3 = 80% reduction)
   GUARD_FACTOR: 0.2,          // share of damage that still gets through that amplifier
@@ -51,6 +53,7 @@ export const CFG = {
   BOSS_WINDUP: 4,             // bosses prepare this much longer still (half of it on the timed steps inside their strings)
   AIM_LOCK: 3,                // ticks before a blow lands at which its direction is fixed: a late sidestep makes it miss
   BOSS_ULT: true,             // the Blademaster and the Ravener charge up an ultimate below 70% health
+  COIL_STAGED: false,        // the Azure Spear's art modifier + attack: false - the wielder moves freely and the water follows (flow.js); true - the old staged sequence (coil.js)
   COIL_CAMERA: true,         // the Azure Spear's coil is staged with its own camera, shot by shot (false: the player's own view throughout)
   DRAGON_COIL: 1,            // which way the water dragon winds round its wielder (1 or -1): flip it if the dragon's body curls away from the player instead of round them
   ULT_COOLDOWN: 600,
@@ -77,5 +80,5 @@ export const REACH = { fn: null };
 // Never hit by arc sweeps (only by a direct, deliberate hit).
 export const SWEEP_SAFE = new Set([
   "minecraft:villager_v2", "minecraft:villager", "minecraft:wandering_trader", "minecraft:iron_golem",
-  "minecraft:snow_golem", "minecraft:allay", "minecraft:armor_stand", "minecraft:npc", "bw:water_dragon", "bw:azure_dragon", "bw:azure_flood", "bw:azure_coil", "bw:azure_river", "bw:azure_stream", "bw:trail_c1", "bw:white_tiger", "bw:jujak_ghost", "bw:jujak_river", "bw:jujak_ring",      // (the summoned dragons are the player's own: never struck)
+  "minecraft:snow_golem", "minecraft:allay", "minecraft:armor_stand", "minecraft:npc", "bw:water_dragon", "bw:azure_dragon", "bw:azure_flood", "bw:azure_coil", "bw:azure_river", "bw:azure_stream", "bw:trail_c1", "bw:white_tiger", "bw:jujak_ghost", "bw:jujak_river", "bw:jujak_ring", "bw:black_hole", "bw:galaxy", "bw:whale", "bw:lotus", "bw:clock", "bw:azure_wave", "bw:ember_plumes", "bw:tiger_fangs", "bw:tiger_rift", "bw:tiger_swipe", "bw:ember_vortex", "bw:azure_arc", "bw:azure_knot", "bw:flame_plumes", "bw:flame_vortex", "bw:phoenix_chick", "bw:black_serpent", "bw:black_tortoise", "bw:jade_spires", "bw:shell_dome", "bw:shell_shock", "bw:storm_cloud", "bw:sky_bolt", "bw:phoenix",      // (the summoned dragons are the player's own: never struck)
 ]);

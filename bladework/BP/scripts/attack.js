@@ -8,12 +8,17 @@ import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
 import { blazing, echo, stream } from "./jujak.js";
+import { beastShock } from "./spectacle.js";
 import { tigerClaw, ambush, apex } from "./tiger.js";
+import { flowRelease } from "./flow.js";
+import { azureDescent } from "./descent.js";
+import { shellBash, serpentHunt, shellDome, tortoiseFall } from "./hyeonmu.js";
 import { qiCut } from "./qi.js";
 import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, expose, exposeTicks, isExposed, seedsOf, addSeeds, takeSeeds, safeSpot, headroom,
   canL4, shownTier, freezeTicks, impact, safeKnock, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
 import { stun } from "./status.js";
 import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
+import { artKey, spendKey } from "./defense.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
 import { rpgOn, markHit, rpgCrit, TITAN_UNIT } from "./rpg.js";
@@ -104,6 +109,12 @@ function aimDir(player, far = false) {
 // Colour themes: [0] opening cuts, [1] spin / thrust, [2] finishers, plus the weapon art.
 // Colour themes per weapon: [0] opening moves, [1] spins / thrusts, [2] finishers, then the weapon art.
 const PALETTES = {
+  tortoise: [  // jade and deep green
+    { main: [0.12, 0.75, 0.5], alt: [0.6, 1, 0.85], deep: [0.02, 0.25, 0.18] },
+    { main: [0.1, 0.62, 0.45], alt: [0.5, 0.95, 0.75], deep: [0.02, 0.2, 0.16] },
+    { main: [0.25, 0.9, 0.65], alt: [0.75, 1, 0.9], deep: [0.03, 0.3, 0.22] },
+    { main: [0.3, 0.95, 0.7], alt: [0.8, 1, 0.92], deep: [0.03, 0.3, 0.22] },
+  ],
   sword: [     // reds
     { main: [1, 0.12, 0.2], alt: [1, 0.35, 0.7], deep: [0.5, 0, 0.1] },
     { main: [1, 0.08, 0.3], alt: [1, 0.3, 0.85], deep: [0.45, 0, 0.18] },
@@ -297,7 +308,7 @@ function resolve(player, st, cur, hit, index) {
     if (cur.w.el && !cur.exec) elementHit(player, cur, e, dmg, elementHelp(player, cur, t));
     if (cur.exec) { pierce(e); execImpact(player, e); } else noteDamage(e, lost, hit.stagger);
     if (trait > 1) { const l = e.location; starburst(e.dimension, { x: l.x, y: l.y + 1.3, z: l.z }, 2.6, [1, 0.85, 0.3]); }   // a golden flash marks a trait hit
-    if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill, cls.lock);
+    if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill, cls.lock, player);
     else if (cls.lock && lost > 0) { const es = getState(e); es.hitLockUntil = Math.max(es.hitLockUntil, t + cls.lock); }      // a spear holds its victim up longer
   }
   if (hit.quake) quake(player, hit.range, themeOf(cur));
@@ -344,6 +355,8 @@ function strokeKind(st, cur, s, big) {
   if (big > 1) return "great";
   return pick === 1 ? "cut" : ["cut", "mosaic", "streak"][(cur.step ?? 0) % 3];
 }
+
+const dimAir = (dim, x, y, z) => { const b = dim.getBlock({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) }); return !b || b.isAir || b.isLiquid; };
 
 /** A cut, drawn as the player chose in the Codex: the painted stroke ("picture"), a dust trail ("particles"), or both. */
 function drawArc(player, st, cur, s, theme) {
@@ -484,7 +497,9 @@ function pickMove(player, st, w, t) {
   if (victim && !igniting) { st.combo = 0; return { move: cls.exec, exec: victim }; }
   const open = cls.flurry && !igniting ? stunnedTargetFor(player, true) : null;        // already pierced: rain blows on it
   if (open) { st.combo = 0; st.flurry = ((st.flurry ?? -1) + 1) % cls.flurry.length; return { move: cls.flurry[st.flurry], frenzy: open }; }
-  if (player.isSneaking && w.shield && st.gauge >= SHIELD_BASH.cost && st.gauge < cls.cost) {     // shield in the off hand: bash
+  const modifier = artKey(player, st, t);
+  spendKey(st);
+  if (modifier && w.shield && st.gauge >= SHIELD_BASH.cost && st.gauge < cls.cost) {     // shield in the off hand: bash
     st.gauge -= SHIELD_BASH.cost; st.combo = 0;
     flash(st, "bw.skill.shield", t, 24);
     return { move: SHIELD_BASH, bash: true };
@@ -494,7 +509,7 @@ function pickMove(player, st, w, t) {
     flash(st, "bw.skill." + (cls.artKey ?? w.el ?? w.cls), t, 40);
     return { move: cls.art, isSkill: true };
   }
-  if (player.isSneaking && cls.skill && (st.free || st.gauge >= cls.cost)) {     // (free: the Codex option that lets every art be used without gauge)
+  if (modifier && cls.skill && (st.free || st.gauge >= cls.cost)) {     // (free: the Codex option that lets every art be used without gauge)
     if (!st.free) st.gauge -= cls.cost; st.combo = 0;
     flash(st, "bw.skill." + (w.el ?? w.cls), t, 30);
     return { move: cls.skill, isSkill: true };
@@ -542,6 +557,14 @@ export function startArt(player, st, w) {
   try { return startAttack(player, st, w); } finally { st.forceArt = false; }
 }
 
+/** The art modifier + jump: 청룡 강림 with an Azure Dragon weapon (descent.js), 현무붕지 with the Tortoise's Shield (hyeonmu.js). True when it began. */
+export function startDescent(player, st, w, t) {
+  const cls = CLASSES[w.cls]; if (!cls?.descent || t < st.busyUntil || t < st.stunUntil || t < (st.descentUntil ?? 0) || (!st.free && st.gauge < cls.cost)) return false;
+  if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;
+  const tortoise = cls.descent === "tortoise"; flash(st, tortoise ? "bw.skill.tortoise_fall" : "bw.skill.azure_descent", t, 40);
+  (tortoise ? tortoiseFall : azureDescent)(player, st, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true;
+}
+
 /** Starts a move if the player is free to act. Returns the running move when one started this tick. */
 export function startAttack(player, st, w) {
   const t = now();
@@ -550,6 +573,7 @@ export function startAttack(player, st, w) {
   // just hit: no attacking either - except to keep hammering a pierced, stunned target, which nothing interrupts
   if (t < st.hitLockUntil && !(CLASSES[w.cls].flurry && stunnedTargetFor(player, true))) return null;
   if (t < st.busyUntil) {
+    if (flowRelease(player)) return null;                            // (the Azure Spear's water turning round them: attack lets the dragon go)
     const wait = st.busyUntil - t;
     if (wait <= CFG.INPUT_BUFFER && !st.buffered) {
       st.buffered = true;
@@ -588,10 +612,18 @@ export function startAttack(player, st, w) {
   if (w.qi && !move.vfx?.length) move.hits.forEach(hit => after(Math.max(1, hit.t - 1), () => {     // (a qi sword's move with no stroke of its own: a cut from the blow)
     if (alive(player) && st.cur === cur) qiCut(player, cur, hit, elementHelp(player, cur, t));
   }));
+  if ((w.el === "azure" || w.el === "ember") && !cur.exec && !cur.isSkill && (move.heavy || /\.air$/.test(move.anim)) && move.hits.length) after(move.hits.at(-1).t, () => {   // (a divine beast's heavy blow breaks over the ground)
+    if (!alive(player) || st.cur !== cur) return;
+    const o = player.location, f = facing(player); let y = o.y; try { for (let k = 0; k < 4 && dimAir(player.dimension, o.x + f.x * 2, y - 0.1, o.z + f.z * 2); k++) y--; } catch { /* unloaded */ }
+    beastShock(player.dimension, w.el, { x: o.x + f.x * 2, y: Math.floor(y + 0.01) , z: o.z + f.z * 2 }, 3, player.id, player);
+  });
   if (move.claws) move.claws.forEach((c, i) => after(c.t, () => {          // (the White Tiger's Axe: 3D claw marks, not sword-qi)
     if (alive(player) && st.cur === cur) tigerClaw(player, null, c.dist ?? 2.6, { ang: c.ang, size: c.size, y: c.y, quiet: i > 0 && move.claws[i - 1].t === c.t });
   }));
-  if (cur.isSkill && move.ambush) ambush(player, elementHelp(player, cur, t), w.dmg);
+  if (move.shells) for (const c of move.shells) after(c.t, () => { if (alive(player) && st.cur === cur) shellBash(player, c); });      // (the Tortoise's Shield: plates of its shell thrown up by the blow)
+  if (cur.isSkill && move.hunt) after(6, () => { if (alive(player)) serpentHunt(player, st, cur, elementHelp(player, cur, t), w.dmg); });
+  else if (cur.isSkill && move.dome) after(12, () => { if (alive(player)) shellDome(player, st, cur, elementHelp(player, cur, t), w.dmg); });
+  else if (cur.isSkill && move.ambush) ambush(player, elementHelp(player, cur, t), w.dmg);
   else if (cur.isSkill && move.apex) apex(player, elementHelp(player, cur, t), w.dmg);
   else if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));
   else if (blazing(player.id) && !cur.exec && !cur.frenzy) echo(player, cur, elementHelp(player, cur, t));   // (the Vermilion Bird: an echo strikes with them)

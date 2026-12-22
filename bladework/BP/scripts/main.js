@@ -16,7 +16,7 @@ import { tickBeasts } from "./beast.js";
 import { tickTitans } from "./titan.js";
 import { tickElements } from "./elements.js";
 import { tickFeel } from "./feel.js";
-import { tickDefense, onJumpPress, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
+import { tickDefense, onJumpPress, onParryKey, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
 import { tickLiving, release } from "./living.js";
 import { drawHud } from "./hud.js";
 import { openMenu, toggleMode } from "./menu.js";
@@ -181,6 +181,7 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   if (ev.id === "bw:groggy" && player && !isPlayer(player) && alive(player)) { stun(player, Math.max(20, Math.min(200, parseInt(ev.message) || 80))); return; }   // an Arcania boss's stance broke: open to an execution
   if (!isPlayer(player)) return;
   if (ev.id === "bw:menu") openMenu(player);
+  else if (ev.id === "bw:parry") onParryKey(player, getState(player), now());                       // the parry button (Arcania hands on hotbar slot 8)
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines

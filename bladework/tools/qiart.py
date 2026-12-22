@@ -253,7 +253,7 @@ def render_piece(pc):
     return out
 
 
-MODULES = ["qi_s1", "qi_s2", "qi_r1", "qi_r2", "qi_b1"]
+MODULES = ["qi_s1", "qi_s2", "qi_r1", "qi_r2", "qi_b1", "qi_f1"]      # (qi_f1 repaints some of the others)
 
 
 def load():

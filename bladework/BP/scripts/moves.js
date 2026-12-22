@@ -220,8 +220,9 @@ CLASSES.tide = {
 // through the air, its point wheeling round, and the water is left where the point has been - nothing at first, then one
 // great winding coil; it turns, lifts, draws in on itself and is driven into the ground.
 CLASSES.azure = {
+  descent: true,                                          // art modifier + jump: 청룡 강림 (descent.js)
   ...CLASSES.tide, kind: "spear",
-  skill: m("azure.coil", 190, [h(4, 0.9, 4.8, 120, 8, 0.4)], { iframes: 24, heavy: true, coil: true }),     // (no lunge: the coil carries the wielder itself)
+  skill: m("azure.flow", 130, [h(4, 0.9, 4.8, 360, 8, 0.4)], { iframes: 10, heavy: true, coil: true }),     // (no lunge, no lock: the wielder goes where they like and the water follows, flow.js)
   art: m("azure.art", 118, [h(11, 1.0, 5.0, 150, 6, 0.6), h(64, 1.4, 5.6, 360, 10, 1.2), h(109, 2.4, 6.4, 90, 26, 2.4)],
     { iframes: 20, heavy: true, vfx: [arc(12, RIGHT_TO_LEFT, [0.85, -0.1, -0.5], [0, 0.9, 0.3], 4.6, 200)] }),
 };
@@ -284,7 +285,23 @@ CLASSES.tiger = {
   // ③ 습격: the axe's leap and slam, then the ambush (tiger.js) carries on from the landing
   skill: m("axe.skill", 28, [h(13, 2.4, 4.6, 360, 26, 0.8, 0.45, { quake: true })], { lunge: { t: 2, f: 0.6, up: 0.6 }, iframes: 40, heavy: true, ambush: true }),
   // ④ 천붕: the White Tiger (tiger.js apex) - the move only holds the wielder while it plays out
-  art: m("axe.skill", 50, [], { iframes: 60, heavy: true, apex: true }),
+  art: m("tiger.art", 52, [], { iframes: 60, heavy: true, apex: true }),
+};
+// The Tortoise's Shield (현무의 방패) - it guards like a wall and strikes like one: every blow throws up plates of the Tortoise's
+// shell. shells: [{ t, size, dist, y, tilt }] (hyeonmu.js shellBash; tilt 90 stands them up, 0 lays them on the ground).
+//   art modifier + attack: 사신독굴, the serpent; twice: 천수진, the shell raised over them; modifier + jump: 현무붕지, the beast itself.
+//   All three leave the wielder free to move (and, with the serpent and the shell out, to fight on).
+CLASSES.tortoise = {
+  ...CLASSES.mace, kind: "mace", artKey: "tortoise_art", descent: "tortoise",
+  combo: [
+    m("axe.c1", 13, [h(5, 1.1, 3.0, 90, 10, 0.8)], { heavy: true, lunge: { t: 2, f: 0.5 }, shells: [{ t: 5, size: 0.3 }] }),
+    m("axe.c2", 14, [h(6, 1.2, 3.2, 130, 12, 0.9)], { heavy: true, lunge: { t: 2, f: 0.5 }, shells: [{ t: 6, size: 0.36, dist: 2.1 }] }),
+    m("tiger.c3", 22, [h(8, 2.0, 4.4, 360, 20, 1.0, 0.45, { quake: true })], { heavy: true, lunge: { t: 3, f: 1.0, up: 0.3 }, shells: [{ t: 8, size: 0.95, dist: 1.6, y: 0.05, tilt: 0 }] }),
+  ],
+  dash: m("axe.dash", 16, [h(7, 1.8, 3.6, 100, 18, 1.5)], { lunge: { t: 1, f: 1.6, up: 0.15 }, heavy: true, shells: [{ t: 4, size: 0.34 }, { t: 7, size: 0.5, dist: 2.4 }] }),
+  air: m("axe.air", 15, [h(5, 1.8, 3.6, 360, 18, 0.7, 0.3)], { heavy: true, shells: [{ t: 6, size: 0.8, dist: 0.8, y: -0.4, tilt: 0 }] }),
+  skill: m("azure.loose", 18, [], { iframes: 14, heavy: true, hunt: true }),
+  art: m("axe.skill", 26, [h(13, 1.6, 4.6, 360, 24, 0.9, 0.4, { quake: true })], { lunge: { t: 2, f: 0.2, up: 0.5 }, iframes: 24, heavy: true, dome: true }),
 };
 // Storm Blade - straight lines and sudden turns: a lunging thrust, a rising cut, a chop, two full turns, and a flashing dash.
 CLASSES.storm = {

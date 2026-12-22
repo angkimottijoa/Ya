@@ -18,7 +18,8 @@ ok(blow() === true, "a boss hit without b2_strike is cancelled");
 ok(blow(["b2_strike"]) === false, "an announced strike lands on a player who is not defending");
 
 // 2. guard: white is stopped, red goes through, green goes through (the engine halves it); the guard is published as a tag
-p.isSneaking = true; tick(30);
+const key = () => system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p });     // (hotbar slot 8, the parry button)
+key(); tick(8);
 ok(st.guarding && p.hasTag("bw_guard"), "holding the guard publishes bw_guard");
 const rnd = Math.random; Math.random = () => 0.999;     // (no lucky parry)
 ok(blow(["b2_strike"]) === true, "a white strike is stopped by the guard");
@@ -33,8 +34,8 @@ boss.removeTag("bw_parried"); st.guardStart = system.currentTick;
 ok(blow(["b2_strike", "bw_red"]) === false && !boss.hasTag("bw_parried"), "a red strike cannot be parried");
 ok(blow(["b2_strike", "bw_green"]) === false && !boss.hasTag("bw_parried"), "a green breath cannot be parried");
 Math.random = rnd;
-p.isSneaking = false; tick(4);
-ok(!p.hasTag("bw_guard"), "letting go clears bw_guard");
+tick(20);
+ok(!p.hasTag("bw_guard"), "the guard comes down by itself: bw_guard cleared");
 
 // 3. the weight of the player's blow is tagged for the engine; Bladework's own stun meter leaves engine bosses alone
 const seen = new Set();

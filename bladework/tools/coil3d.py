@@ -963,3 +963,58 @@ def write(rp, bp, root=None):
     if root:
         os.makedirs(root, exist_ok=True)
         json.dump(geo, open(os.path.join(root, "azure_coil.geo.json"), "w")); tex.save(os.path.join(root, "bw_azure_coil.png"))
+
+
+# ---------------------------------------------------------------- the same water, laid where its wielder goes (BP/scripts/flow.js)
+# bw:azure_arc - a stretch of the coil, an arc of it: the same three strands, the same painting, the same widths, on eight joints that
+# bend alike. The script lays one behind the spear's point every other tick, bent and drawn out to the way the point has
+# really gone; laid end to end they are the coil - but one that nobody drew beforehand. bw:azure_knot - the knot, on its own.
+ARC_N, ARC_LN, ARC_ALL = 8, 10.6, 16         # (joints; the length of one, units; how many arcs run through the painting from end to end)
+def arc_models():
+    vh = TEXH / ARC_ALL / ARC_N; bones = [{"name": "face", "pivot": [0, 0, 0]}, {"name": "tip", "parent": "face", "pivot": [0, 0, 0]}, {"name": "lean", "parent": "tip", "pivot": [0, 0, 0]}]; an = {}; T_ = "query.life_time"
+    P = lambda n: f"query.property('bw:{n}')"
+    an["face"] = {"rotation": [0, f"{P('yaw')} - query.body_y_rotation", 0], "scale": P("fit")}; an["tip"] = {"rotation": [P("pitch"), 0, 0]}; an["lean"] = {"rotation": [0, 0, P("roll")]}
+    for j in range(ARC_N):
+        bones.append({"name": f"j{j}", "parent": f"j{j - 1}" if j else "lean", "pivot": [0, 0, round(ARC_LN * j, 2)]})
+        an[f"j{j}"] = {} if not j else {"rotation": [P("bend"), 0, 0], "position": [0, 0, f"{ARC_LN} * ({P('len')} - 1)"]}
+        for st, lift, kr in ((STRANDS[0], 0.0, 1.0), (STRANDS[1], -0.25 * 2.4 * 16, 0.76), (STRANDS[2], 0.22 * 2.4 * 16, 1.23)):
+            name, wid = st[0], (HSD["h" + st[0]][3] + st[3]) / 2; w = wid * 16; ln = ARC_LN * kr; off = st[5] * 16 * 0.8; fu, bu, cw = COLS[name]
+            z = ARC_LN * j; v0, v1 = max(0, j * vh - 0.04 * vh), (j + 1) * vh + 0.04 * vh
+            bones.append({"name": f"{name}{j}", "parent": f"j{j}", "pivot": [round(off, 2), round(lift, 2), round(z, 2)], "cubes": [{"origin": [round(off - w / 2, 2), round(lift - 0.05 + 0.03 * (j % 2), 2), round(z - 0.12 * ln, 2)], "size": [round(w, 2), 0.1, round(ln * 1.24, 2)],
+                "uv": {"up": {"uv": [fu, round(v1, 3)], "uv_size": [cw, -round(v1 - v0, 3)]}, "down": {"uv": [bu, round(v0, 3)], "uv_size": [cw, round(v1 - v0, 3)]}}}]})
+            # (tilt: the band lies in the plane its loop is drawn in, like the coil's, rocking a little - `turn` over the length of one piece)
+            # it runs out along itself as it is laid; at the end it breaks, the far end first: rears a little, thins, and is gone
+            t = f"math.clamp(({T_} - {P('hold')} - {0.0125 * j:.4f}) / 0.32, 0, 1)"; lag = {"main": 0, "second": 0.05, "thread": 0.02}[name]
+            an[f"{name}{j}"] = {"rotation": [0, 0, f"{P('tilt')} + {P('turn')} * {j / ARC_N:.4f}"], "scale": [f"1 - {t} * {t}", 1, f"{T_} >= {0.0125 * j + lag:.4f} ? {P('len')} : 0"], "position": [0, f"{t} * (1 - {t}) * 14 - {t} * {t} * 6", 0]}
+    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.bw.azure_arc", "texture_width": TEX, "texture_height": TEXH, "visible_bounds_width": 16, "visible_bounds_height": 16, "visible_bounds_offset": [0, 0, 0]}, "bones": bones}]}
+    return geo, {"format_version": "1.8.0", "animations": {"animation.bw.azure_arc.live": {"loop": True, "bones": an}}}
+
+def knot_models(geo, anim):
+    """The knot alone, cut from the coil: its cards, their motion begun at once, about its own middle."""
+    names = {f"{k[0]}_{i}" for k in KSTRANDS for i in range(k[1])}; K = (kcentre() + kdrift(9)) * 16 * FX; t0 = KNOT[0]
+    g = json.loads(json.dumps(geo)); d = g["minecraft:geometry"][0]; d["description"].update(identifier="geometry.bw.azure_knot", visible_bounds_width=14, visible_bounds_height=14); d["bones"] = [b for b in d["bones"] if b["name"] in names or b["name"] == "root"]
+    out = {}
+    for n, b in anim["animations"]["animation.bw.azure_coil.coil"]["bones"].items():
+        if n not in names: continue
+        e = {}
+        for ch, keys in b.items():
+            ks = sorted((float(t), v) for t, v in keys.items()); shift = [(max(0.0, round(t - t0, 4)), v) for t, v in ks if t >= t0 - 0.001 or t == 0.0]
+            if ch == "position": shift = [(t, [round(a - c, 2) for a, c in zip(v, K)]) for t, v in shift]
+            e[ch] = {f"{t:.4f}": v for t, v in shift}
+        out[n] = e
+    face = {"root": {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0], "scale": "query.property('bw:fit')"}}
+    return g, {"format_version": "1.8.0", "animations": {"animation.bw.azure_knot.live": {"animation_length": round(END - t0, 3), "bones": out}, "animation.bw.azure_knot.face": {"loop": True, "bones": face}}}
+
+def write_flow(rp, bp):
+    e0 = json.load(open(os.path.join(bp, "entities", "azure_coil.json"))); geo, anim = geometry(), animation(); fl = lambda a, b, d: {"type": "float", "range": [float(a), float(b)], "default": float(d), "client_sync": True}
+    rc = {"format_version": "1.8.0", "render_controllers": {"controller.render.bw.azure_arc": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], "ignore_lighting": True,
+          "uv_anim": {"offset": [0, "query.property('bw:v')"], "scale": [1, 1]}}}}
+    json.dump(rc, open(os.path.join(rp, "render_controllers", "bw_azure_arc.render_controllers.json"), "w"), indent=1)
+    for name, (g, a), props, life, anims, ctl in (
+        ("azure_arc", arc_models(), {"bw:yaw": fl(-720, 720, 0), "bw:pitch": fl(-90, 90, 0), "bw:roll": fl(-180, 180, 0), "bw:bend": fl(-45, 45, 0), "bw:len": fl(0.05, 4, 1), "bw:tilt": fl(-180, 180, 0), "bw:turn": fl(-90, 90, 0), "bw:v": fl(0, 1, 0), "bw:hold": fl(0, 9, 0.8), "bw:fit": fl(0.2, 1.5, 1)}, 3.0, {"live": "animation.bw.azure_arc.live"}, "controller.render.bw.azure_arc"),
+        ("azure_knot", knot_models(geo, anim), {"bw:yaw": fl(-720, 720, 0), "bw:fit": fl(0.2, 1.5, 1)}, END - KNOT[0] + 0.3, {"live": "animation.bw.azure_knot.live", "face": "animation.bw.azure_knot.face"}, "controller.render.bw.water_dragon")):
+        json.dump(g, open(os.path.join(rp, "models", "entity", f"bw_{name}.geo.json"), "w")); json.dump(a, open(os.path.join(rp, "animations", f"bw_{name}.animation.json"), "w"))
+        json.dump({"format_version": "1.10.0", "minecraft:client_entity": {"description": {"identifier": f"bw:{name}", "materials": {"default": "entity_alphatest"}, "textures": {"default": "textures/entity/bw_azure_coil"},
+            "geometry": {"default": f"geometry.bw.{name}"}, "animations": anims, "scripts": {"animate": list(anims)}, "render_controllers": [ctl]}}}, open(os.path.join(rp, "entity", f"bw_{name}.entity.json"), "w"), indent=1)
+        e = json.loads(json.dumps(e0)); d = e["minecraft:entity"]; d["description"].update(identifier=f"bw:{name}", properties=props); d["components"]["minecraft:timer"]["time"] = round(life, 2)
+        json.dump(e, open(os.path.join(bp, "entities", f"{name}.json"), "w"), indent=1)

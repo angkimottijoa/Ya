@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 10, 0]
-LABEL = "v6.10"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 11, 0]
+LABEL = "v6.11"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -253,10 +253,14 @@ LANG.update({
  "bw.class.tide": ("Tide Spear", "바다의 창"), "bw.class.ember": ("Vermilion Bird", "주작"),
  "bw.class.azure": ("Azure Dragon Spear", "청룡의 창"),
  "bw.class.tiger": ("White Tiger's Axe", "백호의 도끼"), "bw.skill.tiger": ("Ambush", "습격"), "bw.skill.tiger_art": ("Heaven's Fall", "천붕"),
- "bw.trait.tiger": ("White Tiger's claws - every blow tears three claw marks through the air; sneak twice for Heaven's Fall: the White Tiger itself comes down on them.", "백호의 발톱 - 모든 공격이 허공에 세 줄 발톱 자국을 남긴다. 웅크리기 두 번으로 천붕: 백호가 직접 덮친다."),
+ "bw.trait.tiger": ("White Tiger's claws - every blow tears three claw marks through the air; press the parry button* twice for Heaven's Fall: the White Tiger itself comes down on them.", "백호의 발톱 - 모든 공격이 허공에 세 줄 발톱 자국을 남긴다. 패링 버튼* 두 번으로 천붕: 백호가 직접 덮친다."),
  "bw.skilldesc.tiger": ("Leap and slam, then strike from behind each foe in turn; every one marked bursts at the end.", "뛰어올라 내려찍은 뒤 적들의 등 뒤로 차례로 나타나 할퀴고, 마지막에 표식이 모두 폭발한다."),
- "bw.trait.azure": ("Thunder Tide - soaks foes and sparks leap between them; sneak twice for the Azure Dragon.", "뇌수 - 적을 적시고 전기가 튀며, 웅크리기 두 번으로 청룡궁."),
- "bw.skill.azure": ("Azure Dragon Palace", "청룡궁"),
+ "bw.class.tortoise": ("Tortoise's Shield", "현무의 방패"), "bw.skill.tortoise": ("Serpent's Den", "사신독굴"), "bw.skill.tortoise_art": ("Shell of Heaven", "천수진"), "bw.skill.tortoise_fall": ("Tortoise Quake", "현무붕지"),
+ "bw.trait.tortoise": ("The Tortoise's shell - every blow throws up plates of it. Press the parry button* twice for Shell of Heaven (a dome that goes with you and shelters your friends), or once and then jump for Tortoise Quake.", "현무의 등껍질 - 모든 공격이 등껍질을 솟구치게 한다. 패링 버튼* 두 번으로 천수진(나를 따라다니며 아군까지 지키는 돔), 패링 버튼 뒤 점프로 현무붕지."),
+ "bw.skilldesc.tortoise": ("The serpent winds about you as you move and fight, striking and poisoning whoever comes near, then bursts out of the ground beneath one of them.", "뱀이 움직이고 싸우는 나를 휘감고 돌며 다가오는 적을 물어 중독시키고, 마지막에 적의 발밑에서 솟구친다."),
+ "bw.ui.ember": ("Vermilion fire: %s", "주작 불꽃 모양: %s"), "bw.ui.ember0": ("Both, by turns", "번갈아"), "bw.ui.ember1": ("Wings (A)", "날개 (A)"), "bw.ui.ember2": ("Flames (B)", "불꽃 (B)"),
+ "bw.trait.azure": ("Thunder Tide - soaks foes and sparks leap between them; press the parry button* twice for the Azure Dragon.", "뇌수 - 적을 적시고 전기가 튀며, 패링 버튼* 두 번으로 청룡궁."),
+ "bw.skill.azure": ("Azure Dragon Palace", "청룡궁"), "bw.skill.azure_descent": ("Azure Descent", "청룡 강림"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
  "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
  "bw.trait.ember": ("Seeds of fire - hits leave seeds on a foe (up to 5); the 4th hit sets them off. After the 3rd hit, press a little late to slip behind the foe; with all five, the leap is a finisher.", "불씨 - 맞힐 때마다 적에게 불씨(최대 5). 4타가 불씨를 터뜨린다. 3타 뒤 살짝 늦게 누르면 적의 등 뒤로 스쳐 지나가고, 불씨 5개면 4타가 결정타."),
@@ -294,7 +298,7 @@ LANG.update({
  "bw.ui.stroke": ("Water stroke style: %s", "물 검기 스타일: %s"), "bw.ui.stroke0": ("Mixed (all in turn)", "섞어서 (번갈아)"), "bw.ui.stroke1": ("Crashing wave", "부서지는 파도"),
  "bw.ui.stroke2": ("Mosaic", "모자이크"), "bw.ui.stroke3": ("Streaming strands", "물결 붓질"), "bw.ui.wdraw": ("Water cut drawing: %s", "물 검기 그리기: %s"), "bw.ui.wdraw0": ("Animated", "애니메이션"), "bw.ui.wdraw1": ("Whole picture", "전체 그림"),
  "bw.ui.eft": ("Epic Fight trail (trial, sword cut 1): %s", "에픽파이트 검기 시험 (검 1타): %s"), "bw.ui.eft0": ("Off", "끔"), "bw.ui.eft1": ("A: strands", "A: 파티클 가닥"), "bw.ui.eft2": ("B: swept model", "B: 궤적 모델"),
- "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Sneak x2", "웅크리기 2연타"),
+ "bw.ui.dodge0": ("Off", "끔"), "bw.ui.dodge1": ("Jump x2", "점프 2연타"), "bw.ui.dodge2": ("Parry button* x2", "패링 버튼* 2연타"),
  "bw.ui.cam": ("Camera with the blade: %s", "검을 들었을 때 카메라: %s"),
  "bw.ui.cine": ("Cinematic cameras: %s", "연출 카메라: %s"), "bw.ui.cine0": ("All", "전체"), "bw.ui.cine1": ("Finishers only", "결정타만"), "bw.ui.cine2": ("Off", "끔"),
  "bw.ui.late": ("Late-press moves: %s", "늦게 눌러 쓰는 파생기: %s"),
@@ -308,12 +312,12 @@ LANG.update({
  "bw.ui.fx0": ("Picture", "그림"), "bw.ui.fx1": ("Particles", "파티클"), "bw.ui.fx2": ("Both", "혼용"),
  "bw.class.bow": ("Bow", "활"),
  "bw.skill.bow": ("Arrow Storm", "화살 폭풍"), "bw.skill.shield": ("Shield Bash", "방패 밀치기"),
- "bw.skilldesc.bow": ("Sneak and loose a full draw (60 gauge): four more arrows fan out beside it.", "웅크린 채 끝까지 당겨 쏘면(게이지 60) 화살 4발이 부채꼴로 함께 나갑니다."),
+ "bw.skilldesc.bow": ("Press the parry button*, then loose a full draw (60 gauge): four more arrows fan out beside it.", "패링 버튼*을 누르고 끝까지 당겨 쏘면(게이지 60) 화살 4발이 부채꼴로 함께 나갑니다."),
  "bw.trait.sword": ("Balance - the blow after a parry hits 1.5x.", "균형 - 패링 직후의 일격이 1.5배."),
  "bw.trait.spear": ("Reach - hits near the tip (3.4+ blocks) deal 1.3x.", "간격 - 창끝(3.4블록 이상)으로 맞히면 1.3배."),
  "bw.trait.dagger": ("Speed - hits from behind deal 1.6x; dodges recover faster.", "속도 - 등 뒤에서 맞히면 1.6배, 회피 재사용이 빠름."),
  "bw.trait.bow": ("Range - arrows fill the gauge and stagger; a shot after a just dodge hits harder.", "원거리 - 화살이 게이지와 경직을 채우고, 저스트 회피 직후의 화살은 더 강함."),
- "bw.trait.shield": ("Shield in the off hand: wider guard, easier parry, and a Shield Bash (sneak + attack, 40 gauge) that staggers.", "왼손 방패: 가드 범위가 넓고 패링이 쉬우며, 방패 밀치기(웅크리기 + 공격, 게이지 40)로 크게 경직시킵니다."),
+ "bw.trait.shield": ("Shield in the off hand: wider guard, easier parry, and a Shield Bash (parry button* + attack, 40 gauge) that staggers.", "왼손 방패: 가드 범위가 넓고 패링이 쉬우며, 방패 밀치기(패링 버튼* + 공격, 게이지 40)로 크게 경직시킵니다."),
  "bw.ui.moves": ("Current weapon moves", "현재 무기 기술표"), "bw.ui.guide": ("Controls guide", "조작법 안내"),
  "bw.ui.back": ("Back", "뒤로"), "bw.ui.on": ("§2ON", "§2켜짐"), "bw.ui.off": ("§4OFF", "§4꺼짐"),
  "bw.ui.hud0": ("Hidden", "숨김"), "bw.ui.hud1": ("Full", "전체"), "bw.ui.hud2": ("Compact", "간략"),
@@ -321,15 +325,15 @@ LANG.update({
  "bw.ui.m.combo": ("§lCombo§r: %s hits (attack repeatedly)", "§l콤보§r: %s타 (연속 공격)"),
  "bw.ui.m.dash": ("§lDash attack§r: attack while sprinting", "§l돌진 공격§r: 달리는 중 공격"),
  "bw.ui.m.air": ("§lAerial attack§r: attack while falling", "§l공중 공격§r: 낙하 중 공격"),
- "bw.ui.m.skill": ("§lWeapon art§r (sneak + attack, gauge %s):", "§l무기 기술§r (웅크리기 + 공격, 게이지 %s):"),
+ "bw.ui.m.skill": ("§lWeapon art§r (parry button* + attack, gauge %s):", "§l무기 기술§r (패링 버튼* + 공격, 게이지 %s):"),
  "bw.ui.g1": ("§l§6Attacks§r\nKeep attacking to chain a combo. Each weapon class has its own chain, timing, reach and arc. Swings hit every enemy inside the arc, even if you miss the crosshair.",
               "§l§6공격§r\n연속으로 공격하면 콤보가 이어집니다. 무기 종류마다 연계, 타이밍, 사거리, 범위가 다릅니다. 조준점이 빗나가도 범위 안의 모든 적이 맞습니다."),
- "bw.ui.g2": ("§l§6Guard & Parry§r\nHold sneak with the blade to stop attacks from the front. Start guarding just before the hit lands to parry: the attacker is staggered and your gauge fills.",
-              "§l§6가드 & 패링§r\n검을 든 채 웅크리면 정면 공격을 막습니다. 공격이 닿기 직전에 가드를 시작하면 패링: 공격자가 경직되고 게이지가 찹니다."),
+ "bw.ui.g2": ("§l§6Guard & Parry§r\nPress the parry button (left of the menu button, or hotbar key 8) to raise your guard for a moment. Press it just before the hit lands to parry: the attacker is staggered and your gauge fills. Keep pressing to keep guarding.\n§7* Without the Arcania pack, sneak is the parry button.",
+              "§l§6가드 & 패링§r\n패링 버튼(메뉴 버튼 왼쪽, 키보드는 8번)을 누르면 잠깐 정면 공격을 막습니다. 공격이 닿기 직전에 누르면 패링: 공격자가 경직되고 게이지가 찹니다. 계속 누르면 계속 막습니다.\n§7* 아르카니아 없이 쓰면 웅크리기가 패링 버튼입니다."),
  "bw.ui.g3": ("§l§6Dodge§r\nDouble-tap jump to dodge: roll forward, step sideways or hop back depending on where you are moving. You are invulnerable for a moment.",
               "§l§6회피§r\n점프를 빠르게 두 번 누르면 회피합니다. 이동 방향에 따라 앞구르기, 좌우 스텝, 백스텝이 나갑니다. 잠깐 동안 무적입니다."),
- "bw.ui.g4": ("§l§6Weapon Arts§r\nLanding hits and parries fills the blue gauge. When it is full, sneak + attack to unleash the weapon's art.",
-              "§l§6무기 기술§r\n공격을 맞히거나 패링하면 파란 게이지가 찹니다. 가득 차면 웅크리기 + 공격으로 무기 기술을 사용합니다."),
+ "bw.ui.g4": ("§l§6Weapon Arts§r\nLanding hits and parries fills the blue gauge. When it is full, press the parry button and attack at once to unleash the weapon's art.",
+              "§l§6무기 기술§r\n공격을 맞히거나 패링하면 파란 게이지가 찹니다. 가득 차면 패링 버튼을 누르고 바로 공격해 무기 기술을 사용합니다."),
  "bw.ui.g5": ("§l§6The Blade§r\nThe Steel Blade is the weapon this system is built around (4 iron ingots + a stick; one is given on first join).",
               "§l§6강철 장검§r\n이 전투 시스템의 전용 무기입니다(철 주괴 4개 + 막대기, 첫 접속 시 1개 지급)."),
  "bw.ui.g6": ("§7Sneak + use the Codex to quickly toggle battle mode. Commands: /scriptevent bw:menu, /scriptevent bw:toggle",
@@ -355,13 +359,14 @@ from rig import _rot, ground
 num = lambda v: round(float(v), 1) + 0.0
 tkey = lambda t: (f"{t:.4f}".rstrip("0") + "0") if f"{t:.4f}".rstrip("0").endswith(".") else f"{t:.4f}".rstrip("0")
 LIVING = ("idle", "walk", "run", "guard")
+FREE_LEGS = ("azure.flow",)                                                        # (the upper body only: the legs go on walking, running, jumping as the player does)
 
 def emit(jointed):
     """Bedrock animation JSON. Only vanilla bone names unless `jointed` (the optional elbows/knees pack)."""
     out_all = {}
     for name, a in A.ANIMS.items():
         kind = name.split(".")[-1]; raw = a.get("raw", set())
-        living = kind in LIVING; upper_only = kind in ("walk", "run")
+        living = kind in LIVING; upper_only = kind in ("walk", "run") or name in FREE_LEGS
         names = ["body", "rightArm", "leftArm", "rightItem"] + ([] if upper_only else ["rightLeg", "leftLeg"])
         if jointed: names += ["rightForearm", "leftForearm"] + ([] if upper_only else ["rightShin", "leftShin"])
         bones = {b: {"rotation": {}} for b in names}
@@ -660,28 +665,44 @@ write(os.path.join(RP, "particles", "dust.particle.json"), {"format_version": "1
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import elemfx
 ELEMENT_PARTICLES = elemfx.build(RP, particle)
-# The sword qi pictures (tools/qiart.py and its painters): one particle per qi and variant - the picture lying along the
-# cut (lookat_direction: dx, dy, dz) or facing the eye (lookat_xyz), `size` blocks long, moving along (mx, my, mz) at
-# `speed` with an acceleration (ax, ay, az) - BP/scripts/qi.js sets them.
-qiart.write(os.path.join(RP, "textures", "particle"))
+# The sword qi pictures (tools/qiart.py and its painters), bent round the blade's path (tools/qiwarp.py):
+#   bw:qa_<name><v>_arc / _ring   lying in the plane of the cut (normal n, like the elemental strokes) round its pivot. It opens as it
+#       appears: from `size`*(1-grow) out to `size`, wheeling at `rate` deg/s until its drag (`hold`) stops it; `swell` = blocks/s it goes on widening
+#   bw:qa_<name><v>_lance         along its flight (dx, dy, dz)
+#   bw:qi_<name><v>               the straight strip, for what is no cut: falling blades, waves running along the ground
+# All move along (mx, my, mz) at `speed` with an acceleration (ax, ay, az), braked by `drag` - BP/scripts/qi.js sets them.
+import qiwarp, swings, spectacle
+qiwarp.write(os.path.join(RP, "textures", "particle"))
+OPEN_ = "(1-variable.grow*math.pow(1-math.clamp(variable.particle_age*6,0,1),3))"
+def qi_particle_(pid, fw, fh, nf, bb, mat, spin=False):
+    bb["uv"] = {"texture_width": fw * nf, "texture_height": fh, "flipbook": {"base_UV": [0, 0], "size_UV": [fw, fh], "step_UV": [fw, 0], "max_frame": nf, "stretch_to_lifetime": True}}
+    particle(f"bw:{pid}", {
+        "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
+        "minecraft:emitter_shape_point": {"direction": ["variable.mx", "variable.my", "variable.mz"]},
+        "minecraft:particle_initial_speed": "variable.speed",
+        "minecraft:particle_motion_dynamic": {"linear_acceleration": ["variable.ax", "variable.ay", "variable.az"], "linear_drag_coefficient": "variable.drag",
+                                              **({"rotation_drag_coefficient": "variable.hold"} if spin else {})},
+        **({"minecraft:particle_initial_spin": {"rotation": "variable.rot", "rotation_rate": "variable.rate"}} if spin else {}),
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_appearance_billboard": bb,
+        "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}},
+        tex=f"bw_{pid}", material="particles_add" if mat == "add" else "particles_blend")
+DIR_ = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
 for n_, q_ in qiart.QI.items():
-    for v_ in range(q_["V"]):
-        bb_ = {"size": ["variable.size*0.5", f"variable.size*{0.5 * q_['H'] / q_['W']:.4f}"],
-               "facing_camera_mode": "lookat_direction" if q_["face"] == "along" else "lookat_xyz",
-               "uv": {"texture_width": q_["W"] * qiart.SCALE * q_["N"], "texture_height": q_["H"] * qiart.SCALE, "flipbook": {
-                   "base_UV": [0, 0], "size_UV": [q_["W"] * qiart.SCALE, q_["H"] * qiart.SCALE], "step_UV": [q_["W"] * qiart.SCALE, 0],
-                   "max_frame": q_["N"], "stretch_to_lifetime": True}}}
-        if q_["face"] == "along": bb_["direction"] = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
-        for fl_ in (["", "f"] if q_["face"] == "along" else [""]):     # (and turned over, for a cut going right to left)
-          particle(f"bw:qi_{n_}{v_}{fl_}", {
-            "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
-            "minecraft:emitter_shape_point": {"direction": ["variable.mx", "variable.my", "variable.mz"]},
-            "minecraft:particle_initial_speed": "variable.speed",
-            "minecraft:particle_motion_dynamic": {"linear_acceleration": ["variable.ax", "variable.ay", "variable.az"]},
-            "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
-            "minecraft:particle_appearance_billboard": bb_,
-            "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, 1]}},
-            tex=f"bw_qi_{n_}{v_}{fl_}", material="particles_add" if q_["material"] == "add" else "particles_blend")
+    if qiwarp.strip(n_):
+        for v_ in range(q_["V"]):
+            along_ = q_["face"] == "along"
+            qi_particle_(f"qi_{n_}{v_}", q_["W"] * qiart.SCALE, q_["H"] * qiart.SCALE, q_["N"],
+                         {"size": ["variable.size*0.5", f"variable.size*{0.5 * q_['H'] / q_['W']:.4f}"], "facing_camera_mode": "lookat_direction" if along_ else "lookat_xyz",
+                          **({"direction": DIR_} if along_ else {})}, q_["material"])
+    for v_ in range(qiwarp.bent(n_)):
+        for sh_, (fw_, fh_) in qiwarp.SHAPES.items():
+            if sh_ == "lance":
+                bb_ = {"size": [f"variable.size*{OPEN_}", f"variable.size*{fh_ / fw_:.4f}"], "facing_camera_mode": "lookat_direction", "direction": DIR_}
+            else:
+                sz_ = f"variable.size*{OPEN_}+variable.swell*variable.particle_age"
+                bb_ = {"size": [sz_, sz_], "facing_camera_mode": "direction_z", "direction": DIR_}
+            qi_particle_(f"qa_{n_}{v_}_{sh_}", fw_, fh_, qiwarp.NF, bb_, q_["material"], spin=sh_ != "lance")
 for n_, pcs_ in qiart.PIECES.items():       # each qi's companions: small pictures thrown off it (qiart.piece)
     for pc_ in pcs_:
         for v_ in range(pc_["V"]):
@@ -702,11 +723,29 @@ for n_, pcs_ in qiart.PIECES.items():       # each qi's companions: small pictur
             if pc_["spin"] and pc_["face"] != "dir": comps_["minecraft:particle_initial_spin"] = {"rotation": "Math.random(0, 360)", "rotation_rate": pc_["spin"]}
             particle(f"bw:qp_{n_}_{pc_['name']}{v_}", comps_, tex=f"bw_qp_{n_}_{pc_['name']}{v_}",
                      material="particles_add" if pc_["material"] == "add" else "particles_blend")
+# the great pictures of the weapon skills and the divine beasts' shockwaves (tools/spectacle.py, spectacle.js). Each can circle a
+# point: `orad` blocks out, `ow` degrees a second from `oph`, tilted by `otilt`, rising `rise` a second; it opens out of nothing.
+spectacle.write(os.path.join(RP, "textures", "particle"))
+for n_, s_ in spectacle.ALL.items():
+    for v_ in range(s_["V"]):
+        w_, h_ = s_["W"], s_["H"]; sz_ = f"variable.size*{OPEN_}+variable.swell*variable.particle_age"
+        ang_ = "variable.oph+variable.ow*variable.particle_age"
+        bb_ = {"size": [sz_, f"({sz_})*{h_ / w_:.4f}"], "facing_camera_mode": {"flat": "direction_z", "sky": "lookat_xyz", "up": "lookat_y"}[s_["kind"]],
+               "uv": {"texture_width": w_ * s_["N"], "texture_height": h_, "flipbook": {"base_UV": [0, 0], "size_UV": [w_, h_], "step_UV": [w_, 0], "max_frame": s_["N"], "stretch_to_lifetime": True}}}
+        if s_["kind"] == "flat": bb_["direction"] = DIR_
+        spin_ = s_["kind"] == "flat"
+        particle(f"bw:sp_{n_}{v_}", {
+            "minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05}, "minecraft:emitter_shape_point": {},
+            "minecraft:particle_motion_parametric": {"relative_position": [f"variable.orad*math.cos({ang_})", f"variable.rise*variable.particle_age+variable.otilt*math.sin({ang_})", f"variable.orad*math.sin({ang_})"],
+                                                     **({"rotation": "variable.rot+variable.rate*variable.particle_age"} if spin_ else {})},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"}, "minecraft:particle_appearance_billboard": bb_,
+            "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, 1]}}, tex=f"bw_sp_{n_}{v_}", material="particles_blend")
 PKEYS_ = ("V", "count", "speed", "size", "life", "at", "dir", "spread", "delay", "stagger", "chance", "only")
 write(os.path.join(BP, "scripts", "qi_data.js"), "// Generated by tools/build.py from tools/qiart.py - the sword qi: variants, life (s), length (blocks), facing, behaviour, companions, test sword.\nexport const QI = "
-      + json.dumps({n_: {"v": q_["V"], "life": q_["life"], "len": q_["length"], "face": q_["face"], "beh": q_["beh"],
+      + json.dumps({n_: {"v": q_["V"], "bent": qiwarp.bent(n_), "life": q_["life"], "len": q_["length"], "face": q_["face"], "cols": [[round(int(c_[i_:i_ + 2], 16) / 255, 2) for i_ in (1, 3, 5)] for c_ in qiart.TESTS[n_]["icon"][:2]], "beh": q_["beh"],
                          **({"pieces": [dict({"p": pc_["name"]}, **{k: pc_[k] for k in PKEYS_}) for pc_ in qiart.PIECES[n_]]} if qiart.PIECES.get(n_) else {}),
-                         **({"item": f"bw:qi_{n_}"} if n_ in QI_SWORDS else {})} for n_, q_ in qiart.QI.items()}, separators=(",", ":")) + ";\n")
+                         **({"item": f"bw:qi_{n_}"} if n_ in QI_SWORDS else {})} for n_, q_ in qiart.QI.items()}, separators=(",", ":")) + ";\n"
+      + "/** clip -> the stroke each of its blows really makes, read off the animation (tools/swings.py) */\nexport const SWINGS = " + json.dumps(swings.table(), separators=(",", ":")) + ";\n")
 
 def sigil(path):
     """Pixel-art mark for a stunned target: a broken ring with a slanted cross through it."""
@@ -1141,7 +1180,7 @@ vfx3d.write(RP, BP, os.path.join(ROOT, "blockbench")); vfx3d.write_river(RP, BP,
 LANG["entity.bw:azure_river.name"] = ("Azure Stream", "청룡의 물줄기")
 LANG["entity.bw:azure_flood.name"] = ("Azure Flood", "청룡의 물결")
 import coil3d                                                                    # the Azure Spear's sneak + attack: water coiling round the dash, then driven into the ground
-coil3d.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:azure_coil.name"] = ("Azure Coil", "청룡의 소용돌이")
+coil3d.write(RP, BP, os.path.join(ROOT, "blockbench")); coil3d.write_flow(RP, BP); LANG["entity.bw:azure_arc.name"] = LANG["entity.bw:azure_knot.name"] = LANG["entity.bw:azure_coil.name"] = ("Azure Coil", "청룡의 소용돌이")
 import tigermark                                                                 # the White Tiger's claw marks: one picture, three to a swipe (scriptevent bw:claw)
 tigermark.write_data(BP)
 import jujak                                                                     # the Vermilion Bird's art: Ghost Afterimages, Ember Dagger fire, cuts, the bird
@@ -1160,14 +1199,14 @@ LANG["entity.bw:white_tiger.name"] = ("White Tiger", "백호")
 write(os.path.join(RP, "entity", "bw_white_tiger.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
     "identifier": "bw:white_tiger", "materials": {"default": "entity_alphatest"},
     "textures": {"default": "textures/entity/bw_white_tiger"}, "geometry": {"default": "geometry.bw.white_tiger"},
-    "animations": {"idle": "animation.bw.white_tiger.idle", "pounce": "animation.bw.white_tiger.pounce"},
-    "scripts": {"scale": "query.property('bw:size')", "animate": [{"idle": "query.property('bw:pose') == 0"}, {"pounce": "query.property('bw:pose') == 1"}]},
+    "animations": {"idle": "animation.bw.white_tiger.idle", "pounce": "animation.bw.white_tiger.pounce", "strike": "animation.bw.white_tiger.strike"},
+    "scripts": {"scale": "query.property('bw:size')", "animate": [{"idle": "query.property('bw:pose') == 0"}, {"pounce": "query.property('bw:pose') == 1"}, {"strike": "query.property('bw:pose') == 2"}]},
     "render_controllers": ["controller.render.bw.white_tiger"]}}})
 write(os.path.join(RP, "render_controllers", "bw_white_tiger.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
     "controller.render.bw.white_tiger": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"]}}})
 write(os.path.join(BP, "entities", "white_tiger.json"), {"format_version": "1.21.0", "minecraft:entity": {
     "description": {"identifier": "bw:white_tiger", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
-                    "properties": {"bw:pose": {"type": "int", "range": [0, 1], "default": 0, "client_sync": True},     # 1: the pounce (tiger.js apex)
+                    "properties": {"bw:pose": {"type": "int", "range": [0, 2], "default": 0, "client_sync": True},     # 1: the leap, 2: the blow it lands with (tiger.js apex)
                                    "bw:size": {"type": "float", "range": [0.2, 6.0], "default": 1.0, "client_sync": True}}},
     "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}}, "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}},
     "components": {
@@ -1180,6 +1219,43 @@ write(os.path.join(BP, "entities", "white_tiger.json"), {"format_version": "1.21
         "minecraft:timer": {"time": 12, "looping": False, "time_down_event": {"event": "bw:despawn"}}}}})
 with zipfile.ZipFile(os.path.join(ROOT, "white_tiger_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
     for f_ in ("white_tiger.geo.json", "white_tiger.png", "white_tiger.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)
+# The great effects as models in the round (tools/spectacle3d.py): galaxy, black hole, whale, lotus, clock, the beasts' shockwaves,
+# the tiger's claws and the wound it comes out of, the whirl of fire, the storm and its lightning, the living water - and the Vermilion
+# Bird itself (tools/phoenix3d.py). Each lives out one animation (query.life_time) and is gone; bw:size, bw:pitch and bw:roll set it up.
+import spectacle3d, phoenix3d
+spectacle3d.write(RP, os.path.join(ROOT, "blockbench")); phoenix3d.write(RP, os.path.join(ROOT, "blockbench"))
+NAMES3D = {"black_hole": ("Black Hole", "블랙홀"), "galaxy": ("Galaxy", "은하"), "whale": ("Whale", "고래"), "lotus": ("Lotus", "연꽃"), "clock": ("Clock", "시계"), "azure_wave": ("Azure Breakers", "청룡의 파도"),
+           "ember_plumes": ("Vermilion Plumes", "주작의 깃"), "tiger_fangs": ("Tiger's Fangs", "백호의 이빨"), "tiger_rift": ("Tiger's Rift", "백호의 균열"), "tiger_swipe": ("Tiger's Claws", "백호의 발톱"), "ember_vortex": ("Vermilion Whirl", "주작의 회오리"),
+           "phoenix_chick": ("Vermilion Fledgling", "작은 주작"), "storm_cloud": ("Thunderhead", "먹구름"), "sky_bolt": ("Lightning", "벼락"), "phoenix": ("Vermilion Bird", "주작"), "flame_plumes": ("Vermilion Flames", "주작의 불꽃"), "flame_vortex": ("Vermilion Firestorm", "주작의 불기둥"),
+           "black_tortoise": ("Black Tortoise", "현무"), "jade_spires": ("Jade Spires", "비취 바위"), "shell_dome": ("Tortoise's Shell", "현무의 등껍질"), "shell_shock": ("Shell Wave", "등껍질 파동")}
+SERPENT = "black_serpent"; LANG["entity.bw:black_serpent.name"] = ("Black Serpent", "현무의 뱀")            # (the one with joints: it bends as flow.js tells it)
+SHADED = ("storm_cloud", "tiger_fangs", "whale", "black_tortoise", "black_serpent")                                    # (lit by the world; the rest shine of themselves)
+for glow_ in (False, True):
+    rc_ = "controller.render.bw.effect3d" + ("_lit" if glow_ else "")
+    write(os.path.join(RP, "render_controllers", f"bw_effect3d{'_lit' if glow_ else ''}.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
+        rc_: {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], **({"ignore_lighting": True} if glow_ else {})}}})
+for n_, nm_ in NAMES3D.items():
+    LANG[f"entity.bw:{n_}.name"] = nm_; life_ = 14.0 if n_ == "phoenix" else spectacle3d.MODELS[n_]["life"]; fl = lambda a, b, d: {"type": "float", "range": [float(a), float(b)], "default": float(d), "client_sync": True}
+    write(os.path.join(RP, "entity", f"bw_{n_}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+        "identifier": f"bw:{n_}", "materials": {"default": "entity_alphatest"}, "textures": {"default": f"textures/entity/bw_{n_}"}, "geometry": {"default": f"geometry.bw.{n_}"},
+        "animations": {"live": "animation.bw.phoenix.fly" if n_ == "phoenix" else f"animation.bw.{n_}.live"}, "scripts": {"scale": "query.property('bw:size')", "animate": ["live"]},
+        "render_controllers": ["controller.render.bw.effect3d" + ("" if n_ in SHADED else "_lit")]}}})
+    write(os.path.join(BP, "entities", f"{n_}.json"), {"format_version": "1.21.0", "minecraft:entity": {
+        "description": {"identifier": f"bw:{n_}", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
+                        "properties": {"bw:size": fl(0.01, 6, 1), "bw:pitch": fl(-90, 90, 0), "bw:roll": fl(-180, 180, 0), "bw:yaw": fl(-720, 720, 0)}},
+        "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}}, "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}},
+        "components": {"minecraft:type_family": {"family": ["inanimate", "bw_effect"]}, "minecraft:collision_box": {"width": 0.1, "height": 0.1}, "minecraft:health": {"value": 1000, "max": 1000},
+                       "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]}, "minecraft:physics": {"has_gravity": False, "has_collision": False},
+                       "minecraft:breathable": {"breathes_air": True, "breathes_water": True, "breathes_lava": True, "breathes_solids": True, "suffocate_time": -1, "total_supply": 9999},
+                       "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False}, "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
+                       "minecraft:timer": {"time": life_, "looping": False, "time_down_event": {"event": "bw:despawn"}}}}})      # (a safety net: the scripts take it away)
+
+e_ = json.load(open(os.path.join(BP, "entities", "azure_dragon.json"))); d_ = e_["minecraft:entity"]["description"]; d_["identifier"] = "bw:black_serpent"; d_["properties"]["bw:size"]["range"] = [0.01, 6.0]
+d_["properties"]["bw:yaw"] = {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True}; d_["properties"]["bw:roll"] = {"type": "float", "range": [-180.0, 180.0], "default": 0.0, "client_sync": True}
+e_["minecraft:entity"]["components"]["minecraft:timer"]["time"] = 30; write(os.path.join(BP, "entities", "black_serpent.json"), e_)
+write(os.path.join(RP, "entity", "bw_black_serpent.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+    "identifier": "bw:black_serpent", "materials": {"default": "entity_alphatest"}, "textures": {"default": "textures/entity/bw_black_serpent"}, "geometry": {"default": "geometry.bw.black_serpent"},
+    "animations": {"live": "animation.bw.black_serpent.live"}, "scripts": {"scale": "query.property('bw:size')", "animate": ["live"]}, "render_controllers": ["controller.render.bw.effect3d"]}}})
 
 # ---------------------------------------------------------------- camera preset (dynamic third person)
 for name, radius, offset in (("orbit", 4.2, [0.5, 0.2]), ("orbit_far", 5.2, [0.6, 0.25]), ("orbit_near", 3.3, [0.45, 0.15])):
@@ -1198,12 +1274,12 @@ print("sounds:", {g: len(n) for g, n in groups.items()})
 # ---------------------------------------------------------------- manifests + package
 rp_uuid, bp_uuid = uid("rp"), uid("bp")
 write(os.path.join(RP, "manifest.json"), {"format_version": 2, "header": {
-    "name": "pack.name", "description": "pack.description", "uuid": rp_uuid, "version": VERSION,
+    "name": f"Bladework {LABEL}", "description": "pack.description", "uuid": rp_uuid, "version": VERSION,
     "min_engine_version": [1, 26, 10]},
     "modules": [{"type": "resources", "uuid": uid("rp-mod"), "version": VERSION}],
     "dependencies": [{"uuid": bp_uuid, "version": VERSION}]})
 write(os.path.join(BP, "manifest.json"), {"format_version": 2, "header": {
-    "name": "pack.name", "description": "pack.description", "uuid": bp_uuid, "version": VERSION,
+    "name": f"Bladework {LABEL}", "description": "pack.description", "uuid": bp_uuid, "version": VERSION,
     "min_engine_version": [1, 26, 10]},
     "modules": [{"type": "data", "uuid": uid("bp-data"), "version": VERSION},
                 {"type": "script", "language": "javascript", "uuid": uid("bp-script"),
