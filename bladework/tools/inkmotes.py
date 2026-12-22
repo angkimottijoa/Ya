@@ -20,10 +20,9 @@ def _turn(a): c, s = math.cos(a), math.sin(a); return X * c + Y * s, -X * s + Y 
 
 def shape(kind):
     """(height, light): how deep inside the shape each dot is, and how lit."""
-    if kind == 0:                                                                # a scroll of cloud: three lobes, a curl cut in each
-        lobes = ((-0.36, -0.12, 0.42), (0.3, -0.2, 0.46), (0.0, 0.26, 0.5)); h = np.max([_disc(*q) for q in lobes], 0); l = 0.55 + 0.5 * Y - 0.2 * X
-        for x, y, r in lobes: d = np.hypot(X - x, Y - y); a = np.arctan2(Y - y, X - x); l = np.where((np.abs(d - r * (0.28 + 0.4 * ((a / 6.283) % 1))) < 0.045) & (d < r * 0.8), -1, l)
-        return h, l
+    if kind == 0:                                                                # a scroll of cloud: a bank of lobes, one curl shaded into it
+        lobes = ((-0.5, -0.22, 0.33), (0.1, -0.3, 0.4), (0.58, -0.26, 0.27), (-0.16, 0.16, 0.47), (0.36, 0.1, 0.36), (0.05, 0.5, 0.27)); h = np.max([_disc(*q) for q in lobes], 0); l = 0.5 + 0.9 * Y - 0.35 * X
+        d = np.hypot(X + 0.12, Y - 0.12); a = (np.arctan2(Y - 0.12, X + 0.12) / 6.283) % 1; l = np.where((np.abs(d - 0.1 - 0.26 * a) < 0.05) & (a > 0.12), 0.1, l); return h, np.maximum(l, 0.05)
     if kind == 1:                                                                # a glint of four points, a lesser four between them
         r = np.hypot(X, Y); a = np.arctan2(Y, X); lim = 0.13 + 0.8 * np.abs(np.cos(2 * a)) ** 9 * (np.abs(np.cos(2 * a)) > 0) ; lim = np.where(np.cos(2 * a) < 0, 0.16 + 0.76 * np.abs(np.cos(2 * a)) ** 9, 0.16 + 0.76 * np.abs(np.cos(2 * a)) ** 9); lim = np.maximum(lim, 0.44 * np.abs(np.sin(2 * a)) ** 12); return (lim - r) * 0.8, 1.15 - r * 1.1
     if kind == 2:                                                                # a tongue of flame, leaning over at the tip
@@ -35,7 +34,7 @@ def shape(kind):
     if kind == 5:                                                                # a petal, its vein down the middle, a notch at the end
         x, y = _turn(-0.5); t = (y + 0.85) / 1.7; w = 0.5 * np.sin(np.clip(t, 0, 1) ** 1.35 * math.pi) ** 0.75; h = np.where((t > 0) & (t < 1), w - np.abs(x), -1); h = np.where((t > 0.86) & (np.abs(x) < (t - 0.86) * 1.4), -1, h); return h, np.where(np.abs(x + 0.05 * np.sin(t * 5)) < 0.04, -1, 0.35 + 0.75 * t - 0.5 * x)
     if kind == 6:                                                                # a spatter: one drop drawn out, four thrown off
-        x, y = _turn(0.7); big = 0.36 * (1 - np.clip(-y, 0, 1) ** 1.2) - np.hypot(x, np.where(y < 0, y * 0.42, y)); h = np.max([big, *[_disc(*q) for q in ((0.62, 0.5, 0.15), (-0.56, 0.52, 0.19), (0.58, -0.36, 0.11), (-0.7, -0.05, 0.1))]], 0); return h, 0.6 + 0.6 * Y - 0.3 * X
+        x, y = _turn(0.7); big = 0.36 * (1 - np.clip(-y, 0, 1) ** 1.2) - np.hypot(x, np.where(y < 0, y * 0.42, y)); h = np.max([big, *[_disc(*q) for q in ((0.44, 0.42, 0.17), (0.7, 0.7, 0.12), (0.12, 0.62, 0.11), (0.68, 0.1, 0.09))]], 0); gl = _disc(-0.1, 0.12, 0.13); return h, np.where(gl > 0, 1.3, 0.55 + 0.7 * Y - 0.35 * X)
     r = np.hypot(X, Y); a = (np.arctan2(Y, X) / 6.283) % 1                       # a ripple: two arcs, neither closed
     h = np.maximum(np.where(a < 0.72, 0.15 * np.sin(np.clip(a / 0.72, 0, 1) * math.pi) ** 0.6 - np.abs(r - 0.74), -1), np.where((a > 0.35), 0.11 * np.sin(np.clip((a - 0.35) / 0.65, 0, 1) * math.pi) ** 0.6 - np.abs(r - 0.38), -1)); return h, 0.5 + 0.6 * Y
 
@@ -44,7 +43,7 @@ def sheet():
     for k in range(KINDS):
         h, l = shape(k); n = _noise(k * 7 + 1) * 0.7 + _noise(k * 7 + 2, 13) * 0.3; grain = _noise(k * 7 + 3, 11)
         for f in range(FR):
-            eat = (0.0, 0.05, 0.13, 0.23)[f] * (0.5 if k in (1, 3, 7) else 1.0); q = h - eat * (0.35 + n); hole = n < (0, 0.24, 0.38, 0.5)[f]; on = (q > 0) & ~hole; p = np.pad(on, 1); inner = p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
+            eat = (0.0, 0.05, 0.13, 0.23)[f] * (0.5 if k in (3, 7) else 1.0); q = h - eat * (0.35 + n); hole = (n < (0, 0.24, 0.38, 0.5)[f]) & (k != 1); q = np.where(k == 1, h - (0, 0.1, 0.2, 0.3)[f] * np.hypot(X, Y) * 1.5 - (0, 0.0, 0.02, 0.06)[f], q); on = (q > 0) & ~hole; p = np.pad(on, 1); inner = p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
             t = np.digitize(l + (grain - 0.5) * 0.35 - 0.08 * f, (0.42, 0.86)) + 1; t = np.where((l < 0) & on, 0, t); t = np.where(on & ~inner & (k not in (1, 3, 7)), 0, t); a = out[k * C:(k + 1) * C, f * C:(f + 1) * C]; a[..., :3] = np.array(TONE)[t][..., None]; a[..., 3] = on * 255
     return Image.fromarray(out, "RGBA")
 

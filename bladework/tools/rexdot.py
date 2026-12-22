@@ -67,12 +67,12 @@ def picture(name):
 A = 999
 Q = (90,); T = (60, 120)
 SHAPE = {
-    "trident": dict(axis=30, deep=((0, 58, 0, A, 0.9), (58, A, 0, A, 1.0)), round=((68, 113, 4, 28, T), (246, 272, 3, 14, Q)), balls=((30.5, 65, 7.0), (29.5, 258, 5.0))),
-    "ice_spear": dict(axis=28, deep=((0, 78, 0, A, 0.62), (78, 128, 0, A, 0.75), (128, A, 0, A, 1.0)), round=((84, 122, 5, 20, T), (178, 212, 3, 10, Q), (274, 304, 3, 14, T)), balls=()),
-    "judgment_staff": dict(axis=29, deep=((0, A, 0, A, 1.0),), round=((0, 52, 13, 30, T), (52, 72, 3, 30, T), (240, 270, 3, 13, T)), balls=((28.7, 31, 12.2), (29, 106.5, 5.0), (29, 245, 4.6))),
+    "trident": dict(axis=30, deep=((0, 58, 0, A, 0.9), (58, A, 0, A, 1.0)), round=((68, 113, 4, 28, Q), (246, 272, 3, 14, Q)), balls=((30.5, 65, 7.0), (29.5, 258, 5.0))),
+    "ice_spear": dict(axis=28, deep=((0, 78, 0, A, 0.62), (78, 128, 0, A, 0.75), (128, A, 0, A, 1.0)), round=((84, 122, 5, 20, Q), (178, 212, 3, 10, Q), (274, 304, 3, 14, T)), balls=()),
+    "judgment_staff": dict(axis=29, deep=((0, A, 0, A, 1.0),), round=((0, 52, 13, 30, (38, 142)), (52, 72, 3, 30, T), (240, 270, 3, 13, T)), balls=((28.7, 31, 12.2), (29, 106.5, 5.0), (29, 245, 4.6))),
     "judgment_hammer": dict(axis=44, deep=((0, 60, 0, 30, -13), (0, 60, 30, 34, -10), (0, 95, 66, A, 0.32), (0, 60, 34, 66, 0.8), (60, A, 0, A, 1.0)), round=((4, 22, 3, 14, Q), (56, 74, 3, 14, Q), (82, 100, 3, 13, T), (198, 218, 3, 14, Q)), balls=((44, 32, 9.0),)),
     "nightmare": dict(axis=25, deep=((0, 160, 0, A, 0.55), (160, 188, 0, A, 0.8), (188, A, 0, A, 1.0)), round=((258, 280, 3, 12, Q),), balls=((25.7, 211, 7.6), (25.4, 119, 3.6), (26, 163, 4.6), (24.6, 269, 5.4))),
-    "leviathan": dict(axis=18, deep=((0, 104, 0, A, 0.55), (104, A, 0, A, 1.0)), round=((162, 176, 3, 12, T),), balls=((18.4, 125, 6.6),)),
+    "leviathan": dict(axis=18, deep=((0, 104, 0, A, 0.55), (104, A, 0, A, 1.0)), round=((162, 176, 3, 12, Q),), balls=((18.4, 125, 5.0),)),
     "balmung": dict(axis=21, deep=((0, 138, 0, A, 0.55), (138, A, 0, A, 1.0)), round=((192, 214, 3, 12, Q),), balls=((21.5, 155, 7.0), (20.4, 206, 5.2), (22, 134, 3.6), (18, 47, 3.0))),
 }
 def body(on):
@@ -83,6 +83,18 @@ def body(on):
     return np.where(on, np.maximum(h, 0.9), 0)
 
 RATIO = 1.5                                                               # (dots of the picture to one of the solid's)
+def calm(P, keep, n=13):
+    """The dots brought down to a small palette, and those that stand alone in it given to what is round them: planes and lines, no speckle."""
+    q = P[keep]; g = q @ (0.3, 0.59, 0.11); hue = q - g[:, None]; cen = q[np.argsort(g + hue[:, 0] * 0.7 - hue[:, 2] * 0.7)][np.linspace(0, len(q) - 1, n).astype(int)]
+    for _ in range(14):
+        lab = ((q[:, None] - cen[None]) ** 2).sum(-1).argmin(1)
+        for i in range(n):
+            if (lab == i).any(): cen[i] = q[lab == i].mean(0)
+    L = np.full(keep.shape, -1); L[keep] = ((q[:, None] - cen[None]) ** 2).sum(-1).argmin(1)
+    for _ in range(2):
+        p = np.pad(L, 1, constant_values=-1); nb = np.stack([p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx], -1); same = (nb == L[..., None]).sum(-1); votes = np.stack([(nb == i).sum(-1) for i in range(n)], -1); L = np.where(keep & (same < 2), votes.argmax(-1), L)
+    return np.where(keep[..., None], cen[np.maximum(L, 0)], P)
+
 def solid(name):
     """The weapon in the round: which dots are there (x, y up, z), the colour of each, and where the hand holds it."""
     im, px, (gx, gy) = picture(name); S_ = SHAPE[name]; T0, L0 = 3, 3; im = np.pad(im, ((T0, 6), (L0, 6), (0, 0))); H, W = im.shape[0] // 3 * 3, im.shape[1] // 3 * 3; im = im[:H, :W]; on = im[..., 3] > 0; h = body(on); k = np.ones((H, W)); slab = np.zeros((H, W)); yy, xx = np.mgrid[0:H, 0:W]; free = np.ones((H, W), bool)
@@ -95,7 +107,7 @@ def solid(name):
     n, m = H * 2 // 3, W * 2 // 3; cell = lambda a: a.repeat(2, 0).repeat(2, 1).reshape(n, 3, m, 3, *a.shape[2:]).swapaxes(1, 2).reshape(n, m, 9, *a.shape[2:]); O, C, HH = cell(on), cell(c), cell(h); cnt = O.sum(-1); keep = cnt >= 4
     # of the dots that become one, the one that stands out most speaks for them: lines and glints are not lost
     mean = (C * O[..., None]).sum(2) / np.maximum(cnt, 1)[..., None]; far = np.where(O, np.abs(C - mean[..., None, :]).sum(-1), -1); pick = far.argmax(-1); P2 = np.take_along_axis(C, pick[..., None, None], 2)[:, :, 0] * 0.55 + mean * 0.45; h2 = np.where(keep, (HH * O).sum(-1) / np.maximum(cnt, 1) / RATIO, 0)
-    ax2 = (S_["axis"] + L0 + 0.5) / RATIO; dep = int(math.ceil(max(h2.max(), m - ax2, ax2))) + 2; zz = np.abs(np.arange(2 * dep) - dep + 0.5); full = (zz[None, None] < np.maximum(h2, 0.95 * keep)[..., None]) & keep[..., None]; up3 = lambda a: a[::-1].swapaxes(0, 1); M = up3(full).copy(); K = up3(np.broadcast_to(P2[:, :, None], (n, m, 2 * dep, 3))).copy()
+    ax2 = (S_["axis"] + L0 + 0.5) / RATIO; dep = int(math.ceil(max(h2.max(), m - ax2, ax2))) + 2; P2 = calm(P2, keep); zz = np.abs(np.arange(2 * dep) - dep + 0.5); full = (zz[None, None] < np.maximum(h2, 0.95 * keep)[..., None]) & keep[..., None]; up3 = lambda a: a[::-1].swapaxes(0, 1); M = up3(full).copy(); K = up3(np.broadcast_to(P2[:, :, None], (n, m, 2 * dep, 3))).copy()
     balls = [((x + L0 + 0.5) / RATIO, n - (y + T0 + 0.5) / RATIO, r / RATIO) for x, y, r in S_["balls"]]; gx3, gy3, gz3 = np.mgrid[0:m, 0:n, 0:2 * dep] + 0.5; gz3 = gz3 - dep; rnd = np.random.default_rng(sum(map(ord, name)))
     if name == "judgment_staff":                                            # (the orb hangs free: what the picture drew of it is taken away first)
         bx, by, r = balls[0]; M &= ~((np.hypot(gx3 - bx, gy3 - by) < r + 0.8) & (K[..., 2] > K[..., 1] + 14)); M &= ~((np.hypot(gx3 - bx, gy3 - by) < r * 0.93))
@@ -105,9 +117,17 @@ def solid(name):
             ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a)); X, Z = gx3[:, 0, :] - ax2, gz3[:, 0, :]; sx, sz = X * ca + Z * sa, -X * sa + Z * ca; ix, iz = np.floor(sx + ax2).astype(int), np.floor(sz + dep).astype(int); ok = (ix >= 0) & (ix < m) & (iz >= 0) & (iz < 2 * dep) & (np.abs(sx) < reach / RATIO) & (np.abs(sx) >= r0 / RATIO)
             for x, z in zip(*np.nonzero(ok)):
                 q = src[ix[x, z], b0:b1, iz[x, z]] & ~M[x, b0:b1, z]; M[x, b0:b1, z] |= q; K[x, b0:b1, z][q] = col[ix[x, z], b0:b1, iz[x, z]][q]
+    for bx, by, r in balls:                                                 # a stone set in it: a cut one, the same on both faces, with nothing standing before it
+        if r > 6: continue
+        rx, ry = r * 1.0 + 0.7, r * 1.25 + 0.7; q = np.abs(gx3 - bx) / rx + np.abs(gy3 - by) / ry; near = q < 1.0; col = near.any(2); z0 = min(r * 1.35, max(up3(np.broadcast_to(h2[:, :, None], (n, m, 1)))[..., 0][col].max(), r * 0.8)); az = np.abs(gz3); M &= ~((q < 1.25) & (az > z0 + 1.2)); a = near & (az < z0 + 1.6 * (1 - q) + 0.5); cm = np.array(GEM[name], float); M |= a
+        lv = np.where(gy3 - by > 0, np.where(gx3 < bx, 4, 3), np.where(gx3 < bx, 2, 1)); lv = np.where(q > 0.72, 1, lv); lv = np.where((q < 0.3), 3, lv); K[a] = cm[lv][a]
+    if (slab > 0).any():                                                    # (the flanks of a block: a plain dark band, a pale line along either edge of it)
+        sl = up3(np.broadcast_to((np.where(cell(slab) > 0, cell(slab), 0).max(-1) / RATIO)[:, :, None], full.shape)); az = np.abs(gz3); inn = (sl > 0) & M; K = np.where((inn & (az < sl - 2.6))[..., None], np.median(P2[keep], 0) * (0.74, 0.72, 0.72), K); K = np.where((inn & (az >= sl - 4.2) & (az < sl - 2.6))[..., None], np.array((226.0, 190, 140)), K)
     for bx, by, r in balls:                                                 # stones, whole ones: lit from above, a glint on either side
-        d = np.sqrt((gx3 - bx) ** 2 + (gy3 - by) ** 2 + gz3 ** 2); a = d < r; cm = np.array(GEM[name], float); t = 0.5 + 0.5 * (gy3 - by) / r; big = r > 6; M |= a
-        swirl = np.sin(np.arctan2(gz3, gx3 - bx) * 2 + (gy3 - by) * 0.62) if big else np.full(M.shape, -1.0); lv = np.clip(np.round(0.5 + 2.7 * t + (rnd.random(M.shape) - 0.5) * 0.8), 0, 3).astype(int); s_ = cm[lv]; s_ = np.where((swirl > 0.8)[..., None], cm[4], np.where((swirl > 0.55)[..., None], cm[3], s_)); s_ = np.where((big & (rnd.random(M.shape) > 0.975))[..., None], 255.0, s_)
+        d = np.sqrt((gx3 - bx) ** 2 + (gy3 - by) ** 2 + gz3 ** 2); a = d < r
+        if r <= 6: continue
+        cm = np.array(GEM[name], float); t = 0.5 + 0.5 * (gy3 - by) / r; big = r > 6; M |= a
+        swirl = np.sin(np.arctan2(gz3, gx3 - bx) * 2 + (gy3 - by) * 0.62) if big else np.full(M.shape, -1.0); lv = np.clip(np.round(0.5 + 2.7 * t + (rnd.random(M.shape) - 0.5) * 0.8), 0, 3).astype(int); s_ = cm[lv]; s_ = np.where((swirl > 0.86)[..., None], cm[3], s_); s_ = np.where((big & (rnd.random(M.shape) > 0.994))[..., None], 255.0, s_)
         gl = np.sqrt((gx3 - bx + r * 0.38) ** 2 + (gy3 - by - r * 0.45) ** 2 + (np.abs(gz3) - r * 0.74) ** 2) < max(0.9, r * 0.24); s_ = np.where(gl[..., None], 255.0, s_); K[a] = s_[a]
     lab, cnt = ndimage.label(M, None); size = ndimage.sum(M, lab, range(1, cnt + 1)); M &= ~np.isin(lab, [i + 1 for i, v in enumerate(size) if v < 10])
     return M, K, np.array([ax2, n - ((im.shape[0] * 0) + gy + T0) / RATIO, dep], float)
@@ -118,7 +138,7 @@ GEM = {"trident": C5("1f4fae", "3f7fe0", "7ab4f8", "c4e4ff", "e8f8ff"), "ice_spe
 def tones(name, M, K):
     """Light and shadow laid into the picture's own colours: pale where the form turns out, deep where two meet, under what hangs over, and along its foot."""
     on = M.astype(np.float32); wide = ndimage.gaussian_filter(on, 1.5); near = ndimage.uniform_filter(on, 3); g = -np.stack(np.gradient(wide), -1); g /= np.maximum(np.linalg.norm(g, axis=-1, keepdims=True), 1e-6); rnd = np.random.default_rng(len(name) + 40); grain = np.repeat(rnd.random((M.shape[0], M.shape[1] // 4 + 2, M.shape[2])), 4, 1)[:, :M.shape[1]]
-    t = 0.90 + 0.16 * np.abs(g[..., 2]) + 0.16 * g[..., 1] - 0.05 * g[..., 0] + 0.30 * np.clip((0.55 - near) / 0.3, -0.7, 0.8) + (grain - 0.5) * 0.12 + (rnd.random(M.shape) - 0.5) * 0.07; t = np.round(t / 0.09) * 0.09; cool = np.clip(1 - t, 0, 1)[..., None]
+    t = 0.90 + 0.16 * np.abs(g[..., 2]) + 0.16 * g[..., 1] - 0.05 * g[..., 0] + 0.30 * np.clip((0.55 - near) / 0.3, -0.7, 0.8) + (grain - 0.5) * 0.05 + (rnd.random(M.shape) - 0.5) * 0.02; t = np.round(t / 0.09) * 0.09; cool = np.clip(1 - t, 0, 1)[..., None]
     return np.clip(K * t[..., None] * (1 - cool * (0.18, 0.12, 0.0)), 0, 255).astype(np.uint8)
 
 def boxes(on):

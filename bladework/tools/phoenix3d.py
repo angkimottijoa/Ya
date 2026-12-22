@@ -201,20 +201,20 @@ def animation():
 
 def build():
     with _as_phoenix():
-        assemble(); bone("facing", None, (0, 0, 0)); BONES["phoenix"]["parent"] = "facing"; BONES["facing"] = BONES.pop("facing"); keep = dict(BONES); BONES.clear(); BONES["facing"] = keep.pop("facing"); BONES.update(keep); tex = D.texture(); rest = D._rest(); bones = []; n = 0
+        assemble(); bone("facing", None, (0, 0, 0)); BONES["phoenix"]["parent"] = "facing"; BONES["facing"] = BONES.pop("facing"); keep = dict(BONES); BONES.clear(); BONES["facing"] = keep.pop("facing"); BONES.update(keep); rest = D._rest(); bones = []; n = 0; import print3d; tex = print3d.paint([(q, rest[nm]) for nm, b in BONES.items() for q in b["cubes"]], MATS, LIT, PALE, side=1024, light=lambda n: 0.6 + 0.24 * n[:, 1] - 0.08 * n[:, 0])      # (painted as its fire and its young are: tools/print3d.py)
         for name, b in BONES.items():
             d = {"name": name, "pivot": [round(float(v), 3) for v in b["pivot"]]}
             if b["parent"]: d["parent"] = b["parent"]
             if any(b["rot"]): d["rotation"] = list(b["rot"])
             cubes = []
             for q in b["cubes"]:
-                n += 1; q["faces"] = D.faces(q, rest[name], n); r = D.euler(q["F"])
-                e = {"origin": [round(float(v), 3) for v in q["c"] - q["s"] / 2], "size": [round(float(v), 3) for v in q["s"]], "uv": {nm: {"uv": [u, v], "uv_size": [fw, fh]} for nm, (u, v, fw, fh), _ in q["faces"]}}
+                n += 1; r = D.euler(q["F"])
+                e = {"origin": [round(float(v), 3) for v in q["c"] - q["s"] / 2], "size": [round(float(v), 3) for v in q["s"]], "uv": {print3d.GAME.get(nm, nm): {"uv": [u, v], "uv_size": [fw, fh]} for nm, (u, v, fw, fh), _ in q["faces"]}}
                 if any(abs(v) > 0.01 for v in r): e["pivot"] = [round(float(v), 3) for v in q["c"]]; e["rotation"] = r
                 cubes.append(e)
             if cubes: d["cubes"] = cubes
             bones.append(d)
-    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.bw.phoenix", "texture_width": D.TEX_W, "texture_height": D.TEX_H,
+    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.bw.phoenix", "texture_width": 1024, "texture_height": 1024,
            "visible_bounds_width": 26, "visible_bounds_height": 26, "visible_bounds_offset": [0, 9, 0]}, "bones": bones}]}
     build.cubes = n
     return Image.fromarray(tex, "RGBA"), geo, animation()

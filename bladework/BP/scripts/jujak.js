@@ -367,7 +367,7 @@ function kindle(player) {
       if (u < HANG) { const a = FAR - 1.0 * smooth((u - 0.34) / 0.28); return V(c.x + f.x * a, c.y - 8 + 15.4 * rise + bob * rise, c.z + f.z * a); }             // up out of the ground, and it stands over them
       if (u < TURN) { const q = smooth((u - HANG) / (TURN - HANG)), a = FAR - 1 + 2.4 * q; return V(c.x + f.x * a, c.y + 7.4 + 0.5 * Math.sin(HANG * 14) * (1 - q) + 5.6 * q, c.z + f.z * a); }
       const q = (u - TURN) / (1 - TURN), a = (FAR + 1.4) * (1 - q * (0.4 + 0.6 * q)); return V(c.x + f.x * a, c.y + 13 * (1 - q) * (1 - q * 0.35) + 1.0 * q, c.z + f.z * a);             // and it stoops
-    }, u => u < 0.34 ? 0.35 + 0.5 * smooth(u / 0.34) : u < TURN ? 0.85 : 0.85 - 0.6 * smooth((u - TURN) / (1 - TURN)), () => {
+    }, u => u < 0.34 ? 0.45 + 0.65 * smooth(u / 0.34) : u < TURN ? 1.1 : 1.1 - 0.8 * smooth((u - TURN) / (1 - TURN)), () => {
       if (!alive(player)) return;                                 // (and it is in them)
       const l = { ...player.location }; spawn3d(dim, emberFire("plumes", player), l, 1.75, { yaw }); starburst(dim, add(l, UP, 1), 7, [1, 0.8, 0.35]); starburst(dim, add(l, UP, 1), 4.5, [1, 0.35, 0.05]); shake(player, 1, 0.5);
       sfx(player, "bw.el_fireblast", 1, 1); sfx(player, "bw.el_flame", 1, 0.6);

@@ -161,6 +161,7 @@ def assemble():
     box(H, (0, 5.4, -24.5), (14, 3, 12), I3, "shade")
     box(H, (0, 7.6, -33.5), (7.2, 5, 6.4), I3, "fur"); box(H, (0, 9.8, -33.2), (5.6, 1.6, 6), I3, "fur"); box(H, (0, 11.0, -32.6), (5, 2.4, 5.4), pitch(-14), "fur")                    # muzzle; the bridge of the nose, wrinkled in a snarl
     for zq in (-31.6, -33.4): box(H, (0, 12.5 + (zq + 31.6) * 0.25, zq), (3.6, 0.5, 0.6), pitch(-14), "shade")
+    for sg in (1, -1): box(H, (3.7, 7.4, -31.6), (2.4, 5.4, 4.2), yaw(16), "fur", sg); box(H, (5.2, 7.6, -29.8), (2.6, 6.2, 3.2), yaw(24), "fur", sg); box(H, (2.9, 10.5, -31.9), (1.5, 1.6, 4.6), pitch(-12), "fur", sg); box(H, (3.3, 5.6, -33.4), (1.3, 2.6, 5.2), yaw(8), "white", sg)      # (the cheeks stepping back from it to the width of the head)
     box(H, (0, 9.9, -36.8), (2.8, 1.5, 0.8), I3, "nose"); box(H, (0, 8.9, -36.8), (1.4, 0.8, 0.8), I3, "nose"); box(H, (0, 8.2, -36.75), (0.5, 0.7, 0.6), I3, "dark")
     box(H, (0, 4.9, -32.4), (7.0, 1.1, 5.4), I3, "mouth"); box(H, (0, 3.4, -28.4), (5.6, 3.6, 2.4), I3, "mouth"); box(H, (0, 5.0, -36.6), (8.2, 0.5, 0.8), I3, "dark")
     pass                           # the mark on the forehead: a line down the middle,
@@ -234,9 +235,12 @@ def assemble():
                 for m in range(3): p = X(sg, np.array(c) + [rx * (1 - 0.1 * abs(m - 1)), ry * (0.75 - 0.5 * q), rz * (m - 1) * 0.62]); k = float(rf.uniform(0.8, 1.1)); chain(BONES and nm, p, X(sg, (0.12, -0.75, 0.66)), (0, 0.66, 0.75), np.array([3.8, 2.3]) * k, np.array([1.1, 0.7]), np.array([3.2, 2.4]) * k, 0, 5, ("fur", "fur"))
     painted(c1, "leg")
     # the tail: leaves the rump low, sweeps out behind and to one side, and curls up into a hook no higher than the shoulders; narrow rings, a dark tip
-    path = [(0, 24.5, 32), (0, 20, 38), (0, 13, 43), (0, 7.5, 49.5), (0, 7.5, 56.5), (0, 13.5, 60.5), (0, 20, 58.5), (0, 22.5, 53.5)]; P = D.spline(path, 15); parent = B
+    path = [(0, 24.5, 32), (0, 20, 38), (0, 13, 43), (0, 7.5, 49.5), (0, 7.5, 56.5), (0, 13.5, 60.5), (0, 20, 58.5), (0, 22.5, 53.5)]; P = D.spline(path, 25); parent = B; ring = ("fur", "fur", "dark", "fur", "fur", "fur", "dark", "dark", "fur", "fur", "dark", "fur", "fur", "dark", "dark", "fur", "fur", "dark", "fur", "dark", "dark", "fur", "dark", "dark"); rt = np.random.default_rng(5)
     for k in range(4):
-        a, zz = (0, 4, 8, 11)[k], (4, 8, 11, 14)[k]; t = bone(f"tail{k}", parent, P[a]); rod(t, path, 14, (5.4, 5.0), (5.4, 5.0), (1, 0, 0), ("fur", "dark") * 7, a=a, z=zz, overlap=0.12); parent = t
+        a, zz = (0, 7, 14, 19)[k], (7, 14, 19, 24)[k]; t = bone(f"tail{k}", parent, P[a]); rod(t, path, 24, (5.6, 3.4), (5.6, 3.4), (1, 0, 0), ring, a=a, z=zz, overlap=0.2); parent = t
+        for i in range(a, zz):                                                  # (its fur stands off it in locks, laid toward the tip, each the colour of its ring)
+            d = P[i + 1] - P[i]; d = d / np.linalg.norm(d); sd = np.array([1.0, 0, 0]); u2 = np.cross(d, sd); rr = 2.75 - 0.95 * i / 23
+            for j in range(4): h = math.radians(90 * j + 45 * (i % 2) + float(rt.uniform(-12, 12))); o = sd * math.cos(h) + u2 * math.sin(h); g = float(rt.uniform(0.8, 1.15)); chain(t, (P[i] + P[i + 1]) / 2 + o * rr * 0.86, d + o * 0.3, np.cross(o, d), np.array([3.0, 1.7]) * g * (1 - 0.3 * i / 23), np.array([1.1, 0.7]), np.array([2.2, 1.7]) * g, 0, 5, (ring[i], ring[i]))
     return BONES
 
 def animation():
