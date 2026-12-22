@@ -100,6 +100,11 @@ def assemble():
     for k in range(9):                                                                                                                  # fire streams back off its spine
         lick(B, C + ax * (8 - k * 3.0) + up * (5.4 - k * 0.3) + [float(rnd.uniform(-1.5, 1.5)), 0, 0], unit(up * 0.55 - ax * 0.85), (1, 0, 0), float(rnd.uniform(9, 16)), 3.0, first=2.4, last=5.0)
         rise(B, C + ax * (9 - k * 3.2) + up * (5.0 - k * 0.3) + [float(rnd.uniform(-3, 3)), 0, 0], float(rnd.uniform(8, 15)))
+    for row in range(8):                                                                                                                # its breast: broad feathers lapped like tiles over the whole front of it, hot gold at the throat, deepening down the belly
+        s = 11.5 - row * 3.0; rad = (9.6, 11.2, 11.8, 11.4, 10.2, 8.6, 7.2, 6.0)[row]
+        for j in range(-3, 4):
+            a = (j + 0.5 * (row % 2)) * 0.42; out = unit(math.sin(a) * np.array([1.0, 0, 0]) - math.cos(a) * up); d = unit(-ax + out * 0.22); wd = np.cross(ax, out); p = C + ax * s + out * rad; m = min(4, int(1 + row * 0.38 + abs(a) * 0.9))
+            box(B, p, (5.6, 1.5, 5.4), D.frame_of(d, wd), RAMP[m]); box(B, p + d * 3.4 - out * 0.35, (3.6, 1.2, 2.6), D.frame_of(d, wd), RAMP[min(4, m + 1)]); box(B, p + out * 0.55 - d * 0.6, (0.9, 1.1, 4.6), D.frame_of(d, wd), RAMP[max(1, m - 1)])
     # the neck: long, an S; a mane of flame streaming back from it. The head small and fierce: a flat crown, a heavy brow over a
     # burning eye, a great hooked beak
     N = bone("neck", B, C + ax * 9); path = [C + ax * 5, (0, 60.5, -10.5), (0, 67.5, -10), (0, 74, -6.5), (0, 81, -6.5)]
@@ -112,6 +117,10 @@ def assemble():
             if behind and k % 2 == 0: lick(N, p + out * r, unit(d * 0.7 + out * 0.6), np.cross(d, out), 15 + (5 if k >= 6 else 0) - k * 0.6, 5.2, first=2.0, last=5.0)
             elif behind: pass
             else: feather(N, p + out * r, unit(d + out * 0.3), np.cross(d, out), float(rnd.choice([8, 11, 15])) - k * 0.3, 3.8, first=1.5, n=4, t=0.8, curl=float(rnd.uniform(-6, 6)), bend=float(rnd.uniform(-3, 1)), last=2.3)
+    for k in range(1, 8):                                                                                                               # … and up the throat
+        p = PN[k]; d0 = unit(PN[k] - PN[k + 1]); r = 7.4 - k * 0.42
+        for j in range(-3, 4):
+            a = (j + 0.5 * (k % 2)) * 0.5; out = np.array([math.sin(a), 0, -math.cos(a)]); d = unit(d0 + out * 0.2); wd = np.cross(d, out); m = 1 if abs(a) < 0.6 else 2 if abs(a) < 1.2 else 3; box(N, p + out * r, (4.6 - k * 0.16, 1.4, 5.0), D.frame_of(d, wd), RAMP[m]); box(N, p + out * (r - 0.3) + d * 3.0, (2.8, 1.1, 2.2), D.frame_of(d, wd), RAMP[m + 1])
     H = bone("head", N, (0, 81, -6.5), (6, 14, 0)); hc = np.array([0.0, 82.3, -9.2])
     mass(H, hc, (6.0, 5.0, 8.6), I3, "amber"); box(H, hc + [0, -0.4, -4.4], (4.6, 4.2, 2.6), I3, "amber"); box(H, hc + [0, 1.9, -0.4], (4.6, 1.6, 7.0), pitch(-5), "flame")              # the skull, long and flat-crowned
     box(H, hc + [0, 0.3, -6.9], (2.6, 2.4, 4.8), pitch(-8), "beak"); box(H, hc + [0, -0.3, -10.0], (2.2, 2.1, 3.4), pitch(-24), "beak")                # the beak: longer than tall, tapering forward in steps, the hottest thing on the head,

@@ -406,25 +406,25 @@ function fledglings(player, help, base, on) {
     if (!alive(player) || !on()) return;
     let e, k = 0, ang = A0 + i * 6.283 / N, at = add(player.location, UP, 1.2), way = V(Math.cos(ang), 0.4, Math.sin(ang)), prey = null, dive = 0, next = 30 + i * 22, yaw = 0, roll = 0, out = 0, sp = 0.3;
     try { e = dim.spawnEntity("bw:phoenix_chick", at); e.setProperty("bw:size", 0.05); } catch { return; }
-    const R = 4.0 + 1.0 * i, H = 2.4 + 1.25 * i, SZ = 0.66;
+    const R = 6.0 + 1.5 * i, H = 3.4 + 1.7 * i, SZ = 1.2;
     const step = () => {
       if (!e.isValid) { flock[i] = null; return; } k++;
       if (!alive(player) || player.dimension.id !== dim.id || out > 22) { try { e.remove(); } catch { /* gone */ } return; }
       if (!on()) out++;
-      const c = player.location; ang += 0.1; let to = V(c.x + Math.cos(ang) * R, c.y + H + 0.3 * Math.sin(k * 0.11 + i * 2), c.z + Math.sin(ang) * R), want = 0.42 + 0.09 * i;
+      const c = player.location; ang += 0.08; let to = V(c.x + Math.cos(ang) * R, c.y + H + 0.3 * Math.sin(k * 0.11 + i * 2), c.z + Math.sin(ang) * R), want = 0.42 + 0.09 * i;
       if (out) { to = add(at, V(-Math.sin(ang), 1.6, Math.cos(ang)), 2); want = 0.8; if (out === 22) { starburst(dim, at, 3.2, [1, 0.6, 0.2]); flames(dim, add(at, V(-0.5, -0.5, -0.5)), V(1, 0, 0), V(0, 1, 1), 10, { size: 0.18, life: 0.6, v: V(0, 1.5, 0), j: 3, rise: 1 }); } }          // (they go up, and out in a burst of fire: they do not dwindle)
       else if (!prey && k >= next) { const near = (help?.near(add(c, UP, 1), 9) ?? []).filter(alive); prey = near.length ? near[(i + k) % near.length] : null; dive = 0; next = k + (prey ? 66 : 12); if (prey) sfx(player, "bw.el_swish", 0.5, 1.8); }
       if (prey && !out) {
         if (!alive(prey) || ++dive > 24) prey = null;
         else { const l = prey.location; to = V(l.x, l.y + 1.0, l.z); want = 0.95;
-          const d = sub(to, at); if (Math.hypot(d.x, d.y, d.z) < 1.2) { strike(help, prey, at, Math.max(1, base * 0.35)); starburst(dim, to, 3, [1, 0.55, 0.15]); flames(dim, add(to, V(-0.6, -0.6, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 12, { size: 0.2, life: 0.5, v: add(ZERO, norm(d), 2), j: 3.4, rise: 2 }); prey = null; } }
+          const d = sub(to, at); if (Math.hypot(d.x, d.y, d.z) < 1.6) { strike(help, prey, at, Math.max(1, base * 0.35)); starburst(dim, to, 3, [1, 0.55, 0.15]); flames(dim, add(to, V(-0.6, -0.6, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 12, { size: 0.2, life: 0.5, v: add(ZERO, norm(d), 2), j: 3.4, rise: 2 }); prey = null; } }
       }
       const d = sub(to, at), l = Math.hypot(d.x, d.y, d.z) || 1; sp += (Math.min(want, Math.max(0.16, l)) - sp) * 0.25; way = norm(add(way, sub(norm(d), way), prey ? 0.4 : 0.28));
-      for (const [j, q] of flock.entries()) if (q && j !== i) { const o = sub(at, q), w = Math.hypot(o.x, o.y, o.z); if (w < 3.4) way = norm(add(way, w > 0.05 ? V(o.x / w, o.y / w + (i > j ? 0.4 : -0.1), o.z / w) : UP, 0.55 * (3.4 - w))); }      // (they keep out of each other's way)
+      for (const [j, q] of flock.entries()) if (q && j !== i) { const o = sub(at, q), w = Math.hypot(o.x, o.y, o.z); if (w < 5.5) way = norm(add(way, w > 0.05 ? V(o.x / w, o.y / w + (i > j ? 0.4 : -0.1), o.z / w) : UP, 0.4 * (5.5 - w))); }      // (they keep out of each other's way)
       at = add(at, way, sp); if (at.y < c.y + 0.5 && !prey) at = V(at.x, c.y + 0.5, at.z); flock[i] = at;
       const y = yawOf(way); let t = y - yaw; while (t > 180) t -= 360; while (t < -180) t += 360; if (k === 1) t = 0; yaw = y; roll += (Math.max(-48, Math.min(48, t * 3)) - roll) * 0.3;
       try { e.teleport(at, { rotation: { x: 0, y } }); e.setProperty("bw:yaw", y); e.setProperty("bw:pitch", Math.max(-75, Math.min(75, -Math.asin(Math.max(-1, Math.min(1, way.y))) * 55))); e.setProperty("bw:roll", roll); if (k <= 14) e.setProperty("bw:size", Math.max(0.02, SZ * k / 14)); } catch { return; }
-      if (k % 4 === i) flames(dim, at, V(0.1, 0, 0), V(0, 0.1, 0.1), 1, { size: 0.07, life: 0.4, v: V(-way.x, -0.3, -way.z), j: 0.2 });
+      if (k % 3 === i) flames(dim, add(at, way, -1.6), V(0.5, 0, 0), V(0, 0.3, 0.5), 2, { size: 0.16, life: 0.7, v: V(-way.x, -0.3, -way.z), j: 0.2 });
       system.runTimeout(step, 1);
     };
     step();
@@ -450,6 +450,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
     if (run.left-- <= 0 || !live()) { active.delete(id); if (alive(player)) { sfx(player, "bw.el_burning", 0.6, 0.8); finale(player, help, base); } return; }
     const dim = player.dimension, at = { ...player.location };
     if (tick % 8 === 0) flames(dim, add(at, V(-0.25, 0.1, -0.25)), V(0.5, 0, 0), V(0, 0.2, 0.5), 2, { size: 0.08, life: 0.35, v: V(0, 1, 0), j: 0.2 });   // (it burns on them while it lasts)
+    if (tick >= CALL + 4 && (tick - CALL - 4) % 60 === 0 && run.left > 30) spawn3d(dim, "ember_seal", add(at, UP, 0.06), 0.9, { yaw: tick * 7 });       // (the wheel goes on burning under them, wherever they have got to)
     let jumping = false;
     try { jumping = !!player.isJumping; } catch { /* */ }
     if (tick < CALL) jumping = false;                                // (the bird has not come down into them yet)

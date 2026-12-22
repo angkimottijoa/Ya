@@ -43,7 +43,7 @@ def sheet():
     for k in range(KINDS):
         h, l = shape(k); n = _noise(k * 7 + 1) * 0.7 + _noise(k * 7 + 2, 13) * 0.3; grain = _noise(k * 7 + 3, 11)
         for f in range(FR):
-            eat = (0.0, 0.05, 0.13, 0.23)[f] * (0.5 if k in (3, 7) else 1.0); q = h - eat * (0.35 + n); hole = (n < (0, 0.24, 0.38, 0.5)[f]) & (k != 1); q = np.where(k == 1, h - (0, 0.1, 0.2, 0.3)[f] * np.hypot(X, Y) * 1.5 - (0, 0.0, 0.02, 0.06)[f], q); on = (q > 0) & ~hole; p = np.pad(on, 1); inner = p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
+            eat = (0.0, 0.05, 0.13, 0.23)[f] * (0.5 if k in (3, 7) else 1.0); q = h - eat * (0.35 + n); hole = (n < (0, 0.24, 0.38, 0.5)[f]) & ((k != 1) | ((f > 1) & (np.hypot(X, Y) > 0.2) & ((np.hypot(X, Y) * 9).astype(int) % 2 == 0))); q = np.where(k == 1, h - (0, 0.1, 0.2, 0.3)[f] * np.hypot(X, Y) * 1.5 - (0, 0.0, 0.02, 0.06)[f], q); on = (q > 0) & ~hole; p = np.pad(on, 1); inner = p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
             t = np.digitize(l + (grain - 0.5) * 0.35 - 0.08 * f, (0.42, 0.86)) + 1; t = np.where((l < 0) & on, 0, t); t = np.where(on & ~inner & (k not in (1, 3, 7)), 0, t); a = out[k * C:(k + 1) * C, f * C:(f + 1) * C]; a[..., :3] = np.array(TONE)[t][..., None]; a[..., 3] = on * 255
     return Image.fromarray(out, "RGBA")
 

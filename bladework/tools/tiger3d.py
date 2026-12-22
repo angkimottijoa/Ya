@@ -233,6 +233,9 @@ def assemble():
         for nm, c, rx, ry, rz in ((f"legF{n}", (8.6, 26.5, -8.5), 4.6, 7.4, 6.4), (f"legH{n}", (8.4, 20.5, 26.0), 4.8, 8.2, 7.8)):
             for q in range(4):
                 for m in range(3): p = X(sg, np.array(c) + [rx * (1 - 0.1 * abs(m - 1)), ry * (0.75 - 0.5 * q), rz * (m - 1) * 0.62]); k = float(rf.uniform(0.8, 1.1)); chain(BONES and nm, p, X(sg, (0.12, -0.75, 0.66)), (0, 0.66, 0.75), np.array([3.8, 2.3]) * k, np.array([1.1, 0.7]), np.array([3.2, 2.4]) * k, 0, 5, ("fur", "fur"))
+    for q, (z, w, h, yc) in enumerate(((-17.5, 9.0, 7.0, 26.0), (-15.0, 10.4, 7.8, 26.6), (-12.5, 11.8, 8.6, 27.2))):               # a mane laid over the joint of neck and shoulder, so that the one runs into the other
+        for sg in (1, -1):
+            for j in range(8): r = math.radians(84 - 19 * j + float(rf.uniform(-5, 5)) + 9 * (q % 2)); n_ = np.array([sg * math.cos(r), math.sin(r), 0]); d = np.array([0, -0.2 * abs(math.cos(r)), 1.0]) + n_ * 0.34; k = float(rf.uniform(0.85, 1.2)); chain(B, np.array([sg * w * math.cos(r), yc + h * math.sin(r), z]), d, np.cross(n_, d), np.array([5.0, 3.0]) * k, np.array([1.2, 0.8]), np.array([4.2, 3.0]) * k, 0, 5, ("fur", "fur"))
     painted(c1, "leg")
     # the tail: leaves the rump low, sweeps out behind and to one side, and curls up into a hook no higher than the shoulders; narrow rings, a dark tip
     path = [(0, 24.5, 32), (0, 20, 38), (0, 13, 43), (0, 7.5, 49.5), (0, 7.5, 56.5), (0, 13.5, 60.5), (0, 20, 58.5), (0, 22.5, 53.5)]; P = D.spline(path, 25); parent = B; ring = ("fur", "fur", "dark", "fur", "fur", "fur", "dark", "dark", "fur", "fur", "dark", "fur", "fur", "dark", "dark", "fur", "fur", "dark", "fur", "dark", "dark", "fur", "dark", "dark"); rt = np.random.default_rng(5)

@@ -117,6 +117,9 @@ def solid(name):
             ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a)); X, Z = gx3[:, 0, :] - ax2, gz3[:, 0, :]; sx, sz = X * ca + Z * sa, -X * sa + Z * ca; ix, iz = np.floor(sx + ax2).astype(int), np.floor(sz + dep).astype(int); ok = (ix >= 0) & (ix < m) & (iz >= 0) & (iz < 2 * dep) & (np.abs(sx) < reach / RATIO) & (np.abs(sx) >= r0 / RATIO)
             for x, z in zip(*np.nonzero(ok)):
                 q = src[ix[x, z], b0:b1, iz[x, z]] & ~M[x, b0:b1, z]; M[x, b0:b1, z] |= q; K[x, b0:b1, z][q] = col[ix[x, z], b0:b1, iz[x, z]][q]
+    if name in VINE:                                                        # what winds about the shaft, one unbroken strand of it: the picture shows it only where it passes before
+        y0, y1, rs, turns, c0, c1, v0, v1 = VINE[name]; lo_, hi_ = n - (y1 + T0) / RATIO, n - (y0 + T0) / RATIO; X, Z = gx3 - ax2, gz3; rr = np.hypot(X, Z); row = (gy3 > lo_) & (gy3 < hi_); M &= ~(row & (rr > rs)); M |= row & (rr <= rs); K = np.where((row & (rr <= rs))[..., None], np.where((np.abs(np.arctan2(Z, X) - 1.0) < 0.5)[..., None], np.array(c1, float), np.array(c0, float)), K)
+        th = 2 * math.pi * turns * (gy3 - lo_) / (hi_ - lo_); w_ = np.angle(np.exp(1j * (np.arctan2(Z, X) - th))); pitch_ = (hi_ - lo_) / turns / (2 * math.pi); off = w_ * pitch_ / math.hypot(1, pitch_ / rs); v = row & (np.abs(off) < 1.45) & (rr > rs - 1) & (rr < rs + 1.5); M |= v; K = np.where(v[..., None], np.where((off > 0.35)[..., None], np.array(v1, float), np.array(v0, float)), K)
     for bx, by, r in balls:                                                 # a stone set in it: a cut one, the same on both faces, with nothing standing before it
         if r > 6: continue
         rx, ry = r * 1.0 + 0.7, r * 1.25 + 0.7; q = np.abs(gx3 - bx) / rx + np.abs(gy3 - by) / ry; near = q < 1.0; col = near.any(2); z0 = min(r * 1.35, max(up3(np.broadcast_to(h2[:, :, None], (n, m, 1)))[..., 0][col].max(), r * 0.8)); az = np.abs(gz3); M &= ~((q < 1.25) & (az > z0 + 1.2)); a = near & (az < z0 + 1.6 * (1 - q) + 0.5); cm = np.array(GEM[name], float); M |= a
@@ -134,6 +137,9 @@ def solid(name):
 C5 = lambda *h: [tuple(int(x[i:i + 2], 16) for i in (0, 2, 4)) for x in h]
 GEM = {"trident": C5("1f4fae", "3f7fe0", "7ab4f8", "c4e4ff", "e8f8ff"), "ice_spear": C5("4a90e8", "7cb8f8", "b0dcff", "e0f6ff", "ffffff"), "judgment_staff": C5("4a2a9c", "7448d4", "a27cf4", "ceb4ff", "f4eaff"), "judgment_hammer": C5("b87828", "e0a848", "f6d484", "fff0c0", "fffbe8"),
        "nightmare": C5("7a0616", "b80e24", "ec2a3c", "ff7470", "ffc0b0"), "leviathan": C5("2e7a14", "56b424", "90e43c", "ccfc84", "f0ffd0"), "balmung": C5("7a0a12", "b81820", "e83434", "ff7a64", "ffc8a8")}
+
+# rows from and to, how thick the shaft is, how often it goes round, the shaft's two colours, the strand's shade and light
+VINE = {"trident": (150, 232, 2.6, 2.5, (38, 58, 128), (62, 92, 176), (150, 144, 160), (226, 222, 232)), "judgment_staff": (138, 232, 2.6, 2.5, (150, 124, 160), (206, 188, 210), (132, 92, 72), (212, 176, 146))}
 
 def tones(name, M, K):
     """Light and shadow laid into the picture's own colours: pale where the form turns out, deep where two meet, under what hangs over, and along its foot."""

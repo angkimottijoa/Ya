@@ -20,6 +20,7 @@ def pigment(ramp, lit, pale):
         g = c @ (0.3, 0.59, 0.11); c = g + (c - g) * (0.84 if lit else 0.84); c = c * (PAPER / 255) ** 0.85
         c = c * (0.62, 0.76, 0.9, 1.0, 1.0)[i] if not (lit or pale) else c * (0.66, 0.84, 0.95, 1.0, 1.0)[i]
         if not pale: c = c * (1 - (0.2, 0.09, 0.03, 0, 0)[i]) + SUMI * (0.2, 0.09, 0.03, 0, 0)[i]
+        if lit and i < 2 and ramp[i][0] > 200 and ramp[i][0] > ramp[i][2] + 90: c = np.array(ramp[i], float) * ((0.86, 0.6, 0.42), (0.98, 0.86, 0.7))[i]          # (fire in shadow is a deeper fire: it goes to orange, not to olive)
         out.append(np.clip(c, 0, 255))
     return np.array(out)
 
