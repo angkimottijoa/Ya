@@ -768,7 +768,7 @@ def posed(mo, t):
             for nm, (u, v, fw, fh), _ in q["faces"]:
                 p = q["c"] + (np.array(D.CORN[nm], float) * q["s"] / 2) @ q["F"].T; h = np.concatenate([p * [-1, 1, 1], np.ones((4, 1))], axis=1); i0 = len(V) * 4
                 V.append((M @ h.T).T[:, :3]); UV.append(np.array([[u, v], [u + fw, v], [u + fw, v + fh], [u, v + fh]]) + [[0.01, 0.01], [-0.01, 0.01], [-0.01, -0.01], [0.01, -0.01]]); Q.append([i0, i0 + 1, i0 + 2, i0 + 3])
-    V, UV, Q = np.concatenate(V), np.concatenate(UV), np.array(Q); keep = V[Q][:, :, 1].max(1) > -0.5; air = "link0" in BONES or "bank0" in BONES or "talon0" in BONES or "tipL" in BONES
+    V, UV, Q = np.concatenate(V), np.concatenate(UV), np.array(Q); keep = V[Q][:, :, 1].max(1) > -0.5; air = "link0" in BONES or "bank0" in BONES or "talon0" in BONES or "tipL" in BONES or posed.air
     if not air: V[:, 1] = np.maximum(V[:, 1], -0.5); Q = Q[keep]
     return V, UV, Q       # (the ground hides the rest)
 
@@ -949,7 +949,7 @@ VIEW = {"black_serpent": (120, 20, 1.5, 0), "black_tortoise": (150, 16, 4.2, 26)
 def _sky(im):
     a = np.asarray(im).copy(); bg = (np.abs(a.astype(int) - (10, 16, 36)).sum(-1) < 4); g = np.linspace(0, 1, a.shape[0])[:, None, None]; sky = np.broadcast_to(np.array((104, 134, 172)) * (1 - g) + np.array((66, 78, 88)) * g, a.shape); a[bg] = sky[bg]; return Image.fromarray(a)
 def _strip(name):
-    tex, _, _ = build(name); mo = build.motion; y, p, k, cy = VIEW[name]; L = MODELS[name]["life"]; W, H = 440, 400; out = Image.new("RGB", (W * 6, H)); n = build.cubes
+    tex, _, _ = build(name); mo = build.motion; y, p, k, cy = VIEW[name]; posed.air = name in RX.AIR; L = MODELS[name]["life"]; W, H = 440, 400; out = Image.new("RGB", (W * 6, H)); n = build.cubes
     for i, f in enumerate(((0.03, 0.12, 0.2, 0.35, 0.6, 0.78) if name == "tiger_swipe" else (0.07, 0.16, 0.3, 0.4, 0.6, 0.8) if name == "sky_bolt" else (0.1, 0.22, 0.36, 0.52, 0.7, 0.88))):
         V, UV, Q = posed(mo, L * f); im = D.render(V, UV, Q, tex, y, p, k, (W, H), np.array([0.0, cy, 0.0])); out.paste(im, (i * W, 0))
     big = Image.new("RGB", (1320, 700))
@@ -961,6 +961,11 @@ def preview(path, names):
     out = Image.new("RGB", (440 * 6, 400 * len(rows)))
     for i, (n, a, b, c, k) in enumerate(rows): out.paste(a, (0, 400 * i)); b.save(path.replace(".png", f"_{n}.png")); print(n, c, "cubes", k, "bones")
     out.save(path)
+
+posed.air = False
+if __name__ != "__main__": sys.modules.setdefault("spectacle3d", sys.modules[__name__])
+else: sys.modules["spectacle3d"] = sys.modules["__main__"]
+import rexfx3d as RX                                                    # (what Rex's Masterworks call up: registered with the rest)
 
 def write(rp, blockbench=None):
     for sub in ("models/entity", "textures/entity", "animations"): os.makedirs(os.path.join(rp, sub), exist_ok=True)
