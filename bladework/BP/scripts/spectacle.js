@@ -18,7 +18,8 @@ export function show(dim, id, at, size, life, o = {}) {
 }
 
 // ---- the models (tools/spectacle3d.py): each lives out its own animation and is gone
-const LIVES = { black_hole: 2.6, galaxy: 3.4, whale: 2.4, lotus: 2.8, clock: 2.6, azure_wave: 1.6, ember_plumes: 1.6, tiger_fangs: 1.5, tiger_rift: 1.7, tiger_swipe: 0.95, ember_vortex: 1.9, flame_plumes: 1.6, flame_vortex: 1.9, sky_bolt: 0.7, phoenix_chick: 13, black_tortoise: 3.0, jade_spires: 1.9, shell_dome: 5.6, shell_shock: 1.4, storm_cloud: 7.6 };
+const LIVES = { black_hole: 2.6, galaxy: 3.4, whale: 2.4, lotus: 2.8, clock: 2.6, azure_wave: 1.6, ember_plumes: 1.6, tiger_fangs: 1.5, tiger_rift: 1.7, tiger_swipe: 0.95, ember_vortex: 1.9, flame_plumes: 1.6, flame_vortex: 1.9, sky_bolt: 0.7, phoenix_chick: 13, black_tortoise: 3.0, jade_spires: 1.9, shell_dome: 5.6, shell_shock: 1.4, storm_cloud: 7.6,
+  tide_crest: 2.6, tide_shark: 9.0, tide_trident: 2.5, ice_lance: 7.0, ice_prison: 3.7, ice_fall: 2.6, star_chain: 2.6, star_sphere: 11.0, star_pillar: 1.5, star_seal: 4.2, judge_throw: 7.0, judge_hammer: 2.3, judge_quake: 1.7, judge_bolt: 0.7, night_gate: 2.6, night_eye: 11.0, night_wraith: 6.0, night_hands: 2.5, levi_jaws: 1.5, abyss_maw: 4.4, drake_blade: 9.0, drake_wings: 11.0, drake_skull: 2.3, drake_fall: 2.6 };
 const up3 = [], MAX3 = 16;                                                // (no more than this many stand at once: the oldest gives way)
 /** Calls up the model `bw:<name>` at `at`: `size` times its own size; o: yaw, pitch, roll (degrees), life (s). Returns the entity, or null. */
 export function spawn3d(dim, name, at, size = 1, o = {}) {

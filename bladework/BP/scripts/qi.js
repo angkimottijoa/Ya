@@ -175,7 +175,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
   const V = p => ({ x: r.x * p[0] + f.x * p[2], y: p[1], z: r.z * p[0] + f.z * p[2] });
   const st = strokeOf(s, cur), cut = cutOf(st), heavy = cur.isSkill || cur.move?.heavy, big = heavy ? 1.15 : 1;
   const len = q.len * Math.min(1.5, Math.max(0.75, cut.scale)) * big, at = W(cut.c);
-  const dmg = (cur.w.dmg ?? 7) * (cur.isSkill ? 1 : 0.6);
+  const dmg = (cur.w.dmg ?? 7) * (cur.isSkill ? 1 : 0.6) * (cur.w.qiK ?? 1);
   const fwd = { x: f.x, y: 0, z: f.z };
   const strikeNear = (p, rad, k = 1, hit = null) => {
     for (const e of help.near(p, rad)) {

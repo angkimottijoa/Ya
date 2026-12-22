@@ -325,3 +325,10 @@ CLASSES.frost = {
       { lunge: { t: 5, f: 1.2, up: 0.42 }, heavy: true, fx: 2, vfx: [arc(9, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.7, 0.7], 4.2, 150)] }),
   ],
 };
+// Rex's Masterworks (렉스의 명작): each strikes like the weapon it is, in its own element or qi; the three arts of each are in rex.js
+// (skill: the art modifier + attack; art: twice; fall: modifier + jump) and every one leaves the wielder free to move.
+const REX = { rex_trident: ["tide", "spear", "tide.c4", 22], rex_ice: ["spear", "spear", "azure.loose", 20], rex_staff: ["spear", "spear", "azure.loose", 20], rex_hammer: ["mace", "mace", "axe.c2", 16],
+  rex_night: ["saber", "saber", "saber.c3", 12], rex_levi: ["dagger", "dagger", "dagger.c4", 14], rex_balmung: ["greatsword", "greatsword", "greatsword.c2", 18] };
+for (const [k, [from, kind, anim, dur]] of Object.entries(REX)) CLASSES[k] = { ...CLASSES[from], kind, artKey: k + "_art", descent: "rex", rex: true,
+  skill: m(anim, dur, [], { iframes: 10, heavy: true, rex: "skill" }), art: m("azure.loose", 18, [], { iframes: 14, heavy: true, rex: "art", rexAt: 5 }) };
+CLASSES.rex_hammer.art = m("axe.skill", 24, [], { iframes: 22, heavy: true, rex: "art", rexAt: 2 });

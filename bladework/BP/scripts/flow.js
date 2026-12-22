@@ -81,7 +81,7 @@ export class Stream {
     const w = this.way;
     try { this.ent.teleport(this.head, { rotation: { x: 0, y: Math.atan2(-w.x, w.z) * 180 / Math.PI } }); } catch { this.ent = null; return; }
     this.pitch += (Math.max(-88, Math.min(88, -Math.asin(Math.max(-1, Math.min(1, w.y))) * 57.3)) - this.pitch) * 0.7;
-    if (this.id === "bw:black_serpent") this.set("bw:yaw", Math.atan2(-w.x, w.z) * 180 / Math.PI); this.set("bw:pitch", this.pitch); this.set("bw:size", this.size); this.set("bw:emerge", Math.min(99, this.emerge));
+    if (this.id !== "bw:azure_dragon" && this.dragon) this.set("bw:yaw", Math.atan2(-w.x, w.z) * 180 / Math.PI); this.set("bw:pitch", this.pitch); this.set("bw:size", this.size); this.set("bw:emerge", Math.min(99, this.emerge));
     if (this.dragon) this.set("bw:gape", this.gape);
     if (this.hist.length > 1) for (let j = 0; j < KEYS; j++) {
       const back = j * this.joints / (KEYS - 1) * this.joint * this.size;

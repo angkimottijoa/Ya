@@ -41,7 +41,7 @@ function classifyNow(player) {
   let base = CUSTOM_WEAPONS[item.typeId] ?? (ALL_WEAPONS ? vanilla(item.typeId) : null);
   if (!base && rpgOn()) {                       // an Arcania weapon: its damage per unit is the RPG attack power
     const r = RPG_WEAPONS[item.typeId];
-    if (r) return { cls: r.cls, dmg: rpgPower(player, item.typeId), fire: 0, item, shield: false, el: r.el, rpg: true };
+    if (r) return { cls: r.cls, dmg: rpgPower(player, item.typeId), fire: 0, item, shield: false, el: r.el, qi: r.qi, qiK: 0.35, rpg: true };
   }
   if (!base) return null;
   let dmg = base.dmg, fire = 0;
