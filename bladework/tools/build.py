@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 9, 0]
-LABEL = "v6.9"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 10, 0]
+LABEL = "v6.10"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -1058,6 +1058,8 @@ boss("blademaster", "Blademaster", "검성", 320, 8, 0.34, 40, 120, ("#e8e2d0", 
 import beast as RV
 write(os.path.join(RP, "models", "entity", "bw_ravener.geo.json"), RV.build_model("geometry.bw.ravener", os.path.join(RP, "textures", "entity", "bw_ravener.png")))
 write(os.path.join(RP, "animations", "bw_ravener.animation.json"), {"format_version": "1.8.0", "animations": RV.emit()})
+# The Arcania field monsters' motions (knight grammar per rig) and their rig table (tools/mob_moves.py).
+import mob_moves; mob_moves.main()
 boss("ravener", "Ravener", "사완의 마수", 420, 9, 0.3, 40, 160, ("#3a284e", "#d63cff"), None,
      [("minecraft:netherite_scrap", 2, 3), ("minecraft:amethyst_shard", 8, 16), ("minecraft:diamond", 2, 5)], beast=("geometry.bw.ravener", (1.3, 2.9)))
 

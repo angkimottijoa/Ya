@@ -1,6 +1,7 @@
 // Mobs fight with motions too. When a humanoid mob is about to land its normal instant hit, that hit is cancelled and
 // replaced by a move: a wind-up you can see, then a strike that only connects if you are still in reach and in front
 // of it - so mob attacks can be dodged, guarded and parried like a player's. They also flinch, stagger and slump.
+import { world } from "@minecraft/server";
 import { CFG } from "./config.js";
 import { isStunned, setMobStunHandler } from "./status.js";
 import { getState } from "./state.js";
@@ -8,6 +9,7 @@ import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
 import { CLASSES } from "./moves.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, effect, after, starburst, clash, strokeArc, ring, streak, embers, STRIKE } from "./util.js";
+import { RIGS, CLIP_TICKS, STRINGS, MOVE } from "./rpg_rigs.js";
 
 export const DUELIST = "bw:duelist", MASTER = "bw:blademaster", BEAST = "bw:ravener";
 /** Bosses whose own script chooses their moves (master.js, beast.js): their plain AI hits never land. */
@@ -15,18 +17,30 @@ const BRAINED = new Set([MASTER, BEAST]);
 /** Reaction animations for models that are not humanoid. */
 const REACT = { [BEAST]: { hit: "rv.hit", stagger: "rv.stagger", stun: "rv.stun", stuck: "rv.stuck", ready: "rv.ready",
   parry: "rv.parry", backstep: "rv.hop", step_right: "rv.hop", step_left: "rv.hop" } };
-const react = (mob, kind, usual) => REACT[mob.typeId]?.[kind] ?? usual;
+// Arcania field monsters: each rig has its own clips (tools/mob_moves.py) for every reaction
+const RIG_REACT = { hit: "flinch", stagger: "stagger", stun: "stun", stuck: "stuck", ready: "ready", parry: "parry",
+  backstep: "dodge_back", step_right: "dodge_right", step_left: "dodge_left" };
+/** The rig of an Arcania field monster that moves in this grammar (not the bosses), or undefined. */
+export const rigOf = mob => { const r = RIGS[mob.typeId]; try { return r && !mob.hasTag("rpg_b2") ? r : undefined; } catch { return undefined; } };
+const react = (mob, kind, usual) => { const r = RIGS[mob.typeId]; return r ? `rm.${r[0]}.${RIG_REACT[kind]}` : REACT[mob.typeId]?.[kind] ?? usual; };
+const isRpg = mob => mob.typeId.startsWith("rpg:");
 // How readily each duelling boss defends itself: chance and cooldown (ticks) of parries and dodges.
 const DUEL = {
   [DUELIST]: { parry: () => CFG.DUELIST_PARRY, dodge: () => CFG.DUELIST_DODGE, parryCd: 45, dodgeCd: 50 },
   [MASTER]: { parry: () => CFG.MASTER_PARRY, dodge: () => CFG.MASTER_DODGE, parryCd: 28, dodgeCd: 32 },
   [BEAST]: { parry: () => CFG.BEAST_PARRY, dodge: () => CFG.BEAST_DODGE, parryCd: 50, dodgeCd: 60 },
 };
+// Arcania knights and guards turn a blow aside or slip it now and then (less than a duelling boss)
+const KNIGHTLY = /knight|guard|templar|soldier|guardian|seraph|armor|dragonkin/;
+for (const [id, [, set]] of Object.entries(RIGS))
+  if (set === "armed" && KNIGHTLY.test(id)) DUEL[id] = { parry: () => 0.14, dodge: () => 0.1, parryCd: 60, dodgeCd: 70 };
 /** Set by master.js: called when the Blademaster parries, so it can answer at once. */
 let onMasterParry = null;
 export const setMasterParryHandler = fn => { onMasterParry = fn; };
 
 /** Mobs whose models share the humanoid bones the animations use. */
+/** Has this mob the motions of this grammar (wind-ups, flinches, staggers)? */
+const moving = mob => HUMANOID.has(mob.typeId) || !!rigOf(mob);
 export const HUMANOID = new Set([
   "minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:zombie_villager_v2", "minecraft:zombie_villager",
   "minecraft:zombie_pigman", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:skeleton", "minecraft:stray",
@@ -77,9 +91,12 @@ const isLocked = (mob, t = now()) => (locked.get(mob.id)?.until ?? 0) > t;
 
 /** Read-only check, used before damage lands: should this mob's instant hit be replaced by a move? */
 export function interceptMobHit(mob) {
-  if (mob.typeId.startsWith("rpg:")) return null;       // Arcania mobs keep their own AI until they move to this grammar (overhaul phases 2-4)
+  if (isRpg(mob)) {                                    // Arcania field monsters: their hit becomes a string of moves
+    if (!CFG.MOB_MOVES || !rigOf(mob)) return null;
+    try { if (mob.getProperty("rpg:sk")) return "busy"; } catch { /* no such property */ }      // casting its own skill
+  }
   if (BRAINED.has(mob.typeId)) return "busy";          // its own brain chooses its moves; plain hits never land
-  if (!CFG.MOB_MOVES || !HUMANOID.has(mob.typeId)) return null;
+  if (!CFG.MOB_MOVES || !moving(mob)) return null;
   if (isStunned(mob.id) || isLocked(mob)) return "busy";    // stunned or just hit: it cannot strike
   const cur = active.get(mob.id);
   return cur && now() < cur.until ? "busy" : "start";
@@ -124,10 +141,11 @@ function mobFx(mob, s, theme, reach = 99) {
  */
 export function startMobMove(mob, target, damage, move = null) {
   if (!alive(mob) || !alive(target)) return null;
+  if (!move && rigOf(mob)) return rpgString(mob, target, damage);
   const t = now(), set = MOVES[mob.typeId === DUELIST ? "duelist" : ARMED.has(mob.typeId) ? "armed" : "unarmed"];
   move = move ?? set[Math.floor(Math.random() * set.length)];
   const hits = move.hits ?? [move.hit];
-  const boss = CFG.MOB_WINDUP > 0 && (!!DUEL[mob.typeId] || BRAINED.has(mob.typeId)) ? CFG.BOSS_WINDUP : 0;
+  const boss = CFG.MOB_WINDUP > 0 && !isRpg(mob) && (!!DUEL[mob.typeId] || BRAINED.has(mob.typeId)) ? CFG.BOSS_WINDUP : 0;
   const pre = move.pre !== undefined ? (move.pre > 0 ? move.pre + Math.round(boss / 2) : 0)
     : CFG.MOB_WINDUP > 0 ? CFG.MOB_WINDUP + (move.heavy ? 2 : 0) + boss : 0;
   const first = pre + (hits[0] ?? move.total);
@@ -203,10 +221,11 @@ export function mobStrike(mob, target, amount, cause = "entityAttack", o = null)
 
 /** The mob was hit: it flinches (or staggers), and a light wind-up is broken off. */
 export function mobHit(mob, big, lockTicks = 0) {
-  if (!HUMANOID.has(mob.typeId) || isStunned(mob.id)) return;
+  if (!moving(mob) || isStunned(mob.id)) return;
   const t = now(), k = locked.get(mob.id);
+  circling.delete(mob.id);
   if (!k || t >= k.again) {
-    const boss = !!DUEL[mob.typeId] || BRAINED.has(mob.typeId);
+    const boss = !isRpg(mob) && (!!DUEL[mob.typeId] || BRAINED.has(mob.typeId));
     const lock = Math.max(lockTicks, boss ? CFG.BOSS_HIT_LOCK : CFG.MOB_HIT_LOCK);       // some weapons (the spear) hold a foe up longer
     locked.set(mob.id, { until: t + lock, again: t + lock + (boss ? CFG.BOSS_LOCK_GAP : 0) });
     if (locked.size > 300) for (const [id, v] of locked) if (v.again < t) locked.delete(id);
@@ -219,7 +238,7 @@ export function mobHit(mob, big, lockTicks = 0) {
 
 /** A stunned mob slumps and sways for as long as the stun lasts. */
 export function mobStunned(mob, ticks) {
-  if (!HUMANOID.has(mob.typeId)) return;
+  if (!moving(mob)) return;
   const cur = active.get(mob.id);
   if (cur) cur.cancelled = true;
   mobAnim(mob, react(mob, "stun", "onehand.stun"), ticks);
@@ -232,7 +251,7 @@ export const isStuck = mob => { const a = active.get(mob.id); return !!a?.cancel
 
 /** The blow went into the ground: the mob heaves at its weapon and wrenches it free - an opening. */
 export function stuck(mob, ticks = CFG.STUCK_TICKS) {
-  if (!HUMANOID.has(mob.typeId) || !alive(mob) || isStunned(mob.id)) return;
+  if (!moving(mob) || !alive(mob) || isStunned(mob.id)) return;
   const cur = active.get(mob.id);
   if (cur) cur.cancelled = true;
   active.set(mob.id, { until: now() + ticks, cancelled: true, move: { heavy: true } });
@@ -250,7 +269,10 @@ const canDefend = (mob, t) => !isStunned(mob.id) && !((active.get(mob.id)?.until
 /** A player starts a move near a duelist: it may slip out of the way (back or to a side). */
 export function duelistsReact(player, t) {
   let near;
-  try { near = player.dimension.getEntities({ location: player.location, maxDistance: 5.5, families: ["bw_duelist"] }).filter(e => DUEL[e.typeId]); } catch { return; }
+  try {
+    near = [...player.dimension.getEntities({ location: player.location, maxDistance: 5.5, families: ["bw_duelist"] }),
+            ...player.dimension.getEntities({ location: player.location, maxDistance: 5.5, families: ["rpg_mob"] })].filter(e => DUEL[e.typeId]);
+  } catch { return; }
   const f = facing(player);
   for (const e of near) {
     const d = duelOf(e.id);
@@ -291,4 +313,67 @@ export function duelistParry(mob, player, st) {
   knock(player, { x: dx / gap, z: dz / gap }, 0.7, 0.1);
   if (mob.typeId === MASTER) onMasterParry?.(mob, player);
   return true;
+}
+
+// ---- Arcania field monsters: strings of moves, and circling their prey between them -----------------------------------
+/** One move of a rig as startMobMove takes it: the `_a` clip is the wind-up (held a little), the `_b` clip the blow. */
+function rigMove(rig, name, first, bias) {
+  const m = MOVE[name], a = CLIP_TICKS[`${rig}.${name}_a`] ?? 6, b = CLIP_TICKS[`${rig}.${name}_b`] ?? 16;
+  const hold = first ? Math.max(0, 3 + (m.heavy ? 3 : 0) + bias) : 0;        // the first blow of a string is shown longer
+  return { ...m, anim: `rm.${rig}.${name}_b`, ready: `rm.${rig}.${name}_a`, pre: a + hold, total: b, rest: 4 };
+}
+
+/** A string of moves (STRINGS in rpg_rigs.js): the next blow follows only if the prey is still there and nothing broke it. */
+function rpgString(mob, target, damage) {
+  const [rig, set] = rigOf(mob), all = STRINGS[set] ?? STRINGS.unarmed;
+  let lv = 0;
+  try { lv = Number(mob.getDynamicProperty("rpg:lv") ?? 0); } catch { /* none */ }
+  const pool = lv >= 60 ? all : all.filter(s => s.length < 3);            // the three-blow strings are for the strong ones
+  const string = pool[Math.floor(Math.random() * pool.length)];
+  circling.delete(mob.id);
+  const step = i => {
+    if (!alive(mob) || !alive(target)) return null;
+    const cur = startMobMove(mob, target, damage, rigMove(rig, string[i], i === 0, lv >= 60 ? -1 : 0));
+    if (!cur || i + 1 >= string.length) return cur;
+    after(Math.max(1, cur.until - now() - 3), () => {
+      if (cur.cancelled || !alive(mob) || !alive(target) || isStunned(mob.id) || isLocked(mob)) return;
+      const d = Math.hypot(target.location.x - mob.location.x, target.location.z - mob.location.z);
+      if (d <= (MOVE[string[i + 1]].range ?? 3) + 1.2) step(i + 1);
+    });
+    return cur;
+  };
+  return step(0);
+}
+
+const circling = new Map();    // mob id -> { mob, prey, until, side }
+const circleAt = new Map();    // mob id -> earliest tick it may circle again
+/** Between strings a monster that squares up to its prey from a few blocks off may circle it, guard up, before closing in. */
+export function tickRpgMobs(t) {
+  if (!CFG.MOB_MOVES || t % 3) return;
+  for (const [id, c] of circling) {
+    const mob = c.mob, p = c.prey;
+    if (t >= c.until || !alive(mob) || !alive(p)) { circling.delete(id); continue; }
+    const dx = p.location.x - mob.location.x, dz = p.location.z - mob.location.z, d = Math.hypot(dx, dz) || 1;
+    const pull = (d - 3.6) * 0.12;                                          // keep about 3.6 blocks off
+    hurl(mob, { x: -dz / d * c.side + dx / d * pull, z: dx / d * c.side + dz / d * pull }, 0.32, 0);
+  }
+  if (t % 15) return;
+  for (const player of world.getAllPlayers()) {
+    let near;
+    try { near = player.dimension.getEntities({ location: player.location, maxDistance: 6.5, families: ["rpg_mob"] }); } catch { continue; }
+    for (const mob of near) {
+      const r = rigOf(mob);
+      if (!r || r[0] === "slime" || circling.has(mob.id) || (circleAt.get(mob.id) ?? 0) > t || !free(mob, t)) continue;
+      const dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, d = Math.hypot(dx, dz) || 1;
+      if (d < 2.6 || d > 6.2) continue;
+      const f = facing(mob);
+      if ((f.x * dx + f.z * dz) / d < 0.75) continue;                     // only one that is squaring up to this player
+      circleAt.set(mob.id, t + 60 + Math.floor(Math.random() * 60));
+      if (Math.random() > 0.4) continue;
+      const ticks = 18 + Math.floor(Math.random() * 18), side = Math.random() < 0.5 ? 1 : -1;
+      circling.set(mob.id, { mob, prey: player, until: t + ticks, side });
+      mobAnim(mob, `rm.${r[0]}.circle_${side > 0 ? "l" : "r"}`, ticks);
+    }
+  }
+  if (circleAt.size > 500) for (const [id, v] of circleAt) if (v < t) circleAt.delete(id);
 }

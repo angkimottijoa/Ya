@@ -6,7 +6,7 @@ import { getState, dropState } from "./state.js";
 import { now, alive, shake } from "./util.js";
 import { onSwing, isInternal, HAS_BEFORE, startArt, clawHelp } from "./attack.js";
 import { tickStatus, STUN, stun } from "./status.js";
-import { interceptMobHit, startMobMove, isMobStrike } from "./mobs.js";
+import { interceptMobHit, startMobMove, isMobStrike, tickRpgMobs } from "./mobs.js";
 import { tickDynamicCamera } from "./cinema.js";
 import { tickOverlay, showLines, setStunVeil } from "./overlay.js";
 import "./bow.js";
@@ -37,6 +37,7 @@ system.runInterval(() => {
   guarded("masters", tickMasters)(t);
   guarded("beasts", tickBeasts)(t);
   guarded("titans", tickTitans)(t);
+  guarded("rpg-mobs", tickRpgMobs)(t);
   guarded("elements", tickElements)(t);
   guarded("feel", tickFeel)(t);
   for (const player of world.getAllPlayers()) {

@@ -21,6 +21,9 @@ ARC_VERSION = [4, 12, 371]          # Line Age V12.370 -> +1 so the game replace
 
 # (file, old, new, times)
 PATCHES = [
+    ("scripts/mobs.js",
+     "world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: e }) => {\n  if (!isMob(e)) return;\n",
+     "world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: e }) => {\n  if (!isMob(e) || globalThis.__bwBridge) return; // Bladework: 몹 공격은 준비 · 휘두르기 동작으로 (bw_rpg_mobs)\n", 1),
     ("scripts/main.js",
      'import { world, system, ItemStack, ItemLockMode } from "@minecraft/server";\n',
      'import "./bw_bridge.js"; // Bladework 연결 (공격력 · 액션바 알림 · 스킬 입력 끔)\n'
