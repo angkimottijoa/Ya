@@ -1,0 +1,105 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.night_eye.live": {
+   "loop": true,
+   "bones": {
+    "ball": {
+     "rotation": [
+      "7 * math.sin(query.life_time * 170)",
+      "12 * math.sin(query.life_time * 130 + 30)",
+      0
+     ]
+    },
+    "iris": {
+     "scale": "1 + 0.05 * math.sin(query.life_time * 500)"
+    },
+    "lidup": {
+     "rotation": [
+      "-33 * math.max((math.mod(query.life_time, 2.6) < 0.22 ? math.sin(math.mod(query.life_time, 2.6) / 0.22 * 180) : 0), 1 - ((1 - (1 - math.clamp((query.life_time - 0.150) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.300, 0, 1))) + 0.1 * math.sin(math.clamp((query.life_time - 0.150) / 0.300, 0, 1) * 180)))",
+      0,
+      0
+     ]
+    },
+    "liddn": {
+     "rotation": [
+      "33 * math.max((math.mod(query.life_time, 2.6) < 0.22 ? math.sin(math.mod(query.life_time, 2.6) / 0.22 * 180) : 0), 1 - ((1 - (1 - math.clamp((query.life_time - 0.150) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.300, 0, 1))) + 0.1 * math.sin(math.clamp((query.life_time - 0.150) / 0.300, 0, 1) * 180)))",
+      0,
+      0
+     ]
+    },
+    "arm0": {
+     "rotation": [
+      "13 * math.sin(query.life_time * 200 + 0)",
+      0,
+      "13 * math.cos(query.life_time * 170 + 0)"
+     ]
+    },
+    "arm1": {
+     "rotation": [
+      "13 * math.sin(query.life_time * 200 + 57)",
+      0,
+      "13 * math.cos(query.life_time * 170 + 83)"
+     ]
+    },
+    "arm2": {
+     "rotation": [
+      "13 * math.sin(query.life_time * 200 + 114)",
+      0,
+      "13 * math.cos(query.life_time * 170 + 166)"
+     ]
+    },
+    "arm3": {
+     "rotation": [
+      "13 * math.sin(query.life_time * 200 + 171)",
+      0,
+      "13 * math.cos(query.life_time * 170 + 249)"
+     ]
+    },
+    "arm4": {
+     "rotation": [
+      "13 * math.sin(query.life_time * 200 + 228)",
+      0,
+      "13 * math.cos(query.life_time * 170 + 332)"
+     ]
+    },
+    "arm5": {
+     "rotation": [
+      "13 * math.sin(query.life_time * 200 + 285)",
+      0,
+      "13 * math.cos(query.life_time * 170 + 415)"
+     ]
+    },
+    "arm6": {
+     "rotation": [
+      "13 * math.sin(query.life_time * 200 + 342)",
+      0,
+      "13 * math.cos(query.life_time * 170 + 498)"
+     ]
+    },
+    "root": {
+     "scale": "math.max(0.001, ((1 - (1 - math.clamp((query.life_time - 0.000) / 0.350, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.350, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.350, 0, 1))) + 0.25 * math.sin(math.clamp((query.life_time - 0.000) / 0.350, 0, 1) * 180)))",
+     "position": [
+      0,
+      "2.4 * math.sin(query.life_time * 140)",
+      0
+     ]
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "query.property('bw:yaw') - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "query.property('bw:pitch')",
+      0,
+      "query.property('bw:roll')"
+     ]
+    }
+   }
+  }
+ }
+}

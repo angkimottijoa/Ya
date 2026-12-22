@@ -1,0 +1,34 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.drake_blade.live": {
+   "loop": true,
+   "bones": {
+    "ring": {
+     "rotation": [
+      0,
+      0,
+      "query.life_time * 240"
+     ]
+    },
+    "root": {
+     "scale": "math.max(0.001, ((1 - (1 - math.clamp((query.life_time - 0.000) / 0.250, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.250, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.250, 0, 1))) + 0.25 * math.sin(math.clamp((query.life_time - 0.000) / 0.250, 0, 1) * 180)))"
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "variable.yaw - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "variable.pitch",
+      0,
+      "variable.roll"
+     ]
+    }
+   }
+  }
+ }
+}

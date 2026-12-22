@@ -1,0 +1,79 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.judge_throw.live": {
+   "loop": true,
+   "bones": {
+    "spin": {
+     "rotation": [
+      "-query.life_time * 1080",
+      0,
+      0
+     ]
+    },
+    "arcs": {
+     "rotation": [
+      "-query.life_time * 1080 + 40",
+      0,
+      0
+     ],
+     "scale": "1 + 0.05 * math.sin(query.life_time * 1900)"
+    },
+    "zap0": {
+     "scale": "math.sin(query.life_time * 1500 + 0) > 0.35 ? 1 : 0.001",
+     "rotation": [
+      "query.life_time * 700",
+      0,
+      0
+     ]
+    },
+    "zap1": {
+     "scale": "math.sin(query.life_time * 1670 + 80) > 0.35 ? 1 : 0.001",
+     "rotation": [
+      "query.life_time * 700",
+      0,
+      0
+     ]
+    },
+    "zap2": {
+     "scale": "math.sin(query.life_time * 1840 + 160) > 0.35 ? 1 : 0.001",
+     "rotation": [
+      "query.life_time * 700",
+      0,
+      0
+     ]
+    },
+    "zap3": {
+     "scale": "math.sin(query.life_time * 2010 + 240) > 0.35 ? 1 : 0.001",
+     "rotation": [
+      "query.life_time * 700",
+      0,
+      0
+     ]
+    },
+    "zap4": {
+     "scale": "math.sin(query.life_time * 2180 + 320) > 0.35 ? 1 : 0.001",
+     "rotation": [
+      "query.life_time * 700",
+      0,
+      0
+     ]
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "variable.yaw - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "variable.pitch",
+      0,
+      "variable.roll"
+     ]
+    }
+   }
+  }
+ }
+}

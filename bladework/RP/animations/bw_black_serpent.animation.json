@@ -14,8 +14,8 @@
     },
     "link1": {
      "rotation": [
-      "query.property('bw:q0') * 0.829 + query.property('bw:q1') * 0.171",
-      "query.property('bw:k0') * 0.829 + query.property('bw:k1') * 0.171",
+      "variable.q0 * 0.829 + variable.q1 * 0.171",
+      "variable.k0 * 0.829 + variable.k1 * 0.171",
       0
      ]
     },
@@ -29,8 +29,8 @@
     },
     "link2": {
      "rotation": [
-      "query.property('bw:q0') * 0.657 + query.property('bw:q1') * 0.343",
-      "query.property('bw:k0') * 0.657 + query.property('bw:k1') * 0.343",
+      "variable.q0 * 0.657 + variable.q1 * 0.343",
+      "variable.k0 * 0.657 + variable.k1 * 0.343",
       0
      ]
     },
@@ -44,8 +44,8 @@
     },
     "link3": {
      "rotation": [
-      "query.property('bw:q0') * 0.486 + query.property('bw:q1') * 0.514",
-      "query.property('bw:k0') * 0.486 + query.property('bw:k1') * 0.514",
+      "variable.q0 * 0.486 + variable.q1 * 0.514",
+      "variable.k0 * 0.486 + variable.k1 * 0.514",
       0
      ]
     },
@@ -59,8 +59,8 @@
     },
     "link4": {
      "rotation": [
-      "query.property('bw:q0') * 0.314 + query.property('bw:q1') * 0.686",
-      "query.property('bw:k0') * 0.314 + query.property('bw:k1') * 0.686",
+      "variable.q0 * 0.314 + variable.q1 * 0.686",
+      "variable.k0 * 0.314 + variable.k1 * 0.686",
       0
      ]
     },
@@ -74,8 +74,8 @@
     },
     "link5": {
      "rotation": [
-      "query.property('bw:q0') * 0.143 + query.property('bw:q1') * 0.857",
-      "query.property('bw:k0') * 0.143 + query.property('bw:k1') * 0.857",
+      "variable.q0 * 0.143 + variable.q1 * 0.857",
+      "variable.k0 * 0.143 + variable.k1 * 0.857",
       0
      ]
     },
@@ -89,8 +89,8 @@
     },
     "link6": {
      "rotation": [
-      "query.property('bw:q1') * 0.971 + query.property('bw:q2') * 0.029",
-      "query.property('bw:k1') * 0.971 + query.property('bw:k2') * 0.029",
+      "variable.q1 * 0.971 + variable.q2 * 0.029",
+      "variable.k1 * 0.971 + variable.k2 * 0.029",
       0
      ]
     },
@@ -104,8 +104,8 @@
     },
     "link7": {
      "rotation": [
-      "query.property('bw:q1') * 0.800 + query.property('bw:q2') * 0.200",
-      "query.property('bw:k1') * 0.800 + query.property('bw:k2') * 0.200",
+      "variable.q1 * 0.800 + variable.q2 * 0.200",
+      "variable.k1 * 0.800 + variable.k2 * 0.200",
       0
      ]
     },
@@ -119,8 +119,8 @@
     },
     "link8": {
      "rotation": [
-      "query.property('bw:q1') * 0.629 + query.property('bw:q2') * 0.371",
-      "query.property('bw:k1') * 0.629 + query.property('bw:k2') * 0.371",
+      "variable.q1 * 0.629 + variable.q2 * 0.371",
+      "variable.k1 * 0.629 + variable.k2 * 0.371",
       0
      ]
     },
@@ -134,8 +134,8 @@
     },
     "link9": {
      "rotation": [
-      "query.property('bw:q1') * 0.457 + query.property('bw:q2') * 0.543",
-      "query.property('bw:k1') * 0.457 + query.property('bw:k2') * 0.543",
+      "variable.q1 * 0.457 + variable.q2 * 0.543",
+      "variable.k1 * 0.457 + variable.k2 * 0.543",
       0
      ]
     },
@@ -149,8 +149,8 @@
     },
     "link10": {
      "rotation": [
-      "query.property('bw:q1') * 0.286 + query.property('bw:q2') * 0.714",
-      "query.property('bw:k1') * 0.286 + query.property('bw:k2') * 0.714",
+      "variable.q1 * 0.286 + variable.q2 * 0.714",
+      "variable.k1 * 0.286 + variable.k2 * 0.714",
       0
      ]
     },
@@ -164,8 +164,8 @@
     },
     "link11": {
      "rotation": [
-      "query.property('bw:q1') * 0.114 + query.property('bw:q2') * 0.886",
-      "query.property('bw:k1') * 0.114 + query.property('bw:k2') * 0.886",
+      "variable.q1 * 0.114 + variable.q2 * 0.886",
+      "variable.k1 * 0.114 + variable.k2 * 0.886",
       0
      ]
     },
@@ -179,8 +179,8 @@
     },
     "link12": {
      "rotation": [
-      "query.property('bw:q2') * 0.943 + query.property('bw:q3') * 0.057",
-      "query.property('bw:k2') * 0.943 + query.property('bw:k3') * 0.057",
+      "variable.q2 * 0.943 + variable.q3 * 0.057",
+      "variable.k2 * 0.943 + variable.k3 * 0.057",
       0
      ]
     },
@@ -194,8 +194,8 @@
     },
     "link13": {
      "rotation": [
-      "query.property('bw:q2') * 0.771 + query.property('bw:q3') * 0.229",
-      "query.property('bw:k2') * 0.771 + query.property('bw:k3') * 0.229",
+      "variable.q2 * 0.771 + variable.q3 * 0.229",
+      "variable.k2 * 0.771 + variable.k3 * 0.229",
       0
      ]
     },
@@ -209,8 +209,8 @@
     },
     "link14": {
      "rotation": [
-      "query.property('bw:q2') * 0.600 + query.property('bw:q3') * 0.400",
-      "query.property('bw:k2') * 0.600 + query.property('bw:k3') * 0.400",
+      "variable.q2 * 0.600 + variable.q3 * 0.400",
+      "variable.k2 * 0.600 + variable.k3 * 0.400",
       0
      ]
     },
@@ -224,8 +224,8 @@
     },
     "link15": {
      "rotation": [
-      "query.property('bw:q2') * 0.429 + query.property('bw:q3') * 0.571",
-      "query.property('bw:k2') * 0.429 + query.property('bw:k3') * 0.571",
+      "variable.q2 * 0.429 + variable.q3 * 0.571",
+      "variable.k2 * 0.429 + variable.k3 * 0.571",
       0
      ]
     },
@@ -239,8 +239,8 @@
     },
     "link16": {
      "rotation": [
-      "query.property('bw:q2') * 0.257 + query.property('bw:q3') * 0.743",
-      "query.property('bw:k2') * 0.257 + query.property('bw:k3') * 0.743",
+      "variable.q2 * 0.257 + variable.q3 * 0.743",
+      "variable.k2 * 0.257 + variable.k3 * 0.743",
       0
      ]
     },
@@ -254,8 +254,8 @@
     },
     "link17": {
      "rotation": [
-      "query.property('bw:q2') * 0.086 + query.property('bw:q3') * 0.914",
-      "query.property('bw:k2') * 0.086 + query.property('bw:k3') * 0.914",
+      "variable.q2 * 0.086 + variable.q3 * 0.914",
+      "variable.k2 * 0.086 + variable.k3 * 0.914",
       0
      ]
     },
@@ -269,8 +269,8 @@
     },
     "link18": {
      "rotation": [
-      "query.property('bw:q3') * 0.914 + query.property('bw:q4') * 0.086",
-      "query.property('bw:k3') * 0.914 + query.property('bw:k4') * 0.086",
+      "variable.q3 * 0.914 + variable.q4 * 0.086",
+      "variable.k3 * 0.914 + variable.k4 * 0.086",
       0
      ]
     },
@@ -284,8 +284,8 @@
     },
     "link19": {
      "rotation": [
-      "query.property('bw:q3') * 0.743 + query.property('bw:q4') * 0.257",
-      "query.property('bw:k3') * 0.743 + query.property('bw:k4') * 0.257",
+      "variable.q3 * 0.743 + variable.q4 * 0.257",
+      "variable.k3 * 0.743 + variable.k4 * 0.257",
       0
      ]
     },
@@ -299,8 +299,8 @@
     },
     "link20": {
      "rotation": [
-      "query.property('bw:q3') * 0.571 + query.property('bw:q4') * 0.429",
-      "query.property('bw:k3') * 0.571 + query.property('bw:k4') * 0.429",
+      "variable.q3 * 0.571 + variable.q4 * 0.429",
+      "variable.k3 * 0.571 + variable.k4 * 0.429",
       0
      ]
     },
@@ -314,8 +314,8 @@
     },
     "link21": {
      "rotation": [
-      "query.property('bw:q3') * 0.400 + query.property('bw:q4') * 0.600",
-      "query.property('bw:k3') * 0.400 + query.property('bw:k4') * 0.600",
+      "variable.q3 * 0.400 + variable.q4 * 0.600",
+      "variable.k3 * 0.400 + variable.k4 * 0.600",
       0
      ]
     },
@@ -329,8 +329,8 @@
     },
     "link22": {
      "rotation": [
-      "query.property('bw:q3') * 0.229 + query.property('bw:q4') * 0.771",
-      "query.property('bw:k3') * 0.229 + query.property('bw:k4') * 0.771",
+      "variable.q3 * 0.229 + variable.q4 * 0.771",
+      "variable.k3 * 0.229 + variable.k4 * 0.771",
       0
      ]
     },
@@ -344,8 +344,8 @@
     },
     "link23": {
      "rotation": [
-      "query.property('bw:q3') * 0.057 + query.property('bw:q4') * 0.943",
-      "query.property('bw:k3') * 0.057 + query.property('bw:k4') * 0.943",
+      "variable.q3 * 0.057 + variable.q4 * 0.943",
+      "variable.k3 * 0.057 + variable.k4 * 0.943",
       0
      ]
     },
@@ -359,8 +359,8 @@
     },
     "link24": {
      "rotation": [
-      "query.property('bw:q4') * 0.886 + query.property('bw:q5') * 0.114",
-      "query.property('bw:k4') * 0.886 + query.property('bw:k5') * 0.114",
+      "variable.q4 * 0.886 + variable.q5 * 0.114",
+      "variable.k4 * 0.886 + variable.k5 * 0.114",
       0
      ]
     },
@@ -374,8 +374,8 @@
     },
     "link25": {
      "rotation": [
-      "query.property('bw:q4') * 0.714 + query.property('bw:q5') * 0.286",
-      "query.property('bw:k4') * 0.714 + query.property('bw:k5') * 0.286",
+      "variable.q4 * 0.714 + variable.q5 * 0.286",
+      "variable.k4 * 0.714 + variable.k5 * 0.286",
       0
      ]
     },
@@ -389,8 +389,8 @@
     },
     "link26": {
      "rotation": [
-      "query.property('bw:q4') * 0.543 + query.property('bw:q5') * 0.457",
-      "query.property('bw:k4') * 0.543 + query.property('bw:k5') * 0.457",
+      "variable.q4 * 0.543 + variable.q5 * 0.457",
+      "variable.k4 * 0.543 + variable.k5 * 0.457",
       0
      ]
     },
@@ -404,8 +404,8 @@
     },
     "link27": {
      "rotation": [
-      "query.property('bw:q4') * 0.371 + query.property('bw:q5') * 0.629",
-      "query.property('bw:k4') * 0.371 + query.property('bw:k5') * 0.629",
+      "variable.q4 * 0.371 + variable.q5 * 0.629",
+      "variable.k4 * 0.371 + variable.k5 * 0.629",
       0
      ]
     },
@@ -419,8 +419,8 @@
     },
     "link28": {
      "rotation": [
-      "query.property('bw:q4') * 0.200 + query.property('bw:q5') * 0.800",
-      "query.property('bw:k4') * 0.200 + query.property('bw:k5') * 0.800",
+      "variable.q4 * 0.200 + variable.q5 * 0.800",
+      "variable.k4 * 0.200 + variable.k5 * 0.800",
       0
      ]
     },
@@ -434,8 +434,8 @@
     },
     "link29": {
      "rotation": [
-      "query.property('bw:q4') * 0.029 + query.property('bw:q5') * 0.971",
-      "query.property('bw:k4') * 0.029 + query.property('bw:k5') * 0.971",
+      "variable.q4 * 0.029 + variable.q5 * 0.971",
+      "variable.k4 * 0.029 + variable.k5 * 0.971",
       0
      ]
     },
@@ -449,8 +449,8 @@
     },
     "link30": {
      "rotation": [
-      "query.property('bw:q5') * 0.857 + query.property('bw:q6') * 0.143",
-      "query.property('bw:k5') * 0.857 + query.property('bw:k6') * 0.143",
+      "variable.q5 * 0.857 + variable.q6 * 0.143",
+      "variable.k5 * 0.857 + variable.k6 * 0.143",
       0
      ]
     },
@@ -464,8 +464,8 @@
     },
     "link31": {
      "rotation": [
-      "query.property('bw:q5') * 0.686 + query.property('bw:q6') * 0.314",
-      "query.property('bw:k5') * 0.686 + query.property('bw:k6') * 0.314",
+      "variable.q5 * 0.686 + variable.q6 * 0.314",
+      "variable.k5 * 0.686 + variable.k6 * 0.314",
       0
      ]
     },
@@ -479,8 +479,8 @@
     },
     "link32": {
      "rotation": [
-      "query.property('bw:q5') * 0.514 + query.property('bw:q6') * 0.486",
-      "query.property('bw:k5') * 0.514 + query.property('bw:k6') * 0.486",
+      "variable.q5 * 0.514 + variable.q6 * 0.486",
+      "variable.k5 * 0.514 + variable.k6 * 0.486",
       0
      ]
     },
@@ -494,8 +494,8 @@
     },
     "link33": {
      "rotation": [
-      "query.property('bw:q5') * 0.343 + query.property('bw:q6') * 0.657",
-      "query.property('bw:k5') * 0.343 + query.property('bw:k6') * 0.657",
+      "variable.q5 * 0.343 + variable.q6 * 0.657",
+      "variable.k5 * 0.343 + variable.k6 * 0.657",
       0
      ]
     },
@@ -509,8 +509,8 @@
     },
     "link34": {
      "rotation": [
-      "query.property('bw:q5') * 0.171 + query.property('bw:q6') * 0.829",
-      "query.property('bw:k5') * 0.171 + query.property('bw:k6') * 0.829",
+      "variable.q5 * 0.171 + variable.q6 * 0.829",
+      "variable.k5 * 0.171 + variable.k6 * 0.829",
       0
      ]
     },
@@ -524,8 +524,8 @@
     },
     "link35": {
      "rotation": [
-      "query.property('bw:q5') * 0.000 + query.property('bw:q6') * 1.000",
-      "query.property('bw:k5') * 0.000 + query.property('bw:k6') * 1.000",
+      "variable.q5 * 0.000 + variable.q6 * 1.000",
+      "variable.k5 * 0.000 + variable.k6 * 1.000",
       0
      ]
     },
@@ -554,15 +554,15 @@
     "facing": {
      "rotation": [
       0,
-      "query.property('bw:yaw') - query.body_y_rotation",
+      "variable.yaw - query.body_y_rotation",
       0
      ]
     },
     "stage": {
      "rotation": [
-      "query.property('bw:pitch')",
+      "variable.pitch",
       0,
-      "query.property('bw:roll')"
+      "variable.roll"
      ]
     }
    }

@@ -16,6 +16,24 @@
      "default": 0.0,
      "client_sync": true
     },
+    "bw:yaw": {
+     "type": "float",
+     "range": [
+      -720.0,
+      720.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:bank": {
+     "type": "float",
+     "range": [
+      -45.0,
+      45.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
     "bw:size": {
      "type": "float",
      "range": [
@@ -247,7 +265,7 @@
    },
    "minecraft:fire_immune": {},
    "minecraft:timer": {
-    "time": 9,
+    "time": 14,
     "looping": false,
     "time_down_event": {
      "event": "bw:despawn"

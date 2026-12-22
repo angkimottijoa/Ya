@@ -6,15 +6,15 @@
    "bones": {
     "phoenix": {
      "rotation": [
-      "query.property('bw:pitch')",
+      "variable.pitch",
       0,
-      "query.property('bw:roll')"
+      "variable.roll"
      ]
     },
     "facing": {
      "rotation": [
       0,
-      "query.property('bw:yaw') - query.body_y_rotation",
+      "variable.yaw - query.body_y_rotation",
       0
      ]
     },

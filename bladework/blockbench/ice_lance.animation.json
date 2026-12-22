@@ -1,0 +1,42 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.ice_lance.live": {
+   "loop": true,
+   "bones": {
+    "spin": {
+     "rotation": [
+      0,
+      0,
+      "query.life_time * 160"
+     ]
+    },
+    "ring": {
+     "rotation": [
+      0,
+      0,
+      "-query.life_time * 210"
+     ],
+     "scale": "1 + 0.08 * math.sin(query.life_time * 500)"
+    },
+    "root": {
+     "scale": "math.max(0.001, ((1 - (1 - math.clamp((query.life_time - 0.000) / 0.280, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.280, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.280, 0, 1))) + 0.25 * math.sin(math.clamp((query.life_time - 0.000) / 0.280, 0, 1) * 180)))"
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "query.property('bw:yaw') - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "query.property('bw:pitch')",
+      0,
+      "query.property('bw:roll')"
+     ]
+    }
+   }
+  }
+ }
+}

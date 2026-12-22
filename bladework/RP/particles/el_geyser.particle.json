@@ -23,27 +23,27 @@
    },
    "minecraft:particle_appearance_billboard": {
     "size": [
-     "variable.size*0.19*(1-0.4*math.pow(variable.particle_age/variable.particle_lifetime,3))",
-     "variable.size*0.5*math.clamp(variable.particle_age/variable.particle_lifetime*7, 0.1, 1)"
+     "variable.size*0.3397",
+     "variable.size*0.5"
     ],
     "facing_camera_mode": "lookat_y",
     "uv": {
-     "texture_width": 288,
-     "texture_height": 128,
+     "texture_width": 2576,
+     "texture_height": 237,
      "flipbook": {
       "base_UV": [
        0,
        0
       ],
       "size_UV": [
-       48,
-       128
+       161,
+       237
       ],
       "step_UV": [
-       48,
+       161,
        0
       ],
-      "max_frame": 6,
+      "max_frame": 16,
       "stretch_to_lifetime": true
      }
     }

@@ -96,15 +96,15 @@
     "facing": {
      "rotation": [
       0,
-      "query.property('bw:yaw') - query.body_y_rotation",
+      "variable.yaw - query.body_y_rotation",
       0
      ]
     },
     "stage": {
      "rotation": [
-      "query.property('bw:pitch')",
+      "variable.pitch",
       0,
-      "query.property('bw:roll')"
+      "variable.roll"
      ]
     }
    }

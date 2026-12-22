@@ -16,6 +16,29 @@
     "swim": "animation.bw.azure_dragon.swim"
    },
    "scripts": {
+    "pre_animation": [
+     "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
+     "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
+     "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
+     "variable.bank = (variable.bank ?? query.property('bw:bank')) + (query.property('bw:bank') - (variable.bank ?? query.property('bw:bank'))) * variable.ease;",
+     "variable.size = (variable.size ?? query.property('bw:size')) + (query.property('bw:size') - (variable.size ?? query.property('bw:size'))) * variable.ease;",
+     "variable.gape = (variable.gape ?? query.property('bw:gape')) + (query.property('bw:gape') - (variable.gape ?? query.property('bw:gape'))) * variable.ease;",
+     "variable.emerge = (variable.emerge ?? query.property('bw:emerge')) + (query.property('bw:emerge') - (variable.emerge ?? query.property('bw:emerge'))) * variable.ease;",
+     "variable.k0 = (variable.k0 ?? query.property('bw:k0')) + (query.property('bw:k0') - (variable.k0 ?? query.property('bw:k0'))) * variable.ease;",
+     "variable.k1 = (variable.k1 ?? query.property('bw:k1')) + (query.property('bw:k1') - (variable.k1 ?? query.property('bw:k1'))) * variable.ease;",
+     "variable.k2 = (variable.k2 ?? query.property('bw:k2')) + (query.property('bw:k2') - (variable.k2 ?? query.property('bw:k2'))) * variable.ease;",
+     "variable.k3 = (variable.k3 ?? query.property('bw:k3')) + (query.property('bw:k3') - (variable.k3 ?? query.property('bw:k3'))) * variable.ease;",
+     "variable.k4 = (variable.k4 ?? query.property('bw:k4')) + (query.property('bw:k4') - (variable.k4 ?? query.property('bw:k4'))) * variable.ease;",
+     "variable.k5 = (variable.k5 ?? query.property('bw:k5')) + (query.property('bw:k5') - (variable.k5 ?? query.property('bw:k5'))) * variable.ease;",
+     "variable.k6 = (variable.k6 ?? query.property('bw:k6')) + (query.property('bw:k6') - (variable.k6 ?? query.property('bw:k6'))) * variable.ease;",
+     "variable.q0 = (variable.q0 ?? query.property('bw:q0')) + (query.property('bw:q0') - (variable.q0 ?? query.property('bw:q0'))) * variable.ease;",
+     "variable.q1 = (variable.q1 ?? query.property('bw:q1')) + (query.property('bw:q1') - (variable.q1 ?? query.property('bw:q1'))) * variable.ease;",
+     "variable.q2 = (variable.q2 ?? query.property('bw:q2')) + (query.property('bw:q2') - (variable.q2 ?? query.property('bw:q2'))) * variable.ease;",
+     "variable.q3 = (variable.q3 ?? query.property('bw:q3')) + (query.property('bw:q3') - (variable.q3 ?? query.property('bw:q3'))) * variable.ease;",
+     "variable.q4 = (variable.q4 ?? query.property('bw:q4')) + (query.property('bw:q4') - (variable.q4 ?? query.property('bw:q4'))) * variable.ease;",
+     "variable.q5 = (variable.q5 ?? query.property('bw:q5')) + (query.property('bw:q5') - (variable.q5 ?? query.property('bw:q5'))) * variable.ease;",
+     "variable.q6 = (variable.q6 ?? query.property('bw:q6')) + (query.property('bw:q6') - (variable.q6 ?? query.property('bw:q6'))) * variable.ease;"
+    ],
     "animate": [
      "swim"
     ]

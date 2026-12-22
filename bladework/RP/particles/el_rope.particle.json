@@ -61,7 +61,7 @@
      1,
      1,
      1,
-     "math.clamp((1-variable.particle_age/variable.particle_lifetime)*3.5, 0, 1)"
+     1
     ]
    }
   }

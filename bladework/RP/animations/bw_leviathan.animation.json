@@ -1,0 +1,571 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.leviathan.live": {
+   "loop": true,
+   "bones": {
+    "skin0": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 0, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 0) * 8"
+     ]
+    },
+    "link1": {
+     "rotation": [
+      "variable.q0 * 0.829 + variable.q1 * 0.171",
+      "variable.k0 * 0.829 + variable.k1 * 0.171",
+      0
+     ]
+    },
+    "skin1": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 1, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 24) * 8"
+     ]
+    },
+    "link2": {
+     "rotation": [
+      "variable.q0 * 0.657 + variable.q1 * 0.343",
+      "variable.k0 * 0.657 + variable.k1 * 0.343",
+      0
+     ]
+    },
+    "skin2": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 2, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 48) * 8"
+     ]
+    },
+    "link3": {
+     "rotation": [
+      "variable.q0 * 0.486 + variable.q1 * 0.514",
+      "variable.k0 * 0.486 + variable.k1 * 0.514",
+      0
+     ]
+    },
+    "skin3": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 3, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 72) * 8"
+     ]
+    },
+    "link4": {
+     "rotation": [
+      "variable.q0 * 0.314 + variable.q1 * 0.686",
+      "variable.k0 * 0.314 + variable.k1 * 0.686",
+      0
+     ]
+    },
+    "skin4": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 4, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 96) * 8"
+     ]
+    },
+    "link5": {
+     "rotation": [
+      "variable.q0 * 0.143 + variable.q1 * 0.857",
+      "variable.k0 * 0.143 + variable.k1 * 0.857",
+      0
+     ]
+    },
+    "skin5": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 5, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 120) * 8"
+     ]
+    },
+    "link6": {
+     "rotation": [
+      "variable.q1 * 0.971 + variable.q2 * 0.029",
+      "variable.k1 * 0.971 + variable.k2 * 0.029",
+      0
+     ]
+    },
+    "skin6": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 6, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 144) * 8"
+     ]
+    },
+    "link7": {
+     "rotation": [
+      "variable.q1 * 0.800 + variable.q2 * 0.200",
+      "variable.k1 * 0.800 + variable.k2 * 0.200",
+      0
+     ]
+    },
+    "skin7": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 7, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 168) * 8"
+     ]
+    },
+    "link8": {
+     "rotation": [
+      "variable.q1 * 0.629 + variable.q2 * 0.371",
+      "variable.k1 * 0.629 + variable.k2 * 0.371",
+      0
+     ]
+    },
+    "skin8": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 8, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 192) * 8"
+     ]
+    },
+    "link9": {
+     "rotation": [
+      "variable.q1 * 0.457 + variable.q2 * 0.543",
+      "variable.k1 * 0.457 + variable.k2 * 0.543",
+      0
+     ]
+    },
+    "skin9": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 9, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 216) * 8"
+     ]
+    },
+    "link10": {
+     "rotation": [
+      "variable.q1 * 0.286 + variable.q2 * 0.714",
+      "variable.k1 * 0.286 + variable.k2 * 0.714",
+      0
+     ]
+    },
+    "skin10": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 10, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 240) * 8"
+     ]
+    },
+    "link11": {
+     "rotation": [
+      "variable.q1 * 0.114 + variable.q2 * 0.886",
+      "variable.k1 * 0.114 + variable.k2 * 0.886",
+      0
+     ]
+    },
+    "skin11": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 11, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 264) * 8"
+     ]
+    },
+    "link12": {
+     "rotation": [
+      "variable.q2 * 0.943 + variable.q3 * 0.057",
+      "variable.k2 * 0.943 + variable.k3 * 0.057",
+      0
+     ]
+    },
+    "skin12": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 12, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 288) * 8"
+     ]
+    },
+    "link13": {
+     "rotation": [
+      "variable.q2 * 0.771 + variable.q3 * 0.229",
+      "variable.k2 * 0.771 + variable.k3 * 0.229",
+      0
+     ]
+    },
+    "skin13": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 13, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 312) * 8"
+     ]
+    },
+    "link14": {
+     "rotation": [
+      "variable.q2 * 0.600 + variable.q3 * 0.400",
+      "variable.k2 * 0.600 + variable.k3 * 0.400",
+      0
+     ]
+    },
+    "skin14": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 14, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 336) * 8"
+     ]
+    },
+    "link15": {
+     "rotation": [
+      "variable.q2 * 0.429 + variable.q3 * 0.571",
+      "variable.k2 * 0.429 + variable.k3 * 0.571",
+      0
+     ]
+    },
+    "skin15": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 15, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 360) * 8"
+     ]
+    },
+    "link16": {
+     "rotation": [
+      "variable.q2 * 0.257 + variable.q3 * 0.743",
+      "variable.k2 * 0.257 + variable.k3 * 0.743",
+      0
+     ]
+    },
+    "skin16": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 16, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 384) * 8"
+     ]
+    },
+    "link17": {
+     "rotation": [
+      "variable.q2 * 0.086 + variable.q3 * 0.914",
+      "variable.k2 * 0.086 + variable.k3 * 0.914",
+      0
+     ]
+    },
+    "skin17": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 17, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 408) * 8"
+     ]
+    },
+    "link18": {
+     "rotation": [
+      "variable.q3 * 0.914 + variable.q4 * 0.086",
+      "variable.k3 * 0.914 + variable.k4 * 0.086",
+      0
+     ]
+    },
+    "skin18": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 18, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 432) * 8"
+     ]
+    },
+    "link19": {
+     "rotation": [
+      "variable.q3 * 0.743 + variable.q4 * 0.257",
+      "variable.k3 * 0.743 + variable.k4 * 0.257",
+      0
+     ]
+    },
+    "skin19": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 19, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 456) * 8"
+     ]
+    },
+    "link20": {
+     "rotation": [
+      "variable.q3 * 0.571 + variable.q4 * 0.429",
+      "variable.k3 * 0.571 + variable.k4 * 0.429",
+      0
+     ]
+    },
+    "skin20": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 20, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 480) * 8"
+     ]
+    },
+    "link21": {
+     "rotation": [
+      "variable.q3 * 0.400 + variable.q4 * 0.600",
+      "variable.k3 * 0.400 + variable.k4 * 0.600",
+      0
+     ]
+    },
+    "skin21": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 21, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 504) * 8"
+     ]
+    },
+    "link22": {
+     "rotation": [
+      "variable.q3 * 0.229 + variable.q4 * 0.771",
+      "variable.k3 * 0.229 + variable.k4 * 0.771",
+      0
+     ]
+    },
+    "skin22": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 22, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 528) * 8"
+     ]
+    },
+    "link23": {
+     "rotation": [
+      "variable.q3 * 0.057 + variable.q4 * 0.943",
+      "variable.k3 * 0.057 + variable.k4 * 0.943",
+      0
+     ]
+    },
+    "skin23": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 23, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 552) * 8"
+     ]
+    },
+    "link24": {
+     "rotation": [
+      "variable.q4 * 0.886 + variable.q5 * 0.114",
+      "variable.k4 * 0.886 + variable.k5 * 0.114",
+      0
+     ]
+    },
+    "skin24": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 24, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 576) * 8"
+     ]
+    },
+    "link25": {
+     "rotation": [
+      "variable.q4 * 0.714 + variable.q5 * 0.286",
+      "variable.k4 * 0.714 + variable.k5 * 0.286",
+      0
+     ]
+    },
+    "skin25": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 25, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 600) * 8"
+     ]
+    },
+    "link26": {
+     "rotation": [
+      "variable.q4 * 0.543 + variable.q5 * 0.457",
+      "variable.k4 * 0.543 + variable.k5 * 0.457",
+      0
+     ]
+    },
+    "skin26": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 26, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 624) * 8"
+     ]
+    },
+    "link27": {
+     "rotation": [
+      "variable.q4 * 0.371 + variable.q5 * 0.629",
+      "variable.k4 * 0.371 + variable.k5 * 0.629",
+      0
+     ]
+    },
+    "skin27": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 27, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 648) * 8"
+     ]
+    },
+    "link28": {
+     "rotation": [
+      "variable.q4 * 0.200 + variable.q5 * 0.800",
+      "variable.k4 * 0.200 + variable.k5 * 0.800",
+      0
+     ]
+    },
+    "skin28": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 28, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 672) * 8"
+     ]
+    },
+    "link29": {
+     "rotation": [
+      "variable.q4 * 0.029 + variable.q5 * 0.971",
+      "variable.k4 * 0.029 + variable.k5 * 0.971",
+      0
+     ]
+    },
+    "skin29": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 29, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 696) * 8"
+     ]
+    },
+    "link30": {
+     "rotation": [
+      "variable.q5 * 0.857 + variable.q6 * 0.143",
+      "variable.k5 * 0.857 + variable.k6 * 0.143",
+      0
+     ]
+    },
+    "skin30": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 30, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 720) * 8"
+     ]
+    },
+    "link31": {
+     "rotation": [
+      "variable.q5 * 0.686 + variable.q6 * 0.314",
+      "variable.k5 * 0.686 + variable.k6 * 0.314",
+      0
+     ]
+    },
+    "skin31": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 31, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 744) * 8"
+     ]
+    },
+    "link32": {
+     "rotation": [
+      "variable.q5 * 0.514 + variable.q6 * 0.486",
+      "variable.k5 * 0.514 + variable.k6 * 0.486",
+      0
+     ]
+    },
+    "skin32": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 32, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 768) * 8"
+     ]
+    },
+    "link33": {
+     "rotation": [
+      "variable.q5 * 0.343 + variable.q6 * 0.657",
+      "variable.k5 * 0.343 + variable.k6 * 0.657",
+      0
+     ]
+    },
+    "skin33": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 33, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 792) * 8"
+     ]
+    },
+    "link34": {
+     "rotation": [
+      "variable.q5 * 0.171 + variable.q6 * 0.829",
+      "variable.k5 * 0.171 + variable.k6 * 0.829",
+      0
+     ]
+    },
+    "skin34": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 34, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 816) * 8"
+     ]
+    },
+    "link35": {
+     "rotation": [
+      "variable.q5 * 0.000 + variable.q6 * 1.000",
+      "variable.k5 * 0.000 + variable.k6 * 1.000",
+      0
+     ]
+    },
+    "skin35": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 35, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 180 - 840) * 8"
+     ]
+    },
+    "jaw": {
+     "rotation": [
+      "query.property('bw:gape') * 40",
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      "-query.property('bw:gape') * 20",
+      0,
+      0
+     ]
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "variable.yaw - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "variable.pitch",
+      0,
+      "variable.roll"
+     ]
+    }
+   }
+  }
+ }
+}
