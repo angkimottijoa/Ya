@@ -325,6 +325,18 @@
     "ray5": {
      "scale": "math.max(0.001, (query.life_time > 0.9 && query.life_time < 4.7 ? 0.972 + 0.036 * math.clamp(math.sin(query.life_time * 300 - 160) * 2.2 - 0.9, 0, 1) : 0.001))"
     },
+    "scutes": {
+     "rotation": [
+      0,
+      "query.life_time * 7",
+      0
+     ],
+     "scale": [
+      "math.max(0.01, ((1 - (1 - math.clamp((query.life_time - 0.100) / 0.450, 0, 1)) * (1 - math.clamp((query.life_time - 0.100) / 0.450, 0, 1)) * (1 - math.clamp((query.life_time - 0.100) / 0.450, 0, 1))) + 0.06 * math.sin(math.clamp((query.life_time - 0.100) / 0.450, 0, 1) * 180)) * (1 + 0.25 * (1 - (1 - math.clamp((query.life_time - 5.000) / 0.500, 0, 1) * math.clamp((query.life_time - 5.000) / 0.500, 0, 1)))))",
+      "math.max(0.01, (1 - math.clamp((query.life_time - 5.000) / 0.500, 0, 1) * math.clamp((query.life_time - 5.000) / 0.500, 0, 1)))",
+      "math.max(0.01, ((1 - (1 - math.clamp((query.life_time - 0.100) / 0.450, 0, 1)) * (1 - math.clamp((query.life_time - 0.100) / 0.450, 0, 1)) * (1 - math.clamp((query.life_time - 0.100) / 0.450, 0, 1))) + 0.06 * math.sin(math.clamp((query.life_time - 0.100) / 0.450, 0, 1) * 180)) * (1 + 0.25 * (1 - (1 - math.clamp((query.life_time - 5.000) / 0.500, 0, 1) * math.clamp((query.life_time - 5.000) / 0.500, 0, 1)))))"
+     ]
+    },
     "ground": {
      "rotation": [
       0,
