@@ -91,7 +91,7 @@ def assemble():
         if rnd.random() < 0.2: sparks(b, np.asarray(root, float) + d * L * 1.05, d, 2, sg, 1.3)
     # the body: lean, a raptor's - a chest no broader than it must be, tapering long to the tail; flames lie down it like feathers
     mass(B, C + ax * 4, (14.5, 15, 18), Fb, "amber"); mass(B, C - ax * 6, (11.5, 11.5, 17), Fb, "amber"); mass(B, C - ax * 15, (8, 8, 14), Fb, "amber")
-    mass(B, C + ax * 8 - up * 10.0, (12, 13, 18), Fb, "amber")
+    mass(B, C + ax * 8 - up * 10.0, (12, 13, 18), Fb, "amber"); mass(B, C + ax * 4 - up * 9.0, (17, 12, 17), Fb, "amber"); mass(B, C - ax * 5 - up * 6.0, (14, 10, 14), Fb, "amber")          # (a deep keel under it)
     for row in range(9):
         s = 10.5 - row * 3.1; rad = (6.8, 7.8, 8.0, 7.5, 6.7, 6.0, 5.3, 4.6, 3.9)[row]; first = 1.2 + row * 0.2
         for j in range(-4, 5):
@@ -101,9 +101,9 @@ def assemble():
         lick(B, C + ax * (8 - k * 3.0) + up * (5.4 - k * 0.3) + [float(rnd.uniform(-1.5, 1.5)), 0, 0], unit(up * 0.55 - ax * 0.85), (1, 0, 0), float(rnd.uniform(9, 16)), 3.0, first=2.4, last=5.0)
         rise(B, C + ax * (9 - k * 3.2) + up * (5.0 - k * 0.3) + [float(rnd.uniform(-3, 3)), 0, 0], float(rnd.uniform(8, 15)))
     for row in range(8):                                                                                                                # its breast: broad feathers lapped like tiles over the whole front of it, hot gold at the throat, deepening down the belly
-        s = 11.5 - row * 3.0; rad = (9.6, 11.2, 11.8, 11.4, 10.2, 8.6, 7.2, 6.0)[row]
-        for j in range(-3, 4):
-            a = (j + 0.5 * (row % 2)) * 0.42; out = unit(math.sin(a) * np.array([1.0, 0, 0]) - math.cos(a) * up); d = unit(-ax + out * 0.22); wd = np.cross(ax, out); p = C + ax * s + out * rad; m = min(4, int(1 + row * 0.38 + abs(a) * 0.9))
+        s = 11.5 - row * 3.0; rad = (11.5, 14.6, 16.2, 15.6, 13.4, 10.8, 8.4, 6.6)[row]
+        for j in range(-4, 5):
+            a = (j + 0.5 * (row % 2)) * 0.34; out = unit(math.sin(a) * np.array([1.0, 0, 0]) - math.cos(a) * up); d = unit(-ax + out * 0.22); wd = np.cross(ax, out); p = C + ax * s + out * rad; m = min(4, int(1 + row * 0.38 + abs(a) * 0.9))
             box(B, p, (5.6, 1.5, 5.4), D.frame_of(d, wd), RAMP[m]); box(B, p + d * 3.4 - out * 0.35, (3.6, 1.2, 2.6), D.frame_of(d, wd), RAMP[min(4, m + 1)]); box(B, p + out * 0.55 - d * 0.6, (0.9, 1.1, 4.6), D.frame_of(d, wd), RAMP[max(1, m - 1)])
     # the neck: long, an S; a mane of flame streaming back from it. The head small and fierce: a flat crown, a heavy brow over a
     # burning eye, a great hooked beak

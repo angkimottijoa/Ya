@@ -406,7 +406,8 @@ function fledglings(player, help, base, on) {
     if (!alive(player) || !on()) return;
     let e, k = 0, ang = A0 + i * 6.283 / N, at = add(player.location, UP, 1.2), way = V(Math.cos(ang), 0.4, Math.sin(ang)), prey = null, dive = 0, next = 30 + i * 22, yaw = 0, roll = 0, out = 0, sp = 0.3;
     try { e = dim.spawnEntity("bw:phoenix_chick", at); e.setProperty("bw:size", 0.05); } catch { return; }
-    const R = 6.0 + 1.5 * i, H = 3.4 + 1.7 * i, SZ = 1.2;
+    const R = i ? 6.0 + 1.5 * i : 9, H = i ? 2.6 + 1.7 * i : 7.5, SZ = i ? 0.95 : 2.4;          // (one leads, more than twice as great as the two that follow it)
+   
     const step = () => {
       if (!e.isValid) { flock[i] = null; return; } k++;
       if (!alive(player) || player.dimension.id !== dim.id || out > 22) { try { e.remove(); } catch { /* gone */ } return; }
@@ -417,10 +418,10 @@ function fledglings(player, help, base, on) {
       if (prey && !out) {
         if (!alive(prey) || ++dive > 24) prey = null;
         else { const l = prey.location; to = V(l.x, l.y + 1.0, l.z); want = 0.95;
-          const d = sub(to, at); if (Math.hypot(d.x, d.y, d.z) < 1.6) { strike(help, prey, at, Math.max(1, base * 0.35)); starburst(dim, to, 3, [1, 0.55, 0.15]); flames(dim, add(to, V(-0.6, -0.6, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 12, { size: 0.2, life: 0.5, v: add(ZERO, norm(d), 2), j: 3.4, rise: 2 }); prey = null; } }
+          const d = sub(to, at); if (Math.hypot(d.x, d.y, d.z) < (i ? 1.6 : 2.4)) { strike(help, prey, at, Math.max(1, base * 0.35)); starburst(dim, to, 3, [1, 0.55, 0.15]); flames(dim, add(to, V(-0.6, -0.6, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 12, { size: 0.2, life: 0.5, v: add(ZERO, norm(d), 2), j: 3.4, rise: 2 }); prey = null; } }
       }
       const d = sub(to, at), l = Math.hypot(d.x, d.y, d.z) || 1; sp += (Math.min(want, Math.max(0.16, l)) - sp) * 0.25; way = norm(add(way, sub(norm(d), way), prey ? 0.4 : 0.28));
-      for (const [j, q] of flock.entries()) if (q && j !== i) { const o = sub(at, q), w = Math.hypot(o.x, o.y, o.z); if (w < 5.5) way = norm(add(way, w > 0.05 ? V(o.x / w, o.y / w + (i > j ? 0.4 : -0.1), o.z / w) : UP, 0.4 * (5.5 - w))); }      // (they keep out of each other's way)
+      for (const [j, q] of flock.entries()) if (q && j !== i) { const o = sub(at, q), w = Math.hypot(o.x, o.y, o.z); if (w < 6.5) way = norm(add(way, w > 0.05 ? V(o.x / w, o.y / w + (i > j ? 0.4 : -0.1), o.z / w) : UP, 0.35 * (6.5 - w))); }      // (they keep out of each other's way)
       at = add(at, way, sp); if (at.y < c.y + 0.5 && !prey) at = V(at.x, c.y + 0.5, at.z); flock[i] = at;
       const y = yawOf(way); let t = y - yaw; while (t > 180) t -= 360; while (t < -180) t += 360; if (k === 1) t = 0; yaw = y; roll += (Math.max(-48, Math.min(48, t * 3)) - roll) * 0.3;
       try { e.teleport(at, { rotation: { x: 0, y } }); e.setProperty("bw:yaw", y); e.setProperty("bw:pitch", Math.max(-75, Math.min(75, -Math.asin(Math.max(-1, Math.min(1, way.y))) * 55))); e.setProperty("bw:roll", roll); if (k <= 14) e.setProperty("bw:size", Math.max(0.02, SZ * k / 14)); } catch { return; }

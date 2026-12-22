@@ -28,7 +28,7 @@ def shape(kind):
     if kind == 2:                                                                # a tongue of flame, leaning over at the tip
         t = (Y + 0.92) / 1.84; mid = 0.34 * np.sin(t * 3.4) * t - 0.08; w = 0.5 * np.sin(np.clip(t, 0, 1) ** 0.62 * math.pi) ** 0.8 * (1 - 0.35 * t); h = np.where((t > 0) & (t < 1), w - np.abs(X - mid), -1); h2 = 0.2 * np.sin(np.clip((Y + 0.7) / 1.0, 0, 1) * math.pi) - np.abs(X - mid * 0.6); return h, np.where(h2 > 0, 1.1, 0.62 - 0.35 * t)
     if kind == 3:                                                                # a cut of the brush: a crescent, dry at its tail
-        r = np.hypot(X, Y + 0.55); a = np.arctan2(Y + 0.55, X); u = np.clip((a - 0.25) / 2.6, 0, 1); w = 0.27 * np.sin(u ** 0.7 * math.pi); h = np.where((a > 0.25) & (a < 2.85), w - np.abs(r - 1.05), -1); return np.where((u > 0.6) & (np.sin(r * 62) > 0.55), -1, h), 0.5 + (r - 1.05) * 3.2
+        r = np.hypot(X, Y + 0.5) * 1.18; a = np.arctan2(Y + 0.5, X); u = np.clip((a - 0.25) / 2.6, 0, 1); w = 0.27 * np.sin(u ** 0.7 * math.pi); h = np.where((a > 0.25) & (a < 2.85), w - np.abs(r - 1.05), -1); return np.where((u > 0.6) & (np.sin(r * 62) > 0.55), -1, h), 0.5 + (r - 1.05) * 3.2
     if kind == 4:                                                                # a shard, three faces of it to be seen
         x, y = _turn(0.32); h = np.minimum(0.4 * (1 - np.abs(y) / 0.94), 0.36) - np.abs(x); return h, np.where(x > 0.12 * (1 - np.abs(y)), 0.25, np.where(x + y * 0.18 > -0.1, 0.65, 1.1))
     if kind == 5:                                                                # a petal, its vein down the middle, a notch at the end

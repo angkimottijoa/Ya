@@ -176,7 +176,7 @@ def assemble():
             for m in range(2 - (k == 2)): box(H, (1.5 + m * 1.4 + (k % 2) * 0.5, 8.2 - k * 0.8 - m * 0.25, -38.0), (0.5, 0.25, 0.3), roll(-12), "ear", sg)
         box(H, (0.25, 7.0, -37.7), (0.3, 2.8, 0.6), I3, "dark", sg); box(H, (2.6, 5.6, -37.3), (4.6, 0.6, 1.2), roll(8), "dark", sg)                   # the split of the lip, and its edge
         box(H, (3.75, 5.5, -33.6), (0.3, 0.6, 6.4), I3, "dark", sg); box(H, (5.0, 5.3, -29.6), (2.6, 0.6, 0.6), yaw(-30), "dark", sg); box(H, (3.6, 4.3, -28.8), (1.4, 2.2, 2.8), I3, "mouth", sg)                   # the lip along the jaw, to the corner of the mouth
-        box(H, (8.62, 11.4, -29.7), (0.3, 1.3, 2.2), I3, "dark", sg); box(H, (8.7, 11.4, -29.8), (0.3, 0.7, 1.2), I3, "eye", sg)                        # the eye, seen from the side
+        box(H, (8.62, 11.4, -29.7), (0.3, 1.3, 2.2), I3, "dark", sg)                        # the eye, seen from the side
         box(H, (3.2, 4.3, -36.0), (1.2, 1.8, 1.2), pitch(5), "tooth", sg); box(H, (3.2, 3.1, -35.9), (0.8, 1.0, 0.8), pitch(5), "tooth", sg); box(H, (0.9, 4.75, -36.4), (0.6, 0.6, 0.6), I3, "tooth", sg)           # a short fang at the muzzle's edge, an incisor
         # the ruff: jagged tufts of cheek fur fanning sideways and down, longest at the jaw, each with its dark dashes and a lavender underside
         for k, (y, ln, dn) in enumerate(((12.0, 0.8, -0.05), (9.6, 1.0, -0.25), (7.0, 1.25, -0.45), (4.6, 1.1, -0.7), (2.6, 0.8, -0.95))):
