@@ -927,7 +927,7 @@ function choose(mob, b, target, t) {
   b.nearSince = d < b.K.body + 1.4 ? (b.nearSince < 0 ? t : b.nearSince) : -1;
   b.farSince = d > 9 ? (b.farSince < 0 ? t : b.farSince) : -1;
   b.backSince = cosA < -0.3 && d < 8 ? (b.backSince < 0 ? t : b.backSince) : -1;
-  const guardFor = st.guarding ? t - Math.max(st.guardStart, b.idleSince) : 0;
+  const guardFor = st.guarding ? t - Math.max(st.guardHeld, b.idleSince) : 0;
   let steps = null;
   if (b.ultDue && d < 16) { b.ultDue = false; b.ultAt = t; roar(mob, b, king ? "k8" : "s8"); return; }
   else if (b.phase >= 3 && t - b.ultAt > (king ? 1000 : 1200) && d < 14) { b.ultAt = t; roar(mob, b, king ? "k8" : "s8"); return; }

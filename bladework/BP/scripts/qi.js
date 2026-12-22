@@ -1,61 +1,81 @@
-// Sword qi (검기): each qi sword's cuts are drawn as the picture of its own qi (bw:qi_<name><variant>, painted by
-// tools/qi_*.py, docs/sword_qi_design.md) laid along the way the blade travels - and each qi moves in its own way:
-// it stays, flies, comes back, bursts late, echoes, falls from above, runs along the ground, scatters, rings out.
+// Sword qi (검기): each qi sword's cuts are drawn as its own qi (painted by tools/qi_*.py, docs/sword_qi_design.md), bent
+// round the path the blade really takes (tools/qiwarp.py) and lying in the plane of the cut about the swordsman, as the
+// Frost Greatsword's and the Ember Dagger's strokes do. It opens as the blade passes - sweeps out from the body, wheels,
+// settles - and every kind of blow is drawn its own way: a crescent for a cut, a spiral for a spin, a lance for a thrust.
+// Then each qi does what is its own: it stays, flies, comes back, bursts late, echoes, falls, runs along the ground.
 // What it strikes beyond the blade's own blow, it strikes here (help.deal: the same damage path as every element).
 import { MolangVariableMap } from "@minecraft/server";
-import { QI } from "./qi_data.js";
-import { alive, facing, rightOf, after, sfx } from "./util.js";
+import { QI, SWINGS } from "./qi_data.js";
+import { qiShock, fling } from "./qi_shock.js";
+import { sign } from "./spectacle.js";
+import { alive, facing, rightOf, after, sfx, streak, embers, shake } from "./util.js";
 
-// lookat_direction lays the picture's +y on the camera's side of its +x: travelling left, it would be upside down. FLIP 1 turns
-// those over (bw:qi_<name><v>f, the picture flipped top to bottom); -1 if the game proves the other way round (untested).
-const FLIP = 1;
-const rnd = (a, b) => a + Math.random() * (b - a);
-const unit = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
-const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const unit = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
+export const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
+const O = { x: 0, y: 0, z: 0 };
 
-/** One picture of `name` (variant `v`) centred on `at`, lying along `dir`, `len` blocks long; moving along `move` at `speed`, with `acc`. */
-export function picture(dim, name, v, at, dir, len, { move = null, speed = 0, acc = null, life = null, bare = false, flip = false } = {}) {
+// How each qi opens: `turn` the degrees it wheels through before it settles, `hold` how hard it brakes, `grow` how far in it starts
+// (0..1), `after` the after-images trailing it. A quick blade snaps round; a wave rolls out; a burst jumps; a beast lunges; a machine winds.
+const SWIFT = { turn: 70, hold: 11, grow: 0.25, after: 1 }, WAVE = { turn: 48, hold: 3.5, grow: 0.5, after: 1 }, BURST = { turn: 26, hold: 12, grow: 0.75, after: 0 },
+  BEAST = { turn: 85, hold: 7, grow: 0.4, after: 2 }, WIND = { turn: 120, hold: 4.5, grow: 0.3, after: 0 };
+const OPENS = {
+  whale: WAVE, aurora: WAVE, cloud: WAVE, sand: WAVE, smoke: WAVE, ink: WAVE, galaxy: WAVE, soul: WAVE, silk: WAVE, crane: WAVE, butterfly: WAVE,
+  magma: BURST, lotus: BURST, lotus_bloom: BURST, glassrose: BURST, gravity: BURST, void: BURST, earth: BURST, radiant_cross: BURST, resonance: BURST, thorn: BURST, butterfly_wing: BURST, ink_seal: BURST,
+  blackdragon: BEAST, qilin: BEAST, qilin_hoof: BEAST, ninetails: BEAST, crimson: BEAST, venom: BEAST, chain: BEAST, flame: BEAST,
+  clockwork: WIND, magnet: WIND, wind: WIND, petal: WIND, paper: WIND,
+};
+
+/** Set one particle going: `dir` its normal (arc, ring) or the way it points (lance, strip). */
+export function put(dim, id, at, dir, size, o = {}) {
+  const m = new MolangVariableMap(), d = unit(dir), mv = o.move ? unit(o.move) : d, set = (k, x) => m.setFloat(`variable.${k}`, x), c = o.tint ?? 1;
+  set("dx", d.x); set("dy", d.y); set("dz", d.z); set("mx", mv.x); set("my", mv.y); set("mz", mv.z);
+  set("speed", o.speed ?? 0); set("drag", o.drag ?? 0); set("size", size); set("life", o.life ?? 1);
+  set("ax", o.acc?.x ?? 0); set("ay", o.acc?.y ?? 0); set("az", o.acc?.z ?? 0);
+  set("rot", o.rot ?? 0); set("rate", o.rate ?? 0); set("hold", o.hold ?? 0); set("grow", o.grow ?? 0); set("swell", o.swell ?? 0);
+  m.setColorRGBA("variable.color", { red: c, green: c, blue: c, alpha: 1 });
+  try { dim.spawnParticle(`bw:${id}`, at, m); } catch { /* unloaded, or an older pack */ }
+}
+
+/** One straight strip of `name` (falling blades, a wave along the ground), `len` blocks long, lying along `dir`. */
+export function picture(dim, name, v, at, dir, len, o = {}) {
   const q = QI[name]; if (!q) return;
-  const m = new MolangVariableMap(), d = unit(dir), mv = move ? unit(move) : d, set = (k, x) => m.setFloat(`variable.${k}`, x);
+  put(dim, `qi_${name}${Math.min(v, q.v - 1)}`, at, dir, len, { life: q.life, ...o });
+}
+
+/** One of the qi's flying things `pc` (QI[name].pieces) from `p`, going the way `d`; its own speed, life and size where none is given. */
+export function throwPiece(dim, name, pc, p, d, o = {}) {
+  const m = new MolangVariableMap(), set = (k, x) => m.setFloat(`variable.${k}`, x);
   set("dx", d.x); set("dy", d.y); set("dz", d.z);
-  set("mx", mv.x); set("my", mv.y); set("mz", mv.z);
-  set("speed", speed); set("size", len); set("life", life ?? q.life);
-  set("ax", acc?.x ?? 0); set("ay", acc?.y ?? 0); set("az", acc?.z ?? 0);
-  try { dim.spawnParticle(`bw:qi_${name}${Math.min(v, q.v - 1)}${flip && q.face === "along" ? "f" : ""}`, at, m); } catch { /* unloaded, or an older pack */ }
-  if (!bare && q.pieces) companions(dim, name, at, d, len, move && speed ? { v: mv, speed, acc } : null, Math.min(v, q.v - 1));
+  set("speed", o.speed ?? rnd(pc.speed[0], pc.speed[1])); set("life", o.life ?? rnd(pc.life[0], pc.life[1])); set("size", o.size ?? rnd(pc.size[0], pc.size[1]));
+  try { dim.spawnParticle(`bw:qp_${name}_${pc.p}${Math.floor(Math.random() * pc.V)}`, p, m); } catch { /* unloaded, or an older pack */ }
 }
 
 /**
  * The qi's companions (tools/qiart.py piece()): small pictures thrown off it - embers, drops, petals, shards - each
  * from where on the cut its kind belongs, as the edge passes there, and on the way its kind would go.
- * A moving picture carries them with it: each is put where the picture has got to when it comes off.
+ * `on(u)`: where the cut is at u (0 its start, 1 its end): { p, out (off its face), tan (the way it travels) }.
+ * A moving qi carries them with it: each is put where the picture has got to when it comes off.
  */
-function companions(dim, name, at, d, len, motion, v = 0) {
-  const q = QI[name], L = len / (q.len || 1);
-  let up = { x: -d.x * d.y, y: 1 - d.y * d.y, z: -d.z * d.y };            // the cut's face: world up, made square to it
-  if (Math.hypot(up.x, up.y, up.z) < 0.2) up = { x: -d.z, y: 0, z: d.x };
-  up = unit(up);
-  for (const pc of q.pieces) {
+function companions(dim, name, on, L, motion, v = 0) {
+  const q = QI[name];
+  for (const pc of q.pieces ?? []) {
     if (pc.only && !pc.only.includes(v)) continue;                     // (only its burst, say)
     const n = Math.floor(pc.count * pc.chance + Math.random());
     for (let i = 0; i < n; i++) {
       const u = pc.at === "tip" ? rnd(0.9, 1) : pc.at === "start" ? rnd(0, 0.1) : pc.at === "centre" ? rnd(0.4, 0.6) : pc.at === "trail" ? rnd(0.3, 0.7) : Math.random();
-      const t = Math.max(0, Math.round(pc.delay + u * pc.stagger));
-      const side = Math.random() < 0.6 ? 1 : -1;
-      let b = pc.dir === "up" ? { x: 0, y: 1, z: 0 } : pc.dir === "down" ? { x: 0, y: -1, z: 0 } : pc.dir === "fwd" ? d : pc.dir === "back" ? add({ x: 0, y: 0, z: 0 }, d, -1)
-        : pc.dir === "random" ? unit({ x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(-1, 1) }) : add({ x: 0, y: 0, z: 0 }, up, pc.dir === "in" ? -side : side);
+      const t = Math.max(0, Math.round(pc.delay + u * pc.stagger)), c = on(u);
+      const side = Math.random() < 0.8 ? 1 : -1;
+      let b = pc.dir === "up" ? { x: 0, y: 1, z: 0 } : pc.dir === "down" ? { x: 0, y: -1, z: 0 } : pc.dir === "fwd" ? c.tan : pc.dir === "back" ? add(O, c.tan, -1)
+        : pc.dir === "random" ? unit({ x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(-1, 1) }) : add(O, c.out, pc.dir === "in" ? -side : side);
       const j = pc.spread;
       b = unit({ x: b.x + rnd(-j, j), y: b.y + rnd(-j, j), z: b.z + rnd(-j, j) });
       after(t, () => {
-        let p = add(at, d, (u - 0.5) * len);
-        if (pc.at === "trail") p = add(p, d, -0.3 * L);
+        let p = pc.at === "trail" ? add(c.p, c.tan, -0.3 * L) : c.p;
         const sp = rnd(pc.speed[0], pc.speed[1]), lf = rnd(pc.life[0], pc.life[1]);
-        if (pc.dir === "in") p = add(p, up, side * sp * lf * 0.55);       // (from off its face, pulled into it)
-        if (motion) { const s = t / 20; p = add(add(p, motion.v, motion.speed * s), motion.acc ?? { x: 0, y: 0, z: 0 }, 0.5 * s * s); }
-        const m = new MolangVariableMap(), set = (k, x) => m.setFloat(`variable.${k}`, x);
-        set("dx", b.x); set("dy", b.y); set("dz", b.z);
-        set("speed", sp); set("size", rnd(pc.size[0], pc.size[1]) * Math.min(1.6, Math.max(0.6, L))); set("life", lf);
-        try { dim.spawnParticle(`bw:qp_${name}_${pc.p}${Math.floor(Math.random() * pc.V)}`, p, m); } catch { /* unloaded, or an older pack */ }
+        if (pc.dir === "in") p = add(p, c.out, side * sp * lf * 0.55);       // (from off its face, pulled into it)
+        if (motion) { const s = t / 20; p = add(add(p, motion.v, motion.speed * s), motion.acc ?? O, 0.5 * s * s); }
+        throwPiece(dim, name, pc, p, b, { speed: sp, life: lf, size: rnd(pc.size[0], pc.size[1]) * Math.min(1.6, Math.max(0.6, L)) });
       });
     }
   }
@@ -70,21 +90,75 @@ const rot = (v, k, deg) => {           // Rodrigues: turn v about unit axis k
 const nrm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 
 /**
- * A cut in the player's own frame (x right, y up, z forward), from a move's stroke (attack.js vfx: an arc or a line), or
- * from a blow with no stroke (its `side`: -1 right to left, 1 left to right, else straight down).
+ * A cut in the player's own frame (x right, y up, z forward), from its stroke (an arc or a line).
  * Returns { c: centre, d: direction of travel, scale } in local coordinates.
  */
 export function cutOf(s) {
-  if (s?.n) {
+  if (s.n) {
     const k = nrm(s.n), f0 = nrm(s.from), d0 = f0[0] * k[0] + f0[1] * k[1] + f0[2] * k[2];
     const st = nrm([f0[0] - k[0] * d0, f0[1] - k[1] * d0, f0[2] - k[2] * d0]), sw = Math.min(s.s ?? 200, 200);
     const en = rot(st, k, sw), mid = rot(st, k, sw / 2), r = s.r;
     return { c: [s.c[0] + mid[0] * r * 0.8, s.c[1] + mid[1] * r * 0.8, s.c[2] + mid[2] * r * 0.8], d: nrm([en[0] - st[0], en[1] - st[1], en[2] - st[2]]), scale: r / 2.9 };
   }
-  if (s?.a) return { c: [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, (s.a[2] + s.b[2]) / 2], d: nrm([s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]]), scale: 1 };
-  const side = s?.side ?? 0;
-  if (side) return { c: [0, 1.25, 2.2], d: nrm([side, -0.25, 0]), scale: 1 };
-  return { c: [0.15, 1.3, 2.0], d: [0, -1, 0.15], scale: 1 };
+  return { c: [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, (s.a[2] + s.b[2]) / 2], d: nrm([s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]]), scale: 1 };
+}
+
+/**
+ * Where the qi of a blow lies: the stroke its animation really makes (SWINGS, tools/swings.py). A spin or a thrust drawn in
+ * moves.js stays as drawn there, and a cut drawn there keeps its radius; a clip nobody measured is cut by its side.
+ */
+function strokeOf(s, cur) {
+  const list = SWINGS[cur.move?.anim], hits = cur.move?.hits ?? [];
+  if (s?.a || (s?.n && s.s > 300)) return s;
+  let i = hits.indexOf(s);
+  if (i < 0 && s?.t !== undefined) i = hits.findIndex(h => h.t >= s.t);                      // (a stroke is drawn a moment before its blow)
+  const w = list?.[i < 0 ? 0 : i];
+  if (w?.n && w.s < 300) return s?.n ? { ...w, r: s.r } : w;
+  if (w && !s?.n) return w;
+  return s?.n ? s : s?.side ? { n: [0.12, s.side < 0 ? -1 : 1, 0], from: [-0.85 * s.side, 0.15, -0.5], c: [0, 1.25, 0.3], r: 3.1, s: 200 }
+    : { n: [0.908, -0.42, 0], from: [0.38, 0.82, -0.42], c: [0, 1.45, 0.35], r: 3.3, s: 220 };
+}
+
+// The picture's crescent opens along (up x normal): with the normal leaning to the swordsman's right that is ahead of them, and
+// behind them if it leans left. So a plane that leans left is given by its other normal, or (one near level) by leaning it the other way.
+const face = n => n[0] >= 0 ? n : Math.abs(n[1]) > 0.7 ? [-n[0], n[1], n[2]] : [-n[0], -n[1], -n[2]];
+
+/**
+ * What the edge itself throws as it goes by, in the qi's own two colours: slivers of light torn off along its way and a little out,
+ * thinner toward the end; then sparks left hanging where it passed.
+ */
+function wake(dim, name, on, R, big) {
+  const [pale, deep] = QI[name].cols, n = big ? 8 : 6;
+  for (let i = 0; i < n; i++) after(1 + Math.floor(i * 4 / n), () => {
+    const c = on((i + Math.random()) / n), d = unit(add(c.tan, c.out, rnd(0.05, 0.45)));
+    streak(dim, add(c.p, c.out, R * rnd(0.02, 0.14)), d, (1.5 - 0.7 * i / n) * (big ? 1.2 : 1), i % 2 ? pale : deep);
+    if (i % 2) after(2 + i, () => embers(dim, add(c.p, c.out, rnd(-0.3, 0.3)), i % 4 === 1 ? deep : pale));
+  });
+}
+
+const EYE_GAP = 1.15;
+/**
+ * What goes with the blow beyond its cut. A blow brought down, a leap landing, a finisher: the qi's shockwave where it strikes.
+ * A dash: its things left hanging down the way it came. A weapon skill is staged: it gathers the qi in as it begins, breaks
+ * it round the swordsman on every turn, and on the last blow lets go the greatest one - the qi's own form, then its closing form.
+ */
+function stage(player, cur, s, st, name, W, fwd) {
+  const dim = player.dimension, clip = cur.move?.anim ?? "", list = cur.move?.vfx?.length ? cur.move.vfx : cur.move?.hits ?? [], i = list.indexOf(s), last = i === list.length - 1;
+  const down = st.n && Math.abs(st.n[1]) < 0.7, spin = st.n && (st.s ?? 0) > 300, reach = st.n ? st.r : 3.4, land = st.a ? W([0, 0.05, Math.min(4.5, st.b[2])]) : W([0.1, 0.05, reach * 0.75]);
+  const go = (t, fn) => after(t, () => { if (alive(player)) fn(); });
+  if (cur.isSkill) {
+    if (i === 0) { sign(dim, name, W([0, 0, 0]), fwd, false); fling(dim, name, W([0, 0.4, 0]), 12, "in", 3); go(2, () => fling(dim, name, W([0, 0.2, 0]), 8, "up", 0.8)); }
+    if (!last) { if (list.length <= 3 || i % 2) go(3, () => qiShock(dim, name, W([0, 0.05, 0]), fwd, 0.75 + 0.15 * Math.min(i, 3))); }
+    else {
+      go(3, () => { qiShock(dim, name, land, fwd, 1.35); sign(dim, name, W([0, 0, 0]), fwd, true); shake(player, 0.7, 0.25); });
+      go(11, () => qiShock(dim, name, spin ? W([0, 0.05, 0]) : land, fwd, 1.6, true));
+      go(18, () => fling(dim, name, land, 12, "up", 1.4, 0.8));
+    }
+    return;
+  }
+  if (/\.dash$/.test(clip)) for (let k = 0; k < 5; k++) after(1 + k, () => { if (alive(player)) { const o = player.location; fling(dim, name, { x: o.x, y: o.y + 0.5, z: o.z }, 2, "ring", 0.4, 0.35); } });
+  if (/\.air$/.test(clip)) go(3, () => qiShock(dim, name, land, fwd, 1));
+  else if (last && (cur.move?.heavy || down)) go(3, () => qiShock(dim, name, land, fwd, 0.85));
 }
 
 /**
@@ -96,12 +170,11 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
   const b = q.beh, step = (cur.step ?? 0) + 1;
   const plain = b.every && !b.every.includes(step) && !cur.isSkill;       // (its behaviour only on those blows of the chain: the rest just lie along the cut)
   if (plain && depth > 0) return;                                          // (a paired qi with its own blows: on the others, none of it)
-  const dim = player.dimension, f = facing(player), r = rightOf(f), o = player.location;
+  const dim = player.dimension, f = facing(player), r = { ...rightOf(f), y: 0 }, o = player.location;
   const W = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
-  const pic = (n, v, at_, d_, ln, o = {}) => picture(dim, n, v, at_, d_, ln, { ...o, flip: FLIP * (d_.x * r.x + d_.z * r.z) < -0.05 });   // (a cut going right to left: its picture turned over, so its top stays up)
-  const D = p => unit({ x: r.x * p[0] + f.x * p[2], y: p[1], z: r.z * p[0] + f.z * p[2] });
-  const cut = cutOf(s), big = cur.isSkill || cur.move?.heavy ? 1.15 : 1;
-  const len = q.len * Math.min(1.5, Math.max(0.75, cut.scale)) * big, at = W(cut.c), dir = D(cut.d);
+  const V = p => ({ x: r.x * p[0] + f.x * p[2], y: p[1], z: r.z * p[0] + f.z * p[2] });
+  const st = strokeOf(s, cur), cut = cutOf(st), heavy = cur.isSkill || cur.move?.heavy, big = heavy ? 1.15 : 1;
+  const len = q.len * Math.min(1.5, Math.max(0.75, cut.scale)) * big, at = W(cut.c);
   const dmg = (cur.w.dmg ?? 7) * (cur.isSkill ? 1 : 0.6);
   const fwd = { x: f.x, y: 0, z: f.z };
   const strikeNear = (p, rad, k = 1, hit = null) => {
@@ -110,89 +183,120 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       help.deal(e, dmg * k);
     }
   };
-  const v0 = Math.floor(Math.random() * Math.max(1, b.b === "delay" ? 1 : q.v));
+  const flurry = cur.isSkill && (cur.move?.vfx ?? cur.move?.hits ?? []).length > 3 && Math.random() < 0.6;      // (a skill of many cuts: not every one throws its things)
+  const M = OPENS[name] ?? SWIFT, pivot = st.n ? W(st.c) : at;
+
+  /** The cut itself. `o`: { v, mirror, fan (degrees its plane is turned about the way ahead), k (size), up, tint, life, move, speed, acc, trail } */
+  const draw = (o = {}) => {
+    const v = Math.min(o.v ?? 0, q.bent - 1), k = (o.k ?? 1) * big, fly = o.speed ? { move: o.move ?? fwd, speed: o.speed, acc: o.acc } : {}, tint = o.tint ?? 1;
+    const motion = o.speed ? { v: o.move ?? fwd, speed: o.speed, acc: o.acc } : null, id = sh => `qa_${name}${v}_${sh}`;
+    if (st.a) {                                    // --- a thrust: a lance drawn out ahead, and rings of the qi opening round it as it bores through
+      const fa = (o.fan ?? 0) * 0.6 * Math.PI / 180, a = st.a, d0 = [st.b[0] - a[0], st.b[1] - a[1], st.b[2] - a[2]], ln = Math.hypot(...d0);
+      const d = nrm([d0[0] * Math.cos(fa) + d0[2] * Math.sin(fa) * (o.mirror ? -1 : 1), d0[1], d0[2] * Math.cos(fa) - d0[0] * Math.sin(fa) * (o.mirror ? -1 : 1)]), D = V(d), half = Math.max(1.7, ln * 0.55) * k;
+      const from = W([a[0], a[1] + (o.up ?? 0), a[2]]), life = (o.life ?? q.life) * 0.7;
+      put(dim, id("lance"), add(from, D, half * 0.8), D, half, { grow: 0.7, tint, life, ...(o.speed ? fly : { move: D, speed: 9, drag: 6 }) });
+      if (!o.bare) for (const [w, u, sz] of heavy ? [[1, 0.35, 0.5], [2, 0.7, 0.75], [4, 1.05, 1.05]] : [[1, 0.4, 0.45], [3, 0.95, 0.75]])
+        after(w, () => put(dim, id("ring"), add(from, D, ln * u), D, sz * k, { grow: 0.8, swell: 1.6, rot: rnd(0, 360), rate: 500, hold: 5, life: Math.min(0.6, life), move: D, speed: 4, drag: 4, tint }));
+      if (!o.trail && !flurry) companions(dim, name, u => ({ p: add(from, D, ln * u), out: unit(add(add(O, r, rnd(-1, 1)), { x: 0, y: 1, z: 0 }, rnd(-1, 1))), tan: D }), k, motion, v);
+      return;
+    }
+    // --- a cut: its plane, and the way round it (as attack.js draws every stroke)
+    let n = nrm(st.n), fr = nrm(st.from);
+    if (o.mirror) { n = [n[0], -n[1], -n[2]]; fr = [-fr[0], fr[1], fr[2]]; }
+    if (o.fan) { n = rot(n, [0, 0, 1], o.fan); fr = rot(fr, [0, 0, 1], o.fan); }
+    const dt = fr[0] * n[0] + fr[1] * n[1] + fr[2] * n[2], S0 = nrm([fr[0] - n[0] * dt, fr[1] - n[1] * dt, fr[2] - n[2] * dt]);
+    const T0 = [n[1] * S0[2] - n[2] * S0[1], n[2] * S0[0] - n[0] * S0[2], n[0] * S0[1] - n[1] * S0[0]], N = V(face(n)), S = V(S0), T = V(T0);
+    // seen by the swordsman a cut's plane must not run through their own eye, or it is only a line: it is let down (and aside) till it is
+    // EYE_GAP off the eye, and then the whole width of the crescent opens out in front of them
+    const spin = (st.s ?? 200) > 300, nf = face(n), sg = nf[1] < 0 ? -1 : 1, gap = (1.62 - st.c[1]) * nf[1] * sg - st.c[0] * nf[0] * sg, go = Math.max(0, EYE_GAP - gap);
+    const c = add(add(pivot, N, -sg * go), { x: 0, y: (o.up ?? 0) + Math.max(0, 0.35 - (st.c[1] - go * Math.abs(nf[1]))), z: 0 }), R = st.r * k;
+    if (spin) {                                    // --- a turn on the spot: a spiral running out of the body and on past the blade; its second turn climbs round the first
+      const second = s !== (cur.move?.vfx?.[0] ?? cur.move?.hits?.[0]), rate = M.turn * M.hold * 1.6;
+      put(dim, id("ring"), c, N, R * 1.04, { grow: 0.65, swell: o.swell ?? (second ? (cur.isSkill ? 0.5 : 1.1) : 0.3), rot: rnd(0, 360), rate, hold: M.hold, life: (o.life ?? q.life) * 0.85, tint, ...fly });
+      if (!o.bare) after(2, () => put(dim, id("ring"), add(c, { x: 0, y: second ? 0.55 : -0.45, z: 0 }), add(N, fwd, second ? 0.22 : -0.2), R * (second ? 0.72 : 0.85),
+        { grow: 0.8, swell: 0.6, rot: rnd(0, 360), rate: rate * 1.2, hold: M.hold, life: q.life * 0.6, tint: tint * 0.7 }));
+    } else {                                       // --- a crescent: out from the body along the blade's own path, after-images behind it in planes a little askew
+      const rate = M.turn * M.hold, life = (o.life ?? q.life) * 0.8;
+      for (let i = o.bare ? 0 : M.after; i >= 0; i--) {
+        const lag = () => put(dim, id("arc"), c, i ? V(face(rot(n, [0, 0, 1], (i % 2 ? 13 : -11) * i))) : N, R * (1.1 - 0.13 * i),
+          { grow: M.grow, swell: o.speed ? 0 : 0.25, rot: -M.turn * 0.6 - 14 * i, rate, hold: M.hold, life: i ? life * 0.6 : life, tint: i ? tint * (0.62 - 0.14 * i) : tint, ...fly });
+        i ? after(i, lag) : lag();
+      }
+    }
+    const turn = Math.min(spin ? 360 : 235, st.s ?? 200) * Math.PI / 180;
+    const on = u => {
+      const a = turn * u, C = Math.cos(a), Z = Math.sin(a), out = { x: S.x * C + T.x * Z, y: S.y * C + T.y * Z, z: S.z * C + T.z * Z };
+      return { p: add(c, out, R * 0.92), out, tan: { x: T.x * C - S.x * Z, y: T.y * C - S.y * Z, z: T.z * C - S.z * Z } };
+    };
+    if (!o.trail && !flurry) { companions(dim, name, on, k, motion, v); if (!depth) wake(dim, name, on, R, spin || heavy); }
+  };
+
+  const v0 = Math.floor(Math.random() * q.v), k = depth ? 1.14 : 1, up = depth ? 0.12 : 0;      // (a paired qi opens just outside its partner)
+  if (!q.bent) {                                               // falling blades: no cut of their own
+    if (plain) { picture(dim, name, v0, at, { x: 0, y: -1, z: 0 }, len); return; }
+  }
   switch (plain ? "stay" : b.b) {
     case "fly": case "boomerang": {
-      const sp = b.speed ?? 12, range = b.range ?? 10;
-      if (b.b === "fly") {
-        const life = Math.min(q.life, range / sp + 0.15);
-        pic(name, v0, at, dir, len, { move: fwd, speed: sp, life });
-        const hit = new Set(); let pierced = 0;
-        for (let k = 1; k <= Math.ceil(life * 20); k++) after(k, () => {
-          if (pierced > (b.pierce ?? 1)) return;
-          const p = add(at, fwd, sp * k / 20);
-          for (const e of help.near(p, len * 0.45)) { if (hit.has(e.id)) continue; hit.add(e.id); pierced++; help.deal(e, dmg); }
-        });
-      } else {
-        const a = sp * sp / (2 * range), T = 2 * sp / a;           // out to `range`, and back again
-        pic(name, v0, at, dir, len, { move: fwd, speed: sp, acc: add({ x: 0, y: 0, z: 0 }, fwd, -a), life: Math.min(T, q.life * 3) });
-        const out = new Set(), back = new Set();
-        for (let k = 1; k <= Math.ceil(T * 20); k++) after(k, () => {
-          const t = k / 20, x = sp * t - a * t * t / 2, p = add(at, fwd, x);
-          strikeNear(p, len * 0.4, 1, t < T / 2 ? out : back);
-        });
-      }
+      const sp = b.speed ?? 12, range = b.range ?? 10, spin = (st.s ?? 0) > 300;
+      draw({ k, up, swell: spin ? 2.4 : undefined, tint: 0.85, life: q.life * 0.7 });           // the cut stays where it was made ...
+      after(2, () => {                                                                             // ... and its edge comes away and flies
+        if (!alive(player)) return;
+        if (b.b === "fly") {
+          const life = Math.min(q.life, range / sp + 0.15) / (st.a ? 0.7 : 0.8);
+          draw({ k: k * (spin ? 0.8 : 1), up, bare: true, trail: true, speed: sp, life });
+          const hit = new Set(); let pierced = 0;
+          for (let i = 1; i <= Math.ceil(life * 16); i++) after(i, () => {
+            if (pierced > (b.pierce ?? 1)) return;
+            for (const e of help.near(add(at, fwd, sp * i / 20), len * 0.45)) { if (hit.has(e.id)) continue; hit.add(e.id); pierced++; help.deal(e, dmg); }
+          });
+        } else {
+          const a = sp * sp / (2 * range), life = 2 * sp / a;           // out to `range`, and back again
+          draw({ k: k * 0.85, up, bare: true, trail: true, speed: sp, acc: add(O, fwd, -a), life: Math.min(life, q.life * 3) / 0.8 });
+          const out = new Set(), back = new Set();
+          for (let i = 1; i <= Math.ceil(life * 20); i++) after(i, () => {
+            const t = i / 20; strikeNear(add(at, fwd, sp * t - a * t * t / 2), len * 0.4, 1, t < life / 2 ? out : back);
+          });
+        }
+      });
       break;
     }
     case "delay": {
-      pic(name, 0, at, dir, len);
-      after(b.ticks ?? 8, () => { pic(name, 1, at, dir, len); strikeNear(at, len * 0.5, 1.4); sfx(player, "bw.clash", 0.8, 1.4); });
+      draw({ k, up, v: 0 });
+      after(b.ticks ?? 8, () => { draw({ k: k * 1.08, up, v: 1, bare: true }); strikeNear(at, len * 0.5, 1.4); sfx(player, "bw.clash", 0.8, 1.4); });
       break;
     }
     case "echo": {
-      pic(name, v0, at, dir, len);
-      const mc = [-cut.c[0], cut.c[1], cut.c[2]], md = [-cut.d[0], cut.d[1], cut.d[2]];
-      after(b.ticks ?? 10, () => { if (!alive(player)) return; pic(name, v0, W(mc), D(md), len); strikeNear(W(mc), len * 0.45, 0.8); });
+      draw({ k, up });
+      const mc = [-cut.c[0], cut.c[1], cut.c[2]];
+      after(b.ticks ?? 10, () => { if (!alive(player)) return; draw({ k: k * 1.05, up: up + 0.15, mirror: true, bare: true }); strikeNear(W(mc), len * 0.45, 0.8); });
       break;
     }
     case "fall": {
       const n = b.count ?? 5, h = b.height ?? 6, life = q.life, sp = h / Math.max(0.2, life * 0.55);
       for (let i = 0; i < n; i++) after(i * 2, () => {
         const g = W([rnd(-2.2, 2.2), 0, rnd(1.5, 5)]), top = { x: g.x, y: g.y + h, z: g.z };
-        pic(name, i % q.v, top, { x: 0, y: -1, z: 0 }, len, { move: { x: 0, y: -1, z: 0 }, speed: sp, life });
+        picture(dim, name, i % q.v, top, { x: 0, y: -1, z: 0 }, len, { speed: sp, life });
         after(Math.round(h / sp * 20), () => strikeNear(g, 1.3, 0.7));
       });
       break;
     }
     case "ground": {
-      const sp = b.speed ?? 10, range = b.range ?? 10, life = Math.min(q.life * 1.5, range / sp + 0.1);
-      const g = add(W([0, 0, 1.2]), { x: 0, y: 0.25, z: 0 });
-      const hd = Math.hypot(dir.x, dir.z) > 0.3 ? unit({ x: dir.x, y: 0, z: dir.z }) : r;   // (it stands across its path, as the blade crossed: a wall rolling on, not a line seen end-on)
-      pic(name, v0, g, hd, len, { move: fwd, speed: sp, life });
+      draw({ k, up });                                             // the cut, and the wave it sets running along the ground, standing across its path
+      const sp = b.speed ?? 10, range = b.range ?? 10, life = Math.min(q.life * 1.5, range / sp + 0.1), g = add(W([0, 0, 1.6]), { x: 0, y: 0.3, z: 0 });
+      after(2, () => picture(dim, name, v0, g, r, len, { move: fwd, speed: sp, life }));      // (laid left to right, so its top is up)
       const hit = new Set();
-      for (let k = 1; k <= Math.ceil(life * 20); k++) after(k, () => strikeNear(add(g, fwd, sp * k / 20), 1.4, 1, hit));
+      for (let i = 1; i <= Math.ceil(life * 20); i++) after(i + 2, () => strikeNear(add(g, fwd, sp * i / 20), 1.4, 1, hit));
       break;
     }
-    case "scatter": {
-      const n = b.count ?? 6, sp = b.speed ?? 4;
-      for (let i = 0; i < n; i++) {
-        const u = rnd(-0.5, 0.5), p = add(at, dir, u * len);
-        const mv = unit({ x: dir.x * rnd(-0.3, 0.3) + rnd(-1, 1), y: rnd(-0.2, 1), z: dir.z * rnd(-0.3, 0.3) + rnd(-1, 1) });
-        pic(name, i % q.v, p, mv, len, { move: mv, speed: sp * rnd(0.5, 1.2) });
-      }
-      if (depth === 0) strikeNear(at, len * 0.6 + 1, 0.5);
+    case "multi":                                                  // several at once, fanned: each in a plane of its own
+      (b.layout ?? [[0, 0, 1, 0, 0]]).forEach(([across, , ln, fan, delay], i) =>
+        after(delay, () => { if (alive(player)) draw({ k: k * ln, up: up + across * 0.12, fan: fan * 1.6, bare: i > 0, trail: i > 0 }); }));
       break;
-    }
-    case "ring": {
-      const c = b.at === "self" ? add(o, { x: 0, y: 1.1, z: 0 }) : W([0, 1.25, 2.4]);
-      pic(name, v0, c, fwd, len);
-      strikeNear(c, len * 0.5, 0.8);
-      break;
-    }
-    case "multi": {
-      // across: perpendicular to the cut within the plane facing the player
-      const view = fwd, ac = unit({ x: dir.y * view.z - dir.z * view.y, y: dir.z * view.x - dir.x * view.z, z: dir.x * view.y - dir.y * view.x });
-      for (const [i, along, ln, fan, delay] of b.layout ?? [[0, 0, 1, 0, 0]]) {
-        const fa = fan * Math.PI / 180, dd = unit(add({ x: dir.x * Math.cos(fa), y: dir.y * Math.cos(fa), z: dir.z * Math.cos(fa) }, ac, Math.sin(fa)));
-        const p = add(add(at, dir, along * len), ac, i * 0.15 * len);
-        after(Math.max(1, delay), () => pic(name, Math.floor(Math.random() * q.v), p, dd, len * ln));
-      }
-      break;
-    }
-    default:                                                   // "stay": it lies where it was cut
-      pic(name, v0, at, dir, len);
+    default:                                                       // "stay": it lies where it was cut
+      draw({ k, up });
   }
-  if (b.pair && depth === 0) qiCut(player, cur, s, help, b.pair, 1);
+  if (depth === 0) stage(player, cur, s, st, name, W, fwd);
+  if (b.pair && depth === 0) after(1, () => qiCut(player, cur, s, help, b.pair, 1));
 }
 
 /** Every qi sword, for the test kit (/scriptevent bw:qikit [page]). */

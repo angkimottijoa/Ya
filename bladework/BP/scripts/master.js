@@ -122,7 +122,7 @@ function think(mob, target, t) {
   }
   const st = target.typeId === "minecraft:player" ? getState(target) : null;
   const pause = n => Math.round(n * (b.phase === 2 ? 0.6 : 1));          // shorter recoveries once it is angry
-  const guarding = !!st?.guarding, guardFor = guarding ? t - st.guardStart : 0;
+  const guarding = !!st?.guarding, guardFor = guarding ? t - st.guardHeld : 0;
   const committed = !!st && st.busyUntil - t > 5 && !!st.cur;   // the player is locked into a move of their own
   const roll = Math.random();
 

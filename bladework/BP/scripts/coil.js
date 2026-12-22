@@ -2,6 +2,7 @@
 // breaks like a wave (the model: bw:azure_coil, tools/coil3d.py). This throws its foam: glassy drops, white clumps, torn fans
 // and spray, each where the coil is at that tick and as it is moving then - torn off its running head, flung off its
 // turning rims and breaking off them as white crests, and crashing into white all along it as it breaks like a wave.
+import { beastShock } from "./spectacle.js";
 import { MolangVariableMap, system } from "@minecraft/server";
 import { showLines } from "./overlay.js";
 import { COIL } from "./coil_data.js";
@@ -463,6 +464,7 @@ export function azureCoil(player, st, cur, h, base) {
       for (let j = 0; j < 10; j++) after(7 + j, () => { for (let q = 0; q < 3; q++) piece("drop", { x: wf.x + back.x * rnd(0.3, 1.5) + r.x * rnd(-2.5, 2.5), y: floorY + rnd(2, 4.5), z: wf.z + back.z * rnd(0.3, 1.5) + r.z * rnd(-2.5, 2.5) }, jit({ x: back.x * 0.3, y: -1, z: back.z * 0.3 }, 0.3), rnd(0.2, 0.36), rnd(1.5, 3), rnd(0.4, 0.6)); });
     }
     if (i === HIT) {
+      if (dove) beastShock(dim, "azure", { x: dove.x, y: floorY, z: dove.z }, 6);
       sfx(player, "bw.el_splash", 1, 0.7); shake(player, 0.9, 0.4);
       const g = { x: me.x + f.x * 1.8, y: floorY + 0.1, z: me.z + f.z * 1.8 };
       elementStroke(dim, "azure", { x: me.x + f.x * 0.6, y: me.y + 1.6, z: me.z + f.z * 0.6 }, nrm({ x: r.x, y: 0, z: r.z }), 2.6, 0.35, -300 * 0.45 / 0.35, 180 + yaw, "great");

@@ -166,7 +166,7 @@ function think(mob, target, t) {
   const pause = n => Math.round(n * (b.phase === 2 ? 0.55 : 1));
   const behind = dist > 0.5 && (dx * f.x + dz * f.z) / dist < -0.2;
   const crowd = playersNear(mob, 5.4).length;
-  const guardFor = st.guarding ? t - st.guardStart : 0;
+  const guardFor = st.guarding ? t - st.guardHeld : 0;
   const fled = t - (st.dodgeAt ?? -999) < 14;                       // the prey just dodged away
   const roll = Math.random();
 

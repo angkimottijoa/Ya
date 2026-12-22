@@ -9,7 +9,7 @@ import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
 import { CLASSES } from "./moves.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, effect, after, starburst, clash, strokeArc, ring, streak, embers, STRIKE } from "./util.js";
-import { RIGS, CLIP_TICKS, STRINGS, MOVE } from "./rpg_rigs.js";
+import { RIGS, CLIP_TICKS, LINKS, THEMES, STRINGS, MOVE } from "./rpg_rigs.js";
 
 export const DUELIST = "bw:duelist", MASTER = "bw:blademaster", BEAST = "bw:ravener";
 /** Bosses whose own script chooses their moves (master.js, beast.js): their plain AI hits never land. */
@@ -170,6 +170,7 @@ export function startMobMove(mob, target, damage, move = null) {
   hits.forEach((hitTick, i) => {
     let aim = null, from = null;
     after(pre + hitTick - CFG.AIM_LOCK, () => { if (live()) { aim = toTarget(); from = { ...mob.location }; } });       // from here the blow no longer follows
+    if (move.dust) after(pre + hitTick, () => { if (live()) groundDust(mob, move.dust); });
     after(pre + hitTick, () => {
       if (!live() || !alive(target) || isStunned(mob.id)) return;
       const dx = target.location.x - mob.location.x, dz = target.location.z - mob.location.z, d = Math.hypot(dx, dz);
@@ -219,8 +220,8 @@ export function mobStrike(mob, target, amount, cause = "entityAttack", o = null)
   try { return target.applyDamage(amount, { cause, damagingEntity: mob }); } catch { return false; } finally { striking = false; unblockable = false; }
 }
 
-/** The mob was hit: it flinches (or staggers), and a light wind-up is broken off. */
-export function mobHit(mob, big, lockTicks = 0) {
+/** The mob was hit (by `from`): it flinches (or staggers), and a light wind-up is broken off. An Arcania monster recoils away from the side it was struck on. */
+export function mobHit(mob, big, lockTicks = 0, from = null) {
   if (!moving(mob) || isStunned(mob.id)) return;
   const t = now(), k = locked.get(mob.id);
   circling.delete(mob.id);
@@ -233,7 +234,11 @@ export function mobHit(mob, big, lockTicks = 0) {
   const cur = active.get(mob.id);
   if (cur && now() < cur.until && (big || !cur.move.heavy)) cur.cancelled = true;       // heavy blows are not interrupted by light hits
   if (cur && !cur.cancelled && now() < cur.until) return;                               // keep showing the wind-up
-  if (big) mobAnim(mob, react(mob, "stagger", "onehand.stagger"), 18); else mobAnim(mob, react(mob, "hit", "onehand.hit"), 6);
+  if (big) mobAnim(mob, react(mob, "stagger", "onehand.stagger"), 18); else if (rigOf(mob)) {
+    let side = "";
+    if (from) { const f = facing(mob), r = rightOf(f), dx = from.location.x - mob.location.x, dz = from.location.z - mob.location.z, d = Math.hypot(dx, dz) || 1, x = (dx * r.x + dz * r.z) / d; side = x > 0.35 ? "_r" : x < -0.35 ? "_l" : ["", "_l", "_r"][Math.floor(Math.random() * 3)]; }
+    const clip = `${rigOf(mob)[0]}.flinch${side}`; mobAnim(mob, "rm." + clip, CLIP_TICKS[clip] ?? 10);
+  } else mobAnim(mob, react(mob, "hit", "onehand.hit"), 6);
 }
 
 /** A stunned mob slumps and sways for as long as the stun lasts. */
@@ -316,27 +321,31 @@ export function duelistParry(mob, player, st) {
 }
 
 // ---- Arcania field monsters: strings of moves, and circling their prey between them -----------------------------------
-/** One move of a rig as startMobMove takes it: the `_a` clip is the wind-up (held a little), the `_b` clip the blow. */
-function rigMove(rig, name, first, bias) {
-  const m = MOVE[name], a = CLIP_TICKS[`${rig}.${name}_a`] ?? 6, b = CLIP_TICKS[`${rig}.${name}_b`] ?? 16;
-  const hold = first ? Math.max(0, 3 + (m.heavy ? 3 : 0) + bias) : 0;        // the first blow of a string is shown longer
-  return { ...m, anim: `rm.${rig}.${name}_b`, ready: `rm.${rig}.${name}_a`, pre: a + hold, total: b, rest: 4 };
+/** One move of a rig as startMobMove takes it: the `_a` clip is the wind-up (held a little), the `_b` clip the blow. After `prev` it winds up out of that blow's end. */
+function rigMove(rig, name, prev, bias) {
+  const m = MOVE[name], ready = prev && CLIP_TICKS[`${rig}.${name}_a_${prev}`] ? `${name}_a_${prev}` : `${name}_a`;
+  const a = CLIP_TICKS[`${rig}.${ready}`] ?? 6, b = CLIP_TICKS[`${rig}.${name}_b`] ?? 16;
+  const hold = prev ? 0 : Math.max(0, 3 + (m.heavy ? 3 : 0) + bias);         // the first blow of a string is shown longer
+  return { ...m, name, theme: THEMES[m.theme], anim: `rm.${rig}.${name}_b`, ready: `rm.${rig}.${ready}`, pre: a + hold, total: b, rest: 4 };
 }
 
-/** A string of moves (STRINGS in rpg_rigs.js): the next blow follows only if the prey is still there and nothing broke it. */
+/**
+ * A string of moves (STRINGS in rpg_rigs.js). A blow that is followed by another is not played out: the next wind-up takes
+ * over at its LINKS tick and starts from the very pose it is in. It follows only if the prey is still there and nothing broke it.
+ */
 function rpgString(mob, target, damage) {
   const [rig, set] = rigOf(mob), all = STRINGS[set] ?? STRINGS.unarmed;
   let lv = 0;
   try { lv = Number(mob.getDynamicProperty("rpg:lv") ?? 0); } catch { /* none */ }
-  const pool = lv >= 60 ? all : all.filter(s => s.length < 3);            // the three-blow strings are for the strong ones
+  const pool = lv >= 60 ? all : all.filter(s => s.length < 3 && !s.some(n => MOVE[n].strong));      // the three-blow strings are for the strong ones
   const string = pool[Math.floor(Math.random() * pool.length)];
   circling.delete(mob.id);
   const step = i => {
     if (!alive(mob) || !alive(target)) return null;
-    const cur = startMobMove(mob, target, damage, rigMove(rig, string[i], i === 0, lv >= 60 ? -1 : 0));
+    const move = rigMove(rig, string[i], string[i - 1], lv >= 60 ? -1 : 0), cur = startMobMove(mob, target, damage, move);
     if (!cur || i + 1 >= string.length) return cur;
-    after(Math.max(1, cur.until - now() - 3), () => {
-      if (cur.cancelled || !alive(mob) || !alive(target) || isStunned(mob.id) || isLocked(mob)) return;
+    after(Math.max(1, move.pre + Math.max(move.hit + 1, LINKS[`${rig}.${string[i]}`] ?? move.total)), () => {
+      if (cur.cancelled || active.get(mob.id) !== cur || !alive(mob) || !alive(target) || isStunned(mob.id) || isLocked(mob)) return;
       const d = Math.hypot(target.location.x - mob.location.x, target.location.z - mob.location.z);
       if (d <= (MOVE[string[i + 1]].range ?? 3) + 1.2) step(i + 1);
     });
@@ -344,6 +353,17 @@ function rpgString(mob, target, damage) {
   };
   return step(0);
 }
+
+/** Dust thrown up where a heavy blow meets the ground, `r` blocks round. */
+function groundDust(mob, r) {
+  const f = facing(mob), l = mob.location, c = { x: l.x + f.x * 1.2, y: l.y + 0.1, z: l.z + f.z * 1.2 };
+  ring(mob.dimension, c, { x: 0, y: 1, z: 0 }, r * 1.3, 0.35, [0.85, 0.78, 0.66]);
+  for (let i = 0; i < 5; i++) { const a = i * 1.257 + Math.random(); try { mob.dimension.spawnParticle("minecraft:basic_smoke_particle", { x: c.x + Math.cos(a) * r * 0.6, y: c.y, z: c.z + Math.sin(a) * r * 0.6 }); } catch { /* unloaded */ } }
+}
+
+// What a monster is heard to say as it threatens its prey, by rig (vanilla sounds)
+const TAUNTS = { biped: "mob.zombie.say", quad: "mob.wolf.growl", spider: "mob.spider.say", flyer: "mob.phantom.idle", wisp: "mob.vex.ambient", slime: "mob.slime.big", serpent: "mob.cat.hiss",
+  s_skeleton: "mob.skeleton.say", s_templar: "mob.wither_skeleton.ambient", s_troll: "mob.ravager.ambient", s_golem: "mob.irongolem.repair", s_succubus: "mob.vex.ambient" };
 
 const circling = new Map();    // mob id -> { mob, prey, until, side }
 const circleAt = new Map();    // mob id -> earliest tick it may circle again
@@ -370,6 +390,11 @@ export function tickRpgMobs(t) {
       if ((f.x * dx + f.z * dz) / d < 0.75) continue;                     // only one that is squaring up to this player
       circleAt.set(mob.id, t + 60 + Math.floor(Math.random() * 60));
       if (Math.random() > 0.4) continue;
+      if (r[0] !== "slime" && Math.random() < 0.25) {                       // or stop and threaten it
+        const clip = r[1] === "unarmed" && CLIP_TICKS[`${r[0]}.taunt_u`] ? "taunt_u" : "taunt", n = CLIP_TICKS[`${r[0]}.${clip}`] ?? 24;
+        mobAnim(mob, `rm.${r[0]}.${clip}`, n); effect(mob, "slowness", n, 3); sfx(mob, TAUNTS[r[0]] ?? "mob.zombie.say", 1, 0.8);
+        continue;
+      }
       const ticks = 18 + Math.floor(Math.random() * 18), side = Math.random() < 0.5 ? 1 : -1;
       circling.set(mob.id, { mob, prey: player, until: t + ticks, side });
       mobAnim(mob, `rm.${r[0]}.circle_${side > 0 ? "l" : "r"}`, ticks);
