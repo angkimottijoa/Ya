@@ -1,0 +1,571 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.black_serpent.live": {
+   "loop": true,
+   "bones": {
+    "skin0": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 0, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 0) * 7"
+     ]
+    },
+    "link1": {
+     "rotation": [
+      "query.property('bw:q0') * 0.829 + query.property('bw:q1') * 0.171",
+      "query.property('bw:k0') * 0.829 + query.property('bw:k1') * 0.171",
+      0
+     ]
+    },
+    "skin1": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 1, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 24) * 7"
+     ]
+    },
+    "link2": {
+     "rotation": [
+      "query.property('bw:q0') * 0.657 + query.property('bw:q1') * 0.343",
+      "query.property('bw:k0') * 0.657 + query.property('bw:k1') * 0.343",
+      0
+     ]
+    },
+    "skin2": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 2, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 48) * 7"
+     ]
+    },
+    "link3": {
+     "rotation": [
+      "query.property('bw:q0') * 0.486 + query.property('bw:q1') * 0.514",
+      "query.property('bw:k0') * 0.486 + query.property('bw:k1') * 0.514",
+      0
+     ]
+    },
+    "skin3": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 3, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 72) * 7"
+     ]
+    },
+    "link4": {
+     "rotation": [
+      "query.property('bw:q0') * 0.314 + query.property('bw:q1') * 0.686",
+      "query.property('bw:k0') * 0.314 + query.property('bw:k1') * 0.686",
+      0
+     ]
+    },
+    "skin4": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 4, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 96) * 7"
+     ]
+    },
+    "link5": {
+     "rotation": [
+      "query.property('bw:q0') * 0.143 + query.property('bw:q1') * 0.857",
+      "query.property('bw:k0') * 0.143 + query.property('bw:k1') * 0.857",
+      0
+     ]
+    },
+    "skin5": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 5, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 120) * 7"
+     ]
+    },
+    "link6": {
+     "rotation": [
+      "query.property('bw:q1') * 0.971 + query.property('bw:q2') * 0.029",
+      "query.property('bw:k1') * 0.971 + query.property('bw:k2') * 0.029",
+      0
+     ]
+    },
+    "skin6": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 6, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 144) * 7"
+     ]
+    },
+    "link7": {
+     "rotation": [
+      "query.property('bw:q1') * 0.800 + query.property('bw:q2') * 0.200",
+      "query.property('bw:k1') * 0.800 + query.property('bw:k2') * 0.200",
+      0
+     ]
+    },
+    "skin7": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 7, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 168) * 7"
+     ]
+    },
+    "link8": {
+     "rotation": [
+      "query.property('bw:q1') * 0.629 + query.property('bw:q2') * 0.371",
+      "query.property('bw:k1') * 0.629 + query.property('bw:k2') * 0.371",
+      0
+     ]
+    },
+    "skin8": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 8, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 192) * 7"
+     ]
+    },
+    "link9": {
+     "rotation": [
+      "query.property('bw:q1') * 0.457 + query.property('bw:q2') * 0.543",
+      "query.property('bw:k1') * 0.457 + query.property('bw:k2') * 0.543",
+      0
+     ]
+    },
+    "skin9": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 9, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 216) * 7"
+     ]
+    },
+    "link10": {
+     "rotation": [
+      "query.property('bw:q1') * 0.286 + query.property('bw:q2') * 0.714",
+      "query.property('bw:k1') * 0.286 + query.property('bw:k2') * 0.714",
+      0
+     ]
+    },
+    "skin10": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 10, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 240) * 7"
+     ]
+    },
+    "link11": {
+     "rotation": [
+      "query.property('bw:q1') * 0.114 + query.property('bw:q2') * 0.886",
+      "query.property('bw:k1') * 0.114 + query.property('bw:k2') * 0.886",
+      0
+     ]
+    },
+    "skin11": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 11, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 264) * 7"
+     ]
+    },
+    "link12": {
+     "rotation": [
+      "query.property('bw:q2') * 0.943 + query.property('bw:q3') * 0.057",
+      "query.property('bw:k2') * 0.943 + query.property('bw:k3') * 0.057",
+      0
+     ]
+    },
+    "skin12": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 12, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 288) * 7"
+     ]
+    },
+    "link13": {
+     "rotation": [
+      "query.property('bw:q2') * 0.771 + query.property('bw:q3') * 0.229",
+      "query.property('bw:k2') * 0.771 + query.property('bw:k3') * 0.229",
+      0
+     ]
+    },
+    "skin13": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 13, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 312) * 7"
+     ]
+    },
+    "link14": {
+     "rotation": [
+      "query.property('bw:q2') * 0.600 + query.property('bw:q3') * 0.400",
+      "query.property('bw:k2') * 0.600 + query.property('bw:k3') * 0.400",
+      0
+     ]
+    },
+    "skin14": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 14, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 336) * 7"
+     ]
+    },
+    "link15": {
+     "rotation": [
+      "query.property('bw:q2') * 0.429 + query.property('bw:q3') * 0.571",
+      "query.property('bw:k2') * 0.429 + query.property('bw:k3') * 0.571",
+      0
+     ]
+    },
+    "skin15": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 15, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 360) * 7"
+     ]
+    },
+    "link16": {
+     "rotation": [
+      "query.property('bw:q2') * 0.257 + query.property('bw:q3') * 0.743",
+      "query.property('bw:k2') * 0.257 + query.property('bw:k3') * 0.743",
+      0
+     ]
+    },
+    "skin16": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 16, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 384) * 7"
+     ]
+    },
+    "link17": {
+     "rotation": [
+      "query.property('bw:q2') * 0.086 + query.property('bw:q3') * 0.914",
+      "query.property('bw:k2') * 0.086 + query.property('bw:k3') * 0.914",
+      0
+     ]
+    },
+    "skin17": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 17, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 408) * 7"
+     ]
+    },
+    "link18": {
+     "rotation": [
+      "query.property('bw:q3') * 0.914 + query.property('bw:q4') * 0.086",
+      "query.property('bw:k3') * 0.914 + query.property('bw:k4') * 0.086",
+      0
+     ]
+    },
+    "skin18": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 18, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 432) * 7"
+     ]
+    },
+    "link19": {
+     "rotation": [
+      "query.property('bw:q3') * 0.743 + query.property('bw:q4') * 0.257",
+      "query.property('bw:k3') * 0.743 + query.property('bw:k4') * 0.257",
+      0
+     ]
+    },
+    "skin19": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 19, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 456) * 7"
+     ]
+    },
+    "link20": {
+     "rotation": [
+      "query.property('bw:q3') * 0.571 + query.property('bw:q4') * 0.429",
+      "query.property('bw:k3') * 0.571 + query.property('bw:k4') * 0.429",
+      0
+     ]
+    },
+    "skin20": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 20, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 480) * 7"
+     ]
+    },
+    "link21": {
+     "rotation": [
+      "query.property('bw:q3') * 0.400 + query.property('bw:q4') * 0.600",
+      "query.property('bw:k3') * 0.400 + query.property('bw:k4') * 0.600",
+      0
+     ]
+    },
+    "skin21": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 21, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 504) * 7"
+     ]
+    },
+    "link22": {
+     "rotation": [
+      "query.property('bw:q3') * 0.229 + query.property('bw:q4') * 0.771",
+      "query.property('bw:k3') * 0.229 + query.property('bw:k4') * 0.771",
+      0
+     ]
+    },
+    "skin22": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 22, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 528) * 7"
+     ]
+    },
+    "link23": {
+     "rotation": [
+      "query.property('bw:q3') * 0.057 + query.property('bw:q4') * 0.943",
+      "query.property('bw:k3') * 0.057 + query.property('bw:k4') * 0.943",
+      0
+     ]
+    },
+    "skin23": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 23, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 552) * 7"
+     ]
+    },
+    "link24": {
+     "rotation": [
+      "query.property('bw:q4') * 0.886 + query.property('bw:q5') * 0.114",
+      "query.property('bw:k4') * 0.886 + query.property('bw:k5') * 0.114",
+      0
+     ]
+    },
+    "skin24": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 24, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 576) * 7"
+     ]
+    },
+    "link25": {
+     "rotation": [
+      "query.property('bw:q4') * 0.714 + query.property('bw:q5') * 0.286",
+      "query.property('bw:k4') * 0.714 + query.property('bw:k5') * 0.286",
+      0
+     ]
+    },
+    "skin25": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 25, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 600) * 7"
+     ]
+    },
+    "link26": {
+     "rotation": [
+      "query.property('bw:q4') * 0.543 + query.property('bw:q5') * 0.457",
+      "query.property('bw:k4') * 0.543 + query.property('bw:k5') * 0.457",
+      0
+     ]
+    },
+    "skin26": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 26, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 624) * 7"
+     ]
+    },
+    "link27": {
+     "rotation": [
+      "query.property('bw:q4') * 0.371 + query.property('bw:q5') * 0.629",
+      "query.property('bw:k4') * 0.371 + query.property('bw:k5') * 0.629",
+      0
+     ]
+    },
+    "skin27": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 27, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 648) * 7"
+     ]
+    },
+    "link28": {
+     "rotation": [
+      "query.property('bw:q4') * 0.200 + query.property('bw:q5') * 0.800",
+      "query.property('bw:k4') * 0.200 + query.property('bw:k5') * 0.800",
+      0
+     ]
+    },
+    "skin28": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 28, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 672) * 7"
+     ]
+    },
+    "link29": {
+     "rotation": [
+      "query.property('bw:q4') * 0.029 + query.property('bw:q5') * 0.971",
+      "query.property('bw:k4') * 0.029 + query.property('bw:k5') * 0.971",
+      0
+     ]
+    },
+    "skin29": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 29, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 696) * 7"
+     ]
+    },
+    "link30": {
+     "rotation": [
+      "query.property('bw:q5') * 0.857 + query.property('bw:q6') * 0.143",
+      "query.property('bw:k5') * 0.857 + query.property('bw:k6') * 0.143",
+      0
+     ]
+    },
+    "skin30": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 30, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 720) * 7"
+     ]
+    },
+    "link31": {
+     "rotation": [
+      "query.property('bw:q5') * 0.686 + query.property('bw:q6') * 0.314",
+      "query.property('bw:k5') * 0.686 + query.property('bw:k6') * 0.314",
+      0
+     ]
+    },
+    "skin31": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 31, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 744) * 7"
+     ]
+    },
+    "link32": {
+     "rotation": [
+      "query.property('bw:q5') * 0.514 + query.property('bw:q6') * 0.486",
+      "query.property('bw:k5') * 0.514 + query.property('bw:k6') * 0.486",
+      0
+     ]
+    },
+    "skin32": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 32, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 768) * 7"
+     ]
+    },
+    "link33": {
+     "rotation": [
+      "query.property('bw:q5') * 0.343 + query.property('bw:q6') * 0.657",
+      "query.property('bw:k5') * 0.343 + query.property('bw:k6') * 0.657",
+      0
+     ]
+    },
+    "skin33": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 33, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 792) * 7"
+     ]
+    },
+    "link34": {
+     "rotation": [
+      "query.property('bw:q5') * 0.171 + query.property('bw:q6') * 0.829",
+      "query.property('bw:k5') * 0.171 + query.property('bw:k6') * 0.829",
+      0
+     ]
+    },
+    "skin34": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 34, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 816) * 7"
+     ]
+    },
+    "link35": {
+     "rotation": [
+      "query.property('bw:q5') * 0.000 + query.property('bw:q6') * 1.000",
+      "query.property('bw:k5') * 0.000 + query.property('bw:k6') * 1.000",
+      0
+     ]
+    },
+    "skin35": {
+     "scale": "math.max(0.001, math.clamp(query.property('bw:emerge') - 35, 0, 1))",
+     "rotation": [
+      0,
+      0,
+      "math.sin(query.life_time * 200 - 840) * 7"
+     ]
+    },
+    "jaw": {
+     "rotation": [
+      "query.property('bw:gape') * 38",
+      0,
+      0
+     ]
+    },
+    "head": {
+     "rotation": [
+      "-query.property('bw:gape') * 16",
+      0,
+      0
+     ]
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "query.property('bw:yaw') - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "query.property('bw:pitch')",
+      0,
+      "query.property('bw:roll')"
+     ]
+    }
+   }
+  }
+ }
+}

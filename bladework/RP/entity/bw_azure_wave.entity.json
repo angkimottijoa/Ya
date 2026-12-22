@@ -1,0 +1,29 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:azure_wave",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_azure_wave"
+   },
+   "geometry": {
+    "default": "geometry.bw.azure_wave"
+   },
+   "animations": {
+    "live": "animation.bw.azure_wave.live"
+   },
+   "scripts": {
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.effect3d_lit"
+   ]
+  }
+ }
+}

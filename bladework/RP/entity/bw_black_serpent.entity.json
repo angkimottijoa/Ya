@@ -1,0 +1,29 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:black_serpent",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_black_serpent"
+   },
+   "geometry": {
+    "default": "geometry.bw.black_serpent"
+   },
+   "animations": {
+    "live": "animation.bw.black_serpent.live"
+   },
+   "scripts": {
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.effect3d"
+   ]
+  }
+ }
+}

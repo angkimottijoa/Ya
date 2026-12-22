@@ -41,22 +41,22 @@
     ],
     "facing_camera_mode": "lookat_xyz",
     "uv": {
-     "texture_width": 192,
-     "texture_height": 32,
+     "texture_width": 768,
+     "texture_height": 64,
      "flipbook": {
       "base_UV": [
        0,
        0
       ],
       "size_UV": [
-       32,
-       32
+       64,
+       64
       ],
       "step_UV": [
-       32,
+       64,
        0
       ],
-      "max_frame": 6,
+      "max_frame": 12,
       "stretch_to_lifetime": true
      }
     }

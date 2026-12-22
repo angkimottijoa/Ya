@@ -1,0 +1,338 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.galaxy.live": {
+   "loop": true,
+   "bones": {
+    "orb0": {
+     "rotation": [
+      0,
+      "-(query.life_time * 118 + 20)",
+      0
+     ]
+    },
+    "planet0": {
+     "rotation": [
+      0,
+      "-query.life_time * 60",
+      12
+     ],
+     "scale": "math.max(0.01, ((1 - (1 - math.clamp((query.life_time - 0.150) / 0.500, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.500, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.500, 0, 1))) + 0.25 * math.sin(math.clamp((query.life_time - 0.150) / 0.500, 0, 1) * 180)))"
+    },
+    "orb1": {
+     "rotation": [
+      0,
+      "-(query.life_time * -165 + 150)",
+      0
+     ]
+    },
+    "planet1": {
+     "rotation": [
+      0,
+      "-query.life_time * 140",
+      -18
+     ],
+     "scale": "math.max(0.01, ((1 - (1 - math.clamp((query.life_time - 0.270) / 0.500, 0, 1)) * (1 - math.clamp((query.life_time - 0.270) / 0.500, 0, 1)) * (1 - math.clamp((query.life_time - 0.270) / 0.500, 0, 1))) + 0.25 * math.sin(math.clamp((query.life_time - 0.270) / 0.500, 0, 1) * 180)))"
+    },
+    "moonway": {
+     "rotation": [
+      20,
+      "-query.life_time * 300",
+      0
+     ]
+    },
+    "orb2": {
+     "rotation": [
+      0,
+      "-(query.life_time * 84 + 265)",
+      0
+     ]
+    },
+    "planet2": {
+     "rotation": [
+      0,
+      "-query.life_time * 100",
+      20
+     ],
+     "scale": "math.max(0.01, ((1 - (1 - math.clamp((query.life_time - 0.390) / 0.500, 0, 1)) * (1 - math.clamp((query.life_time - 0.390) / 0.500, 0, 1)) * (1 - math.clamp((query.life_time - 0.390) / 0.500, 0, 1))) + 0.25 * math.sin(math.clamp((query.life_time - 0.390) / 0.500, 0, 1) * 180)))"
+    },
+    "star0": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.100) / 3.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.100) / 3.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.100) / 3.100, 0, 1))) * 22",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 90",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 0)) * (1 - (1 - math.clamp((query.life_time - 0.100) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.100) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.100) / 0.400, 0, 1))))"
+    },
+    "star1": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.130) / 3.070, 0, 1)) * (1 - math.clamp((query.life_time - 0.130) / 3.070, 0, 1)) * (1 - math.clamp((query.life_time - 0.130) / 3.070, 0, 1))) * 33",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 99",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 77)) * (1 - (1 - math.clamp((query.life_time - 0.130) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.130) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.130) / 0.400, 0, 1))))"
+    },
+    "star2": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.160) / 3.040, 0, 1)) * (1 - math.clamp((query.life_time - 0.160) / 3.040, 0, 1)) * (1 - math.clamp((query.life_time - 0.160) / 3.040, 0, 1))) * 44",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 108",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 154)) * (1 - (1 - math.clamp((query.life_time - 0.160) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.160) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.160) / 0.400, 0, 1))))"
+    },
+    "star3": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.190) / 3.010, 0, 1)) * (1 - math.clamp((query.life_time - 0.190) / 3.010, 0, 1)) * (1 - math.clamp((query.life_time - 0.190) / 3.010, 0, 1))) * 29",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 117",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 231)) * (1 - (1 - math.clamp((query.life_time - 0.190) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.190) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.190) / 0.400, 0, 1))))"
+    },
+    "star4": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.220) / 2.980, 0, 1)) * (1 - math.clamp((query.life_time - 0.220) / 2.980, 0, 1)) * (1 - math.clamp((query.life_time - 0.220) / 2.980, 0, 1))) * 40",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 126",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 308)) * (1 - (1 - math.clamp((query.life_time - 0.220) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.220) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.220) / 0.400, 0, 1))))"
+    },
+    "star5": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.250) / 2.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.250) / 2.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.250) / 2.950, 0, 1))) * 25",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 135",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 385)) * (1 - (1 - math.clamp((query.life_time - 0.250) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.250) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.250) / 0.400, 0, 1))))"
+    },
+    "star6": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.280) / 2.920, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 2.920, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 2.920, 0, 1))) * 36",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 144",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 462)) * (1 - (1 - math.clamp((query.life_time - 0.280) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.400, 0, 1))))"
+    },
+    "star7": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.310) / 2.890, 0, 1)) * (1 - math.clamp((query.life_time - 0.310) / 2.890, 0, 1)) * (1 - math.clamp((query.life_time - 0.310) / 2.890, 0, 1))) * 47",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 153",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 539)) * (1 - (1 - math.clamp((query.life_time - 0.310) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.310) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.310) / 0.400, 0, 1))))"
+    },
+    "star8": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.340) / 2.860, 0, 1)) * (1 - math.clamp((query.life_time - 0.340) / 2.860, 0, 1)) * (1 - math.clamp((query.life_time - 0.340) / 2.860, 0, 1))) * 32",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 162",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 616)) * (1 - (1 - math.clamp((query.life_time - 0.340) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.340) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.340) / 0.400, 0, 1))))"
+    },
+    "star9": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.370) / 2.830, 0, 1)) * (1 - math.clamp((query.life_time - 0.370) / 2.830, 0, 1)) * (1 - math.clamp((query.life_time - 0.370) / 2.830, 0, 1))) * 43",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 171",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 693)) * (1 - (1 - math.clamp((query.life_time - 0.370) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.370) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.370) / 0.400, 0, 1))))"
+    },
+    "star10": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.400) / 2.800, 0, 1)) * (1 - math.clamp((query.life_time - 0.400) / 2.800, 0, 1)) * (1 - math.clamp((query.life_time - 0.400) / 2.800, 0, 1))) * 28",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 180",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 770)) * (1 - (1 - math.clamp((query.life_time - 0.400) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.400) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.400) / 0.400, 0, 1))))"
+    },
+    "star11": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.430) / 2.770, 0, 1)) * (1 - math.clamp((query.life_time - 0.430) / 2.770, 0, 1)) * (1 - math.clamp((query.life_time - 0.430) / 2.770, 0, 1))) * 39",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 189",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 847)) * (1 - (1 - math.clamp((query.life_time - 0.430) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.430) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.430) / 0.400, 0, 1))))"
+    },
+    "star12": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.460) / 2.740, 0, 1)) * (1 - math.clamp((query.life_time - 0.460) / 2.740, 0, 1)) * (1 - math.clamp((query.life_time - 0.460) / 2.740, 0, 1))) * 24",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 198",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 924)) * (1 - (1 - math.clamp((query.life_time - 0.460) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.460) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.460) / 0.400, 0, 1))))"
+    },
+    "star13": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.490) / 2.710, 0, 1)) * (1 - math.clamp((query.life_time - 0.490) / 2.710, 0, 1)) * (1 - math.clamp((query.life_time - 0.490) / 2.710, 0, 1))) * 35",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 207",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 1001)) * (1 - (1 - math.clamp((query.life_time - 0.490) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.490) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.490) / 0.400, 0, 1))))"
+    },
+    "star14": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.520) / 2.680, 0, 1)) * (1 - math.clamp((query.life_time - 0.520) / 2.680, 0, 1)) * (1 - math.clamp((query.life_time - 0.520) / 2.680, 0, 1))) * 46",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 216",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 1078)) * (1 - (1 - math.clamp((query.life_time - 0.520) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.520) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.520) / 0.400, 0, 1))))"
+    },
+    "star15": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.550) / 2.650, 0, 1)) * (1 - math.clamp((query.life_time - 0.550) / 2.650, 0, 1)) * (1 - math.clamp((query.life_time - 0.550) / 2.650, 0, 1))) * 31",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 225",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 1155)) * (1 - (1 - math.clamp((query.life_time - 0.550) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.550) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.550) / 0.400, 0, 1))))"
+    },
+    "star16": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.580) / 2.620, 0, 1)) * (1 - math.clamp((query.life_time - 0.580) / 2.620, 0, 1)) * (1 - math.clamp((query.life_time - 0.580) / 2.620, 0, 1))) * 42",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 234",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 1232)) * (1 - (1 - math.clamp((query.life_time - 0.580) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.580) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.580) / 0.400, 0, 1))))"
+    },
+    "star17": {
+     "position": [
+      0,
+      "(1 - (1 - math.clamp((query.life_time - 0.610) / 2.590, 0, 1)) * (1 - math.clamp((query.life_time - 0.610) / 2.590, 0, 1)) * (1 - math.clamp((query.life_time - 0.610) / 2.590, 0, 1))) * 27",
+      0
+     ],
+     "rotation": [
+      0,
+      "query.life_time * 243",
+      0
+     ],
+     "scale": "math.max(0.01, (0.75 + 0.45 * math.sin(query.life_time * 500 + 1309)) * (1 - (1 - math.clamp((query.life_time - 0.610) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.610) / 0.400, 0, 1)) * (1 - math.clamp((query.life_time - 0.610) / 0.400, 0, 1))))"
+    },
+    "comet0": {
+     "rotation": [
+      -14,
+      "-(query.life_time * 210 + 0)",
+      -12
+     ]
+    },
+    "comet1": {
+     "rotation": [
+      18,
+      "-(query.life_time * 210 + 190)",
+      9
+     ]
+    },
+    "disc": {
+     "rotation": [
+      0,
+      "-query.life_time * 62",
+      0
+     ],
+     "scale": "math.max(0.01, ((1 - (1 - math.clamp((query.life_time - 0.000) / 0.600, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.600, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.600, 0, 1))) + 0.12 * math.sin(math.clamp((query.life_time - 0.000) / 0.600, 0, 1) * 180)))"
+    },
+    "heart": {
+     "scale": "1 + 0.08 * math.sin(query.life_time * 400)"
+    },
+    "root": {
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.000) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.300, 0, 1))) * (1 - math.clamp((query.life_time - 3.000) / 0.350, 0, 1) * math.clamp((query.life_time - 3.000) / 0.350, 0, 1)))"
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "query.property('bw:yaw') - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "query.property('bw:pitch')",
+      0,
+      "query.property('bw:roll')"
+     ]
+    }
+   }
+  }
+ }
+}

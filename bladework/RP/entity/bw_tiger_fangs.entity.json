@@ -1,0 +1,29 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:tiger_fangs",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_tiger_fangs"
+   },
+   "geometry": {
+    "default": "geometry.bw.tiger_fangs"
+   },
+   "animations": {
+    "live": "animation.bw.tiger_fangs.live"
+   },
+   "scripts": {
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.effect3d"
+   ]
+  }
+ }
+}

@@ -1,0 +1,28 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:azure_arc",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_azure_coil"
+   },
+   "geometry": {
+    "default": "geometry.bw.azure_arc"
+   },
+   "animations": {
+    "live": "animation.bw.azure_arc.live"
+   },
+   "scripts": {
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.azure_arc"
+   ]
+  }
+ }
+}

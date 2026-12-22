@@ -37,26 +37,26 @@
    "minecraft:particle_appearance_billboard": {
     "size": [
      "variable.size*0.5",
-     "variable.size*0.2083"
+     "variable.size*0.5000"
     ],
     "facing_camera_mode": "lookat_xyz",
     "uv": {
-     "texture_width": 288,
-     "texture_height": 20,
+     "texture_width": 768,
+     "texture_height": 64,
      "flipbook": {
       "base_UV": [
        0,
        0
       ],
       "size_UV": [
-       48,
-       20
+       64,
+       64
       ],
       "step_UV": [
-       48,
+       64,
        0
       ],
-      "max_frame": 6,
+      "max_frame": 12,
       "stretch_to_lifetime": true
      }
     }

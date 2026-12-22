@@ -14,7 +14,8 @@
    },
    "animations": {
     "idle": "animation.bw.white_tiger.idle",
-    "pounce": "animation.bw.white_tiger.pounce"
+    "pounce": "animation.bw.white_tiger.pounce",
+    "strike": "animation.bw.white_tiger.strike"
    },
    "scripts": {
     "scale": "query.property('bw:size')",
@@ -24,6 +25,9 @@
      },
      {
       "pounce": "query.property('bw:pose') == 1"
+     },
+     {
+      "strike": "query.property('bw:pose') == 2"
      }
     ]
    },

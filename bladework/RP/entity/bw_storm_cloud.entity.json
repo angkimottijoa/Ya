@@ -1,0 +1,29 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:storm_cloud",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_storm_cloud"
+   },
+   "geometry": {
+    "default": "geometry.bw.storm_cloud"
+   },
+   "animations": {
+    "live": "animation.bw.storm_cloud.live"
+   },
+   "scripts": {
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.effect3d"
+   ]
+  }
+ }
+}

@@ -1,0 +1,29 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:phoenix",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_phoenix"
+   },
+   "geometry": {
+    "default": "geometry.bw.phoenix"
+   },
+   "animations": {
+    "live": "animation.bw.phoenix.fly"
+   },
+   "scripts": {
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.effect3d_lit"
+   ]
+  }
+ }
+}

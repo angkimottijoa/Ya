@@ -1,0 +1,29 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:jade_spires",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_jade_spires"
+   },
+   "geometry": {
+    "default": "geometry.bw.jade_spires"
+   },
+   "animations": {
+    "live": "animation.bw.jade_spires.live"
+   },
+   "scripts": {
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.effect3d_lit"
+   ]
+  }
+ }
+}

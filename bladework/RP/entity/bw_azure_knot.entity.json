@@ -1,0 +1,30 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:azure_knot",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_azure_coil"
+   },
+   "geometry": {
+    "default": "geometry.bw.azure_knot"
+   },
+   "animations": {
+    "live": "animation.bw.azure_knot.live",
+    "face": "animation.bw.azure_knot.face"
+   },
+   "scripts": {
+    "animate": [
+     "live",
+     "face"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.water_dragon"
+   ]
+  }
+ }
+}
