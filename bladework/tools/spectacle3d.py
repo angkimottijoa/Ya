@@ -376,15 +376,15 @@ def _wing(b_of, shoulder, elbow, hand, back, n, L, w, rnd, first=1.3):
 def ember_plumes():
     """Two great wings of the Vermilion Bird open out of the ground, wide apart, as of the bird itself rising, and beat once; there is
     air between them all, and nothing in the middle but a low bright turn of feathers and a few embers."""
-    mo = {}; rnd = np.random.default_rng(6); bone("root", None, (0, 0, 0)); N = 2
+    mo = {}; rnd = np.random.default_rng(6); bone("root", None, (0, 0, 0)); N = 4
     for i in range(N):
-        a = 210 + 120 * i; Y = bone(f"turn{i}", "root", (0, 0, 0)); mo[Y] = {"rotation": [0, f"{a - 14} + 18 * {up(0, 0.9)}", 0], "scale": f"0.8 + 0.4 * {up(0.1, 1.4)}"}; t0 = 0.1 * i
-        A_, E_, H_ = np.array([9.0, 1.0, 0.0]), np.array([25.0, 30.0, -6.0]), np.array([50.0, 52.0, 2.0]); s_ = bone(f"wing{i}", Y, A_); h_ = bone(f"hand{i}", s_, E_)
-        _wing(lambda u: s_ if u < 0.5 else h_, A_, E_, H_, (0.62, -0.52, 0.5), 13, 37, 8.6, rnd)
+        a = (210, 330, 160, 20)[i]; Y = bone(f"turn{i}", "root", (0, 0, 0)); mo[Y] = {"rotation": [0, f"{a - 14} + 18 * {up(0, 0.9)}", 0], "scale": f"0.8 + 0.4 * {up(0.1, 1.4)}"}; t0 = 0.1 * i
+        z_ = 1.0 if i < 2 else 0.62; A_, E_, H_ = np.array([9.0, 1.0, 0.0]), np.array([9 + 16 * z_, 30.0 * z_, -6.0]), np.array([9 + 41 * z_, 52.0 * z_, 2.0]); s_ = bone(f"wing{i}", Y, A_); h_ = bone(f"hand{i}", s_, E_)
+        _wing(lambda u: s_ if u < 0.5 else h_, A_, E_, H_, (0.62, -0.52, 0.5), 17 if i < 2 else 11, 37 * z_, 8.2 * z_ ** 0.5, rnd)
         op = up(t0, t0 + 0.42); mo[s_] = {"rotation": [f"-20 * (1 - {op}) + 9 * math.sin({T} * 330 - 40)", f"-30 * (1 - {op})", f"-(34 * (1 - {op}) + (7 - 8 * math.sin(math.clamp(({T} - {0.34 + 0.13 * i:.2f}) / 0.8, 0, 1) * 180)))"], "scale": f"math.max(0.001, {up(t0, t0 + 0.34, 0.1)} * {gone(1.05, 1.52)})"}
         mo[h_] = {"rotation": [f"8 * math.sin({T} * 330 - 90)", f"-18 * (1 - {up(t0 + 0.1, t0 + 0.55)})", f"13 * math.sin(math.clamp(({T} - 0.42) / 0.8, 0, 1) * 360)"]}
     G = bone("wheel", "root", (0, 0, 0))
-    for k in range(12): u = circle(k * 30); t_ = np.cross(u, [0, 1, 0]); _fire_feather(G, u * 9 + [0, 1.0, 0], u * 0.62 + t_ * 0.8, t_, 30 if k % 2 else 36, 6.2, first=1.0, curl=-7, bend=0, layers=2)
+    for k in range(18): u = circle(k * 20); t_ = np.cross(u, [0, 1, 0]); _fire_feather(G, u * 9 + [0, 1.0, 0], u * 0.62 + t_ * 0.8, t_, 30 if k % 2 else 36, 6.2, first=1.0, curl=-7, bend=0, layers=2)
     z = f"math.max(0.01, {up(0, 0.3)} * (0.95 + 1.15 * math.clamp(({T} - 0.1) / 1.2, 0, 1)) * {gone(1.0, 1.5)})"; mo[G] = {"rotation": [0, f"-{T} * 210", 0], "scale": [z, 1, z]}
     _embers(mo, 16, 12, 2.4, 40)
     return mo
@@ -507,7 +507,6 @@ def ember_vortex():
     _embers(mo, 16, 14, 1.6, 60, 0.03, 1.7)
     return mo
 
-# The second style of the Vermilion Bird's fire (CFG.EMBER_STYLE "flame"): not wings but flame itself, white-gold at the heart.
 def _tongue(b, root, d, wide, L, w, first=0.0, last=5.0, curl=0.0, bend=0.0, n=8, t=1.2, heart=True):
     """A tongue of flame drawn like a brush stroke: swelling a third of the way out, then to a hair's point, its bend tightening
     toward the tip; a paler, narrower heart lies on both its faces, two steps hotter than the flame round it."""
@@ -516,6 +515,73 @@ def _tongue(b, root, d, wide, L, w, first=0.0, last=5.0, curl=0.0, bend=0.0, n=8
     chain(b, root, d, wide, sh * w, np.linspace(t, t * 0.6, n), ln, curl / n, bend / n, tuple(pick(q, 0) for q in u))
     if heart: chain(b, root, d, wide, np.maximum(0.35, sh * w * 0.42), np.linspace(t, t * 0.6, n) + 0.55, ln, curl / n, bend / n, tuple(pick(q, 1.6) for q in u[:n - 1]) + (pick(1, 1.0),))
 
+# ---- what the Vermilion Bird's own art is staged with (jujak.js): the wheel under it, the train spread behind it, the fire it goes up in
+def _train_feather(b, root, d, wide, L, w, n=10, eye=True, first=1.2):
+    """A plume of the Bird's train: a hot quill and a broad vane of slanting barbs, widest three quarters of the way out and closing to a point; in the breadth of it an eye, long as a flame is."""
+    d = D.unit(d); wide = np.asarray(wide, float); wide = D.unit(wide - (wide @ d) * d); n_ = np.cross(d, wide); root = np.asarray(root, float); l = L * 0.94 / n; at = lambda f: root + d * L * f + n_ * math.sin(f * 2.4) * L * 0.05
+    for k in range(n):
+        f = (k + 0.5) / n; c = at(f * 0.94); ww = w * float(np.interp(f, [0, 0.3, 0.55, 0.78, 0.92, 1], [0.2, 0.42, 0.78, 1.0, 0.74, 0.34])); m = min(4, int(round(first + 2.6 * abs(f - 0.1)))); sl = 0.85 + 0.8 * f
+        box(b, c, (max(0.7, w * 0.12 * (1.3 - f * 0.7)), 1.7, l * 1.2), frame_of(d, wide), "core" if f < 0.5 else "gold")
+        for sg in (1, -1):
+            bd = D.unit(d * sl + wide * sg * 0.9); q = c + wide * sg * w * 0.05 - d * l * 0.3
+            for z, (a, e, th, mm) in enumerate(((0.0, 0.52, 1.0, m), (0.42, 0.84, 0.85, m + 1), (0.76, 1.1, 0.7, m + 2))): box(b, q + bd * ww * (a + e) / 2 - n_ * 0.25 * z, (l * (0.86, 0.72, 0.42)[z], th, ww * (e - a)), frame_of(bd, d), PH.RAMP[min(5, mm)])
+    box(b, at(0.97), (w * 0.3, 0.9, L * 0.09), frame_of(d, wide), "flame"); box(b, at(1.02), (w * 0.14, 0.7, L * 0.06), frame_of(d, wide), "crimson")
+    if eye:
+        F = np.stack([wide, n_, np.cross(wide, n_)], axis=1); c = at(0.72)
+        for r, h, m, q in ((0.5, 1.5, "gold", 4), (0.38, 2.1, "crimson", 4), (0.24, 2.7, "gold", 3), (0.13, 3.2, "core", 3)): disc(b, c, w * r, h, m, q, F); box(b, c - d * w * r * 1.1, (w * r * 1.0, h * 0.98, w * r * 1.0), F @ yaw(45), m)      # (drawn out to a point toward the quill)
+
+@model("ember_seal", 3.4, PH.MATS, lit=PH.LIT)
+def ember_seal():
+    """The wheel of the Vermilion Bird, laid on the ground: three rings of its plumes, each turning against the last, opening like a flower; the outermost carry the eyes of its train."""
+    mo = {}; bone("root", None, (0, 0, 0))
+    for q, (n, r, L, w, y, sp, lean) in enumerate(((14, 7, 27, 6.4, 2.6, 150, 0.55), (18, 24, 34, 9.0, 1.6, -80, 0.4), (22, 44, 54, 13.5, 0.7, 34, 0.3))):
+        G = bone(f"ring{q}", "root", (0, 0, 0)); t = 0.14 * q; z = f"math.max(0.01, {up(t, t + 0.5, 0.12)} * (1 + 0.12 * (1 - {gone(2.6, 3.3)})))"; mo[G] = {"rotation": [0, f"{T} * {sp} + {60 if sp > 0 else -60} * {up(t, t + 0.7)}", 0], "scale": [z, f"math.max(0.01, {gone(2.7 - 0.15 * q, 3.3 - 0.1 * q)})", z]}
+        for k in range(n):
+            u = circle(360 * k / n); t_ = np.cross(u, [0, 1, 0]); p = u * r + [0, y, 0]; d = u + t_ * lean + [0, 0.05, 0]
+            if q == 2: _train_feather(G, p, d, t_, L, w, n=6)
+            else: _fire_feather(G, p, d, t_, L, w, first=0.4 + q * 0.7, curl=-6, bend=0.6, layers=2)
+        hoop(G, (0, y + 0.5, 0), r, 2.2, 1.6, ("gold", "core", "amber"), 30)
+    I_ = bone("coal", "root", (0, 0, 0)); disc(I_, (0, 0.9, 0), 6.5, 1.8, "core", 5); hoop(I_, (0, 1.2, 0), 8.6, 1.4, 1.6, "gold", 18); mo[I_] = {"scale": hold(0, 0.25, 2.5, 3.2)}
+    _embers(mo, 26, 14, 2.4, 60, 0.05, 2.9)
+    return mo
+
+@model("ember_train", 3.3, PH.MATS, lit=PH.LIT)
+def ember_train():
+    """The train of the Vermilion Bird spread upright, as a peacock's is: plumes with burning eyes standing in a fan from the ground on one side to the ground on the
+    other, two shorter rows before them; it unfolds from the middle outward, shivers, and is blown up and away."""
+    mo = {}; bone("root", None, (0, 0, 0)); O = np.array([0.0, 6.0, 0.0])
+    for q, (n, half, r0, L, w, z) in enumerate(((17, 96, 12, 88, 14.5, 5.0), (14, 88, 10, 60, 11.5, 1.5), (11, 80, 8, 36, 8.4, -2.0))):
+        for i in range(n):
+            f = 2 * i / (n - 1) - 1; a = half * f; b = bone(f"plume{q}_{i}", "root", O + [0, 0, z]); r = math.radians(a); d = np.array([math.sin(r), math.cos(r), 0.0]); L2 = L * (1 - 0.16 * abs(f)) * (1.0 if i % 2 == 0 else 0.9); root = O + d * r0 + [0, 0, z + (0.9 if i % 2 else 0)]; wide = np.array([math.cos(r), -math.sin(r), 0.0])
+            if q < 2: _train_feather(b, root, d + np.array([0, 0, 0.12]), wide, L2, w * (1.0 if q else 1.0), n=(8, 6)[q], first=1.3 - 0.4 * q)
+            else: _fire_feather(b, root, d + np.array([0, 0, 0.05]), wide, L2, w, first=0.4, curl=0, bend=1.5, layers=2)
+            t = 0.05 + 0.24 * abs(f) + 0.07 * q; op = up(t, t + 0.42, 0.05)            # (unfolding: each begins folded up the middle)
+            mo[b] = {"rotation": [f"-6 * math.sin({T} * 190 - {q * 40}) + 30 * (1 - {gone(2.6, 3.25)})", 0, f"({a:.1f}) * (1 - {op}) + math.sin({T} * 900 + {i * 50}) * 0.9 * {hold(0.6, 0.9, 1.5, 2.0, 0)}"], "scale": [f"math.max(0.001, {up(t, t + 0.3)} * {gone(2.55 + 0.2 * abs(f), 3.2)})", f"math.max(0.001, {up(t * 0.5, t * 0.5 + 0.42, 0.08)} * (1 + 0.5 * (1 - {gone(2.5, 3.2)})))", f"math.max(0.001, {up(t, t + 0.3)} * {gone(2.55 + 0.2 * abs(f), 3.2)})"]}
+    H_ = bone("heart", "root", O); disc(H_, O - [0, 0, 3.4], 8.0, 1.8, "core", 5, pitch(90)); hoop(H_, O - [0, 0, 4.0], 10.0, 2.4, 2.0, ("gold", "amber"), 20, F=pitch(90)); mo[H_] = {"scale": hold(0, 0.3, 2.4, 3.0)}
+    _embers(mo, 24, 10, 2.6, 80, 0.05, 2.9)
+    return mo
+
+@model("ember_bloom", 2.6, PH.MATS, lit=PH.LIT)
+def ember_bloom():
+    """The fire it goes up in: a flower of flame thrown up ten blocks - ring within ring of great tongues, the inmost first and straight up, each ring after it lower and
+    wider open - about a stem of three cords wound together, white-hot."""
+    mo = {}; rnd = np.random.default_rng(23); bone("root", None, (0, 0, 0))
+    for q, (n, r, L, w, lean, t0) in enumerate(((5, 6, 152, 27, 0.05, 0.0), (8, 14, 120, 25, 0.24, 0.06), (11, 22, 88, 21, 0.55, 0.12), (14, 31, 62, 16, 1.05, 0.18), (18, 40, 44, 12, 2.4, 0.24))):
+        G = bone(f"whorl{q}", "root", (0, 0, 0)); mo[G] = {"rotation": [0, f"{(70, -46, 34, -26, 20)[q]} * {T}", 0]}
+        for i in range(n):
+            a = 360 * i / n + q * 17; u = circle(a); t_ = np.cross(u, [0, 1, 0]); root = u * r + [0, -5, 0]; b = bone(f"petal{q}_{i}", G, root); z = float(rnd.uniform(0.88, 1.1)); d = D.unit(u * lean + [0, 1, 0]); o = D.unit(u - (u @ d) * d)
+            _tongue(b, root, d, t_, L * z, w, first=-0.6 + 0.4 * q, last=4.2 + 0.2 * q, curl=(-1) ** i * 9, bend=-34 + 5 * q, n=9, t=2.2)
+            for sg in (1, -1): _tongue(b, root + d * L * 0.24 * z + t_ * sg * w * 0.3, d + t_ * sg * 0.3, t_ - d * sg * 0.3, L * 0.46 * z, w * 0.42, first=1.4 + 0.3 * q, last=5, curl=sg * 26, bend=-20, n=6, t=1.4, heart=False)      # (a lesser tongue lying off either side)
+            t = t0 + 0.012 * (i * 5 % n); e1 = gone(1.45 - 0.06 * q, 2.35 - 0.08 * q); ax = np.cross(u, [0, 1, 0]); open_ = f"(-{26 if q else 6} * (1 - {up(t, t + 0.5, 0.1)}) + {10 + 5 * q} * {up(0.5, 2.3)} + 3 * math.sin({T} * 420 + {i * 70}))"
+            mo[b] = {"rotation": [f"{-ax[0]:.3f} * {open_}", 0, f"{ax[2]:.3f} * {open_}"], "position": [0, f"{40 - 6 * q} * (1 - {e1})", 0], "scale": [f"math.max(0.001, {up(t, t + 0.3)} * {e1})", f"math.max(0.001, {up(t, t + 0.34, 0.16)} * (1 + 0.25 * (1 - {e1})))", f"math.max(0.001, {up(t, t + 0.3)} * {e1})"]}
+    S_ = bone("stem", "root", (0, 0, 0)); mo[S_] = {"rotation": [0, f"-{T} * 540", 0], "scale": [f"math.max(0.001, {up(0, 0.2)} * {gone(0.9, 1.6)})", f"math.max(0.001, {up(0, 0.35, 0.1)})", f"math.max(0.001, {up(0, 0.2)} * {gone(0.9, 1.6)})"]}
+    for i in range(3):
+        P = [circle(120 * i + 400 * f) * (13 - 9 * f) + [0, 130 * f, 0] for f in np.linspace(0, 1, 23)]
+        for k in range(22): d = P[k + 1] - P[k]; c = (P[k] + P[k + 1]) / 2; o = D.unit(c * [1, 0, 1]); ww = 8 - 5 * k / 21; box(S_, c, (ww, 2.4, np.linalg.norm(d) * 1.2), frame_of(d, np.cross(o, d)), PH.RAMP[min(3, k // 7)])
+    _embers(mo, 30, 10, 1.6, 120, 0.02, 2.3)
+    return mo
+
+# The second style of the Vermilion Bird's fire (CFG.EMBER_STYLE "flame"): not wings but flame itself, white-gold at the heart.
 @model("flame_plumes", 1.6, PH.MATS, lit=PH.LIT)
 def flame_plumes():
     """Feathers of flame thrown up in two rings, a burning quill down each and barbs that lie close and even along it; between
@@ -784,6 +850,9 @@ def _hexplate(b, c, F, r, t=2.0, lift=1.0, core=True, rnd=None):
     F = np.asarray(F, float); n = F[:, 1]; c = np.asarray(c, float); disc(b, c, r, t, "ink", 3, F); disc(b, c + n * t * 0.35, r * 0.86, t, "scute", 3, F); disc(b, c + n * t * 0.7, r * 0.62, t, "moss", 3, F); disc(b, c + n * t * 1.0 * lift, r * 0.36, t, "scute", 3, F)
     for k in range(6):
         a = math.radians(60 * k); u = F @ np.array([math.cos(a), 0, math.sin(a)]); w = np.cross(u, n); box(b, c + u * r * 0.93 + n * t * 0.5, (r * 0.09 + 0.35, t * 0.8, r * 1.1), np.stack([u, n, w], axis=1), "jade")
+    for k in range(6):                                                                  # (each side's own growth lines, and a rib from every corner to the middle)
+        a = math.radians(60 * k + 30); u = F @ np.array([math.cos(a), 0, math.sin(a)]); w = np.cross(u, n); box(b, c + u * r * 0.55 + n * t * 0.98, (r * 0.62, t * 0.34, r * 0.07 + 0.2), np.stack([u, n, w], axis=1), "ink")
+        if r > 6: a = math.radians(60 * k); u = F @ np.array([math.cos(a), 0, math.sin(a)]); w = np.cross(u, n); box(b, c + u * r * 0.74 + n * t * 0.9, (r * 0.05 + 0.25, t * 0.3, r * 0.74), np.stack([u, n, w], axis=1), "jade" if k % 2 else "moss")
     if core: disc(b, c + n * t * 1.45 * lift, r * 0.13, t * 0.6, "pale", 3, F)
 def _snakehead(b, hc, F, k, jaw=None):
     """The serpent's head at `hc`, looking along F's -z: a broad wedge, brows, slit eyes, fangs, a forked tongue; the lower jaw on its own bone."""
@@ -807,9 +876,9 @@ def black_serpent():
         if i: mo[b] = {"rotation": [f"{PR(f'q{j}')} * {1 - w:.3f} + {PR(f'q{j + 1}')} * {w:.3f}", f"{PR(f'k{j}')} * {1 - w:.3f} + {PR(f'k{j + 1}')} * {w:.3f}", 0]}
         k = bone(f"skin{i}", b, (0, 0, z)); g = float(np.interp(f, [0, 0.06, 0.3, 0.6, 1], [0.62, 0.72, 1.0, 0.8, 0.12])); W = 8.4 * g; c = np.array([0.0, 0, z + LINK / 2]); l = LINK * 1.34
         box(k, c, (W * 1.0, W * 0.62, l), I3, "scute"); box(k, c + [0, 0.06 * W, 0], (W * 0.72, W * 0.9, l), I3, "scute"); box(k, c + [0, -0.36 * W, 0], (W * 0.66, W * 0.32, l), I3, "belly")
-        for q in (-0.27, 0.22):                                                          # the scales: two rows to a link, lapped, each edge caught by the light
-            zz = q * LINK; m = "ink" if (i + (q > 0)) % 2 else "moss"
-            for sg in (1, -1): box(k, c + [sg * 0.46 * W, 0.1 * W, zz], (W * 0.14, W * 0.42, LINK * 0.52), yaw(-10 * sg), m); box(k, c + [sg * 0.27 * W, 0.41 * W, zz], (W * 0.4, W * 0.13, LINK * 0.52), roll(-32 * sg) @ pitch(8), m)
+        for q in (-0.36, -0.03, 0.3):                                                    # the scales: two rows to a link, lapped, each edge caught by the light
+            zz = q * LINK; m = ("ink", "moss", "scute")[(i + int(q * 10 + 4) // 3) % 3]
+            for sg in (1, -1): box(k, c + [sg * 0.46 * W, 0.1 * W, zz], (W * 0.14, W * 0.42, LINK * 0.4), yaw(-12 * sg), m); box(k, c + [sg * 0.27 * W, 0.41 * W, zz], (W * 0.4, W * 0.13, LINK * 0.4), roll(-32 * sg) @ pitch(8), m)
         box(k, c + [0, 0.53 * W, 0], (W * 0.2, W * 0.16, l * 0.8), pitch(6), "jade")
         for sg in (1, -1): box(k, c + [sg * 0.49 * W, -0.16 * W, 0], (W * 0.07 + 0.2, W * 0.07 + 0.2, l), I3, "jade")                       # (a jade line down each flank)
         if i % 2 == 0 and g > 0.3: D.chain(k, c + [0, 0.5 * W, 0], (0, 1, 0.9), (1, 0, 0), (W * 0.24, W * 0.18, W * 0.07), (W * 0.2, W * 0.15, W * 0.06), (W * 0.26, W * 0.26, W * 0.24), 0, 14, ("ink", "jade", "pale"))
@@ -838,11 +907,16 @@ def black_tortoise():
         for sz in (-1, 1):
             r0 = np.array([sx * 18.5, 18, sz * 19 - 1.0]); L = bone(f"leg{'L' if sx > 0 else 'R'}{'F' if sz < 0 else 'B'}", B if sz < 0 else H, r0); path = [r0 + [0, 2, 0], r0 + [sx * 4.5, -6, sz * 2.5], r0 + [sx * 6, -15.5, sz * 2 - 1.5]]; D.rod(L, path, 5, (12.5, 11), (12.5, 11.5), (1, 0, 0), ("skin", "skin", "scute", "scute", "skin")); ft = path[-1]
             for q in range(3): box(L, path[1] + [sx * (3.4 - q * 0.2), 2.5 - q * 3.6, -2.0 * 1], (6.4, 3.2, 9.4), roll(-16 * sx), ("moss", "scute", "moss")[q])
+            for q in range(6):                                                              # (hide of lapped scales down the front and the outside)
+                f = q / 5; c = np.array(path[0]) * (1 - f) + np.array(path[2]) * f + [sx * 1.6 * math.sin(3.14 * f), 0, 0]
+                for w_ in (-1, 0, 1): box(L, c + [w_ * 3.7, 0, -6.2 + 0.4 * abs(w_)], (3.9, 3.6, 1.5), pitch(-14) @ roll(6 * w_), ("moss", "scute", "ink")[(q + w_) % 3]); box(L, c + [sx * 6.3, -1.2, w_ * 3.6], (1.4, 3.4, 3.8), roll(-12 * sx), ("scute", "moss", "ink")[(q + w_) % 3])
             box(L, ft + [0, -1.0, -1.2], (13, 3.4, 14.5), I3, "skin")
             for q in (-1, 0, 1): D.chain(L, ft + [q * 4.0, -0.6, -7.4], (q * 0.16, -0.18, -1), (1, 0, 0), (3.2, 2.4, 1.0), (2.8, 2.0, 0.9), (2.6, 2.4, 2.0), 0, 0, ("claw",) * 3)
             if sz < 0: mo[L] = {"rotation": [f"-46 * {up(0.4, 0.72)} * (1 - {up(0.8, 0.9)})", 0, f"{-sx} * 10 * {up(0.4, 0.72)} * (1 - {up(0.8, 0.9)})"]}
     N = bone("neck", B, (0, 20, -26)); hc = np.array([0, 30.0, -47.0]); D.rod(N, [(0, 19, -22), (0, 21, -33), hc + [0, -2, 5]], 6, (15, 9.5), (13, 9), (1, 0, 0), ("skin", "scute", "skin", "scute", "skin", "skin"))
     for k in range(4): box(N, (0, 27.0 + 1.6 * k, -27.5 - 4.4 * k), (4.2 - 0.5 * k, 3.4, 3.6), pitch(35), "jade" if k % 2 else "moss")
+    for k in range(6):
+        for sg in (1, -1): f = k / 5; c = np.array([0, 20.0, -24.0]) * (1 - f) + (hc + [0, -1, 6]) * f; [box(N, c + [sg * (6.9 - 2.0 * f), 1.8 - 3.2 * q, 0], (1.4, 3.2, 3.9), yaw(-12 * sg) @ pitch(26), ("moss", "ink", "scute")[(k + q) % 3]) for q in range(3)]
     Hd = bone("head", N, hc + [0, 0, 5]); q = lambda x, y, z: hc + np.array([x, y, z], float); jw = bone("tjaw", Hd, q(0, -3, 2))
     box(Hd, q(0, 0.6, 0.6), (12.0, 9.4, 11), I3, "skin"); box(Hd, q(0, 1.0, -6.0), (9.4, 7.4, 6.6), pitch(-10), "skin"); box(Hd, q(0, 0.7, -9.6), (7.2, 5.8, 5.0), pitch(-14), "skin"); box(Hd, q(0, 5.4, -1.2), (9.6, 3.0, 12), pitch(-6), "scute"); box(Hd, q(0, 0.6, -12.2), (5.4, 4.4, 2.4), pitch(-20), "skin"); box(Hd, q(0, -2.0, -13.7), (3.0, 3.6, 1.8), pitch(-14), "claw"); box(Hd, q(0, -4.1, -13.6), (1.5, 2.2, 1.2), pitch(12), "claw"); [box(Hd, q(1.3 * z, 2.7, -12.2), (0.8, 0.6, 0.9), I3, "ink") for z in (1, -1)]
     box(jw, q(0, -5.2, -3.4), (8.8, 2.8, 12), pitch(3), "belly"); box(jw, q(0, -4.0, -10.0), (5.4, 2.0, 4.4), pitch(-6), "skin"); box(jw, q(0, -3.5, -11.9), (3.6, 1.6, 1.6), pitch(-10), "claw"); box(jw, q(0, -3.6, -4.0), (7, 0.8, 10), I3, "mouth"); mo[jw] = {"rotation": [f"{up(0.35, 0.6)} * 22 * (1 - {up(0.86, 1.0)}) + {up(1.05, 1.25)} * 22 * {gone(1.9, 2.2)}", 0, 0]}
@@ -885,6 +959,10 @@ def jade_spires():
         t = 0.03 * i
         for q in range(4): a = rnd.uniform(0, 360); u = circle(a); s_ = rnd.uniform(3, 6); box(sink, r0 + u * w * 0.8 + [0, 4.6, 0], (s_, s_ * 0.7, s_), yaw(a) @ roll(30), "rock" if q else "moss")
         mo[sink] = {"position": [0, f"-{L + 8:.0f} * (1 - {up(t, t + 0.16, 0.16)}) - {L + 8:.0f} * (1 - {gone(1.35 + 0.02 * i, 1.85)})", 0], "scale": f"math.max(0.001, {up(t, t + 0.03)} * {gone(1.84, 1.88)})"}; mo[b] = {"rotation": [f"math.sin({T} * 2200) * 1.4 * {gone(0.16 + t, 0.5)}", 0, 0]}
+        for q in range(5):                                                               # lesser crystals crowding its foot, leaning away from it
+            u = circle(72 * q + 31 * i); h_ = w * float(rnd.uniform(0.9, 1.9)); d2 = D.unit(u * float(rnd.uniform(0.35, 0.8)) + [0, 1, 0]); p2 = r0 + u * w * 0.72 + [0, 2.5, 0]; F2 = frame_of(d2, np.cross(d2, [0.2, 0, 1]))
+            for z, (ww2, m, m2) in enumerate(((0.34, "ink", "scute"), (0.27, "scute", "moss"), (0.17, "jade", "jade"))): c = p2 + d2 * h_ * (0.17 + 0.33 * z); box(sink, c, (w * ww2, w * ww2, h_ * 0.4), F2, m); box(sink, c, (w * ww2, w * ww2, h_ * 0.39), F2 @ roll(45), m2)
+            box(sink, p2 + d2 * h_ * 1.04, (w * 0.08, w * 0.08, h_ * 0.2), F2 @ roll(20), "pale")
     for k in range(16):
         a = k * 137.5; r = 8 + k; p = np.array([math.cos(a) * r, 6, math.sin(a) * r]); b = bone(f"chip{k}", "root", p); s_ = rnd.uniform(1.4, 3.2); box(b, p, (s_, s_ * 1.6, s_), roll(30) @ pitch(40), ("rock", "jade", "ink", "pale")[k % 4]); h_ = rnd.uniform(26, 58); q = f"math.clamp(({T} - 0.04) / 0.95, 0, 1)"; mo[b] = {"position": [f"{math.cos(a) * 26:.1f} * {q}", f"{h_:.0f} * 4 * {q} * (1 - {q})", f"{math.sin(a) * 26:.1f} * {q}"], "rotation": [f"{T} * {300 + 30 * k}", f"{T} * 200", 0], "scale": f"math.max(0.001, {up(0.03, 0.08)} * {gone(0.7, 1.0)})"}
     return mo
@@ -929,6 +1007,7 @@ def shell_dome():
     for j, ray in rays.items(): mo[ray] = {"scale": f"math.max(0.001, ({T} > 0.9 && {T} < 4.7 ? 0.972 + 0.036 * math.clamp(math.sin({T} * 300 - {j * 32}) * 2.2 - 0.9, 0, 1) : 0.001))"}      # (sunk in the seam but where the light is passing)
     G = bone("ground", "root", (0, 0, 0)); hoop(G, (0, 0.6, 0), 56.5, 2.6, 1.4, "jade", 36); hoop(G, (0, 0.5, 0), 59.5, 2.4, 1.0, "scute", 36, phase=5); hoop(G, (0, 0.5, 0), 52.6, 0.9, 0.8, "pale", 36)
     for k in range(12): u = circle(k * 30); box(G, u * 63.5 + [0, 0.45, 0], (6.5, 0.8, 2.0), frame_of(np.cross(u, [0, 1, 0]), u), "jade" if k % 2 else "pale")
+    W_ = bone("scutes", "root", (0, 0, 0)); [_hexplate(W_, circle(k * 20) * 73 + [0, 0.8, 0], yaw(-k * 20), 9.6 if k % 2 else 7.6, 1.5, 1.2, True) for k in range(18)]; mo[W_] = {"rotation": [0, f"{T} * 7", 0], "scale": [f"math.max(0.01, {up(0.1, 0.55, 0.06)} * (1 + 0.25 * (1 - {gone(5.0, 5.5)})))", f"math.max(0.01, {gone(5.0, 5.5)})", f"math.max(0.01, {up(0.1, 0.55, 0.06)} * (1 + 0.25 * (1 - {gone(5.0, 5.5)})))"]}      # (scutes lying round it on the ground)
     mo[G] = {"rotation": [0, f"-{T} * 14", 0], "scale": [f"math.max(0.01, {up(0, 0.35)} * (1 + 0.25 * (1 - {gone(5.0, 5.5)})))", f"math.max(0.01, {gone(5.0, 5.5)})", f"math.max(0.01, {up(0, 0.35)} * (1 + 0.25 * (1 - {gone(5.0, 5.5)})))"]}
     return mo
 
@@ -946,7 +1025,7 @@ def shell_shock():
         a = k * 137.5; r_ = 12 + k * 1.6; p = np.array([math.cos(a) * r_, 5, math.sin(a) * r_]); b = bone(f"chip{k}", "root", p); s_ = rnd.uniform(1.3, 3.0); box(b, p, (s_, s_, s_ * 1.4), roll(30) @ pitch(40), ("jade", "rock", "pale")[k % 3]); t = 0.05 + r_ / 130; q = f"math.clamp(({T} - {t:.3f}) / 0.7, 0, 1)"; mo[b] = {"position": [f"{math.cos(a) * 16:.1f} * {q}", f"{rnd.uniform(90, 170):.0f} * {q} * (1 - {q})", f"{math.sin(a) * 16:.1f} * {q}"], "rotation": [f"{T} * {250 + 30 * k}", 0, f"{T} * 220"], "scale": f"math.max(0.001, {up(t, t + 0.05)} * {gone(t + 0.4, t + 0.7)})"}
     return mo
 
-VIEW = {"black_serpent": (120, 20, 1.5, 0), "black_tortoise": (150, 16, 4.2, 26), "jade_spires": (150, 16, 4.6, 26), "shell_dome": (150, 18, 2.9, 24), "shell_shock": (150, 32, 3.2, 6), "flame_vortex": (150, 14, 2.6, 52), "flame_plumes": (150, 26, 2.4, 22), "phoenix_chick": (145, 24, 4.4, 4), "tiger_swipe": (0, 16, 4.2, 0), "storm_cloud": (150, -24, 2.1, 0), "water_stream": (120, 20, 1.5, 0), "sky_bolt": (150, 6, 1.6, 110), "tiger_rift": (155, 6, 3.0, 40), "ember_vortex": (150, 14, 2.4, 54), "black_hole": (150, 14, 5.0, 30), "galaxy": (150, 28, 3.3, 20), "whale": (150, 10, 4.4, 30), "lotus": (150, 30, 5.6, 10), "clock": (155, 8, 3.9, 41), "azure_wave": (150, 24, 4.0, 10), "ember_plumes": (172, 24, 2.4, 20), "tiger_fangs": (150, 24, 4.6, 10)}
+VIEW = {"ember_seal": (150, 34, 2.0, 0), "ember_train": (165, 8, 2.1, 46), "ember_bloom": (150, 14, 1.7, 72), "black_serpent": (120, 20, 1.5, 0), "black_tortoise": (150, 16, 4.2, 26), "jade_spires": (150, 16, 4.6, 26), "shell_dome": (150, 18, 2.9, 24), "shell_shock": (150, 32, 3.2, 6), "flame_vortex": (150, 14, 2.6, 52), "flame_plumes": (150, 26, 2.4, 22), "phoenix_chick": (145, 24, 4.4, 4), "tiger_swipe": (0, 16, 4.2, 0), "storm_cloud": (150, -24, 2.1, 0), "water_stream": (120, 20, 1.5, 0), "sky_bolt": (150, 6, 1.6, 110), "tiger_rift": (155, 6, 3.0, 40), "ember_vortex": (150, 14, 2.4, 54), "black_hole": (150, 14, 5.0, 30), "galaxy": (150, 28, 3.3, 20), "whale": (150, 10, 4.4, 30), "lotus": (150, 30, 5.6, 10), "clock": (155, 8, 3.9, 41), "azure_wave": (150, 24, 4.0, 10), "ember_plumes": (172, 24, 2.4, 20), "tiger_fangs": (150, 24, 4.6, 10)}
 def _sky(im):
     a = np.asarray(im).copy(); bg = (np.abs(a.astype(int) - (10, 16, 36)).sum(-1) < 4); g = np.linspace(0, 1, a.shape[0])[:, None, None]; sky = np.broadcast_to(np.array((104, 134, 172)) * (1 - g) + np.array((66, 78, 88)) * g, a.shape); a[bg] = sky[bg]; return Image.fromarray(a)
 def _strip(name):

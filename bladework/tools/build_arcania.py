@@ -323,6 +323,7 @@ def main():
         merge_player(rp)
         merge_hud(rp)
         import rexdot; rexdot.write(rp)             # (Rex's Masterworks, their own pictures given a body: tools/rexdot.py)
+        import inkmotes; print("mob particles redrawn:", inkmotes.write(rp))      # (their skills' puffs, in our own hand: tools/inkmotes.py)
         geos = patch_w3d(rp)
         jt = joints.patch_rp(rp)
         bump(rp, "RP")

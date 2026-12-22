@@ -88,8 +88,8 @@ def paint(cubes, mats, lit=(), pale=(), side=SIZE, seed=3, light=None, coat=None
     val = np.where(isl, 0.3 + val * 0.72, np.where(isp, 0.14 + val * 0.84, val)); tone = np.digitize(val, (0.2, 0.4, 0.64, 0.88))
     tone = np.where((np.abs(w2 - 0.5) < 0.045) & (w1 > 0.35), np.maximum(0, tone - 1), tone); tone = np.where((w2 > 0.83) & (lam > 0.5), np.minimum(4, tone + 1), tone)          # carved lines, and the lines of light beside them
     rim = (fold < f0 + (f1 - f0) * 0.34) & (lam > 0.46) & (w1 > 0.28); tone = np.where(rim, np.minimum(4, tone + 2), tone); col = pig[mi, tone]
-    glow = np.where((pig[:, 2, 0] > pig[:, 2, 2] + 60)[:, None], np.array([255.0, 214, 112]), PAPER)[mi]; col = np.where((rim & (lam > 0.62) & (w1 > 0.42))[:, None], col * 0.45 + glow * 0.55, col)          # (paper left bare at the edges; of what is red or burning, gold)
-    ink = (fz > 1.05 + 0.5 * (w1 - 0.5)) & (near > 0.36); deep = pig[mi, 0] * 0.42 + SUMI * 0.58; deep = np.where(isl[:, None], pig[mi, 0] * 0.8 + SUMI * 0.2, deep); col = np.where(ink[:, None], deep, col)
+    glow = np.where((pig[:, 2, 0] > pig[:, 2, 2] + 24)[:, None], np.array([255.0, 214, 112]), PAPER)[mi]; col = np.where((rim & (lam > 0.62) & (w1 > 0.42))[:, None], col * 0.45 + glow * 0.55, col)          # (paper left bare at the edges; of what is red or burning, gold)
+    ink = (fz > 1.05 + 0.5 * (w1 - 0.5)) & (near > 0.36); deep = pig[mi, 0] * 0.42 + SUMI * 0.58; deep = np.where(isl[:, None], pig[mi, 0] * 0.8 + SUMI * 0.2, deep); soft = (pig[:, 2] @ (0.3, 0.59, 0.11) > 122)[mi]; deep = np.where(soft[:, None], pig[mi, 1] * 0.55 + pig[mi, 2] * 0.45, deep); col = np.where(ink[:, None], deep, col)          # (in what is pale, a fold is only its own shade)
     atlas[UVy, UVx, :3] = np.clip(col, 0, 255).astype(np.uint8)
     for (i, j), (w, h), (x, y) in zip(faces, rects, at): cubes[i][0].setdefault("_f", {})[j] = (D.FACES[j][0], (x + 0.03, y + 0.03, round(w - 0.06, 2), round(h - 0.06, 2)), D.FACES[j][1])
     for q, _ in cubes: f = q.pop("_f"); q["faces"] = [f[j] for j in range(6)]

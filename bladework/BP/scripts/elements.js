@@ -5,7 +5,7 @@
 //   storm (Storm Blade)       - sparks jump to nearby foes; the art calls lightning down on everything in reach
 //   azure (Azure Dragon Spear) - the tide's water and the storm's lightning together; sneaking twice calls the Azure Dragon
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
-import { beastShock } from "./spectacle.js";
+import { beastShock, spawn3d } from "./spectacle.js";
 import { MolangVariableMap } from "@minecraft/server";
 import { azureCoil } from "./coil.js";
 import { azureFlow } from "./flow.js";
@@ -525,7 +525,7 @@ export function elementSkill(player, st, cur, h) {
     if (!live()) return;
     const l = at(player.location);
     sfx(player, "bw.el_fireblast", 1, 1); sfx(player, "bw.el_flame", 0.8, 0.8); shake(player, 0.7, 0.3);
-    starburst(dim, at(l, 1), 5, th.main); beastShock(dim, "ember", l, 5, null, player);
+    starburst(dim, at(l, 1), 5, th.main); beastShock(dim, "ember", l, 6.5, null, player); spawn3d(dim, "ember_seal", at(l, 0.06), 0.8);
     sprite(dim, "bw:el_firepillar", at(l, 4), 8, 0.9); sprite(dim, "bw:el_ash", at(l, 1.5));                 // a pillar of fire where the wielder stands
     after(3, () => { for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.5; sprite(dim, "bw:el_firepillar", { x: l.x + Math.cos(a) * 2.7, y: l.y + 2.4, z: l.z + Math.sin(a) * 2.7 }, 4.8, 0.7); } });   // and six round it
     for (let i = 0; i < 3; i++) after(1 + i * 2, () => {                                                      // rings of flame racing outward

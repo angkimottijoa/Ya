@@ -28,7 +28,7 @@ def swatch(mat, rnd):
 class _as_tiger:
     """Lends the dragon module this model's materials for the length of a build."""
     def __enter__(s):
-        s.keep = (D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP); D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = MATS, list(MATS), PALE, LIT, swatch, 0.4, (1.15, 1.45, 0.55); s.w = (D.TEX_W, D.TEX_H); D.TEX_W, D.TEX_H = 1024, 1024
+        s.keep = (D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP); D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = MATS, list(MATS), PALE, LIT, swatch, 0.4, (1.15, 1.45, 0.55); s.w = (D.TEX_W, D.TEX_H); D.TEX_W, D.TEX_H = 1024, 2048
     def __exit__(s, *a): D.MATS, D.ORDER, D.PALEMATS, D.LIT, D.swatch, D.PALE_K, D.PALE_EXP = s.keep; D.TEX_W, D.TEX_H = s.w
 
 def grow(root, k):
@@ -220,6 +220,19 @@ def assemble():
         f = bone(f"footH{n}", s, X(sg, Hk)); c1 = count(); limb(f, Hk, A, 5.6, 6, "fur", sg, extra=2); painted(c1, "leg")
         p = bone(f"pawH{n}", f, X(sg, A)); paw(p, A + [0, -2.6, -2.6], 9.6, sg)
     sides2(legs)
+    # its coat stands off it in locks, laid back along the body and lapped like tiles, wearing the same stripes: along the flanks, over the shoulders and haunches, down the backs of the legs
+    c1 = count(); rf = np.random.default_rng(17)
+    for i, (z, y, w, h, ln) in enumerate(SEC):
+        for sg in (1, -1):
+            for j, a in enumerate((78, 52, 27, 2, -24)):
+                r = math.radians(a + float(rf.uniform(-6, 6)) + (12 if i % 2 else 0)); n_ = np.array([sg * math.cos(r) / w, math.sin(r) / h, 0]); n_ = n_ / np.linalg.norm(n_); p = np.array([sg * w * 0.47 * math.cos(r), y + LIFT + h * 0.47 * math.sin(r), z + float(rf.uniform(-0.8, 0.8))]); k = float(rf.uniform(0.75, 1.1))
+                d = np.array([0, -0.28 * abs(math.cos(r)), 1.0]) + n_ * 0.2; wd = np.cross(n_, d); chain(B, p, d, wd, np.array([3.6, 2.2]) * k, np.array([1.1, 0.7]), np.array([3.0, 2.2]) * k, 0, 5, ("fur", "fur"))
+    painted(c1); c1 = count()
+    for sg, n in ((1, "L"), (-1, "R")):
+        for nm, c, rx, ry, rz in ((f"legF{n}", (8.6, 26.5, -8.5), 4.6, 7.4, 6.4), (f"legH{n}", (8.4, 20.5, 26.0), 4.8, 8.2, 7.8)):
+            for q in range(4):
+                for m in range(3): p = X(sg, np.array(c) + [rx * (1 - 0.1 * abs(m - 1)), ry * (0.75 - 0.5 * q), rz * (m - 1) * 0.62]); k = float(rf.uniform(0.8, 1.1)); chain(BONES and nm, p, X(sg, (0.12, -0.75, 0.66)), (0, 0.66, 0.75), np.array([3.8, 2.3]) * k, np.array([1.1, 0.7]), np.array([3.2, 2.4]) * k, 0, 5, ("fur", "fur"))
+    painted(c1, "leg")
     # the tail: leaves the rump low, sweeps out behind and to one side, and curls up into a hook no higher than the shoulders; narrow rings, a dark tip
     path = [(0, 24.5, 32), (0, 20, 38), (0, 13, 43), (0, 7.5, 49.5), (0, 7.5, 56.5), (0, 13.5, 60.5), (0, 20, 58.5), (0, 22.5, 53.5)]; P = D.spline(path, 15); parent = B
     for k in range(4):
@@ -273,7 +286,7 @@ def coat_face(tex, q, face, pack):
     if face[0] == "south": return face                                 # (the ends of a slice are hidden, or plain fur)
     name, (u, v, fw, fh), nl = face; tw, th = int(math.ceil(fw * 2)), int(math.ceil(fh * 2)); level = (int(v) % 256) // D.SW
     if pack[0] + tw > D.TEX_W: pack[0], pack[1], pack[2] = 330, pack[1] + pack[2], 0
-    assert pack[1] + th <= 1024, "the tiger's coat does not fit its texture"
+    assert pack[1] + th <= 2048, "the tiger's coat does not fit its texture"
     x0, y0 = pack[0], pack[1]; pack[0] += tw; pack[2] = max(pack[2], th)
     c = np.array(D.CORN[name], float) * q["s"] / 2; a = (np.arange(tw) + 0.5)[None, :, None] / tw; b = (np.arange(th) + 0.5)[:, None, None] / th
     loc = c[0] + (c[1] - c[0]) * a + (c[3] - c[0]) * b; pos = q["c"] + loc @ q["F"].T
@@ -312,7 +325,7 @@ def build():
                 cubes.append(e)
             if cubes: d["cubes"] = cubes
             bones.append(d)
-    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.bw.white_tiger", "texture_width": 1024, "texture_height": 1024,
+    geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": "geometry.bw.white_tiger", "texture_width": 1024, "texture_height": 2048,
            "visible_bounds_width": 6, "visible_bounds_height": 4, "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]}
     build.cubes = n
     return Image.fromarray(tex, "RGBA"), geo, animation()

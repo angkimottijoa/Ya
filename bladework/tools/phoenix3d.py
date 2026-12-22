@@ -45,7 +45,7 @@ def mass(b, c, s, frame=I3, mat="gold", sg=1):
 def ramp(first, n):
     """n materials running down the flame from `first` (0 = white-hot core) towards the dark ember."""
     return tuple(RAMP[min(len(RAMP) - 1, int(round(first + k * (len(RAMP) - 1 - first) / max(1, n - 0.2))))] for k in range(n))
-DETAIL = 0.67             # how finely each flame is cut: 1 is the full model, less is lighter for a phone or tablet to draw
+DETAIL = 0.85             # how finely each flame is cut: 1 is the full model, less is lighter for a phone or tablet to draw
 def feather(b, root, d, wide, L, w, first=1, sg=1, curl=3.0, bend=0.0, t=0.7, n=5, last=4.4):
     """One feather, a tongue of flame: a thin vane of n cuboids, broadest a third of the way out and pointed at the tip,
     hot at the quill and cooling to red at the tip."""

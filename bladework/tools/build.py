@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 12, 0]
-LABEL = "v6.12"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 13, 0]
+LABEL = "v6.13"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -1242,7 +1242,8 @@ for k_, (n_, t_, (a_, b_, c_), d_) in REX_TEXT.items():
 NAMES3D = {"black_hole": ("Black Hole", "블랙홀"), "galaxy": ("Galaxy", "은하"), "whale": ("Whale", "고래"), "lotus": ("Lotus", "연꽃"), "clock": ("Clock", "시계"), "azure_wave": ("Azure Breakers", "청룡의 파도"),
            "ember_plumes": ("Vermilion Plumes", "주작의 깃"), "tiger_fangs": ("Tiger's Fangs", "백호의 이빨"), "tiger_rift": ("Tiger's Rift", "백호의 균열"), "tiger_swipe": ("Tiger's Claws", "백호의 발톱"), "ember_vortex": ("Vermilion Whirl", "주작의 회오리"),
            "phoenix_chick": ("Vermilion Fledgling", "작은 주작"), "storm_cloud": ("Thunderhead", "먹구름"), "sky_bolt": ("Lightning", "벼락"), "phoenix": ("Vermilion Bird", "주작"), "flame_plumes": ("Vermilion Flames", "주작의 불꽃"), "flame_vortex": ("Vermilion Firestorm", "주작의 불기둥"),
-           "black_tortoise": ("Black Tortoise", "현무"), "jade_spires": ("Jade Spires", "비취 바위"), "shell_dome": ("Tortoise's Shell", "현무의 등껍질"), "shell_shock": ("Shell Wave", "등껍질 파동")}
+           "black_tortoise": ("Black Tortoise", "현무"), "jade_spires": ("Jade Spires", "비취 바위"), "shell_dome": ("Tortoise's Shell", "현무의 등껍질"), "shell_shock": ("Shell Wave", "등껍질 파동"),
+           "ember_seal": ("Vermilion Wheel", "주작의 깃바퀴"), "ember_train": ("Vermilion Train", "주작의 꽁지깃"), "ember_bloom": ("Vermilion Bloom", "주작의 불꽃송이")}
 NAMES3D.update(spectacle3d.RX.NAMES)                                                                                       # (and what Rex's Masterworks call up: tools/rexfx3d.py)
 for n_ in ("azure_wave", "tiger_fangs", "tiger_rift", "tiger_swipe", "storm_cloud", "sky_bolt"):                             # (painted now: tools/azureart.py, tools/tigerart.py)
     NAMES3D.pop(n_); [os.remove(f_) for f_ in (os.path.join(RP, "models", "entity", f"bw_{n_}.geo.json"), os.path.join(RP, "textures", "entity", f"bw_{n_}.png"), os.path.join(RP, "animations", f"bw_{n_}.animation.json"))]
