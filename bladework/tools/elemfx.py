@@ -1071,7 +1071,7 @@ def stroke_azure_tide(frame=0, kind="cut", seed=0, grow=False):
         lo_, hi_ = AZ_GROW[frame]; A0, A1 = A0 + lo_ * 150.0, A0 + hi_ * 150.0      # its ends re-tapered each frame (never a cut edge), the tip's foam riding the head
     u = (ang - A0) / (A1 - A0); span = (u >= 0) & (u <= 1.0)
     ph_ = 0.9 * frame if grow else 0.0                                                     # (and its strands writhing from frame to frame)
-    NAVY_, ROYAL, CYAN_, PALE = (11, 31, 79), (31, 95, 208), (63, 192, 240), (191, 244, 255)
+    NAVY_, ROYAL, CYAN_, PALE = waterstyle.NAVY, waterstyle.BASE, waterstyle.HI, waterstyle.SKYC
     def put(m, col): img[m, :3] = col; img[m, 3] = 255
     LINE = [0.6, 1.0, 1.0, 1.0, 0.9, 0.75, 0.4][frame]
     U0 = 0.0 if grow else [0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0][frame]                                         # (the first frame: a short line, at the point)
@@ -1266,7 +1266,7 @@ def stroke_tiger(frame=0, kind="cut", seed=0):
     out[:4, :, 3] = 0; out[-4:, :, 3] = 0; out[:, :4, 3] = 0; out[:, -4:, 3] = 0
     return out
 
-STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 128, "tide": 256, "ember": 256, "storm": 160, "storm_body": 192, "frost": 160, "tiger": 256, "tiger_great": 256}        # pixels across; the water is the most finely drawn
+STROKE_SIZE = {"azure": 256, "azure_great": 256, "azure_twin": 256, "azure_mosaic": 256, "azure_streak": 256, "azure_flood": 256, "azure_wall": 208, "tide": 256, "ember": 256, "storm": 160, "storm_body": 192, "frost": 160, "tiger": 256, "tiger_great": 256}        # pixels across; the water is the most finely drawn
 AZ_ANIM = {"azure": lambda k: stroke_azure_tide(k, grow=True), "azure_great": lambda k: stroke_azure_tide(k, "great", grow=True),
            "azure_twin": lambda k: stroke_azure_tide(k, "twin", grow=True), "azure_streak": lambda k: stroke_azure_tide(k, grow=True)}
 def strokes(folder):
@@ -1274,10 +1274,11 @@ def strokes(folder):
     TIDE = ("azure", "azure_great", "azure_twin", "azure_streak", "tide")                 # (all drawn as the one water cut the owner chose)
     for el, paint in (("azure", stroke_azure_tide), ("azure_great", lambda k: stroke_azure_tide(k, "great")), ("azure_twin", lambda k: stroke_azure_tide(k, "twin")), ("azure_mosaic", stroke_azure_mosaic), ("azure_streak", stroke_azure_tide), ("tide", lambda k: stroke_azure_tide(k, "cut", 1)), ("ember", stroke_ember), ("storm", stroke_storm), ("storm_body", stroke_storm_body), ("frost", stroke_frost)):
         SN = STROKE_SIZE[el]; xx, yy, r, a, t, on = _polar()
+        if el == "azure_mosaic": continue                                                   # (azureart.py)
         if el.startswith("azure") or el == "tide":                              # (painted afresh for every frame: its foam churns and its spray flies)
             if el in AZ_ANIM:                                                           # (and the whole picture each frame, for the Codex's "no cutting" test)
                 _save(sheet([paint(k) for k in range(len(REVEAL))]), folder, "bw_el_stroke_" + el + "_full")
-                _save(sheet([AZ_ANIM[el](k) for k in range(len(REVEAL))]), folder, "bw_el_stroke_" + el); continue
+                continue                                                                    # (the cut itself, drawn as it goes: azureart.py. This older painting of it, whole, is what the coil's and the dragon's water is cut from)
             frames = []
             for k, (lo, hi) in enumerate(REVEAL):
                 f = paint(k); tt = (a + SPAN / 2) / SPAN
@@ -1327,7 +1328,7 @@ def build(rp, particle):
     flame(folder); flame_variants(folder); lick(folder); surge(folder); lance(folder); DRAGON = dragon(folder); firepillar(folder); wave(folder); geyser(folder); bolts(folder); ice(folder); small(folder)
     import waterstyle                                                                    # (all the water drawn as the Azure Dragon's cut is)
     waterstyle.SCALE = 2                                                                 # (the small water sprites drawn at twice their size: finer lines)
-    for n_, fn_ in (("bw_el_wave", waterstyle.wave_frames), ("bw_el_geyser", waterstyle.geyser_frames), ("bw_el_surge", waterstyle.surge_frames), ("bw_el_drop", waterstyle.drop), ("bw_el_bubble", waterstyle.bubble)):
+    for n_, fn_ in (("bw_el_wave", waterstyle.wave_frames), ("bw_el_drop", waterstyle.drop), ("bw_el_bubble", waterstyle.bubble)):
         waterstyle.save(fn_(), os.path.join(folder, n_ + ".png"))
     waterstyle.SCALE = 1
     one = {"minecraft:emitter_rate_instant": {"num_particles": 1}, "minecraft:emitter_lifetime_once": {"active_time": 0.05},
@@ -1365,7 +1366,16 @@ def build(rp, particle):
         upright(f"bw:el_flamev{k}", f"bw_el_flamev{k}", "particles_blend", [f"variable.size*0.33*(1-0.35*{AGE})", f"variable.size*0.5*(1-0.4*{AGE})"], flip(32, 48, 8),
                 motion={"linear_acceleration": [0, 1.0, 0]}, char=True)
     # pillars `size` blocks tall, centred where they are spawned: they shoot up, stand, and thin away
-    for pid, tex, mat in (("bw:el_geyser", "bw_el_geyser", "particles_blend"), ("bw:el_firepillar", "bw_el_firepillar", "particles_blend")):
+    import azureart
+    upright("bw:el_geyser", "bw_el_geyser", "particles_blend", [f"variable.size*{0.5 * azureart.GEYSER_OUT[0] / azureart.GEYSER_OUT[1]:.4f}", "variable.size*0.5"], flip(*azureart.GEYSER_OUT, azureart.N_GEYSER))
+    # lightning from the cloud to the ground, `size` blocks tall, centred where it is spawned; and running `size` blocks along under the cloud
+    for v_ in range(azureart.BOLTS):
+        upright(f"bw:sky_bolt{v_}", f"bw_sky_bolt{v_}", "particles_blend", ["variable.size*0.2*variable.wide", "variable.size*0.5"], flip(azureart.BOLT[0] // 2, azureart.BOLT[1] // 2, azureart.N_BOLT))
+        particle(f"bw:sky_crawl{v_}", dict(one, **{"minecraft:particle_motion_dynamic": {}, "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+            "minecraft:particle_appearance_billboard": {"size": ["variable.size*0.5", f"variable.size*{0.5 * azureart.CRAWL[1] / azureart.CRAWL[0]:.4f}"], "facing_camera_mode": "lookat_direction",
+                "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}, "uv": flip(azureart.CRAWL[0] // 2, azureart.CRAWL[1] // 2, azureart.N_BOLT)},
+            "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex=f"bw_sky_crawl{v_}", material="particles_blend")
+    for pid, tex, mat in (("bw:el_firepillar", "bw_el_firepillar", "particles_blend"),):
         upright(pid, tex, mat, [f"variable.size*0.19*(1-0.4*math.pow({AGE},3))", f"variable.size*0.5*math.clamp({AGE}*7, 0.1, 1)"], flip(48, 128, 6))
     # bolts `size` blocks long, centred where they are spawned; six different shapes flicker through their short life
     upright("bw:el_bolt", "bw_el_bolt", "particles_add", ["variable.size*0.125", "variable.size*0.5"], flip(32, 128, 6), life=0.26)
@@ -1382,9 +1392,9 @@ def build(rp, particle):
     particle("bw:el_surge", dict(one, **{
         "minecraft:particle_motion_dynamic": {},
         "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
-        "minecraft:particle_appearance_billboard": {"size": [f"variable.size*0.5*math.clamp({AGE}*6, 0.25, 1)", "variable.size*0.15"], "facing_camera_mode": "lookat_direction",
-            "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}, "uv": flip(160, 48, 6)},
-        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, late]}}), tex="bw_el_surge", material="particles_blend")
+        "minecraft:particle_appearance_billboard": {"size": ["variable.size*0.5", f"variable.size*{0.5 * azureart.SURGE_OUT[1] / azureart.SURGE_OUT[0]:.4f}"], "facing_camera_mode": "lookat_direction",
+            "direction": {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}, "uv": flip(*azureart.SURGE_OUT, azureart.N_SURGE)},      # (it runs out, rears and falls in the picture itself)
+        "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, 1]}}), tex="bw_el_surge", material="particles_blend")
     particle("bw:el_lance", dict(one, **{
         "minecraft:particle_motion_dynamic": {},
         "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
@@ -1422,8 +1432,9 @@ def build(rp, particle):
     # the cut: a painted arc lying in the plane of the cut (normal n), drawn tail to head and wiped, turning as it goes -
     # the same mechanics as the ordinary stroke (bw:stroke_body), but a picture of its own for each element, in full colour
     strokes(folder)
-    import waterstyle; waterstyle.save(waterstyle.flood_frames(), os.path.join(folder, "bw_el_stroke_azure_flood.png"))     # (the flood spreading over the ground)
-    waterstyle.save(waterstyle.wall_frames(), os.path.join(folder, "bw_el_stroke_azure_wall.png"))                          # (and its breaking wave, standing up)
+    import waterstyle
+    import azureart; azureart.write_all(folder)                                             # (the cut, the thrust, the column, the wall of water and the lightning)
+    new_ = {"azure" + ("" if k == "cut" else "_" + k): azureart.N_STROKE for k in azureart.KINDS} | {"azure_wall": azureart.N_WALL, "azure_flood": azureart.N_FLOOD}
     for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "azure_streak", "azure_flood", "azure_wall", "tide", "ember", "storm", "storm_body", "frost", "azure_full", "azure_great_full", "azure_twin_full", "azure_streak_full"):
         particle("bw:el_stroke_" + el, dict(one, **{
             "minecraft:particle_motion_dynamic": {},
@@ -1431,8 +1442,7 @@ def build(rp, particle):
             "minecraft:particle_initial_spin": {"rotation": "variable.rot", "rotation_rate": "variable.rate"},
             "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "direction_z",
                 "direction": {"mode": "custom", "custom_direction": ["variable.nx", "variable.ny", "variable.nz"]},
-                "uv": {"texture_width": STROKE_SIZE[el.replace("_full", "")] * len(REVEAL), "texture_height": STROKE_SIZE[el.replace("_full", "")], "flipbook": {
-                    "base_UV": [0, 0], "size_UV": [STROKE_SIZE[el.replace("_full", "")]] * 2, "step_UV": [STROKE_SIZE[el.replace("_full", "")], 0], "max_frame": len(REVEAL), "stretch_to_lifetime": True}}},
+                "uv": flip(azureart.OUT, azureart.OUT, new_[el]) if el in new_ else flip(STROKE_SIZE[el.replace("_full", "")], STROKE_SIZE[el.replace("_full", "")], len(REVEAL))},
             "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}),
             tex="bw_el_stroke_" + el, material="particles_add" if el == "storm" else "particles_blend")
     burst(12, "math.random(2.5,6)", [0, -13, 0], 1.2, "math.random(0.35,0.7)", 0.11, "bw_el_drop")                    # spray, falling back
@@ -1443,11 +1453,6 @@ def build(rp, particle):
     for n_, (fn_, w_, h_, nf_, nv_, face_) in firebits.EMBERS.items():
         rows_ = fn_()
         for v_ in range(nv_): _save(rows_[v_ * h_:(v_ + 1) * h_], folder, f"bw_el_f_{n_}{v_}")
-    waterstyle.SCALE = 2                                                                 # the cut's debris: each piece its own shape, and each in a few variants
-    for n_, (fn_, w_, h_, nf_, nv_, face_) in waterstyle.DEBRIS.items():
-        rows_ = fn_()
-        for v_ in range(nv_): waterstyle.save(rows_[v_ * h_ * 2:(v_ + 1) * h_ * 2], os.path.join(folder, f"bw_el_d_{n_}{v_}.png"))
-    waterstyle.SCALE = 1
     import tigerstyle; tigerstyle.write(folder)                                         # the White Tiger's pieces (steel, wind, fur, stripes...)
     import tigermark; tigermark.write(folder)                                           # (and its claw mark, one gash: three make a swipe)
     waterstyle.SCALE = 2; _bk = waterstyle.breaker_frames(); waterstyle.SCALE = 1
@@ -1480,9 +1485,9 @@ def build(rp, particle):
                 "minecraft:particle_appearance_tinting": {"color": ([1, 1, 1] if n_ == "smoke" else CHAR_L) + [f"math.clamp((1-{AGE})*{3 if n_ == 'smoke' else 5}, 0, 1)*{0.7 if n_ == 'smoke' else 1}"]}}
             if n_ in ("ember", "cinder", "flare", "smoke"): comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-120, 120)" if n_ == "ember" else "math.random(-30, 30)"}
             particle(f"bw:vermilion_{n_}{v_}", comp_, tex=f"bw_el_f_{n_}{v_}", material="particles_alpha" if n_ == "smoke" else "particles_blend")
-    # the cut's debris (see waterstyle.DEBRIS): thrown along (dx, dy, dz) at `speed`, `size` blocks across, for `life` s;
-    # a fan and a string of beads point the way they are thrown, a crown stands upright, lace lies flat on the ground
-    for n_, (fn_, w_, h_, nf_, nv_, face_) in waterstyle.DEBRIS.items():
+    # the cut's debris (see azureart.BITS): thrown along (dx, dy, dz) at `speed`, `size` blocks across, for `life` s;
+    # a fan points the way it is thrown, a crown stands upright (no drops, no beads: the owner's wish)
+    for n_, (_, (w_, h_), nf_, nv_, face_) in azureart.BITS.items():
         grav_ = {"crown": -2, "fan": -6, "chunk": -9, "beads": -10, "mist": -1.5, "lace": 0, "drop": -14, "puff": -0.8, "scatter": -3, "dissolve": -2.5}[n_]
         drag_ = {"crown": 4, "fan": 3, "chunk": 1.4, "beads": 1.2, "mist": 3.5, "lace": 6, "drop": 0.5, "puff": 2.6, "scatter": 2.5, "dissolve": 2.0}[n_]
         bb_ = {"size": ["variable.size*0.5", f"variable.size*{0.5 * h_ / w_:.4f}"], "facing_camera_mode": face_, "uv": flip(w_, h_, nf_)}
@@ -1496,7 +1501,7 @@ def build(rp, particle):
                 "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
                 "minecraft:particle_appearance_billboard": bb_,
                 "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}
-            if n_ in ("chunk", "mist", "puff"): comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-90, 90)"}
+            if n_ == "puff": comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-90, 90)"}
             particle(f"bw:azure_{n_}{v_}", comp_, tex=f"bw_el_d_{n_}{v_}", material="particles_alpha")
     # the White Tiger's pieces (see tigerstyle.TIGER), thrown the same way; sparks, gusts and stripes point the way they fly
     import tigerstyle

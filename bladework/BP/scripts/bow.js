@@ -31,7 +31,7 @@ world.afterEvents.itemReleaseUse.subscribe(ev => {
     const boosted = t < st.buffUntil;                      // loosed right after a just dodge
     st.bowShot = { t, boosted };
     const drawn = ev.useDuration === undefined ? true : Math.abs(ev.useDuration) > 8;
-    const armed = rpgOn() ? t - st.keyAt <= CFG.KEY_VOLLEY : player.isSneaking;
+    const armed = player.isSneaking || t - st.keyAt <= CFG.KEY_VOLLEY;
     if (!armed || (!st.free && st.gauge < CLASSES.bow.cost) || !drawn) return;
     st.keyAt = -999;
     if (!st.free) st.gauge -= CLASSES.bow.cost;

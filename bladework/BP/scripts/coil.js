@@ -7,9 +7,8 @@ import { MolangVariableMap, system } from "@minecraft/server";
 import { showLines } from "./overlay.js";
 import { COIL } from "./coil_data.js";
 import { CFG } from "./config.js";
-import { alive, facing, rightOf, after, sfx, shake, effect, hurl, elementStroke } from "./util.js";
+import { alive, facing, rightOf, after, sfx, shake, effect, hurl, elementStroke, waterBit } from "./util.js";
 
-const V = { crown: 3, fan: 3, chunk: 3, beads: 3, mist: 2, lace: 2, drop: 6, puff: 6, scatter: 4, dissolve: 3 };
 const W8 = { main: 1, second: 0.7, thread: 0.4, hmain: 1, hsecond: 0.7, hthread: 0.4 };            // (how much each strand throws)
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -57,19 +56,8 @@ export function azureCoil(player, st, cur, h, base) {
   const THIN = { drop: 0.45, mist: 0.3, scatter: 0.25, puff: 0.15 };       // (a budget: so many pieces fly that some of the commonest are let go, for the frame rate)
   const piece = (kind, p, d, size, speed, life) => {
     if (Math.random() < (THIN[kind] ?? 0)) return;
-    if (kind === "breaker") {              // (no white hooked crests: where water would break off, it scatters as spray and drops)
-      piece("scatter", p, d, size * 0.9, speed, life);
-      if (Math.random() < 0.6) piece("drop", p, jit(d, 0.5), rnd(0.2, 0.36), speed * 1.8 + 1, life + 0.15);
-      return;
-    }
     if (p.y < floorY + 0.05) p = { x: p.x, y: floorY + 0.05, z: p.z };
-    const n = nrm(d);
-    try {
-      const v = new MolangVariableMap();
-      v.setFloat("variable.dx", n.x); v.setFloat("variable.dy", n.y); v.setFloat("variable.dz", n.z);
-      v.setFloat("variable.speed", speed); v.setFloat("variable.size", size); v.setFloat("variable.life", life);
-      dim.spawnParticle(kind === "breaker" ? (Math.random() < 0.5 ? "bw:azure_breaker" : "bw:azure_breaker_l") : `bw:azure_${kind}${Math.floor(Math.random() * V[kind])}`, p, v);
-    } catch { /* particle unavailable */ }
+    waterBit(dim, kind, p, d, size, speed, life);
   };
   // a strand at tick k, at s: where it is, the way out from its rings, and how it moves (blocks/s)
   const sample = (S, k, s) => {
@@ -280,7 +268,7 @@ export function azureCoil(player, st, cur, h, base) {
     dprev = p; dhead = p; dway = { x: d.x / (Math.hypot(d.x, d.y, d.z) || 1), y: d.y / (Math.hypot(d.x, d.y, d.z) || 1), z: d.z / (Math.hypot(d.x, d.y, d.z) || 1) };
     if (!dragon) return;
     try {
-      dragon.teleport(p, { rotation: { x: 0, y: Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI } });
+      dragon.teleport(p, { rotation: { x: 0, y: 0 } }); dragon.setProperty("bw:yaw", Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI);
       dpitch += (Math.max(-70, Math.min(70, -Math.atan2(d.y, hl) * 57)) - dpitch) * 0.6;      // (its head's own tilt; the body behind follows the way it went)
       dragon.setProperty("bw:pitch", dpitch); dragon.setProperty("bw:gape", dgape); dragon.setProperty("bw:coil", 0); dragon.setProperty("bw:flat", 1);
       if (hist.length > 1) for (let j = 0; j < 7; j++) { dragon.setProperty(`bw:k${j}`, bendAt(j * SEGS / 6 * 0.5625 * dsz) * CFG.DRAGON_COIL); dragon.setProperty(`bw:q${j}`, bendAt(j * SEGS / 6 * 0.5625 * dsz, "el")); }

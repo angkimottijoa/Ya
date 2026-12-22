@@ -192,11 +192,29 @@ export function mark(dimension, loc, size, life) {
 }
 /** One of the elemental sprites (bw:el_...): `size` in blocks, `life` in seconds where the particle uses it. */
 export function sprite(dimension, id, loc, size = 1, life = 0.6) {
+  if (id === "bw:el_drop" || id === "bw:el_bubble") return;                        // (no drops or bubbles are drawn any more, whatever still asks for them)
   try {
     const vars = new MolangVariableMap();
     vars.setFloat("variable.size", size); vars.setFloat("variable.life", life);
     dimension.spawnParticle(id, loc, vars);
   } catch { /* particle unavailable */ }
+}
+/** What each kind of the azure water's debris is drawn as (tools/azureart.py BITS). No drops, beads, bubbles or fine spray fly off it. */
+const BITS = { crown: ["crown", 3, 1], fan: ["fan", 3, 1.25], dissolve: ["fan", 3, 1.35], breaker: ["fan", 3, 1.1], puff: ["puff", 4, 1.2], chunk: ["puff", 4, 1.4] };
+/** A piece of the azure water torn off at `p`, thrown along `d` (blocks a second, for `life` seconds). */
+export function waterBit(dimension, kind, p, d, size, speed, life) {
+  const b = BITS[kind]; if (!b) return; const l = Math.hypot(d.x, d.y, d.z) || 1;
+  try {
+    const v = new MolangVariableMap();
+    v.setFloat("variable.dx", d.x / l); v.setFloat("variable.dy", d.y / l); v.setFloat("variable.dz", d.z / l);
+    v.setFloat("variable.speed", speed); v.setFloat("variable.size", size * b[2]); v.setFloat("variable.life", life);
+    dimension.spawnParticle(`bw:azure_${b[0]}${Math.floor(Math.random() * b[1])}`, p, v);
+  } catch { /* unloaded, or an older pack */ }
+}
+/** Lightning from `y1` down to the ground at `p` (tools/azureart.py bolt); `wide` its breadth. */
+export function skyStroke(dimension, p, y1, wide = 1, life = 0.5) {
+  const h = Math.max(4, y1 - p.y);
+  try { const v = new MolangVariableMap(); v.setFloat("variable.size", h); v.setFloat("variable.wide", wide); v.setFloat("variable.life", life); dimension.spawnParticle("bw:sky_bolt" + Math.floor(Math.random() * 3), { x: p.x, y: p.y + h / 2, z: p.z }, v); } catch { /* particle unavailable */ }
 }
 /** Any of the sprites that lie along a direction (bw:el_surge, bw:el_lance, ...): `length` blocks long through `loc`, pointing along `dir`. */
 export function directed(dimension, id, loc, dir, length, life = 0.4) {

@@ -10,7 +10,7 @@ import { MolangVariableMap } from "@minecraft/server";
 import { CFG } from "./config.js";
 import { beastShock } from "./spectacle.js";
 import { action } from "./living.js";
-import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, elementStroke, wire } from "./util.js";
+import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, elementStroke, wire, waterBit } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
@@ -23,20 +23,25 @@ export const solidAt = (dim, q) => { try { const b = dim.getBlock({ x: Math.floo
 /** The ground under `p` (at most `deep` down). */
 export function groundY(dim, p, deep = 12) { let y = Math.floor(p.y); for (let k = 0; k < deep; k++, y--) if (solidAt(dim, { x: p.x, y: y - 0.5, z: p.z })) return y; return Math.floor(p.y); }
 
-const KINDS = { crown: 3, fan: 3, chunk: 3, beads: 3, mist: 2, lace: 2, drop: 6, puff: 6, scatter: 4, dissolve: 3 };
-/** A piece of the azure water's foam (tools: bw:azure_<kind>N) thrown from `p` along `d`. */
-export function foam(dim, kind, p, d, size, speed, life) {
-  const n = nrm(d);
-  try {
-    const v = new MolangVariableMap();
-    v.setFloat("variable.dx", n.x); v.setFloat("variable.dy", n.y); v.setFloat("variable.dz", n.z);
-    v.setFloat("variable.speed", speed); v.setFloat("variable.size", size); v.setFloat("variable.life", life);
-    dim.spawnParticle(`bw:azure_${kind}${Math.floor(Math.random() * KINDS[kind])}`, p, v);
-  } catch { /* unloaded, or an older pack */ }
-}
+export const foam = waterBit;
 
 const face3 = pl => ({ ...facing(pl), y: 0 }), right3 = f => ({ ...rightOf(f), y: 0 });
 const TAU = 2 * Math.PI, KEYS = 7;
+/**
+ * The model takes its bends at KEYS points and runs them straight between (joint i: tools/dragon3d.py, "follow"). This finds the
+ * points' values from every joint's own wanted bend, so that what adds up down the chain - where each part of it lies - is as near
+ * as it can be: least squares on the summed bends. Worked out once for each length of beast.
+ */
+const FIT = new Map();
+function fitter(J) {
+  if (FIT.has(J)) return FIT.get(J);
+  const H = [], N = KEYS; for (let i = 0; i < J; i++) { const j = Math.min(N - 2, Math.floor(i * (N - 1) / J)), w = (i - j * J / (N - 1)) / (J / (N - 1)), r = Array(N).fill(0); r[j] = 1 - w; r[j + 1] += w; H.push(r); }
+  const S = []; H.forEach((r, i) => S.push(r.map((v, c) => v + (i ? S[i - 1][c] : 0))));                       // (summed down the chain)
+  const M = Array.from({ length: N }, (_, a) => Array.from({ length: 2 * N }, (_, b) => b < N ? S.reduce((s, r) => s + r[a] * r[b], 0) + (a === b ? 0.6 : 0) : +(b - N === a)));
+  for (let a = 0; a < N; a++) { const d = M[a][a]; for (let b = 0; b < 2 * N; b++) M[a][b] /= d; for (let r = 0; r < N; r++) if (r !== a) { const f = M[r][a]; for (let b = 0; b < 2 * N; b++) M[r][b] -= f * M[a][b]; } }
+  const P = Array.from({ length: N }, (_, a) => { const row = Array(J).fill(0); let t = 0; for (let i = J - 1; i >= 0; i--) { for (let b = 0; b < N; b++) t += M[a][b + N] * S[i][b]; row[i] = t; } return row; });
+  FIT.set(J, P); return P;
+}
 export class Stream {
   /** `id`: the model; `joints` of it, `joint` blocks long each at size 1; `size`; it begins at `p`. */
   constructor(dim, id, p, { size = 0.5, joints = 36, joint = 0.5, dragon = false } = {}) {
@@ -44,49 +49,63 @@ export class Stream {
     try { this.ent = dim.spawnEntity(id, p); this.set("bw:size", size); this.set("bw:emerge", 0); if (dragon) { this.set("bw:flat", 1); this.set("bw:sway", 0.25); } } catch { this.ent = null; }
   }
   set(k, v) { try { this.ent?.setProperty(k, v); } catch { /* an older pack */ } }
-  at(s) {
-    const H = this.hist; if (s <= H[0].s) return H[0];
-    for (let j = H.length - 1; j > 0; j--) if (H[j - 1].s <= s) {
-      const a = H[j - 1], b = H[j], q = (s - a.s) / Math.max(1e-6, b.s - a.s);
-      return { s, th: a.th + (b.th - a.th) * q, el: a.el + (b.el - a.el) * q, p: add(a.p, sub(b.p, a.p), q) };
-    }
-    return H[H.length - 1];
-  }
-  /** Degrees a joint, `back` blocks behind the head. */
-  bend(back, key) {
-    const L = this.hist[this.hist.length - 1].s, h = Math.max(0.45, 1.6 * this.joint * this.size), span = L - this.hist[0].s;
-    if (span < 0.3) return 0;
-    const m = Math.min(back, Math.max(0, span - h)), a = Math.max(this.hist[0].s, L - m - h), b = Math.min(L, L - m + h);
-    return Math.max(-30, Math.min(30, (this.at(b)[key] - this.at(a)[key]) / (b - a) * this.joint * this.size * 57.3));
+  /** The point `back` blocks behind the head, along the way it has come (before its beginning: straight on back). */
+  behind(back) {
+    const H = this.hist, L = H[H.length - 1].s, s = L - back;
+    if (s <= H[0].s) { const d = H.length > 1 ? nrm(sub(H[1].p, H[0].p)) : this.way; return add(H[0].p, d, s - H[0].s); }
+    let lo = 0, hi = H.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (H[m].s <= s) lo = m; else hi = m; }
+    // (a curve through the points it has been at, not a string of straight lines: no corner ever runs down the body)
+    const p0 = H[Math.max(0, lo - 1)].p, p1 = H[lo].p, p2 = H[hi].p, p3 = H[Math.min(H.length - 1, hi + 1)].p, t = (s - H[lo].s) / Math.max(1e-6, H[hi].s - H[lo].s), t2 = t * t, t3 = t2 * t;
+    const c = k => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3);
+    return { x: c("x"), y: c("y"), z: c("z") };
   }
   /** Where its body is, `u` of the way back from its head (0..1). */
-  body(u) { const L = this.hist.at(-1)?.s ?? 0; return this.hist.length ? this.at(L - u * this.joints * this.joint * this.size).p : this.head; }
+  body(u) { return this.hist.length ? this.behind(Math.min(this.hist.at(-1).s - this.hist[0].s, u * this.joints * this.joint * this.size)) : this.head; }
   /** Its head goes to `p`; the body follows the way it went. */
   go(p) {
     const d = sub(p, this.head), l = len(d);
     if (l > 0.03) {
-      const H = this.hist, wind = (a, near) => { while (a - near > Math.PI) a -= TAU; while (a - near < -Math.PI) a += TAU; return a; };
-      let th = Math.atan2(d.z, d.x); const el = Math.atan2(d.y, Math.hypot(d.x, d.z));
-      th = -th; if (H.length) th = wind(th, H[H.length - 1].th);                       // (counter-clockwise seen from above is +)
-      if (!H.length) H.push({ s: 0, th, el, p: { ...this.head } });
-      H.push({ s: H[H.length - 1].s + l, th, el, p: { ...p } });
+      const H = this.hist; if (!H.length) H.push({ s: 0, p: { ...this.head } });
+      H.push({ s: H[H.length - 1].s + l, p: { ...p } });
       const keep = this.joints * this.joint * this.size + 6; while (H.length > 3 && H[H.length - 1].s - H[1].s > keep) H.shift();
       if (this.emerge < 99) { this.emerge += l / (this.joint * this.size); if (this.emerge > this.joints + 1) this.emerge = 99; }
       this.way = nrm(d); this.head = { ...p };
     }
     this.step = l; this.draw(); return this;
   }
+  /** Which way the head looks: smoothed, and - flying nearly straight up or down, when "which way round" says nothing - kept as it was. */
+  aim() {
+    const seg = this.joint * this.size, w = this.hist.length > 1 ? nrm(sub(this.head, this.behind(Math.max(0.6, 2.2 * seg)))) : this.way, h = Math.hypot(w.x, w.z), el = Math.atan2(w.y, h);
+    let az = this.az ?? Math.atan2(w.z, w.x); const seen = Math.atan2(w.z, w.x); let t = seen - az; while (t > Math.PI) t -= TAU; while (t < -Math.PI) t += TAU;
+    const far = Math.abs(t) > 1.7 && Math.abs(el) > 0.9;                                  // (gone over the top: it is upside down now, not turned about)
+    if (this.az === undefined) az = seen; else if (!far) az += t * Math.min(1, Math.max(0, (h - 0.08) * 2.2));
+    this.bank = (this.bank ?? 0) + (Math.max(-26, Math.min(26, t * 57.3 * 1.8)) - (this.bank ?? 0)) * 0.2;
+    this.az = az; this.el = el;
+  }
+  /** The bends (degrees a joint) at KEYS points down the body that lay it, as nearly as can be, along the way it has come. */
+  bends() {
+    const J = this.joints, seg = this.joint * this.size, fit = fitter(J), K = CFG.DRAGON_COIL;
+    // the head's own frame; then joint by joint back down the body: which way is the next one, seen from this one
+    const ca = Math.cos(this.az), sa = Math.sin(this.az), ce = Math.cos(this.el), se = Math.sin(this.el);
+    let F = { x: ca * ce, y: se, z: sa * ce }, Lf = { x: sa, y: 0, z: -ca }, p = this.head, k = [], q = [];
+    for (let i = 0; i < J; i++) {
+      const n = this.behind((i + 1) * seg), v = nrm(sub(p, n)); p = n;
+      const U = cross(F, Lf), f = v.x * F.x + v.y * F.y + v.z * F.z, l = v.x * Lf.x + v.y * Lf.y + v.z * Lf.z, u = v.x * U.x + v.y * U.y + v.z * U.z;
+      const a = Math.atan2(l, f), e = Math.asin(Math.max(-1, Math.min(1, u)));
+      k.push(-a * 57.3); q.push(-e * 57.3);
+      Lf = nrm({ x: Lf.x * Math.cos(a) - F.x * Math.sin(a), y: Lf.y * Math.cos(a) - F.y * Math.sin(a), z: Lf.z * Math.cos(a) - F.z * Math.sin(a) }); F = v;
+    }
+    const at = (row, v) => { let s = 0; for (let i = 0; i < J; i++) s += row[i] * v[i]; return Math.max(-30, Math.min(30, s)); };
+    return fit.map(row => [at(row, k) * K, at(row, q)]);
+  }
   draw() {
     if (!this.ent) return;
-    const w = this.way;
-    try { this.ent.teleport(this.head, { rotation: { x: 0, y: Math.atan2(-w.x, w.z) * 180 / Math.PI } }); } catch { this.ent = null; return; }
-    this.pitch += (Math.max(-88, Math.min(88, -Math.asin(Math.max(-1, Math.min(1, w.y))) * 57.3)) - this.pitch) * 0.7;
-    if (this.id !== "bw:azure_dragon" && this.dragon) this.set("bw:yaw", Math.atan2(-w.x, w.z) * 180 / Math.PI); this.set("bw:pitch", this.pitch); this.set("bw:size", this.size); this.set("bw:emerge", Math.min(99, this.emerge));
-    if (this.dragon) this.set("bw:gape", this.gape);
-    if (this.hist.length > 1) for (let j = 0; j < KEYS; j++) {
-      const back = j * this.joints / (KEYS - 1) * this.joint * this.size;
-      this.set(`bw:k${j}`, this.bend(back, "th") * CFG.DRAGON_COIL); this.set(`bw:q${j}`, this.bend(back, "el"));
-    }
+    this.aim(); const yaw = Math.atan2(-Math.cos(this.az), Math.sin(this.az)) * 180 / Math.PI;
+    try { this.ent.teleport(this.head, { rotation: { x: 0, y: 0 } }); } catch { this.ent = null; return; }
+    this.pitch = Math.max(-90, Math.min(90, -this.el * 57.3));
+    this.set("bw:yaw", yaw); this.set("bw:pitch", this.pitch); this.set("bw:size", this.size); this.set("bw:emerge", Math.min(99, this.emerge));
+    if (this.dragon) this.set("bw:gape", this.gape); if (this.id === "bw:azure_dragon") this.set("bw:bank", this.bank);
+    if (this.hist.length > 1) this.bends().forEach(([k, q], j) => { this.set(`bw:k${j}`, k); this.set(`bw:q${j}`, q); });
   }
   remove() { try { if (alive(this.ent)) this.ent.remove(); } catch { /* gone */ } this.ent = null; }
 }

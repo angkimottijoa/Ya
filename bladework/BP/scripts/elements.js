@@ -11,7 +11,7 @@ import { azureCoil } from "./coil.js";
 import { azureFlow } from "./flow.js";
 import { vermilion } from "./jujak.js";
 import { action } from "./living.js";
-import { now, alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke } from "./util.js";
+import { now, alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke, waterBit } from "./util.js";
 import { CFG } from "./config.js";
 
 const T = (main, alt, deep) => ({ main, alt, deep });
@@ -294,7 +294,7 @@ function azureDragon(player, st, cur, h, th, base) {
     prev = p;
     if (!dragon) return;
     try {
-      dragon.teleport(p, { rotation: { x: 0, y: Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI } });
+      dragon.teleport(p, { rotation: { x: 0, y: 0 } }); dragon.setProperty("bw:yaw", Math.atan2(-d.x / hl, d.z / hl) * 180 / Math.PI);
       dragon.setProperty("bw:pitch", Math.max(-60, Math.min(60, pitch - Math.atan2(d.y, hl) * 57))); dragon.setProperty("bw:size", size);
     } catch { /* gone */ }
   };
@@ -660,33 +660,6 @@ export function elementArc(dim, el, centre, S, T, radius, sweep, big, floorY = c
 }
 
 /**
- * The Azure Dragon's spray, apart from its painted cut: bursts of water (bw:azure_spray) thrown off the arc as the blade
- * passes - outward from the cut and up, a little the way it travels - each flying and falling on its own; and a second,
- * smaller round a few ticks later as the water the cut threw comes down again. `S`, `T` as for elementArc.
- */
-export function azureSpray(dim, centre, S, T, radius, sweep, big) {
-  const turn = Math.min(sweep, 360) * Math.PI / 180, n = Math.max(4, Math.round(turn * radius * 0.9)), k_ = big ? 1.3 : 1;
-  const burst = (a, r, size, speed, life) => {
-    const c = Math.cos(a), s = Math.sin(a);
-    const p = { x: centre.x + (S.x * c + T.x * s) * r, y: centre.y + (S.y * c + T.y * s) * r, z: centre.z + (S.z * c + T.z * s) * r };
-    const out = { x: S.x * c + T.x * s, y: S.y * c + T.y * s, z: S.z * c + T.z * s }, tan = { x: -S.x * s + T.x * c, y: -S.y * s + T.y * c, z: -S.z * s + T.z * c };
-    const d = { x: out.x * 0.75 + tan.x * 0.45 + (Math.random() - 0.5) * 0.4, y: out.y * 0.75 + tan.y * 0.45 + 0.55 + Math.random() * 0.3, z: out.z * 0.75 + tan.z * 0.45 + (Math.random() - 0.5) * 0.4 };
-    const l = Math.hypot(d.x, d.y, d.z) || 1;
-    try {
-      const v = new MolangVariableMap();
-      v.setFloat("variable.dx", d.x / l); v.setFloat("variable.dy", d.y / l); v.setFloat("variable.dz", d.z / l);
-      v.setFloat("variable.speed", speed); v.setFloat("variable.size", size); v.setFloat("variable.life", life);
-      dim.spawnParticle("bw:azure_spray", p, v);
-    } catch { /* particle unavailable */ }
-  };
-  for (let k = 0; k <= n; k++) {
-    const a = turn * k / n;
-    after(Math.floor(k * 3 / (n + 1)), () => burst(a + (Math.random() - 0.5) * 0.15, radius * (1.0 + Math.random() * 0.15), (0.7 + Math.random() * 0.5) * k_, 3 + Math.random() * 3, 0.55 + Math.random() * 0.3));
-    if (k % 2 === 0) after(4 + Math.floor(Math.random() * 4), () => burst(a, radius * (0.85 + Math.random() * 0.3), (0.45 + Math.random() * 0.3) * k_, 1.5 + Math.random() * 2, 0.5 + Math.random() * 0.25));
-  }
-}
-
-/**
  * The white water the Azure Dragon's cut throws off, apart from its painted picture: pieces of different shapes
  * (waterstyle.DEBRIS: crown, fan, chunk, beads, mist, lace), each put where that kind of water would come off the cut
  * and when, as the blade passes along the arc in its three ticks:
@@ -701,7 +674,6 @@ export function azureDebris(dim, centre, S, T, radius, sweep, big, floorY) {
   const turn = Math.min(sweep, 360) * Math.PI / 180, k_ = big ? 1.25 : 1, rnd = (a, b) => a + Math.random() * (b - a);
   const span = Math.round(((sweep > 300 ? 6 : 3) / 20 + 0.2) * 1.25 * 20 * 0.7);          // the ticks the picture takes to sweep the arc (elementStroke's life, to its peak)
   const tickAt = a => Math.min(span, Math.round(span * a / turn));                           // when the blade's edge reaches angle `a`: nothing comes off before it
-  const V = { crown: 3, fan: 3, chunk: 3, beads: 3, mist: 2, lace: 2, drop: 6, puff: 6, scatter: 4, dissolve: 3 };
   const THIN = big ? { drop: 0.2, scatter: 0.15, puff: 0.1 } : { drop: 0.35, scatter: 0.3, puff: 0.25, chunk: 0.3, fan: 0.25 };   // (the skill's spray, at a basic cut's budget)
   const at = (a, r) => ({ x: centre.x + (S.x * Math.cos(a) + T.x * Math.sin(a)) * r, y: centre.y + (S.y * Math.cos(a) + T.y * Math.sin(a)) * r, z: centre.z + (S.z * Math.cos(a) + T.z * Math.sin(a)) * r });
   const dirs = a => { const c = Math.cos(a), s = Math.sin(a); return [{ x: S.x * c + T.x * s, y: S.y * c + T.y * s, z: S.z * c + T.z * s }, { x: -S.x * s + T.x * c, y: -S.y * s + T.y * c, z: -S.z * s + T.z * c }]; };
@@ -709,13 +681,7 @@ export function azureDebris(dim, centre, S, T, radius, sweep, big, floorY) {
   const piece = (kind, p, d, size, speed, life) => {
     if (Math.random() < (THIN[kind] ?? 0)) return;
     if (p.y < floorY + 0.8 && d.y < 0.05) d = { x: d.x, y: 0.05, z: d.z };          // (nothing is thrown down into the floor)
-    const l = Math.hypot(d.x, d.y, d.z) || 1;
-    try {
-      const v = new MolangVariableMap();
-      v.setFloat("variable.dx", d.x / l); v.setFloat("variable.dy", d.y / l); v.setFloat("variable.dz", d.z / l);
-      v.setFloat("variable.speed", speed); v.setFloat("variable.size", size * k_); v.setFloat("variable.life", life);
-      dim.spawnParticle(`bw:azure_${kind}${Math.floor(Math.random() * V[kind])}`, p, v);
-    } catch { /* particle unavailable */ }
+    waterBit(dim, kind, p, d, size * k_, speed, life);
   };
   // The water breaks off in clusters - at the two tips and at one or two places along the way - and only thinly between.
   const knots = [turn, turn * rnd(0.04, 0.14), turn * rnd(0.35, 0.65)]; if (turn > 4) knots.push(turn * rnd(0.7, 0.85));
@@ -970,10 +936,8 @@ export function elementLine(dim, el, from, n, len, big) {
   const mid = pt(0.5), tip = pt(1);
   if (el === "tide") {
     directed(dim, "bw:el_surge", pt(0.55), n, len * 1.3 * size, 0.42);
-    after(1, () => directed(dim, "bw:el_surge", { x: pt(0.5).x, y: mid.y + 0.3 * size, z: pt(0.5).z }, { x: n.x, y: n.y + 0.06, z: n.z }, len * 0.95 * size, 0.36));
-    sprite(dim, "bw:el_bubble", pt(0.1));
-    for (const k of [0.45, 0.75, 1]) sprite(dim, "bw:el_drop", pt(k));
-    after(2, () => { sprite(dim, "bw:el_geyser", { x: tip.x, y: tip.y + 0.4, z: tip.z }, 2.6 * size, 0.45); sprite(dim, "bw:el_drop", tip); });
+    waterBit(dim, "fan", tip, { x: n.x, y: n.y + 0.3, z: n.z }, 1.1 * size, 3, 0.45);
+    after(3, () => waterBit(dim, "puff", tip, { x: -n.x * 0.3, y: 0.8, z: -n.z * 0.3 }, 0.9 * size, 1.4, 0.5));
     return true;
   }
   if (el === "frost") {

@@ -1148,11 +1148,13 @@ subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dragon3d.py"), "--v
 write(os.path.join(RP, "entity", "bw_azure_dragon.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
     "identifier": "bw:azure_dragon", "materials": {"default": "entity_alphatest"},
     "textures": {"default": "textures/entity/bw_azure_dragon"}, "geometry": {"default": "geometry.bw.azure_dragon"},
-    "animations": {"swim": "animation.bw.azure_dragon.swim"}, "scripts": {"animate": ["swim"]},
+    "animations": {"swim": "animation.bw.azure_dragon.swim"}, "scripts": {"pre_animation": dragon3d.smooth(dragon3d.AZURE_SMOOTH), "animate": ["swim"]},
     "render_controllers": ["controller.render.bw.water_dragon"]}}})
 write(os.path.join(BP, "entities", "azure_dragon.json"), {"format_version": "1.21.0", "minecraft:entity": {
     "description": {"identifier": "bw:azure_dragon", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
                     "properties": {"bw:pitch": {"type": "float", "range": [-90.0, 90.0], "default": 0.0, "client_sync": True},
+                                   "bw:yaw": {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True},
+                                   "bw:bank": {"type": "float", "range": [-45.0, 45.0], "default": 0.0, "client_sync": True},
                                    "bw:size": {"type": "float", "range": [0.2, 3.0], "default": 0.7, "client_sync": True},
                                    "bw:coil": {"type": "float", "range": [-20.0, 20.0], "default": 0.0, "client_sync": True},
                                    "bw:sway": {"type": "float", "range": [0.0, 3.0], "default": 1.0, "client_sync": True},
@@ -1171,7 +1173,7 @@ write(os.path.join(BP, "entities", "azure_dragon.json"), {"format_version": "1.2
         "minecraft:breathable": {"breathes_air": True, "breathes_water": True, "breathes_lava": True, "breathes_solids": True, "suffocate_time": -1, "total_supply": 9999},
         "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False},
         "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
-        "minecraft:timer": {"time": 9, "looping": False, "time_down_event": {"event": "bw:despawn"}}},
+        "minecraft:timer": {"time": 14, "looping": False, "time_down_event": {"event": "bw:despawn"}}},
     "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}})
 LANG["entity.bw:azure_dragon.name"] = ("Azure Dragon", "청룡")
 # the flood at the end of the Azure Dragon's art, built as a Blockbench model so it stands up in three dimensions (tools/vfx3d.py)

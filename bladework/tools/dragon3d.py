@@ -20,9 +20,9 @@ from PIL import Image
 from rig import _rot, _mat, flip
 
 # deep, as the water cut is drawn (elemfx.stroke_azure_tide): navy, royal blue, cyan kept for lines and the lit band
-INK, NAVY, COBALT, ROYAL, AZ, AZ2, CY, SKYC, LCY, ICE, ICE2, PERI, WHITE = ((8, 20, 54), (11, 31, 79), (16, 44, 112), (22, 66, 160), (31, 95, 208), (40, 118, 222), (63, 192, 240),
-                                                                           (120, 206, 246), (191, 244, 255), (206, 228, 250), (222, 240, 255), (150, 184, 232), (255, 255, 255))
-MOUTH, GUM = (11, 31, 79), (22, 66, 160)
+INK, NAVY, COBALT, ROYAL, AZ, AZ2, CY, SKYC, LCY, ICE, ICE2, PERI, WHITE = ((13, 20, 44), (17, 34, 76), (20, 44, 92), (27, 67, 126), (32, 82, 146), (47, 103, 163), (124, 178, 206),
+                                                                           (157, 197, 212), (190, 216, 218), (212, 222, 214), (230, 230, 218), (146, 176, 192), (246, 240, 222))
+MOUTH, GUM = (17, 34, 76), (27, 67, 126)
 # material: (darkest, dark, base, light, highlight) - the colours of the author's own picture of the dragon: a body of
 # azure with a broad band of bright cyan along it, royal blue only low down and on the armour, and foam of pure white,
 # ice blue in its shade
@@ -298,9 +298,9 @@ CUT = {"deep": 20, "dark": 28, "mid": 34, "light": 42, "band": 0, "wet": 50, "fo
 # the water as the Azure cut paints it (elemfx.stroke_azure_tide / waterstyle): strands of navy, deep blue and royal blue
 # winding along, a navy gap under each, a broken cyan line on its lit edge and now and then a white glint; foam in white
 # crests rolling over, sky blue in their hollows, royal-blue holes in it
-CUTPAL = {"deep": ((11, 31, 79), (16, 44, 112), (11, 31, 79), (20, 56, 140)), "dark": ((20, 56, 140), (16, 44, 112), (31, 95, 208), (20, 56, 140)),
-          "mid": ((31, 95, 208), (20, 56, 140), (31, 95, 208), (40, 118, 222)), "light": ((31, 95, 208), (40, 118, 222), (52, 140, 232), (31, 95, 208)),
-          "band": ((40, 118, 222), (63, 192, 240), (52, 140, 232), (63, 192, 240)), "wet": ((31, 95, 208), (40, 118, 222), (63, 192, 240), (31, 95, 208))}
+CUTPAL = {"deep": ((17, 34, 76), (20, 44, 92), (17, 34, 76), (22, 52, 106)), "dark": ((22, 52, 106), (20, 44, 92), (32, 82, 146), (22, 52, 106)),
+          "mid": ((32, 82, 146), (22, 52, 106), (32, 82, 146), (47, 103, 163)), "light": ((32, 82, 146), (47, 103, 163), (62, 124, 180), (32, 82, 146)),
+          "band": ((47, 103, 163), (124, 178, 206), (62, 124, 180), (124, 178, 206)), "wet": ((32, 82, 146), (47, 103, 163), (124, 178, 206), (32, 82, 146))}
 
 
 def swatch(mat, rnd):
@@ -310,27 +310,27 @@ def swatch(mat, rnd):
         k = yy / SW * nb + 0.55 * np.sin(2 * np.pi * xx / SW + ph + yy * 0.12) + 0.25 * np.sin(4 * np.pi * xx / SW + ph2)
         b_ = np.floor(k).astype(int); fr = k - b_
         img = pal[np.mod(b_ * 3 + int(ph * 3), len(pal))].copy()
-        img[fr < 0.13] = (11, 31, 79) if mat != "band" else (31, 95, 208)                                     # (the gap under each strand)
+        img[fr < 0.13] = (17, 34, 76) if mat != "band" else (32, 82, 146)                                     # (the gap under each strand)
         lit = (fr > 0.84) & (np.sin(2 * np.pi * 2 * xx / SW + b_ * 1.7 + ph) > -0.3)
-        img[lit] = (63, 192, 240) if mat not in ("band",) else (191, 244, 255)                               # (its broken cyan line)
+        img[lit] = (124, 178, 206) if mat not in ("band",) else (190, 216, 218)                               # (its broken cyan line)
         gl = (fr > 0.84) & (np.sin(2 * np.pi * 3 * xx / SW + b_ * 2.9 + ph2) > 0.85)
-        img[gl] = (255, 255, 255)                                                                             # (a glint)
+        img[gl] = (246, 240, 222)                                                                             # (a glint)
         if mat == "wet":                                                                                      # (foam riding it: a few white flecks)
             for _ in range(4):
-                x, y = int(rnd.integers(0, SW - 3)), int(rnd.integers(0, SW - 2)); img[y:y + 2, x:x + 3] = (255, 255, 255); img[y + 1, x + 1] = (176, 224, 250)
+                x, y = int(rnd.integers(0, SW - 3)), int(rnd.integers(0, SW - 2)); img[y:y + 2, x:x + 3] = (246, 240, 222); img[y + 1, x + 1] = (176, 204, 212)
         return np.clip(img, 0, 255).astype(np.uint8)
     if mat in ("foam", "ice", "belly"):                                                  # foam: white crests rolling over, sky blue in their hollows
-        sky, skyd, pale = np.array((176, 224, 250), float), np.array((120, 186, 236), float), np.array((228, 246, 255), float)
+        sky, skyd, pale = np.array((176, 204, 212), float), np.array((132, 172, 194), float), np.array((226, 228, 216), float)
         n = 4 if mat == "foam" else 3; per = SW / n
         u = np.mod(yy + 3 * np.sin(2 * np.pi * xx / SW + ph) + 1.5 * np.sin(4 * np.pi * xx / SW + ph2), per) / per   # (across one crest: they roll along the part)
         crest = xx % (SW / 2) / (SW / 2)
-        img = np.zeros((SW, SW, 3)); img[:] = (255, 255, 255)
+        img = np.zeros((SW, SW, 3)); img[:] = (246, 240, 222)
         hollow = (u > 0.62 + 0.15 * np.sin(2 * np.pi * crest + ph2)); img[hollow] = sky
         img[hollow & (u > 0.86)] = skyd if mat != "belly" else sky
         img[(u > 0.58) & (u < 0.66) & ~hollow] = pale
         if mat == "foam":
             for _ in range(3):
-                x, y = int(rnd.integers(2, SW - 4)), int(rnd.integers(2, SW - 3)); img[y:y + 2, x:x + 3] = (31, 95, 208)   # (royal-blue holes, as the cut's foam)
+                x, y = int(rnd.integers(2, SW - 4)), int(rnd.integers(2, SW - 3)); img[y:y + 2, x:x + 3] = (32, 82, 146)   # (royal-blue holes, as the cut's foam)
         if mat == "ice": img = img * 0.92 + np.array(ICE2, float) * 0.08
         return np.clip(img, 0, 255).astype(np.uint8)
     return _swatch_old(mat, rnd)
@@ -475,7 +475,7 @@ def build():
         bones.append(d)
     geo = {"format_version": "1.12.0", "minecraft:geometry": [{
         "description": {"identifier": f"geometry.bw.{NAME}", "texture_width": TEX_W, "texture_height": TEX_H,
-                        "visible_bounds_width": 48, "visible_bounds_height": 16, "visible_bounds_offset": [0, 0, 0]},
+                        "visible_bounds_width": 96 if NAME != "water_dragon" else 48, "visible_bounds_height": 72 if NAME != "water_dragon" else 16, "visible_bounds_offset": [0, 0, 0]},
         "bones": bones}]}
     build.cubes = n
     return Image.fromarray(tex, "RGBA"), geo, animation()
@@ -497,11 +497,21 @@ def swim(t, coil=0.0, life=None):
     out["jaw"] = (9 + math.sin(math.radians(t * 300)) * 5, 0, 0)
     out["head"] = (-math.cos(math.radians(t * 190)) * 5, -math.sin(math.radians(t * 150)) * 3, 0)
     return out
+def smooth(props, rate=15):
+    """Molang for a client entity's pre_animation: each property eased towards its new value frame by frame (a property is only told
+    twenty times a second, and would step). Angles (yaw, roll) go the short way round. In its first moments it takes them as they are."""
+    out = [f"variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-{rate} * math.min(query.delta_time, 0.1));"]
+    for p in props:
+        v, q = f"variable.{p}", f"query.property('bw:{p}')"; was = f"({v} ?? {q})"
+        out.append(f"{v} = {was} + math.min_angle({q} - {was}) * variable.ease;" if p in ("yaw", "roll") else f"{v} = {was} + ({q} - {was}) * variable.ease;")
+    return out
+AZURE_SMOOTH = ["yaw", "pitch", "bank", "size", "gape", "emerge"] + [f"{c}{j}" for c in "kq" for j in range(7)]
 def animation():
-    bones = {"dragon": {"rotation": ["query.property('bw:pitch')", 0, 0], "scale": "query.property('bw:size')"},
-             "head": {"rotation": ["-math.cos(query.life_time * 190) * 5", "-math.sin(query.life_time * 150) * 3", 0], "scale": "math.clamp(query.life_time * 3.5, 0.3, 1)"},
+    azure = NAME != "water_dragon"                              # (variable.*: the properties, eased frame by frame - SMOOTH below)
+    bones = {"dragon": {"rotation": ["variable.pitch" if azure else "query.property('bw:pitch')", "variable.yaw - query.body_y_rotation" if azure else 0, 0], "scale": "variable.size" if azure else "query.property('bw:size')"},
+             "head": {"rotation": ["-math.cos(query.life_time * 110) * 3" if azure else "-math.cos(query.life_time * 190) * 5", "-math.sin(query.life_time * 90) * 3 + math.clamp(variable.k0 * 1.6, -14, 14)" if azure else "-math.sin(query.life_time * 150) * 3", "variable.bank" if azure else 0], "scale": "math.clamp(query.life_time * 3.5, 0.3, 1)"},
              # the jaws work as it swims, and gape wide in its first second: the roar
-             "jaw": {"rotation": ["9 + math.sin(query.life_time * 300) * 5 + (query.life_time < 1.0 ? 20 * math.sin(query.life_time * 180) : 0)" + (" + query.property('bw:gape') * 34" if NAME != "water_dragon" else ""), 0, 0]}}
+             "jaw": {"rotation": ["9 + math.sin(query.life_time * 300) * 5 + (query.life_time < 1.0 ? 20 * math.sin(query.life_time * 180) : 0)" + (" + variable.gape * 34" if NAME != "water_dragon" else ""), 0, 0]}}
     for i in range(SEGS):
         k = 0.5 + 0.8 * i / SEGS
         # a wave runs down the chain, up and down and side to side; and each segment swells out of nothing in turn, head
@@ -509,21 +519,28 @@ def animation():
         sw = " * query.property('bw:sway')" if NAME != "water_dragon" else ""                     # (the Azure Dragon's undulation can swell)
         # (the Azure Dragon's head leads: as it dips, its neck and shoulders bend back against the dip, so the body behind
         #  runs on level and follows it down, instead of the whole length swinging up about the head)
-        dip = f" - query.property('bw:pitch') * {1 / 12:.4f} * (1 - query.property('bw:flat'))" if NAME != "water_dragon" and i < 12 else ""
+        dip = f" - variable.pitch * {1 / 12:.4f} * (1 - query.property('bw:flat'))" if azure and i < 12 else ""
         # (the Azure Dragon's body can lie along the way its head has come: bw:k0..k6 are the bend, degrees a joint, at
         #  seven points down it - the script reads them off the path - and bw:flat lays its own resting S-curve straight)
-        follow = ""
-        if NAME != "water_dragon":
+        follow = ""; old = ""; wx = wy = ""
+        if azure:
             j = min(5, i * 6 // SEGS); x0 = j * SEGS / 6; w = (i - x0) / (SEGS / 6)
-            follow = f" + query.property('bw:k{j}') * {1 - w:.3f} + query.property('bw:k{j + 1}') * {w:.3f} - query.property('bw:flat') * {REST_Y[i]:.2f}"
-            if i >= 6: dip += f" - query.property('bw:flat') * {REST[i]:.2f}"
-            dip += f" + query.property('bw:q{j}') * {1 - w:.3f} + query.property('bw:q{j + 1}') * {w:.3f}"       # (and up and down, as its head went)
-        bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}{dip}",
-                                          f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f}{sw} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}{follow}", 0],
+            follow = f" + variable.k{j} * {1 - w:.3f} + variable.k{j + 1} * {w:.3f} - query.property('bw:flat') * {REST_Y[i]:.2f}"
+            dip += f" - query.property('bw:flat') * {REST[i]:.2f} + variable.q{j} * {1 - w:.3f} + variable.q{j + 1} * {w:.3f}"       # (and up and down, as its head went)
+            # Lying along its way, the wave that runs down it is written as headings, not as bends: joint i points H_i off the way,
+            # H growing from nothing at the head, and each joint turns by H_i - H_(i-1). So no part of the wave adds up down the
+            # chain: the body ripples in place about its way, and the tail never swings round with the head's beat.
+            old = " * (1 - query.property('bw:flat'))"; H = lambda q, amp, per: amp * min(1.0, max(0.0, q / 9)) * complex(math.cos(math.radians(per * q)), -math.sin(math.radians(per * q)))
+            for amp, per, rate, off in ((26.0, 21.0, 130, 0), (11.0, 25.0, 130, 70)):
+                z_ = H(i, amp, per) - (H(i - 1, amp, per) if i else 0); term = f" + math.sin(query.life_time * {rate} + {math.degrees(math.atan2(z_.imag, z_.real)) + off:.1f}) * {abs(z_):.2f} * query.property('bw:sway') * query.property('bw:flat')" if abs(z_) > 0.01 else ""
+                if amp > 20: wy = term
+                else: wx = term
+        bones[f"body{i}"] = {"rotation": [f"math.cos(query.life_time * 260 - {i * 24}) * {7.0 * k:.2f}{sw}{old} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_X}{dip}{wx}",
+                                          f"math.sin(query.life_time * 260 - {i * 16}) * {15.0 * k:.2f}{sw}{old} * (1 - math.abs(query.property('bw:coil')) * 0.085) + query.property('bw:coil') * {COIL_Y}{follow}{wy}", 0],
                              "scale": f"math.clamp((query.life_time * 25 - {i * 0.3:.2f}) / 3, 0.01, 1)" if NAME == "water_dragon" else
                                       # (the Azure Dragon can come out of a gate: only so many segments of it are through, `bw:emerge`; the one
                                       #  passing through it swells out from its front edge)
-                                      f"math.clamp(math.min((query.life_time * 25 - {i * 0.3:.2f}) / 3, query.property('bw:emerge') - {i}), 0.01, 1)"}
+                                      f"math.clamp(math.min((query.life_time * 25 - {i * 0.3:.2f}) / 3, variable.emerge - {i}), 0.01, 1)"}
         bones[f"crest{i}"] = {"rotation": [f"math.sin(query.life_time * 420 - {i * 50}) * 6", 0, 0]}
         if i % 2 == 0 and 2 < i < SEGS - 3:
             for n in "LR": bones[f"spray{n}{i}"] = {"rotation": [0, f"math.sin(query.life_time * 400 - {i * 40}) * {'-' if n == 'R' else ''}7", 0]}

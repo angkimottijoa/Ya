@@ -18,8 +18,8 @@ from PIL import Image
 
 # the palette of the Azure Dragon's cut (elemfx.stroke_azure_tide), which every water picture follows: deep navy water,
 # royal blue, cyan only as thin lines, pale blue-white at the very edge; flat white foam with royal-blue holes
-INK = (4, 6, 16); NAVY = (11, 31, 79); DARK = (20, 56, 140); BASE = (31, 95, 208); HI = (63, 192, 240)
-SKYC = (191, 244, 255); WHITE = (255, 255, 255); FOAMSH = (214, 236, 252)
+INK = (13, 20, 44); NAVY = (17, 34, 76); DARK = (22, 52, 106); BASE = (32, 82, 146); HI = (124, 178, 206)      # (the inks of azureart.py: an old woodblock print of the sea)
+SKYC = (190, 216, 218); WHITE = (246, 240, 222); FOAMSH = (206, 220, 214)
 
 
 def _noise(x, y, seed=0):
@@ -240,7 +240,7 @@ def spray_frames(W=48, H=48, N=6, seed=0):
     (royal blue, a cyan line on each, ink outline) with flat white foam on their tips and blue holes in the foam (0-2);
     the fingers thin and part (3); then only foam chunks and teardrops flying apart, shrinking (4-5)."""
     out = []
-    ROYAL, CYAN_ = (31, 95, 208), (63, 192, 240)
+    ROYAL, CYAN_ = BASE, HI
     r0 = random.Random(91 + seed); fingers = [(r0.uniform(-0.75, 0.75), r0.uniform(0.7, 1.0), r0.uniform(0.25, 0.45)) for _ in range(5)]
     drops = [(r0.uniform(-0.9, 0.9), r0.uniform(0.6, 1.0), r0.uniform(1.0, 1.8)) for _ in range(7)]
     for f in range(N):
