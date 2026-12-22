@@ -5,12 +5,13 @@
 //
 // azureFlow: the Azure Dragon Spear's art modifier + attack, the same art as coil.js act for act - the coil wound round
 // the wielder, the horizontal waves, the knot of water at their side, the dragon out of it, the sweeping waves - only
-// that the wielder is free to walk, run, jump and turn all through it. Attack lets the dragon go before its time.
+// that it carries the wielder: a long, fast rush the way they look (pushed along, never moved from place to place, so walls,
+// steps and drops all count), the water wheeling round them and trailing behind. Attack lets the dragon go before its time.
 import { MolangVariableMap } from "@minecraft/server";
 import { CFG } from "./config.js";
 import { beastShock } from "./spectacle.js";
 import { action } from "./living.js";
-import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, elementStroke, wire, waterBit } from "./util.js";
+import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, knock, elementStroke, wire, directed, sprite, waterBit } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
@@ -110,6 +111,20 @@ export class Stream {
   remove() { try { if (alive(this.ent)) this.ent.remove(); } catch { /* gone */ } this.ent = null; }
 }
 
+/** A way through the air: one curve near all of `pts` (a cubic B-spline: neither its direction nor its bend ever jumps), measured along its length. */
+export class Way {
+  constructor(pts) { this.set(pts); }
+  set(pts) {
+    const P = [pts[0], pts[0], ...pts, pts.at(-1), pts.at(-1)], N = 20, S = [], L = [0];
+    for (let i = 0; i + 3 < P.length; i++) for (let j = 0; j < N; j++) {
+      const t = j / N, t2 = t * t, t3 = t2 * t, w = [(1 - t) ** 3 / 6, (3 * t3 - 6 * t2 + 4) / 6, (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6], c = k => w.reduce((s, v, q) => s + v * P[i + q][k], 0);
+      S.push({ x: c("x"), y: c("y"), z: c("z") }); if (S.length > 1) L.push(L.at(-1) + len(sub(S.at(-1), S.at(-2))));
+    }
+    this.S = S; this.L = L; this.length = L.at(-1);
+  }
+  at(s) { const { S, L } = this; let lo = 0, hi = L.length - 1; if (s <= 0) return S[0]; if (s >= L[hi]) return S[hi]; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] <= s) lo = m; else hi = m; } const k = (s - L[lo]) / Math.max(1e-6, L[hi] - L[lo]); return add(S[lo], sub(S[hi], S[lo]), k); }
+}
+
 /** The water of the Azure coil drawn after a moving point. go(p, out): the point is at p, `out` the way out from the middle it turns about. */
 const LIE = -1;                                                       // (which edge of the band is the outer one: the foam's)
 export class Ribbon {
@@ -141,12 +156,24 @@ export class Ribbon {
   end() { for (const a of this.arcs) try { if (a.e?.isValid) a.e.remove(); } catch { /* gone */ } this.arcs = []; }
 }
 
+/**
+ * Pushes the wielder on along `f`, `force` hard: call it every other tick for a rush that holds its speed. It goes up single steps,
+ * lets them stop at a wall and will not carry them out over a deep drop. True while they are being carried.
+ */
+export function drive(player, f, force) {
+  const dim = player.dimension, p = player.location, at = (k, y) => solidAt(dim, { x: p.x + f.x * k, y: p.y + y, z: p.z + f.z * k });
+  if (at(0.9, 1.4) || at(1.6, 1.4)) return false;
+  const step = at(0.9, 0.3) || at(1.7, 0.3); if (step && at(0.9, 2.3)) return false;
+  const q = { x: p.x + f.x * 2.6, y: p.y + 0.6, z: p.z + f.z * 2.6 }, g = groundY(dim, q, 9); if (!step && !solidAt(dim, { ...q, y: g - 0.5 })) return false;
+  knock(player, f, force, step ? 0.42 : 0.03); return true;
+}
+
 const flows = new Map();                                               // player id -> the flow that is running (attack lets the dragon go)
 /** Attack pressed while the water turns: let the dragon go now. */
 export function flowRelease(player) { const f = flows.get(player.id); if (!f || f.k < 14 || f.loosed) return false; f.asked = true; return true; }
 export const flowing = player => flows.has(player.id);
 
-const COILS = 22, WAVES = 74, KNOT = 76, FLOW = 104, FLY = 46;          // (ticks: the coil; the horizontal waves; the knot winding in; the dragon out of it; its flight)
+const COILS = 16, WAVES = 44, KNOT = 46, FLOW = 62, FLY = 42;          // (ticks: the coil; the horizontal waves - the wielder rushes on through both; the knot winding in; the dragon out of it; its flight)
 export function azureFlow(player, st, cur, h, base) {
   const dim = player.dimension, live = () => alive(player) && player.dimension.id === dim.id, run = { k: 0, asked: false, loosed: false };
   flows.set(player.id, run);
@@ -158,16 +185,20 @@ export function azureFlow(player, st, cur, h, base) {
   let c = mid(), last = mid(), vel = { x: 0, y: 0, z: 0 }, ang = -Math.PI / 2, axis = nrm(add(add({ x: 0, y: 0.55, z: 0 }, f0), r0, 0.35)), u = r0, knot = null, K = null;
   const W = new Ribbon(dim, 0.85);
   // each stretch of it breaks like a wave when its time is up: white crests off it, clumps, drops falling
-  W.breaks = a => { if (!a.e) return; foam(dim, Math.random() < 0.5 ? "crown" : "fan", a.at, jit(add(a.out, { x: 0, y: 0.5, z: 0 }), 0.6), rnd(0.9, 1.5), rnd(0.8, 2), rnd(0.35, 0.5)); if (Math.random() < 0.6) foam(dim, "dissolve", a.at, a.way, rnd(1.0, 1.6), rnd(0.6, 1.4), rnd(0.4, 0.55)); foam(dim, "drop", a.at, jit({ x: 0, y: 0.6, z: 0 }, 1.2), rnd(0.2, 0.34), rnd(2, 4), rnd(0.4, 0.6)); };
-  effect(player, "speed", FLOW + 10, 1); effect(player, "jump_boost", FLOW + 10, 1); effect(player, "slow_falling", FLOW + 20, 0); effect(player, "resistance", FLOW + 40, 2);
+  W.breaks = a => { if (!a.e) return; foam(dim, Math.random() < 0.5 ? "crown" : "fan", a.at, jit(add(a.out, { x: 0, y: 0.5, z: 0 }), 0.6), rnd(0.9, 1.5), rnd(0.8, 2), rnd(0.35, 0.5)); if (Math.random() < 0.6) foam(dim, "dissolve", a.at, a.way, rnd(1.0, 1.6), rnd(0.6, 1.4), rnd(0.4, 0.55)); };
+  effect(player, "resistance", FLOW + 40, 2);
   st.iframeUntil = Math.max(st.iframeUntil ?? 0, now() + 10); sfx(player, "bw.el_wave", 1, 0.9);
   const drop = () => { try { if (knot?.isValid) knot.remove(); } catch { /* gone */ } knot = null; };
   const stop = () => { if (flows.get(player.id) === run) flows.delete(player.id); };
-  let point = add(c, r0, 0.8);
+  let point = add(c, r0, 0.8), run_ = f0;
   const step = () => {
     if (!live() || st.cur !== cur) { stop(); drop(); W.end(); return; }
     const k = ++run.k, m = mid(), v = sub(m, last); last = m;
     vel = { x: vel.x * 0.7 + v.x * 0.3, y: vel.y * 0.7 + v.y * 0.3, z: vel.z * 0.7 + v.z * 0.3 };
+    if (k >= 3 && k < WAVES && !run.asked) {                                                  // the rush: it takes hold, runs at full speed, lets go
+      const f = face3(player); run_ = nrm(add(run_, sub(f, run_), 0.45));
+      if (k % 2) { const x = (k - 3) / (WAVES - 3); drive(player, run_, 0.6 + 0.5 * Math.min(1, x * 6) - 0.45 * Math.max(0, x - 0.8) / 0.2); }
+    }
     c = add(c, sub(m, c), 0.6); if (len(sub(m, c)) > 2.5) c = add(m, nrm(sub(c, m)), 2.5);
     const speed = len(vel), fast = Math.min(1, speed / 0.35), way = speed > 0.06 ? nrm({ x: vel.x, y: vel.y * 0.5, z: vel.z }) : null;
     if (k <= WAVES) {
@@ -179,19 +210,19 @@ export function azureFlow(player, st, cur, h, base) {
       const o = add({ x: u.x * Math.cos(ang), y: u.y * Math.cos(ang), z: u.z * Math.cos(ang) }, w, Math.sin(ang)), rise = k <= COILS ? 0.55 : 0.35 * Math.sin(k * 0.23), was = point;
       let p = add(add(add(c, o, R), axis, rise), vel, 3.5); const floor = groundY(dim, m, 4) + 0.35; if (p.y < floor && solidAt(dim, { x: m.x, y: floor - 0.85, z: m.z })) p = { ...p, y: floor };
       point = p; W.go(p, o); const t = nrm(sub(p, was));
-      foam(dim, "drop", p, jit(add(t, o, 0.5), 0.5), rnd(0.2, 0.36), rnd(4, 7), rnd(0.4, 0.65));
-      if (Math.random() < 0.65) foam(dim, "scatter", p, add(t, o, 0.4), rnd(0.9, 1.4), rnd(2, 3.5), rnd(0.4, 0.55)); if (k % 3 === 0) foam(dim, k % 2 ? "puff" : "crown", p, add(o, { x: 0, y: 0.4, z: 0 }), rnd(0.8, 1.3), rnd(1, 2), rnd(0.4, 0.6));
+      if (Math.random() < 0.5) foam(dim, "fan", p, add(t, o, 0.4), rnd(0.9, 1.4), rnd(2, 3.5), rnd(0.4, 0.55)); if (k % 3 === 0) foam(dim, k % 2 ? "puff" : "crown", p, add(o, { x: 0, y: 0.4, z: 0 }), rnd(0.8, 1.3), rnd(1, 2), rnd(0.4, 0.6));
       strike(p, 1.9, base * 0.24, 8); strike(m, 2.6, base * 0.24, 8);
       if (k > COILS && k % 7 === 3) { const rot = -(Math.atan2(o.z, o.x)) * 180 / Math.PI + 90; elementStroke(dim, "azure", add(m, vel, 3), axis, rnd(3.0, 3.7), 0.36, 300, rot, ["cut", "mosaic", "streak", "twin"][Math.floor(k / 7) % 4]); }
       if (k % 5 === 1) sfx(player, "bw.el_swish", 0.7, rnd(0.85, 1.15)); if (k % 13 === 2) sfx(player, "bw.el_wave", 0.6, 0.95 + 0.2 * x);
       if (k % 9 === 4) wire(dim, add(m, jit({ x: 0, y: 0.2, z: 0 }, 4)), jit({ x: 0, y: 0, z: 0 }, 2), rnd(1.2, 2.2), 0.25);
-      if (fast > 0.5 && k % 3 === 0) { const g = { x: m.x, y: floor - 0.29, z: m.z }; if (m.y - g.y < 1.8) foam(dim, "lace", g, nrm({ x: vel.x, y: 0, z: vel.z }), rnd(1.0, 1.6), 0, 0.8); }      // (a wake where they ran)
+      if (fast > 0.4 && k % 3 === 0) { const g = { x: m.x - run_.x * 0.8, y: floor - 0.33, z: m.z - run_.z * 0.8 }, r = right3(run_), s_ = k % 2 ? 1 : -1; if (m.y - g.y < 2.2) foam(dim, "crown", add(g, r, 0.9 * s_), { x: 0, y: 1, z: 0 }, rnd(1.0, 1.5), 0, 0.5); }      // (a wake thrown up either side of them)
+      if (k > 4 && k % 8 === 0 && fast > 0.4) directed(dim, "bw:el_surge", add({ x: m.x, y: floor + 0.45, z: m.z }, right3(run_), k % 16 ? 1.7 : -1.7), run_, 5.2, 0.6);      // (waves running with them)
     } else {
       // the knot: threads of water winding in at their left, a little ahead - and it stays by them
       const f = face3(player), r = right3(f), at = add(add(m, r, -1.9), f, 0.9);
       if (k === KNOT) { K = at; try { knot = dim.spawnEntity("bw:azure_knot", at); knot.setProperty("bw:yaw", player.getRotation().y); knot.setProperty("bw:fit", 0.8); } catch { knot = null; } sfx(player, "bw.el_wave", 0.8, 0.7); }
       if (K) { K = add(K, sub(at, K), 0.4); try { knot?.teleport(K); } catch { knot = null; } point = K; const a = k * 0.9, o = { x: Math.cos(a), y: 0.5 * Math.sin(k * 0.6), z: Math.sin(a) };
-        foam(dim, k % 2 ? "mist" : "drop", add(K, o, 1.5), { x: -o.x - o.z, y: -o.y, z: -o.z + o.x }, k % 2 ? 1.1 : 0.28, 3, 0.4); if (k % 4 === 0) foam(dim, "puff", add(K, o, 0.9), o, rnd(0.8, 1.2), 0.8, 0.5); strike(K, 2.0, base * 0.2, 8); }
+        if (k % 3 === 0) foam(dim, "fan", add(K, o, 1.5), { x: -o.x - o.z, y: -o.y, z: -o.z + o.x }, 1.0, 3, 0.4); if (k % 4 === 0) foam(dim, "puff", add(K, o, 0.9), o, rnd(0.8, 1.2), 0.8, 0.5); strike(K, 2.0, base * 0.2, 8); }
     }
     if (k >= FLOW || (run.asked && k >= 14)) { loose(); return; }
     after(1, step);
@@ -200,32 +231,33 @@ export function azureFlow(player, st, cur, h, base) {
   // pouring after it, up at their other side - then it flies where they look, and they go after it, wave on wave sweeping round them
   const loose = () => {
     run.loosed = true; const from = { ...point }, HUB = 15, f1 = facing(player), a0 = Math.atan2(from.z - player.location.z, from.x - player.location.x), side = rightOf(f1), sgn = Math.sign((from.x - player.location.x) * side.x + (from.z - player.location.z) * side.z) || -1;
-    if (!knot) for (let j = 0; j < 8; j++) foam(dim, j % 2 ? "mist" : "dissolve", from, jit({ x: 0, y: 0.4, z: 0 }, 1.4), rnd(1.0, 1.5), rnd(0.8, 1.6), 0.5);
+    if (!knot) for (let j = 0; j < 8; j++) if (j % 2) foam(dim, "dissolve", from, jit({ x: 0, y: 0.4, z: 0 }, 1.4), rnd(1.0, 1.5), rnd(0.8, 1.6), 0.5);
     st.busyUntil = now() + 12; action(player, st, "azure.loose", now());
     const D = new Stream(dim, "bw:azure_dragon", from, { size: 0.42, joints: 40, joint: 0.5625, dragon: true });
     D.gape = 0.8; D.size = 0.3; D.draw();
     sfx(player, "bw.el_roar", 1, 1.0); sfx(player, "bw.el_splash", 0.9, 0.8); shake(player, 0.4, 0.3);
-    for (let j = 0; j < 14; j++) foam(dim, j % 2 ? "scatter" : "puff", from, jit({ x: 0, y: 0.5, z: 0 }, 1.6), rnd(1.0, 1.7), rnd(1.5, 4), rnd(0.4, 0.6));
-    let k = 0, speed = 0.6, dead = false, wound = 0;
+    for (let j = 0; j < 14; j++) if (j % 2) foam(dim, j % 4 === 1 ? "fan" : "puff", from, jit({ x: 0, y: 0.5, z: 0 }, 1.6), rnd(1.0, 1.7), rnd(1.5, 4), rnd(0.4, 0.6));
+    let k = 0, speed = 0.6, dead = false, wound = 0, hub = mid(), bend = { x: 0, y: 0, z: 0 };      // (`hub`, `bend`: the middle it rounds and the way it turns, both eased, so its head never jerks)
     const end = at => {
       if (dead) return; dead = true;
       const g = { x: at.x, y: groundY(dim, { x: at.x, y: at.y + 1, z: at.z }, 5), z: at.z };
       sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_wave", 1, 0.6); shake(player, 0.7, 0.35); beastShock(dim, "azure", g, 5);
-      for (let j = 0; j < 22; j++) { const a = rnd(0, TAU), d = { x: Math.cos(a), y: rnd(0.3, 1.5), z: Math.sin(a) }; foam(dim, ["scatter", "drop", "puff"][j % 3], add(at, d, 0.4), d, j % 3 === 1 ? rnd(0.25, 0.45) : rnd(1.2, 2.0), rnd(3, 8), rnd(0.5, 0.85)); }
+      for (let j = 0; j < 22; j++) { const a = rnd(0, TAU), d = { x: Math.cos(a), y: rnd(0.3, 1.5), z: Math.sin(a) }; if (j % 2) foam(dim, j % 4 === 1 ? "fan" : "puff", add(at, d, 0.4), d, rnd(1.2, 2.0), rnd(3, 8), rnd(0.5, 0.85)); }
+      for (let j = 0; j < 6; j++) { const a = j * TAU / 6; sprite(dim, "bw:el_geyser", add({ ...g, y: g.y + 2.2 }, { x: Math.cos(a) * 2.6, y: 0, z: Math.sin(a) * 2.6 }), 4.2 + (j % 2), 0.75); } elementStroke(dim, "azure", { ...g, y: g.y + 0.12 }, { x: 0, y: 1, z: 0 }, 5.2, 0.9, 0, 0, "flood");
       for (const e of h.near(at, 4.6)) { h.deal(e, base * 2.2); effect(e, "slowness", 60, 2); const o = sub(e.location, at), l = Math.hypot(o.x, o.z); after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: o.x / l, z: o.z / l } : { x: D.way.x, z: D.way.z }, 1.1, 0.5); }); }
     };
     const fly = () => {
       k++;
       if (!live()) { D.remove(); drop(); W.end(); stop(); return; }
       if (k <= HUB) {                                                  // (round behind them, on a ring about where they are now)
-        const u_ = k / HUB, a = a0 + sgn * Math.PI * 1.15 * Math.pow(u_, 1.2), R = 2.5, m = mid(), p = { x: m.x + Math.cos(a) * R, y: m.y + 0.1 + 0.5 * Math.sin(Math.PI * u_), z: m.z + Math.sin(a) * R };
+        const u_ = k / HUB, a = a0 + sgn * Math.PI * 1.15 * Math.pow(u_, 1.2), R = 2.5, m = hub = add(hub, sub(mid(), hub), 0.35), p = { x: m.x + Math.cos(a) * R, y: m.y + 0.1 + 0.5 * Math.sin(Math.PI * u_), z: m.z + Math.sin(a) * R };
         D.size = 0.3 + 0.12 * u_; D.go(k === 1 ? add(from, sub(p, from), 0.6) : p); speed = Math.max(0.6, D.step); const o = nrm(sub(p, m));
-        foam(dim, "scatter", p, jit(add(o, { x: 0, y: 0.5, z: 0 }), 0.5), rnd(1.0, 1.6), rnd(2, 4), rnd(0.35, 0.5)); foam(dim, "drop", p, jit(add(o, { x: 0, y: 0.8, z: 0 }), 0.8), rnd(0.25, 0.4), rnd(4, 7), rnd(0.5, 0.7));
+        if (k % 2) foam(dim, "fan", p, jit(add(o, { x: 0, y: 0.5, z: 0 }), 0.5), rnd(1.0, 1.6), rnd(2, 4), rnd(0.35, 0.5));
         if (k % 3 === 0) elementStroke(dim, "azure", add(m, { x: 0, y: -0.3, z: 0 }), { x: rnd(-0.08, 0.08), y: 1, z: rnd(-0.08, 0.08) }, 3.6, 0.35, -240, rnd(0, 360), "streak");
         strike(p, 2.2, base * 0.5, 8);
         if (k === HUB - 2 && knot) {                                   // (the knot bursts as its tail comes clear)
           const at = K; drop(); sfx(player, "bw.el_splash", 1, 0.6); shake(player, 0.5, 0.3);
-          for (let j = 0; j < 18; j++) { const q = rnd(-1, 1), z = rnd(0, TAU), d = { x: Math.sqrt(1 - q * q) * Math.cos(z), y: q * 0.7, z: Math.sqrt(1 - q * q) * Math.sin(z) }; foam(dim, ["dissolve", "scatter", "puff", "drop"][j % 4], add(at, d, 0.6), d, j % 4 === 3 ? rnd(0.25, 0.45) : rnd(1.2, 2.0), rnd(3, 7), rnd(0.4, 0.65)); }
+          for (let j = 0; j < 18; j++) { const q = rnd(-1, 1), z = rnd(0, TAU), d = { x: Math.sqrt(1 - q * q) * Math.cos(z), y: q * 0.7, z: Math.sqrt(1 - q * q) * Math.sin(z) }; if (j % 2) foam(dim, ["fan", "puff"][(j >> 1) % 2], add(at, d, 0.6), d, rnd(1.2, 2.0), rnd(3, 7), rnd(0.4, 0.65)); }
         }
         after(1, fly); return;
       }
@@ -239,13 +271,13 @@ export function azureFlow(player, st, cur, h, base) {
         let to = { x: 0, y: 0, z: 1 }, eye = mid(); try { to = player.getViewDirection(); eye = player.getHeadLocation(); } catch { /* */ }
         const aim = add(eye, to, 5 + 0.95 * (k - HUB));
         for (const e of h.near(D.head, 6)) { const o = sub(e.location, D.head); if (o.x * D.way.x + o.y * D.way.y + o.z * D.way.z > 0) { aim.x = (aim.x + e.location.x) / 2; aim.y = (aim.y + e.location.y + 1) / 2; aim.z = (aim.z + e.location.z) / 2; break; } }   // (it leans to a foe before it)
-        speed = Math.min(1.45, speed + 0.05); const turn = k < HUB + 6 ? 0.2 : 0.3;
-        const way = nrm(add(D.way, sub(nrm(sub(aim, D.head)), D.way), turn)); let p = add(D.head, way, speed);
+        speed = Math.min(1.4, speed + 0.04); const want = sub(nrm(sub(aim, D.head)), D.way); bend = add({ x: bend.x * 0.72, y: bend.y * 0.72, z: bend.z * 0.72 }, want, 0.075);
+        const way = nrm(add(D.way, bend)); let p = add(D.head, way, speed);
         D.size = 0.42 + 0.5 * Math.min(1, (k - HUB) / 24); D.gape = k < HUB + 8 ? 0.8 : 0.35 + 0.35 * Math.sin(k * 0.4);
         if (k > HUB + 6 && solidAt(dim, p)) { D.go(p); end(D.head); } else D.go(p);
         const back = { x: -way.x, y: -way.y, z: -way.z };
-        foam(dim, "scatter", D.head, jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(1.1, 1.8), rnd(2, 5), rnd(0.4, 0.6)); foam(dim, "drop", D.head, jit(back, 1.2), rnd(0.25, 0.4), rnd(5, 9), rnd(0.5, 0.8));
-        if (k % 4 === 0) { const q = D.body(rnd(0.2, 0.8)); foam(dim, "mist", q, jit({ x: 0, y: 0.2, z: 0 }, 1), rnd(1.0, 1.7), 0.8, 0.6); wire(dim, q, jit(way, 1.2), rnd(1.2, 2.2), 0.22); }
+        if (k % 2) foam(dim, "fan", D.head, jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(1.1, 1.8), rnd(2, 5), rnd(0.4, 0.6));
+        if (k % 4 === 0) { const q = D.body(rnd(0.2, 0.8)); foam(dim, "puff", q, jit({ x: 0, y: 0.2, z: 0 }, 1), rnd(1.0, 1.5), 0.8, 0.6); wire(dim, q, jit(way, 1.2), rnd(1.2, 2.2), 0.22); }
         if (k % 6 === 2) elementStroke(dim, "azure", add(D.head, back, 1.2), way, rnd(1.6, 2.3), 0.35, 340, rnd(0, 360), "streak");
         strike(D.head, 2.4, base * 0.8, 6, e => { after(1, () => { if (alive(e)) hurl(e, { x: way.x, z: way.z }, 0.9, 0.35); }); });
         if (k >= HUB + FLY) end(D.head);
@@ -255,8 +287,9 @@ export function azureFlow(player, st, cur, h, base) {
         if (k === HUB + 12) stop();
         after(1, fly);
       } else {                                                          // (into the ground, nose first, its body after it)
-        D.emerge = 99; D.go(add(D.head, nrm(add(D.way, { x: 0, y: -1.2, z: 0 })), 1.5));
-        fly.left = (fly.left ?? 9) - 1; if (fly.left > 0) after(1, fly); else { D.remove(); stop(); }
+        D.gape = 0.2; D.go(add(D.head, nrm(add(D.way, { x: 0, y: -0.42, z: 0 })), speed));
+        if (k % 3 === 0 && solidAt(dim, D.head)) { const i = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map(u => D.body(u)).find(q => !solidAt(dim, q)); if (i) { foam(dim, "crown", { ...i, y: groundY(dim, { ...i, y: i.y + 1 }, 5) }, { x: 0, y: 1, z: 0 }, rnd(1.5, 2.2), 0, 0.5); } }
+        fly.left = (fly.left ?? 22) - 1; if (fly.left > 0) after(1, fly); else { D.remove(); stop(); }
       }
     };
     after(1, fly);

@@ -9,7 +9,7 @@ broad side, z through it; `write` lays them into the hand.
 """
 import json, math, os, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 import dragon3d as D
 import spectacle3d as SP
 from dragon3d import chain, rod, bone, frame_of, pitch, yaw, roll, I3, BONES, unit
@@ -251,11 +251,29 @@ def build(name):
     bones = [{"name": "root", "pivot": [0, 0, 0]}, {"name": "waist", "parent": "root", "pivot": [0, 12, 0]}, {"name": "body", "parent": "waist", "pivot": [0, 24, 0]}] + [{"name": n, "parent": p, "pivot": list(v)} for n, p, v in BONEUP]; bones[-1]["cubes"] = cubes
     return Image.fromarray(tex, "RGBA"), {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": f"geometry.rpg_w3d_rex_{name}", "texture_width": W, "texture_height": H, "visible_bounds_width": 8, "visible_bounds_height": 8, "visible_bounds_offset": [0, 1, 0]}, "bones": bones}]}
 
+def icon(name, n=32, ss=6):
+    """The weapon's picture for the bag: the model itself seen from its flat side, lying corner to corner, tip up and to the right, in a dark line."""
+    m = WEAPONS[name]
+    with SP.using(m):
+        BONES.clear(); b = bone("rpg_w3d_spin", None, (0, 0, 0)); m["fn"](b); D.swatch = swatch; tex = D.texture(); polys = []; h = math.sqrt(0.5); eye = np.array([0.22, 0.30, 0.93]); eye /= np.linalg.norm(eye)
+        for k, q in enumerate(BONES[b]["cubes"], 1):
+            D.faces(q, I3, k) if False else None; F = q["F"]; c = q["c"]; hs = q["s"] / 2
+            for ax in range(3):
+                for sg in (1, -1):
+                    nr = F[:, ax] * sg
+                    if nr @ eye <= 0.05: continue
+                    u_, v_ = F[:, (ax + 1) % 3] * hs[(ax + 1) % 3], F[:, (ax + 2) % 3] * hs[(ax + 2) % 3]; o = c + nr * hs[ax]; pts = [o + u_ + v_, o + u_ - v_, o - u_ - v_, o - u_ + v_]; polys.append((o @ eye, [(h * (x[0] + x[1]), h * (x[1] - x[0])) for x in pts], np.array(RAMP(m, q)[min(4, max(0, int(1.2 + 3.4 * (nr @ eye) * 0.8 + 0.8 * nr[1])))])))
+    A = np.array([p for _, ps, _ in polys for p in ps]); lo, hi = A.min(0), A.max(0); N = n * ss; k = (N - 3 * ss) / max(hi - lo); mid = (lo + hi) / 2; im = Image.new("RGBA", (N, N)); dr = ImageDraw.Draw(im)
+    for _, ps, col in sorted(polys, key=lambda t: t[0]): dr.polygon([(N / 2 + (x - mid[0]) * k, N / 2 - (y - mid[1]) * k) for x, y in ps], fill=(*[int(v) for v in col], 255))
+    a = np.asarray(im).astype(float).reshape(n, ss, n, ss, 4).transpose(0, 2, 1, 3, 4).reshape(n, n, ss * ss, 4); cov = (a[..., 3] > 0).mean(2); rgb = a[..., :3].sum(2) / np.maximum((a[..., 3] > 0).sum(2), 1)[..., None]; on = cov > 0.34; o = np.zeros((n, n, 4), np.uint8); o[on, :3] = rgb[on]; o[on, 3] = 255
+    pad = np.pad(on, 1); edge = (pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]) & ~on; o[edge] = (18, 14, 26, 255); return Image.fromarray(o, "RGBA")
+RAMP = lambda m, q: m["mats"][q["mat"]]
+
 def write(arc_rp):
     """Puts the seven in the place of the ones Line Age came with."""
     for name in WEAPONS:
         im, geo = build(name); g = os.path.join(arc_rp, "models", "entity", f"rpg_w3d_rex_{name}.geo.json"); t = os.path.join(arc_rp, "textures", "models", f"rpg_w3d_rex_{name}.png"); assert os.path.exists(g) and os.path.exists(t), name
-        json.dump(geo, open(g, "w"), separators=(",", ":")); im.save(t)
+        json.dump(geo, open(g, "w"), separators=(",", ":")); im.save(t); i = os.path.join(arc_rp, "textures", "items", "rpg", "rex", f"rex_{name}.png"); assert os.path.exists(i), name; icon(name).save(i)
 
 if __name__ == "__main__":
     d = sys.argv[1]; os.makedirs(d, exist_ok=True)

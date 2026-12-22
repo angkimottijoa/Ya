@@ -17,7 +17,7 @@ export const CFG = {
   ART_TAP: 16,                // max ticks (0.8 s) between the two sneaks that call the Azure Dragon Spear's art
   SIDESTEP_FORCE: 1.5,
   BLOCK_COST: 0.5,            // stamina per point of damage stopped by a guard
-  KEY_GUARD: 14,              // the parry button (Arcania: hotbar 8): how long one press holds the guard up
+  KEY_GUARD: 14,              // bw:parry, sent from outside: how long one press holds the guard up
   KEY_VOLLEY: 60,             // ... and how long it arms the bow's volley
   PARRY_WINDOW: 5,            // ticks after guard start that count as a parry
   GUARD_RESIST: 3,            // resistance amplifier while guarding (3 = 80% reduction)

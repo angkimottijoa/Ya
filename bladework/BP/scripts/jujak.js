@@ -5,7 +5,7 @@
 // none near, a dash ahead); and their blows come in a quick flurry while it burns.
 import { beastShock, spawn3d, emberFire, yawOf } from "./spectacle.js";
 import { system, MolangVariableMap } from "@minecraft/server";
-import { alive, sfx, effect, starburst, streak, hurl, elementStroke, sprite, shake } from "./util.js";
+import { alive, sfx, effect, starburst, streak, hurl, elementStroke, sprite, shake, plant } from "./util.js";
 import { stun, isStunned } from "./status.js";
 import { UNSTOPPABLE } from "./config.js";
 import { seedsOf, takeSeeds } from "./feel.js";
@@ -137,7 +137,7 @@ const SLASH = [1, 2, 3, 4, 5, 6];                       // (the blows they are c
  * and breaks up; and comes again.
  */
 export function finale(player, help, base = 6) {
-  const dim = player.dimension, me = player.location;
+  const dim = player.dimension, me = player.location; plant(player, 34);                  // (they stand while the last blows fall)
   let foe = null, best = 99;
   for (const e of help?.near({ x: me.x, y: me.y + 1, z: me.z }, 14) ?? []) {
     const d = Math.hypot(e.location.x - me.x, e.location.z - me.z); if (d < best) { best = d; foe = e; }
@@ -313,7 +313,7 @@ export function echo(player, cur, help) {
 
 const yawTo = (from, to) => Math.atan2(-(to.x - from.x), to.z - from.z) * 180 / Math.PI;
 
-const LAST = 200, COOL = 6;                            // (ticks: how long it lasts; between two blinks)
+const LAST = 246, COOL = 6;                            // (ticks: how long it lasts; between two blinks)
 const active = new Map();                               // (player id -> { left: ticks still to go })
 const DAZE = 30;                                        // (ticks: the foe it lands behind is stunned this long)
 /** Is the Vermilion Bird burning on this player? While it does their blows come in a quick flurry (attack.js). */
@@ -360,7 +360,7 @@ function kindle(player) {
 function ascend(dim, c, yaw, who = null) {
   spawn3d(dim, emberFire("vortex", who), c, 1.35, { yaw: Math.random() * 360 });
   const a0 = yaw * Math.PI / 180;
-  system.runTimeout(() => fly(dim, 40, u => { const e = u * u, a = a0 + u * 4.4, R = 0.4 + 5.5 * u; return V(c.x + Math.cos(a) * R, c.y + 1.2 + 4.5 * u + 11 * e, c.z + Math.sin(a) * R); }, u => u < 0.25 ? 0.25 + 3.2 * u : u > 0.85 ? 1.05 * (1 - (u - 0.85) / 0.16) : 1.05), 4);
+  system.runTimeout(() => fly(dim, 40, u => { const e = u * u, a = a0 + u * 4.4, R = 0.4 + 5.5 * u; return V(c.x + Math.cos(a) * R, c.y + 1.2 + 4.5 * u + 34 * e, c.z + Math.sin(a) * R); }, u => u < 0.25 ? 0.25 + 3.2 * u : 1.05, () => starburst(dim, V(c.x + Math.cos(a0 + 4.4) * 5.9, c.y + 39.7, c.z + Math.sin(a0 + 4.4) * 5.9), 7, [1, 0.8, 0.35])), 4);
 }
 
 /**
@@ -409,7 +409,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
   flames(player.dimension, add(player.location, V(-0.6, 0.1, -0.6)), V(1.2, 0, 0), V(0, 0, 1.2), 18, { size: 0.12, life: 0.35, v: V(0, 1.5, 0), j: 0.6, rise: 2 });
   effect(player, "speed", LAST, 0);
   if (active.has(id)) { active.get(id).left = LAST; return LAST; }           // (already burning: renewed)
-  const run = { left: LAST }; active.set(id, run); kindle(player); fledglings(player, help, base, () => active.get(id) === run && run.left > 0);
+  const run = { left: LAST }; active.set(id, run); plant(player, 56); kindle(player); fledglings(player, help, base, () => active.get(id) === run && run.left > 0);
   let tick = 0, was = false, ready = 0, k = 0;
   const free = (dim, p) => { try { const a = dim.getBlock(p), b = dim.getBlock({ x: p.x, y: p.y + 1, z: p.z }); return (!a || a.isAir || a.isLiquid) && (!b || b.isAir || b.isLiquid); } catch { return true; } };
   const step = () => { try { beat(); } catch (err) { active.delete(id); console.warn(`[bladework] vermilion: ${err}`); } };      // (an error never leaves it burning for good)
@@ -419,6 +419,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
     if (tick % 8 === 0) flames(dim, add(at, V(-0.25, 0.1, -0.25)), V(0.5, 0, 0), V(0, 0.2, 0.5), 2, { size: 0.08, life: 0.35, v: V(0, 1, 0), j: 0.2 });   // (it burns on them while it lasts)
     let jumping = false;
     try { jumping = !!player.isJumping; } catch { /* */ }
+    if (tick < 56) jumping = false;                                // (the bird has not come down into them yet)
     if (jumping && !was && tick >= ready) {
       ready = tick + COOL;
       // where to: behind the nearest foe (its far side from here), facing it; with none near, a dash ahead

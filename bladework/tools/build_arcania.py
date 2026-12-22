@@ -23,14 +23,6 @@ ARC_VERSION = [4, 12, 1000 * _v[0] + _v[1]]      # v6.11 -> 4.12.6011: rises wit
 # (file, old, new, times)
 PATCHES = [
     ("scripts/main.js", "§bLine Age 행동 팩 실행됨", f"§bLine Age 행동 팩 실행됨 §7— §fBladework {LABEL}", 1),
-    # hotbar slot 8 (index 7, off the screen since V12.370) is Bladework's parry button; an open world map still gets it first
-    ("scripts/main.js", "    } else if (newSlotSelected === HIDDEN_SLOT) {\n",
-     "    } else if (newSlotSelected === HIDDEN_SLOT) {\n      if (globalThis.__bwBridge) bwParry(p);\n", 1),
-    ("scripts/main.js", "    } else if (current === HIDDEN_SLOT) {\n",
-     "    } else if (current === HIDDEN_SLOT) {\n      if (globalThis.__bwBridge) bwParry(p);\n", 1),
-    ("scripts/main.js", "const hotbarChangeSignal = world.afterEvents.playerHotbarSelectedSlotChange;\n",
-     "function bwParry(p) { try { p.runCommand(\"scriptevent bw:parry\"); } catch {} } // Bladework: 8번 칸 = 패링 버튼\n"
-     "const hotbarChangeSignal = world.afterEvents.playerHotbarSelectedSlotChange;\n", 1),
     ("scripts/mobs.js",
      "world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: e }) => {\n  if (!isMob(e)) return;\n",
      "world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: e }) => {\n  if (!isMob(e) || globalThis.__bwBridge) return; // Bladework: 몹 공격은 준비 · 휘두르기 동작으로 (bw_rpg_mobs)\n", 1),
@@ -230,73 +222,7 @@ def merge_hud(arc_rp):
                                          " and ((#rpg_title_raw - 'bwst:') = #rpg_title_raw))")
             n += 1
     assert n == 1, n
-    parry_button(arc, arc_rp)
     json.dump(arc, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-
-
-def parry_button(arc, arc_rp):
-    """A HUD button for hotbar slot 8, made as Line Age's menu button (slot 9) is: left of it, clear of the jump button."""
-    def image(tex, size, layer, **kw):
-        return {"type": "image", "texture": f"textures/ui/{tex}", "size": [size, size], "layer": layer, **kw}
-    arc["bw_parry_item"] = {"type": "panel", "size": [48, 48], "controls": [
-        {"bg": image("rpg/hud/diamond_button_idle", 44, 1)},
-        {"glyph": image("bw_parry_glyph", 26, 2)},
-        {"hotbar_slot_button@hud.gui_hotbar_slot_button_prototype": {
-            "$hotbar_select": "button.slot_8", "$item_collection_name": "$hotbar_collection_name", "$hotbar_collection_name": "$hotbar_collection_name",
-            "size": [48, 48], "anchor_from": "center", "anchor_to": "center", "prevent_touch_input": True}}]}
-    arc["bw_parry_collection"] = {"type": "stack_panel", "size": [48, 48], "$hotbar_collection_name|default": "hotbar_items",
-                                  "collection_name": "$hotbar_collection_name", "controls": [{"slot_8@hud.bw_parry_item": {"collection_index": 7}}]}
-    arc["bw_parry_panel"] = {"type": "panel", "anchor_from": "right_middle", "anchor_to": "right_middle", "offset": [-52, "27%"], "size": [48, 48],
-                             "layer": 500, "controls": [{"c@hud.bw_parry_collection": {}}],
-                             "bindings": [{"binding_name": "#hud_visible", "binding_type": "global"},
-                                          {"binding_name": "#hotbar_visible", "binding_name_override": "#visible"}]}
-    path = os.path.join(arc_rp, "ui", "rpg_hud.json")
-    hud, n = json.load(open(path, encoding="utf-8")), 0
-
-    def walk(o):
-        nonlocal n
-        if isinstance(o, dict):
-            for v in o.values():
-                walk(v)
-        elif isinstance(o, list):
-            for i, v in enumerate(list(o)):
-                if isinstance(v, dict) and "menu_slot@hud.rpg_menu_slot_panel" in v:
-                    o.insert(i + 1, {"bw_parry@hud.bw_parry_panel": {}})
-                    n += 1
-                else:
-                    walk(v)
-    walk(hud)
-    assert n == 1, n
-    json.dump(hud, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-    parry_glyph(os.path.join(arc_rp, "textures", "ui", "bw_parry_glyph.png"))
-
-
-def parry_glyph(path):
-    """A line-drawn shield with a blade across it, in the manner of Line Age's bag and menu glyphs."""
-    from PIL import Image, ImageDraw
-    K, N = 4, 176
-    im = Image.new("RGBA", (N * K, N * K), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    cream, clear, mint = (250, 246, 226, 255), (0, 0, 0, 0), (150, 235, 215, 255)
-
-    def pt(x, y):
-        return (x * K, y * K)
-
-    def shield(k):                                       # half outline: flat shoulders, sides that close to a point
-        half = [(0, -56), (18, -47), (46, -44)] + [(46 * math.cos(u / 12 * math.pi / 2) ** 0.75, -8 + 72 * math.sin(u / 12 * math.pi / 2)) for u in range(12)] + [(0, 64)]
-        return [pt(88 + x * k, 86 + y * k) for x, y in half] + [pt(88 - x * k, 86 + y * k) for x, y in reversed(half)]
-    d.polygon(shield(1.0), fill=cream)
-    d.polygon(shield(0.86), fill=clear)
-    ux, uy = math.sqrt(0.5), -math.sqrt(0.5)             # the blade, up to the right
-
-    def along(a, b):
-        return pt(88 + ux * a - uy * b, 88 + uy * a + ux * b)
-    d.polygon([along(-62, -11), along(66, -11), along(88, 0), along(66, 11), along(-62, 11)], fill=clear)
-    d.polygon([along(-34, -5), along(64, -5), along(80, 0), along(64, 5), along(-34, 5)], fill=cream)
-    d.polygon([along(-30, -0.8), along(64, -0.8), along(64, 0.8), along(-30, 0.8)], fill=mint)
-    d.polygon([along(-40, -19), along(-33, -19), along(-33, 19), along(-40, 19)], fill=cream)
-    d.polygon([along(-62, -3.5), along(-40, -3.5), along(-40, 3.5), along(-62, 3.5)], fill=cream)
-    im.resize((N, N), Image.LANCZOS).save(path)
 
 
 def patch_w3d(arc_rp):
@@ -396,6 +322,7 @@ def main():
         bump(bp, "BP")
         merge_player(rp)
         merge_hud(rp)
+        import spectacle3d, rex3d; rex3d.write(rp)             # (Rex's Masterworks, carved anew: tools/rex3d.py)
         geos = patch_w3d(rp)
         jt = joints.patch_rp(rp)
         bump(rp, "RP")

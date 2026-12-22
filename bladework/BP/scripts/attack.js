@@ -23,7 +23,7 @@ import { artKey, spendKey } from "./defense.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
 import { rpgOn, markHit, rpgCrit, TITAN_UNIT } from "./rpg.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak, STRIKE, elementStroke } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak, STRIKE, elementStroke, withPace } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -362,9 +362,9 @@ function strokeKind(st, cur, s, big) {
 const dimAir = (dim, x, y, z) => { const b = dim.getBlock({ x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) }); return !b || b.isAir || b.isLiquid; };
 
 /** A cut, drawn as the player chose in the Codex: the painted stroke ("picture"), a dust trail ("particles"), or both. */
-function drawArc(player, st, cur, s, theme) {
+function drawArc(player, st, cur, s, theme, o) {
   const mode = st.fx ?? 2;
-  const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
+  const f = facing(player), r = rightOf(f), dim = player.dimension;
   const world = v => ({ x: r.x * v[0] + f.x * v[2], y: v[1], z: r.z * v[0] + f.z * v[2] });
   const centre = { x: o.x + r.x * s.c[0] + f.x * s.c[2], y: o.y + s.c[1], z: o.z + r.z * s.c[0] + f.z * s.c[2] };
   const axis = unit(s.n), big = cur.isSkill || cur.move.heavy ? 1.2 : 1;
@@ -482,11 +482,13 @@ function scheduleTrail(player, st, cur) {
     after(Math.max(0, Math.min(s.t, (cur.dur ?? 99) - 1)), () => {
       if (!alive(player) || st.cur !== cur) return;
       if (cur.w.qi) { qiCut(player, cur, s, elementHelp(player, cur, cur.start)); return; }      // (a qi sword: its own picture instead of the stroke)
-      const f = facing(player), r = rightOf(f), o = player.location, dim = player.dimension;
+      withPace(player, lead => {                                    // (at a run or in a dash the stroke is put where they will be when it is seen, and runs on with them)
+      const f = facing(player), r = rightOf(f), l = player.location, o = { x: l.x + lead.x, y: l.y, z: l.z + lead.z };
       const at = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
       const dir = p => { const l = Math.hypot(...p) || 1; return { x: (r.x * p[0] + f.x * p[2]) / l, y: p[1] / l, z: (r.z * p[0] + f.z * p[2]) / l }; };
-      if (s.n) { drawArc(player, st, cur, s, theme); return; }
+      if (s.n) { drawArc(player, st, cur, s, theme, o); return; }
       thrustFx(player, st, cur, s, theme, at, dir);
+      });
     });
   }
 }

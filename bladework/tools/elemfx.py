@@ -1437,7 +1437,8 @@ def build(rp, particle):
     new_ = {"azure" + ("" if k == "cut" else "_" + k): azureart.N_STROKE for k in azureart.KINDS} | {"azure_wall": azureart.N_WALL, "azure_flood": azureart.N_FLOOD}
     for el in ("azure", "azure_great", "azure_twin", "azure_mosaic", "azure_streak", "azure_flood", "azure_wall", "tide", "ember", "storm", "storm_body", "frost", "azure_full", "azure_great_full", "azure_twin_full", "azure_streak_full"):
         particle("bw:el_stroke_" + el, dict(one, **{
-            "minecraft:particle_motion_dynamic": {},
+            "minecraft:emitter_shape_point": {"direction": ["variable.vx", 0, "variable.vz"]}, "minecraft:particle_initial_speed": "variable.ride",      # (it runs on with whoever makes it: util.js withPace)
+            "minecraft:particle_motion_dynamic": {"linear_drag_coefficient": 5},
             "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
             "minecraft:particle_initial_spin": {"rotation": "variable.rot", "rotation_rate": "variable.rate"},
             "minecraft:particle_appearance_billboard": {"size": ["variable.size", "variable.size"], "facing_camera_mode": "direction_z",
@@ -1488,8 +1489,8 @@ def build(rp, particle):
     # the cut's debris (see azureart.BITS): thrown along (dx, dy, dz) at `speed`, `size` blocks across, for `life` s;
     # a fan points the way it is thrown, a crown stands upright (no drops, no beads: the owner's wish)
     for n_, (_, (w_, h_), nf_, nv_, face_) in azureart.BITS.items():
-        grav_ = {"crown": -2, "fan": -6, "chunk": -9, "beads": -10, "mist": -1.5, "lace": 0, "drop": -14, "puff": -0.8, "scatter": -3, "dissolve": -2.5}[n_]
-        drag_ = {"crown": 4, "fan": 3, "chunk": 1.4, "beads": 1.2, "mist": 3.5, "lace": 6, "drop": 0.5, "puff": 2.6, "scatter": 2.5, "dissolve": 2.0}[n_]
+        grav_ = {"thread": -3.5, "hook": -7, "crown": -2, "fan": -6, "chunk": -9, "beads": -10, "mist": -1.5, "lace": 0, "drop": -14, "puff": -0.8, "scatter": -3, "dissolve": -2.5}[n_]
+        drag_ = {"thread": 2.2, "hook": 1.8, "crown": 4, "fan": 3, "chunk": 1.4, "beads": 1.2, "mist": 3.5, "lace": 6, "drop": 0.5, "puff": 2.6, "scatter": 2.5, "dissolve": 2.0}[n_]
         bb_ = {"size": ["variable.size*0.5", f"variable.size*{0.5 * h_ / w_:.4f}"], "facing_camera_mode": face_, "uv": flip(w_, h_, nf_)}
         if face_ == "lookat_direction": bb_["direction"] = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
         for v_ in range(nv_):
@@ -1501,7 +1502,7 @@ def build(rp, particle):
                 "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
                 "minecraft:particle_appearance_billboard": bb_,
                 "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}
-            if n_ == "puff": comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-90, 90)"}
+            if n_ in ("puff", "hook"): comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-90, 90)"}
             particle(f"bw:azure_{n_}{v_}", comp_, tex=f"bw_el_d_{n_}{v_}", material="particles_alpha")
     # the White Tiger's pieces (see tigerstyle.TIGER), thrown the same way; sparks, gusts and stripes point the way they fly
     import tigerstyle
@@ -1521,6 +1522,36 @@ def build(rp, particle):
                 "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, f"math.clamp((1-{AGE})*4, 0, 1)"]}}
             if spin_: comp_["minecraft:particle_initial_spin"] = {"rotation": "math.random(-180, 180)", "rotation_rate": "math.random(-150, 150)" if n_ in ("shard", "fur") else "math.random(-40, 40)"}
             particle(f"bw:tiger_{n_}{v_}", comp_, tex=f"bw_el_t_{n_}{v_}", material="particles_alpha")
+    # the White Tiger's blows (tools/tigerart.py): the claws' cut, lying in the plane of the blow; the fangs, `size` blocks tall, standing on the
+    # point they are spawned at; and the wound in the air, `size` blocks tall, facing the way n: it opens, stays (a loop), closes
+    import tigerart; tigerart.write_all(folder)
+    quad_ = lambda w, h, n, sx, sy, loop=None: {"size": [sx, sy], "facing_camera_mode": "direction_z", "direction": {"mode": "custom", "custom_direction": ["variable.nx", "variable.ny", "variable.nz"]},
+        "uv": flip(w, h, n) if not loop else {"texture_width": w * n, "texture_height": h, "flipbook": {"base_UV": [0, 0], "size_UV": [w, h], "step_UV": [w, 0], "frames_per_second": loop, "max_frame": n, "loop": True}}}
+    for v_ in (0, 1):
+        particle(f"bw:tiger_cut{v_}", dict(one, **{
+            "minecraft:emitter_shape_point": {"direction": ["variable.vx", 0, "variable.vz"]}, "minecraft:particle_initial_speed": "variable.ride", "minecraft:particle_motion_dynamic": {"linear_drag_coefficient": 5},
+            "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"}, "minecraft:particle_initial_spin": {"rotation": "variable.rot", "rotation_rate": "variable.rate"},
+            "minecraft:particle_appearance_billboard": quad_(tigerart.OUT, tigerart.OUT, tigerart.N_CLAW, "variable.size", "variable.size"),
+            "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}}), tex=f"bw_tiger_cut{v_}", material="particles_blend")
+    fw_, fh_ = tigerart.FANG_OUT; upright("bw:tiger_fangs", "bw_tiger_fangs", "particles_blend", [f"variable.size*{0.5 * fw_ / fh_:.4f}", "variable.size*0.5"], flip(fw_, fh_, tigerart.N_FANG))
+    rw_, rh_ = tigerart.REND_OUT
+    for ph_ in ("open", "hold", "shut"):
+        particle(f"bw:tiger_rend_{ph_}", dict(one, **{"minecraft:particle_motion_dynamic": {}, "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+            "minecraft:particle_appearance_billboard": quad_(rw_, rh_, tigerart.N_REND, f"variable.size*{0.5 * rw_ / rh_:.4f}", "variable.size*0.5", 12 if ph_ == "hold" else None),
+            "minecraft:particle_appearance_tinting": {"color": [1, 1, 1, 1]}}), tex=f"bw_tiger_rend_{ph_}", material="particles_blend")
+    # the thunderhead 청룡 강림 gathers: soft dark puffs rolling over a disc `r` blocks wide for `life` seconds (the game's own puff, as the old cloud was), and the
+    # same puffs lit from within when lightning runs through them
+    puff_ = {"facing_camera_mode": "lookat_xyz", "uv": {"texture_width": 128, "texture_height": 128, "uv": ["(6 + math.floor(variable.particle_random_3 * 1.99)) * 8", 0], "uv_size": [8, 8]}}
+    particle("bw:storm_puff", {"minecraft:emitter_rate_steady": {"spawn_rate": "variable.r * variable.rate", "max_particles": 420}, "minecraft:emitter_lifetime_once": {"active_time": "variable.life"},
+        "minecraft:emitter_shape_disc": {"plane_normal": "y", "radius": "variable.r", "offset": [0, "math.random(-1.3, 1.3)", 0], "direction": "outwards"},
+        "minecraft:particle_initial_speed": "math.random(0.2, 0.6)", "minecraft:particle_motion_dynamic": {"linear_drag_coefficient": 0.6}, "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)", "rotation_rate": "math.random(-9, 9)"},
+        "minecraft:particle_lifetime_expression": {"max_lifetime": "2.2 + variable.particle_random_4 * 1.6"},
+        "minecraft:particle_appearance_billboard": dict(puff_, size=[f"(2.8 + variable.particle_random_1 * 3.4) * (0.6 + math.sin({AGE} * 90) * 0.5)"] * 2),
+        "minecraft:particle_appearance_tinting": {"color": ["0.17 + variable.particle_random_2 * 0.14", "0.20 + variable.particle_random_2 * 0.15", "0.29 + variable.particle_random_2 * 0.17", f"math.sin({AGE} * 180) * 0.9"]}}, tex="particles", material="particles_blend")
+    particle("bw:storm_flash", {"minecraft:emitter_rate_instant": {"num_particles": 7}, "minecraft:emitter_lifetime_once": {"active_time": 0.05}, "minecraft:emitter_shape_disc": {"plane_normal": "y", "radius": "variable.r", "direction": "outwards"},
+        "minecraft:particle_initial_speed": 0, "minecraft:particle_motion_dynamic": {}, "minecraft:particle_initial_spin": {"rotation": "math.random(0, 360)"}, "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
+        "minecraft:particle_appearance_billboard": dict(puff_, size=["3.2 + variable.particle_random_1 * 2.6"] * 2),
+        "minecraft:particle_appearance_tinting": {"color": [0.50, 0.72, 1.0, f"math.pow(1 - {AGE}, 1.5) * (0.75 + 0.25 * math.sin(variable.particle_age * 2600))"]}}, tex="particles", material="particles_add")
     # the White Tiger's claw mark (tools/tigermark.py): one gash lying along the way the claw travels (dx, dy, dz), facing
     # the eye as best it can; `size` its length in blocks. It does not move: the frames tear it in, hold it and break it.
     import tigermark

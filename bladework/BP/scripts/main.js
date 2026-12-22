@@ -3,7 +3,7 @@ import { world, system, ItemStack, EntityDamageCause } from "@minecraft/server";
 import { CFG } from "./config.js";
 import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
-import { now, alive, shake } from "./util.js";
+import { now, alive, shake, paceTick, paceDrop, unplant } from "./util.js";
 import { onSwing, isInternal, HAS_BEFORE, startArt, clawHelp } from "./attack.js";
 import { tickStatus, STUN, stun } from "./status.js";
 import { interceptMobHit, startMobMove, isMobStrike, tickRpgMobs } from "./mobs.js";
@@ -43,7 +43,7 @@ system.runInterval(() => {
   for (const player of world.getAllPlayers()) {
     guarded("tick", () => {
       if (!alive(player)) return;
-      const st = getState(player);
+      const st = getState(player); paceTick(player);
       tickOverlay(player, st, t);
       if (!st.mode) { if (st.living || st.camOn || (st.animUntil && t >= (st.stunUntil ?? 0))) release(player, st); tickDynamicCamera(player, st, null, t); return; }
       const w = classify(player);
@@ -152,6 +152,7 @@ function giveElemental(player, box) {
 world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   const player = ev.player;
   try { player.playAnimation("animation.bw.none", { blendOutTime: 0 }); } catch { /* not ready */ }      // (no clip of the last life plays on)
+  unplant(player);                         // (an art's hold on their feet never outlives them)
   dropState(player.id);                    // fresh combat state on (re)spawn
   try { player.camera.clear(); } catch { /* camera API unavailable */ }      // (a showpiece camera must never outlive a death)
   if (ev.initialSpawn && rpgOn()) {        // with the Arcania RPG pack: its own weapons are the weapons; only the Codex (settings, move list)
@@ -174,14 +175,14 @@ world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   player.sendMessage({ translate: "bw.msg.welcome" });
 }));
 
-world.afterEvents.playerLeave.subscribe(ev => { dropState(ev.playerId); lastKick.delete(ev.playerId); });
+world.afterEvents.playerLeave.subscribe(ev => { dropState(ev.playerId); paceDrop(ev.playerId); lastKick.delete(ev.playerId); });
 
 system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   const player = ev.sourceEntity;
   if (ev.id === "bw:groggy" && player && !isPlayer(player) && alive(player)) { stun(player, Math.max(20, Math.min(200, parseInt(ev.message) || 80))); return; }   // an Arcania boss's stance broke: open to an execution
   if (!isPlayer(player)) return;
   if (ev.id === "bw:menu") openMenu(player);
-  else if (ev.id === "bw:parry") onParryKey(player, getState(player), now());                       // the parry button (Arcania hands on hotbar slot 8)
+  else if (ev.id === "bw:parry") onParryKey(player, getState(player), now());                       // a guard asked for from outside (nothing sends it now: sneaking is the key)
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines

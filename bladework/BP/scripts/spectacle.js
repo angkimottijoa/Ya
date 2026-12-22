@@ -3,7 +3,7 @@
 // and the shockwaves of the divine beasts, the Azure Dragon's, the Vermilion Bird's and the White Tiger's.
 import { getState } from "./state.js";
 import { MolangVariableMap } from "@minecraft/server";
-import { after, starburst } from "./util.js";
+import { after, starburst, seaBurst, sprite } from "./util.js";
 
 const UP = { x: 0, y: 1, z: 0 }, rnd = (a, b) => a + Math.random() * (b - a);
 const lift = (p, y) => ({ x: p.x, y: p.y + y, z: p.z });
@@ -86,8 +86,13 @@ export function beastShock(dim, beast, at, R, key = null, who = null) {
   if (flat) show(dim, `${beast}_shock0`, g, R, big ? 1.1 : 0.8, { grow: 0.35, rot: turn });
   if (big && flat) after(4, () => show(dim, `${beast}_shock0`, lift(at, 0.12), R * 0.62, 0.9, { grow: 0.35, rot: turn + 40 }));
   // the thing itself, in the round: breakers rearing up in a ring, burning feathers, or fangs driven up out of the ground
-  const [id, span] = { azure: ["azure_wave", 4.6], ember: [emberFire("plumes", who), 3.4], tortoise: ["shell_shock", 3.5], tiger: ["tiger_fangs", 3.0] }[beast];      // (span: how far out each reaches at size 1, in blocks)
+  // (the Azure Dragon's sea and the White Tiger's fangs are painted, as their cuts are: tools/azureart.py, tools/tigerart.py)
+  if (beast === "azure") { seaBurst(dim, at, R); return; }
+  if (beast === "tiger") {
+    const fang = (p, h) => sprite(dim, "bw:tiger_fangs", { x: p.x, y: p.y + h * 0.49, z: p.z }, h, 0.85), n = big ? 5 : 0, a0 = rnd(0, 6.28);
+    after(1, () => fang(at, R * (big ? 0.72 : 0.85))); for (let i = 0; i < n; i++) after(3 + i % 2 * 2, () => fang(round(at, a0 + i * 6.283 / n, R * 0.72), R * rnd(0.34, 0.48))); return;
+  }
+  const [id, span] = { ember: [emberFire("plumes", who), 3.4], tortoise: ["shell_shock", 3.5] }[beast];      // (span: how far out each reaches at size 1, in blocks)
   let yaw = turn; if (beast === "ember" && who) try { yaw = who.getRotation().y; } catch { /* gone */ }                 // (the bird's two wings open to either side of the way they look)
   after(1, () => spawn3d(dim, id, at, R * 0.82 / span, { yaw }));
-  if (big && beast === "azure") for (let i = 0; i < 4; i++) after(1 + i * 2, () => { const q = round(at, i * 1.57 + turn, R * rnd(0.3, 0.85)); starburst(dim, lift(q, 0.4), 1.6, [0.7, 0.88, 1]); });
 }

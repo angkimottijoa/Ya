@@ -1,4 +1,4 @@
-import { world, system, MolangVariableMap } from "@minecraft/server";
+import { world, system, MolangVariableMap, InputPermissionCategory } from "@minecraft/server";
 
 /**
  * Lag: mobs of one kind near any player. The engine is asked (one query per player) only every `every` ticks; in between
@@ -84,11 +84,31 @@ export function health(entity) {
 }
 export const after = (ticks, fn) => system.runTimeout(fn, Math.max(1, ticks));
 
+/**
+ * How fast an entity is really going (blocks a tick, level): what the game says, or how far it has come since the last tick (a dash
+ * a player is thrown into shows there first). main.js calls paceTick every tick.
+ */
+const PACE = new Map();
+export function paceTick(e) { const l = e.location, w = PACE.get(e.id); PACE.set(e.id, { x: l.x, z: l.z, dx: w ? l.x - w.x : 0, dz: w ? l.z - w.z : 0 }); }
+export const paceDrop = id => PACE.delete(id);
+export function pace(e) {
+  let v = { x: 0, y: 0, z: 0 }; try { const q = e.getVelocity(); v = { x: q.x, y: 0, z: q.z }; } catch { /* */ }
+  const w = PACE.get(e.id); if (w && Math.hypot(w.dx, w.dz) > Math.hypot(v.x, v.z)) v = { x: w.dx, y: 0, z: w.dz };
+  const s = Math.hypot(v.x, v.z); if (s < 0.12) return { x: 0, y: 0, z: 0 }; const k = Math.min(1, 1.6 / s); return { x: v.x * k, y: 0, z: v.z * k };   // (standing, creeping: nothing; a teleport is no pace)
+}
+/** What an edge drawn at speed must do to stay with the blade: `lead`, how far on it is put (the player's own screen is a few ticks ahead of the server), and `v`, `drag`: it runs on with them and slows as they do. */
+const LEAD = 3.2, DRAG = 5;
+export const carry = e => { const p = pace(e); return { lead: { x: p.x * LEAD, y: 0, z: p.z * LEAD }, v: { x: p.x * 20, y: 0, z: p.z * 20 }, drag: DRAG }; };
+let riding = null;
+/** Every stroke drawn within `fn` runs on with `e`. */
+export function withPace(e, fn) { const was = riding; riding = carry(e); try { return fn(riding.lead); } finally { riding = was; } }
+
 function quad(dimension, id, loc, n, size, life, rate, color, rot = 0) {
   try {
     const vars = new MolangVariableMap();
     vars.setFloat("variable.size", size); vars.setFloat("variable.life", life);
     vars.setFloat("variable.rot", rot); vars.setFloat("variable.rate", rate);
+    const r = riding?.v, sp = r ? Math.hypot(r.x, r.z) : 0; vars.setFloat("variable.vx", sp ? r.x / sp : 0); vars.setFloat("variable.vz", sp ? r.z / sp : 0); vars.setFloat("variable.ride", sp);
     vars.setFloat("variable.nx", n.x); vars.setFloat("variable.ny", n.y); vars.setFloat("variable.nz", n.z);
     vars.setColorRGBA("variable.color", { red: color[0], green: color[1], blue: color[2], alpha: 1 });
     dimension.spawnParticle(id, loc, vars);
@@ -116,10 +136,10 @@ export function elementStroke(dimension, el, centre, n, radius, life, rate, rot 
   if (kind === "wall") { quad(dimension, "bw:el_stroke_azure_wall", centre, n, radius, life, 0, [1, 1, 1], rot); return; }   // the flood's wave, standing upright facing out
   if (kind === "flood") { quad(dimension, "bw:el_stroke_azure_flood", centre, n, radius, life, rate, [1, 1, 1], rot); return; }   // the flood spreading over the ground: one picture, lying flat
   if (el === "azure" || el === "tide") {             // the Azure Dragon's cut (the Tide Spear's water is drawn the same way, without the lightning): water breaking like a wave (of three kinds), with the Storm Blade's lightning riding it
-    const pic = (kind === "cut" ? "bw:el_stroke_azure" : "bw:el_stroke_azure_" + kind) + (whole && kind !== "mosaic" ? "_full" : ""), k = kind === "great" ? 1.12 : 1;   // (drawn as animation; or, the Codex's test, the whole picture each frame)
+    const pic = (kind === "cut" ? "bw:el_stroke_azure" : "bw:el_stroke_azure_" + kind) + (whole && kind !== "mosaic" ? "_full" : ""), k = kind === "great" ? 1.30 : kind === "mosaic" ? 1.16 : 1;   // (drawn as animation; or, the Codex's test, the whole picture each frame)
     {
-      quad(dimension, pic, centre, n, radius * 0.96 * k, life * 1.45, rate * 0.7, [0.75, 0.88, 1], rot - 16);
-      quad(dimension, pic, centre, n, radius * 1.1 * k, life * 1.25, rate, [1, 1, 1], rot);
+      quad(dimension, pic, centre, n, radius * 1.10 * k, life * 1.45, rate * 0.7, [0.75, 0.88, 1], rot - 16);
+      quad(dimension, pic, centre, n, radius * 1.26 * k, life * 1.25, rate, [1, 1, 1], rot);
     }
     if (el === "azure") quad(dimension, "bw:el_stroke_storm", centre, n, radius * 1.0 * k, life, rate, [0.7, 0.95, 1], rot + 6);
     return;
@@ -200,7 +220,8 @@ export function sprite(dimension, id, loc, size = 1, life = 0.6) {
   } catch { /* particle unavailable */ }
 }
 /** What each kind of the azure water's debris is drawn as (tools/azureart.py BITS). No drops, beads, bubbles or fine spray fly off it. */
-const BITS = { crown: ["crown", 3, 1], fan: ["fan", 3, 1.25], dissolve: ["fan", 3, 1.35], breaker: ["fan", 3, 1.1], puff: ["puff", 4, 1.2], chunk: ["puff", 4, 1.4] };
+const BITS = { crown: ["crown", 3, 1], fan: ["fan", 3, 1.25], dissolve: ["fan", 3, 1.35], breaker: ["fan", 3, 1.1], puff: ["puff", 4, 1.2], chunk: ["puff", 4, 1.4],
+  scatter: ["hook", 4, 0.62], beads: ["thread", 4, 1.35], thread: ["thread", 4, 1.35], hook: ["hook", 4, 0.8] };
 /** A piece of the azure water torn off at `p`, thrown along `d` (blocks a second, for `life` seconds). */
 export function waterBit(dimension, kind, p, d, size, speed, life) {
   const b = BITS[kind]; if (!b) return; const l = Math.hypot(d.x, d.y, d.z) || 1;
@@ -210,6 +231,34 @@ export function waterBit(dimension, kind, p, d, size, speed, life) {
     v.setFloat("variable.speed", speed); v.setFloat("variable.size", size * b[2]); v.setFloat("variable.life", life);
     dimension.spawnParticle(`bw:azure_${b[0]}${Math.floor(Math.random() * b[1])}`, p, v);
   } catch { /* unloaded, or an older pack */ }
+}
+/**
+ * Holds the wielder where they stand for `ticks`: a great art is called with both feet on the ground, not floating about it. They may look
+ * round, not walk or jump, and are drawn down if they were in the air. Always given back: when the time is up, and when they next spawn.
+ */
+const planted = new Map();
+const feet = (player, on) => { for (const c of ["Movement", "Jump"]) try { player.inputPermissions.setPermissionCategory(InputPermissionCategory[c], on); } catch { /* an older game */ } };
+export function plant(player, ticks) {
+  const till = now() + ticks; if ((planted.get(player.id) ?? 0) >= till) return; const fresh = !planted.has(player.id); planted.set(player.id, till);
+  if (!fresh) return; feet(player, false);
+  const hold = () => {
+    if (!planted.has(player.id)) return;
+    if (!alive(player) || now() >= planted.get(player.id)) { unplant(player); return; }
+    let down = true; try { down = player.isOnGround; } catch { /* */ } if (!down) knock(player, { x: 0, z: 0 }, 0, -0.55);
+    after(2, hold);
+  };
+  hold();
+}
+export function unplant(player) { planted.delete(player.id); feet(player, true); }
+/** One of the painted pictures lying in the plane with normal `n` (the stroke particles' ways: turning at `rate`, riding with whoever withPace says). */
+export const lay = (dimension, id, at, n, size, life, rate = 0, rot = 0, tint = 1) => quad(dimension, id, at, n, size, life, rate, [tint, tint, tint], rot);
+/** The sea breaking out of the ground at `g`, `R` blocks wide (tools/azureart.py): the flood running out over it, water thrown up round a ring - the greatest in the middle - and what flies off it. */
+export function seaBurst(dimension, g, R) {
+  const big = R >= 4, up = { x: 0, y: 1, z: 0 }, stand = (x, z, h, life) => { try { const v = new MolangVariableMap(); v.setFloat("variable.size", h); v.setFloat("variable.life", life); dimension.spawnParticle("bw:el_geyser", { x, y: g.y + h * 0.49, z }, v); } catch { /* unloaded */ } };
+  quad(dimension, "bw:el_stroke_azure_flood", { x: g.x, y: g.y + 0.1, z: g.z }, up, R * 1.25, big ? 1.25 : 0.95, 14, [1, 1, 1], Math.random() * 360);
+  stand(g.x, g.z, R * (big ? 0.95 : 0.85), big ? 1.05 : 0.8); const n = big ? 6 : 3, a0 = Math.random() * 6.283;
+  for (let i = 0; i < n; i++) { const a = a0 + i * 6.283 / n, r = R * (big ? 0.62 : 0.5), x = g.x + Math.cos(a) * r, z = g.z + Math.sin(a) * r; after(2 + (i % 2) * 2, () => stand(x, z, R * (big ? 0.5 : 0.42) * (0.85 + Math.random() * 0.3), 0.85)); }
+  for (let i = 0; i < n + 2; i++) { const a = a0 + i * 6.283 / (n + 2) + 0.4, d = { x: Math.cos(a), y: 0.9, z: Math.sin(a) }; after(2 + i % 3, () => waterBit(dimension, ["thread", "hook", "fan"][i % 3], { x: g.x + d.x * R * 0.45, y: g.y + 0.6, z: g.z + d.z * R * 0.45 }, d, 0.9 + Math.random() * 0.5, 4 + R * 0.6, 0.8)); }
 }
 /** Lightning from `y1` down to the ground at `p` (tools/azureart.py bolt); `wide` its breadth. */
 export function skyStroke(dimension, p, y1, wide = 1, life = 0.5) {

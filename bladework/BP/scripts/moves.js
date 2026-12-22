@@ -215,16 +215,15 @@ CLASSES.tide = {
     { lunge: { t: 10, f: 2.2 }, iframes: 10, heavy: true, thrust: true,
       vfx: [arc(3, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 4.2, 400), arc(6, [0.1, -1, 0], [-1, 0, 0], [0, 1.45, 0], 4.5, 400), line(11, [0.25, 1.2, 0.8], [0.25, 1.2, 6.4])] }),
 };
-// Azure Dragon Spear - the Tide Spear's flowing cuts, charged with lightning. Sneaking twice calls the Azure Dragon
-// (elements.js: azureDragon), a long art of four stages. Sneak + attack is Coiling Tide (coil.js): the spear is driven
+// Azure Dragon Spear - the Tide Spear's flowing cuts, charged with lightning. Sneaking twice is 청룡 연참
+// (chain.js): a rush from foe to foe, a cut to each. Sneak + attack is Coiling Tide (coil.js): the spear is driven
 // through the air, its point wheeling round, and the water is left where the point has been - nothing at first, then one
 // great winding coil; it turns, lifts, draws in on itself and is driven into the ground.
 CLASSES.azure = {
   descent: true,                                          // art modifier + jump: 청룡 강림 (descent.js)
   ...CLASSES.tide, kind: "spear",
-  skill: m("azure.flow", 130, [h(4, 0.9, 4.8, 360, 8, 0.4)], { iframes: 10, heavy: true, coil: true }),     // (no lunge, no lock: the wielder goes where they like and the water follows, flow.js)
-  art: m("azure.art", 118, [h(11, 1.0, 5.0, 150, 6, 0.6), h(64, 1.4, 5.6, 360, 10, 1.2), h(109, 2.4, 6.4, 90, 26, 2.4)],
-    { iframes: 20, heavy: true, vfx: [arc(12, RIGHT_TO_LEFT, [0.85, -0.1, -0.5], [0, 0.9, 0.3], 4.6, 200)] }),
+  skill: m("azure.flow", 86, [h(4, 0.9, 4.8, 360, 8, 0.4)], { iframes: 10, heavy: true, coil: true }),     // (flow.js carries the wielder: a rush the way they look, the water wheeling round them)
+  art: m("tide.c1", 12, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 14, heavy: true, pursuit: true }),               // (chain.js: from foe to foe, one cut to each)
 };
 // Ember Dagger (docs/combat_redesign.md 2.1) - it sows seeds of fire on a foe and sets them off from behind its back.
 //   seed: seeds a hit leaves; tier: how hard it is shown (1 light, 2 heavy; opened backs and ignitions raise it);

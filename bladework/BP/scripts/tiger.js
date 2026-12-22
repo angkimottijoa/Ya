@@ -1,17 +1,14 @@
-// The White Tiger's claw: one swipe of a great paw, in the round (bw:tiger_swipe, tools/spectacle3d.py). Three gashes are
-// torn open one after another round whoever strikes, at three heights, from one side to the other as the paw goes; they hang
-// a moment, drift outward and come apart from where they began. The model is turned about the way the wielder faces to the
-// angle of the blow. This script lays it, carries it along with them, strikes what it passes through and throws the pieces
-// (bw:tiger_*, tools/tigerstyle.py): a flash at the tearing point of each claw, sparks and wind behind it, shards as it breaks.
-import { beastShock, spawn3d, yawOf } from "./spectacle.js";
+// The White Tiger's claw: one swipe of a great paw, painted (bw:tiger_cut, tools/tigerart.py) - three claws tearing one crescent - and
+// laid in the plane the paw really goes in, with a second, slighter one askew behind it. This script lays it, strikes what it passes
+// through and throws the pieces (bw:tiger_*, tools/tigerstyle.py): a flash at the tearing point of each claw, sparks, wind, slivers.
+import { beastShock, yawOf } from "./spectacle.js";
 import { MolangVariableMap, system } from "@minecraft/server";
 import { PIECES } from "./tiger_data.js";
-import { alive, facing, rightOf, flat, sfx, shake, hurl, knock, after, starburst, clash, effect } from "./util.js";
+import { alive, facing, rightOf, flat, sfx, shake, hurl, after, starburst, clash, effect, withPace, lay, plant } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = n => `bw:tiger_${n}${Math.floor(Math.random() * (PIECES[n] ?? 1))}`;
 const DAMAGE = 9;
-const ROLL = -1;                                             // (should a slanting swipe lean the other way in the game, set this to 1: /scriptevent bw:claw -45)
 /** One piece thrown from `at` along `dir` at `speed` blocks/s, `size` blocks across, for `life` seconds. */
 function piece(dim, name, at, dir, speed, size, life) {
   const v = new MolangVariableMap();
@@ -42,13 +39,18 @@ export function tigerClaw(player, help = null, dist = 3, opt = {}) {
     const [h, R] = CLAWS[j], q = (168 - 156 * t) * Math.PI / 180, x = -Math.cos(q) * R * SC, z = Math.sin(q) * R * SC, y = h * SC;
     const X = x * ca - y * sa, Y = x * sa + y * ca; return { x: o.x + r.x * X + f.x * z, y: o.y + Y, z: o.z + r.z * X + f.z * z };
   };
-  const ent = spawn3d(dim, "tiger_swipe", o, SC, { yaw: yawOf(f), roll: ROLL * (opt.ang ?? 0), life: 0.95 });
+  // the pictures: they open along (up x normal), so the plane is given by the normal the paw turns about (f x the way it goes), never quite level, and turned right round when that opens behind them
+  const paint = (tilt, k, tint, v) => {
+    const b = a + tilt, s0 = Math.sin(b), s_ = Math.abs(s0) < 0.24 ? (s0 < 0 ? -0.24 : 0.24) : s0, c_ = Math.sign(Math.cos(b) || 1) * Math.sqrt(1 - s_ * s_);
+    lay(dim, "bw:tiger_cut" + v, o, { x: r.x * s_, y: -c_, z: r.z * s_ }, 3.55 * SC * k, 0.62 / Math.sqrt(k), 24, (s_ < 0 ? 180 : 0) - 8, tint);
+  };
+  const v0 = Math.random() < 0.5 ? 0 : 1; const show = () => { paint(0, 1, 1, v0); after(1, () => paint(0.26, 0.84, 0.72, 1 - v0)); };
+  if (hold && alive(player)) withPace(player, lead => { o = { x: o.x + lead.x, y: o.y, z: o.z + lead.z }; show(); }); else show();
   if (!opt.quiet) { sfx(player, "bw.swing_heavy", 1, 0.65 / Math.sqrt(size)); sfx(player, "bw.el_swish", 1, 0.75); }
   const DMG = opt.dmg ?? DAMAGE, foes = help ? help.near(o, 3 * SC + 2) : [], struck = new Set(), floor = (opt.base ?? player.location).y + 0.05;
   let tick = 0;
   const step = () => {
     try {
-      if (hold && tick <= BREAK && alive(player)) { o = origin(); try { if (ent?.isValid) ent.teleport(o, { rotation: { x: 0, y: yawOf(f) } }); } catch { /* gone */ } }      // (it goes with them while it is whole)
       if (tick <= TEAR) for (let j = 0; j < 3; j++) {
         const q = Math.min(1, (tick + 1) / (TEAR + 1)), head = P(j, q), was = P(j, Math.max(0, q - 0.25)), d = { x: head.x - was.x, y: head.y - was.y, z: head.z - was.z };
         piece(dim, "glint", head, { x: 0, y: 1, z: 0 }, 0, 0.5 * Math.sqrt(size), 0.12);
@@ -65,8 +67,7 @@ export function tigerClaw(player, help = null, dist = 3, opt = {}) {
           piece(dim, "glint", chest, { x: 0, y: 1, z: 0 }, 0, 0.9, 0.18); sfx(foe, "bw.hit", 1, 0.8);
         }
       }
-      if (tick > TEAR && tick < BREAK && tick % 2 === 0) { const q = P(tick % 3, rnd(0.25, 0.75)); piece(dim, "wisp", q, { x: rnd(-0.15, 0.15), y: 1, z: rnd(-0.15, 0.15) }, rnd(0.5, 0.9), rnd(0.3, 0.45) * Math.sqrt(size), 0.5); }
-      if (tick >= BREAK && tick < BREAK + 7) for (let j = 0; j < 3; j++) piece(dim, "shard", P(j, Math.min(1, (tick - BREAK) / 6)), { x: f.x * 0.6 + rnd(-0.7, 0.7), y: rnd(-0.2, 0.8), z: f.z * 0.6 + rnd(-0.7, 0.7) }, rnd(1.5, 3.5), rnd(0.14, 0.24) * Math.sqrt(size), rnd(0.5, 0.8));
+      if (tick >= BREAK - 2 && tick < BREAK + 3) for (let j = 0; j < 3; j++) piece(dim, "shard", P(j, Math.min(1, (tick - BREAK) / 6)), { x: f.x * 0.6 + rnd(-0.7, 0.7), y: rnd(-0.2, 0.8), z: f.z * 0.6 + rnd(-0.7, 0.7) }, rnd(1.5, 3.5), rnd(0.14, 0.24) * Math.sqrt(size), rnd(0.5, 0.8));
       if (tick === 2) {                                         // the blow lands: the ring of it over the ground, a little grit, the clash of it
         const ground = { x: o.x + f.x * 2 * SC, y: floor, z: o.z + f.z * 2 * SC };
         if (size >= 1.7) beastShock(dim, "tiger", ground, 1.7 * size, player.id); else piece(dim, "ring", ground, { x: 0, y: 1, z: 0 }, 0, 4 * size, 0.45);
@@ -78,7 +79,6 @@ export function tigerClaw(player, help = null, dist = 3, opt = {}) {
     if (++tick <= END) system.runTimeout(step, 1);
   };
   step();
-  return ent;
 }
 
 /** The ground ring, grit and a flash where something lands hard. */
@@ -132,63 +132,63 @@ export function ambush(player, help, base) {
 }
 
 /**
- * ④ 천붕 (Heaven's Fall): the blow that starts it flings the wielder and every foe near up off the ground. High before them the
- * air is ripped open in three wounds, as by a paw too big to see; they burst wide, and the White Tiger leaps out of the
- * dark in them, comes down on the foes and rakes them, and roars over them. The wielder falls with the axe - and all
- * round where it lands the tiger's fangs close.
+ * ④ 천붕 (Heaven's Fall): the wielder drives the axe into the ground and stands. Every foe near is thrown up; high beyond them the air is
+ * ripped open in three wounds, as by a paw too big to see, and the White Tiger leaps out of the dark in them, comes down on the foes,
+ * rakes them and roars over them - while round the axe its fangs break out of the ground. Then it turns, slowly, looks to the wound, and
+ * goes back the way it came in one leap; and the wound closes behind it.
  */
-const RIFT = 5, BURST = 13, LEAP = 11;                        // (ticks: the air is torn; it bursts; the tiger in the air)
+const RIFT = 5, BURST = 14, LEAP = 12, STAY = 34, TURN = 12, GO = 13;       // (ticks: the air is torn; it bursts; the tiger in the air; it stands over them; turns; leaps back)
 export function apex(player, help, base) {
-  const dim = player.dimension, f = facing(player), r = rightOf(f), o = { ...player.location };
+  const dim = player.dimension, f = facing(player), r = rightOf(f), o = { ...player.location }, far = 3;
+  plant(player, BURST + LEAP + 12); effect(player, "resistance", 60, 3);
   slam(dim, o, 1.1); sfx(player, "bw.clash", 1, 0.45); shake(player, 0.6, 0.35);
   const foes = help.near(o, 8).filter(alive);
   for (const e of foes) { help.deal(e, base * 0.8); try { hurl(e, { x: 0, z: 0 }, 0, 1.1); } catch { /* gone */ } }
-  knock(player, f, 0.1, 1.15); effect(player, "slow_falling", 26, 0);
   const lead = foes.find(e => (e.location.x - o.x) * f.x + (e.location.z - o.z) * f.z > 1), c = lead ? { ...lead.location } : { x: o.x + f.x * 5, y: o.y, z: o.z + f.z * 5 }; c.y = o.y;
   // the wounds: beyond the foes, high, facing back over them to the wielder
-  const gate = { x: c.x + f.x * 6.5 + r.x * 1.5, y: o.y + 2.2, z: c.z + f.z * 6.5 + r.z * 1.5 }, back = { x: -f.x, z: -f.z }, mouth = { x: gate.x, y: gate.y + 5.2, z: gate.z };
-  after(RIFT, () => {
-    spawn3d(dim, "tiger_rift", gate, 1.55, { yaw: yawOf(back) });
-    sfx(player, "bw.el_shatter", 1, 0.5); sfx(player, "bw.swing_heavy", 1, 0.45);
-    for (let k = 0; k < 3; k++) after(1 + k, () => { for (const s of [-1, 0, 1]) piece(dim, "glint", { x: mouth.x + r.x * s * 3.2, y: mouth.y + 3.5 - k * 3.4, z: mouth.z + r.z * s * 3.2 }, { x: 0, y: 1, z: 0 }, 0, 1.5, 0.16); });
-  });
+  const back = { x: -f.x, y: 0, z: -f.z }, H = 14, mouth = { x: c.x + f.x * (5.5 + far) + r.x * 1.5, y: o.y + H * 0.5 + 0.6, z: c.z + f.z * (5.5 + far) + r.z * 1.5 };
+  const wound = (phase, life) => lay(dim, "bw:tiger_rend_" + phase, mouth, back, H, life);
+  const glints = n => { for (let k = 0; k < n; k++) piece(dim, "glint", { x: mouth.x + r.x * rnd(-3.4, 3.4), y: mouth.y + rnd(-4.5, 4.5), z: mouth.z + r.z * rnd(-3.4, 3.4) }, { x: 0, y: 1, z: 0 }, 0, rnd(1.0, 1.8), 0.18); };
+  const TOTAL = BURST + LEAP + STAY + TURN + GO, OPEN = 9;
+  after(RIFT, () => { wound("open", OPEN / 20 + 0.05); sfx(player, "bw.el_shatter", 1, 0.5); sfx(player, "bw.swing_heavy", 1, 0.45); for (let k = 0; k < 3; k++) after(1 + k, () => glints(3)); });
+  after(RIFT + OPEN, () => wound("hold", (TOTAL - RIFT - OPEN) / 20 + 0.05));
   let tiger = null;
-  const put = (at, d) => { try { tiger?.teleport(at, { rotation: { x: 0, y: yawOf(d) } }); } catch { tiger = null; } };
+  const put = (at, yaw) => { try { tiger?.teleport(at, { rotation: { x: 0, y: ((yaw + 540) % 360) - 180 } }); } catch { tiger = null; } }, set = (k, v) => { try { tiger?.setProperty(k, v); } catch { /* */ } };
+  after(TOTAL + 40, () => { try { tiger?.remove(); } catch { /* gone */ } });                             // (whatever happens, it does not stay)
   after(BURST, () => {
     if (!alive(player)) return;
-    sfx(player, "bw.clash", 1, 0.4); sfx(player, "bw.el_shatter", 1, 0.8); shake(player, 0.7, 0.4); starburst(dim, mouth, 7, [0.85, 0.94, 1]);
-    for (let k = 0; k < 14; k++) piece(dim, k % 3 ? "shard" : "gust", { x: mouth.x + rnd(-3, 3), y: mouth.y + rnd(-3, 3), z: mouth.z + rnd(-3, 3) }, { x: back.x + rnd(-0.6, 0.6), y: rnd(-0.3, 0.5), z: back.z + rnd(-0.6, 0.6) }, rnd(7, 12), k % 3 ? rnd(0.3, 0.5) : 2.4, 0.6);
-    const from = { x: mouth.x + f.x * 1.2, y: mouth.y - 3.2, z: mouth.z + f.z * 1.2 };
-    try { tiger = dim.spawnEntity("bw:white_tiger", from); tiger.setProperty("bw:pose", 1); tiger.setProperty("bw:size", 1.0); } catch { tiger = null; }
-    put(from, back);
-    const goal = { x: c.x + f.x * 2.6, y: o.y, z: c.z + f.z * 2.6 };       // (it lands beyond them, its forepaws over them)
+    sfx(player, "bw.clash", 1, 0.4); sfx(player, "bw.el_roar", 0.8, 0.7); shake(player, 0.7, 0.4); starburst(dim, mouth, 7, [1, 0.95, 0.82]);
+    for (let k = 0; k < 12; k++) piece(dim, k % 3 ? "shard" : "gust", { x: mouth.x + rnd(-3, 3), y: mouth.y + rnd(-3, 3), z: mouth.z + rnd(-3, 3) }, { x: back.x + rnd(-0.6, 0.6), y: rnd(-0.3, 0.5), z: back.z + rnd(-0.6, 0.6) }, rnd(7, 12), k % 3 ? rnd(0.3, 0.5) : 2.4, 0.6);
+    const from = { x: mouth.x - f.x * 0.6, y: mouth.y - 3.4, z: mouth.z - f.z * 0.6 }, goal = { x: c.x + f.x * 2.6, y: o.y, z: c.z + f.z * 2.6 }, SZ = 2.7, y0 = yawOf(back);       // (it lands beyond them, its forepaws over them)
+    try { tiger = dim.spawnEntity("bw:white_tiger", from); } catch { tiger = null; } set("bw:pose", 1); set("bw:size", 1.5); put(from, y0);
+    const arc = (A, B, u, h) => ({ x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u + h * 4 * u * (1 - u), z: A.z + (B.z - A.z) * u });
     for (let k = 1; k <= LEAP; k++) after(k, () => {
-      const u = k / LEAP, at = { x: from.x + (goal.x - from.x) * u, y: from.y + (goal.y - from.y) * u + 3.4 * 4 * u * (1 - u) * 0.55, z: from.z + (goal.z - from.z) * u };
-      try { tiger?.setProperty("bw:size", 1.0 + 1.7 * Math.min(1, k / 5)); } catch { /* */ }
-      put(at, back); if (k % 2) piece(dim, "gust", { x: at.x, y: at.y + 2, z: at.z }, { x: back.x, y: 0.6 - 1.4 * u, z: back.z }, 9, 2.6, 0.3); piece(dim, "wisp", { x: at.x + rnd(-1, 1), y: at.y + rnd(1, 3), z: at.z + rnd(-1, 1) }, { x: f.x, y: 0.4, z: f.z }, 2, 0.8, 0.6);
+      const u = k / LEAP, at = arc(from, goal, u, 1.9); set("bw:size", 1.5 + (SZ - 1.5) * Math.min(1, k / 4)); put(at, y0);
+      if (k % 2) piece(dim, "gust", { x: at.x, y: at.y + 2, z: at.z }, { x: back.x, y: 0.6 - 1.4 * u, z: back.z }, 9, 2.6, 0.3);
       if (k < LEAP) return;
-      try { tiger?.setProperty("bw:pose", 2); } catch { /* */ }
-      sfx(player, "bw.clash", 1, 0.4); shake(player, 0.9, 0.35); for (let q = 0; q < 10; q++) { const a = q * 0.628; piece(dim, "dust", { x: goal.x, y: o.y + 0.1, z: goal.z }, { x: Math.cos(a), y: 0.25, z: Math.sin(a) }, rnd(4, 7), rnd(1.2, 1.8), 0.7); }
+      set("bw:pose", 2); sfx(player, "bw.clash", 1, 0.4); shake(player, 0.9, 0.35); beastShock(dim, "tiger", goal, 5);
+      for (let q = 0; q < 10; q++) { const a = q * 0.628; piece(dim, "dust", { x: goal.x, y: o.y + 0.1, z: goal.z }, { x: Math.cos(a), y: 0.25, z: Math.sin(a) }, rnd(4, 7), rnd(1.2, 1.8), 0.7); }
       after(6, () => {                                           // the paw comes down across them (tools/tiger3d.py: strike, 0.24-0.36 s)
-        tigerClaw(player, null, 3, { base: { x: goal.x, y: o.y, z: goal.z }, face: back, ang: -150, size: 2.5, y: 2.2 });
+        tigerClaw(player, null, 3, { base: { x: goal.x, y: o.y, z: goal.z }, face: back, ang: -150, size: 2.4, y: 2.2 });
         clash(dim, { x: c.x, y: o.y + 1.5, z: c.z }); shake(player, 1, 0.4);
         for (const e of help.near({ x: c.x, y: o.y + 1, z: c.z }, 6)) { help.deal(e, base * 3); try { hurl(e, back, 0.5, 0.25); } catch { /* gone */ } }
       });
-      after(15, () => { sfx(player, "bw.el_roar", 1, 1.25); shake(player, 0.5, 0.5); piece(dim, "ring", { x: goal.x, y: o.y + 0.1, z: goal.z }, { x: 0, y: 1, z: 0 }, 0, 9, 0.5); });
-      // and it goes as it came: drawn off into wisps and shards
-      for (let q = 0; q <= 8; q++) after(27 + q, () => { try { tiger?.setProperty("bw:size", 2.7 * (1 - 0.1 * q)); } catch { /* */ } for (let n = 0; n < 2; n++) piece(dim, n ? "wisp" : "shard", { x: goal.x + rnd(-2, 2), y: o.y + rnd(0.5, 3.5), z: goal.z + rnd(-2, 2) }, { x: rnd(-0.4, 0.4), y: 1, z: rnd(-0.4, 0.4) }, rnd(1, 3), n ? 0.9 : 0.35, 0.7); });
-      after(36, () => { try { tiger?.remove(); } catch { /* gone */ } tiger = null; });
+      after(15, () => { sfx(player, "bw.el_roar", 1, 1.05); shake(player, 0.5, 0.6); piece(dim, "ring", { x: goal.x, y: o.y + 0.1, z: goal.z }, { x: 0, y: 1, z: 0 }, 0, 9, 0.5); });
+      // it has done: it turns its back on them, unhurried, and goes home - one leap, up into the wound; the dark takes it, and the lips of it close
+      for (let q = 1; q <= TURN; q++) after(STAY + q, () => { const x = q / TURN; put(goal, y0 + 180 * x * x * (3 - 2 * x)); });
+      const home = { x: mouth.x + f.x * 1.2, y: mouth.y - 2.6, z: mouth.z + f.z * 1.2 };
+      after(STAY + TURN + 1, () => { set("bw:pose", 1); sfx(player, "bw.swing_heavy", 1, 0.5); for (let q = 0; q < 8; q++) { const a = q * 0.785; piece(dim, "dust", { x: goal.x, y: o.y + 0.1, z: goal.z }, { x: Math.cos(a), y: 0.2, z: Math.sin(a) }, rnd(3, 5), rnd(1.0, 1.5), 0.7); } });
+      for (let q = 1; q <= GO; q++) after(STAY + TURN + 1 + q, () => {
+        const x = q / GO, at = arc(goal, home, x, 1.5); put(at, y0 + 180); if (q % 3 === 1) piece(dim, "gust", { x: at.x, y: at.y + 2, z: at.z }, { x: f.x, y: 0.5, z: f.z }, 6, 2.2, 0.35); if (q > GO - 3) glints(3);
+        if (q < GO) return;
+        try { tiger?.remove(); } catch { /* gone */ } tiger = null; wound("shut", 0.6); starburst(dim, mouth, 6, [1, 0.95, 0.82]); sfx(player, "bw.el_roar", 0.7, 0.55); sfx(player, "bw.el_shatter", 0.8, 0.45); shake(player, 0.35, 0.5);
+        for (let n = 0; n < 6; n++) piece(dim, "shard", { x: mouth.x + r.x * rnd(-3, 3), y: mouth.y + rnd(-4, 4), z: mouth.z + r.z * rnd(-3, 3) }, { x: rnd(-0.3, 0.3), y: -0.4, z: rnd(-0.3, 0.3) }, rnd(0.5, 1.5), rnd(0.3, 0.5), 0.9);
+      });
     });
   });
-  // the wielder falls with the axe; the ground breaks, and the fangs close round it
-  const FALL = BURST + LEAP + 8;
-  after(FALL, () => { if (alive(player)) { try { player.removeEffect("slow_falling"); } catch { /* */ } knock(player, f, 0.2, -3); } });
-  let landed = false;
-  for (let k = FALL + 1; k <= FALL + 18; k++) after(k, () => {
-    if (landed || !alive(player)) return;
-    let ground = false; try { ground = player.isOnGround; } catch { /* */ }
-    if (!ground && k < FALL + 18) return;
-    landed = true; const at = { ...player.location };
+  // the wielder tears the axe free of the ground as the beast strikes, and brings it down: the ground breaks, and the fangs close round it
+  after(BURST + LEAP + 8, () => {
+    if (!alive(player)) return; const at = { ...player.location };
     tigerClaw(player, null, 1.6, { ang: -90, size: 1.6, y: 1.6 });
     slam(dim, at, 1.6); clash(dim, { x: at.x, y: at.y + 0.5, z: at.z }); sfx(player, "bw.clash", 1, 0.35); shake(player, 1, 0.5);
     for (const e of help.near(at, 6)) { help.deal(e, base * 2); try { hurl(e, away(at, e.location) ?? f, 1.4, 0.6); } catch { /* gone */ } }

@@ -8,7 +8,7 @@ import { MolangVariableMap } from "@minecraft/server";
 import { QI, SWINGS } from "./qi_data.js";
 import { qiShock, fling } from "./qi_shock.js";
 import { sign } from "./spectacle.js";
-import { alive, facing, rightOf, after, sfx, streak, embers, shake } from "./util.js";
+import { alive, facing, rightOf, after, sfx, streak, embers, shake, carry } from "./util.js";
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const unit = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
@@ -74,7 +74,7 @@ function companions(dim, name, on, L, motion, v = 0) {
         let p = pc.at === "trail" ? add(c.p, c.tan, -0.3 * L) : c.p;
         const sp = rnd(pc.speed[0], pc.speed[1]), lf = rnd(pc.life[0], pc.life[1]);
         if (pc.dir === "in") p = add(p, c.out, side * sp * lf * 0.55);       // (from off its face, pulled into it)
-        if (motion) { const s = t / 20; p = add(add(p, motion.v, motion.speed * s), motion.acc ?? O, 0.5 * s * s); }
+        if (motion?.ride) p = add(p, motion.ride(t)); else if (motion) { const s = t / 20; p = add(add(p, motion.v, motion.speed * s), motion.acc ?? O, 0.5 * s * s); }
         throwPiece(dim, name, pc, p, b, { speed: sp, life: lf, size: rnd(pc.size[0], pc.size[1]) * Math.min(1.6, Math.max(0.6, L)) });
       });
     }
@@ -127,11 +127,11 @@ const face = n => n[0] >= 0 ? n : Math.abs(n[1]) > 0.7 ? [-n[0], n[1], n[2]] : [
  * What the edge itself throws as it goes by, in the qi's own two colours: slivers of light torn off along its way and a little out,
  * thinner toward the end; then sparks left hanging where it passed.
  */
-function wake(dim, name, on, R, big) {
+function wake(dim, name, on, R, big, ride) {
   const [pale, deep] = QI[name].cols, n = big ? 8 : 6;
   for (let i = 0; i < n; i++) after(1 + Math.floor(i * 4 / n), () => {
     const c = on((i + Math.random()) / n), d = unit(add(c.tan, c.out, rnd(0.05, 0.45)));
-    streak(dim, add(c.p, c.out, R * rnd(0.02, 0.14)), d, (1.5 - 0.7 * i / n) * (big ? 1.2 : 1), i % 2 ? pale : deep);
+    c.p = add(c.p, ride(1 + Math.floor(i * 4 / n))); streak(dim, add(c.p, c.out, R * rnd(0.02, 0.14)), d, (1.5 - 0.7 * i / n) * (big ? 1.2 : 1), i % 2 ? pale : deep);
     if (i % 2) after(2 + i, () => embers(dim, add(c.p, c.out, rnd(-0.3, 0.3)), i % 4 === 1 ? deep : pale));
   });
 }
@@ -170,7 +170,9 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
   const b = q.beh, step = (cur.step ?? 0) + 1;
   const plain = b.every && !b.every.includes(step) && !cur.isSkill;       // (its behaviour only on those blows of the chain: the rest just lie along the cut)
   if (plain && depth > 0) return;                                          // (a paired qi with its own blows: on the others, none of it)
-  const dim = player.dimension, f = facing(player), r = { ...rightOf(f), y: 0 }, o = player.location;
+  const dim = player.dimension, f = facing(player), r = { ...rightOf(f), y: 0 }, l_ = player.location, C = carry(player), o = add(l_, C.lead);
+  // struck at a run or in a dash, the whole of it - the cut, what flies off it - goes on with the swordsman and slows as they do
+  const pace = Math.hypot(C.v.x, C.v.z), ride = t => add(O, C.v, pace ? (1 - Math.exp(-C.drag * Math.max(0, t) / 20)) / C.drag : 0);
   const W = p => ({ x: o.x + r.x * p[0] + f.x * p[2], y: o.y + p[1], z: o.z + r.z * p[0] + f.z * p[2] });
   const V = p => ({ x: r.x * p[0] + f.x * p[2], y: p[1], z: r.z * p[0] + f.z * p[2] });
   const st = strokeOf(s, cur), cut = cutOf(st), heavy = cur.isSkill || cur.move?.heavy, big = heavy ? 1.15 : 1;
@@ -188,15 +190,15 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
 
   /** The cut itself. `o`: { v, mirror, fan (degrees its plane is turned about the way ahead), k (size), up, tint, life, move, speed, acc, trail } */
   const draw = (o = {}) => {
-    const v = Math.min(o.v ?? 0, q.bent - 1), k = (o.k ?? 1) * big, fly = o.speed ? { move: o.move ?? fwd, speed: o.speed, acc: o.acc } : {}, tint = o.tint ?? 1;
-    const motion = o.speed ? { v: o.move ?? fwd, speed: o.speed, acc: o.acc } : null, id = sh => `qa_${name}${v}_${sh}`;
+    const v = Math.min(o.v ?? 0, q.bent - 1), k = (o.k ?? 1) * big, fly = o.speed ? { move: o.move ?? fwd, speed: o.speed + (o.acc ? 0 : pace * 0.5), acc: o.acc } : pace ? { move: C.v, speed: pace, drag: C.drag } : {}, w0 = o.wait ?? 0, gone = ride(w0), tint = o.tint ?? 1;
+    const motion = o.speed ? { v: o.move ?? fwd, speed: o.speed, acc: o.acc } : pace ? { ride: t => add(ride(w0 + t), gone, -1) } : null, id = sh => `qa_${name}${v}_${sh}`;
     if (st.a) {                                    // --- a thrust: a lance drawn out ahead, and rings of the qi opening round it as it bores through
       const fa = (o.fan ?? 0) * 0.6 * Math.PI / 180, a = st.a, d0 = [st.b[0] - a[0], st.b[1] - a[1], st.b[2] - a[2]], ln = Math.hypot(...d0);
       const d = nrm([d0[0] * Math.cos(fa) + d0[2] * Math.sin(fa) * (o.mirror ? -1 : 1), d0[1], d0[2] * Math.cos(fa) - d0[0] * Math.sin(fa) * (o.mirror ? -1 : 1)]), D = V(d), half = Math.max(1.7, ln * 0.55) * k;
-      const from = W([a[0], a[1] + (o.up ?? 0), a[2]]), life = (o.life ?? q.life) * 0.7;
-      put(dim, id("lance"), add(from, D, half * 0.8), D, half, { grow: 0.7, tint, life, ...(o.speed ? fly : { move: D, speed: 9, drag: 6 }) });
+      const from = add(W([a[0], a[1] + (o.up ?? 0), a[2]]), gone), life = (o.life ?? q.life) * 0.7;
+      put(dim, id("lance"), add(from, D, half * 0.8), D, half, { grow: 0.7, tint, life, ...(o.speed ? fly : { move: add(C.v, D, 9), speed: Math.hypot(C.v.x + D.x * 9, D.y * 9, C.v.z + D.z * 9), drag: 6 }) });
       if (!o.bare) for (const [w, u, sz] of heavy ? [[1, 0.35, 0.5], [2, 0.7, 0.75], [4, 1.05, 1.05]] : [[1, 0.4, 0.45], [3, 0.95, 0.75]])
-        after(w, () => put(dim, id("ring"), add(from, D, ln * u), D, sz * k, { grow: 0.8, swell: 1.6, rot: rnd(0, 360), rate: 500, hold: 5, life: Math.min(0.6, life), move: D, speed: 4, drag: 4, tint }));
+        after(w, () => put(dim, id("ring"), add(add(from, D, ln * u), ride(w)), D, sz * k, { grow: 0.8, swell: 1.6, rot: rnd(0, 360), rate: 500, hold: 5, life: Math.min(0.6, life), move: D, speed: 4, drag: 4, tint }));
       if (!o.trail && !flurry) companions(dim, name, u => ({ p: add(from, D, ln * u), out: unit(add(add(O, r, rnd(-1, 1)), { x: 0, y: 1, z: 0 }, rnd(-1, 1))), tan: D }), k, motion, v);
       return;
     }
@@ -209,16 +211,16 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
     // seen by the swordsman a cut's plane must not run through their own eye, or it is only a line: it is let down (and aside) till it is
     // EYE_GAP off the eye, and then the whole width of the crescent opens out in front of them
     const spin = (st.s ?? 200) > 300, nf = face(n), sg = nf[1] < 0 ? -1 : 1, gap = (1.62 - st.c[1]) * nf[1] * sg - st.c[0] * nf[0] * sg, go = Math.max(0, EYE_GAP - gap);
-    const c = add(add(pivot, N, -sg * go), { x: 0, y: (o.up ?? 0) + Math.max(0, 0.35 - (st.c[1] - go * Math.abs(nf[1]))), z: 0 }), R = st.r * k;
+    const c = add(add(add(pivot, gone), N, -sg * go), { x: 0, y: (o.up ?? 0) + Math.max(0, 0.35 - (st.c[1] - go * Math.abs(nf[1]))), z: 0 }), R = st.r * k;
     if (spin) {                                    // --- a turn on the spot: a spiral running out of the body and on past the blade; its second turn climbs round the first
       const second = s !== (cur.move?.vfx?.[0] ?? cur.move?.hits?.[0]), rate = M.turn * M.hold * 1.6;
       put(dim, id("ring"), c, N, R * 1.04, { grow: 0.65, swell: o.swell ?? (second ? (cur.isSkill ? 0.5 : 1.1) : 0.3), rot: rnd(0, 360), rate, hold: M.hold, life: (o.life ?? q.life) * 0.85, tint, ...fly });
-      if (!o.bare) after(2, () => put(dim, id("ring"), add(c, { x: 0, y: second ? 0.55 : -0.45, z: 0 }), add(N, fwd, second ? 0.22 : -0.2), R * (second ? 0.72 : 0.85),
-        { grow: 0.8, swell: 0.6, rot: rnd(0, 360), rate: rate * 1.2, hold: M.hold, life: q.life * 0.6, tint: tint * 0.7 }));
+      if (!o.bare) after(2, () => put(dim, id("ring"), add(add(c, ride(2)), { x: 0, y: second ? 0.55 : -0.45, z: 0 }), add(N, fwd, second ? 0.22 : -0.2), R * (second ? 0.72 : 0.85),
+        { grow: 0.8, swell: 0.6, rot: rnd(0, 360), rate: rate * 1.2, hold: M.hold, life: q.life * 0.6, tint: tint * 0.7, ...(o.speed ? {} : fly) }));
     } else {                                       // --- a crescent: out from the body along the blade's own path, after-images behind it in planes a little askew
       const rate = M.turn * M.hold, life = (o.life ?? q.life) * 0.8;
       for (let i = o.bare ? 0 : M.after; i >= 0; i--) {
-        const lag = () => put(dim, id("arc"), c, i ? V(face(rot(n, [0, 0, 1], (i % 2 ? 13 : -11) * i))) : N, R * (1.1 - 0.13 * i),
+        const lag = () => put(dim, id("arc"), add(c, ride(i)), i ? V(face(rot(n, [0, 0, 1], (i % 2 ? 13 : -11) * i))) : N, R * (1.1 - 0.13 * i),
           { grow: M.grow, swell: o.speed ? 0 : 0.25, rot: -M.turn * 0.6 - 14 * i, rate, hold: M.hold, life: i ? life * 0.6 : life, tint: i ? tint * (0.62 - 0.14 * i) : tint, ...fly });
         i ? after(i, lag) : lag();
       }
@@ -228,7 +230,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       const a = turn * u, C = Math.cos(a), Z = Math.sin(a), out = { x: S.x * C + T.x * Z, y: S.y * C + T.y * Z, z: S.z * C + T.z * Z };
       return { p: add(c, out, R * 0.92), out, tan: { x: T.x * C - S.x * Z, y: T.y * C - S.y * Z, z: T.z * C - S.z * Z } };
     };
-    if (!o.trail && !flurry) { companions(dim, name, on, k, motion, v); if (!depth) wake(dim, name, on, R, spin || heavy); }
+    if (!o.trail && !flurry) { companions(dim, name, on, k, motion, v); if (!depth) wake(dim, name, on, R, spin || heavy, ride); }
   };
 
   const v0 = Math.floor(Math.random() * q.v), k = depth ? 1.14 : 1, up = depth ? 0.12 : 0;      // (a paired qi opens just outside its partner)
@@ -243,7 +245,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
         if (!alive(player)) return;
         if (b.b === "fly") {
           const life = Math.min(q.life, range / sp + 0.15) / (st.a ? 0.7 : 0.8);
-          draw({ k: k * (spin ? 0.8 : 1), up, bare: true, trail: true, speed: sp, life });
+          draw({ k: k * (spin ? 0.8 : 1), up, bare: true, trail: true, speed: sp, life, wait: 2 });
           const hit = new Set(); let pierced = 0;
           for (let i = 1; i <= Math.ceil(life * 16); i++) after(i, () => {
             if (pierced > (b.pierce ?? 1)) return;
@@ -262,13 +264,13 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
     }
     case "delay": {
       draw({ k, up, v: 0 });
-      after(b.ticks ?? 8, () => { draw({ k: k * 1.08, up, v: 1, bare: true }); strikeNear(at, len * 0.5, 1.4); sfx(player, "bw.clash", 0.8, 1.4); });
+      after(b.ticks ?? 8, () => { draw({ k: k * 1.08, up, v: 1, bare: true, wait: b.ticks ?? 8 }); strikeNear(add(at, ride(20)), len * 0.5, 1.4); sfx(player, "bw.clash", 0.8, 1.4); });
       break;
     }
     case "echo": {
       draw({ k, up });
       const mc = [-cut.c[0], cut.c[1], cut.c[2]];
-      after(b.ticks ?? 10, () => { if (!alive(player)) return; draw({ k: k * 1.05, up: up + 0.15, mirror: true, bare: true }); strikeNear(W(mc), len * 0.45, 0.8); });
+      after(b.ticks ?? 10, () => { if (!alive(player)) return; draw({ k: k * 1.05, up: up + 0.15, mirror: true, bare: true, wait: b.ticks ?? 10 }); strikeNear(add(W(mc), ride(20)), len * 0.45, 0.8); });
       break;
     }
     case "fall": {
@@ -290,7 +292,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
     }
     case "multi":                                                  // several at once, fanned: each in a plane of its own
       (b.layout ?? [[0, 0, 1, 0, 0]]).forEach(([across, , ln, fan, delay], i) =>
-        after(delay, () => { if (alive(player)) draw({ k: k * ln, up: up + across * 0.12, fan: fan * 1.6, bare: i > 0, trail: i > 0 }); }));
+        after(delay, () => { if (alive(player)) draw({ k: k * ln, up: up + across * 0.12, fan: fan * 1.6, bare: i > 0, trail: i > 0, wait: delay }); }));
       break;
     default:                                                       // "stay": it lies where it was cut
       draw({ k, up });

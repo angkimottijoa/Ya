@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import waterstyle
 from waterstyle import Canvas, _noise, _seg, _rows
 
-CHAR, STEEL, SILVER, PALE, ICE, WHITE, INK = (30, 32, 48), (98, 112, 142), (200, 210, 228), (232, 240, 252), (140, 210, 255), (255, 255, 255), (4, 6, 16)
+CHAR, STEEL, SILVER, PALE, ICE, WHITE, INK = (34, 37, 50), (102, 112, 132), (178, 187, 196), (228, 228, 220), (240, 204, 124), (247, 242, 226), (14, 14, 20)
 
 
 def _fill(cv, m, col, lv):

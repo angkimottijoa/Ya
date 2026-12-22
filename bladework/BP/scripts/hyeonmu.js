@@ -12,7 +12,7 @@
 import { spawn3d, beastShock, yawOf } from "./spectacle.js";
 import { action } from "./living.js";
 import { Stream, add, sub, len, nrm, cross, groundY, solidAt } from "./flow.js";
-import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, knock, starburst, streak, ring, embers } from "./util.js";
+import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, knock, starburst, streak, ring, embers, plant } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
 const JADE = [0.35, 0.95, 0.7], PALE = [0.8, 1, 0.92], DEEP = [0.08, 0.4, 0.3];
@@ -111,7 +111,7 @@ const STAMP = 18, REACH = 7;
 export function tortoiseFall(player, st, h, base) {
   const dim = player.dimension, f = face3(player), r = { ...rightOf(f), y: 0 }, o = { ...player.location }, g = onGround(dim, o), live = () => alive(player) && player.dimension.id === dim.id;
   action(player, st, "azure.loose", h.t); st.busyUntil = Math.max(st.busyUntil, h.t + STAMP + 4); st.iframeUntil = Math.max(st.iframeUntil ?? 0, h.t + STAMP + 6);
-  effect(player, "resistance", 50, 3); effect(player, "slow_falling", 30, 0); knock(player, { x: -f.x, z: -f.z }, 0.35, 0.75);
+  effect(player, "resistance", 50, 3); plant(player, STAMP + 12);
   sfx(player, "bw.el_shatter", 1, 0.4); shake(player, 0.6, 0.6);
   const seat = add(g, f, 1.6); seat.y = onGround(dim, seat).y;
   after(2, () => { if (!live()) return; spawn3d(dim, "black_tortoise", seat, 1.5, { yaw: yawOf(f) }); sfx(player, "bw.el_roar", 1, 0.5); for (const e of h.near(seat, 4)) { h.deal(e, base * 0.7); hurl(e, f, 0.5, 0.6); } });

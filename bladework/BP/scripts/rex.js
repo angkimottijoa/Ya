@@ -10,6 +10,7 @@
 //   Balmung                환영검: five shades of the sword circle, then close on one foe       피의 계약: blood given for wings, strength, and life drawn from blows   용살검
 //
 // The models: tools/rexfx3d.py. `h` is attack.js's help: { t, deal(entity, amount), near(at, radius) }; `base` the damage of a blow.
+import { stormCloud } from "./descent.js";
 import { EquipmentSlot } from "@minecraft/server";
 import { spawn3d, yawOf } from "./spectacle.js";
 import { qiShock, fling } from "./qi_shock.js";
@@ -17,7 +18,7 @@ import { action } from "./living.js";
 import { Stream, add, sub, len, nrm, cross, groundY, solidAt, foam } from "./flow.js";
 import { stun, isStunned } from "./status.js";
 import { UNSTOPPABLE } from "./config.js";
-import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, knock, starburst, streak, ring, embers, sprite, wire } from "./util.js";
+import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, knock, starburst, streak, ring, embers, sprite, wire, plant, seaBurst } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2, UP = { x: 0, y: 1, z: 0 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const face3 = p => ({ ...facing(p), y: 0 }), chest = e => ({ x: e.location.x, y: e.location.y + 1, z: e.location.z });
@@ -75,10 +76,10 @@ function aimAt(player, h, reach = 13, plain = 7) {
 const strikeAll = (h, at, r, amount, fn) => { const l = h.near({ ...at, y: at.y + 1 }, r).filter(alive); for (const e of l) { h.deal(e, typeof amount === "function" ? amount(e) : amount); fn?.(e); } return l; };
 const boom = (dim, at, pitch = 0.7, volume = 0.8) => { try { dim.playSound("random.explode", at, { volume, pitch }); } catch { /* */ } };
 
-/** The arts that call something down: the wielder springs back and hangs a moment, and is free again before it lands. */
+/** The arts that call something down: the wielder stands and calls it, and is free again before it lands. */
 function summonLeap(player, st, h, hang = 14) {
   const f = face3(player); action(player, st, "azure.loose", h.t); st.busyUntil = Math.max(st.busyUntil, h.t + hang); st.iframeUntil = Math.max(st.iframeUntil ?? 0, h.t + hang + 4);
-  effect(player, "resistance", 40, 3); effect(player, "slow_falling", 26, 0); knock(player, { x: -f.x, z: -f.z }, 0.35, 0.7); return f;
+  effect(player, "resistance", 40, 3); plant(player, hang + 4); return f;
 }
 
 // ---------------------------------------------------------------- 바다의 창
@@ -98,7 +99,7 @@ function tideRide(player, st, cur, h, base) {
     }
     if (k % 2) for (const s of [1, -1]) foam(dim, k % 4 === 1 ? "lace" : "puff", add(add({ ...p, y: p.y + 0.3 }, r, s * rnd(1.2, 2.4)), f, -1.2), add(UP, f, -0.8), rnd(0.5, 0.9), 1.6, 0.6);
     if (k < T) { after(1, step); return; }
-    const q = onGround(dim, add(p, f, 2.6)); sfx(player, "bw.el_wave", 1, 0.7); shake(player, 0.6, 0.35); spawn3d(dim, "azure_wave", q, 1.05, { yaw: yawOf(f) }); ring(dim, { ...q, y: q.y + 0.12 }, UP, 5.2, 0.5, HUE.tide[1]); spray(dim, { ...q, y: q.y + 0.4 }, 8, UP, 0.9);      // and breaks
+    const q = onGround(dim, add(p, f, 2.6)); sfx(player, "bw.el_wave", 1, 0.7); shake(player, 0.6, 0.35); seaBurst(dim, q, 4.6); ring(dim, { ...q, y: q.y + 0.12 }, UP, 5.2, 0.5, HUE.tide[1]); spray(dim, { ...q, y: q.y + 0.4 }, 8, UP, 0.9);      // and breaks
     strikeAll(h, q, 4.6, base * 1.5, e => fling1(e, f, 1.3, 0.55)); if (mermaid(player)) { heal(player, 0.06); for (const a of friends(player, 8)) effect(a, "regeneration", 80, 1); }
     after(18, run.done);
   };
@@ -266,7 +267,7 @@ function hammerThrow(player, st, cur, h, base) {
 }
 function lastJudgment(player, st, cur, h, base) {
   const live = lay(player), dim = player.dimension, n = owned(player), k = 1 + 0.07 * (n - 1), S = 0.85 * k, reach = 7 * S; let set = 0;
-  sfx(player, "bw.draw", 1, 0.5); sfx(player, "bw.el_zap", 0.8, 0.5); shake(player, 0.4, 0.5); spawn3d(dim, "storm_cloud", { ...player.location, y: player.location.y + 11 }, 0.9, { yaw: rnd(0, 360), life: 2.2 });
+  sfx(player, "bw.draw", 1, 0.5); sfx(player, "bw.el_zap", 0.8, 0.5); shake(player, 0.4, 0.5); stormCloud(dim, { ...player.location, y: player.location.y + 11 }, 9, 1.6);
   const e = spawn3d(dim, "judge_hammer", player.location, S, { yaw: yawOf(facing(player)) }); carry(player, e, () => live() && set++ < 8, [0, 0, 0], 1);      // (it hangs over them wherever they turn, till it is on its way down)
   after(9, () => { if (live() && (!e || !alive(e))) spawn3d(dim, "judge_hammer", player.location, S, { yaw: yawOf(facing(player)) }); });
   after(12, () => {

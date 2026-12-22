@@ -1,105 +1,134 @@
-// 청룡 강림 (Azure Descent): the art modifier + jump with the Azure Dragon's weapons. A thunderhead gathers overhead and opens an
-// eye; the Azure Dragon itself (the model, bw:azure_dragon) comes down out of it, wheels round over the field while
-// lightning strikes what stands there, climbs, and dives into the ground - and the sea breaks out of it.
-import { beastShock, spawn3d } from "./spectacle.js";
+// 청룡 강림 (Azure Descent): the art modifier + jump with the Azure Dragon's weapons. The wielder plants the spear and stands. A
+// thunderhead rolls together high over the field; lightning runs through it and comes down in it; the Azure Dragon itself (the model,
+// bw:azure_dragon) comes out of the cloud, winds down round the field in one unbroken line, passes low before the wielder, climbs back
+// into the dark - and out of it dives, its whole length after it, into the ground; and the sea breaks out where it went in.
 import { action } from "./living.js";
-import { Stream, foam, add, sub, nrm, len, groundY, solidAt } from "./flow.js";
-import { alive, facing, rightOf, after, sfx, shake, effect, hurl, elementStroke, wire, sprite, starburst, knock } from "./util.js";
+import { Stream, Way, foam, add, sub, len, nrm, groundY, solidAt } from "./flow.js";
+import { alive, facing, rightOf, after, sfx, shake, effect, hurl, elementStroke, wire, sprite, starburst, directed, skyStroke, seaBurst, fx, plant } from "./util.js";
+import { MolangVariableMap } from "@minecraft/server";
 
 const rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
 const jit = (d, j) => ({ x: d.x + (Math.random() - 0.5) * j, y: d.y + (Math.random() - 0.5) * j, z: d.z + (Math.random() - 0.5) * j });
+const play = (dim, id, at, volume, pitch) => { try { dim.playSound(id, at, { volume, pitch }); } catch { /* */ } };
 
-/** A bolt out of the sky onto `g`: the model (a leader feeling its way down, the strokes, forks, a burst on the ground), sparks crawling out, the crack and the roll of it. */
+/** The thunderhead (bw:storm_puff, the old soft cloud): lumps of it round `at`, `r` blocks across the whole, gathering for `life` seconds and thinning out by itself. */
+export function stormCloud(dim, at, r, life) {
+  const puff = (p, k, rate, l) => { const v = new MolangVariableMap(); v.setFloat("variable.r", k); v.setFloat("variable.rate", rate); v.setFloat("variable.life", l); fx(dim, "bw:storm_puff", p, v); };
+  puff(at, r * 0.62, 3.4, life); after(6, () => puff({ ...at, y: at.y + 1.9 }, r * 0.45, 3, life - 0.3));
+  const a0 = rnd(0, TAU); for (let i = 0; i < 6; i++) after(2 + i * 2, () => { const a = a0 + i * TAU / 6; puff({ x: at.x + Math.cos(a) * r * 0.68, y: at.y + (i % 2 ? 1.6 : 0.4), z: at.z + Math.sin(a) * r * 0.68 }, r * 0.34, 3.6, life - 0.1 * i); });
+}
+/** Lightning inside it: the puffs lit from within, and a stroke running along under it. */
+export function cloudFlash(dim, at, r, crawl = true) {
+  const a = rnd(0, TAU), q = r * rnd(0.15, 0.6), p = { x: at.x + Math.cos(a) * q, y: at.y, z: at.z + Math.sin(a) * q }, v = new MolangVariableMap();
+  v.setFloat("variable.r", r * 0.25); v.setFloat("variable.life", 0.28); fx(dim, "bw:storm_flash", p, v);
+  if (crawl) { const b = rnd(0, TAU); directed(dim, "bw:sky_crawl" + Math.floor(Math.random() * 3), { ...p, y: at.y - 1.6 }, { x: Math.cos(b), y: rnd(-0.1, 0.1), z: Math.sin(b) }, r * rnd(0.7, 1.1), 0.42); }
+}
+
+/** A bolt out of the sky onto `g` (painted: tools/azureart.py bolt): a thin leader, the stroke, the same way struck again; what it does to the ground; the crack and the roll of it. `size` 1.5: some 15 blocks tall. */
 export function skyBolt(dim, g, size = 1.5, near = null) {
-  spawn3d(dim, "sky_bolt", g, size, { yaw: rnd(0, 360), life: 0.7 });
+  const y1 = g.y + 10 * size, big = size >= 1.4;
+  skyStroke(dim, g, y1, 0.55, 0.2);
   after(2, () => {
-    starburst(dim, { x: g.x, y: g.y + 0.6, z: g.z }, 4.5 * size / 1.5, [0.8, 0.93, 1]); sprite(dim, "bw:el_static", { x: g.x, y: g.y + 0.5, z: g.z }, 2.2);
-    for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + rnd(0, 1); wire(dim, { x: g.x + Math.cos(a) * 1.6, y: g.y + 0.15, z: g.z + Math.sin(a) * 1.6 }, { x: Math.cos(a), y: 0.05, z: Math.sin(a) }, rnd(2.2, 3.6), 0.3); }
-    try { dim.playSound("ambient.weather.lightning.impact", g, { volume: 1.2, pitch: rnd(0.9, 1.15) }); dim.playSound("bw.el_zap", g, { volume: 1.2, pitch: rnd(0.7, 0.9) }); } catch { /* */ }
+    skyStroke(dim, g, y1, 1.15, 0.45); starburst(dim, { x: g.x, y: g.y + 0.6, z: g.z }, 4.2 * size / 1.5, [0.8, 0.92, 1]); sprite(dim, "bw:el_static", { x: g.x, y: g.y + 0.5, z: g.z }, 2.4);
+    for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + rnd(0, 1); wire(dim, { x: g.x + Math.cos(a) * 1.6, y: g.y + 0.15, z: g.z + Math.sin(a) * 1.6 }, { x: Math.cos(a), y: 0.05, z: Math.sin(a) }, rnd(2.2, 3.8), 0.32); }
+    foam(dim, "crown", { x: g.x, y: g.y + 0.5, z: g.z }, { x: 0, y: 1, z: 0 }, 2.0, 0, 0.5);
+    play(dim, "ambient.weather.lightning.impact", g, 1.2, rnd(0.8, 1.05)); play(dim, "bw.el_zap", g, 1.1, rnd(0.6, 0.8));
   });
-  after(6, () => { try { dim.playSound("ambient.weather.thunder", g, { volume: 0.7, pitch: rnd(0.85, 1.1) }); } catch { /* */ } });
-  after(5, () => { for (let i = 0; i < 4; i++) wire(dim, { x: g.x + rnd(-2, 2), y: g.y + rnd(0.1, 1.4), z: g.z + rnd(-2, 2) }, jit({ x: 0, y: 0, z: 0 }, 2), rnd(1.0, 2.0), 0.25); });
+  if (big) after(6, () => skyStroke(dim, { x: g.x + rnd(-0.4, 0.4), y: g.y, z: g.z + rnd(-0.4, 0.4) }, y1, 0.9, 0.35));
+  after(7, () => play(dim, "ambient.weather.thunder", g, 0.8, rnd(0.7, 0.95)));
   near?.();
 }
 
-const CAST = 12, OUT = 16, WHEEL = 62, CLIMB = 14, DIVE = 11, R = 7.5, UP = 17;        // (ticks: the cloud gathers; it wheels; climbs; dives. Blocks: its ring; the cloud's height)
-export const DESCENT_TICKS = CAST + OUT + WHEEL + CLIMB + DIVE + 16;
+const GATHER = 26, SPIRAL = 7.0, SIZE = 1.35, UP = 21;       // (ticks the cloud gathers before the dragon shows; how far round it winds, radians; its size; the cloud's height)
+export const DESCENT_TICKS = 190;
 export function azureDescent(player, st, h, base) {
-  const dim = player.dimension, f = facing(player), r = rightOf(f), o = { ...player.location };
+  const dim = player.dimension, f = { ...facing(player), y: 0 }, r = { ...rightOf(f), y: 0 }, o = { ...player.location };
   const live = () => alive(player) && player.dimension.id === dim.id;
-  let ahead = 8; for (let k = 1; k <= 8; k++) if (solidAt(dim, { x: o.x + f.x * k, y: o.y + 1.5, z: o.z + f.z * k })) { ahead = Math.max(2, k - 1); break; }
-  const c = { x: o.x + f.x * ahead, y: 0, z: o.z + f.z * ahead }; c.y = groundY(dim, { x: c.x, y: o.y + 2, z: c.z }, 8);
+  let ahead = 13; for (let k = 1; k <= 13; k++) if (solidAt(dim, { x: o.x + f.x * k, y: o.y + 1.5, z: o.z + f.z * k })) { ahead = Math.max(3, k - 1); break; }
+  const c = { x: o.x + f.x * ahead, y: 0, z: o.z + f.z * ahead }; c.y = groundY(dim, { x: c.x, y: o.y + 2, z: c.z }, 10);
   // under a roof the cloud hangs under it, and all of it is drawn in
-  let top = UP; for (let y = 4; y < UP + 3; y++) if (solidAt(dim, { x: c.x, y: c.y + y, z: c.z })) { top = Math.max(5, y - 2.5); break; }
-  const fit = Math.min(1, top / UP), ring = R * (0.45 + 0.55 * fit), sky = { x: c.x, y: c.y + top, z: c.z };
-  action(player, st, "azure.loose", h.t); st.busyUntil = Math.max(st.busyUntil, h.t + 18); st.iframeUntil = Math.max(st.iframeUntil ?? 0, h.t + 14);
-  effect(player, "resistance", 60, 2); knock(player, f, 0, 0.35); effect(player, "slow_falling", 20, 0);
-  sfx(player, "bw.el_zap", 1, 0.7); sfx(player, "bw.el_wave", 0.8, 0.6);
-  spawn3d(dim, "storm_cloud", sky, 2.3 * fit, { yaw: rnd(0, 360), life: 7.6 });
-  try { dim.playSound("ambient.weather.thunder", c, { volume: 1, pitch: 0.7 }); } catch { /* */ }
-  elementStroke(dim, "azure", { x: o.x, y: o.y + 0.3, z: o.z }, { x: 0, y: 1, z: 0 }, 3.2, 0.5, 340, 0, "great");
+  let top = UP; for (let y = 4; y < UP + 3; y++) if (solidAt(dim, { x: c.x, y: c.y + y, z: c.z })) { top = Math.max(6, y - 2.5); break; }
+  const fit = Math.min(1, top / UP), ring = Math.min(9.5 * (0.45 + 0.55 * fit), Math.max(4, ahead - 2.5)), sky = { x: c.x, y: c.y + top, z: c.z }, wide = 20 * fit, size = SIZE * (0.5 + 0.5 * fit), low = 4.2 * (0.55 + 0.45 * fit);
+  plant(player, GATHER + 14); action(player, st, "azure.loose", h.t); st.busyUntil = Math.max(st.busyUntil, h.t + GATHER + 14); st.iframeUntil = Math.max(st.iframeUntil ?? 0, h.t + GATHER);
+  effect(player, "resistance", 80, 3);
+  // the spear strikes the ground: water runs out from it, and the sky answers
+  const foot = { x: o.x, y: groundY(dim, { x: o.x, y: o.y + 0.5, z: o.z }, 6), z: o.z };
+  after(5, () => { if (!live()) return; elementStroke(dim, "azure", { ...foot, y: foot.y + 0.1 }, { x: 0, y: 1, z: 0 }, 4.6, 1.1, 0, 0, "flood"); sfx(player, "bw.el_wave", 0.9, 0.55); sfx(player, "bw.el_zap", 0.8, 0.55); shake(player, 0.35, 0.5); });
+  stormCloud(dim, sky, wide, 7.4); play(dim, "ambient.weather.thunder", c, 1, 0.6);
+  for (let k = 10; k < DESCENT_TICKS - 24; k += 9) after(k + Math.floor(rnd(0, 4)), () => { if (live()) cloudFlash(dim, sky, wide, k % 2 === 0); });
   const foes = () => h.near({ x: c.x, y: c.y + 1, z: c.z }, ring + 4).filter(alive);
-  // rain out of it while it hangs
-  for (let k = CAST; k < DESCENT_TICKS - 14; k += 2) after(k, () => { for (let i = 0; i < 2; i++) { const a = rnd(0, TAU), q = rnd(0, ring + 2); foam(dim, "drop", { x: c.x + Math.cos(a) * q, y: sky.y - 2, z: c.z + Math.sin(a) * q }, { x: 0.05, y: -1, z: 0 }, rnd(0.18, 0.3), rnd(9, 13), 1.1); } });
   // the lightning: on whoever stands there, one after another; on open ground if no one does
-  let bolt = 0;
-  for (let k = CAST + 6; k < CAST + OUT + WHEEL; k += 7) after(k, () => {
-    if (!live()) return;
+  let bolt = 0, D = null, end = null;
+  for (let k = GATHER - 4; k < DESCENT_TICKS - 56; k += 11) after(k, () => {
+    if (!live() || end) return;
     const e = foes(), pick = e.length ? e[bolt % e.length] : null; bolt++;
     const a = rnd(0, TAU), q = rnd(2, ring), g = pick ? { ...pick.location } : { x: c.x + Math.cos(a) * q, y: c.y, z: c.z + Math.sin(a) * q }; g.y = groundY(dim, { x: g.x, y: g.y + 1, z: g.z }, 6);
-    skyBolt(dim, g, Math.min(1.5, (sky.y - g.y) / 14.5));
-    after(2, () => { for (const t of h.near({ x: g.x, y: g.y + 1, z: g.z }, 2.2)) { h.deal(t, base * 0.7); effect(t, "slowness", 30, 2); } });
-    if (Math.hypot(g.x - player.location.x, g.z - player.location.z) < 14) shake(player, 0.3, 0.2);
+    skyBolt(dim, g, Math.max(0.5, (sky.y - 1 - g.y) / 10));
+    after(2, () => { for (const t of h.near({ x: g.x, y: g.y + 1, z: g.z }, 2.4)) { h.deal(t, base * 0.8); effect(t, "slowness", 30, 2); } });
+    if (Math.hypot(g.x - player.location.x, g.z - player.location.z) < 16) shake(player, 0.35, 0.25);
   });
-  // the dragon: out of the eye, wheeling down round the field, up again, over, and down
-  let D = null, k = 0, end = null, from = null, over = null, a0 = Math.atan2(-f.z, -f.x);
-  const sm = x => x * x * (3 - 2 * x);
+  // the dragon's way: out of the dark, winding down round the field, low past the wielder, up and round into the dark again; and then down
+  const sm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, on = (a, q, y) => ({ x: c.x + Math.cos(a) * q, y: c.y + y, z: c.z + Math.sin(a) * q });
+  const near0 = Math.atan2(-f.z, -f.x), a0 = near0 - SPIRAL * 0.78, pts = [];                 // (so that it is lowest as it goes by before them)
+  pts.push(on(a0 - 1.6, 5 * fit, top + 2.5), on(a0 - 0.8, 4 * fit, top + 1.5));
+  const n = 13; for (let i = 0; i <= n; i++) { const u = i / n; pts.push(on(a0 + SPIRAL * u, ring * (0.35 + 0.65 * sm(u * 1.7)), top - 1 + (low - top + 1) * sm(u * 1.22) + (u > 0.9 ? 1.0 * fit : 0))); }
+  const m = 7; for (let i = 1; i <= m; i++) { const u = i / m; pts.push(on(a0 + SPIRAL + 3.7 * u, ring * (1 - 0.42 * u), low + 1 * fit + (top + 0.5 - low) * sm(u * 1.05))); }
+  const climbed = pts.length, way = new Way([...pts, on(a0 + SPIRAL + 4.4, ring * 0.35, top + 1)]);
+  let head = way.at(0), course = nrm(sub(way.at(1), way.at(0))), turn = 0, k = 0, s = 0, v = 0.7, aimed = null, S1 = 1e9; const lengthTo = i => new Way(pts.slice(0, i)).length;      // (S1: where the dive begins)
+  const dive = () => {                                                                     // (chosen while it is still climbing: the line is only carried on, never broken)
+    const t = foes()[0], g = t ? { ...t.location } : { ...c }; g.y = groundY(dim, { x: g.x, y: g.y + 1, z: g.z }, 6);
+    const last = pts.at(-1), d = nrm({ x: g.x - last.x, y: 0, z: g.z - last.z }), H = sky.y - g.y;
+    const from = { x: g.x - d.x * 5 * fit, y: 0, z: g.z - d.z * 5 * fit };
+    S1 = way.length - 1; way.set([...pts, { x: last.x * 0.55 + from.x * 0.45, y: sky.y + 1.5, z: last.z * 0.55 + from.z * 0.45 }, { ...from, y: g.y + H * 0.88 }, { x: g.x - d.x * 3.2 * fit, y: g.y + H * 0.58, z: g.z - d.z * 3.2 * fit }, { x: g.x - d.x * 1.4 * fit, y: g.y + H * 0.27, z: g.z - d.z * 1.4 * fit },
+      { ...g }, { x: g.x + d.x, y: g.y - 9, z: g.z + d.z }, { x: g.x + d.x * 1.5, y: g.y - 20, z: g.z + d.z * 1.5 }, { x: g.x + d.x * 1.5, y: g.y - 32, z: g.z + d.z * 1.5 }, { x: g.x + d.x * 1.5, y: g.y - 46, z: g.z + d.z * 1.5 }, { x: g.x + d.x * 1.5, y: g.y - 60, z: g.z + d.z * 1.5 }]);
+    aimed = g; sfx(player, "bw.el_roar", 1, 0.55); for (let i = 0; i < 3; i++) after(i * 3, () => cloudFlash(dim, sky, wide));
+  };
+  const lowAt = lengthTo(2 + Math.round(n * 0.6)), chooseAt = lengthTo(climbed - 3);
   const fly = () => {
     if (!live()) { D?.remove(); return; }
-    if (!D) { D = new Stream(dim, "bw:azure_dragon", { x: sky.x, y: sky.y + 0.5, z: sky.z }, { size: 0.95 * (0.5 + 0.5 * fit), joints: 40, joint: 0.5625, dragon: true }); D.gape = 0.9; sfx(player, "bw.el_roar", 1, 0.75); shake(player, 0.6, 0.5); }
+    if (!D) { D = new Stream(dim, "bw:azure_dragon", way.at(0), { size, joints: 40, joint: 0.5625, dragon: true }); D.gape = 0.5; sfx(player, "bw.el_roar", 1, 0.7); shake(player, 0.6, 0.7); cloudFlash(dim, sky, wide); }
     k++;
-    let p;
-    if (k <= OUT + WHEEL) {                                              // (a spiral widening from the eye down to its ring, then round and round)
-      const u = sm(Math.min(1, k / (OUT + 10))), a = a0 + 0.155 * k + 0.0006 * k * k, low = 3.6 * (0.5 + 0.5 * fit);
-      const y = sky.y + (c.y + low - sky.y) * sm(Math.min(1, k / (OUT + 22))) + 1.0 * fit * Math.sin(k * 0.16);
-      p = { x: c.x + Math.cos(a) * ring * u, y, z: c.z + Math.sin(a) * ring * u };
-      if (k === OUT + WHEEL) from = null;
-    } else if (k <= OUT + WHEEL + CLIMB) {                               // (it lifts out of the ring, on the way it was going, up to the eye again)
-      from ??= { p: { ...D.head }, way: { ...D.way } };
-      const u = (k - OUT - WHEEL) / CLIMB, apex = { x: c.x, y: sky.y - 2.5, z: c.z }, m = add(from.p, from.way, 7 * fit); m.y += 3 * fit;
-      p = { x: (1 - u) ** 2 * from.p.x + 2 * u * (1 - u) * m.x + u * u * apex.x, y: (1 - u) ** 2 * from.p.y + 2 * u * (1 - u) * m.y + u * u * apex.y, z: (1 - u) ** 2 * from.p.z + 2 * u * (1 - u) * m.z + u * u * apex.z };
-      over = null; D.gape = 0.2;
-    } else {                                                             // (and over, straight down on the nearest of them)
-      if (!over) { const t = foes()[0]; over = { p: { ...D.head }, way: { ...D.way }, to: t ? { ...t.location } : { ...c } }; over.to.y = groundY(dim, { x: over.to.x, y: over.to.y + 1, z: over.to.z }, 6); sfx(player, "bw.el_roar", 1, 0.6); }
-      const u = (k - OUT - WHEEL - CLIMB) / DIVE; D.gape = 1;
-      if (u <= 1) { const m = add(over.p, over.way, 5 * fit); m.y = Math.min(sky.y - 1, m.y + 1.5); const e = u ** 1.25; p = { x: (1 - e) ** 2 * over.p.x + 2 * e * (1 - e) * m.x + e * e * over.to.x, y: (1 - e) ** 2 * over.p.y + 2 * e * (1 - e) * m.y + e * e * (over.to.y + 0.3), z: (1 - e) ** 2 * over.p.z + 2 * e * (1 - e) * m.z + e * e * over.to.z }; }
-      else { end ??= land(over.to); p = add(D.head, { x: D.way.x * 0.4, y: -1, z: D.way.z * 0.4 }, 1.7); }
-    }
-    D.go(p);
-    const back = { x: -D.way.x, y: -D.way.y, z: -D.way.z };
+    const want = s < lowAt * 0.5 ? 0.85 : s < S1 ? 1.02 : 2.05; v += (want - v) * (s > S1 ? 0.13 : 0.06); s += v * (0.7 + 0.3 * fit);
+    // (it swims: a long swell from side to side all down its way, dying out in the dive)
+    const p0 = way.at(s + 3), ah = way.at(s + 4.2), d = nrm(sub(ah, p0)), side = nrm({ x: -d.z, y: 0, z: d.x }), A = 0.5 * fit * sm(s / 9) * (1 - sm((s - S1) / 9)), sw = A * Math.sin(s * TAU / 19);
+    const aim = { x: p0.x + side.x * sw, y: p0.y + 0.45 * A * Math.sin(s * TAU / 17 + 1), z: p0.z + side.z * sw };
+    // (it is not on that line, it goes after it: its head may only turn so much at a time, however the line bends, so nothing in its way is ever sudden)
+    const to = nrm(sub(aim, head)), dot = Math.max(-1, Math.min(1, to.x * course.x + to.y * course.y + to.z * course.z)), ang = Math.acos(dot);
+    turn += (Math.min(0.19, ang * 0.45) - turn) * 0.45; if (ang > 0.002) { const w = Math.min(1, turn / ang), a1 = Math.sin((1 - w) * ang) / Math.sin(ang), a2 = Math.sin(w * ang) / Math.sin(ang); if (Number.isFinite(a1 + a2)) course = nrm({ x: course.x * a1 + to.x * a2, y: course.y * a1 + to.y * a2, z: course.z * a1 + to.z * a2 }); }
+    if (len(sub(aim, head)) > 5) s -= v * 0.35; else if (len(sub(aim, head)) < 1.6) s += v * 0.3;
+    const p = head = add(head, course, v * (0.7 + 0.3 * fit));
+    if (!aimed && s > chooseAt) dive();
+    if (aimed && D.gape < 0.95 && s > S1) D.gape += 0.08; else if (!aimed) D.gape = 0.3 + 0.2 * Math.sin(k * 0.11);
+    D.go(p); const back = { x: -D.way.x, y: -D.way.y, z: -D.way.z };
+    if (aimed && !end && p.y <= aimed.y + 0.6 && s > S1) { end = { x: p.x, y: groundY(dim, { ...p, y: p.y + 1.5 }, 6), z: p.z }; land(end); }
     if (!end) {
-      foam(dim, "scatter", p, jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(1.4, 2.3), rnd(2, 5), rnd(0.45, 0.65)); if (k % 2) foam(dim, "drop", p, jit(back, 1), rnd(0.3, 0.5), rnd(4, 8), 0.8);
-      if (k % 2 === 0) { const q = D.body(rnd(0.1, 0.9)); wire(dim, q, jit(D.way, 1.4), rnd(1.6, 3.2), 0.28); if (k % 4 === 0) foam(dim, "mist", q, jit({ x: 0, y: -0.3, z: 0 }, 1), rnd(1.4, 2.2), 0.8, 0.7); }
-      if (k % 9 === 4) elementStroke(dim, "azure", add(p, back, 1.5), D.way, rnd(2.4, 3.2), 0.4, 340, rnd(0, 360), k % 2 ? "great" : "streak");
-      if (k % 14 === 6) sfx(player, "bw.el_wave", 0.7, 0.8);
-      if (k > OUT && k < OUT + WHEEL && k % 4 === 0) for (const e of h.near(p, 3.4)) { h.deal(e, base * 0.5); effect(e, "slowness", 30, 1); }
-      // the ground under its ring answers: breakers running round after it
-      if (k > OUT + 8 && k < OUT + WHEEL && k % 5 === 0) { const g = { x: p.x, y: c.y + 0.1, z: p.z }; foam(dim, "crown", g, { x: 0, y: 1, z: 0 }, rnd(1.2, 1.9), 0, 0.45); foam(dim, "lace", g, D.way, rnd(1.6, 2.4), 0, 1.1); foam(dim, "fan", g, add(D.way, { x: 0, y: 0.8, z: 0 }), rnd(1.3, 1.9), 3, 0.45); }
+      if (k % 3 === 0) foam(dim, "thread", D.body(rnd(0.05, 0.9)), jit(back, 1.0), rnd(1.4, 2.4), rnd(1.5, 3.5), rnd(0.7, 1.0)); if (k % 4 === 1) foam(dim, "fan", p, jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.7), rnd(1.4, 2.2), rnd(2, 4), 0.5);
+      if (k % 5 === 0) wire(dim, D.body(rnd(0.1, 0.9)), jit(D.way, 1.2), rnd(1.8, 3.4), 0.28); if (k % 5 === 2) foam(dim, "hook", D.body(rnd(0, 0.5)), jit({ x: 0, y: 0.6, z: 0 }, 1), 1.1, 1.5, 0.8);
+      if (k % 12 === 4 && s < S1) elementStroke(dim, "azure", add(p, back, 1.8), D.way, rnd(2.6, 3.3), 0.5, 260, rnd(0, 360), "streak");
+      if (k % 16 === 6) sfx(player, "bw.el_wave", 0.8, 0.7);
+      if (k % 4 === 0) for (const e of h.near(p, 3.6)) { h.deal(e, base * 0.6); effect(e, "slowness", 30, 1); }
+      // the ground under its low way answers: the sea heaves up after it
+      const under = groundY(dim, p, 9), high = p.y - under; if (high < 7.5 && k % 5 === 0 && s < S1) { const g = { x: p.x, y: under, z: p.z }, q = 3.2 + rnd(0, 1.2); sprite(dim, "bw:el_geyser", { ...g, y: g.y + q * 0.49 }, q, 0.85); if (k % 10 === 0) directed(dim, "bw:el_surge", { x: g.x, y: g.y + 1.2, z: g.z }, nrm({ x: D.way.x, y: 0, z: D.way.z }), 6, 0.9); }
+    } else if (k % 4 === 0) {                                                               // (its length pouring down after it: the water thrown up round the place)
+      const a = rnd(0, TAU); foam(dim, "crown", { x: end.x + Math.cos(a) * 1.6, y: end.y + 0.6, z: end.z + Math.sin(a) * 1.6 }, { x: 0, y: 1, z: 0 }, rnd(2.0, 2.8), 0, 0.5); foam(dim, "thread", { x: end.x, y: end.y + 1, z: end.z }, { x: Math.cos(a), y: 1.4, z: Math.sin(a) }, 1.8, 6, 0.9);
     }
-    if (k > OUT + WHEEL + CLIMB + DIVE + 13) { D.remove(); return; }
+    if (end && D.body(1).y < end.y - 1) { D.remove(); last(end); return; }                       // (all of it has gone under)
+    if (k > 260) { D.remove(); return; }
     after(1, fly);
   };
-  after(CAST, fly);
+  after(GATHER, fly);
   const land = g => {
-    sfx(player, "bw.el_splash", 1, 0.5); sfx(player, "bw.el_geyser", 1, 0.7); shake(player, 1, 0.6);
-    beastShock(dim, "azure", g, 8);
-    try { player.camera.fade({ fadeColor: { red: 0.85, green: 0.95, blue: 1 }, fadeTime: { fadeInTime: 0, holdTime: 0.04, fadeOutTime: 0.22 } }); } catch { /* */ }
-    for (let i = 0; i < 5; i++) after(1 + i * 2, () => { const a = i * TAU / 5 + 0.3, q = { x: g.x + Math.cos(a) * 5 * fit, y: g.y, z: g.z + Math.sin(a) * 5 * fit }; q.y = groundY(dim, { x: q.x, y: g.y + 2, z: q.z }, 6); skyBolt(dim, q, 1.25 * fit); });
-    for (let i = 0; i < 26; i++) { const a = rnd(0, TAU), d = { x: Math.cos(a), y: rnd(0.4, 2), z: Math.sin(a) }; foam(dim, ["scatter", "drop", "puff", "drop"][i % 4], add({ x: g.x, y: g.y + 0.5, z: g.z }, d, 0.8), d, i % 2 ? rnd(0.3, 0.5) : rnd(1.6, 2.6), rnd(4, 11), rnd(0.6, 1)); }
+    sfx(player, "bw.el_splash", 1, 0.45); sfx(player, "bw.el_geyser", 1, 0.6); shake(player, 1, 0.8);
+    skyStroke(dim, g, sky.y, 2.2, 0.6); after(4, () => skyStroke(dim, g, sky.y, 1.7, 0.5)); play(dim, "ambient.weather.lightning.impact", g, 1.5, 0.7); play(dim, "ambient.weather.thunder", g, 1.2, 0.6);
+    seaBurst(dim, g, 8.5 * fit);
+    try { player.camera.fade({ fadeColor: { red: 0.88, green: 0.95, blue: 1 }, fadeTime: { fadeInTime: 0, holdTime: 0.03, fadeOutTime: 0.25 } }); } catch { /* */ }
+    // the sea stands up all round it, and runs out
+    const a0 = rnd(0, TAU); for (let i = 0; i < 6; i++) { const a = a0 + i * TAU / 6, d = { x: Math.cos(a), y: 0, z: Math.sin(a) }, q = 5.4 * fit; after(3 + i % 2 * 2, () => { const y = groundY(dim, { x: g.x + d.x * q, y: g.y + 2, z: g.z + d.z * q }, 6); elementStroke(dim, "azure", { x: g.x + d.x * q, y: y + 2.7 * fit, z: g.z + d.z * q }, d, 3.0 * fit, 1.15, 0, 0, "wall"); }); after(9, () => directed(dim, "bw:el_surge", { x: g.x + d.x * 7, y: g.y + 1.3, z: g.z + d.z * 7 }, d, 7 * fit, 1.0)); }
+    for (let i = 0; i < 5; i++) after(5 + i * 3, () => { const a = a0 + i * TAU / 5 + 0.3, q = { x: g.x + Math.cos(a) * 6 * fit, y: g.y, z: g.z + Math.sin(a) * 6 * fit }; q.y = groundY(dim, { x: q.x, y: g.y + 2, z: q.z }, 6); skyBolt(dim, q, Math.max(0.5, (sky.y - 1 - q.y) / 10)); });
     for (const e of h.near({ x: g.x, y: g.y + 1, z: g.z }, 8)) {
       const d = sub(e.location, g), l = Math.hypot(d.x, d.z); h.deal(e, base * (l < 3.5 ? 4 : 2.6)); effect(e, "slowness", 80, 2);
       after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: d.x / l, z: d.z / l } : { x: f.x, z: f.z }, 1.3, 0.8); });
     }
-    return true;
   };
+  const last = g => { if (!live()) return; elementStroke(dim, "azure", { ...g, y: g.y + 0.1 }, { x: 0, y: 1, z: 0 }, 9 * fit, 1.8, 0, rnd(0, 360), "flood"); sfx(player, "bw.el_wave", 1, 0.45); shake(player, 0.4, 0.9); cloudFlash(dim, sky, wide, false); after(8, () => play(dim, "ambient.weather.thunder", g, 0.9, 0.5)); };
 }
