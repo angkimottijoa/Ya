@@ -51,7 +51,10 @@ def facade_material(photo_img):
     yc=M('ADD',0.32,M('MULTIPLY',0.95,M('SUBTRACT',1.0,s)))
     arch=M('LESS_THAN',y,yc)
     sill=M('LESS_THAN',M('ABSOLUTE',M('SUBTRACT',y,FLOOR*0.72)),0.035)   # thin transom
-    frame=M('MAXIMUM',M('MAXIMUM',mull,arch),sill)
+    geo=N.new('ShaderNodeNewGeometry'); sp=N.new('ShaderNodeSeparateXYZ'); L.new(geo.outputs['Position'],sp.inputs[0])
+    fz=N.new('ShaderNodeMapRange'); fz.inputs['From Min'].default_value=140; fz.inputs['From Max'].default_value=196
+    fz.inputs['To Min'].default_value=1.0; fz.inputs['To Max'].default_value=0.0; L.new(sp.outputs[2],fz.inputs['Value'])
+    frame=M('MULTIPLY',M('MAXIMUM',M('MAXIMUM',mull,arch),sill),fz.outputs['Result'])      # white frame dissolves upwards
     comb=N.new('ShaderNodeCombineXYZ'); L.new(M('FLOOR',bu),comb.inputs[0]); L.new(M('FLOOR',bv),comb.inputs[1])
     wn=N.new('ShaderNodeTexWhiteNoise'); wn.noise_dimensions='2D'; L.new(comb.outputs[0],wn.inputs['Vector']); rnd=wn.outputs['Value']
     glass=mixc(rnd,(0.012,0.035,0.05,1),(0.05,0.09,0.11,1))
@@ -65,7 +68,6 @@ def facade_material(photo_img):
     col=mixc(frame,gcol,(0.74,0.77,0.79,1))
     rough=M('ADD',M('MULTIPLY',grough,M('SUBTRACT',1.0,frame)),M('MULTIPLY',0.42,frame))
     # keep the aerial photo on the street-level podium
-    geo=N.new('ShaderNodeNewGeometry'); sp=N.new('ShaderNodeSeparateXYZ'); L.new(geo.outputs['Position'],sp.inputs[0])
     lowm=N.new('ShaderNodeMapRange'); lowm.inputs['From Min'].default_value=LOWZ; lowm.inputs['From Max'].default_value=LOWZ+2
     lowm.inputs['To Min'].default_value=1.0; lowm.inputs['To Max'].default_value=0.0; L.new(sp.outputs[2],lowm.inputs['Value']); low=lowm.outputs['Result']
     img=N.new('ShaderNodeTexImage'); img.image=photo_img; L.new(puv,img.inputs['Vector'])
@@ -133,16 +135,19 @@ def apply(ob, col):
     cu=centroid(up); cl=centroid(walls)
     xs=[w['c'].x for w in up]; ys=[w['c'].y for w in up]
     corners=[math.atan2(y-cu.y,x-cu.x) for x in (min(xs),max(xs)) for y in (min(ys),max(ys))]
-    amps=[7.5,5.0,6.5,4.0]
+    amps=[13.0,8.5,11.0,8.0]
     def adiff(a,b): return abs((a-b+math.pi)%(2*math.pi)-math.pi)
     def h_up(p):
         th=math.atan2(p.y-cu.y,p.x-cu.x)
         h=3.2+1.3*math.sin(3*th+1.0)+0.8*math.sin(7*th+0.4)
         for a,A in zip(corners,amps): h+=A*max(0.0,1-adiff(th,a)/0.42)**2
         return h+2.5*max(0.0,1-adiff(th,corners[0]+1.3)/0.25)**2
-    def h_lo(p):
+    lows=[(w['t']*u+w['out']*w['d'],zr[1],w['bw']) for w in lo for u in (w['umin']+(k+.5)*w['bw'] for k in range(w['nb'])) for zr in [zrange(w['poly'],u)] if zr and 84<=zr[1]]
+    def h_lo(p,z):                       # stepped roofs are bridged by one flowing crest line
+        ws=[(math.exp(-((q.x-p.x)**2+(q.y-p.y)**2)/(2*7.0**2)+(zz-100)/4.0)*bw,zz) for q,zz,bw in lows]   # biased to the higher side
+        crest=sum(a*b for a,b in ws)/sum(a for a,_ in ws)
         th=math.atan2(p.y-cl.y,p.x-cl.x)
-        return 2.0+1.2*math.sin(4*th+0.5)+0.7*math.sin(9*th)+3.0*max(0.0,1-adiff(th,corners[1])/0.5)**2+2.5*max(0.0,1-adiff(th,corners[2]-0.6)/0.4)**2
+        return max(1.5,crest-z+3.5+1.6*math.sin(4*th+0.5))
     # ---- fins + crown geometry
     fv=[];ff=[]; cv=[];cf=[];cuv=[]
     def box(p0,t,out,wd,dp,z0,z1):
@@ -152,17 +157,17 @@ def apply(ob, col):
                 q=p0+t*(su*wd/2)+out*(so*dp); fv.append((q.x,q.y,z))
         ff.extend([(b,b+1,b+5,b+4),(b+1,b+2,b+6,b+5),(b+2,b+3,b+7,b+6),(b+3,b,b+4,b+7),(b+4,b+5,b+6,b+7)])
     for w in walls:
-        t,out=w['t'],w['out']; hf = h_up if w['zmax']>=212.5 else h_lo
+        t,out=w['t'],w['out']; hf = h_up if w['zmax']>=212.5 else None
         heights=[]
         for k in range(w['nb']):
             uc=w['umin']+(k+0.5)*w['bw']; zr=zrange(w['poly'],uc)
             if not zr: heights.append(None); continue
-            pc=t*uc+out*w['d']; H=max(0.6,hf(pc)) if w['crown'] and zr[1]>=w['zmax']-1.5 else None
+            pc=t*uc+out*w['d']; H=max(0.8,(hf(pc) if hf else h_lo(pc,zr[1]))+(1.8 if k%2 else 0.0)) if w['crown'] and (zr[1]>=w['zmax']-1.5 or (not hf and zr[1]>=84)) else None
             heights.append((zr,H))
             if H:
-                zb=zr[1]; half=w['bw']/2-0.03; ah=min(1.3,H*0.5); b=len(cv); pts=[(-half,zb),(half,zb)]
+                zb=zr[1]; half=w['bw']/2-0.03; ah=min(3.2,H*0.6); b=len(cv); pts=[(-half,zb),(half,zb)]
                 for i in range(9):
-                    x=half-2*half*i/8; pts.append((x, zb+H-ah*abs(x/half)**1.6))
+                    x=half-2*half*i/8; pts.append((x, zb+H-ah*abs(x/half)**1.25))
                 for x,z in pts:
                     q=t*(uc+x)+out*(w['d']+0.12); cv.append((q.x,q.y,z)); cuv.append((x/w['bw']+0.5,(z-zb)/H))
                 cf.append(tuple(range(b,b+len(pts))))
@@ -174,7 +179,11 @@ def apply(ob, col):
             nbH=[h[1] for h in heights[max(0,k-1):k+1] if h and h[1]]
             if nbH: z1+=max(nbH)-0.4
             if z1-z0<1: continue
-            box(t*u+out*w['d'],t,out,0.14,0.32,z0,z1)
+            p0=t*u+out*w['d']
+            if z0<150<z1:                       # upper tower: fins taper away, then return inside the frit crown
+                box(p0,t,out,0.14,0.32,z0,155); box(p0,t,out,0.09,0.2,155,175); box(p0,t,out,0.05,0.1,175,192)
+                if nbH: box(p0,t,out,0.12,0.28,zr[1]-7,z1-1.2)
+            else: box(p0,t,out,0.14,0.32,z0,z1-(1.2 if nbH else 0))
     def mk(name,verts,faces,mat,uvs=None,solid=0.0):
         m=bpy.data.meshes.new(name); m.from_pydata(verts,[],faces); m.update()
         if uvs:
