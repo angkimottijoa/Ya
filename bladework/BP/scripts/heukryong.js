@@ -90,7 +90,7 @@ export function blackHunt(player, st, cur, h, base) {
 /** From before the wielder, low: them, and what has raised its head behind them. Only where the cameras are on, and nothing stands in the way. */
 function reveal(player, st, dim, mid, f, r, fit, ticks) {
   if ((st.cam ?? 0) === 0 || (st.cine ?? 0) > 1 || now() < (st.cineUntil ?? 0)) return;
-  const at = (a, b, y) => ({ x: mid.x + (f.x * a + r.x * b) * fit, y: mid.y + y * fit, z: mid.z + (f.z * a + r.z * b) * fit }), look = at(-3, 0.4, 4.6), eye = at(5.4, 1.7, 0.9), then = at(4.2, 1.1, 0.8); if (solidAt(dim, eye) || solidAt(dim, then)) return;
+  const at = (a, b, y) => ({ x: mid.x + (f.x * a + r.x * b) * fit, y: mid.y + y * fit, z: mid.z + (f.z * a + r.z * b) * fit }), look = at(-2, 0.3, 5.6), eye = at(8.2, 2.2, 0.9), then = at(6.6, 1.6, 0.8); if (solidAt(dim, eye) || solidAt(dim, then)) return;
   const shot = (e, o) => { try { player.camera.setCamera("minecraft:free", { location: e, facingLocation: look, ...o }); return true; } catch { return false; } };
   if (!shot(eye, {})) return; st.camOn = true; st.camAt = now(); st.cineUntil = now() + ticks; after(1, () => { if (alive(player)) shot(then, { easeOptions: { easeTime: ticks / 20, easeType: "Linear" } }); });
   after(ticks, () => { try { if (alive(player)) player.camera.clear(); } catch { /* */ } st.camOn = false; st.dynOn = false; st.cineUntil = 0; });
@@ -121,7 +121,7 @@ export function blackVault(player, st, h, base) {
     if (beats[n] === k) {                                             // nothing is aimed, and nothing misses
       const F = inside(), e0 = eye(), late = n / beats.length; n++; if (F.length) { sfx(player, "bw.swing", 0.55, 0.55 + 0.5 * late); if (n % 3 === 0) sfx(player, "bw.hit", 0.8, 0.6); }
       for (const e of F) h.deal(e, base * 0.32); const shown = Math.min(F.length, late < 0.5 ? 6 : 4); for (let i = 0; i < shown; i++) { const e = F[(turn++) % F.length]; if (!alive(e)) continue; const p = chest(e); cut(dim, { x: p.x + rnd(-0.3, 0.3), y: p.y + rnd(-0.3, 0.4), z: p.z + rnd(-0.3, 0.3) }, e0, rnd(0.75, 1.05) + 0.35 * late); motes(dim, "jb", "spark", p, { n: 5, sp: 9, size: 0.3, life: 0.5 }); if (n % 3 === 0) motes(dim, "jb", "burst", p, { n: 8, r: 2, size: 0.32, life: 0.7 }); }
-      if (!F.length || late > 0.6) { const a = rnd(0, 6.28), q = rnd(3, R * 0.7); cut(dim, { x: mid.x + q * Math.cos(a), y: mid.y + rnd(1, 5) * fit, z: mid.z + q * Math.sin(a) }, e0, rnd(1.1, 1.8)); }      // (and through the empty air between)
+      if (!F.length || late > 0.6) { const a = Math.atan2(f.z, f.x) + rnd(-1.15, 1.15), q = rnd(5.5, R * 0.8); cut(dim, { x: mid.x + q * Math.cos(a), y: mid.y + rnd(1, 5) * fit, z: mid.z + q * Math.sin(a) }, e0, rnd(1.1, 1.8)); }      // (and through the empty air, before them: never across their own eyes)
       if (late > 0.5) shake(player, 0.15 + 0.2 * late, 0.12);
     }
     if (D && D.tick < D.ticks - 1) {
