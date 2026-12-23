@@ -3,7 +3,8 @@
 // and the shockwaves of the divine beasts, the Azure Dragon's, the Vermilion Bird's and the White Tiger's.
 import { getState } from "./state.js";
 import { MolangVariableMap } from "@minecraft/server";
-import { after, starburst, seaBurst } from "./util.js";
+import { after, starburst, seaBurst, rightOf } from "./util.js";
+import { FLIGHTS } from "./flights.js";
 import { motes } from "./motes.js";
 
 const UP = { x: 0, y: 1, z: 0 }, rnd = (a, b) => a + Math.random() * (b - a);
@@ -19,17 +20,43 @@ export function show(dim, id, at, size, life, o = {}) {
 }
 
 // ---- the models (tools/spectacle3d.py): each lives out its own animation and is gone
-const LIVES = { great_wave: 3.5, storm_bolt: 0.95, hex_field: 2.8, stone_eye: 3.7, stone_patch: 1.9, stone_crust: 7, crust_burst: 1.5, tiger_ridge: 3.1, ember_sun: 3.4, black_hole: 2.6, galaxy: 3.4, whale: 2.4, lotus: 2.8, clock: 2.6, azure_wave: 1.6, ember_plumes: 1.6, ember_seal: 3.4, tiger_axe: 2.45, tiger_crag: 1.6, ember_spire: 1.6, tiger_fissure: 2.3, sea_crown: 1.9, tiger_maw: 1.6, tiger_gale: 1.5, ember_crown: 1.9, ember_bloom: 2.6, tiger_fangs: 1.5, tiger_rift: 1.7, tiger_swipe: 0.95, ember_vortex: 1.9, flame_plumes: 1.6, flame_vortex: 1.9, sky_bolt: 0.7, phoenix_chick: 13, black_tortoise: 3.0, jade_spires: 1.9, shell_dome: 5.6, shell_shock: 1.4, storm_cloud: 7.6,
+const LIVES = { tiger_art: 6.42, great_wave: 3.5, storm_bolt: 0.95, hex_field: 2.8, stone_eye: 3.7, stone_patch: 1.9, stone_crust: 7, crust_burst: 1.5, tiger_ridge: 3.1, ember_sun: 3.4, black_hole: 2.6, galaxy: 3.4, whale: 2.4, lotus: 2.8, clock: 2.6, azure_wave: 1.6, ember_plumes: 1.6, ember_seal: 3.4, tiger_axe: 2.45, tiger_crag: 1.6, ember_spire: 1.6, tiger_fissure: 2.3, sea_crown: 1.9, tiger_maw: 1.6, tiger_gale: 1.5, ember_crown: 1.9, ember_bloom: 2.6, tiger_fangs: 1.5, tiger_rift: 1.7, tiger_swipe: 0.95, ember_vortex: 1.9, flame_plumes: 1.6, flame_vortex: 1.9, sky_bolt: 0.7, phoenix_chick: 13, black_tortoise: 3.0, jade_spires: 1.9, shell_dome: 5.6, shell_shock: 1.4, storm_cloud: 7.6,
   ice_berg: 2.0, ice_bloom: 2.3, star_dipper: 3.0, star_meteor: 1.35, night_claw: 1.7, drake_sigil: 2.7, tide_crown: 1.9, levi_crown: 1.9, tide_crest: 2.6, tide_shark: 9.0, tide_trident: 2.5, ice_lance: 7.0, ice_prison: 3.7, star_chain: 2.6, star_sphere: 11.0, star_pillar: 1.5, star_seal: 4.2, judge_throw: 7.0, judge_hammer: 2.3, judge_quake: 1.7, judge_bolt: 0.7, night_gate: 2.6, night_eye: 11.0, night_wraith: 6.0, night_hands: 2.5, levi_jaws: 1.5, abyss_maw: 3.1, drake_blade: 9.0, drake_wings: 11.0, drake_fall: 2.6 };
 const up3 = [], MAX3 = 16;                                                // (no more than this many stand at once: the oldest gives way)
-/** Calls up the model `bw:<name>` at `at`: `size` times its own size; o: yaw, pitch, roll (degrees), life (s). Returns the entity, or null. */
+/** Calls up the model `bw:<name>` at `at`: `size` times its own size; o: yaw, pitch, roll (degrees), life (s), keep (never made to give way). Returns the entity, or null. */
 export function spawn3d(dim, name, at, size = 1, o = {}) {
   let e; try { e = dim.spawnEntity(`bw:${name}`, at); } catch { return null; }
   try { e.setProperty("bw:size", Math.max(0.05, Math.min(6, size))); if (o.yaw !== undefined) e.setProperty("bw:yaw", ((o.yaw % 360) + 360) % 360); if (o.pitch) e.setProperty("bw:pitch", o.pitch); if (o.roll) e.setProperty("bw:roll", ((o.roll + 540) % 360) - 180); e.teleport(at, { rotation: { x: 0, y: ((((o.yaw ?? 0) + 180) % 360) + 360) % 360 - 180 } }); } catch { /* an older pack */ }
   const drop = () => { const i = up3.indexOf(e); if (i >= 0) up3.splice(i, 1); try { if (e.isValid) e.remove(); } catch { /* gone */ } };
-  up3.push(e); if (up3.length > MAX3) { const old = up3.shift(); try { if (old.isValid) old.remove(); } catch { /* gone */ } }
+  if (!o.keep) up3.push(e); if (up3.length > MAX3) { const old = up3.shift(); try { if (old.isValid) old.remove(); } catch { /* gone */ } }
   after(Math.ceil((o.life ?? LIVES[name] ?? 2) * 20), drop);
   return e;
+}
+/**
+ * One of the great flights (tools/flightmove.py), set down once at `hub`, going the way `f` faces: the model carries its whole movement in itself. What is here is only for what happens
+ * round it: each tick `step()`; then `head`, `way` (where it is going), `body(u)`: 0 its neck, 1 the end of its tail; `tick`, `up`, `hit`: the ticks its head comes out of the ground, and goes into it.
+ */
+export class Flight {
+  constructor(dim, name, hub, f, fit = 1) {
+    const D = FLIGHTS[name]; Object.assign(this, { D, dim, hub: { ...hub }, f, r: rightOf(f), fit, tick: 0, up: D.up, hit: D.hit, ticks: D.ticks, off: { x: 0, z: 0 }, glide: null });
+    this.S = [0]; for (let i = 1; i < D.ticks; i++) this.S.push(this.S[i - 1] + Math.hypot(...[0, 1, 2].map(k => D.head[i * 3 + k] - D.head[i * 3 - 3 + k])));
+    this.entity = spawn3d(dim, name + "_flight", hub, D.size * fit, { yaw: yawOf(f), life: D.life, keep: true });
+  }
+  at(i) {                                                                 // where its head is at tick `i` (it may lie between two)
+    const H = this.D.head, a = Math.max(0, Math.min(this.ticks - 1.001, i)), n = Math.floor(a), w = a - n, [x, y, z] = [0, 1, 2].map(k => (H[n * 3 + k] * (1 - w) + H[n * 3 + 3 + k] * w) * this.fit);
+    return { x: this.hub.x + this.off.x + this.r.x * x + this.f.x * z, y: this.hub.y + y, z: this.hub.z + this.off.z + this.r.z * x + this.f.z * z };
+  }
+  get head() { return this.at(this.tick); }
+  get way() { const a = this.at(this.tick - 1), b = this.at(this.tick + 1), l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l, z: (b.z - a.z) / l }; }
+  body(u) { const S = this.S, t = Math.min(this.ticks - 1, this.tick), want = S[t] - u * this.D.long; let i = t; while (i > 0 && S[i] > want) i--; return want <= 0 ? this.at(0) : this.at(i + (S[i + 1] > S[i] ? (want - S[i]) / (S[i + 1] - S[i]) : 0)); }
+  /** All of it shifts by `d` (level, blocks) over `n` ticks, gently: so that where it comes down is where it is wanted. */
+  shift(d, n) { this.glide = { d, n, k: 0, from: { ...this.off } }; }
+  step() {
+    this.tick++; const g = this.glide; if (!g) return;
+    g.k++; const q = g.k / g.n, w = q * q * q * (q * (q * 6 - 15) + 10); this.off = { x: g.from.x + g.d.x * w, z: g.from.z + g.d.z * w }; if (g.k >= g.n) this.glide = null;
+    try { this.entity?.teleport({ x: this.hub.x + this.off.x, y: this.hub.y, z: this.hub.z + this.off.z }); } catch { /* gone */ }
+  }
+  remove() { try { if (this.entity?.isValid) this.entity.remove(); } catch { /* gone */ } }
 }
 /** A ring of the sea or of flame (sea_crown, ember_crown) about `at`, `size` or as much of it as leaves the wielder, and the eye behind them, outside it. */
 export function crown(dim, name, at, size, who) {

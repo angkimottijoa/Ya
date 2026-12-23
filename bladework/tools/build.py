@@ -1271,6 +1271,11 @@ NAMES3D = {"black_hole": ("Black Hole", "블랙홀"), "galaxy": ("Galaxy", "은�
 NAMES3D.update({k_: v_ for k_, v_ in spectacle3d.RX.NAMES.items() if k_ not in spectacle3d.SHELVED})                                                                                       # (and what Rex's Masterworks call up: tools/rexfx3d.py)
 for n_ in ("azure_wave", "tiger_fangs", "tiger_rift", "tiger_swipe", "storm_cloud", "sky_bolt"):                             # (painted now: tools/azureart.py, tools/tigerart.py)
     NAMES3D.pop(n_); [os.remove(f_) for f_ in (os.path.join(RP, "models", "entity", f"bw_{n_}.geo.json"), os.path.join(RP, "textures", "entity", f"bw_{n_}.png"), os.path.join(RP, "animations", f"bw_{n_}.animation.json"))]
+import beastart                                                                  # the three great performances, one unbroken animation each (tools/beastart.py)
+acts_ = [subprocess.Popen([sys.executable, os.path.join(ROOT, "tools", "beastart.py"), "--write", RP, BP, w_], env=dict(os.environ, BW_DRAGON_SEGS="40")) for w_ in ("tiger", "azure", "serpent")]
+assert not any([a_.wait() for a_ in acts_]), "beastart"
+subprocess.run([sys.executable, os.path.join(ROOT, "tools", "flightmove.py"), "--data"], check=True, env=dict(os.environ, BW_DRAGON_SEGS="40"))      # (and BP/scripts/flights.js: where their heads are)
+NAMES3D.update({k_: v_[:2] for k_, v_ in beastart.ACTS.items()})
 # whatever is turned from tick to tick by a script is turned evenly: its animation reads the eased values (dragon3d.smooth), not the bare properties
 EASED = ["yaw", "pitch", "roll"]; JOINTED = ["yaw", "pitch", "roll", "bank"] + [f"{c_}{j_}" for c_ in "kq" for j_ in range(7)]
 for n_, ps_ in [(n_, EASED) for n_ in NAMES3D] + [("black_serpent", JOINTED), ("leviathan", JOINTED)]:
@@ -1278,7 +1283,7 @@ for n_, ps_ in [(n_, EASED) for n_ in NAMES3D] + [("black_serpent", JOINTED), ("
     for p_ in ps_: t_ = t_.replace(f"query.property('bw:{p_}')", f"variable.{p_}")
     open(f_, "w", encoding="utf-8").write(t_)
 LANG["entity.bw:black_serpent.name"] = ("Black Serpent", "현무의 뱀"); LANG["entity.bw:leviathan.name"] = ("Leviathan", "레비아탄")            # (the one with joints: it bends as flow.js tells it)
-SHADED = ("whale", "tide_shark", "leviathan", "black_tortoise", "black_serpent")                                    # (lit by the world; the rest shine of themselves)
+SHADED = ("whale", "tide_shark", "leviathan", "black_tortoise", "black_serpent", "azure_flight", "serpent_flight")                                    # (lit by the world; the rest shine of themselves)
 for glow_ in (False, True):
     rc_ = "controller.render.bw.effect3d" + ("_lit" if glow_ else "")
     write(os.path.join(RP, "render_controllers", f"bw_effect3d{'_lit' if glow_ else ''}.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
@@ -1287,9 +1292,9 @@ import burnaway                                                                 
 write(os.path.join(RP, "render_controllers", "bw_burning.render_controllers.json"), burnaway.controller())
 for n_, nm_ in NAMES3D.items():
     burns_ = n_ in burnaway.WHEN or n_ in burnaway.CALLED
-    LANG[f"entity.bw:{n_}.name"] = nm_; life_ = 14.0 if n_ == "phoenix" else spectacle3d.MODELS[n_]["life"]; fl = lambda a, b, d: {"type": "float", "range": [float(a), float(b)], "default": float(d), "client_sync": True}
+    LANG[f"entity.bw:{n_}.name"] = nm_; life_ = 14.0 if n_ == "phoenix" else beastart.ACTS[n_][2] + 1 if n_ in beastart.ACTS else spectacle3d.MODELS[n_]["life"]; fl = lambda a, b, d: {"type": "float", "range": [float(a), float(b)], "default": float(d), "client_sync": True}
     write(os.path.join(RP, "entity", f"bw_{n_}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": f"bw:{n_}", "materials": {"default": "entity_alphatest"}, "textures": {"default": f"textures/entity/bw_{n_}", **({f"b{i_}": f"textures/entity/bw_{n_}_b{i_}" for i_ in range(1, burnaway.STAGES + 1)} if burns_ else {})}, "geometry": {"default": f"geometry.bw.{n_}"},
+        "identifier": f"bw:{n_}", "materials": {"default": "entity_alphatest"}, "textures": {"default": "textures/entity/bw_azure_dragon" if n_ == "azure_flight" else f"textures/entity/bw_{n_}", **({f"b{i_}": f"textures/entity/bw_{n_}_b{i_}" for i_ in range(1, burnaway.STAGES + 1)} if burns_ else {})}, "geometry": {"default": f"geometry.bw.{n_}"},
         "animations": {"live": "animation.bw.phoenix.fly" if n_ == "phoenix" else f"animation.bw.{n_}.live"}, "scripts": {"pre_animation": dragon3d.smooth(EASED) + ([burnaway.expr(n_)] if burns_ else []), "scale": "query.property('bw:size')", "animate": ["live"]},
         "render_controllers": ["controller.render.bw.burning" if burns_ else "controller.render.bw.effect3d" + ("" if n_ in SHADED else "_lit")]}}})
     write(os.path.join(BP, "entities", f"{n_}.json"), {"format_version": "1.21.0", "minecraft:entity": {

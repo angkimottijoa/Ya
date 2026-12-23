@@ -27,13 +27,13 @@ def solve(dt=1 / 60):
     T = np.arange(0, LIFE + 1e-6, dt); n = len(T); G = Rig(D.BONES); P = G.P; c = lambda *k, soft=0.045: curve(list(k), T, soft)
     # ---- the whole of it: how high, how far along (+ behind the place it lands), its pitch (+ nose up), roll, and turn (+ to its right)
     # (a leap: `PUSH` seconds with the hind feet still on the ground, gaining on it all the while; then it falls as anything falls)
-    g, PUSH = 236.0, 0.17; y1, tf = 13.0, LAND - 0.45; v1 = (0.5 * g * tf ** 2 - y1) / (tf + PUSH / 2); v2 = 190.0
+    g, PUSH = 236.0, 0.21; y1, tf = 13.0, LAND - 0.45; v1 = (0.5 * g * tf ** 2 - y1) / (tf + PUSH / 2); v2 = 190.0
     def leap(t0, y0, v): q = T - t0; return np.where(q < -PUSH, y0, np.where(q < 0, y0 + 0.5 * v / PUSH * (q + PUSH) ** 2, y0 + 0.5 * v * PUSH + v * q - 0.5 * g * q * q))
     y = np.where(T < LAND, leap(0.45, y1, v1), np.where(T < OFF - PUSH, 0, leap(OFF, 0, v2))); y = np.where((T >= LAND) & (T < OFF - PUSH), 0, y); k = np.exp(-0.5 * (np.arange(-9, 10) * dt / 0.035) ** 2); k /= k.sum(); y = np.convolve(np.pad(y, 9, "edge"), k, "valid")
     z = c((0, 66), (0.28, 61), (0.45, 53), (LAND, 3), (1.95, 0), (LIFE, 0), soft=0.07); q_ = np.clip(T - OFF + PUSH, 0, None); z = z - 92 * np.where(q_ < PUSH, q_ ** 2 / 2 / PUSH, q_ - PUSH / 2)
     size = c((0, 0.30), (0.12, 0.42), (0.5, 1.0), (LIFE, 1.0), soft=0.05)
-    dy = c((0, -7), (0.25, -10), (0.42, -2), (0.55, 0), (1.45, 0), (1.62, -1), (1.86, -10.5), (2.10, -7.0), (2.36, 1.5), (HIT + 0.09, -8.5), (2.85, -4.5), (3.2, -1.5), (3.42, 0.6), (3.62, -4.5), (4.3, -4.0), (4.55, -2.5), (4.93, -12.5), (OFF + 0.08, -1.0), (5.3, 0), (LIFE, 0))
-    dz = c((0, 0), (1.55, 0), (1.80, -5), (2.08, 1), (2.36, 6.5), (HIT + 0.06, -5.5), (2.9, -2), (3.4, 2.5), (3.65, -4), (4.4, -2), (4.98, 6.5), (OFF + 0.04, -2), (5.3, 0), (LIFE, 0))
+    dy = c((0, -7), (0.25, -10), (0.42, -2), (0.55, 0), (1.45, 0), (1.62, -1), (1.86, -10.5), (2.10, -7.0), (2.36, 1.5), (HIT + 0.09, -8.5), (2.85, -4.5), (3.2, -1.5), (3.42, 0.6), (3.64, -4.5), (3.95, -6.2), (4.3, -4.0), (4.5, -2.5), (4.86, -8.2), (OFF + 0.08, -1.0), (5.3, 0), (LIFE, 0))
+    dz = c((0, 0), (1.55, 0), (1.80, -5), (2.08, 1), (2.36, 6.5), (HIT + 0.06, -5.5), (2.9, -3), (3.4, -0.5), (3.68, -6), (4.15, -8.5), (4.45, -4), (4.86, 4.0), (OFF + 0.04, -2), (5.3, 0), (LIFE, 0))
     pitch = c((0, 4), (0.28, 9), (0.48, 27), (0.75, 17), (1.02, -4), (1.36, -27), (1.60, -19), (1.80, -6), (2.0, 5), (2.37, 31), (HIT + 0.09, -5), (2.95, 0), (3.4, 6), (3.66, -4.5), (4.4, -2), (4.96, 7), (OFF + 0.07, 27), (5.5, 21), (5.9, 2), (LIFE, -16))
     roll = c((0, 0), (1.6, 0), (2.1, 0), (2.38, -7), (HIT + 0.02, 6.5), (2.8, 3), (3.2, 0), (LIFE, 0)); turn = c((0, 0), (2.05, 0), (2.38, 8), (HIT + 0.04, -9), (2.85, -5), (3.3, 0), (LIFE, 0))
     # ---- the back: it bows (+) and hollows (-); the shoulders turn before the hips
@@ -46,18 +46,18 @@ def solve(dt=1 / 60):
     jaw = c((0, 4), (0.4, 14), (1.2, 18), (1.7, 5), (2.3, 10), (HIT, 26), (2.9, 8), (3.3, 9), (3.47, 20), (3.62, 43), (4.1, 40), (4.42, 13), (4.7, 5), (5.1, 20), (5.6, 14), (LIFE, 8)) + shake(1.6, 10); ear = c((0, -14), (1.7, -14), (2.0, -4), (HIT, -22), (3.0, -4), (3.5, -26), (4.3, -22), (4.7, 0), (5.1, -16), (LIFE, -16))
     # ---- the feet. On the ground: (t down, t up, x, z). In the air: where they hang below the body, bone by bone given, as offsets from where they stand
     toe = {q + s: P[f"toes{q}{s}"].copy() for q in "FH" for s in "LR"}; home = {"FL": V(-8.2, 2.2, -13), "FR": V(8.2, 2.2, -10), "HL": V(-8.0, 2.2, 22), "HR": V(8.0, 2.2, 26)}
-    down = {"FL": [(LAND + 0.05, 2.05, -8.6, -15), (2.68, OFF - 0.13, -8.6, -15)], "FR": [(LAND, 1.95, 8.6, -11), (2.80, 3.02, -1.5, -25), (3.26, OFF - 0.17, 8.6, -11)], "HL": [(LAND + 0.20, 2.62, -8.6, 18), (2.84, OFF + 0.03, -8.4, 21)], "HR": [(LAND + 0.25, OFF, 8.6, 25)]}
+    down = {"FL": [(LAND + 0.05, 2.05, -8.6, -15), (2.68, OFF - 0.22, -8.6, -15)], "FR": [(LAND, 1.95, 8.6, -11), (2.80, 3.02, -1.5, -25), (3.26, OFF - 0.26, 8.6, -11)], "HL": [(LAND + 0.20, 2.62, -8.6, 18), (2.84, OFF - 0.05, -8.4, 22)], "HR": [(LAND + 0.25, OFF - 0.08, 8.6, 25)]}
     air = {}                                                       # (offsets from home, carried by the body: forward is -z)
     for s, l in (("L", 0.0), ("R", 0.035)):
-        air["F" + s] = c((0, V(0, 6, -2)), (0.30 + l, V(0, 7, 3)), (0.62 + l, V(0, 17, -25)), (1.0 + l, V(0, 13, -13)), (1.35 + l, V(0, 4, -17)), (1.6, V(0, 0, -7)), (2.36, V(0, 9, -9)), (2.7, V(0, 1, -5)), (5.0, V(0, 2, -4)), (5.26 + l, V(0, 19, -25)), (5.75 + l, V(0, 14, -12)), (LIFE, V(0, 6, -17)), soft=0.05)
-        air["H" + s] = c((0, V(0, 6, 0)), (0.28, V(0, 7, 4)), (0.5 + l, V(0, 0, 19)), (0.72 + l, V(0, 9, 27)), (1.08 + l, V(0, 12, -2)), (1.45 + l, V(0, 7, -9)), (1.8, V(0, 1, -5)), (5.08, V(0, 0, 14)), (5.34 + l, V(0, 8, 29)), (5.9 + l, V(0, 12, 3)), (LIFE, V(0, 8, 0)), soft=0.05)
-    bend = {k_: c(*v) for k_, v in {"F": ((0, 0), (0.4, 40), (0.62, 24), (0.95, 58), (1.3, 6), (1.6, 0), (2.05, 6), (2.34, 46), (2.62, 4), (2.8, 0), (5.0, 0), (5.24, 38), (5.7, 60), (LIFE, 30)), "H": ((0, 0), (0.46, 52), (0.75, 66), (1.1, 26), (1.5, 4), (1.8, 0), (4.9, 0), (5.18, 54), (5.4, 68), (5.9, 34), (LIFE, 26))}.items()}
+        air["F" + s] = c((0, V(0, 6, -2)), (0.30 + l, V(0, 7, 3)), (0.62 + l, V(0, 17, -25)), (1.0 + l, V(0, 13, -13)), (1.35 + l, V(0, 4, -17)), (1.6, V(0, 0, -7)), (2.36, V(0, 9, -9)), (2.7, V(0, 1, -5)), (4.86, V(0, 2, -4)), (5.28 + l, V(0, 19, -25)), (5.75 + l, V(0, 14, -12)), (LIFE, V(0, 6, -17)), soft=0.05)
+        air["H" + s] = c((0, V(0, 6, 0)), (0.28, V(0, 7, 4)), (0.5 + l, V(0, 0, 19)), (0.72 + l, V(0, 9, 27)), (1.08 + l, V(0, 12, -2)), (1.45 + l, V(0, 7, -9)), (1.8, V(0, 1, -5)), (5.04, V(0, 0, 14)), (5.40 + l, V(0, 7, 28)), (5.9 + l, V(0, 12, 3)), (LIFE, V(0, 8, 0)), soft=0.05)
+    bend = {k_: c(*v) for k_, v in {"F": ((0, 0), (0.4, 40), (0.62, 24), (0.95, 58), (1.3, 6), (1.6, 0), (2.05, 6), (2.34, 46), (2.62, 4), (2.8, 0), (4.86, 0), (5.24, 38), (5.7, 60), (LIFE, 30)), "H": ((0, 0), (0.46, 52), (0.75, 66), (1.1, 26), (1.5, 4), (1.8, 0), (4.9, 0), (5.10, 42), (5.32, 78), (5.55, 76), (5.95, 38), (LIFE, 26))}.items()}
     # the blow: the right forepaw's own way through the air, 2.12 to 2.72
-    arm = c((1.95, V(8.6, 2.2, -11)), (2.10, V(11, 14, -11)), (2.30, V(16, 40, -14)), (2.41, V(17, 48, -23)), (2.49, V(13, 38, -40)), (2.56, V(4, 19, -46)), (2.66, V(-4, 6, -38)), (2.80, V(-1.5, 2.2, -25)), soft=0.03); armb = c((0, 0), (1.95, 0), (2.14, 34), (2.38, -10), (HIT, -30), (2.70, 6), (2.80, 0), (LIFE, 0), soft=0.035)
-    rot = {}; foot = {k_: np.zeros((n, 3)) for k_ in home}; plant = {k_: np.zeros(n) for k_ in home}; short = np.zeros((n, 4)); J = {}; body = np.zeros((n, 3)); put = lambda b, i, M: rot.setdefault(b, np.zeros((n, 3))).__setitem__(i, angles(M)); hipM = []; tailR = []
+    arm = c((1.95, V(8.6, 2.2, -11)), (2.10, V(9.5, 12, -15)), (2.28, V(11.5, 32, -27)), (2.40, V(11.5, 40, -35)), (2.49, V(8, 32, -43)), (2.57, V(2.5, 17, -44)), (2.67, V(-2, 6, -36)), (2.80, V(-1.5, 2.2, -25)), soft=0.03); armb = c((0, 0), (1.95, 0), (2.14, 34), (2.38, -10), (HIT, -30), (2.70, 6), (2.80, 0), (LIFE, 0), soft=0.035)
+    rot = {}; foot = {k_: np.zeros((n, 3)) for k_ in home}; plant = {k_: np.zeros(n) for k_ in home}; short = np.zeros((n, 4)); J = {}; body = np.zeros((n, 3)); put = lambda b, i, M: rot.setdefault(b, np.zeros((n, 3))).__setitem__(i, angles(M)); hipM = []; tailR = []; heave = 2.6 * np.sin(2 * np.pi * (T - 3.55) / 0.52) * ss((T - 3.5) / 0.15) * (1 - ss((T - 4.1) / 0.4))
     for i, t in enumerate(T):
         S = size[i]; G.root("tiger"); G.root("body", R(-pitch[i], -turn[i], roll[i]), (0, y[i] + dy[i], z[i] + dz[i]), S); body[i] = (0, y[i] + dy[i], z[i] + dz[i]); B = lambda b, M: (G.turn(b, M), put(b, i, M)); put("body", i, R(-pitch[i], -turn[i], roll[i]))
-        B("chest", R(0.55 * bow[i] + breath[i] * 0.5, -twist[i] * 0.6, lean[i] * 0.6)); B("hips", R(-0.62 * bow[i], twist[i] * 0.45, -lean[i] * 0.4))
+        B("chest", R(0.55 * bow[i] + breath[i] * 0.5 + heave[i], -twist[i] * 0.6, lean[i] * 0.6)); B("hips", R(-0.62 * bow[i], twist[i] * 0.45, -lean[i] * 0.4))
         # the neck and the head share between them what turns the eyes where they are wanted
         want = R(-hp[i], -ht[i], hr[i]); a = angles(G.dirs("chest").T @ want); a = np.clip(a, -62, 62); B("neck", R(*(a * 0.55))); B("head", G.dirs("neck").T @ want); B("jaw", R(jaw[i], 0, 0)); [B("ear" + s, R(ear[i] * 0.7, 0, -SIDE[s] * ear[i] * 0.5)) for s in "LR"]
         for q, (f, spots) in enumerate(down.items()):
@@ -72,14 +72,15 @@ def solve(dt=1 / 60):
             if f == "FR" and 1.95 <= t <= 2.80: goal = arm[i]; ph = armb[i]; w = 1.0; free = True
             elif f in ("FR", "HL") and spots[-2][1] < t < spots[-1][0] and t > 2: u = float((t - spots[-2][1]) / (spots[-1][0] - spots[-2][1])); e = float(ss(u)); goal = V(spots[-2][2], 2.2, spots[-2][3]) * (1 - e) + V(spots[-1][2], 2.2, spots[-1][3]) * e + V(0, (7 if front else 4) * math.sin(math.pi * u) ** 1.4, 0); ph = 26 * math.sin(math.pi * u) ** 1.5 * (1 - 0.5 * u); w = 1.0; free = True
             else:                                                    # it comes off the ground from the heel, over the toes
-                lift = max([float(ss((t - t1 + 0.20) / 0.20)) for _, t1, *_ in (spots[-1:] if f in ("FR", "HL") else spots) if t < t1 + 0.4] or [0.0]); ph = ph * (1 - w) + w * lift * (34 if front else 46); 
+                lift = max([float(ss((t - t1 + (0.20 if front else 0.27)) / (0.20 if front else 0.27))) for _, t1, *_ in (spots[-1:] if f in ("FR", "HL") else spots) if t < t1 + 0.4] or [0.0]); ph = ph * (1 - w) + w * lift * (34 if front else 40); 
+            goal = V(goal[0], max(goal[1], 2.2), goal[2]) if LAND - 0.12 < t < OFF + 0.1 else goal
             pw, tw = f"paw{f}", f"toes{f}"; yawed = R(0, -turn[i] * (1 - w), 0); F = (R(-pitch[i] * (1 - w), 0, 0) if w < 1 else np.eye(3)) @ yawed @ R(ph, 0, 0) if w < 1 else R(ph, 0, 0); ank = goal + F @ ((P[pw] - P[tw]) * S)      # (F: how the foot itself is turned; ankle from it)
             if front:
                 sh = P["legF" + s]; to = G.W["chest"][0].T @ (ank - G.at("chest", sh)) / S / S; slide = max(-20, min(20, (-to[2] - 4) * 0.62)); B("scapF" + s, R(-slide, 0, 0))                          # (the shoulder blade goes with the arm)
                 a_, b_, sh_ = G.two("legF" + s, "shinF" + s, P[pw], ank, S, (SIDE[s] * 0.12, 0.1, 1)); put("legF" + s, i, a_); put("shinF" + s, i, b_); par = "shinF" + s
             else:
                 hk, ft = P["footH" + s], P[pw]; hip = G.at("hips", P["legH" + s]); L = np.linalg.norm(ank - hip) / S; reach = np.linalg.norm(P["shinH" + s] - P["legH" + s]) + np.linalg.norm(hk - P["shinH" + s]); ext = max(0, min(1, (L - 17) / 13)); back = (ank - hip)[2] / S      # (the more the leg is drawn out, the straighter the hock stands)
-                m0 = hk - ft; an = math.degrees(math.atan2(m0[2], m0[1])); lean_ = 44 - 26 * ext + 0.55 * ph - 0.35 * (back - 2); lean_ = max(4, min(78, lean_)); hock = ank + (R(-(lean_ - an), 0, 0) @ m0) * S
+                m0 = hk - ft; an = math.degrees(math.atan2(m0[2], m0[1])); lean_ = 44 - 26 * ext + 0.55 * ph - 0.35 * (back - 2); lean_ = 41 + 37 * math.tanh((lean_ - 41) / 37); hock = ank + (R(-(lean_ - an), 0, 0) @ m0) * S
                 a_, b_, sh_ = G.two("legH" + s, "shinH" + s, hk, hock, S, (SIDE[s] * 0.16, 0.25, -1)); put("legH" + s, i, a_); put("shinH" + s, i, b_); par = "shinH" + s; M = G.dirs(par).T @ basis(unit(ank - G.at(par, hk)), V(1, 0, 0)) @ basis(ft - hk, V(1, 0, 0)).T; B("footH" + s, M); par = "footH" + s
             B(pw, G.dirs(par).T @ F); short[i, q] = sh_ / S * w; tl = 0 if free else -max(0, ph) * w; curl = (1 - w) * (22 * math.sin(2.2 * t) * 0.2 + 12); 
             if f == "FR" and 1.95 <= t <= 2.80: tl = 0; curl = float(np.interp(t, [1.95, 2.2, 2.4, HIT, 2.70, 2.80], [0, 18, -34, -30, 6, 0]))
@@ -96,7 +97,7 @@ def solve(dt=1 / 60):
             F = M; old = X.copy(); X[0] = p; Vv[0] = (p - old[0]) / h
             for k in range(8):
                 w_ = R(want_y[i] * 0.42, want_x[i] * (0.18 + 0.10 * k), 0); aim = unit(F @ w_ @ rest[k]) * seg[k] * S; om = 24 - 1.5 * k; Vv[k + 1] += h * (om * om * (X[k] + aim - old[k + 1]) - 1.7 * om * (Vv[k + 1] - Vv[k]) + V(0, -70, 0)); X[k + 1] = old[k + 1] + Vv[k + 1] * h; d = X[k + 1] - X[k]; X[k + 1] = X[k] + unit(d) * seg[k] * S
-                if LAND - 0.1 < T[i] < OFF and X[k + 1][1] < 4: X[k + 1][1] = 4
+                if LAND - 0.1 < T[i] < OFF and X[k + 1][1] < 9: X[k + 1][1] += (4 + 5 * math.exp((min(X[k + 1][1], 9) - 9) / 5) - X[k + 1][1]) * 0.12
                 F = least(F @ rest[k], X[k + 1] - X[k]) @ F
             Vv = (X - old) / h
         F = B_[0]

@@ -33,15 +33,15 @@ def azure():
     n = 13; P += [on(a0 + SP * u, rnd, top - 1 + (by - top + 1) * sm(u * 1.28) + (6 * (u - 0.8) if u > 0.8 else 0)) for u in np.arange(n + 1) / n]; m = 6; P += [on(a0 + SP + CL * u, rnd, by + 1.2 + (top + 3 - by) * sm(u * 1.02)) for u in np.arange(1, m + 1) / m]
     last = P[-1]; g = V(0, 0, -2.5); d = unit((g - last) * [1, 0, 1]); T = top + 3; rr = 4.6 * bulk; at = lambda b, y: V(g[0] - d[0] * b, y, g[2] - d[2] * b); a1 = a0 + SP + CL
     P += [on(a1 + 0.42, rnd * 0.98, top + 5.0), on(a1 + 0.86, rnd * 0.80, top + 6.4)]; e = P[-1]; d = unit((g - e) * [1, 0, 1]); w = V(-d[2], 0, d[0]); P += [at(3.4, T + 4.4), at(0.6, T - 2), at(0, T - 10), at(0, 4), at(0, -8), at(0, -22), at(0, -38), at(0, -54), at(0, -74), at(0, -90)]
-    return dict(name="azure_flight", size=size, joints=40, seg=9.0, path=P, line=2.2, speed=lambda s, y, S: None, under=foot, ground=g, a=(1.0, 25.0), lash=1.0)
+    return dict(name="azure_flight", size=size, joints=40, seg=9.0, path=P, line=2.2, speed=lambda s, y, S: None, under=foot, ground=g, a=(1.7, 19.0), lash=1.7)
 def serpent():
     """Middle: where the wielder stands, on the ground."""
     size, R_, Q = 2.6, 8.0, 6.3; a0 = math.pi / 2 + 0.9; mid, E = V(0, 0, 12), V(0, 9.8, 21); on = lambda a, q, y, c=mid: c + V(-math.cos(a) * q, y, math.sin(a) * q); st = on(a0 - 0.5, R_, 0)
-    P = [st + V(0, y, 0) for y in (-56, -44, -32, -20, -10)] + [on(a0 - 0.35, R_, -2.5)] + [on(a0 + 5.4 * i / 10, R_, 1.1 + 1.4 * math.sin(i / 10 * math.pi)) for i in range(11)]; l = P[-1]; sd = 1
-    ring = lambda a, q: V(E[0] + math.sin(a) * Q, E[1] - math.cos(a) * Q, E[2] + q); P += [ring(sd * (-0.5 + i * 0.42), 1.4 - 0.08 * min(i, 20)) for i in range(24)]; cut = len(P); H = P[-1]; c = mid; a1 = math.atan2(H[2] - c[2], -(H[0] - c[0]))
+    P = [st + V(0, y, 0) for y in (-56, -44, -32, -20, -10)] + [on(a0 - 0.35, R_, -2.5)] + [on(a0 + 4.75 * i / 10, R_, 1.1 + 1.4 * math.sin(i / 10 * math.pi)) for i in range(11)]; sd = 1
+    ring = lambda a, q: V(E[0] + math.sin(a) * Q, E[1] - math.cos(a) * Q, E[2] + q); P += [ring(sd * (0.12 + i * 0.42), 1.9 - 0.115 * min(i, 20)) for i in range(23)]; cut = len(P); H = P[-1]; c = mid; a1 = math.atan2(H[2] - c[2], -(H[0] - c[0]))
     # out of the ring at its top, going the way it was going; wide round what it has made, climbing; then over in one arch and straight down through the middle
-    P += [on(a1 - 0.5, 8.6, 13.6), on(a1 - 1.0, 8.2, 9.6), on(a1 - 1.6, 7.8, 5.6)] + [on(a1 - (2.2 + 4.6 * u), 7.4 - 1.6 * u, 3.2 + 6.2 * u * u) for u in np.arange(8) / 7]; z = a1 - 6.8
-    P += [on(z - 0.42, 6.3, 12.0)] + [on(z - 0.62, 3.2 + 3.2 * math.cos(t), 15.0 + 3.4 * math.sin(t)) for t in np.linspace(0, math.pi, 6)] + [on(z, 0, y) for y in (11, 6, 2)] + [on(z, 0, -5 * i) for i in range(1, 15)]
+    P += [on(a1 - 0.5, 8.6, 13.6), on(a1 - 1.0, 8.2, 9.6), on(a1 - 1.6, 7.8, 5.6)] + [on(a1 - (2.2 + 4.6 * u), 7.4 + 1.4 * u, 3.2 + 6.2 * u * u) for u in np.arange(8) / 7]; z = a1 - 6.8
+    P += [on(z - 0.36, 9.0, 12.2)] + [on(z - 0.52, 4.5 + 4.5 * math.cos(t), 14.8 + 4.6 * math.sin(t)) for t in np.linspace(0, math.pi, 7)] + [on(z, 0, y) for y in (11, 6, 2)] + [on(z, 0, -5 * i) for i in range(1, 15)]
     return dict(name="serpent_flight", size=size, joints=36, seg=8.0, path=P, line=1.9, ground=c, under=st, a=(0.85, 11.0), lash=0.0, cut=cut)
 FLIGHTS = {"azure": azure, "serpent": serpent}
 
@@ -52,28 +52,40 @@ def solve(which, fps=30):
     # it swims: its way swings from side to side and, slower, up and down; not where it stands on end, nor as it goes in
     tan = np.gradient(base, step, axis=0); tan /= np.linalg.norm(tan, axis=1)[:, None]; flat = np.clip(1.15 - 1.25 * np.abs(tan[:, 1]) ** 2, 0, 1); flat = np.convolve(np.pad(flat, 30, "edge"), np.ones(61) / 61, "valid") * ss((S - s_up) / 14) * (1 - ss((S - s_in + 34) / 14)); A, lam = F["a"]
     if which == "serpent": near = np.linalg.norm(base - V(0, 9.8, 21), axis=1) < 8.6; flat = flat * (1 - np.convolve(np.pad(near.astype(float), 50, "edge"), np.ones(101) / 101, "valid")) * (1 - np.clip(base[:, 1] / 9, 0, 1))      # (on the ground it goes as a snake goes; in the air, as it is carried)
-    side = np.cross(tan, V(0, 1, 0)); side /= np.maximum(np.linalg.norm(side, axis=1), 0.25)[:, None]; sw = A * flat * np.sin(S * TAU / lam); rise = 0.5 * A * flat * np.sin(S * TAU / (lam * 0.83) + 1); way = soft(base + side * sw[:, None] + V(0, 1, 0) * rise[:, None], 0.8, step); m = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]); q = np.arange(0, m[-1], step); way = np.stack([np.interp(q, m, way[:, k]) for k in range(3)], 1); n = len(way); S = np.arange(n) * step
+    if which == "azure": flat = np.convolve(np.pad(np.clip(1.15 - 1.25 * np.abs(tan[:, 1]) ** 2, 0.5, 1), 60, "edge"), np.ones(121) / 121, "valid") * ss((S - s_up + 14) / 12) * (1 + 0.05 * ss((S - s_in + 40) / 26))      # (it swims all the way, up and down too, though less)
+    hz = np.cross(tan, V(0, 1, 0)); side = carried(tan, hz, 0.05 * np.clip(1 - (np.abs(tan[:, 1]) / 0.85) ** 4, 0, 1), int(np.nonzero((np.abs(tan[:, 1]) < 0.5) & (S > s_up))[0][0])); nrm_ = np.cross(side, tan); sw = A * flat * np.sin(S * TAU / lam); rise = 0.5 * A * flat * np.sin(S * TAU / (lam * 0.83) + 1)
+    if which == "azure": k_ = (S > s_up + 25) & (S < s_in - 50); low = S[k_][base[k_, 1].argmin()]; sw = sw * (1 - 0.32 * np.exp(-((S - low) / 11) ** 2)); rise = rise * (1 - 0.9 * np.exp(-((S - low - 9) / 15) ** 4))      # (low and fast it holds itself steadier, and the climb out is one sweep)
+    way = soft(base + side * sw[:, None] + nrm_ * rise[:, None], 0.8, step); m = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]); q = np.arange(0, m[-1], step); way = np.stack([np.interp(q, m, way[:, k]) for k in range(3)], 1); n = len(way); S = np.arange(n) * step
     above = np.nonzero(way[:, 1] > 0)[0]; s_up, s_in = S[above[0]], S[above[-1]]; tan = np.gradient(way, step, axis=0); tan /= np.linalg.norm(tan, axis=1)[:, None]; at = lambda s: np.array([np.interp(s, S, way[:, k]) for k in range(3)])
     # how fast (blocks a second), told along the way; then the clock
     if which == "azure":
-        v = np.interp(S, [s_up - 6, s_up + 12, s_up + 40, s_in - 62, s_in - 40, s_in - 28, s_in - 8, s_in + 20], [17, 20, 23, 23, 18.5, 23, 44, 46]); y_ = np.interp(S, S, way[:, 1]); v = v * np.where(S < s_in - 40, 1 - 0.34 * tan[:, 1], 1) + 1.4 * np.sin(S * 2 * TAU / lam)      # (a stroke to either side, and a surge with each)
+        y_ = np.convolve(np.pad(way[:, 1], 50, "edge"), np.ones(101) / 101, "valid"); v = np.sqrt(np.clip(740 - 24 * (np.maximum(y_, 0) - 4), 185, 760)) * (1 + 0.62 * ss((S - s_in + 30) / 30)) + 1.2 * np.sin(S * 2 * TAU / lam)      # (what it gains going down it spends going up: a heavy thing; a stroke to either side, and a surge with each; and it throws itself into the dive)
         v = np.convolve(np.pad(v, 60, "edge"), np.ones(121) / 121, "valid"); t_ = np.concatenate([[0], np.cumsum(step / ((v[1:] + v[:-1]) / 2))]); s0 = s_up - 1.0; t_ -= np.interp(s0, S, t_); LIFE = float(np.interp(s_in + L + 3, S, t_)); T = np.arange(0, LIFE + 1e-6, 1 / fps); s = np.interp(T, t_, S)
     else:                                                            # (the eye keeps the time: hyeonmu.js OPENS 60, SHUTS 122, BREAKS 176 ticks; it begins at tick 3)
-        E_ = V(0, 9.8, 21); inring = np.nonzero(np.linalg.norm(way - E_, axis=1) < 6.9)[0]; r0 = S[inring[0]]; r1 = r0 + TAU * 6.3 * 1.12; r2 = r1 + 12.0; tk = lambda k: (k - 3) / 20
-        s = curve([(0, s_up - 1), (tk(34), r0), (tk(58), r1 - 0.8), (tk(68), r1), (tk(118), r2), (tk(130), r2 + 3.5), (tk(162), s_in - 15), (tk(168), s_in - 11.0), (tk(176), s_in), (tk(198), s_in + 40), (tk(208), s_in + 60)], np.arange(0, tk(200), 1 / fps), 0.12); T = np.arange(len(s)) / fps; LIFE = float(T[-1])
+        E_ = V(0, 9.8, 21); inring = np.nonzero(np.linalg.norm(way - E_, axis=1) < 6.9)[0]; r0 = S[inring[0]]; r1 = r0 + TAU * 6.3 * 1.20; r2 = r1 + 12.0; tk = lambda k: (k - 3) / 20
+        s = curve([(0, s_up - 1), (tk(34), r0), (tk(58), r1 - 0.8), (tk(68), r1), (tk(118), r2), (tk(130), r2 + 6.5), (tk(160), s_in - 19.8), (tk(168), s_in - 15.6), (tk(176), s_in + 0.5), (tk(182), s_in + 16), (tk(208), s_in + 68)], np.arange(0, tk(200), 1 / fps), 0.12); T = np.arange(len(s)) / fps; LIFE = float(T[-1])
     # which way its back is: up, leaning into the turn; carried along unturned where it stands on end
-    curv = np.gradient(tan, step, axis=0); vs = np.gradient(s, 1 / fps); vv = np.interp(S, s, vs); k_ = np.ones(41) / 41; curv = np.stack([np.convolve(np.pad(curv[:, c], 20, "edge"), k_, "valid") for c in range(3)], 1); lean = curv * (np.minimum(vv, 26) ** 2)[:, None] / 60.0 * (0.55 if which == "azure" else 0.2); pref = V(0, 1, 0) + lean; ringed = np.zeros(n)
+    curv = np.gradient(tan, step, axis=0); vs = np.gradient(s, 1 / fps); vv = np.interp(S, s, vs); hw = 75 if which == "azure" else 20; k_ = np.hanning(2 * hw + 3)[1:-1] if which == "azure" else np.ones(41); k_ = k_ / k_.sum(); curv = np.stack([np.convolve(np.pad(curv[:, c], hw, "edge"), k_, "valid") for c in range(3)], 1)      # (it banks to the turn it is making, not to every stroke)
+    lean = curv * (np.minimum(vv, 26) ** 2)[:, None] / 60.0 * (0.55 if which == "azure" else 0.2); pref = V(0, 1, 0) + lean; ringed = np.zeros(n)
     if which == "serpent":                                          # (wound into the ring it has its back to the wielder, its belly away from them)
-        ringed = (np.abs(np.linalg.norm(way - V(0, 9.8, 21), axis=1) - 6.2) < 1.6) & (np.abs(way[:, 2] - 21.7) < 2.4); ringed = np.clip(np.convolve(np.pad(ringed.astype(float), 40, "edge"), np.ones(81) / 81, "valid") * 1.6 - 0.3, 0, 1); pref = pref * (1 - ringed)[:, None] + V(0, 0, -1) * ringed[:, None]
+        ringed = (np.abs(np.linalg.norm(way - V(0, 9.8, 21), axis=1) - 6.2) < 1.6) & (np.abs(way[:, 2] - 21.7) < 2.4); ringed = np.convolve(np.pad(ringed.astype(float), 70, "edge"), np.ones(141) / 141, "valid"); pref = pref * (1 - ringed)[:, None] + V(0, 0, -1) * ringed[:, None]
+        o = way - V(0, 0, 12); o[:, 1] = 0; o /= np.maximum(np.linalg.norm(o, axis=1), 0.5)[:, None]; m_ = ((S > s_in - 48) & (tan[:, 1] > 0.1)).astype(float); m_ = np.convolve(np.pad(m_, 40, "edge"), np.ones(81) / 81, "valid"); pref = pref + o * (1.6 * m_)[:, None]; ringed = np.maximum(ringed, 0.7 * m_)      # (climbing, its back is outward: so it need not roll as it comes over)
     up = np.zeros((n, 3)); good = np.abs(tan[:, 1]) < 0.8
     start = int(np.nonzero(good & (S > s_up))[0][0]); proj = lambda v_, i: unit(v_ - tan[i] * (v_ @ tan[i]))
     up[start] = proj(pref[start], start)
     for rng in (range(start + 1, n), range(start - 1, -1, -1)):
         p = up[start]
-        for i in rng: p = proj(p, i); w = 0.035 * max(ringed[i], 0, 1 - (abs(tan[i, 1]) / 0.92) ** 4); p = unit(p + (proj(pref[i], i) - p) * w) if w > 0 else p; up[i] = p
+        for i in rng: p = proj(p, i); w = (0.018 if which == "azure" else 0.022) * max(ringed[i], 0, 1 - (abs(tan[i, 1]) / 0.92) ** 4); p = unit(p + (proj(pref[i], i) - p) * w) if w > 0 else p; up[i] = p
     up = soft(up, 0.6, step)
     G = dict(F=F, T=T, s=s, S=S, way=way, up=up, tan=tan, L=L, seg=seg, s_up=s_up, s_in=s_in, at=at, LIFE=LIFE, flat=flat, lam=lam); return pose(G, which)
 
+def carried(tan, pref, w, i0):
+    """A direction carried along the way without turning about it, drawn (by `w`) towards the one that is wanted."""
+    n = len(tan); o = np.zeros((n, 3)); proj = lambda v_, i: unit(v_ - tan[i] * (v_ @ tan[i])); o[i0] = proj(pref[i0], i0)
+    for rng in (range(i0 + 1, n), range(i0 - 1, -1, -1)):
+        p = o[i0]
+        for i in rng: p = proj(p, i); p = unit(p + (proj(pref[i], i) - p) * w[i]) if w[i] > 1e-6 else p; o[i] = p
+    return o
 def pose(G, which):
     """Every joint, at every moment: walked back from the head along the way, each link exactly its length."""
     F, T, s, S, way, up, L, seg = (G[k] for k in ("F", "T", "s", "S", "way", "up", "L", "seg")); J = F["joints"]; n = len(T); X = np.zeros((n, J + 1, 3)); U = np.zeros((n, J, 3)); lam = L * 0.62; beat = np.cumsum(np.gradient(s, T[1])) * T[1]
@@ -81,6 +93,9 @@ def pose(G, which):
     for i in range(n):
         q = s[i] - np.linspace(0, L * 1.03, J * 6 + 1); u = np.linspace(0, 1.03, len(q)); c = look(np.maximum(q, 0), way); c[q < 0] += V(0, 1, 0) * q[q < 0][:, None]; h = look(np.maximum(q, 0), up); a = F["lash"] * F["size"] * 0.95 * np.clip(u, 0, 1) ** 1.5 * np.interp(np.maximum(q, 0), S, fl)      # (the lash of it: a wave running down the body, wider the further back)
         if F["lash"]: t = np.gradient(c, axis=0); sd = np.cross(t, h); sd /= np.linalg.norm(sd, axis=1)[:, None]; c = c + sd * (a * np.sin(u * L * TAU / lam - beat[i] * 0.42 * TAU / lam * 1.0 - 1.4 * T[i]))[:, None]
+        else:                                                       # (wound up, it breathes and shifts its coils; and coming down it is a live thing, not a pole)
+            E_ = V(0, 9.8, 21); m = ss((9.0 - np.linalg.norm(c - E_, axis=1)) / 2.5); m = m * ss((T[i] - 1.9) / 1.2) * (1 - ss((T[i] - 4.9) / 1.9)); nk = m * (1 - ss(u / 0.17)); c = c + (c - E_) * (0.045 * m * math.sin(2.1 * T[i]) - 0.10 * nk * (1 + math.sin(2.0 * T[i])))[:, None] + V(0, 0, 1) * (0.34 * m * np.sin(u * TAU * 1.6 - 1.7 * T[i]) - 1.1 * nk * (1 + 0.6 * math.sin(1.7 * T[i] + 1)))[:, None]      # (its neck stands off the ring toward them, and sways)
+            w = ss((q - (G["s_in"] - 24)) / 10) * ss((c[:, 1] + 8) / 7) * ss(u / 0.12); t = np.gradient(c, axis=0); sd = np.cross(t, h); sd /= np.linalg.norm(sd, axis=1)[:, None]; c = c + sd * (0.55 * w * np.sin(u * TAU * 1.7 - 5.5 * T[i]))[:, None]
         X[i, 0] = c[0]; j = 0
         for k in range(1, J + 1):                                       # (the next joint: the first place down the line a link's length from this one)
             p = X[i, k - 1]
@@ -104,12 +119,12 @@ def tracks(G, which):
     for i in range(n):
         fr = FR[i]; Ry = R(0, yaw[i], 0); put("body0" if az else "link0", i, Ry.T @ fr[0])
         # the head goes before: it is already looking where the neck will be
-        s = G["s"][i]; a_ = G["at"](s + (3.6 if az else 1.5)) - G["at"](s + 0.2); d = unit(-seen(a_)); d = unit(d * 0.6 + fr[0][:, 2] * 0.4); u = fr[0][:, 1]; u = unit(u - d * (u @ d)); H = np.stack([np.cross(u, d), u, d], 1); put("head", i, (Ry.T if az else fr[0].T) @ H)
+        s = G["s"][i]; a_ = G["at"](s + (3.6 if az else 1.5)) - G["at"](s + 0.2); d = unit(-seen(a_)); d = unit(d * 0.6 + fr[0][:, 2] * 0.4); u = fr[0][:, 1]; u = unit(u - d * (u @ d)); H = np.stack([np.cross(u, d), u, d], 1); q_ = 0 if az else float(ss((T[i] - 2.4) / 0.8) * (1 - ss((T[i] - 4.9) / 1.7))); H = H @ R(7 * q_ * math.sin(1.9 * T[i]), 15 * q_ * math.sin(2.3 * T[i] + 0.6), 0) if q_ else H; put("head", i, (Ry.T if az else fr[0].T) @ H)
         for j in range(1, J): put(f"{name}{j}", i, fr[j - 1].T @ fr[j])
     if az:                                                          # the legs trail the harder it flies, and row, a stroke to each swing of the body; the rest of it (mane, beard, crests, whiskers) streams as it always has
-        v = np.gradient(G["s"], T[1]); v = np.convolve(np.pad(v, 6, "edge"), np.ones(13) / 13, "valid"); ph = G["s"] * TAU / G["lam"]; Z = 0 * T
+        v = np.gradient(G["s"], T[1]); v_ = np.convolve(np.pad(v, 12, "edge"), np.hanning(27)[1:-1] / np.hanning(27).sum(), "valid"); dive = float(np.interp(G["s_in"], G["s"], T)) - 0.95; ph = G["s"] * TAU / G["lam"]; Z = 0 * T
         for lg, back in (("F", 6.0), ("H", 21.0)):
-            for sg, sd in ((1, "L"), (-1, "R")): w = ph - back * G["seg"] * TAU / G["lam"] + (0 if sg > 0 else math.pi); sweep = np.clip((v - 15) * 2.1, -6, 48); row = np.sin(w); rot[f"leg{lg}{sd}"] = np.stack([sweep * 0.7 + 17 * row, Z, sg * (5 + 5 * row)], 1); rot[f"shin{lg}{sd}"] = np.stack([sweep * 0.35 + 15 * np.sin(w - 0.9), Z, Z], 1); rot[f"foot{lg}{sd}"] = np.stack([sweep * 0.5 + 18 * np.sin(w - 1.6), Z, Z], 1)
+            for sg, sd in ((1, "L"), (-1, "R")): w = ph - back * G["seg"] * TAU / G["lam"] + (0 if sg > 0 else math.pi); fold = ss((T - dive - (0.12 if lg == "H" else 0) - (0.05 if sg > 0 else 0)) / 0.6); sweep = np.clip((v_ - 15) * 2.0, -6, 26) + 62 * fold; row = np.sin(w) * (1 - 0.75 * fold); rot[f"leg{lg}{sd}"] = np.stack([sweep * 0.7 + 17 * row, Z, sg * ((5 + 5 * row) * (1 - fold) + 24 * fold)], 1); rot[f"shin{lg}{sd}"] = np.stack([sweep * 0.35 + 15 * np.sin(w - 0.9) * (1 - 0.6 * fold), Z, Z], 1); rot[f"foot{lg}{sd}"] = np.stack([sweep * 0.5 + 14 * fold + 18 * np.sin(w - 1.6) * (1 - 0.6 * fold), Z, Z], 1)
     pos = np.array([seen(p) for p in X[:, 0]]) * k - V(0, 0, Z0); G.update(yaw=yaw, pos=pos, rot=rot); return rot, pos, yaw
 
 def jaws(G, which):
