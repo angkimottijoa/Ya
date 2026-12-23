@@ -7,6 +7,7 @@ Blender scenes built from **PLATEAU** (Japan MLIT open 3D city models, 2025 edit
 | `kabukicho_tower.blend` | Tokyu Kabukicho Tower (collection `Buildings`) + neighbours within 220 m (collection `Context`) |
 | `tokyo_midtown_hibiya.blend` | Tokyo Midtown Hibiya + neighbours within 220 m |
 | `shibuya_scramble_area.blend` | 421 buildings within 300 m of Shibuya Scramble Crossing (Scramble Square, Hikarie, Stream, Mark City, ...) |
+| `tokyo_midtown_nihonbashi.blend` | Tokyo Midtown Nihonbashi (block C, 284 m) + riverside blocks A and B + PLATEAU neighbours within 230 m. PLATEAU does not have the new buildings yet, so they are built by `nihonbashi/` (see below) |
 
 - Units are metres, Z up; every building is a separate object standing on Z = 0 (terrain is flattened).
 - Textures are packed into the `.blend` files. Materials use the aerial-photo texture for colour, roughness and bump, plus a Cycles bevel node for soft edges. Render engine: Cycles.
@@ -61,6 +62,14 @@ TEX=<texture_dir> python mc/preview.py <out>_blocks.npy preview.png 222
 ```
 Needs `bpy`, `lxml`, `numpy`, `scipy`, `scikit-image`, `pillow`, `pynbt`, `mapbox_earcut`.
 
+## Tokyo Midtown Nihonbashi
+
+`nihonbashi/shape.py` holds outlines and heights, `nihonbashi/build.py <extract dir> <out.blend>` builds the scene, `nihonbashi/render.py` renders it.
+
+- Published: 284 m, 52 storeys, use of the storeys, site plan (Mitsui Fudosan release, 2021-12-07). Position and scale: OpenStreetMap outlines via Overture Maps, residual 0.5 m.
+- Solved from photographs matched to the plan, about 2 m accurate: setbacks at 201 m and 244 m, foot of the crown 256.5 m, wing 106 m, podium 30 m, crown falling to 274 m (north east) and 267 m (south east).
+- Estimated: south service core, roof plant, storey spacing of the glass grid, blocks A and B in detail. The Shuto expressway is not modelled.
+
 ## Source and licence
 
 3D city model data: Project PLATEAU, Ministry of Land, Infrastructure, Transport and Tourism of Japan
@@ -71,3 +80,5 @@ Needs `bpy`, `lxml`, `numpy`, `scipy`, `scikit-image`, `pillow`, `pynbt`, `mapbo
 `umeda/build.py <file.skp> <out>` refines a SketchUp model of the building: arcs drawn with a few straight edges become real curves, corners get
 a small round, and the low resolution pictures are redrawn as sharp glass, panel and truss materials. `umeda/skp.py` reads the .skp directly, no
 SketchUp needed. The source model is not part of this repository, and the Google Earth terrain and picture inside it are left out.
+
+Outlines of Tokyo Midtown Nihonbashi: © OpenStreetMap contributors (ODbL), via Overture Maps Foundation.
