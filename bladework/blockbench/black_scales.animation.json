@@ -1,0 +1,192 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.black_scales.live": {
+   "loop": true,
+   "bones": {
+    "k0": {
+     "position": [
+      "52 * query.life_time",
+      "104 * query.life_time - 150 * query.life_time * query.life_time",
+      "0 * query.life_time"
+     ],
+     "rotation": [
+      "360 * query.life_time",
+      "418 * query.life_time",
+      "-473 * query.life_time"
+     ]
+    },
+    "k1": {
+     "position": [
+      "-41 * query.life_time",
+      "109 * query.life_time - 150 * query.life_time * query.life_time",
+      "38 * query.life_time"
+     ],
+     "rotation": [
+      "285 * query.life_time",
+      "-184 * query.life_time",
+      "205 * query.life_time"
+     ]
+    },
+    "k2": {
+     "position": [
+      "5 * query.life_time",
+      "109 * query.life_time - 150 * query.life_time * query.life_time",
+      "-61 * query.life_time"
+     ],
+     "rotation": [
+      "383 * query.life_time",
+      "413 * query.life_time",
+      "208 * query.life_time"
+     ]
+    },
+    "k3": {
+     "position": [
+      "29 * query.life_time",
+      "73 * query.life_time - 150 * query.life_time * query.life_time",
+      "38 * query.life_time"
+     ],
+     "rotation": [
+      "293 * query.life_time",
+      "-305 * query.life_time",
+      "-438 * query.life_time"
+     ]
+    },
+    "k4": {
+     "position": [
+      "-39 * query.life_time",
+      "84 * query.life_time - 150 * query.life_time * query.life_time",
+      "-7 * query.life_time"
+     ],
+     "rotation": [
+      "282 * query.life_time",
+      "-421 * query.life_time",
+      "431 * query.life_time"
+     ]
+    },
+    "k5": {
+     "position": [
+      "40 * query.life_time",
+      "59 * query.life_time - 150 * query.life_time * query.life_time",
+      "-25 * query.life_time"
+     ],
+     "rotation": [
+      "-331 * query.life_time",
+      "266 * query.life_time",
+      "173 * query.life_time"
+     ]
+    },
+    "k6": {
+     "position": [
+      "-7 * query.life_time",
+      "53 * query.life_time - 150 * query.life_time * query.life_time",
+      "25 * query.life_time"
+     ],
+     "rotation": [
+      "282 * query.life_time",
+      "40 * query.life_time",
+      "117 * query.life_time"
+     ]
+    },
+    "k7": {
+     "position": [
+      "-12 * query.life_time",
+      "66 * query.life_time - 150 * query.life_time * query.life_time",
+      "-24 * query.life_time"
+     ],
+     "rotation": [
+      "-445 * query.life_time",
+      "-374 * query.life_time",
+      "405 * query.life_time"
+     ]
+    },
+    "k8": {
+     "position": [
+      "51 * query.life_time",
+      "84 * query.life_time - 150 * query.life_time * query.life_time",
+      "19 * query.life_time"
+     ],
+     "rotation": [
+      "10 * query.life_time",
+      "57 * query.life_time",
+      "69 * query.life_time"
+     ]
+    },
+    "k9": {
+     "position": [
+      "-40 * query.life_time",
+      "92 * query.life_time - 150 * query.life_time * query.life_time",
+      "17 * query.life_time"
+     ],
+     "rotation": [
+      "193 * query.life_time",
+      "-461 * query.life_time",
+      "282 * query.life_time"
+     ]
+    },
+    "k10": {
+     "position": [
+      "19 * query.life_time",
+      "49 * query.life_time - 150 * query.life_time * query.life_time",
+      "-40 * query.life_time"
+     ],
+     "rotation": [
+      "231 * query.life_time",
+      "339 * query.life_time",
+      "-188 * query.life_time"
+     ]
+    },
+    "k11": {
+     "position": [
+      "10 * query.life_time",
+      "55 * query.life_time - 150 * query.life_time * query.life_time",
+      "32 * query.life_time"
+     ],
+     "rotation": [
+      "82 * query.life_time",
+      "59 * query.life_time",
+      "17 * query.life_time"
+     ]
+    },
+    "k12": {
+     "position": [
+      "-40 * query.life_time",
+      "90 * query.life_time - 150 * query.life_time * query.life_time",
+      "-23 * query.life_time"
+     ],
+     "rotation": [
+      "494 * query.life_time",
+      "249 * query.life_time",
+      "-9 * query.life_time"
+     ]
+    },
+    "k13": {
+     "position": [
+      "42 * query.life_time",
+      "99 * query.life_time - 150 * query.life_time * query.life_time",
+      "-9 * query.life_time"
+     ],
+     "rotation": [
+      "109 * query.life_time",
+      "322 * query.life_time",
+      "-131 * query.life_time"
+     ]
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "query.property('bw:yaw') - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "query.property('bw:pitch')",
+      0,
+      "query.property('bw:roll')"
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,22 @@
+{
+ "format_version": "1.16.100",
+ "minecraft:fog_settings": {
+  "description": {
+   "identifier": "bw:black_hush"
+  },
+  "distance": {
+   "air": {
+    "fog_start": 14.0,
+    "fog_end": 72.0,
+    "fog_color": "#140C24",
+    "render_distance_type": "fixed"
+   },
+   "weather": {
+    "fog_start": 14.0,
+    "fog_end": 72.0,
+    "fog_color": "#140C24",
+    "render_distance_type": "fixed"
+   }
+  }
+ }
+}

@@ -5,7 +5,7 @@
    "identifier": "bw:qp_lotus_frost1",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_lotus_frost1"
+    "texture": "textures/particle/bw_qp_lotus_frost0"
    }
   },
   "components": {

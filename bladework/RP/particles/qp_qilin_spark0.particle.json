@@ -5,7 +5,7 @@
    "identifier": "bw:qp_qilin_spark0",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_qilin_spark0"
+    "texture": "textures/particle/bw_qp_qilin_hoof_spark0"
    }
   },
   "components": {

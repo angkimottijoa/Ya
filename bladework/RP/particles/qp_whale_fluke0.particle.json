@@ -5,7 +5,7 @@
    "identifier": "bw:qp_whale_fluke0",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_whale_fluke0"
+    "texture": "textures/particle/bw_qp_whale_crest0"
    }
   },
   "components": {

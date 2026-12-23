@@ -5,7 +5,7 @@
    "identifier": "bw:qp_wind_gust1",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_wind_gust1"
+    "texture": "textures/particle/bw_qp_wind_gust0"
    }
   },
   "components": {

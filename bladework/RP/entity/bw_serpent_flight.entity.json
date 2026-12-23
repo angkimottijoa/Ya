@@ -7,7 +7,7 @@
     "default": "entity_alphatest"
    },
    "textures": {
-    "default": "textures/entity/bw_serpent_flight"
+    "default": "textures/entity/bw_black_serpent"
    },
    "geometry": {
     "default": "geometry.bw.serpent_flight"

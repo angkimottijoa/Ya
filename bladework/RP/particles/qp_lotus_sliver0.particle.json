@@ -5,7 +5,7 @@
    "identifier": "bw:qp_lotus_sliver0",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_lotus_sliver0"
+    "texture": "textures/particle/bw_qp_lotus_bloom_sliver0"
    }
   },
   "components": {

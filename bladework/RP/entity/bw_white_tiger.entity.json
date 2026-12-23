@@ -7,7 +7,7 @@
     "default": "entity_alphatest"
    },
    "textures": {
-    "default": "textures/entity/bw_white_tiger"
+    "default": "textures/entity/bw_tiger_art"
    },
    "geometry": {
     "default": "geometry.bw.white_tiger"

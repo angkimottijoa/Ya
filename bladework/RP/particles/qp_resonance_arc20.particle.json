@@ -5,7 +5,7 @@
    "identifier": "bw:qp_resonance_arc20",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_resonance_arc20"
+    "texture": "textures/particle/bw_qp_resonance_arc10"
    }
   },
   "components": {

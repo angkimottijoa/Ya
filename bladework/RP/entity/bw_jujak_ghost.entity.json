@@ -28,7 +28,7 @@
     "f18": "textures/entity/bw_jj_ghost_1_7",
     "f19": "textures/entity/bw_jj_ghost_1_8",
     "f20": "textures/entity/bw_jj_ghost_1_9",
-    "f21": "textures/entity/bw_jj_ghost_1_10"
+    "f21": "textures/entity/bw_jj_ghost_0_10"
    },
    "geometry": {
     "default": "geometry.bw.player"

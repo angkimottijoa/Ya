@@ -1,0 +1,35 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:black_mend",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_black_mend"
+   },
+   "geometry": {
+    "default": "geometry.bw.black_mend"
+   },
+   "animations": {
+    "live": "animation.bw.black_mend.live"
+   },
+   "scripts": {
+    "pre_animation": [
+     "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
+     "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
+     "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
+     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;"
+    ],
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.effect3d_lit"
+   ]
+  }
+ }
+}

@@ -5,7 +5,7 @@
    "identifier": "bw:qp_butterfly_wing_flutter0",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_butterfly_wing_flutter0"
+    "texture": "textures/particle/bw_qp_butterfly_flutter0"
    }
   },
   "components": {

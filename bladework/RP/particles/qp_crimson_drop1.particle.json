@@ -5,7 +5,7 @@
    "identifier": "bw:qp_crimson_drop1",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_crimson_drop1"
+    "texture": "textures/particle/bw_qp_crimson_drop0"
    }
   },
   "components": {

@@ -5,7 +5,7 @@
    "identifier": "bw:qp_flash_ink_back1",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_flash_ink_back1"
+    "texture": "textures/particle/bw_qp_flash_ink1"
    }
   },
   "components": {

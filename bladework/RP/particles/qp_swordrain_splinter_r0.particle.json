@@ -5,7 +5,7 @@
    "identifier": "bw:qp_swordrain_splinter_r0",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_swordrain_splinter_r0"
+    "texture": "textures/particle/bw_qp_swordrain_splinter_l0"
    }
   },
   "components": {

@@ -5,7 +5,7 @@
    "identifier": "bw:qp_radiant_mote1",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_radiant_mote1"
+    "texture": "textures/particle/bw_qp_radiant_mote0"
    }
   },
   "components": {

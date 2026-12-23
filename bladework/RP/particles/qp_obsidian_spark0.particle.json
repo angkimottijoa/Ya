@@ -5,7 +5,7 @@
    "identifier": "bw:qp_obsidian_spark0",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_obsidian_spark0"
+    "texture": "textures/particle/bw_qp_gravity_crush0"
    }
   },
   "components": {

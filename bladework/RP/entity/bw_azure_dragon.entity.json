@@ -24,6 +24,7 @@
      "variable.size = (variable.size ?? query.property('bw:size')) + (query.property('bw:size') - (variable.size ?? query.property('bw:size'))) * variable.ease;",
      "variable.gape = (variable.gape ?? query.property('bw:gape')) + (query.property('bw:gape') - (variable.gape ?? query.property('bw:gape'))) * variable.ease;",
      "variable.emerge = (variable.emerge ?? query.property('bw:emerge')) + (query.property('bw:emerge') - (variable.emerge ?? query.property('bw:emerge'))) * variable.ease;",
+     "variable.rush = (variable.rush ?? query.property('bw:rush')) + (query.property('bw:rush') - (variable.rush ?? query.property('bw:rush'))) * variable.ease;",
      "variable.k0 = (variable.k0 ?? query.property('bw:k0')) + (query.property('bw:k0') - (variable.k0 ?? query.property('bw:k0'))) * variable.ease;",
      "variable.k1 = (variable.k1 ?? query.property('bw:k1')) + (query.property('bw:k1') - (variable.k1 ?? query.property('bw:k1'))) * variable.ease;",
      "variable.k2 = (variable.k2 ?? query.property('bw:k2')) + (query.property('bw:k2') - (variable.k2 ?? query.property('bw:k2'))) * variable.ease;",

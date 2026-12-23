@@ -5,7 +5,7 @@
    "identifier": "bw:qp_moon_dust1",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_qp_moon_dust1"
+    "texture": "textures/particle/bw_qp_moon_dust0"
    }
   },
   "components": {

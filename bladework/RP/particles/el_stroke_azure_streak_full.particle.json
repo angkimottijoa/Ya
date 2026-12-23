@@ -5,7 +5,7 @@
    "identifier": "bw:el_stroke_azure_streak_full",
    "basic_render_parameters": {
     "material": "particles_blend",
-    "texture": "textures/particle/bw_el_stroke_azure_streak_full"
+    "texture": "textures/particle/bw_el_stroke_azure_full"
    }
   },
   "components": {

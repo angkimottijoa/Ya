@@ -8,7 +8,7 @@
     "enchanted": "entity_alphatest_glint"
    },
    "textures": {
-    "default": "textures/entity/bw_blade_qi_silk",
+    "default": "textures/entity/bw_blade_qi_flash",
     "enchanted": "textures/misc/enchanted_item_glint"
    },
    "geometry": {
