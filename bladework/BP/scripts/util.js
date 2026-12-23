@@ -221,7 +221,7 @@ export function sprite(dimension, id, loc, size = 1, life = 0.6) {
   } catch { /* particle unavailable */ }
 }
 /** What each kind of the azure water's debris is drawn as (tools/azureart.py BITS). No drops, beads, bubbles or fine spray fly off it. */
-const BITS = { crown: ["hook", 4, 0.8], fan: ["fan", 3, 1.25], dissolve: ["fan", 3, 1.35], breaker: ["fan", 3, 1.1], puff: ["puff", 4, 1.2], chunk: ["puff", 4, 1.4],
+const BITS = { crown: ["hook", 4, 0.8], fan: ["thread", 4, 1.5], dissolve: ["thread", 4, 1.5], breaker: ["thread", 4, 1.4], puff: ["puff", 4, 1.2], chunk: ["puff", 4, 1.4],
   scatter: ["hook", 4, 0.62], beads: ["thread", 4, 1.35], thread: ["thread", 4, 1.35], hook: ["hook", 4, 0.8] };
 /** A piece of the azure water torn off at `p`, thrown along `d` (blocks a second, for `life` seconds). */
 export function waterBit(dimension, kind, p, d, size, speed, life) {

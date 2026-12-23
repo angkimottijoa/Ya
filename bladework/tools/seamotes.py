@@ -1,5 +1,5 @@
 """The Azure Dragon's pieces (청룡의 부수 효과): torn off the wave by its passing, as the set "jw", laid out and moved as the Vermilion Bird's are (tools/firemotes.py):
-a claw of foam, a forked one, the scroll of a breaking wave, a scale of the dragon edged with gold, a shred of cloud, a dart of lightning, the burst of a blow, and spray in banks.
+a crescent of the sea, a ribbon of it bent two ways, the scroll of a breaking wave, a scale of the dragon edged with gold, a shred of cloud, a dart of lightning, the burst of a blow, and spray in banks.
 (No round drops of water among them.)
 
     python3 tools/seamotes.py out.png
@@ -22,14 +22,18 @@ def scale(f):
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): near |= np.roll(on, (dy, dx), (0, 1))
     r = near & ~on; im[r] = (*SEA[0], 255); im[0] = im[-1] = 0; im[:, 0] = im[:, -1] = 0; return im
 
-def claw(f, fork):
-    """A claw of foam off a wave's crest: a thick wrist of blue, hooked over into fingers of white."""
-    a = f / (FR - 1); s = np.linspace(0, 1, 30); thin = 1 - 0.6 * a ** 1.5; body = []
-    for k in range(3 + fork):
-        z = k / (2 + fork); top = 0.72 - 0.5 * z; g = 0.5 + 0.42 * (1 - z); P = [(-0.66 + 0.95 * t ** 1.15 * (0.62 + 0.55 * z) + 0.16 * max(0, math.sin((t - 0.35) * 4.2)), -0.62 + 1.42 * g * math.sin(min(t * 2.5, 2.5)) - 0.05 * z) for t in s]; body.append(_stroke(P, thin * (0.2 * (1 - s) ** 0.9 + 0.03 + 0.04 * np.exp(-((s - 0.7) / 0.12) ** 2)), (0.35, 1.25)))
-    h, q = _join(body); n = _noise(8 + fork, 11); h = np.where(np.roll(n, -f, 0) < 0.6 * a ** 1.5, -1, h); on = h > 0; t = np.digitize(q + 0.35 * (Y + X * 0.6) + 0.1, (0.05, 0.2, 0.34, 0.5, 0.66, 0.82)); t = np.where(on & (h < 0.045), 6, t); im = np.zeros((C, C, 4), np.uint8); im[on, :3] = SEA[np.maximum(t, 1)][on]; im[on, 3] = 255; near = np.zeros_like(on)
+def sweep(f, twist):
+    """A blade of the sea, thin at both its ends: a crescent, or (twist) a ribbon of it bent two ways. Bands of indigo and slate run its whole length, its outer lip
+    is foam, and two lines of ink follow the bend; it frays from the tail. (No fingers on it: a wave with fingers looks like a foot.)"""
+    a = f / (FR - 1); n = 90; u = np.linspace(0, 1, n)
+    if twist: P = np.stack([-0.84 + 1.68 * u, 0.40 * np.sin(6.0 * u - 0.5) * (1 - 0.25 * u) + 0.16 * (u - 0.5)], 1); W = 0.27 * np.sin(np.pi * u) ** 0.8
+    else: th = np.radians(200 - 190 * u); P = np.stack([0.80 * np.cos(th) + 0.02, 0.92 * np.sin(th) - 0.42], 1); W = 0.34 * np.sin(np.pi * u ** 0.85) ** 0.9
+    W = W * (1 - 0.45 * a) + 0.004; d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; N = np.stack([-d[:, 1], d[:, 0]], 1) * (1 if twist else -1) * (1 if twist else -1)
+    q = np.stack([X, Y], -1)[:, :, None] - P[None, None]; k = np.argmin((q ** 2).sum(-1), -1); q = np.take_along_axis(q, k[..., None, None], 2)[:, :, 0]; v = (q * N[k]).sum(-1) / W[k]; al = np.abs((q * d[k]).sum(-1)); r = u[k]      # (v: -1 at its inner edge .. 1 at the lip)
+    lip = 0.45 + 0.16 * np.sin(r * 26) * np.sin(np.pi * r); on = (np.abs(v) < 1) & (al < 0.06) & (r > 0.62 * a ** 1.3 + 0.35 * a * (_noise(14 + twist, 9) - 0.5))
+    t = np.digitize(v + 0.12 * np.sin(r * 9), (-0.55, -0.1, 0.22)) + 1; t = np.where(np.abs(v + 0.32 - 0.2 * r) < 0.09, 0, t); t = np.where(v > lip, 6, t); t = np.where((v > lip - 0.16) & (v <= lip), 5, t); im = np.zeros((C, C, 4), np.uint8); im[on, :3] = SEA[t][on]; im[on, 3] = 255; near = np.zeros_like(on)
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): near |= np.roll(on, (dy, dx), (0, 1))
-    r = near & ~on; im[r] = (*SEA[0], 255); im[0] = im[-1] = 0; im[:, 0] = im[:, -1] = 0; return im
+    r_ = near & ~on; im[r_] = (*SEA[0], 255); im[0] = im[-1] = 0; im[:, 0] = im[:, -1] = 0; return im
 
 def bolt(f):
     """A dart of lightning, forked."""
@@ -40,7 +44,7 @@ def bolt(f):
     r = near & ~on; im[r] = (*BOLT[1], 255); im[0] = im[-1] = 0; im[:, 0] = im[:, -1] = 0; return im
 
 def draw(kind, f):
-    if kind < 2: return claw(f, 1 - kind)
+    if kind < 2: return sweep(f, kind)
     if kind == 3: return scale(f)
     if kind == 4: return F.draw(2, f, MIST[::-1])[:, ::-1]
     if kind == 5: return bolt(f)
