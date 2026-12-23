@@ -1,5 +1,5 @@
 """The White Tiger's pieces (백호의 부수 효과): what its axe and claws throw up. Laid out as the Vermilion Bird's sheet is (tools/firemotes.py) and moved
-in the same ways, as the set "jt": broken rock, a sliver of slab, a scroll of wind, a tuft of its fur with a stripe across it, a pebble, a dart
+in the same ways, as the set "jt": broken rock, a sliver of slab, a long splinter, a tuft of its fur with a stripe across it, a pebble, a dart
 of gold, the star of a blow, and dust rolled in banks.
 
     python3 tools/tigermotes.py out.png      # the sheet
@@ -38,13 +38,14 @@ def draw(kind, f):
     if kind == 0: return stone(f, [(-0.62, 0.28), (-0.2, 0.66), (0.36, 0.56), (0.7, 0.06), (0.4, -0.52), (-0.24, -0.6), (-0.7, -0.2)], (0.06, 0.08), 3)
     if kind == 1: return stone(f, [(-0.86, 0.02), (-0.3, 0.3), (0.5, 0.36), (0.88, 0.1), (0.3, -0.2), (-0.5, -0.28)], (0.1, 0.1), 11)
     if kind == 4: return stone(f, [(-0.42, 0.2), (0.0, 0.42), (0.44, 0.1), (0.2, -0.36), (-0.34, -0.26)], (0.0, 0.05), 19)
+    if kind == 2: return stone(f, [(-0.92, -0.30), (-0.55, -0.12), (0.20, 0.20), (0.92, 0.42), (0.35, 0.02), (-0.35, -0.30)], (0.0, 0.0), 23)
     if kind == 3: return tuft(f)
-    return F.draw(kind, f, {2: WHITE, 5: GOLD, 6: np.concatenate([GOLD[:4], WHITE[4:]]), 7: DUST}[kind])
+    return F.draw(kind, f, {5: GOLD, 6: np.concatenate([GOLD[:4], WHITE[4:]]), 7: DUST}[kind])
 
 def sheet():
     o = np.zeros((C * KINDS, C * FR, 4), np.uint8)
     for k in range(KINDS):
-        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = (F.whole if k == 2 and f < 5 else lambda q: q)(F.ink(draw(k, f), WHITE[0], 74))
+        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = (lambda q: q)(F.ink(draw(k, f), WHITE[0], 74))
     return Image.fromarray(o, "RGBA")
 
 def write(rp): F.write(rp, "jt", "bw_tigermotes", sheet())

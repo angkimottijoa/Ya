@@ -158,6 +158,7 @@ export function tortoiseFall(player, st, h, base) {
   const step = () => {
     if (!live()) { D.remove(); for (const q of stoned.values()) try { q.crust?.remove(); } catch { /* */ } try { eye?.remove(); } catch { /* */ } return; } k++;
     for (const [id, q] of stoned) if (k < BREAKS) { if (alive(q.e)) { q.at = { ...q.e.location }; try { q.crust?.teleport(q.at); } catch { /* */ } } else { try { q.crust?.remove(); } catch { /* */ } spawn3d(dim, "crust_burst", q.at, q.z, { yaw: rnd(0, 360) }); stoned.delete(id); } }
+    if (k === 6 || k === SHUTS + 30) { const b = k === 6 ? at(9, 3) : onGround(dim, { ...heart, y: heart.y + 1 }, 7); spawn3d(dim, "hex_field", b, (k === 6 ? 1.0 : 1.5) * fit, { yaw: yawOf(f) + 30 }); stones(b, 18, 12); motes(dim, "jt", "smoke", b, { n: 6, r: 6 * fit, h: 2.4, size: 0.85, life: 1.8 }); shake(player, 0.7, 0.4); sfx(player, "bw.el_shatter", 0.9, 0.4); }      // (the ground breaks where it comes up, and again as it tightens)
     if (k === OPENS - 6) { eye = spawn3d(dim, "stone_eye", E, 1.5 * fit, { yaw: yawOf({ x: -f.x, z: -f.z }) }); }
     if (k === OPENS) { sfx(player, "bw.el_roar", 1, 0.3); sfx(player, "bw.el_zap", 0.8, 0.4); shake(player, 0.9, 0.8); { const b = onGround(dim, { ...E, y: g.y + 1 }, 7); spawn3d(dim, "hex_field", b, 1.3 * fit, { yaw: yawOf(f) }); stones(b, 26, 15); grand(dim, "jt", b, 12 * fit); } starburst(dim, add(E, f, -5 * fit), 14 * fit, [1, 0.85, 0.35]); motes(dim, "jt", "ring", mid, { n: 40, r0: 3, r1: 15 * fit, size: 0.5, life: 1, h: 0.8 }); }
     if (k > OPENS && k < SHUTS - 4) gaze();
