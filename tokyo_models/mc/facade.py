@@ -48,7 +48,7 @@ add('trunk',(100,76,45),'spruce_fence',None,'fence'); add('clear_pane',(205,225,
 add('leaves',(70,110,45),'azalea_leaves',LEAF); add('flowers',(120,110,80),'azalea_leaves_flowered',LEAF)
 for k,c,b in (('black_glass',(25,25,25),'black_stained_glass'),): add(k,c,b,None,'glass')                                # Shibuya Hikarie
 for k,c in dict(polished_tuff=(98,104,100),clay=(161,166,179),deepslate_tiles=(55,55,55),polished_deepslate=(72,73,73),smooth_basalt=(73,72,78),cyan_terracotta=(87,91,91),gray_terracotta=(58,42,36),bamboo_planks=(194,173,81)).items(): add(k,c)
-add('clear_glass',(205,225,228),'glass',None,'glass'); add('white_pane',B['white_glass'][3],'white_stained_glass_pane',None,'pane'); add('warped_planks',(43,104,99)); add('stone',(126,126,126)); add('plate_poplar',(149,136,126),'poplar_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':True},'plate_top'); add('light_blue_terracotta',(113,109,138)); add('mud',(60,57,61)); add('light_gray_wool',(142,142,135)); add('green_glass',(102,127,51),'green_stained_glass',None,'glass'); add('powder',(77,81,85),'gray_concrete_powder'); add('ochre_lamp',(250,245,206),'ochre_froglight',{'pillar_axis':'y'}); add('light',(255,255,255),'light_block_15',None,'none')   # light: invisible, only brightens the rooms behind the glass
+add('clear_glass',(205,225,228),'glass',None,'glass'); add('white_pane',B['white_glass'][3],'white_stained_glass_pane',None,'pane'); add('warped_planks',(43,104,99)); add('stone',(126,126,126)); add('plate_poplar',(149,136,126),'poplar_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':True},'plate_top'); add('light_blue_terracotta',(113,109,138)); add('mud',(60,57,61)); add('light_gray_wool',(142,142,135)); add('green_glass',(102,127,51),'green_stained_glass',None,'glass'); add('sandstone',(223,214,170),'smooth_sandstone'); add('powder',(77,81,85),'gray_concrete_powder'); add('ochre_lamp',(250,245,206),'ochre_froglight',{'pillar_axis':'y'}); add('light',(255,255,255),'light_block_15',None,'none')   # light: invisible, only brightens the rooms behind the glass
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -301,9 +301,9 @@ def hibiya(F):
                     else: b=GH[0]+('_pane' if fin else '_glass')
                 elif back:
                     if w.ctree.query(c)[0]>2.1: b=GH[2]                        # closes the outer corners, so no sky shows through them
-                    elif gap: b='light_gray_glass'                             # pale glass over quartz at the back of the gap
+                    elif gap: b='light_gray_glass'                             # pale glass in front of the grey at the back of the gap
                     else: b=blind(k,f,3-r) or GH[1]+'_glass'
-                else: b=('light_gray_concrete' if fin else 'quartz') if gap else GH[2]
+                else: b='light_gray_concrete' if gap else GH[2]            # one plain grey behind the gap
                 if b: W.put(x,y,z,b)
     we=np.array([np.argmax(T[:,z]) if T[:,z].any() else 999 for z in range(T.shape[1])]); se=np.array([T.shape[1]-1-np.argmax(T[x,::-1]) if T[x].any() else -999 for x in range(T.shape[0])])
     lx=q1+3-x0                                                                # opening: to the pale pier on the south face, a little way up the west face
@@ -396,12 +396,15 @@ def kabukicho(F):
     T=biggest(ndimage.binary_opening(F[:,150],np.ones((7,7)))); A=biggest(F[:,50]); X,Z=np.indices(T.shape)
     A=ndimage.binary_closing(ndimage.binary_closing(np.pad(A,9),np.ones((1,13))),np.ones((9,1)))[9:-9,9:-9]                    # levels the survey's shallow dents, so the walls run straight
     strip=A&~ndimage.binary_opening(A,np.ones((19,19)))&(Z>np.argwhere(A)[:,1].max()-4)          # dark glass shaft on the south end
-    A=A|T; h=np.where(F[:,:125].any(1),124-np.argmax(F[:,:125][:,::-1],1),0); h=np.where(T,0,h)
+    disc=lambda q: np.hypot(*np.indices((2*q+1,2*q+1))-q)<=q+.3
+    A=A|T; A=strip|biggest(ndimage.binary_opening(np.pad(A&~strip,9),disc(5))[9:-9,9:-9]); T0=T      # rounded corners
+    T=biggest(ndimage.binary_opening(np.pad(T&(Z>=9)&(Z<=61),9),disc(4))[9:-9,9:-9])                 # the tower stands back, so the lower crown runs on in front of it, up to the glass shaft
+    h=np.where(F[:,:125].any(1),124-np.argmax(F[:,:125][:,::-1],1),0); h=np.where(T0,0,h)
     a,t=Wall(A,3),Wall(T,3)                                                     # fin + two panes
     # crest of the lower volume follows the surveyed roof steps, swept into one line: low at the north-west corner with a
     # small peak a third along, a sweep up to a level plateau beside the glass shaft, a level lower crest east of it,
     # and a deep valley on the east face
-    hv=ndimage.grey_dilation(h,size=(5,5)); v=np.array([hv[tuple(c)] or 97 for c in a.cells]).astype(float); v=np.clip(v,87,107)
+    hv=ndimage.grey_dilation(h,size=(5,5)); v=np.array([hv[tuple(c)]*(not T0[tuple(c)]) or (90+13*(c[0]-10)/24 if c[1]<20 else 98) for c in a.cells]).astype(float); v=np.clip(v,87,107)
     for i,(x,z) in enumerate(a.cells):
         if x<16 and z>=46: v[i]=107
         if x>29 and z>56: v[i]=98
@@ -436,7 +439,7 @@ def kabukicho(F):
         fin=near in w.fins if not w.r1[c] else c in w.fin1; col=0 if fin else 1+int(fr*w.w>1.5)
         crest,kb=crest; top=int(round(crest))-(0 if fin else 2); fb=int(round(fb))+(not fin)                 # crown: every bay is one fin, the two cells beside it step in one row later and stop two rows lower
         fe=f0+ends[k%6]; f=0                                                    # staggered ends of the heavy posts
-        gap_=any(strip[min(x+i,X.shape[0]-1),min(z+j,X.shape[1]-1)] for i in(-1,0,1) for j in(-1,0,1)); d0=0 if out else w.ctree.query(c)[0]; shut_=w.r1[c] and not any(w.r2[x+i,z+j] for i,j in((1,0),(-1,0),(0,1),(0,-1)))      # outer corner of the glass plane: closed, no sky shows through
+        gap_=any(strip[min(x+i,X.shape[0]-1),min(z+j,X.shape[1]-1)] for i in(-1,0,1) for j in(-1,0,1)); d0=0 if out else w.ctree.query(c)[0]
         for y in range(bottom,min(top+2,ymax)):
             ln=LN.get(y); f+=ln is not None; low=y<f0; b=None; t=(y-fb)/max(crest-fb,1)          # t: 0 at the crown's foot, 1 at its crest
             band=ln=='T' and low                                               # one row of mirrored stairs, nothing stacked on it
@@ -458,7 +461,6 @@ def kabukicho(F):
                     n_=y-fb-(0 if fin else 1 if col==1 else 0)*(t>.2); H_=crest-fb        # opaque, one colour per height; the middle cell of a bay changes one row later, so the tones interlock
                     b='teal_dark' if y==fb and fin else 'prismarine' if n_<.15*H_ else 'prism' if n_<.33*H_ else 'white_concrete' if n_<.33*H_+1 else 'snow'
                 elif fin: b='post'                                             # needle tip
-            elif shut_ and not ln: b=GK[2]
             elif band: b=w.heads[c]
             elif ln: b='plate'                                               # thin line in the glass plane
             else: b=GK[0]+('_pane' if fin and y>=fe else '_glass')                    # a pane only behind the fences, or they would grow arms into the glass
@@ -473,11 +475,11 @@ def kabukicho(F):
             if a.r3[c]: continue
             for y in range(1,SH+1):                                             # glass shaft: same glass over black, a fine grid, down to the street
                 if a.r2[c]: b='gray_concrete'
-                elif a.r0[c]: b=('post' if c in a.edge0 else 'poplar') if near in a.fins and y<SH and not any(A[min(c[0]+i,X.shape[0]-1),min(c[1]+j,X.shape[1]-1)] and not strip[min(c[0]+i,X.shape[0]-1),min(c[1]+j,X.shape[1]-1)] for i in(-1,0,1) for j in(-1,0,1)) else None
-                else: b='quartz' if y==SH else 'plate' if y%4==0 else GK[0]+('_pane' if c in a.fin1 else '_glass')
+                elif a.r0[c]: b='fence' if near in a.fins and c not in a.edge0 and y<SH and not any(A[min(c[0]+i,X.shape[0]-1),min(c[1]+j,X.shape[1]-1)] and not strip[min(c[0]+i,X.shape[0]-1),min(c[1]+j,X.shape[1]-1)] for i in(-1,0,1) for j in(-1,0,1)) else None
+                else: b='quartz' if y==SH else 'post' if c in a.edge1 else 'plate' if y%4==0 else GK[0]+('_pane' if c in a.fin1 else '_glass')
                 if b: W.put(c[0],y,c[1],b)
             continue
-        cr=aa(near); skin(a,c,PT,cr,cr[0]-11,cr[0]-18,(1,0,2,0,1,3),cr[0]-8,999,LA,84 if T[c] else 999)      # below y 84 the lower facade also runs where the tower stands flush
+        cr=aa(near); skin(a,c,PT,cr,cr[0]-11,cr[0]-18,(1,0,2,0,1,3),cr[0]-8,999,LA)
     for x,z in np.argwhere(strip&~a.r0): W.put(x,SH,z,'quartz')
     for y in LA:
         if y<84: W.slab(y,a.core)
@@ -514,7 +516,7 @@ def kabukicho(F):
     for ax,v,s0,s1,sg in runs:
         L=s1-s0; west=ax==0 and sg==1; pier=2
         if west: ws=[14] if L>=20 else [4]*3 if L>=17 else [L-4]                # street front: one wide arch, three slim ones, one in between
-        elif ax==1 and v>40: ws=[5,11] if L>=20 else [L-4]                      # south: slim one beside the shaft, then a wide one
+        elif ax==1 and v>40: ws=[5,11] if L>=20 else [4,L-9] if L>=15 else [L-4]                      # south: slim one beside the shaft, then a wide one
         else: n=max(1,round((L-2)/9)); ws=[(L-4-2*(n-1))//n]*n
         spare=L-sum(ws)-pier*(len(ws)-1); q=s0+spare//2; far=[]
         for i,wd in enumerate(ws):
