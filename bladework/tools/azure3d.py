@@ -21,7 +21,7 @@ NAVY, DEEP, COBALT, ROYAL, AZ, AZ2, SKY, CY, ICE, PAPER, CREAM = (14, 28, 64), (
 GOLDD, GOLD, GOLDL, SUN = (150, 112, 62), (196, 154, 88), (224, 192, 130), (244, 222, 168)
 D.MATS = {"back": (NAVY, NAVY, DEEP, COBALT, ROYAL), "scale": (NAVY, DEEP, ROYAL, AZ, SKY), "flank": (DEEP, DEEP, AZ, SKY, CREAM), "skin": (NAVY, COBALT, ROYAL, AZ, AZ2), "band": (AZ2, SKY, CY, ICE, CREAM), "plate": (NAVY, DEEP, ROYAL, AZ, SKY),
           "belly": (AZ2, SKY, ICE, PAPER, CREAM), "root": (DEEP, ROYAL, AZ, SKY, CY), "ice": (AZ2, SKY, CY, ICE, CREAM), "foam": (SKY, CY, CREAM, PAPER, (255, 252, 240)), "horn": (GOLDD, GOLD, GOLDL, SUN, CREAM),
-          "gold": (GOLDD, GOLDD, GOLD, GOLDL, SUN), "eye": (GOLD, GOLDL, SUN, (255, 240, 190), CREAM), "iris": ((176, 92, 26), (206, 122, 36), (226, 150, 52), (236, 170, 70), (240, 186, 92)), "ember": ((104, 38, 22), (128, 50, 26), (150, 66, 28), (168, 80, 34), (168, 80, 34)), "pupil": (NAVY, NAVY, (10, 14, 34), NAVY, NAVY), "mouth": ((58, 16, 28), (84, 24, 34), (112, 34, 42), (140, 48, 52), (140, 48, 52)),
+          "gold": (GOLDD, GOLDD, GOLD, GOLDL, SUN), "eye": (GOLD, GOLDL, SUN, (255, 240, 190), CREAM), "iris": ((176, 126, 52), (196, 146, 66), (214, 166, 84), (226, 184, 104), (232, 194, 120)), "ember": ((92, 66, 48), (112, 82, 54), (134, 98, 60), (150, 112, 66), (150, 112, 66)), "pupil": (NAVY, NAVY, (10, 14, 34), NAVY, NAVY), "mouth": ((58, 16, 28), (84, 24, 34), (112, 34, 42), (140, 48, 52), (140, 48, 52)),
           "tongue": ((130, 40, 44), (164, 56, 54), (190, 74, 64), (214, 104, 84), (232, 140, 112)), "tooth": (ICE, PAPER, CREAM, (255, 252, 240), (255, 252, 240))}
 D.TEX_W, D.TEX_H = 1024, 1024
 D.PALEMATS, D.LIT, D.ORDER, D.NAME = ("foam", "ice", "belly", "tooth", "horn"), ("eye", "iris"), list(D.MATS), "azure_dragon"
@@ -135,20 +135,20 @@ def head():
     B(H, (0, -3.0, -20), (8.0, 1.2, 27), "mouth")
     def side(sg, n):
         b = lambda c, s, m, F=I3, bb=H: box(bb, c, s, F, m, sg)
-        # the eye of a thing that has never looked up at anyone: long and narrow, its inner corner low, its outer drawn up and back; turned to the front, sunk under a brow like a
-        # cliff that cuts the top off it. Amber, burning brighter toward a slit; ink all round it, run out behind in one stroke.
-        E = yaw(27) @ pitch(17); O = V_(6.9, 4.6, -8.8); e = lambda x, y, z, s, m, F=I3: b(O + E @ V_(x, y, z), s, m, E @ F)
-        e(-0.6, -0.2, 0.2, (3.0, 5.4, 11.6), "pupil"); e(-0.2, 0.9, 7.0, (2.2, 2.4, 5.0), "pupil", pitch(12)); e(-0.5, 1.9, 10.8, (1.7, 1.3, 4.4), "pupil", pitch(20)); e(-0.4, -1.3, -6.2, (2.2, 1.8, 3.4), "pupil", pitch(10))
-        for k in range(11):                                          # (cut in upright slices, so that its outline is a blade's and its light runs in to the slit)
-            z = -4.7 + 0.94 * k; u = z / 5.2; d = abs(z + 0.5); top = 1.55 * (1 - abs(u) ** 3.0) + 0.10; bot = -1.95 * (1 - abs(u + 0.12) ** 2.0)
-            e(0.75 + 0.34 * (1 - u * u), (top + bot) / 2, z, (1.3, max(0.7, top - bot), 0.98), "ember")
-            if d < 2.6: h = 2.15 * math.sqrt(1 - (d / 2.75) ** 2); t_ = min(top + 0.1, h - 0.25); e(1.05, (t_ - h - 0.25) / 2, z, (1.3, t_ + h + 0.25, 0.98), "iris")
-        for w_, h_ in ((1.5, 2.9), (2.7, 1.9)): e(1.25, -0.3, -0.5, (1.3, h_, w_), "eye")
-        e(1.5, -0.25, -0.5, (1.3, 3.7, 0.72), "pupil"); e(1.7, 0.85, -1.5, (1.2, 0.6, 0.6), "tooth")
-        # the brow: three heavy plates stepping back and up, an edge of gold along the lowest; under the eye a hard lid
-        e(0.7, 2.75, -2.6, (4.4, 2.5, 8.6), "back", pitch(5) @ roll(-14)); e(0.3, 3.9, 2.4, (4.6, 2.8, 9.0), "back", pitch(13) @ roll(-14)); e(-0.6, 5.0, 0.6, (4.4, 2.2, 10.0), "skin", pitch(10) @ roll(-20)); e(0.4, 2.7, -7.6, (3.4, 2.2, 3.4), "skin", pitch(-16) @ roll(-10))
-        e(1.75, 1.75, -1.4, (2.0, 0.75, 10.2), "gold", pitch(4)); e(1.35, 2.75, 5.8, (2.0, 0.75, 5.6), "gold", pitch(16))
-        e(0.5, -2.75, 0.4, (2.6, 1.3, 9.4), "skin", pitch(5) @ roll(12)); e(-0.1, -3.9, 1.0, (2.4, 1.6, 8.0), "scale", pitch(8) @ roll(16))
+        # the eye: long and still, half in the shade of a horn that grows from the bridge of the nose and sweeps back over it, so that it looks out from under. A round dark
+        # pupil set high against the horn, not a snake's slit; old gold, brightest below; ink about it, run out behind in one stroke.
+        E = yaw(27) @ pitch(12); O = V_(6.9, 4.4, -8.8); e = lambda x, y, z, s, m, F=I3: b(O + E @ V_(x, y, z), s, m, E @ F)
+        e(-0.6, 0.0, 0.2, (3.0, 5.0, 11.6), "pupil"); e(-0.3, 0.9, 7.0, (2.2, 2.2, 5.0), "pupil", pitch(12)); e(-0.4, -1.2, -6.2, (2.2, 1.6, 3.4), "pupil", pitch(10))
+        for k in range(11):
+            z = -4.7 + 0.94 * k; u = z / 5.2; d = abs(z + 0.3); bot = -1.75 * (1 - abs(u + 0.08) ** 2.2); e(0.75 + 0.34 * (1 - u * u), (1.7 + bot) / 2, z, (1.3, max(0.7, 1.7 - bot), 0.98), "iris" if d < 3.2 else "ember")
+        for w_, h_, y_ in ((4.4, 1.0, -0.55), (3.0, 0.9, -1.05)): e(1.1, y_, -0.3, (1.3, h_, w_), "eye")
+        for w_, h_ in ((2.3, 2.0), (1.5, 2.7)): e(1.35, 0.55, -0.4, (1.3, h_, w_), "pupil")
+        e(1.45, 0.95, 0.2, (1.9, 1.0, 9.4), "pupil", pitch(9))          # (the shade the horn lays on it)
+        e(1.6, 0.0, -1.1, (1.2, 0.6, 0.6), "tooth")
+        H_ = [tuple(O + E @ V_(*q)) for q in ((-2.4, 0.9, -10.4), (0.9, 1.2, -6.4), (1.9, 2.05, -2.0), (1.8, 3.1, 3.0), (1.4, 5.2, 8.2), (1.8, 9.0, 13.2), (3.0, 14.0, 16.6))]
+        rod(H, H_, 13, (3.0, 1.0), (3.5, 1.0), (1, 0, 0), ("gold", "gold", "horn", "horn", "horn", "horn", "horn", "horn", "horn", "horn", "horn", "foam"), 0.34, sg)
+        e(-0.6, 3.4, -1.0, (4.4, 3.0, 12.0), "back", pitch(8) @ roll(-18)); e(-1.6, 4.9, 2.0, (4.0, 2.4, 9.0), "skin", pitch(12) @ roll(-22))
+        e(0.4, -2.5, 0.4, (2.4, 1.1, 9.0), "skin", pitch(3) @ roll(12)); e(-0.2, -3.6, 1.0, (2.4, 1.5, 7.6), "scale", pitch(5) @ roll(16))
         for j, (y, z, L, up) in enumerate(((10.2, -6.0, 15, 0.40), (9.6, -2.6, 15, 0.26), (7.4, 0.2, 13, 0.10))): lock(f"brow{n}{j}", H, (7.2 + 0.3 * j, y, z), (0.55, up, 0.8), (0, 1, -0.4), L, 3.6, 2.0, 40, 1, 6, ("ice", "foam", "foam"), 40 * j, 4, 0, sg)
         # nose: a round wing to either nostril, curling over
         b((3.6, 4.0, -33.2), (4.2, 4.2, 5.2), "flank", yaw(14)); b((3.8, 5.6, -31.8), (3.4, 2.2, 5.0), "skin", yaw(14) @ pitch(-10)); b((4.0, 3.6, -36.0), (2.2, 2.0, 1.0), "pupil"); b((3.7, 5.2, -35.8), (3.4, 1.1, 1.4), "band", roll(-16))
