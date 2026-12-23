@@ -47,7 +47,7 @@ function fitter(J) {
 export class Stream {
   /** `id`: the model; `joints` of it, `joint` blocks long each at size 1; `size`; it begins at `p`. */
   constructor(dim, id, p, { size = 0.5, joints = 36, joint = 0.5, dragon = false } = {}) {
-    Object.assign(this, { dim, id, size, joints, joint, dragon, emerge: 0, shed: 0, pitch: 0, gape: 0, hist: [], head: { ...p }, way: { x: 0, y: 0, z: 1 }, step: 0 });
+    Object.assign(this, { dim, id, size, joints, joint, dragon, emerge: 0, shed: 0, pitch: 0, gape: 0, beat: 0, swim: id === "bw:azure_dragon" ? 1 : 0, hist: [], head: { ...p }, way: { x: 0, y: 0, z: 1 }, step: 0 });
     try { this.ent = dim.spawnEntity(id, p); this.set("bw:size", size); this.set("bw:emerge", 0); if (dragon) { this.set("bw:flat", 1); this.set("bw:sway", 0.25); } } catch { this.ent = null; }
   }
   set(k, v) { try { this.ent?.setProperty(k, v); } catch { /* an older pack */ } }
@@ -61,8 +61,18 @@ export class Stream {
     const c = k => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3);
     return { x: c("x"), y: c("y"), z: c("z") };
   }
+  /**
+   * The same, with its swimming: a wave of its own that runs down the body from the neck to the tail, wider the further back, faster than it flies itself - so
+   * that it drives itself along through the air, and is not drawn along a rail after its head. (None at the head; none where it goes straight up or down.)
+   */
+  lay(back) {
+    const p = this.behind(back); if (!this.swim) return p;
+    const long = this.joints * this.joint * this.size, u = Math.max(0, Math.min(1, back / long)), a = this.behind(Math.max(0, back - 0.8 * this.size)), b = this.behind(back + 0.8 * this.size), t = nrm(sub(a, b)), h = Math.hypot(t.x, t.z);
+    const A = 1.15 * this.size * this.swim * u ** 1.1 * Math.min(1, Math.max(0, (h - 0.15) * 2)), w = TAU * back / (0.72 * long) - this.beat; if (A < 0.01) return p;
+    const side = A * Math.sin(w) / Math.max(h, 0.15); return { x: p.x - t.z * side, y: p.y + 0.38 * A * Math.sin(w * 0.5 + 0.9) * u, z: p.z + t.x * side };
+  }
   /** Where its body is, `u` of the way back from its head (0..1). */
-  body(u) { return this.hist.length ? this.behind(Math.min(this.hist.at(-1).s - this.hist[0].s, u * this.joints * this.joint * this.size)) : this.head; }
+  body(u) { return this.hist.length ? this.lay(Math.min(this.hist.at(-1).s - this.hist[0].s, u * this.joints * this.joint * this.size)) : this.head; }
   /** Its head goes to `p`; the body follows the way it went. */
   go(p) {
     const d = sub(p, this.head), l = len(d);
@@ -73,7 +83,7 @@ export class Stream {
       if (this.emerge < 99) { this.emerge += l / (this.joint * this.size); if (this.emerge > this.joints + 1) this.emerge = 99; }
       this.way = nrm(d); this.head = { ...p };
     }
-    this.step = l; this.draw(); return this;
+    this.beat += 0.13 + 0.09 * Math.min(2, l); this.step = l; this.draw(); return this;             // (the harder it flies, the faster it beats)
   }
   /** Which way the head looks: smoothed, and - flying nearly straight up or down, when "which way round" says nothing - kept as it was. */
   aim() {
@@ -81,7 +91,7 @@ export class Stream {
     let az = this.az ?? Math.atan2(w.z, w.x); const seen = Math.atan2(w.z, w.x); let t = seen - az; while (t > Math.PI) t -= TAU; while (t < -Math.PI) t += TAU;
     const far = Math.abs(t) > 1.7 && Math.abs(el) > 0.9;                                  // (gone over the top: it is upside down now, not turned about)
     if (this.az === undefined) az = seen; else if (!far) az += t * Math.min(1, Math.max(0, (h - 0.08) * 2.2));
-    this.bank = (this.bank ?? 0) + (Math.max(-26, Math.min(26, t * 57.3 * 1.8)) - (this.bank ?? 0)) * 0.2;
+    this.bank = (this.bank ?? 0) + (Math.max(-38, Math.min(38, t * 57.3 * 2.6)) - (this.bank ?? 0)) * 0.13;
     this.az = az; this.el = el;
   }
   /** The bends (degrees a joint) at KEYS points down the body that lay it, as nearly as can be, along the way it has come. */
@@ -91,7 +101,7 @@ export class Stream {
     const ca = Math.cos(this.az), sa = Math.sin(this.az), ce = Math.cos(this.el), se = Math.sin(this.el);
     let F = { x: ca * ce, y: se, z: sa * ce }, Lf = { x: sa, y: 0, z: -ca }, p = this.head, k = [], q = [];
     for (let i = 0; i < J; i++) {
-      const n = this.behind((i + 1) * seg), v = nrm(sub(p, n)); p = n;
+      const n = this.lay((i + 1) * seg), v = nrm(sub(p, n)); p = n;
       const U = cross(F, Lf), f = v.x * F.x + v.y * F.y + v.z * F.z, l = v.x * Lf.x + v.y * Lf.y + v.z * Lf.z, u = v.x * U.x + v.y * U.y + v.z * U.z;
       const a = Math.atan2(l, f), e = Math.asin(Math.max(-1, Math.min(1, u)));
       k.push(-a * 57.3); q.push(-e * 57.3);
@@ -279,7 +289,7 @@ export function azureFlow(player, st, cur, h, base) {
         const back = { x: -way.x, y: -way.y, z: -way.z };
         if (k % 2) foam(dim, "fan", D.head, jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.8), rnd(1.1, 1.8), rnd(2, 5), rnd(0.4, 0.6));
         if (k % 4 === 0) { const q = D.body(rnd(0.2, 0.8)); foam(dim, "puff", q, jit({ x: 0, y: 0.2, z: 0 }, 1), rnd(1.0, 1.5), 0.8, 0.6); wire(dim, q, jit(way, 1.2), rnd(1.2, 2.2), 0.22); }
-        if (k % 6 === 2) elementStroke(dim, "azure", add(D.head, back, 1.2), way, rnd(1.6, 2.3), 0.35, 340, rnd(0, 360), "streak");
+        if (k % 6 === 2) motes(dim, "jw", "burst", add(D.head, back, 1.2), { n: 8, r: 2, size: 0.34, life: 0.8, lo: -0.5, up: -4 });
         strike(D.head, 2.4, base * 0.8, 6, e => { after(1, () => { if (alive(e)) hurl(e, { x: way.x, z: way.z }, 0.9, 0.35); }); });
         if (k >= HUB + FLY) end(D.head);
         // a ribbon of the same water winds round the dragon as it goes

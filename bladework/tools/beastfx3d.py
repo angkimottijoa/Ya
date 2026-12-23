@@ -1,7 +1,7 @@
 """What stands up about the great arts of the Azure Dragon, the White Tiger and the Vermilion Bird, in the round (부수 3D 효과):
 
   sea_crown    a ring of waves heaved up out of the ground, each going over outward in claws of foam
-  tiger_maw    fangs of ivory in two rows, breaking out of the rock and closing over whoever stands between
+  tiger_maw    claws of ivory in a ring, breaking out of the rock and shutting like a fist over whoever stands in it
   tiger_gale   claws of wind, tier over tier, whirling about the middle
   tiger_crag   the ground broken up by a blow, slab by slab
   ember_spire  a column of fire, wound out of four tongues
@@ -41,14 +41,14 @@ def sea_crown():
 
 @model("tiger_maw", 1.6, TIGER, lit=("glow", "white", "gold"))
 def tiger_maw():
-    mo = {}; rnd = np.random.default_rng(6); bone("root", None, (0, 0, 0))
-    for s in (1, -1):
-        J = bone("row" + ("L" if s > 0 else "R"), "root", (s * 30, -4, 0))
-        for k in range(6):
-            z = -34 + 68 * k / 5; big = (1.32, 0.86, 0.72, 0.72, 0.86, 1.32)[k]; x = s * (30 - 5 * abs(k - 2.5) ** 1.3 / 3); W = np.array([13, 12.4, 11, 9, 6.6, 4.2, 1.8]) * (0.55 + 0.45 * big); r = np.array([x, -6.0, z]); L = np.array([9.5, 9.5, 9, 8, 7, 6, 5]) * big
-            chain(J, r, (s * 0.42, 1, 0), (-s, 0, 0), W, W * 0.84, L, 11, 0, ("rock", "pale", "pale", "white", "white", "white", "white")); chain(J, r, (s * 0.42, 1, 0), (-s, 0, 0), W * 0.24, W * 0.84 + 1.2, L[:5], 11, 0, ("ink", "ink", "gold", "gold", "glow")); [box(J, r + [0, 7 + 0.5 * j, 0], (W[0] * 1.24, 3.2, W[0] * 1.12), yaw(45 * j) @ roll(-s * 20), "gold" if j else "ink") for j in range(2)]
-            for j in range(3): box(J, (x + s * rnd.uniform(-5, 9), rnd.uniform(-2, 6), z + rnd.uniform(-7, 7)), rnd.uniform(6, 12, 3), yaw(rnd.uniform(0, 90)) @ pitch(rnd.uniform(-30, 30)), "rock" if j else "pale")
-        shut = f"math.clamp(({T} - 0.2) / 0.12, 0, 1)"; mo[J] = {"position": [0, f"-62 * (1 - {up(0, 0.16, 0.1)})", 0], "rotation": [0, 0, f"{s} * (30 - 62 * {shut} * {shut} + 7 * math.sin(math.clamp(({T} - 0.32) / 0.3, 0, 1) * 180))"]}
+    """A paw's worth of claws, more than any paw has: they come up out of the ground in a ring, leaning out, stand a moment, and shut like a fist over the middle, tip to tip."""
+    mo = {}; rnd = np.random.default_rng(6); bone("root", None, (0, 0, 0)); N = 9
+    for k in range(N):
+        a = 360 * k / N; big = (1.12, 0.92, 1.02)[k % 3]; spoke = bone(f"spoke{k}", "root", (0, 0, 0)); J = bone(f"claw{k}", spoke, (31, -4, 0)); mo[spoke] = {"rotation": [0, a, 0]}
+        W = np.array([15, 14, 12.2, 9.8, 7.2, 4.8, 2.8, 1.3]) * big; r = np.array([31, -7.0, 0]); L = np.array([9, 9, 9, 8.4, 7.6, 6.8, 5.8, 4.6]) * big
+        chain(J, r, (0.3, 1, 0), (-1, 0, 0), W * 0.86, W * 0.72, L, 10.5, 0, ("rock", "pale", "pale", "white", "white", "white", "white", "white")); chain(J, r, (0.3, 1, 0), (-1, 0, 0), W * 0.2, W * 0.72 + 1.2, L[:6], 10.5, 0, ("ink", "ink", "gold", "gold", "gold", "glow")); [box(J, r + [0, 7 + 0.5 * j, 0], (W[0] * 1.05, 3.2, W[0] * 0.95), yaw(45 * j) @ roll(-14), "gold" if j else "ink") for j in range(2)]
+        for j in range(3): box(J, (31 + rnd.uniform(-4, 9), rnd.uniform(-2, 5), rnd.uniform(-10, 10)), rnd.uniform(6, 11, 3), yaw(rnd.uniform(0, 90)) @ pitch(rnd.uniform(-30, 30)), "rock" if j else "pale")
+        t0 = 0.018 * k; shut = f"math.clamp(({T} - {0.34 + 0.5 * t0:.3f}) / 0.13, 0, 1)"; mo[J] = {"position": [0, f"-66 * (1 - {up(t0, t0 + 0.17, 0.12)})", 0], "rotation": [0, 0, f"26 - 47 * {shut} * {shut} + 5 * math.sin(math.clamp(({T} - 0.5) / 0.25, 0, 1) * 180)"]}
     return mo
 
 @model("tiger_gale", 1.5, TIGER, lit=("glow", "white", "gold", "steel"))

@@ -42,7 +42,7 @@ export function azurePursuit(player, st, h, base) {
     // they look the way they go, when that is well off to the side
     if (foe) try { const y = Math.atan2(-way.x, way.z) * 180 / Math.PI, r = player.getRotation(); let t = y - r.y; while (t > 180) t -= 360; while (t < -180) t += 360; if (Math.abs(t) > 40) player.teleport(player.location, { rotation: { x: 8, y }, keepVelocity: true }); } catch { /* */ }
     // off they go: the wave they leave from, thrown back; the cut they wear, turning about the way they go
-    elementStroke(dim, "azure", add(from, way, 0.8), way, 2.2, 0.32, 380, rnd(0, 360), "streak"); { const g0 = { ...from, y: groundY(dim, from, 4) + 0.1 }; motes(dim, "jw", "ring", g0, { n: 14, r0: 0.4, r1: 3.2, size: 0.5, life: 0.55 }); } foam(dim, "crown", { ...from, y: groundY(dim, from, 4) + 0.5 }, UP, 1.7, 0, 0.45);
+    motes(dim, "jw", "burst", from, { n: 14, r: 2.6, size: 0.4, life: 0.7, lo: -0.4, up: -4 }); { const g0 = { ...from, y: groundY(dim, from, 4) + 0.1 }; motes(dim, "jw", "ring", g0, { n: 14, r0: 0.4, r1: 3.2, size: 0.5, life: 0.55 }); } foam(dim, "crown", { ...from, y: groundY(dim, from, 4) + 0.5 }, UP, 1.7, 0, 0.45);
     for (const s of [1, -1]) foam(dim, "thread", from, { x: -way.x - way.z * 0.5 * s, y: 0.35, z: -way.z + way.x * 0.5 * s }, 1.6, 4, 0.6);
     let k = 0, turn = rnd(0, 6.28), near = 1e9; W.pts = []; const side = { x: -way.z, y: 0, z: way.x };
     const go = () => {
@@ -80,7 +80,7 @@ export function azurePursuit(player, st, h, base) {
   const finish = () => {
     if (!live()) { done(); return; }
     knock(player, { x: 0, z: 0 }, 0, -0.1); action(player, st, "azure.loose", now()); hold(16); sfx(player, "bw.draw", 1, 0.7); W.end();
-    const o = body(player); elementStroke(dim, "azure", { ...o, y: groundY(dim, o, 4) + 0.1 }, UP, 3.4, 0.9, 0, 0, "flood"); motes(dim, "jw", "vortex", { ...o, y: groundY(dim, o, 4) }, { n: 36, dur: 0.8, r: 3, h: 6, w: 420, size: 0.4, life: 0.8 });
+    const o = body(player); elementStroke(dim, "azure", { ...o, y: groundY(dim, o, 4) + 0.1 }, UP, 3.4, 0.9, 0, 0, "flood"); motes(dim, "jw", "burst", { ...o, y: groundY(dim, o, 4) }, { n: 26, r: 5, size: 0.42, life: 0.9, lo: 0.6, up: -7 });
     after(9, () => { if (live()) { sfx(player, "bw.el_roar", 0.8, 1.1); shake(player, 0.4, 0.3); } });
     // one place for each foe (where it is now), or each cut in the open air
     const seen = new Set(), spots = cut.filter(q => !q.foe || (!seen.has(q.foe.id) && seen.add(q.foe.id)));

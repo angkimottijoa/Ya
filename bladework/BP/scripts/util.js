@@ -135,7 +135,7 @@ export function elementStroke(dimension, el, centre, n, radius, life, rate, rot 
   const whole = draw === 1;                         // (the Codex's water-cut drawing: 0 animated, 1 the whole picture)
   const id = "bw:el_stroke_" + el;
   if (kind === "wall") { quad(dimension, "bw:el_stroke_azure_wall", centre, n, radius, life, 0, [1, 1, 1], rot); return; }   // the flood's wave, standing upright facing out
-  if (kind === "flood") { quad(dimension, "bw:el_stroke_azure_flood", centre, n, radius, life, rate, [1, 1, 1], rot); return; }   // the flood spreading over the ground: one picture, lying flat
+  if (kind === "flood") { wash(dimension, centre, radius, life); return; }                                         // the flood spreading over the ground
   if (el === "azure" || el === "tide") {             // the Azure Dragon's cut (the Tide Spear's water is drawn the same way, without the lightning): water breaking like a wave (of three kinds), with the Storm Blade's lightning riding it
     const pic = (kind === "cut" ? "bw:el_stroke_azure" : "bw:el_stroke_azure_" + kind) + (whole && kind !== "mosaic" ? "_full" : ""), k = kind === "great" ? 1.30 : kind === "mosaic" ? 1.16 : 1;   // (drawn as animation; or, the Codex's test, the whole picture each frame)
     {
@@ -255,10 +255,16 @@ export function plant(player, ticks) {
 export function unplant(player) { planted.delete(player.id); aloft.delete(player.id); feet(player, true); }
 /** One of the painted pictures lying in the plane with normal `n` (the stroke particles' ways: turning at `rate`, riding with whoever withPace says). */
 export const lay = (dimension, id, at, n, size, life, rate = 0, rot = 0, tint = 1) => quad(dimension, id, at, n, size, life, rate, [tint, tint, tint], rot);
+/** A wave running out over the ground from `c` to `R` blocks off and breaking there: foam in two lines, the hinder one slower, and spray going up where they break. */
+export function wash(dimension, c, R, life = 0.9) {
+  const g = { x: c.x, y: c.y, z: c.z }, size = Math.min(0.55, 0.22 + 0.055 * R);
+  motes(dimension, "jw", "ring", g, { n: Math.round(8 + 3.2 * R), r0: R * 0.2, r1: R, size, life: life * 0.9, h: 0.15 + 0.05 * R }); motes(dimension, "jw", "ring", g, { n: Math.round(5 + 2 * R), r0: 0.2, r1: R * 0.62, size: size * 0.9, life: life * 1.1, h: 0.2 });
+  after(Math.round(life * 9), () => motes(dimension, "jw", "smoulder", g, { n: Math.round(4 + 2 * R), dur: 0.35, r: R, h: 0.5 + 0.12 * R, size: size * 0.8, life: 0.6 }));
+}
 /** The sea breaking out of the ground at `g`, `R` blocks wide (tools/azureart.py): the flood running out over it, water thrown up round a ring - the greatest in the middle - and what flies off it. */
 export function seaBurst(dimension, g, R) {
-  const big = R >= 4, up = { x: 0, y: 1, z: 0 }, n = big ? 10 : 6, a0 = Math.random() * 6.283;
-  quad(dimension, "bw:el_stroke_azure_flood", { x: g.x, y: g.y + 0.1, z: g.z }, up, R * 1.25, big ? 1.25 : 0.95, 14, [1, 1, 1], Math.random() * 360);
+  const big = R >= 4, n = big ? 10 : 6, a0 = Math.random() * 6.283;
+  wash(dimension, g, R * 1.2, big ? 1.1 : 0.8);
   motes(dimension, "jw", "burst", { x: g.x, y: g.y + 0.3, z: g.z }, { n: Math.round(8 + 2.4 * R), r: R * 0.9, size: 0.26 + 0.05 * R, life: 0.9, up: -3, lo: 0.25 }); motes(dimension, "jw", "smoke", g, { n: big ? 5 : 2, r: R * 0.4, h: R * 0.35, size: 0.4 + 0.09 * R, life: 1 });
   for (let i = 0; i < n; i++) { const a = a0 + i * 6.283 / n, d = { x: Math.cos(a), y: 1.1 + 0.8 * Math.random(), z: Math.sin(a) }; after(i % 3, () => waterBit(dimension, ["thread", "fan"][i % 2], { x: g.x + d.x * R * 0.35, y: g.y + 0.5, z: g.z + d.z * R * 0.35 }, d, (0.9 + Math.random() * 0.4) * (big ? 1.7 : 1), 3 + R * 0.7, 0.7)); }
 }

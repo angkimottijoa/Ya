@@ -209,7 +209,6 @@ export function apex(player, help, base) {
       if (k < LEAP) return;
       set("bw:pose", 2); sfx(player, "bw.clash", 1, 0.4); shake(player, 0.9, 0.35); beastShock(dim, "tiger", goal, 5); grand(dim, "jt", goal, 10); motes(dim, "jt", "rubble", goal, { n: 20, sp: 12, size: 0.5, life: 1.3 }); motes(dim, "jt", "ring", goal, { n: 26, r0: 1, r1: 8, size: 0.6, life: 0.7, h: 1.2 }); motes(dim, "jt", "smoke", goal, { n: 9, r: 3.4, h: 2.6, size: 1.2, life: 1.5 });
       for (let q = 0; q < 10; q++) { const a = q * 0.628; piece(dim, "dust", { x: goal.x, y: o.y + 0.1, z: goal.z }, { x: Math.cos(a), y: 0.25, z: Math.sin(a) }, rnd(4, 7), rnd(1.2, 1.8), 0.7); }
-      after(1, () => spawn3d(dim, "tiger_maw", { x: c.x, y: o.y + 0.05, z: c.z }, 1.5, { yaw: yawOf(f) }));      // (fangs break out of the ground to either side of them, and shut as the paw falls)
       after(6, () => {                                           // the paw comes down across them (tools/tiger3d.py: strike, 0.24-0.36 s)
         tigerClaw(player, null, 3, { base: { x: c.x + f.x * 2.6, y: o.y, z: c.z + f.z * 2.6 }, face: back, ang: -150, size: 2.4, y: 2.2 });
         clash(dim, { x: c.x, y: o.y + 1.5, z: c.z }); blaze(dim, "jt", { x: c.x, y: o.y + 1.4, z: c.z }, 3.4); motes(dim, "jt", "burst", { x: c.x, y: o.y + 2, z: c.z }, { n: 22, r: 6, size: 0.55, life: 0.55, lo: -0.9, up: 0 }); shake(player, 1, 0.4);
@@ -232,6 +231,11 @@ export function apex(player, help, base) {
   const spot = Math.max(5, Math.min(9, Math.hypot(c.x - o.x, c.z - o.z))), blade = { x: o.x + f.x * spot, y: o.y, z: o.z + f.z * spot };
   after(FALL + 3 - STRUCK, () => {
     if (!alive(player)) return; const hit = new Set();
+    // the axe has struck and stands in the ground: only then the claws come up in a ring round the place, and shut on it like a fist
+    after(STRUCK + 7, () => {
+      const at = { x: blade.x, y: blade.y + 0.05, z: blade.z }; spawn3d(dim, "tiger_maw", at, Math.min(2.3, (spot - 1.1) / 2.3), { yaw: yawOf(f) }); sfx(player, "bw.el_roar", 0.7, 1.15); motes(dim, "jt", "ring", at, { n: 22, r0: 3, r1: 6, size: 0.45, life: 0.6, h: 1 });
+      after(9, () => { sfx(player, "bw.clash", 1, 0.55); shake(player, 0.7, 0.3); blaze(dim, "jt", { ...at, y: at.y + 2.6 }, 4); motes(dim, "jt", "rubble", at, { n: 20, sp: 11, size: 0.45, life: 1.2 }); motes(dim, "jt", "smoke", at, { n: 7, r: 3.4, h: 2, size: 0.8, life: 1.2 }); });
+    });
     greatAxe(dim, player, blade, f, 1.25, (p, reach) => {
       for (const e of help.near({ x: p.x, y: o.y + 1, z: p.z }, reach)) { if (hit.has(e.id) || !alive(e)) continue; hit.add(e.id); help.deal(e, base * 2); try { hurl(e, away(o, e.location) ?? f, 0.9, 0.8); } catch { /* gone */ } }
     });

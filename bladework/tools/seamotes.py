@@ -1,5 +1,5 @@
 """The Azure Dragon's pieces (청룡의 부수 효과): torn off the wave by its passing, as the set "jw", laid out and moved as the Vermilion Bird's are (tools/firemotes.py):
-a crescent of the sea, a ribbon of it bent two ways, the scroll of a breaking wave, a scale of the dragon edged with gold, a shred of cloud, a dart of lightning, the burst of a blow, and spray in banks.
+a crescent of the sea, a ribbon of it bent two ways, a piece of a crest breaking up, a scale of the dragon edged with gold, a clot of foam, a dart of lightning, the burst of a blow, and spray in banks.
 (No round drops of water among them.)
 
     python3 tools/seamotes.py out.png
@@ -15,11 +15,24 @@ h_ = lambda *v: np.array([[int(x[i:i + 2], 16) for i in (0, 2, 4)] for x in v], 
 SEA = h_("0d142c", "16346a", "205292", "3e7cb4", "84acc2", "d4dfd8", "f6f0de"); FOAM = SEA; BOLT = h_("0d142c", "205292", "5d97c1", "bed8da", "f0dca0", "f6f0de", "fffaec"); MIST = h_("f6f0de", "e6e8dc", "c6d8d8", "9dbfca", "7cacc2", "5d97c1", "2f67a3")
 
 def scale(f):
-    """A scale: shield-shaped, blue going deep to its root, ribbed, the rim gold; it turns edge-on and back."""
-    a = f / (FR - 1); tw = max(0.16, abs(math.cos(a * math.pi * 1.5))); x = X / tw; w = 0.6 * np.sqrt(np.clip(1 - ((Y + 0.1) / 0.78) ** 2, 0, 1)) * np.where(Y > 0, 1 - 0.55 * np.clip(Y / 0.7, 0, 1) ** 1.6, 1); on = (np.abs(x) < w) & (np.abs(Y + 0.1) < 0.78) & (_noise(5, 9) > 0.55 * a ** 3); e = w - np.abs(x)
-    v = 2 + (Y < 0.2) + (Y < -0.3) + (np.abs(np.sin(x * 9)) < 0.22) - (Y > 0.45); im = np.zeros((C, C, 4), np.uint8); im[on, :3] = SEA[np.clip(v, 1, 5).astype(int)][on]; g = on & (e < 0.12 / tw ** 0.3); im[g, :3] = np.where((Y > 0.1)[..., None], (170, 112, 34), (246, 202, 96)).astype(np.uint8)[g]; im[on, 3] = 255
-    near = np.zeros_like(on)
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): near |= np.roll(on, (dy, dx), (0, 1))
+    """A scale of the dragon as the old prints cut them: a round shield hung from its root, arch within arch as the waves of a cloth pattern are - indigo at the root,
+    paling to cream at the lip - with a line of ink between each and the next, a ridge down the middle, a thin rim of gold. It turns as it falls, showing a dark back;
+    it goes from the root out."""
+    a = f / (FR - 1); c = math.cos(0.2 + a * math.pi * 1.55); tw = max(0.2, abs(c)); x = X / tw - 0.10 * Y * math.sin(a * 5); top = 0.86
+    def within(k):
+        t = (top - Y) / (1.70 * k); w = np.where(t < 0.5, 0.34 + 0.66 * np.sin(np.pi / 2 * np.clip(t / 0.5, 0, 1)) ** 0.8, np.sqrt(np.clip(1 - ((t - 0.5) / 0.5) ** 2, 0, 1))); return (t > 0) & (t < 1) & (np.abs(x) < 0.74 * k ** 0.9 * w)
+    K = (1.0, 0.905, 0.76, 0.60, 0.44, 0.27); on = within(1.0); band = sum(within(k).astype(int) for k in K)                    # (1: the rim .. 6: the root)
+    on &= (top - Y) / 1.7 + 0.34 * (_noise(5, 9) - 0.5) > 1.08 * a ** 1.8 - 0.2
+    tone = np.array([0, 6, 5, 4, 3, 2, 1]) if c > 0 else np.array([0, 3, 2, 2, 1, 1, 1]); im = np.zeros((C, C, 4), np.uint8); col = SEA[tone[band]].copy()
+    line = np.zeros_like(on)
+    for dy, dx in ((1, 0), (0, 1), (0, -1)): line |= np.roll(band, (dy, dx), (0, 1)) > band
+    line &= (band > 1) & (band < 6); col[line] = SEA[0] if c > 0 else SEA[1]
+    if c > 0:
+        ridge = (np.abs(x + 0.02) < 1.05 / C / tw) & (band > 2); col[ridge] = SEA[6]; hatch = (((np.arange(C)[None, :] + np.arange(C)[:, None]) % 4) == 0) & (x > 0.12) & (band >= 3) & (band <= 5) & ~line; col[hatch] = SEA[np.maximum(tone[band] - 1, 1)][hatch]      # (shaded down its far side, line by line)
+        lit = (x < -0.16) & (x > -0.42) & (band == 2) & ~line; col[lit] = SEA[6]
+    rim = (band == 1); col[rim] = np.where((x < 0.05)[..., None], (232, 190, 104), (164, 112, 44)).astype(np.uint8)[rim]
+    im[on, :3] = col[on]; im[on, 3] = 255; near = np.zeros_like(on)
+    for d in ((1, 0), (-1, 0), (0, 1), (0, -1)): near |= np.roll(on, d, (0, 1))
     r = near & ~on; im[r] = (*SEA[0], 255); im[0] = im[-1] = 0; im[:, 0] = im[:, -1] = 0; return im
 
 def sweep(f, twist):
@@ -35,6 +48,28 @@ def sweep(f, twist):
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): near |= np.roll(on, (dy, dx), (0, 1))
     r_ = near & ~on; im[r_] = (*SEA[0], 255); im[0] = im[-1] = 0; im[:, 0] = im[:, -1] = 0; return im
 
+def foam(f, how):
+    """Foam as the old prints have it, breaking: scalloped lumps lying one over another, cream above and slate beneath, run together into one ragged mass; it is
+    eaten into lace and blown to rags. how 0: a piece of a crest, bowed; 1: a clot of it; 2: the whole splash of a blow, seen face on."""
+    a = f / (FR - 1); g = np.random.default_rng(40 + how); L = []
+    if how == 0:
+        L = [(-0.62, -0.30, 0.13), (-0.46, -0.10, 0.20), (-0.20, 0.10, 0.27), (0.16, 0.30, 0.30), (0.46, 0.22, 0.22), (0.66, 0.02, 0.15), (0.74, -0.18, 0.09), (-0.26, -0.18, 0.15), (0.06, 0.0, 0.18), (0.36, -0.04, 0.13), (-0.02, 0.48, 0.13), (-0.42, 0.14, 0.11), (0.72, 0.28, 0.08)]      # (a crest going over to the right, heavy at its head)
+    elif how == 1:
+        for i in range(12): t = i * 2.4; q = 0.135 * math.sqrt(i) * 1.15; L.append((q * math.cos(t) * 1.2, q * math.sin(t) * 0.8, 0.27 - 0.011 * i + g.uniform(-0.03, 0.03)))
+    else:
+        for i in range(12): t = i * 6.283 / 12 + g.uniform(-0.25, 0.25); q = (0.16 + 0.62 * (1 - (1 - a) ** 2)) * g.uniform(0.5, 1.15); L.append((q * math.cos(t), q * math.sin(t), g.uniform(0.11, 0.27)))
+        if a < 0.4: L.append((0, 0, 0.42 * (1 - a)))
+    a = max(a, 0.09); go = 1 + (0.3 if how < 2 else 0.05) * a; H = np.full((C, C), -9.0); own = np.zeros((C, C), int); h = np.zeros((C, C)); px = 2 / C                    # (one mass of it: lumps run together, inked only round the whole)
+    for n, (x, y, R) in enumerate(L):
+        d = np.hypot(X - x * go, Y - y * go + 0.14 * a * a) / (R * (0.86 + 0.3 * math.sin(math.pi * min(1, a + 0.25)))); v = (1 - d) * R; m = v > H; H = np.where(m, v, H); own = np.where(m, n, own); h = np.where(m, (Y - y * go) / R - 0.3 * (X - x * go) / R, h)
+    n1, n2 = _noise(50 + how, 8), _noise(60 + how, 17); lace = 0.6 * np.roll(n1, -f, 0) + 0.4 * n2                                                     # (it is eaten into lace, and hangs in rags - it does not part into drops)
+    on = (H > 0.012) & (lace > 0.1 + 0.62 * a ** 1.25); t = np.where(h > -0.05, 6, np.where(h > -0.42, 5, np.where(h > -0.75, 4, 3))); seam = (np.roll(own, 1, 0) != own) | (np.roll(own, 1, 1) != own); t = np.where(seam & (H > 1.2 * px), np.minimum(t, 4), t); t = np.where((n2 < 0.3) & (H > 1.5 * px), 3, t); t = np.where((lace < 0.17 + 0.62 * a ** 1.25) & (f > 1), 4, t)
+    left = np.zeros_like(on)
+    for dx in (-1, 0, 1): left = left + sum(np.roll(on, (dy, dx), (0, 1)).astype(int) for dy in (-1, 0, 1))
+    on &= left > 3; near = np.zeros_like(on)
+    for d in ((1, 0), (-1, 0), (0, 1), (0, -1)): near |= np.roll(on, d, (0, 1))
+    im = np.zeros((C, C, 4), np.uint8); im[on, :3] = SEA[t][on]; im[on, 3] = 255; r = near & ~on; im[r] = (*SEA[1], 255); im[0] = im[-1] = 0; im[:, 0] = im[:, -1] = 0; return im
+
 def bolt(f):
     """A dart of lightning, forked."""
     a = f / (FR - 1); rnd = np.random.default_rng(3 + f // 2); xs = np.linspace(0.85, -0.85, 8); ys = np.r_[0, rnd.uniform(-0.26, 0.26, 6), 0]; P = []
@@ -46,13 +81,13 @@ def bolt(f):
 def draw(kind, f):
     if kind < 2: return sweep(f, kind)
     if kind == 3: return scale(f)
-    if kind == 4: return F.draw(2, f, MIST[::-1])[:, ::-1]
+    if kind in (2, 4, 6): return foam(f, {2: 0, 4: 1, 6: 2}[kind])
     if kind == 5: return bolt(f)
-    return F.draw(kind, f, {2: SEA, 6: SEA, 7: MIST}[kind])
+    return F.draw(kind, f, MIST)
 def sheet():
     o = np.zeros((C * KINDS, C * FR, 4), np.uint8)
     for k in range(KINDS):
-        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = (F.whole if k in (2, 4) and f < 5 else lambda q: q)(F.ink(draw(k, f), SEA[0], 62))
+        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = draw(k, f) if k in (2, 3, 4, 6) else F.ink(draw(k, f), SEA[0], 62)
     return Image.fromarray(o, "RGBA")
 def write(rp): F.write(rp, "jw", "bw_seamotes", sheet())
 if __name__ == "__main__":
