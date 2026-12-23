@@ -23,8 +23,8 @@
    "minecraft:particle_motion_dynamic": {},
    "minecraft:particle_appearance_billboard": {
     "size": [
-     "variable.size*(1-variable.particle_age/variable.particle_lifetime)",
-     "variable.size*(1-variable.particle_age/variable.particle_lifetime)"
+     "variable.size",
+     "variable.size"
     ],
     "facing_camera_mode": "lookat_xyz",
     "uv": {

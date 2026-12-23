@@ -1,0 +1,38 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.storm_bolt.live": {
+   "loop": true,
+   "bones": {
+    "stroke0": {
+     "scale": [
+      "math.max(0.001, (query.life_time > 0.05 && query.life_time < 0.34 ? 1 : 0.001) * (0.72 + 0.28 * math.sin(query.life_time * 4300 + 0)))",
+      "(query.life_time > 0.05 && query.life_time < 0.34 ? 1 : 0.001)",
+      "math.max(0.001, (query.life_time > 0.05 && query.life_time < 0.34 ? 1 : 0.001) * (0.72 + 0.28 * math.sin(query.life_time * 4300 + 0)))"
+     ]
+    },
+    "stroke1": {
+     "scale": [
+      "math.max(0.001, (query.life_time > 0.4 && query.life_time < 0.9 ? 1 : 0.001) * (0.72 + 0.28 * math.sin(query.life_time * 4300 + 90)))",
+      "(query.life_time > 0.4 && query.life_time < 0.9 ? 1 : 0.001)",
+      "math.max(0.001, (query.life_time > 0.4 && query.life_time < 0.9 ? 1 : 0.001) * (0.72 + 0.28 * math.sin(query.life_time * 4300 + 90)))"
+     ]
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "query.property('bw:yaw') - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "query.property('bw:pitch')",
+      0,
+      "query.property('bw:roll')"
+     ]
+    }
+   }
+  }
+ }
+}

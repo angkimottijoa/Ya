@@ -7,7 +7,7 @@
     "plate0": {
      "position": [
       0,
-      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -15,12 +15,12 @@
       0,
       "-15.6 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate1": {
      "position": [
       0,
-      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -28,12 +28,12 @@
       0,
       "-15.7 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate2": {
      "position": [
       0,
-      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -41,12 +41,12 @@
       0,
       "-13.3 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate3": {
      "position": [
       0,
-      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -54,12 +54,12 @@
       0,
       "-7.8 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate4": {
      "position": [
       0,
-      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -67,12 +67,12 @@
       0,
       "-15.7 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate5": {
      "position": [
       0,
-      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -80,12 +80,12 @@
       0,
       "-28.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate6": {
      "position": [
       0,
-      "24.4 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "24.4 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -93,12 +93,12 @@
       0,
       "-22.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate7": {
      "position": [
       0,
-      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -106,12 +106,12 @@
       0,
       "-13.5 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate8": {
      "position": [
       0,
-      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -119,12 +119,12 @@
       0,
       "-3.3 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate9": {
      "position": [
       0,
-      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -132,12 +132,12 @@
       0,
       "-11.8 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate10": {
      "position": [
       0,
-      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -145,12 +145,12 @@
       0,
       "-23.4 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate11": {
      "position": [
       0,
-      "32.9 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 0.970) / 0.280, 0, 1) * math.clamp((query.life_time - 0.970) / 0.280, 0, 1)))",
+      "32.9 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -158,12 +158,12 @@
       0,
       "-34.1 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 0.990) / 0.280, 0, 1) * math.clamp((query.life_time - 0.990) / 0.280, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * 1)"
     },
     "plate12": {
      "position": [
       0,
-      "29.1 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 0.970) / 0.280, 0, 1) * math.clamp((query.life_time - 0.970) / 0.280, 0, 1)))",
+      "29.1 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -171,12 +171,12 @@
       0,
       "-15.1 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 0.990) / 0.280, 0, 1) * math.clamp((query.life_time - 0.990) / 0.280, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * 1)"
     },
     "plate13": {
      "position": [
       0,
-      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -184,12 +184,12 @@
       0,
       "0.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate14": {
      "position": [
       0,
-      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -197,12 +197,12 @@
       0,
       "3.3 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate15": {
      "position": [
       0,
-      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -210,12 +210,12 @@
       0,
       "-7.8 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate16": {
      "position": [
       0,
-      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -223,12 +223,12 @@
       0,
       "-13.5 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate17": {
      "position": [
       0,
-      "32.9 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 0.970) / 0.280, 0, 1) * math.clamp((query.life_time - 0.970) / 0.280, 0, 1)))",
+      "32.9 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -236,12 +236,12 @@
       0,
       "-17.1 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 0.990) / 0.280, 0, 1) * math.clamp((query.life_time - 0.990) / 0.280, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * 1)"
     },
     "plate18": {
      "position": [
       0,
-      "18.8 * math.sin(180 * math.clamp((query.life_time - 0.020) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.020) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.020) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.020) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.020) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 0.920) / 0.280, 0, 1) * math.clamp((query.life_time - 0.920) / 0.280, 0, 1)))",
+      "18.8 * math.sin(180 * math.clamp((query.life_time - 0.020) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.020) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.020) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.020) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.020) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -249,12 +249,12 @@
       0,
       "0.0 * math.sin(180 * math.clamp((query.life_time - 0.020) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.020) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.020) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.020) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.020) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 0.940) / 0.330, 0, 1) * math.clamp((query.life_time - 0.940) / 0.330, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.020) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.020) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.020) / 0.080, 0, 1))) * 1)"
     },
     "plate19": {
      "position": [
       0,
-      "31.0 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 0.970) / 0.280, 0, 1) * math.clamp((query.life_time - 0.970) / 0.280, 0, 1)))",
+      "31.0 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -262,12 +262,12 @@
       0,
       "16.1 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 0.990) / 0.280, 0, 1) * math.clamp((query.life_time - 0.990) / 0.280, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * 1)"
     },
     "plate20": {
      "position": [
       0,
-      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -275,12 +275,12 @@
       0,
       "14.3 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate21": {
      "position": [
       0,
-      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -288,12 +288,12 @@
       0,
       "7.8 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate22": {
      "position": [
       0,
-      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -301,12 +301,12 @@
       0,
       "-3.1 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate23": {
      "position": [
       0,
-      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -314,12 +314,12 @@
       0,
       "0.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate24": {
      "position": [
       0,
-      "29.1 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 0.970) / 0.280, 0, 1) * math.clamp((query.life_time - 0.970) / 0.280, 0, 1)))",
+      "29.1 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -327,12 +327,12 @@
       0,
       "15.1 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 0.990) / 0.280, 0, 1) * math.clamp((query.life_time - 0.990) / 0.280, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * 1)"
     },
     "plate25": {
      "position": [
       0,
-      "31.0 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 0.970) / 0.280, 0, 1) * math.clamp((query.life_time - 0.970) / 0.280, 0, 1)))",
+      "31.0 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -340,12 +340,12 @@
       0,
       "32.2 * math.sin(180 * math.clamp((query.life_time - 0.150) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.150) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 0.990) / 0.280, 0, 1) * math.clamp((query.life_time - 0.990) / 0.280, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.150) / 0.080, 0, 1))) * 1)"
     },
     "plate26": {
      "position": [
       0,
-      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -353,12 +353,12 @@
       0,
       "24.8 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate27": {
      "position": [
       0,
-      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -366,12 +366,12 @@
       0,
       "11.8 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate28": {
      "position": [
       0,
-      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -379,12 +379,12 @@
       0,
       "3.1 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate29": {
      "position": [
       0,
-      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "27.6 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -392,12 +392,12 @@
       0,
       "14.3 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate30": {
      "position": [
       0,
-      "24.4 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "24.4 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -405,12 +405,12 @@
       0,
       "22.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate31": {
      "position": [
       0,
-      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.020) / 0.280, 0, 1) * math.clamp((query.life_time - 1.020) / 0.280, 0, 1)))",
+      "26.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -418,12 +418,12 @@
       0,
       "27.0 * math.sin(180 * math.clamp((query.life_time - 0.280) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.280) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.040) / 0.230, 0, 1) * math.clamp((query.life_time - 1.040) / 0.230, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.080, 0, 1))) * 1)"
     },
     "plate32": {
      "position": [
       0,
-      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -431,12 +431,12 @@
       0,
       "16.6 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate33": {
      "position": [
       0,
-      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -444,12 +444,12 @@
       0,
       "7.8 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate34": {
      "position": [
       0,
-      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "16.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -457,12 +457,12 @@
       0,
       "12.6 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate35": {
      "position": [
       0,
-      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "17.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -470,12 +470,12 @@
       0,
       "16.6 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "plate36": {
      "position": [
       0,
-      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - (1 - math.clamp((query.life_time - 1.070) / 0.280, 0, 1) * math.clamp((query.life_time - 1.070) / 0.280, 0, 1)))",
+      "15.0 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1))) - 8 * (1 - (1 - (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.100, 0, 1)))) - 9 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -483,7 +483,7 @@
       0,
       "15.6 * math.sin(180 * math.clamp((query.life_time - 0.410) / 0.5, 0, 1) * (2 - math.clamp((query.life_time - 0.410) / 0.5, 0, 1)))"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * (1 - math.clamp((query.life_time - 1.090) / 0.180, 0, 1) * math.clamp((query.life_time - 1.090) / 0.180, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.410) / 0.080, 0, 1))) * 1)"
     },
     "chip0": {
      "position": [
@@ -496,7 +496,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.142) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.142) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.142) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.542) / 0.300, 0, 1) * math.clamp((query.life_time - 0.542) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.142) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.142) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.142) / 0.050, 0, 1))) * 1)"
     },
     "chip1": {
      "position": [
@@ -509,7 +509,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.155) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.155) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.155) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.555) / 0.300, 0, 1) * math.clamp((query.life_time - 0.555) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.155) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.155) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.155) / 0.050, 0, 1))) * 1)"
     },
     "chip2": {
      "position": [
@@ -522,7 +522,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.167) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.167) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.167) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.567) / 0.300, 0, 1) * math.clamp((query.life_time - 0.567) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.167) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.167) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.167) / 0.050, 0, 1))) * 1)"
     },
     "chip3": {
      "position": [
@@ -535,7 +535,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.179) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.179) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.179) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.579) / 0.300, 0, 1) * math.clamp((query.life_time - 0.579) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.179) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.179) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.179) / 0.050, 0, 1))) * 1)"
     },
     "chip4": {
      "position": [
@@ -548,7 +548,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.192) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.192) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.192) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.592) / 0.300, 0, 1) * math.clamp((query.life_time - 0.592) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.192) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.192) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.192) / 0.050, 0, 1))) * 1)"
     },
     "chip5": {
      "position": [
@@ -561,7 +561,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.204) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.204) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.204) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.604) / 0.300, 0, 1) * math.clamp((query.life_time - 0.604) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.204) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.204) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.204) / 0.050, 0, 1))) * 1)"
     },
     "chip6": {
      "position": [
@@ -574,7 +574,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.216) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.216) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.216) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.616) / 0.300, 0, 1) * math.clamp((query.life_time - 0.616) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.216) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.216) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.216) / 0.050, 0, 1))) * 1)"
     },
     "chip7": {
      "position": [
@@ -587,7 +587,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.228) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.228) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.228) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.628) / 0.300, 0, 1) * math.clamp((query.life_time - 0.628) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.228) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.228) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.228) / 0.050, 0, 1))) * 1)"
     },
     "chip8": {
      "position": [
@@ -600,7 +600,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.241) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.241) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.241) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.641) / 0.300, 0, 1) * math.clamp((query.life_time - 0.641) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.241) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.241) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.241) / 0.050, 0, 1))) * 1)"
     },
     "chip9": {
      "position": [
@@ -613,7 +613,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.253) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.253) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.253) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.653) / 0.300, 0, 1) * math.clamp((query.life_time - 0.653) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.253) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.253) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.253) / 0.050, 0, 1))) * 1)"
     },
     "chip10": {
      "position": [
@@ -626,7 +626,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.265) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.265) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.265) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.665) / 0.300, 0, 1) * math.clamp((query.life_time - 0.665) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.265) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.265) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.265) / 0.050, 0, 1))) * 1)"
     },
     "chip11": {
      "position": [
@@ -639,7 +639,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.278) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.278) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.278) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.678) / 0.300, 0, 1) * math.clamp((query.life_time - 0.678) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.278) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.278) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.278) / 0.050, 0, 1))) * 1)"
     },
     "chip12": {
      "position": [
@@ -652,7 +652,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.290) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.290) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.290) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.690) / 0.300, 0, 1) * math.clamp((query.life_time - 0.690) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.290) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.290) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.290) / 0.050, 0, 1))) * 1)"
     },
     "chip13": {
      "position": [
@@ -665,7 +665,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.302) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.302) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.302) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.702) / 0.300, 0, 1) * math.clamp((query.life_time - 0.702) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.302) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.302) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.302) / 0.050, 0, 1))) * 1)"
     },
     "chip14": {
      "position": [
@@ -678,7 +678,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.315) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.315) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.315) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.715) / 0.300, 0, 1) * math.clamp((query.life_time - 0.715) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.315) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.315) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.315) / 0.050, 0, 1))) * 1)"
     },
     "chip15": {
      "position": [
@@ -691,7 +691,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.327) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.327) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.327) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.727) / 0.300, 0, 1) * math.clamp((query.life_time - 0.727) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.327) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.327) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.327) / 0.050, 0, 1))) * 1)"
     },
     "chip16": {
      "position": [
@@ -704,7 +704,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.339) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.339) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.339) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.739) / 0.300, 0, 1) * math.clamp((query.life_time - 0.739) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.339) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.339) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.339) / 0.050, 0, 1))) * 1)"
     },
     "chip17": {
      "position": [
@@ -717,7 +717,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.352) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.352) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.352) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.752) / 0.300, 0, 1) * math.clamp((query.life_time - 0.752) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.352) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.352) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.352) / 0.050, 0, 1))) * 1)"
     },
     "chip18": {
      "position": [
@@ -730,7 +730,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.364) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.364) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.364) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.764) / 0.300, 0, 1) * math.clamp((query.life_time - 0.764) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.364) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.364) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.364) / 0.050, 0, 1))) * 1)"
     },
     "chip19": {
      "position": [
@@ -743,7 +743,7 @@
       0,
       "query.life_time * 220"
      ],
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.376) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.376) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.376) / 0.050, 0, 1))) * (1 - math.clamp((query.life_time - 0.776) / 0.300, 0, 1) * math.clamp((query.life_time - 0.776) / 0.300, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.376) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.376) / 0.050, 0, 1)) * (1 - math.clamp((query.life_time - 0.376) / 0.050, 0, 1))) * 1)"
     },
     "facing": {
      "rotation": [
