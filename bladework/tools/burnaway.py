@@ -13,6 +13,7 @@ REX = {"tide_crest": (1.85, 2.5), "tide_trident": (1.75, 2.42), "ice_prison": (3
        "night_gate": (1.85, 2.5), "night_hands": (1.7, 2.4), "levi_jaws": (0.85, 1.42), "drake_skull": (1.55, 2.2), "drake_fall": (1.8, 2.5), "ice_berg": (1.05, 1.85), "ice_bloom": (1.45, 2.2), "star_dipper": (2.15, 2.85), "star_meteor": (0.78, 1.28), "night_claw": (0.98, 1.6),
        "abyss_maw": (2.35, 3.0), "drake_sigil": (1.85, 2.6), "drake_cleft": (1.6, 2.5), "tide_crown": (1.0, 1.85), "levi_crown": (1.0, 1.85)}
 WHEN.update(REX)
+WHEN.update({"great_wave": (2.45, 3.4), "black_wave": (2.45, 3.4), "tiger_ridge": (2.1, 3.0), "ember_sun": (1.82, 2.5)})      # (tools/colossus3d.py)
 BIRDS = ("phoenix", "phoenix_chick")
 CALLED = BIRDS + ("tide_shark", "ice_lance", "star_sphere", "judge_throw", "night_eye", "night_wraith", "drake_blade", "drake_wings")      # (these go when a script says so: bw:burn)
 HOT = ((0.02, (255, 252, 230)), (0.065, (255, 226, 120)), (0.12, (255, 150, 34)), (0.17, (206, 40, 14)), (0.24, (74, 12, 12)))
@@ -22,7 +23,7 @@ GILT = ((0.02, (255, 255, 255)), (0.06, (255, 240, 190)), (0.10, (240, 186, 80))
 hx = lambda v: tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))
 def edge(*q): return tuple((w, hx(c)) for w, c in zip((0.03, 0.07, 0.12, 0.17, 0.23), q))
 OWN = {"tide": edge("fffbee", "f8f4e2", "cdeee6", "6cccdc", "2a9cc8"), "ice": edge("ffffff", "fffdf2", "e2f6fb", "aedcf4", "74b4e6"), "star": edge("fffbea", "fbe8a8", "f0c860", "8262e0", "4a2ca4"), "judge": edge("fffbe8", "ffeca8", "fcd060", "c07a1c", "4a2a10"),
-       "night": edge("ffc8b4", "e03a44", "a01c30", "3e2458", "0e0716"), "levi": edge("f8f8dc", "d2ee8c", "8ccc48", "147058", "06201c"), "abyss": edge("f8f8dc", "d2ee8c", "8ccc48", "147058", "06201c"), "drake": edge("fff4d0", "fcc860", "f07848", "a01626", "24040a")}      # (what each goes to: foam, rime, starlight, gold dust, the dark, venom, embers of blood)
+       "night": edge("ffc8b4", "e03a44", "a01c30", "3e2458", "0e0716"), "levi": edge("f8f8dc", "d2ee8c", "8ccc48", "147058", "06201c"), "black": edge("fbfff8", "dcf4e4", "96d8bc", "338a72", "0c241d"), "abyss": edge("f8f8dc", "d2ee8c", "8ccc48", "147058", "06201c"), "drake": edge("fff4d0", "fcc860", "f07848", "a01626", "24040a")}      # (what each goes to: foam, rime, starlight, gold dust, the dark, venom, embers of blood)
 def expr(name): return "variable.burn = query.property('bw:burn');" if name in CALLED else "variable.burn = math.clamp((query.life_time - %.2f) / %.2f, 0, 1);" % (WHEN[name][0], WHEN[name][1] - WHEN[name][0])
 
 def order(name, V):
@@ -42,7 +43,7 @@ def stages(name, tex, V, UV, Q):
     n = np.kron(g.random((H // 2 + 1, W // 2 + 1)), np.ones((2, 2)))[:H, :W]; thr = thr + 0.18 * n; out = []                                                                     # (and ragged within it)
     for s in range(1, STAGES + 1):
         p = s / (STAGES + 0.35) * 1.04; d = thr - p; im = T.copy(); on = im[..., 3] > 0; was = 9
-        for lim, col in reversed(OWN[name.split("_")[0]] if name.split("_")[0] in OWN else GILT if name.startswith("tiger") else SPRAY if name.startswith("sea") else HOT): im[(d < lim) & on, :3] = col
+        for lim, col in reversed(OWN[name.split("_")[0]] if name.split("_")[0] in OWN else GILT if name.startswith("tiger") else SPRAY if name.startswith(("sea", "great")) else HOT): im[(d < lim) & on, :3] = col
         im[d < 0, 3] = 0
         if k == 2:                                                   # (half as fine: it is seen for a tenth of a second)
             h = im[:H // 2 * 2, :W // 2 * 2].reshape(H // 2, 2, W // 2, 2, 4).transpose(0, 2, 1, 3, 4).reshape(H // 2, W // 2, 4, 4); pick = h[..., 3].argmax(2); im = np.take_along_axis(h, pick[..., None, None], 2)[:, :, 0]

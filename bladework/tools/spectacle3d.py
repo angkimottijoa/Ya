@@ -795,7 +795,7 @@ def build(name):
             if cubes: d["cubes"] = cubes
             bones.append(d)
     geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": f"geometry.bw.{name}", "texture_width": D.TEX_W, "texture_height": D.TEX_H,
-           "visible_bounds_width": 18, "visible_bounds_height": 36, "visible_bounds_offset": [0, 6, 0]}, "bones": bones}]}
+           "visible_bounds_width": 160 if name in CO.COLOSSI else 18, "visible_bounds_height": 120 if name in CO.COLOSSI else 36, "visible_bounds_offset": [0, 6, 0]}, "bones": bones}]}
     anim = {"format_version": "1.8.0", "animations": {f"animation.bw.{name}.live": {"loop": True, "bones": mo}}}
     build.cubes = n; build.motion = mo
     return Image.fromarray(tex, "RGBA"), geo, anim
@@ -1052,11 +1052,14 @@ posed.air = False
 if __name__ != "__main__": sys.modules.setdefault("spectacle3d", sys.modules[__name__])
 else: sys.modules["spectacle3d"] = sys.modules["__main__"]
 import tigeraxe, beastfx3d
+import colossus3d as CO
 import rexfx3d as RX, rexmore3d as RM                                                    # (what Rex's Masterworks call up: registered with the rest)
 
 RM._again("tide_crown", {"ink": beastfx3d.rgb("061430 0a1c3c 0c264e 0d3260 0f3f74"), "abyss": beastfx3d.rgb("0a1c3c 0b2a58 0b3a72 0d4c8c 146ca8"), "deep": beastfx3d.rgb("0b3a72 0d4c8c 146ca8 1d82b8 2a9cc8"), "blue": beastfx3d.rgb("146ca8 2a9cc8 48b4d2 6cccdc 98dce2"), "pale": beastfx3d.rgb("48b4d2 6cccdc 98dce2 cdeee6 e2f2e6"), "foam": beastfx3d.rgb("cdeee6 e2f2e6 f0f3e4 f8f4e2 fffbee"), "bolt": beastfx3d.rgb("d8b45c ecd088 f6e6b4 f8f4e2 fffbee")})
 RM._again("levi_crown", {"ink": beastfx3d.rgb("030f0d 06201c 082a25 0a342e 0c4038"), "abyss": beastfx3d.rgb("06201c 0a342e 0c4038 105844 147058"), "deep": beastfx3d.rgb("0c4038 105844 147058 268864 3aa070"), "blue": beastfx3d.rgb("147058 3aa070 62b45c 8ccc48 b0de6c"), "pale": beastfx3d.rgb("62b45c 8ccc48 b0de6c d2ee8c e6f4b4"), "foam": beastfx3d.rgb("d2ee8c e6f4b4 f0f6c8 f8f8dc fffff0"), "bolt": beastfx3d.rgb("ff9c10 ffb838 ffd468 ffeca4 ffffff")})
 
+RX.NAMES.update(CO.NAMES); RX.AIR = tuple(RX.AIR) + ("ember_sun",)
+VIEW.update({"great_wave": (125, 8, 1.35, 52), "black_wave": (150, 8, 1.5, 48), "tiger_ridge": (140, 16, 1.25, 40), "ember_sun": (150, 8, 2.2, 0), "jade_mount": (150, 14, 1.45, 56)})
 SHELVED = ("drake_skull", "drake_cleft")                                  # (made, and kept for later: the red dragon goes into no pack yet)
 def write(rp, blockbench=None):
     for sub in ("models/entity", "textures/entity", "animations"): os.makedirs(os.path.join(rp, sub), exist_ok=True)
