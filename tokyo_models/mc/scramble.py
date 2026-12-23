@@ -3,14 +3,14 @@
 Everything on the fronts was measured on the PLATEAU survey model, whose photo textures were laid flat at 4 pixels per metre: storey
 lines, the staggered black slots (FINS), the slanted louvred corners, the screen, the sign, the planted wall. Depth of the two louvred
 corners is estimated from street photographs.
-Fronts: three panes of stained glass one behind the other and an empty inside; at every storey a pale line behind the outer pane.
+Fronts: stained glass, a layer of iron trapdoors and chains, two more layers of glass, then the floor slabs.
 """
 import numpy as np, os
 from scipy import ndimage
 from skimage.measure import points_in_poly
 from facade import ID, CROSS
 W,D=59,65; MX,MN,MS=3,3,12; NX,NY,NZ=W+2*MX,234,D+MN+MS
-GL=os.environ.get('GL','cyan_glass,light_blue_glass,cyan_glass').split(','); BAND=os.environ.get('BAND','quartz'); SLOT=os.environ.get('SLOT','front')
+GL=os.environ.get('GL','cyan_glass,light_blue_glass,blue_glass').split(','); BAND=os.environ.get('BAND','quartz'); SLOT=os.environ.get('SLOT','front')
 FL=[217.2,212.8,208.5,204.1,199.8,195.4,191.1,186.8,182.4,178.1,173.8,169.5,165.2,160.9,156.6,152.3,148.0,143.8,139.5,135.2,130.9,126.5,122.2,118,113.7,109.4,105.1,100.7,96.4,92]
 LOW=[84.8,77,71.5,66.2,61,55.8,50.8,45.7,40.6,35.6,30.6,25.6,20.5,16.5,12]
 FINS={  # (metres from the left edge seen from outside, first storey, last storey), storeys counted from the top
@@ -66,6 +66,7 @@ def scramble():
         if 22<=y<36:
             n,e=curve(y,NEn),curve(y,NEe); r=step(y,36,26,2,1); xe=W-1-X
             c|=(xe<n)&(Z<r)|(Z<e)&(xe<r); zn[(xe<n)&(Z<r+3)|(Z<e)&(xe<r+3)]=2
+        if 36<=y<45: n=np.interp(y,[36,45],[7.5,.6]); xe=W-1-X; zn[(xe<n)&(Z<3)|(Z<n*.8)&(xe<3)]=2     # its tip, flush with the front
         if 85<=y<90: c|=(X<4)|(X<17)&(Z>D-4)                                    # the open storey under the offices
         M[y]=BOX&~c; ZONE[y]=zn
     slot={}
@@ -78,23 +79,31 @@ def scramble():
     low={'N':{84:(0,40),76:(0,30),71:(0,24),65:(0,14)},'S':{84:(3,51),76:(3,46),71:(3,41),65:(3,36),60:(3,32),55:(12,27),50:(17,24)},
          'E':{84:(12,61),76:(20,61),71:(28,61),65:(43,61)},'W':{84:(10,62),76:(12,62),71:(11,62),65:(10,62),60:(8,62)}}
     for y in range(0,222):
-        m=M[y]; r0=m&~er(m); r1=er(m)&~er(m,2); r2=er(m,2)&~er(m,3); z=ZONE[y]
-        lay(r0,y,GL[0]); lay(r1,y,GL[1]); lay(r2,y,GL[2] if y>21 else 'black_glass')
+        m=M[y]; r0=m&~er(m); r1=er(m)&~er(m,2); r2=er(m,2)&~er(m,3); r3=er(m,3)&~er(m,4); z=ZONE[y]
+        lay(r0,y,GL[0]); lay(r1,y,GL[1]); lay(r2,y,GL[2])
+        # behind the outer glass: a layer of iron trapdoors and chains as slim mullions, then two more layers of glass
+        scr=(22<=y<=51)&((Z<4)|(X>W-5)&(Z<12)); det=(z==0)&(y>5)&(y<213)&~scr
+        lay(r1&det,y,None); lay(r2&det,y,GL[1]); lay(r3&(z==0)&(y>5)&(y<213),y,GL[2])
+        for s,(f,u) in side.items():
+            q=r1&det&{'N':Z<=5,'S':Z>=D-6,'E':X>=W-6,'W':X<=5}[s]&(G[:,y]==0)
+            if y+1 in LINE: lay(q,y,'hatch_'+{'N':'s','S':'n','E':'w','W':'e'}[s])                 # the panel under every floor
+            elif y in LINE: lay(q,y,'plate')
+            else: lay(q&(u%2==1),y,'chain_y')
         for s,(f,u) in side.items():
             f=f&r0&(z==0); lim=ends[s] if y>90 else low[s].get(y)
             b1={'N':np.roll(f,1,1),'S':np.roll(f,-1,1),'E':np.roll(f,-1,0),'W':np.roll(f,1,0)}[s]&r1
             if y in LINE:
-                lay(b1,y,'light_gray_glass')
-                if lim: lay(b1&(u>=lim[0])&(u<=lim[1]),y,BAND if s in 'SE' or y<91 else 'white_glass')
+                lay(b1&~det,y,'light_gray_glass')
+                if lim: lay(b1&(u>=lim[0])&(u<=lim[1]),y,BAND if y<91 else 'plate')
             for x in slot.get((s,y),()):
                 if SLOT=='flush': lay(f&(u==x),y,'black_pane'); lay(b1&(u==x),y,'black_concrete')
                 else:
-                    o={'N':np.roll(f,-1,1),'S':np.roll(f,1,1),'E':np.roll(f,1,0),'W':np.roll(f,-1,0)}[s]; lay(o&(u==x),y,'black_pane'); lay(b1&(u==x),y,'black_glass'); lay(np.roll(b1,{'N':1,'S':-1,'E':0,'W':0}[s],1)&r2&(u==x) if s in 'NS' else np.roll(b1,-1 if s=='E' else 1,0)&r2&(u==x),y,'black_glass')
+                    o={'N':np.roll(f,-1,1),'S':np.roll(f,1,1),'E':np.roll(f,1,0),'W':np.roll(f,-1,0)}[s]; lay(o&(u==x),y,'black_pane'); lay(f&(u==x),y,'black_glass'); lay(b1&(u==x),y,'black_glass'); lay(np.roll(b1,{'N':1,'S':-1,'E':0,'W':0}[s],1)&r2&(u==x) if s in 'NS' else np.roll(b1,-1 if s=='E' else 1,0)&r2&(u==x),y,'black_glass')
         if y>=217: lay(r0,y,'cyan_glass'); lay(r1,y,'gray_glass'); lay(r2,y,'black_glass')
         # louvred corners: grey glass, a pale floor line, slim louvres that fan out along the curve
         s=z>0
-        lay(r0&s,y,'light_gray_glass'); lay(r1&s,y,'cyan_glass'); lay(r2&s,y,'gray_glass')
-        if y in LINE: lay(r0&s,y,'gray_glass'); lay(r1&s,y,'smooth_stone')
+        lay(r0&s,y,'gray_glass'); lay(r1&s,y,'cyan_glass'); lay(r2&s,y,'black_glass')
+        if y in LINE: lay(r1&s,y,'plate')
         out=BOX&~m
         if 22<=y<90:
             for key,nn,ww,cnt,right in ((1,NWn,NWw,13,False),(2,NEn,NEe,7,True)):
@@ -113,16 +122,18 @@ def scramble():
             if y<85: lay(edge,y,'gray_glass')
         # the screen on the north front, wrapped round the north-east corner
         if 22<=y<51:
-            sc=r0&(z==0)&((Z==0)|(X==W-1)&(Z<9)); lay(sc&~di(out&(z>0)),y,'gray_glass'); lay(di(sc)&r1&(z==0),y,'light_blue_glass'); lay(di(sc,2)&r2&(z==0),y,'black_glass')
+            sc=r0&(z==0)&((Z==0)|(X==W-1)&(Z<9)); pl=sc&~di(out&(z>0))
+            lay(pl,y,'white_glass' if y%5==1 else 'light_gray_glass'); lay(pl&np.where(Z==0,X%3==1,Z%3==1),y,'white_glass')     # pale media glass with a fine grid
+            lay(di(sc)&r1&(z==0),y,'light_blue_glass'); lay(di(sc,2)&r2&(z==0),y,'light_gray_glass')
         if y==51: lay((r0&(z==0)&((Z==0)|(X==W-1)&(Z<9))),y,'polished_deepslate')
     # ledges and soffits where the plan changes
     for y in range(22,221):
         up=M[y]&~M[y+1]; dn=M[y+1]&~M[y]
-        if up.any(): lay(up,y,'polished_andesite')
+        if up.any(): lay(up,y,'polished_deepslate')
         if dn.any() and y+1>=36: lay(dn&(G[:,y+1]==0),y+1,'gray_concrete')
     lay(M[21]&~M[22],21,'polished_andesite')
     for y in rows:                                                            # floor slabs behind the glass
-        if 6<y<212: k=er(M[y],3)&(G[:,y]==0)&((Z>22)|(y<21)|(y>52)); lay(k,y,'smooth_stone')
+        if 6<y<212: k=er(M[y],4)&(G[:,y]==0)&((Z>22)|(y<21)|(y>52)); lay(k,y,'smooth_stone')
     # ---- the open storey: dark back wall, columns
     for y in range(85,90):
         m=M[y]; b=(m&~er(m))&((X==4)|(Z==D-5)&(X<17)); lay(b&(ZONE[y]==0),y,'gray_concrete')

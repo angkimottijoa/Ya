@@ -55,6 +55,7 @@ def boxes(idx,lo,hi,m):
     for d,q,s in D: emit(idx,d,q,s,m,np.array(lo)/16,np.array(hi)/16)
 STAIR=[(8,0,0,16,8,16),(0,0,0,8,8,16),(0,0,8,16,8,16),(0,0,0,16,8,8)]
 SH={'carpet':[(0,0,0,16,1,16)],'lantern':[(5,1,5,11,8,11),(7,8,7,9,16,9)],'post':[(4,0,4,12,16,12)],'fence':[(6,0,6,10,16,10)],'plate':[(.1,.1,.1,15.9,3,15.9)],'plate_top':[(.1,13,.1,15.9,15.9,15.9)]}
+SH.update(hatch_e=[(.1,.1,.1,3,15.9,15.9)],hatch_w=[(13,.1,.1,15.9,15.9,15.9)],hatch_s=[(.1,.1,.1,15.9,15.9,3)],hatch_n=[(.1,.1,13,15.9,15.9,15.9)])
 for i in range(4): SH[f'ustair{i}']=[(0,8,0,16,16,16),STAIR[i]]; SH[f'stair{i}']=[(0,0,0,16,8,16),tuple(v+(8 if j in(1,4) else 0) for j,v in enumerate(STAIR[i]))]
 for k,bs in SH.items():
     m=S==k; idx=np.argwhere(m)

@@ -57,6 +57,7 @@ add('yellow_glass',(229,229,51),'yellow_stained_glass',None,'glass')
 for k,c in dict(red_wool=(142,33,33),yellow_wool=(241,175,21),blue_wool=(45,47,143)).items(): add(k,c)
 add('brown_terracotta',(77,51,35)); add('dark_fence',(66,43,21),'dark_oak_fence',None,'fence'); add('nether_fence',(44,21,26),'nether_brick_fence',None,'fence')                                                      # Tokyo Midtown Nihonbashi
 add('black_pane',(25,25,25),'black_stained_glass_pane',None,'pane')                    # Shibuya Scramble Square
+for _i,_d in enumerate('ewsn'): add('hatch_'+_d,(205,204,203),'iron_trapdoor',{'direction':_i,'open_bit':True,'upside_down_bit':False},'hatch_'+_d)   # open trapdoor: an upright perforated panel
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -576,7 +577,7 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,6,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,6,2)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
