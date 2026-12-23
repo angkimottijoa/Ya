@@ -123,14 +123,6 @@ def nihonbashi():
     for a,b,c,e,h in ((58,66,20,60,4),(24,28,40,70,3),(40,56,18,28,5)):         # plant on the roof behind the crown
         m=mask([(a,c),(b,c),(b,e),(a,e)])&er(TI3,3)
         for y in range(T3+1,T3+1+h): lay(m&~er(m)|(m if y==T3+h else m&False),y,'polished_andesite' if y<T3+h else 'light_gray_concrete')
-    # ---- the dark slits beside the round corners
-    for (x,y),dx,dy in (((0,78),0,0),((71,85),0,0),((78,16),0,0)):
-        i,k=cell(x+.6,y+.6); hi=min(int(np.ceil(sp.crown(x,y)*K)),252)
-        for yy in range(Z0-5,hi+1): G[i,yy,k]=I['black_concrete']
-        for a in (-1,0,1):
-            for b in (-1,0,1):
-                ii,kk=i+a,k+b
-                if not TW[ii,kk]: G[ii,Z0:hi+1,kk]=0
     # ---- wing roof
     w=WI&~TW&~CO; roof(w,WING1); roof(MI&~TW&~CO,MID1,'polished_andesite'); lay(WI&~TW&~di(TW)&~er(WI),MID1,GL[0])
     def boxy(x0,x1,y0,y1,b,h,k,cap='smooth_stone'):
