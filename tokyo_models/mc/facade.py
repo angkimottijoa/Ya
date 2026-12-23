@@ -576,12 +576,12 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,5,4)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,6,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
     u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); v='.'.join(map(str,VERSION)); allb=[]; allc=[]; x0=0; at=lambda n:f'~{n or ""}'
-    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka), 1 block = 1 m, + Tokyo Midtown Nihonbashi, 252 blocks high. Based on PLATEAU open data (MLIT Japan) and OpenStreetMap','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
+    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka) + Shibuya Scramble Square, 1 block = 1 m, + Tokyo Midtown Nihonbashi, 252 blocks high. Based on PLATEAU open data (MLIT Japan) and OpenStreetMap','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
          'modules':[{'type':'data','uuid':u('m'),'version':VERSION}]}
     icon=os.path.join(os.path.dirname(os.path.abspath(__file__)),'pack_icon.png')
     with zipfile.ZipFile(outp,'w',zipfile.ZIP_DEFLATED) as zf:
