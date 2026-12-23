@@ -1,8 +1,8 @@
 """The Black Dragon (흑룡), bw:black_dragon and the model of bw:black_flight: the Azure Dragon's bones and joints, and nothing else of it. Where that one is water this one is
-stone and iron: plates of obsidian lapping one another down its length, a dull red showing in the seams between them; no waves on its back but a row of long blades,
-swept to the tail; horns like scythes laid back over its neck, and a second pair at the jaw; a mane like smoke, black, burning at its ends; eyes the red of iron from the fire.
+stone and iron: plates of obsidian lapping one another down its length, a violet light showing in the seams between them; no waves on its back but a row of long blades,
+swept to the tail; horns like scythes laid back over its neck, and a second pair at the jaw; a mane like smoke, black, burning violet at its ends; eyes of the same light.
 
-    python3 tools/black3d.py out.png        the look of it
+    python3 tools/black3d.py out.png        the look of it   (--write <RP>: its files)
 """
 import math, sys
 import numpy as np
@@ -10,12 +10,12 @@ import azure3d as A
 import dragon3d as D
 from dragon3d import box, chain, rod, bone, frame_of, pitch, yaw, roll, I3, sides2, X, BONES, SEG, SEGS, unit
 
-INK, JET, COAL, SLATE, STEEL, STEEL2, LIP, ASH = (7, 6, 9), (16, 14, 19), (27, 24, 31), (39, 35, 44), (56, 51, 62), (78, 71, 85), (116, 107, 122), (142, 131, 140)
-BLOOD, WINE, RED, FIRE, GLOW = (52, 8, 13), (88, 13, 19), (138, 23, 26), (196, 48, 36), (246, 116, 66)
+INK, JET, COAL, SLATE, STEEL, STEEL2, LIP, ASH = (8, 5, 15), (18, 12, 32), (31, 21, 54), (46, 31, 80), (66, 44, 112), (92, 62, 150), (138, 104, 196), (188, 164, 226)
+BLOOD, WINE, RED, FIRE, GLOW = (44, 14, 82), (66, 26, 112), (94, 44, 150), (132, 78, 186), (186, 144, 222)      # (all of it violet: from the dye to the light)
 MATS = {"back": (INK, INK, JET, COAL, SLATE), "scale": (INK, JET, COAL, STEEL, LIP), "flank": (INK, JET, SLATE, STEEL2, LIP), "skin": (INK, INK, JET, COAL, SLATE), "band": (JET, SLATE, STEEL, STEEL2, LIP), "plate": (INK, JET, COAL, STEEL, LIP),
-        "belly": (JET, COAL, STEEL, STEEL2, LIP), "root": (INK, INK, JET, COAL, SLATE), "ice": (JET, COAL, SLATE, STEEL, STEEL2), "foam": (BLOOD, WINE, RED, FIRE, FIRE), "horn": ((58, 50, 52), (92, 82, 80), (132, 120, 114), (176, 164, 152), (206, 196, 182)),
-        "gold": (BLOOD, BLOOD, WINE, RED, RED), "eye": (FIRE, FIRE, GLOW, (255, 176, 112), (255, 220, 170)), "iris": (RED, (170, 30, 28), (206, 44, 32), (226, 66, 42), (236, 88, 52)), "ember": (BLOOD, WINE, (110, 16, 20), RED, RED), "pupil": (INK,) * 5,
-        "mouth": ((40, 6, 10), (64, 10, 16), (92, 16, 22), (120, 26, 30), (120, 26, 30)), "tongue": (WINE, RED, (164, 34, 32), FIRE, FIRE), "tooth": ((150, 140, 132), (196, 188, 176), (222, 215, 202), (238, 232, 220), (238, 232, 220))}
+        "belly": (JET, COAL, SLATE, STEEL2, LIP), "root": (INK, INK, JET, COAL, SLATE), "ice": (JET, SLATE, STEEL, STEEL2, LIP), "foam": (WINE, RED, FIRE, GLOW, GLOW), "horn": ((70, 60, 84), (112, 100, 128), (156, 144, 170), (196, 186, 206), (226, 218, 232)),
+        "gold": (BLOOD, BLOOD, WINE, RED, RED), "eye": (FIRE, GLOW, (226, 184, 255), (240, 214, 255), (250, 238, 255)), "iris": (RED, (122, 62, 184), (150, 92, 212), (186, 134, 232), (212, 170, 246)), "ember": (BLOOD, WINE, (92, 30, 158), RED, RED), "pupil": (INK,) * 5,
+        "mouth": ((36, 8, 52), (56, 12, 78), (80, 20, 106), (104, 30, 132), (104, 30, 132)), "tongue": (WINE, RED, (132, 48, 196), FIRE, FIRE), "tooth": ((160, 152, 172), (204, 198, 212), (228, 224, 234), (242, 239, 246), (242, 239, 246))}
 assert list(MATS) == list(D.MATS) or set(MATS) == set(D.MATS), set(MATS) ^ set(D.MATS)
 D.MATS.clear(); D.MATS.update(MATS); D.ORDER = list(MATS); D.NAME = "black_dragon"; D.LIT = ("eye", "iris"); D.PALEMATS = ("horn", "tooth")
 for k, v in dict(NAVY=INK, DEEP=JET, COBALT=COAL, ROYAL=SLATE, AZ=COAL, AZ2=STEEL, SKY=STEEL2, CY=STEEL2, ICE=LIP, PAPER=ASH, CREAM=LIP, GOLDD=BLOOD, GOLD=WINE, GOLDL=RED, SUN=FIRE).items(): setattr(A, k, v)
@@ -23,7 +23,7 @@ A.HAIR = ("root", "root", "root", "ice", "ice", "foam")
 
 def hide(z, q, arc):
     """Its hide at `z` down its length and `arc` round it: great plates of black glass, each lapping the next toward the tail, a cold light along the lip of each, chipped here and
-    there; and low on its sides, in the seams, the red of what is under them."""
+    there; and low on its sides, in the seams, the violet of what is under them."""
     z, q, arc = np.broadcast_arrays(np.asarray(z, float), q, arc); W, L = 7.0, 9.0; row = np.floor(arc / W); u = np.mod(z + (row % 2) * L / 2, L); v = np.abs(np.mod(arc, W) / W - 0.5) * 2; cell = np.floor((z + (row % 2) * L / 2) / L); r = np.mod(np.sin(row * 12.9 + cell * 78.2) * 43758.5, 1)
     e = L - 0.2 - u - 3.2 * v ** 1.8; deep = e < 0; e = np.where(deep, e + 3.4, e)                 # (how far before the plate's rear edge; past it, the next one, in its shade)
     tone = np.array([JET, COAL, SLATE, COAL], float)[(r * 4).astype(int)]; img = tone.copy(); img[(e > 4.6) & (e < 5.4) & (r > 0.4)] = STEEL; img[np.abs(v) < 0.10] = STEEL; img[e < 1.9] = STEEL; img[e < 0.95] = np.where((r > 0.45)[e < 0.95][:, None], np.array(LIP, float), np.array(STEEL2, float)); img[deep] = INK
@@ -69,4 +69,5 @@ D.assemble = assemble
 build = D.build
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--write": print("black_dragon", D.write(sys.argv[2])); sys.exit(0)
     A.preview(sys.argv[1]); print(D.build.cubes, "cubes,", len(BONES), "bones")

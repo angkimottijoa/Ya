@@ -112,6 +112,8 @@ SETS = {
   "rl": lambda k, f: sea(k, f, LEVI, lambda k, f: _sea(LEVI, M.scale, f) if k == 3 else fang(f, LEVI) if k == 4 else F.ink(F.draw(5, f, LEVI), LEVI[0], 70), MIASMA),
   "rb": lambda k, f: [lambda: F.ink(F.draw(0, f, BLOOD), BLOOD[0], 70), lambda: F.ink(F.draw(1, f, BLOOD), BLOOD[0], 70), lambda: crystals(f, BLOOD, [(118, 0.60, 0.16, (-0.24, 0.0)), (64, 0.86, 0.22, (0.08, 0.02))], 21), lambda: _sea(BLOOD, M.scale, f), lambda: chip(f, BLOOD, 7, CHIP), lambda: F.ink(F.draw(5, f, BLOOD), BLOOD[0], 70), lambda: slash(f, BLOOD), lambda: F.draw(7, f, ASH)][k](),
 }
+BLACK = h_("08050f", "1a1230", "2e2152", "522684", "844eba", "d2b2ec", "f4eafb"); GLOOM = bank("6e52a0", "4d387e", "38285e", "281c46", "1a1230", "110b20", "08050f")
+SETS["jb"] = lambda k, f: [lambda: F.draw(0, f, BLACK), lambda: _sea(BLACK, M.scale, f), lambda: crystals(f, BLACK, [(118, 0.60, 0.16, (-0.24, 0.0)), (64, 0.86, 0.22, (0.08, 0.02))], 21), lambda: _sea(BLACK, M.scale, f), lambda: chip(f, BLACK[[0, 1, 1, 2, 3, 4, 5]], 7, CHIP), lambda: F.draw(5, f, BLACK), lambda: slash(f, BLACK), lambda: F.draw(7, f, GLOOM)][k]()      # (the Black Dragon's: heukryong.js)
 def sheet(n):
     o = np.zeros((C * KINDS, C * FR, 4), np.uint8)
     for k in range(KINDS):

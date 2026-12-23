@@ -47,7 +47,7 @@ function fitter(J) {
 export class Stream {
   /** `id`: the model; `joints` of it, `joint` blocks long each at size 1; `size`; it begins at `p`. */
   constructor(dim, id, p, { size = 0.5, joints = 36, joint = 0.5, dragon = false } = {}) {
-    Object.assign(this, { dim, id, size, joints, joint, dragon, emerge: 0, shed: 0, pitch: 0, gape: 0, beat: 0, swim: id === "bw:azure_dragon" ? 1 : 0, hist: [], head: { ...p }, way: { x: 0, y: 0, z: 1 }, step: 0 });
+    Object.assign(this, { dim, id, size, joints, joint, dragon, emerge: 0, shed: 0, pitch: 0, gape: 0, beat: 0, swim: id === "bw:azure_dragon" || id === "bw:black_dragon" ? 1 : 0, hist: [], head: { ...p }, way: { x: 0, y: 0, z: 1 }, step: 0 });
     try { this.ent = dim.spawnEntity(id, p); this.set("bw:size", size); this.set("bw:emerge", 0); if (dragon) { this.set("bw:flat", 1); this.set("bw:sway", 0.25); } } catch { this.ent = null; }
   }
   set(k, v) { try { this.ent?.setProperty(k, v); } catch { /* an older pack */ } }
@@ -116,7 +116,7 @@ export class Stream {
     try { this.ent.teleport(this.head, { rotation: { x: 0, y: 0 } }); } catch { this.ent = null; return; }
     this.pitch = Math.max(-90, Math.min(90, -this.el * 57.3));
     this.set("bw:yaw", yaw); this.set("bw:pitch", this.pitch); this.set("bw:size", this.size); this.set("bw:emerge", Math.min(99, this.emerge));
-    if (this.dragon) this.set("bw:gape", this.gape); if (this.id === "bw:azure_dragon") this.set("bw:bank", this.bank);
+    if (this.dragon) this.set("bw:gape", this.gape); if (this.swim) this.set("bw:bank", this.bank);
     if (this.hist.length > 1) this.bends().forEach(([k, q], j) => { this.set(`bw:k${j}`, k); this.set(`bw:q${j}`, q); });
   }
   remove() { try { if (alive(this.ent)) this.ent.remove(); } catch { /* gone */ } this.ent = null; }
