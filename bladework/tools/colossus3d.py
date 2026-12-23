@@ -4,8 +4,8 @@
 storm_bolt   the lightning that rides it
   tiger_ridge  a rent torn by a paw too great to see, and out of it a range of rock, peak after peak, each with a claw's white edge
   ember_sun    a sun with a crust on it like an egg's: it glows through the cracks, and is broken open from within
+  stone_eye    the Serpent's eye, that turns to stone what it looks at; stone_patch, stone_crust, crust_burst: what it has looked at, and that broken
   hex_field    the ground become a great shell: six-sided pillars, ring after ring
-  shell_tortoise  a shell that closes over them plate by plate, and gets up: the Tortoise
 
 (Registered with the rest by spectacle3d. None of them dwindles: tools/burnaway.py.)
 """
@@ -121,39 +121,61 @@ def hex_field():
             t0 = 0.02 + 0.115 * R + r.uniform(0, 0.05); q = f"math.clamp(({T} - {t0:.3f}) / {1.55:.2f}, 0, 1)"; e = f"math.min(1, 1.35 * math.sin(180 * {q}))"; mo[b] = {"position": [0, f"-{h + 12:.0f} * (1 - {e})", 0], "rotation": [0, 0, f"{r.uniform(-5, 5):.1f} * math.sin({T} * 700 + {60 * R}) * {e}"]}
     return mo
 
-@model("shell_tortoise", 6.7, HM, lit=("jade", "pale", "eye"), pale=("belly", "claw"))
-def shell_tortoise():
-    """The shell comes first: plates break up out of the ground all round, go over in an arc and lock together, course upon course, over whoever stands there - and only then does the shell put out a head, a tail and
-    four legs, and get up. It stands over them; it rears; it lets all its weight down. At the end the plates come loose one by one and go back into the earth with it. (Its serpent is loose: hyeonmu.js.)"""
-    plates = []; old = S._hexplate
-    def plate(B, p, *a): n = bone(f"lid{len(plates)}", "heave", p); plates.append((n, np.array(p, float))); old(n, p, *a)
-    S._hexplate = plate
-    try: mo = S.MODELS["black_tortoise"]["fn"]()
-    finally: S._hexplate = old
-    B_ = S.BONES
-    for n in ("coil", "rear", "shead", "sjaw"): B_.pop(n, None); mo.pop(n, None)
-    for n in [n for n in B_ if B_[n]["parent"] == "root" and n != "heave"]: B_.pop(n); mo.pop(n, None)      # (the clods of its old rising: timed for another art)
-    r = np.random.default_rng(77); C = V_(0, 21, 0); A = V_(25, 18, 30); LOOSE = 5.15
-    for k in range(16):                                              # a course of great plates standing round its rim, the first to come up
-        a = math.radians(22.5 * k + 11); o = V_(math.sin(a), 0.34, -math.cos(a)); p = C + A * o * V_(1.0, 1, 1.0); n = D.unit((p - C) / A ** 2); z = D.unit(UP - (UP @ n) * n); b = bone(f"lid{len(plates)}", "heave", p); plates.append((b, p)); old(b, p, np.stack([np.cross(n, z), n, z], axis=1), 6.4, 2.8, 1.1)
-    for k, (b, p) in enumerate(plates):                              # a horn of stone to every plate, bowed back toward the tail: the taller, the nearer the crown
-        n = D.unit((p - C) / A ** 2); h = max(0.0, (p[1] - C[1]) / A[1])
-        if h < 0.75 and k % 2: continue                              # (room between them for the shell to be seen, and for the serpent to lie)
-        g = (0.42 if h < 0.5 else 0.5) if h < 0.75 else (0.95, 1.15, 1.25, 1.1, 0.9)[k % 5]; o = D.unit(n + V_(0, 0, 0.55)); t = D.unit(np.cross(o, V_(0, 0, 1)) + V_(1e-3, 0, 0))
-        chain(b, p + n * 2, o, t, np.array([6.4, 5.4, 4.2, 2.8, 1.3]) * g, np.array([6.0, 5.0, 3.8, 2.6, 1.3]) * g, np.array([4.6, 4.6, 4.4, 4, 3.4]) * g, 0, 0, ("ink", "rock", "scute", "jade", "pale")); chain(b, p + n * 2 + D.unit(np.cross(n, t)) * 3.4 * g, o, t, np.array([3, 2.2, 1.1]) * g, np.array([3, 2.2, 1.1]) * g, np.array([4, 3.6, 3]) * g, 0, 0, ("rock", "scute", "jade"))
-    rear = f"({ease(3.85, 4.45)} * (1 - {ease(4.5, 4.68)}))"; hit = f"math.sin(math.clamp(({T} - 4.68) / 0.5, 0, 1) * 180)"; roar = f"({ease(1.55, 1.8)} * (1 - {ease(2.4, 2.8)}))"; stand = ease(1.3, 1.95); crush = f"{ease(4.5, 4.68)}"
-    mo["root"] = {"position": [0, 0, 0]}
-    mo["heave"] = {"position": [0, f"-14 * (1 - {stand}) - 13 * {crush} - 2.0 * {hit} - 84 * {ease(5.4, 6.65)}", 0], "rotation": [f"-25 * {rear} + 4 * {hit}", 0, f"math.sin({T} * 1700) * 1.1 * (1 - {ease(1.0, 1.9)})"]}
-    q = ease(0.62, 1.05); mo["body"] = {"scale": [f"math.max(0.001, {q})"] * 3}                       # (what is under the plates is there once they have closed)
-    out = ease(1.12, 1.5); mo["neck"] = {"position": [0, f"-6 * (1 - {out})", f"24 * (1 - {out})"], "rotation": [f"14 * {rear} - 18 * {roar}", f"math.sin({T} * 90) * 8", 0]}; mo["head"] = {"rotation": [f"-10 * {rear} - 8 * {roar} + 4 * math.sin({T} * 140)", 0, 0]}; mo["tjaw"] = {"rotation": [f"26 * {roar} + 22 * {rear}", 0, 0]}
-    t_ = mo["tail"] = {"position": [0, 0, f"-26 * (1 - {out})"], "rotation": [0, f"math.sin({T} * 200) * 14", 0]}
-    for n, sx, sz in (("legLF", 1, -1), ("legRF", -1, -1), ("legLB", 1, 1), ("legRB", -1, 1)): mo[n] = {"position": [f"{-sx * 12} * (1 - {out})", 0, f"{-sz * 12} * (1 - {out})"], "rotation": [f"-46 * {rear}" if sz < 0 else f"22 * {rear}", 0, (f"{-sx * 10} * {rear} + " if sz < 0 else "") + f"{sx * 34} * {crush}"]}
-    for k, (b, p) in enumerate(plates):                              # rim first, crown last: up, over, and home with a knock
-        h = (p[1] - C[1]) / A[1]; u = D.unit(V_(p[0], 0, p[2]) + V_(0, 0, 1e-3)); t0 = 0.02 + 0.62 * max(0, h - 0.3) + 0.012 * (k * 7 % 16); q = f"math.clamp(({T} - {t0:.3f}) / 0.46, 0, 1)"; e = f"({q} * {q} * (3 - 2 * {q}))"; d = 34 + 26 * h
-        t1 = LOOSE + r.uniform(0, 0.55) * (1.3 - h); g = f"math.max(0, {T} - {t1:.3f})"; v = r.uniform(26, 44)
-        mo[b] = {"position": [f"{u[0] * d:.1f} * (1 - {e}) + {u[0] * v:.1f} * {g}", f"{-(p[1] + 22):.0f} * (1 - {e}) + {46 + 34 * h:.0f} * math.sin(180 * {e}) + {r.uniform(30, 60):.0f} * {g} - 190 * {g} * {g}", f"{u[2] * d:.1f} * (1 - {e}) + {u[2] * v:.1f} * {g}"],
-                 "rotation": [f"{u[2] * 150:.0f} * (1 - {e}) + {r.uniform(-150, 150):.0f} * {g}", 0, f"{-u[0] * 150:.0f} * (1 - {e}) + {r.uniform(-150, 150):.0f} * {g}"]}
+@model("stone_eye", 3.7, dict(HM, amber=rgb("7a4a08 a86c10 d89a1c f2c440 ffe88a"), basalt=rgb("0b0f12 12181c 1b2429 27343a 3a4b51")), lit=("amber", "eye", "jade", "pale", "gold"))
+def stone_eye():
+    """The Serpent's eye, three blocks across the half: lids of lapped scale that draw back above and below; an iris of amber fibres; a pupil that is only a slit. It opens, narrows, blinks once, looks on, and shuts."""
+    mo = {}; r = np.random.default_rng(8); bone("root", None, (0, 0, 0)); R = 46.0; ball_ = bone("ball", "root", (0, 0, 0)); front = V_(0, 0, -1)
+    def sph(a, b): return V_(math.sin(a) * math.cos(b), math.sin(b), -math.cos(a) * math.cos(b))
+    for j in range(-4, 5):                                           # the ball: dark, veined with jade toward the rim
+        b = math.radians(19 * j); n = max(4, int(round(18 * math.cos(b))))
+        for i in range(n):
+            a = 2 * math.pi * i / n; o = sph(a, b); box(ball_, o * (R - 5), (2 * math.pi * R * math.cos(b) / n * 1.12, 16.5, 9), D.frame_of(o, UP) @ np.eye(3), "ink" if o @ front > 0.2 else "basalt")
+    for ring_, (rad, m, w) in enumerate(((36, "scute", 6), (31.5, "jade", 4), (26, "amber", 8), (18.5, "gold", 7), (11.5, "amber", 7))):      # the iris, ring within ring, standing out like a lens
+        for i in range(24): a = 2 * math.pi * i / 24; u = V_(math.cos(a), math.sin(a), 0); z = -math.sqrt(R * R - rad * rad) - 1.2 - 0.8 * ring_; ln = w + (i % 3) * 1.6; box(ball_, u * rad + V_(0, 0, z), (ln, 2 * math.pi * rad / 24 * 1.1, 4), np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1.0]]), ("eye" if i % 2 else m) if m == "amber" else m)
+    sl = bone("slit", ball_, (0, 0, -R)); [box(sl, (0, 7.4 * k, -R - 4.6 + 0.09 * k * k), (12.5 - 0.40 * k * k, 8.2, 5), np.eye(3), "ink") for k in range(-5, 6)]; [box(sl, (0, 6.6 * k, -R - 6.8 + 0.09 * k * k), (max(0.8, 3.2 - 0.22 * k * k), 7.4, 3), np.eye(3), "jade") for k in range(-3, 4)]; [box(ball_, V_(-14, 15, -R - 4) + V_(q * 4, -q * 3, 0), (6 - 2 * q, 5 - 1.5 * q, 3), np.eye(3), "pale") for q in range(2)]      # (a light in it)
+    open_ = f"({ease(0.10, 0.42)} * (1 - {ease(3.15, 3.42)}) * (1 - 0.92 * math.sin(math.clamp(({T} - 1.62) / 0.26, 0, 1) * 180)))"
+    mo[sl] = {"scale": [f"1.9 - 1.35 * {ease(0.35, 0.8)} + 0.7 * {ease(3.0, 3.3)} + 0.07 * math.sin({T} * 700)", 1, 1]}; mo[ball_] = {"rotation": [f"2 * math.sin({T} * 210)", f"3 * math.sin({T} * 160)", 0]}
+    for sg, nm in ((1, "lidU"), (-1, "lidD")):                       # the lids: courses of scale from the lash to the brow, each lapped over the next, horned at the edge
+        b_ = bone(nm, "root", (0, 0, 0)); mo[b_] = {"rotation": [f"{-sg * 80} * {open_}", 0, 0]}
+        for j in range(6):
+            b = math.radians(5 + 15.5 * j) * sg; n = max(3, int(round(11 * math.cos(b))))
+            for i in range(n):
+                a = math.radians(-96 + 192 * (i + 0.5) / n); o = sph(a, b); w = math.radians(192) / n * R * math.cos(b) * 1.2; F = D.frame_of(o, UP); box(b_, o * (R + 6 + 0.7 * (5 - j)), (w, 14.5, 5.5), F, ("scute", "moss", "scute")[(i + j) % 3]); box(b_, o * (R + 9.4 + 0.7 * (5 - j)), (w * 0.62, 8, 2.6), F, "moss" if (i + j) % 2 else "rock")
+                if j == 0: box(b_, sph(a, b * 0.2) * (R + 9), (w * 1.02, 4.4, 6), F, "jade"); i % 2 == 0 and chain(b_, sph(a, b) * (R + 9), o * 0.8 + UP * sg * 0.55, UP, (5, 3.6, 1.6), (5, 3.6, 1.6), (6, 6, 6), 0, 0, ("rock", "claw", "pale"))
+    mo["root"] = {"position": [0, f"5 * math.sin({T} * 120)", 0]}
     return mo
 
-COLOSSI = ("great_wave", "tiger_ridge", "ember_sun", "hex_field", "shell_tortoise", "storm_bolt")
-NAMES = {"great_wave": ("The Great Wave", "청룡의 대해일"), "storm_bolt": ("The Dragon's Lightning", "청룡의 벼락"), "tiger_ridge": ("Ridge of Claws", "백호의 산맥"), "ember_sun": ("The Sun's Egg", "주작의 태양"), "hex_field": ("Field of the Shell", "현무의 육각 대지"), "shell_tortoise": ("The Living Shell", "현무의 등껍질")}
+@model("stone_patch", 1.9, HM, lit=("jade", "pale", "gold"))
+def stone_patch():
+    """Ground that has been looked at: it cracks into six-sided flags, which start up crooked, stand, and settle."""
+    mo = {}; r = np.random.default_rng(13); bone("root", None, (0, 0, 0)); a_ = 13.0
+    for i in range(-2, 3):
+        for j in range(-2, 3):
+            R = max(abs(i), abs(j), abs(i + j))
+            if R > 2: continue
+            x, z = a_ * (i + j / 2) * 1.02, a_ * j * 0.883; h = 7 - 1.6 * R + r.uniform(-1, 2.4); u = V_(x, 0, z); ax = D.unit(UP + u * 0.006 + V_(r.uniform(-0.12, 0.12), 0, r.uniform(-0.12, 0.12))); F = D.frame_of(ax, V_(1, 0, 0.1)); F = np.stack([F[:, 0], F[:, 2], -F[:, 1]], axis=1); p = V_(x, 0, z); b = bone(f"flag{i + 2}_{j + 2}", "root", p)
+            disc(b, p + ax * (h / 2 - 5), a_ * 0.50, h + 10, ("rock", "scute", "rock")[(i - j) % 3], 3, F); disc(b, p + ax * (h + 0.4), a_ * 0.40, 1.8, "rock", 3, F); (i + 2 * j) % 3 == 0 and disc(b, p + ax * (h + 1.2), a_ * 0.17, 1.4, "jade", 3, F)
+            t0 = 0.03 + 0.05 * R + r.uniform(0, 0.05); mo[b] = {"position": [0, f"-{h + 13:.0f} * (1 - {up(t0, t0 + 0.2, 0.25)}) - {h + 13:.0f} * {ease(1.2 + 0.08 * R, 1.82)}", 0]}
+    return mo
+
+CRUST = dict(HM, slate=rgb("3c4348 50595e 667074 7f898b 9aa3a2"))
+def crust(mo_of):
+    """Stone grown up over whoever stands there, two blocks high: plate on plate from the feet to the crown."""
+    mo = {}; r = np.random.default_rng(21); bone("root", None, (0, 0, 0))
+    for lv in range(6):
+        y = 1 + 6.0 * lv; rad = (8.6, 7.8, 7.4, 7.8, 6.6, 4.2)[lv]; n = (7, 6, 6, 6, 5, 4)[lv]
+        for i in range(n):
+            a = 360 / n * (i + 0.5 * (lv % 2)) + r.uniform(-9, 9); o, t = about(a); p = o * rad + V_(0, y, 0); b = bone(f"crust{lv}_{i}", "root", p); d = D.unit(UP - o * (0.05 + 0.10 * lv * (lv > 3))); g = r.uniform(0.85, 1.25); m = ("slate", "rock", "slate", "scute")[(i + lv) % 4]
+            chain(b, p - V_(0, 2, 0), d, t, np.array([8.6, 8.2, 5.2]) * g, np.array([4.4, 4.2, 3.0]) * g, np.array([4, 4.4, 3.2]) * g, 0, 0, (m, m, "slate")); box(b, p + o * 2.2 * g + UP * 1.4, (4.4 * g, 4.8 * g, 1.6), D.frame_of(UP, o), "slate" if m != "slate" else "rock"); i % 3 == lv % 3 and box(b, p + o * 2.9 * g + UP * 1.2, (1.0, 6.4 * g, 1.0), roll(r.uniform(-30, 30)), "jade")
+            mo[b] = mo_of(lv, i, o, p, r)
+    return mo
+@model("stone_crust", 7.0, CRUST, lit=("jade",))
+def stone_crust(): return crust(lambda lv, i, o, p, r: {"scale": f"math.max(0.001, {up(0.02 + 0.11 * lv + 0.012 * i, 0.16 + 0.11 * lv + 0.012 * i, 0.25)})"})
+@model("crust_burst", 1.5, CRUST, lit=("jade",))
+def crust_burst():
+    """The same stone, struck: every plate of it flies its own way, turning, and goes down through the ground."""
+    def go(lv, i, o, p, r): v = o * r.uniform(46, 96) + V_(r.uniform(-14, 14), 0, r.uniform(-14, 14)); u = r.uniform(60, 130) + 10 * lv; w = r.uniform(-420, 420, 3); return {"position": [f"{v[0]:.0f} * {T}", f"{u:.0f} * {T} - 165 * {T} * {T}", f"{v[2]:.0f} * {T}"], "rotation": [f"{x:.0f} * {T}" for x in w]}
+    return crust(go)
+
+COLOSSI = ("great_wave", "tiger_ridge", "ember_sun", "hex_field", "stone_eye", "storm_bolt")
+NAMES = {"great_wave": ("The Great Wave", "청룡의 대해일"), "storm_bolt": ("The Dragon's Lightning", "청룡의 벼락"), "tiger_ridge": ("Ridge of Claws", "백호의 산맥"), "ember_sun": ("The Sun's Egg", "주작의 태양"), "hex_field": ("Field of the Shell", "현무의 육각 대지"), "stone_eye": ("Eye of Stone", "석화의 눈"), "stone_patch": ("Petrified Ground", "굳은 땅"), "stone_crust": ("Turned to Stone", "석화"), "crust_burst": ("Shattered Stone", "부서진 돌")}

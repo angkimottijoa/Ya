@@ -383,8 +383,8 @@ function azureDragon(player, st, cur, h, th, base) {
         } catch { seg = null; }
         if (seg) {
           links.push(seg); head++;
-          for (let q = 1; q <= 26; q++) after(q, () => {                                    // unfurling, then narrowing away
-            try { if (!alive(seg)) return; if (q === 26) { seg.remove(); return; } seg.setProperty("bw:wid", Math.min(1, 0.35 + q * 0.16) * Math.min(1, (26 - q) / 10)); } catch { /* gone */ }
+          for (let q = 1; q <= 24; q++) after(q, () => {                                    // unfurling; and at the end it breaks up into spray
+            try { if (!alive(seg)) return; if (q === 24) { motes(dim, "jw", "burst", seg.location, { n: 5, r: 1.2, size: 0.32, life: 0.8, up: -4 }); seg.remove(); return; } seg.setProperty("bw:wid", Math.min(1, 0.35 + q * 0.16)); } catch { /* gone */ }
           });
         }
       }

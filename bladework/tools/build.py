@@ -19,7 +19,32 @@ for d in (os.path.join(BP, "items"), os.path.join(BP, "recipes"), os.path.join(R
           os.path.join(RP, "render_controllers"), os.path.join(RP, "animation_controllers"), os.path.join(RP, "ui"), os.path.join(ROOT, "RP_joints")):
     shutil.rmtree(d, ignore_errors=True)
 
+def undwindle(data):
+    """Nothing goes by growing small (작아지며 사라지는 것은 없다): the factors that shrink a particle as it ages are taken out of its size; where its picture does not come apart of itself, it dims."""
+    import re
+    p = data["particle_effect"]; c = p["components"]; b = c.get("minecraft:particle_appearance_billboard"); n = p["description"]["identifier"]
+    if not b or n in ("bw:trail_line", "bw:el_lance"): return
+    old = json.dumps(b["size"]); out = []
+    for s in b["size"]:
+        if not isinstance(s, str): out.append(s); continue
+        s = s.replace(" ", ""); i = 0
+        while True:                                                  # a factor (c-k*..age..), c and k plain numbers
+            m = re.compile(r"\*?\((?:1|1\.\d+)-(?=(?:[\d.]+\*|variable\.particle_age))").search(s, i)
+            if not m: break
+            j = m.start() + (s[m.start()] == "*"); d = 0; e = j
+            while True:
+                d += (s[e] == "(") - (s[e] == ")"); e += 1
+                if d == 0: break
+            f = s[j:e]
+            if "particle_age" in f and "+" not in re.sub(r"\(variable\.d0[^)]*\)", "", f): s = s[:m.start()] + s[e:]
+            else: i = e
+        s = re.sub(r"\*\(variable\.particle_age/variable\.particle_lifetime<0\.55\?.*0\.33\)\)$", "", s).replace("*math.min(1,(variable.life-variable.particle_age)*3)", ""); out.append(s)
+    b["size"] = out
+    if json.dumps(out).replace(" ", "") == old.replace(" ", "") or p["description"]["basic_render_parameters"]["material"] == "particles_alpha": return
+    t = c.setdefault("minecraft:particle_appearance_tinting", {"color": [1, 1, 1, 1]})
+    if isinstance(t["color"], list) and (len(t["color"]) < 4 or t["color"][3] == 1): t["color"] = [*t["color"][:3], "1-math.pow(math.clamp(variable.particle_age/variable.particle_lifetime,0,1),3)"]
 def write(path, data):
+    if isinstance(data, dict) and "particle_effect" in data: undwindle(data)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         if isinstance(data, str): f.write(data)

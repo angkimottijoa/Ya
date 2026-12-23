@@ -298,8 +298,8 @@ export function stream(dim, a, b) {
         seg.setProperty("bw:phase", phi % 360 - 90); seg.setProperty("bw:v", (s0 / 20) % 1); seg.setProperty("bw:wid", 0.35);
       } catch { seg = null; }
       if (!seg) return;
-      for (let q = 2; q <= 22; q += 2) system.runTimeout(() => {                     // unfurling, then narrowing away
-        try { if (!alive(seg)) return; if (q === 22) { seg.remove(); return; } seg.setProperty("bw:wid", Math.min(1, 0.35 + q * 0.16) * Math.min(1, (22 - q) / 10)); } catch { /* gone */ }
+      for (let q = 2; q <= 22; q += 2) system.runTimeout(() => {                     // unfurling; and at the end it breaks up into flakes
+        try { if (!alive(seg)) return; if (q === 22) { motes(dim, "jf", "burst", seg.location, { n: 5, r: 1.1, size: 0.3, life: 0.8, up: 2 }); seg.remove(); return; } seg.setProperty("bw:wid", Math.min(1, 0.35 + q * 0.16)); } catch { /* gone */ }
       }, q);
       if (i % 2 === 0) flames(dim, add(mid, V(-0.2, -0.2, -0.2)), V(0.4, 0, 0), V(0, 0.4, 0.4), 2, { size: 0.1, life: 0.4, v: V(0, 1.2, 0), j: 0.6, rise: 1.5 });
     }, Math.floor(i / 3));                                                            // (rolling out over a tick or two)
