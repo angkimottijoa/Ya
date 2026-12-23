@@ -85,21 +85,20 @@ def quiet(out, theme="ink"):                              # the restrained dress
     def box(w, h, c, a, line=None): o = over(none(h, w), c, a); e = np.ones((h, w)); e[1:-1, 1:-1] = 0; return over(o, line, e) if line else o
     steps = lambda v, n: np.round(v * n) / n
     o = picture(960, 600, mount=0); lum = (o[..., :3] * (.3, .59, .11)).sum(-1); v = np.clip((lum - .05) / .30, 0, 1); y = np.linspace(0, 1, 600)[:, None]      # the sea: only the long lines of its back, barely there
-    g = 13 + v * (6 + 22 * np.clip((y - .5) * 2.4, 0, 1)); o[..., :3] = g[..., None] * np.array((1, 1, 1.02)) / 255; save("picture", dots(o, 2, 2))
-    save("sheet", over(none(4, 4), (8, 8, 9), 1)); save("veil", over(none(4, 4), (13, 13, 14), 1)); save("sheet_head", none(4, 4)); save("foot", over(none(4, 4), (8, 8, 9), 1)); save("paper", box(12, 12, BASE, .98, UP), 3); save("dim", over(none(4, 4), (0, 0, 0), .6))
+    g = 12 + v * (3 + 13 * np.clip((y - .5) * 2.4, 0, 1)); o[..., :3] = g[..., None] * np.array((1, 1, 1.02)) / 255; save("picture", dots(o, 2, 2))
+    save("sheet", over(none(4, 4), (8, 8, 9), 1)); save("veil", over(none(4, 4), (13, 13, 14), 1)); f = none(16, 4); f[..., :3] = np.array((8, 8, 9)) / 255; f[..., 3] = np.linspace(0, 1, 16)[:, None]; save("foot_fade", f); save("foot", over(none(4, 4), (8, 8, 9), 1)); save("paper", box(12, 12, BASE, .98, UP), 3); save("dim", over(none(4, 4), (0, 0, 0), .6))
     for n in ("rule", "rule_ink"): save(n, over(none(1, 4), (255, 255, 255), .10))
     for n in ("tab_hot", "row_hot"): save(n, over(none(4, 4), PALE, .07))
-    def dyed(w, h, lo=(33, 45, 68), hi=(62, 86, 124)):    # what is chosen: indigo, deeper towards its far end, a lighter thread along the top
-        o = none(h, w); t = steps(np.linspace(1, 0, w) ** 1.3, 10)[None, :, None]; o[..., :3] = (np.array(lo) * (1 - t) + np.array(hi) * t) / 255; o[..., 3] = 1; o[0, :, :3] = np.clip(o[0, :, :3] * 1.32, 0, 1); o[-1, :, :3] *= .72; return o
-    save("pri", dyed(150, 23, (46, 64, 94), (70, 97, 139))); save("pri_hot", dyed(150, 23, (62, 86, 124), (90, 121, 168))); save("pri_down", dyed(150, 23, (32, 44, 66), (50, 70, 102)))
-    save("tab_on", dyed(84, 25)); save("row_on", dyed(168, 30))
-    for n, c, a in (("btn", FILL, 1), ("btn_hot", UP, 1), ("btn_down", (62, 86, 124), 1), ("pale", PALE, 1), ("dng", FILL, 1), ("dng_hot", RED, 1), ("say", BASE, .86), ("say_hot", (50, 70, 102), 1), ("tile", FILL, .92), ("slot", FILL, .92), ("sq", FILL, .0), ("sq_hot", UP, 1)): save(n, box(12, 12, c, a), 3)
-    save("tile_on", box(12, 12, (44, 61, 90), 1, (104, 134, 178)), 3)
+    for n, c in (("pri", (47, 63, 92)), ("pri_hot", (60, 79, 114)), ("pri_down", (36, 48, 71))): save(n, over(none(4, 4), c, 1))      # the one colour of a window: the button to be pressed
+    f = none(4, 128); f[..., :3] = np.array(PALE) / 255; f[..., 3] = .13 * (1 - np.linspace(0, 1, 128)[None, :]) ** 1.2; save("tab_on", f); save("row_on", over(none(4, 4), (38, 39, 43), 1))      # where one is: a breath of light, no colour
+    for k in range(21): f = over(none(2, 120), (255, 255, 255), .13); f[:, :6 * k, :] = (*(c / 255 for c in PALE), 1); save(f"meter_{k}", f)
+    for n, c, a in (("btn", FILL, 1), ("btn_hot", UP, 1), ("btn_down", (60, 61, 66), 1), ("pale", PALE, 1), ("dng", FILL, 1), ("dng_hot", RED, 1), ("say", BASE, .86), ("say_hot", (47, 63, 92), 1), ("tile", FILL, .92), ("slot", FILL, .92), ("sq", FILL, .0), ("sq_hot", UP, 1)): save(n, box(12, 12, c, a), 3)
+    save("tile_on", box(12, 12, (40, 41, 45), 1, PALE), 3)
     for n, c in (("cell", None), *((f"cell_r{r}", c) for r, c in RARE.items())):
         o = box(40, 40, FILL, .92)
         if c: e = np.zeros((40, 40)); e[-2:] = 1; o = over(o, mixc(c, (150, 150, 150), .15), e)
         save(n, o)
-    e = np.zeros((44, 44)); e[1, 1:-1] = e[-2, 1:-1] = e[1:-1, 1] = e[1:-1, -2] = 1; f = np.zeros((44, 44)); f[2:-2, 2:-2] = 1; save("cell_on", over(none(44, 44), PALE, e)); save("cell_lit", over(none(44, 44), (50, 70, 103), f))
+    e = np.zeros((44, 44)); e[1, 1:-1] = e[-2, 1:-1] = e[1:-1, 1] = e[1:-1, -2] = 1; f = np.zeros((44, 44)); f[2:-2, 2:-2] = 1; save("cell_on", over(none(44, 44), PALE, e)); save("cell_lit", over(none(44, 44), (52, 54, 60), f))
     for n in ("i_x", "i_back", "i_go"): p = os.path.join(out, n + ".png"); a = np.asarray(Image.open(p), float) / 255; m = (a[..., :3].mean(-1) > .4) & (a[..., 3] > .5); save(n, over(none(*m.shape), PALE, m * 1.0))
     t = steps(np.clip(np.linspace(0, 1, 160) * 2.4, 0, 1) ** 1.1, 24)[:, None]; save("wash", over(none(160, 8), (8, 8, 9), np.repeat(t, 8, 1) * .92)); y, x = np.mgrid[0:32, 0:128]; save("stand", over(none(32, 128), (0, 0, 0), steps(np.clip(1.05 - np.hypot(x / 63.5 - 1, y / 15.5 - 1), 0, 1), 5) * .6))
 def mixc(a, b, t): return tuple(a[k] + (b[k] - a[k]) * t for k in range(3))

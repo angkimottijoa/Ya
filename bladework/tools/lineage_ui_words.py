@@ -92,6 +92,14 @@ WORDS += [
     (M, "lines.push(`\\n§e§l${J.PATHS[path]?.name ?? \"\"} 스킬§r\\n`);", "", 1), (M, "lines.push(`§f${KT[s.key] ?? \"\"} §l${s.name}§r §7Lv.${s.lv} · 대기", "lines.push(`\\n§l§f${KT[s.key] ?? \"\"} ${s.name} §7Lv.${s.lv}§r\\n§7대기", 1),
     ("scripts/ui.js", 'add(this.sel.doll ? "[S][P]" : "[S]", this.sel, null)', 'add((this.sel.doll ? "[S][P]" : "[S]") + KIT.long(this.sel.text), this.sel, null)', 1), ("scripts/rpgform.js", "text: KIT.label(x.text) } : x));", "text: KIT.label(x.text) } : x.mark === \"[S]\" ? { ...x, mark: `[S]${KIT.long(x.text)}` } : x));", 1),
     (Q, "`${col}${c.label}${tag}\\n§f${c.title}${prog}`", "`${col}${c.label}${prog.replace(\"§8\", \"\")}${tag}\\n§f${c.title}`", 1),
+    # what an arrow or a bracket used to say
+    (M, ': ICON(gear.icon); }', ': ICON("slot_" + (gear.kind === "artifact" ? "relic" : gear.id)); }', 1), (M, '{ id: "vchest", name: "가상 상자", icon: "bag"', '{ id: "vchest", name: "가상 상자", icon: "misc"', 1),
+    (R, '${i === t ? "▶ " : ""}', "", 1), (R, "`공적 ${fmtN(needOf(i))}`}${T.flag", "i === t ? \"지금 등급\" : `공적 ${fmtN(needOf(i))}`}${T.flag", 1), (R, "`${p.name} ${perk(p, \"title\")}`", "TIERS[t].name", 1),
+    (R, '(x.id === eq ? "§d▶ " : "§f")', '"§f"', 1), (R, "」§r\\n§7${x.desc}`", "」§r\\n§7${x.id === eq ? \"쓰는 중 · \" : \"\"}${x.desc}`", 1), (R, "out.push(`§c던전§7: ", "out.push(`§7던전: ", 1),
+    (M, '`${active ? "§d▶ " : ""}${marks}', "`${marks}", 1), (M, "\\n§7${x.sub ?? \"\"} · ${dist", "\\n§7${active ? \"안내 중 · \" : \"\"}${x.sub ?? \"\"} · ${dist", 1),
+    (M, 'lore.join("\\n")', '(fmtd ? KIT.unwrap(lore) : lore).join("\\n")', 1),
+    (M, "§r\\n§7${own && own.id !== p.id ? `주인: ${own.name}` : LINES[id].ident}`", "§r${own && own.id !== p.id ? `\\n§7${own.name}` : \"\"}`", 1), (Q, 'c.primary ? " §e★추적" : ', "", 1),
+    ("scripts/explore.js", '${goals.map((g) => `${g.name} ${g.dist}m`).join(" · ")}', '${goals.slice(0, 2).map((g) => `${g.name} ${g.dist}m`).join(" · ")}', 1),
     # the words of the quest beside the game
     ("scripts/hud.js", "return rt(\"quest:\", mark, wrapHud(txt) + QHINT);", "return rt(\"quest:\", mark, wrapHud(KIT.tally(txt)) + QHINT);", 1), ("scripts/hud.js", 'import { data, xpNeed,', 'import * as KIT from "./uikit.js";\nimport { data, xpNeed,', 1),
 ]
