@@ -102,8 +102,8 @@ function reveal(player, st, dim, mid, f, r, fit, ticks) {
 
 const LINE = 5, DARK = 40, IN = 46, FIRST = 84, STILL = 144, OUT = 158, HOME = 170, SHUTS = 222, OVER = 266;      // (ticks: the sword comes down, and the air is parted; it goes dark; they are within; the cuts begin, and stop; the dragon goes through; they are back, and it comes out after them, takes what is there, and goes in again; and it shuts)
 const GATE = [-15.6, 16.2];                                            // (the crack in the wall of its space that it comes out of: to the right, and on; as flightmove.py GATE)
-// Its way when it is back in the world, from the foot of the scar (to the right, up, toward the wielder; blocks): out through the scar, over what lies there, up over the wielder, about, and down on them, and in again
-const LOOSE = [[0, 7, -7], [0, 7, -2], [0, 6.6, 3], [-0.8, 6.2, 8], [-3, 8.6, 14], [-7.5, 12.4, 17], [-12, 14.4, 12], [-11.5, 13.2, 5.5], [-6.5, 9.6, 3.4], [-2, 4.6, 3.6], [0.2, 1.9, 2.4], [0.3, 2.6, -1.5], [0, 4.4, -7], [0, 5, -14], [0, 5, -22], [0, 5, -30], [0, 5, -38]];
+// Its way when it is back in the world, from the foot of the scar (to the right, up, toward the wielder; blocks): out through the scar, over what lies there, up over the wielder, about, and down on them, and in again: and once through it is gone into the deep, not to be seen from behind either
+const LOOSE = [[0, 7, -0.6], [0, 6.9, 0.6], [0, 6.6, 3], [-0.8, 6.2, 8], [-3, 8.6, 14], [-7.5, 12.4, 17], [-12, 14.4, 12], [-11.5, 13.2, 5.5], [-6.5, 9.6, 3.4], [-2, 4.6, 3.6], [0.2, 1.9, 2.4], [0.3, 1.9, -1.2], [0.1, 1.6, -5], [0, -1.5, -9.5], [0, -8, -13.5], [0, -17, -16], [0, -27, -17.5], [0, -38, -18]];
 /** The point `s` blocks along LOOSE (drawn as one even curve), and how long the whole of it is. */
 const loose = (() => {
   const c = (i, t) => [0, 1, 2].map(k => { const q = j => LOOSE[Math.max(0, Math.min(LOOSE.length - 1, j))][k], a = q(i - 1), b = q(i), d = q(i + 1), e = q(i + 2); return 0.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t); });
@@ -126,7 +126,7 @@ export function blackCollapse(player, st, h, base) {
   // (straight down through the air, every one of them, as the great one is)
   const slit = (p, size) => { const d = sub(eye(), p); spawn3d(dim, "black_cut", p, size, { yaw: yawOf({ x: d.x, z: d.z }) + rnd(-20, 20), roll: 90 + rnd(-9, 9) }); };
   let tear = null, gate = null, L = null, run = 0, pace = 0, D = null, W = null, mid = null, way = null, inner = null, k = 0, n = 0, turn = 0, taken = [], stays = []; const drop = e => { try { if (e?.isValid) e.remove(); } catch { /* gone */ } };
-  let struck = false; const STRIKES = 58, loosed = s => { const [a, y, b] = loose(s); return { x: rent.x + (r.x * a - f.x * b) * fit, y: rent.y + y * fit, z: rent.z + (r.z * a - f.z * b) * fit }; };
+  let struck = false; const STRIKES = 52, loosed = s => { const [a, y, b] = loose(s); return { x: rent.x + (r.x * a - f.x * b) * fit, y: rent.y + y * fit, z: rent.z + (r.z * a - f.z * b) * fit }; };
   const foes = () => [...taken, ...stays].filter(alive), here = () => (mid ? foes() : about());
   const beats = []; for (let t = FIRST, gap = 12; t < STILL; t += Math.max(2, Math.round(gap)), gap *= 0.80) beats.push(t);      // (each sooner after the last)
   const end = () => { W?.home(rent, null); D?.remove(); L?.remove(); drop(gate); drop(inner); drop(way); drop(tear); hush(player, false); };
@@ -181,7 +181,7 @@ export function blackCollapse(player, st, h, base) {
       grand(dim, "jb", { ...q, y: q.y + 6 * fit }, 9 * fit); motes(dim, "jb", "rubble", q, { n: 16, sp: 10, size: 0.42, life: 1.2 }); spawn3d(dim, "black_scales", { ...q, y: q.y + 6 * fit }, 1.9 * fit, { yaw: rnd(0, 360) });
     }
     if (L && k > HOME + 3) {                                          // over them, about over the wielder's head, and down; and in where it came from
-      const t = k - HOME - 3; pace += ((t < 20 ? 2.0 - 0.02 * t : Math.min(2.7, 1.6 + 0.09 * (t - 20))) - pace) * (t < 4 ? 0.5 : 0.22); run += pace; L.gape = run > 34 && run < 62 ? 0.95 : Math.max(0.25, 0.9 - t * 0.05); L.go(loosed(run));
+      const t = k - HOME - 3; pace += ((t < 20 ? 2.0 - 0.02 * t : Math.min(2.7, 1.6 + 0.09 * (t - 20))) - pace) * (t < 4 ? 0.5 : 0.22); run += pace; L.gape = run > 28 && run < 56 ? 0.95 : Math.max(0.25, 0.9 - t * 0.05); L.go(loosed(run));
       if (k % 2) motes(dim, "jb", "smoke", L.body(0.1), { n: 1, r: 0.8, h: 0.8, size: 0.7, life: 0.9 }); if (k % 4 === 0) motes(dim, "jb", "burst", L.body(rnd(0.1, 0.7)), { n: 5, r: 1.8, size: 0.3, life: 0.7, up: 0.4 });
       if (!struck && run > STRIKES) { struck = true; const g2 = onGround(dim, add(rent, f, -2.4 * fit), 5); sfx(player, "bw.el_roar", 0.9, 0.6); boom(dim, g2, 0.4); sfx(player, "bw.clash", 1, 0.25); shake(player, 1.5, 0.6); rift(player, dim, g2, 1.3 * fit, 8 * fit); motes(dim, "jb", "fall", g2, { n: 30, dur: 1.4, r: 6, h: 7, size: 0.3 }); for (const e of new Set([...foes(), ...h.near({ ...g2, y: g2.y + 1 }, 5)])) if (alive(e)) h.deal(e, base * 2.2); }
     }
