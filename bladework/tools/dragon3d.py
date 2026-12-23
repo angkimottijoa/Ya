@@ -550,7 +550,8 @@ def animation():
         for leg in ("F", "H"):
             trail = lambda a: f" * (1 - 0.7 * variable.rush) + {a} * variable.rush" if azure else ""      # (flying hard, its legs lie back along it)
             bones[f"leg{leg}{n}"] = {"rotation": [f"math.sin(query.life_time * 190 - {60 if leg == 'H' else 0}) * 9{trail(44)}", 0, 0]}
-            bones[f"shin{leg}{n}"] = {"rotation": [f"math.sin(query.life_time * 190 - {100 if leg == 'H' else 40}) * 7{trail(24)}", 0, 0]}
+            bones[f"shin{leg}{n}"] = {"rotation": [f"math.sin(query.life_time * 190 - {100 if leg == 'H' else 40}) * 7{trail(45)}", 0, 0]}
+            if azure: bones[f"foot{leg}{n}"] = {"rotation": ["25 * variable.rush", 0, 0]}
     for layer, count in MANE:
         for k in range(count): bones[f"mane{layer}_{k}"] = {"rotation": [f"math.sin(query.life_time * 380 - {k * 47 + layer * 90}) * 5", f"math.cos(query.life_time * 340 - {k * 53}) * 5", 0]}
     for k in range(TAILS): bones[f"tail{k}"] = {"rotation": [f"math.sin(query.life_time * 300 - {k * 40}) * 8", f"math.cos(query.life_time * 260 - {k * 33}) * 6", 0]}

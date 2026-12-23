@@ -116,7 +116,7 @@ export class Stream {
     try { this.ent.teleport(this.head, { rotation: { x: 0, y: 0 } }); } catch { this.ent = null; return; }
     this.pitch = Math.max(-90, Math.min(90, -this.el * 57.3));
     this.set("bw:yaw", yaw); this.set("bw:pitch", this.pitch); this.set("bw:size", this.size); this.set("bw:emerge", Math.min(99, this.emerge));
-    if (this.dragon) this.set("bw:gape", this.gape); if (this.swim) { this.set("bw:bank", this.bank); this.rush = (this.rush ?? 0) + (Math.max(0, Math.min(1, (this.step - 1.1) / 1.5)) - (this.rush ?? 0)) * 0.25; this.set("bw:rush", this.rush); }      // (its legs trail, the harder it flies)
+    if (this.dragon) this.set("bw:gape", this.gape); if (this.swim) { this.set("bw:bank", this.bank); this.rush = (this.rush ?? 0) + (Math.max(0, Math.min(1, (this.step - 1.1) / 1.5)) - (this.rush ?? 0)) * 0.4; this.set("bw:rush", this.rush); }      // (its legs trail, the harder it flies)
     if (this.hist.length > 1) this.bends().forEach(([k, q], j) => { this.set(`bw:k${j}`, k); this.set(`bw:q${j}`, q); });
   }
   remove() { try { if (alive(this.ent)) this.ent.remove(); } catch { /* gone */ } this.ent = null; }
