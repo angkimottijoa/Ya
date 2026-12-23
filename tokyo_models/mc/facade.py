@@ -9,7 +9,7 @@ The wall is a few thin layers, each in one glass colour:
 Bays are counted in cells along the outline: one upright, two panes, also on curved and diagonal walls.
 
 usage: facade.py hibiya|kabukicho|hikarie <grid.npy from voxelize.py> <out_prefix>     -> <out_prefix>_blocks.npy
-       facade.py pack <out.mcpack> hibiya=<blocks.npy> kabukicho=<blocks.npy> hikarie=<blocks.npy>      (Hikarie's rules are in hikarie.py)
+       facade.py pack <out.mcpack> hibiya=<blocks.npy> kabukicho=<blocks.npy> hikarie=<blocks.npy> umeda=<blocks.npy>      (Hikarie's rules are in hikarie.py, Umeda's in umeda.py)
 """
 import sys, math, os, json, zipfile, uuid, struct
 import numpy as np
@@ -49,6 +49,12 @@ add('leaves',(70,110,45),'azalea_leaves',LEAF); add('flowers',(120,110,80),'azal
 for k,c,b in (('black_glass',(25,25,25),'black_stained_glass'),): add(k,c,b,None,'glass')                                # Shibuya Hikarie
 for k,c in dict(polished_tuff=(98,104,100),clay=(161,166,179),deepslate_tiles=(55,55,55),polished_deepslate=(72,73,73),smooth_basalt=(73,72,78),cyan_terracotta=(87,91,91),gray_terracotta=(58,42,36),bamboo_planks=(194,173,81)).items(): add(k,c)
 add('clear_glass',(205,225,228),'glass',None,'glass'); add('white_pane',B['white_glass'][3],'white_stained_glass_pane',None,'pane'); add('warped_planks',(43,104,99)); add('stone',(126,126,126)); add('plate_poplar',(149,136,126),'poplar_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':True},'plate_top'); add('light_blue_terracotta',(113,109,138)); add('mud',(60,57,61)); add('light_gray_wool',(142,142,135)); add('green_glass',(102,127,51),'green_stained_glass',None,'glass'); add('sandstone',(223,214,170),'smooth_sandstone'); add('powder',(77,81,85),'gray_concrete_powder'); add('ochre_lamp',(250,245,206),'ochre_froglight',{'pillar_axis':'y'}); add('light',(255,255,255),'light_block_15',None,'none')   # light: invisible, only brightens the rooms behind the glass
+for i in range(4):                                                                    # Umeda Sky Building
+    add(f'qst{i}',(225,225,222),'smooth_quartz_stairs',{'upside_down_bit':False,'weirdo_direction':i},f'stair{i}'); add(f'qst_gray{i}',(132,135,134),'polished_andesite_stairs',{'upside_down_bit':False,'weirdo_direction':i},f'stair{i}'); add(f'arch_gray{i}',(132,135,134),'polished_andesite_stairs',{'upside_down_bit':True,'weirdo_direction':i},f'ustair{i}')
+    add(f'qst_dark{i}',(72,73,73),'polished_deepslate_stairs',{'upside_down_bit':False,'weirdo_direction':i},f'stair{i}'); add(f'arch_dark{i}',(72,73,73),'polished_deepslate_stairs',{'upside_down_bit':True,'weirdo_direction':i},f'ustair{i}')
+add('post_dark',(72,73,73),'polished_deepslate_wall',{f'wall_connection_type_{d}':'none' for d in ('east','north','south','west')}|{'wall_post_bit':True},'post')
+add('yellow_glass',(229,229,51),'yellow_stained_glass',None,'glass')
+for k,c in dict(red_wool=(142,33,33),yellow_wool=(241,175,21),blue_wool=(45,47,143)).items(): add(k,c)
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -568,12 +574,12 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,3,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,4,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
     u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); v='.'.join(map(str,VERSION)); allb=[]; allc=[]; x0=0; at=lambda n:f'~{n or ""}'
-    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie. 1 block = 1 m. Based on PLATEAU open data (MLIT Japan)','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
+    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka). 1 block = 1 m. Based on PLATEAU open data (MLIT Japan)','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
          'modules':[{'type':'data','uuid':u('m'),'version':VERSION}]}
     icon=os.path.join(os.path.dirname(os.path.abspath(__file__)),'pack_icon.png')
     with zipfile.ZipFile(outp,'w',zipfile.ZIP_DEFLATED) as zf:
@@ -593,7 +599,11 @@ def write_pack(parts,outp):
 if __name__=='__main__':
     if sys.argv[1]=='pack': write_pack([(a.split('=')[0],np.load(a.split('=')[1])) for a in sys.argv[3:]],sys.argv[2])
     else:
-        name,path,outp=sys.argv[1:4]; F=load(path)
+        name,path,outp=sys.argv[1:4]
+        if name=='umeda':
+            sys.modules['facade']=sys.modules['__main__']; from umeda import umeda; g=umeda(path); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1][:,1:]
+            np.save(outp+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        F=load(path)
         if name=='hikarie': sys.modules['facade']=sys.modules['__main__']; from hikarie import hikarie
         g=globals()[name](F)
         ys=np.flatnonzero(g.any((0,2))); g=g[:,:ys.max()+1]; g=g[:,1:]

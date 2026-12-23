@@ -54,8 +54,7 @@ for d,q,s in D:
 def boxes(idx,lo,hi,m):
     for d,q,s in D: emit(idx,d,q,s,m,np.array(lo)/16,np.array(hi)/16)
 STAIR=[(8,0,0,16,8,16),(0,0,0,8,8,16),(0,0,8,16,8,16),(0,0,0,16,8,8)]
-SH={'carpet':[(0,0,0,16,1,16)],'lantern':[(5,1,5,11,8,11),(7,8,7,9,16,9)],'post':[(4,0,4,12,16,12)],'fence':[(6,0,6,10,16,10)],'plate':[(.1,.1,.1,15.9,3,15.9)],'plate_top':[(.1,13,.1,15.9,15.9,15.9)],
-    'chain_x':[(0,7,7,16,9,9)],'chain_y':[(7,0,7,9,16,9)],'chain_z':[(7,7,0,9,9,16)]}
+SH={'carpet':[(0,0,0,16,1,16)],'lantern':[(5,1,5,11,8,11),(7,8,7,9,16,9)],'post':[(4,0,4,12,16,12)],'fence':[(6,0,6,10,16,10)],'plate':[(.1,.1,.1,15.9,3,15.9)],'plate_top':[(.1,13,.1,15.9,15.9,15.9)]}
 for i in range(4): SH[f'ustair{i}']=[(0,8,0,16,16,16),STAIR[i]]; SH[f'stair{i}']=[(0,0,0,16,8,16),tuple(v+(8 if j in(1,4) else 0) for j,v in enumerate(STAIR[i]))]
 for k,bs in SH.items():
     m=S==k; idx=np.argwhere(m)
@@ -77,6 +76,13 @@ fn=S=='fence'; Pf=np.pad(fn|full,1)                                             
 for d,b in (((1,0,0),(10,0,7,16,0,9)),((-1,0,0),(0,0,7,6,0,9)),((0,0,1),(7,0,10,9,0,16)),((0,0,-1),(7,0,0,9,0,6))):
     m=fn&sh(Pf,d)
     for y0,y1 in ((6,9),(12,15)): boxes(np.argwhere(m),(b[0],y0,b[2]),(b[3],y1,b[5]),grid[m]-1)
+for ax in range(3):                                                              # chains: two crossed strips 3 px wide, with the holes of the real texture
+    m=S=='chain_'+'xyz'[ax]; idx=np.argwhere(m); o1,o2=[a for a in range(3) if a!=ax]
+    for u0,(p1,p2) in ((0,(1,1)),(0,(1,-1))):
+        q=np.full((4,3),.5); h=1.06/16
+        for i,(s_,t_) in enumerate(((-1,0),(1,0),(1,1),(-1,1))): q[i,ax]=t_; q[i,o1]+=s_*p1*h; q[i,o2]+=s_*p2*h
+        for w_ in ((0,1,2,3),(3,2,1,0)):
+            if len(idx): nv=np.cross(q[w_[1]]-q[w_[0]],q[w_[2]]-q[w_[0]]); quads.append(idx[:,None,:]+q[list(w_)][None]+nv/np.linalg.norm(nv)*.004); mats.append(grid[m]-1); uvs.append(np.broadcast_to(np.array([(u0/16,0),((u0+3)/16,0),((u0+3)/16,1),(u0/16,1)])[list(w_)][None],(len(idx),4,2))); cols.append(np.repeat(np.maximum(BR[tuple((idx+1).T)],0)[:,None]*.9,4,1))
 m=S=='sprig'; idx=np.argwhere(m)                                                 # plants: two crossed sheets
 for q in ([(.05,0,.05),(.95,0,.95),(.95,1,.95),(.05,1,.05)],[(.05,0,.95),(.95,0,.05),(.95,1,.05),(.05,1,.95)]):
     if len(idx): quads.append(idx[:,None,:]+np.array(q)[None]); mats.append(grid[m]-1); uvs.append(np.broadcast_to(np.array([(0,0),(1,0),(1,1),(0,1)],float)[None],(len(idx),4,2))); cols.append(np.repeat(np.maximum(BR[tuple((idx+1).T)],0)[:,None],4,1))

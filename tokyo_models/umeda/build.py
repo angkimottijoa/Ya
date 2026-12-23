@@ -75,6 +75,8 @@ turn=Matrix.Rotation(math.atan2(.0719,.9974),4,'Z')                            #
 go(M['root'],turn,[])
 V=np.array(out.v); c=(V.min(0)+V.max(0))/2; V-=(c[0],c[1],V[:,2].min()); RING=turn@Vector((-132.8*IN,1688.17*IN,0)); RING=Vector((RING.x-c[0],RING.y-c[1]))
 
+np.savez(OUT+'/mesh.npz',v=V,f=np.concatenate(out.f),n=[len(q) for q in out.f],m=[names[i] for i in out.m],uv=np.array(out.uv,dtype=float))      # for the Minecraft version
+
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 def material(n):
     m=bpy.data.materials.new(n); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; link=t.links.new

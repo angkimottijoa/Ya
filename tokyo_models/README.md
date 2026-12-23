@@ -21,11 +21,12 @@ One pack, `mc/tokyo_towers.mcpack`, holds all three buildings:
 | Tokyo Midtown Hibiya | 120 x 189 x 111 | `/function build_hibiya` |
 | Tokyu Kabukicho Tower | 61 x 231 x 73 | `/function build_kabukicho` |
 | Shibuya Hikarie | 67 x 189 x 181 | `/function build_hikarie` |
-| all, side by side | 280 x 231 x 181 | `/function build_tokyo` (needs the whole area within loaded chunks) |
+| Umeda Sky Building (Osaka) | 124 x 173 x 64 | `/function build_umeda` |
+| all, side by side | 420 x 231 x 181 | `/function build_tokyo` (needs the whole area within loaded chunks) |
 
 1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs game version 1.26.70 or later (calcite walls).
 2. Stand where the north-west bottom corner should be, at y = 85 or lower, and run the command. The building grows towards +x / +z.
-3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie` or `clear_tokyo` first.
+3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda` or `clear_tokyo` first.
    It empties the whole box, terrain included.
 
 Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the game only replaces an installed pack by a higher one.
@@ -36,6 +37,8 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
   on reference pictures (single rows of mirrored upside-down stairs mixed with iron trapdoor lines, paired lines near the top);
   opaque white-to-green crown on the roof and at the setback, its front one flat plane and only the top edge jagged;
   glass shaft at the south end; stone base with one wide, three slim and one medium arch, louvred arches on the other sides.
+- **Umeda** (`mc/umeda.py`): from the refined SketchUp model. Four panes of stained glass and an empty inside, nothing solid behind the glass; a grid
+  of iron chains hangs one block in front (3 wide, 4 high). Lift shafts, escalator tubes and the bridge are built by hand from stairs and wall posts.
 - **Hikarie** (`mc/hikarie.py`): station front faces south. The stacked boxes are drawn from photographs, because the survey model only
   knows the outline. Windows are black glass with cyan and green glass behind it, over real storeys. The tower's floor bands are gray
   concrete powder resting on iron trapdoors; it falls if you break the block below. Iron trapdoors behind the glass draw the thin
@@ -51,7 +54,8 @@ python tools/extract.py <out_dir> <base_url_of_gml_folder> <lat> <lon> <radius_m
 python tools/build_scene.py <out_dir> scene.blend preview.png [context_dir] [--detail kabukicho]
 python mc/voxelize.py <out_dir> <prefix>                         # building volume -> <prefix>_grid.npy
 python mc/facade.py hibiya|kabukicho|hikarie <prefix>_grid.npy <out>     # -> <out>_blocks.npy
-python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy
+python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy
+python mc/facade.py umeda <out>/mesh.npz <out4>      # mesh.npz is written by umeda/build.py
 python mc/fetch_textures.py <texture_dir>                       # vanilla textures from Mojang/bedrock-samples, not in this repository
 TEX=<texture_dir> python mc/preview.py <out>_blocks.npy preview.png 222
 ```
