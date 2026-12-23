@@ -1,11 +1,11 @@
 // The Black Dragon (흑룡), the Black Dragon's Sword: quiet, and then it is over. Three arts:
 //
-//   blackThunder (modifier + attack) 묵뢰   - one rush through all that stands in the way, without a sound; a breath; and black lightning comes down on every one that was passed.
+//   blackSever (modifier + attack) 묵참   - one rush through all that stands in the way, without a sound; a breath; and then the air itself comes apart where they passed, from top to bottom.
 //   blackHunt    (the key twice)     흑룡 포식 - the dragon itself, out of the ground behind them: it flies where they look, takes foes in its jaws, and drives them into the earth.
 //   blackVault   (modifier + jump)   용린옥  - a vault of its scales closes over the field. Within it nothing is aimed and nothing misses: cut upon cut, faster and faster, wherever a foe
 //                stands; then nothing at all; then the dragon goes over the wielder's head and through the wall, and the vault, cut along one line, slides apart.
 //
-// The models: tools/domain3d.py (black_dome, black_cut, black_bolt, black_scales), tools/black3d.py (the dragon), tools/flightmove.py black (its way within the vault).
+// The models: tools/domain3d.py (black_dome, black_cut, black_rift, black_scales), tools/black3d.py (the dragon), tools/flightmove.py black (its way within the vault).
 import { spawn3d, yawOf, Flight } from "./spectacle.js";
 import { motes, blaze, grand } from "./motes.js";
 import { action } from "./living.js";
@@ -22,13 +22,13 @@ const boom = (dim, p, pitch, volume = 1) => { try { dim.playSound("random.explod
 const away = (e, p) => { const o = sub(e.location, p), l = Math.hypot(o.x, o.z) || 1; return { x: o.x / l, z: o.z / l }; };
 /** One cut through `p`: as broad as it can be to whoever looks from `eye`, leaning as it likes. */
 const cut = (dim, p, eye, size) => { const d = sub(eye, p); spawn3d(dim, "black_cut", p, size, { yaw: yawOf({ x: d.x, z: d.z }) + rnd(-28, 28), roll: rnd(-85, 85), pitch: rnd(-16, 16) }); };
-/** Black lightning on `p`, and what it leaves. */
-function bolt(player, dim, p, size, reach) {
-  spawn3d(dim, "black_bolt", p, size, { yaw: rnd(0, 360) }); spawn3d(dim, "black_scales", p, size * 1.2, { yaw: rnd(0, 360) }); grand(dim, "jb", p, reach); blaze(dim, "jb", { ...p, y: p.y + 1 }, reach * 0.55); starburst(dim, { ...p, y: p.y + 1 }, reach * 0.8, VIOLET);
+/** The air split open at `p`, facing `eye`, and what it leaves. */
+function rift(player, dim, p, size, reach) {
+  const d = sub(player.location, p); spawn3d(dim, "black_rift", p, size, { yaw: yawOf({ x: d.x, z: d.z }) + rnd(-24, 24), roll: rnd(-13, 13) }); spawn3d(dim, "black_scales", p, size * 1.2, { yaw: rnd(0, 360) }); grand(dim, "jb", p, reach); blaze(dim, "jb", { ...p, y: p.y + 1 }, reach * 0.55); starburst(dim, { ...p, y: p.y + 1 }, reach * 0.8, VIOLET);
 }
 
-const STRUCK = 23;                                                    // (ticks: the breath between the rush and the lightning)
-export function blackThunder(player, st, cur, h, base) {
+const STRUCK = 23;                                                    // (ticks: the breath between the rush and what comes of it)
+export function blackSever(player, st, cur, h, base) {
   const dim = player.dimension, live = () => alive(player) && player.dimension.id === dim.id, f = face3(player), from = { ...player.location }, passed = new Map(), y = 1.1; let k = 0, last = from;
   st.iframeUntil = Math.max(st.iframeUntil ?? 0, now() + 16); sfx(player, "bw.el_swish", 0.7, 0.5); motes(dim, "jb", "smoke", from, { n: 4, r: 0.8, h: 1.6, size: 0.6, life: 0.9 });
   const step = () => {
@@ -41,8 +41,8 @@ export function blackThunder(player, st, cur, h, base) {
     if (k === 11) { st.busyUntil = Math.max(st.busyUntil, now() + 10); plant(player, 8); }
     if (k === STRUCK) {                                              // (all of it at once)
       const l = player.location, far = [...passed.values()].filter(alive).slice(0, 7), at = far.map(e => onGround(dim, e.location)), hits = at.length; for (const u of [0.95, 0.65, 0.35, 0.08]) { const q = onGround(dim, add(add(from, sub(l, from), u), { x: -f.z, y: 0, z: f.x }, rnd(-1.8, 1.8))); if (at.length < 5 && at.every(o => len(sub(o, q)) > 2.2)) at.push(q); }      // (on every foe that was passed, and along the way between them)
-      sfx(player, "bw.el_zap", 1, 0.45); sfx(player, "bw.clash", 1, 0.3); boom(dim, at[0], 0.5); shake(player, 1.0, 0.45);
-      at.forEach((p, i) => after(1 + i, () => { if (live()) bolt(player, dim, p, i < hits ? 1.0 : 0.8, i < hits ? 5 : 3.5); }));
+      sfx(player, "bw.el_shatter", 1, 0.45); sfx(player, "bw.clash", 1, 0.3); boom(dim, at[0], 0.5); shake(player, 1.0, 0.45);
+      at.forEach((p, i) => after(1 + i, () => { if (live()) rift(player, dim, p, i < hits ? 1.0 : 0.8, i < hits ? 5 : 3.5); }));
       const done = new Set(); for (const p of at) for (const e of h.near({ ...p, y: p.y + 1 }, 3)) if (alive(e) && !done.has(e.id)) { done.add(e.id); h.deal(e, base * (passed.has(e.id) ? 2.6 : 1.4)); const o = away(e, p); after(1, () => { if (alive(e)) hurl(e, o, 0.35, 0.6); }); }
       return;
     }
@@ -60,7 +60,7 @@ export function blackHunt(player, st, cur, h, base) {
   const bite = e => { hitAt.set(e.id, k); h.deal(e, base * 0.55); const p = chest(e); cut(dim, p, player.location, 0.5); blaze(dim, "jb", p, 1.8); sfx(e, "bw.hit", 1, 0.6); };
   const land = () => {
     dead = true; const g = onGround(dim, D.head, 8); sfx(player, "bw.el_roar", 0.8, 0.7); boom(dim, g, 0.45); sfx(player, "bw.clash", 1, 0.3); shake(player, 1.2, 0.5);
-    bolt(player, dim, g, 1.1, 7); after(4, () => { grand(dim, "jb", g, 10); motes(dim, "jb", "fall", g, { n: 30, dur: 1.4, r: 6, h: 7, size: 0.3 }); }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.6; after(2 + i, () => spawn3d(dim, "black_scales", onGround(dim, { x: g.x + 3 * Math.cos(a), y: g.y, z: g.z + 3 * Math.sin(a) }), 1.0, { yaw: rnd(0, 360) })); }
+    rift(player, dim, g, 1.2, 7); after(4, () => { grand(dim, "jb", g, 10); motes(dim, "jb", "fall", g, { n: 30, dur: 1.4, r: 6, h: 7, size: 0.3 }); }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.6; after(2 + i, () => spawn3d(dim, "black_scales", onGround(dim, { x: g.x + 3 * Math.cos(a), y: g.y, z: g.z + 3 * Math.sin(a) }), 1.0, { yaw: rnd(0, 360) })); }
     for (const e of new Set([...h.near({ ...g, y: g.y + 1 }, 5.5), ...held.values()])) if (alive(e)) { h.deal(e, base * (held.has(e.id) ? 3.2 : 2.2)); effect(e, "slowness", 60, 2); const o = away(e, g); after(1, () => { if (alive(e)) hurl(e, o, 0.6, 0.7); }); }
     held.clear();
   };

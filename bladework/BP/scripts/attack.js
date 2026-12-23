@@ -15,7 +15,7 @@ import { flowRelease } from "./flow.js";
 import { azureDescent } from "./descent.js";
 import { rexArt, rexFall, bloodDrink } from "./rex.js";
 import { shellBash, serpentHunt, shellDome, tortoiseFall } from "./hyeonmu.js";
-import { blackThunder, blackHunt, blackVault } from "./heukryong.js";
+import { blackSever, blackHunt, blackVault } from "./heukryong.js";
 import { qiCut } from "./qi.js";
 import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, expose, exposeTicks, isExposed, seedsOf, addSeeds, takeSeeds, safeSpot, headroom,
   canL4, shownTier, freezeTicks, impact, safeKnock, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
@@ -632,7 +632,7 @@ export function startAttack(player, st, w) {
   if (move.shells) for (const c of move.shells) after(c.t, () => { if (alive(player) && st.cur === cur) shellBash(player, c); });      // (the Tortoise's Shield: plates of its shell thrown up by the blow)
   if (cur.isSkill && move.rex) after(move.rexAt ?? 4, () => { if (alive(player)) rexArt(player, st, cur, elementHelp(player, cur, t), w.dmg); });      // (Rex's Masterworks, rex.js)
   else if (cur.isSkill && move.hunt) after(6, () => { if (alive(player)) serpentHunt(player, st, cur, elementHelp(player, cur, t), w.dmg); });
-  else if (cur.isSkill && move.black) after(move.black === "hunt" ? 6 : 2, () => { if (alive(player)) (move.black === "hunt" ? blackHunt : blackThunder)(player, st, cur, elementHelp(player, cur, t), w.dmg); });
+  else if (cur.isSkill && move.black) after(move.black === "hunt" ? 6 : 2, () => { if (alive(player)) (move.black === "hunt" ? blackHunt : blackSever)(player, st, cur, elementHelp(player, cur, t), w.dmg); });
   else if (cur.isSkill && move.dome) after(12, () => { if (alive(player)) shellDome(player, st, cur, elementHelp(player, cur, t), w.dmg); });
   else if (cur.isSkill && move.ambush) ambush(player, elementHelp(player, cur, t), w.dmg);
   else if (cur.isSkill && move.apex) apex(player, elementHelp(player, cur, t), w.dmg);
