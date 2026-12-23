@@ -80,5 +80,37 @@ def hud(ui, icons):                                       # on the screen while 
     o = none(28, 28); o[1:-1, 1:-1] = (1, .96, .84, 1); o[2:-2, 2:-2] = (*np.array(OCHRE) / 255, 1); o[3:-3, 3:-3] = 0; o[[1, 1, -2, -2], [1, -2, 1, -2]] = 0; put(o, "rpg/hud/diamond_slot_selected", "selected_hotbar_slot")
     for n, c in (("idle", (34, 52, 76)), ("hover", (52, 80, 112)), ("pressed", VERM)): put(on(42, bevel(tint(over(none(34, 34), c, 1), np.round(grain(34, 34, 111) * 1.2) / 1.2, .06), shade(c, 1.45), shade(c, .55), (9, 12, 20), 3)), "rpg/hud/diamond_button_" + n)
     b = np.asarray(icons.dots(icons.SET["bag"]().im), float) / 255; put(on(22, b), "rpg/hud/bag_glyph")
+def quiet(out, theme):                                    # the restrained dress: one metal, thin lines, no torn paper, no loud plates ("ink": dark; "snow": light)
+    dark = theme == "ink"; G = (201, 172, 118) if dark else (120, 92, 54); LINE = (104, 100, 92) if dark else (150, 144, 132); BASE = (13, 15, 20) if dark else (236, 233, 225); FILL = (22, 25, 32) if dark else (246, 244, 238); RED = (168, 84, 70)
+    def save(n, o, ns=None): im = Image.fromarray((o * 255 + .5).clip(0, 255).astype("uint8"), "RGBA"); im.save(os.path.join(out, n + ".png"), optimize=True); j = os.path.join(out, n + ".json"); os.path.exists(j) and os.remove(j); ns and json.dump({"nineslice_size": ns, "base_size": [im.width, im.height]}, open(j, "w"))
+    def box(w, h, c, a, line=None, la=1.0): o = over(none(h, w), c, a); e = np.ones((h, w)); e[1:-1, 1:-1] = 0; return over(o, line, e * la) if line else o
+    steps = lambda v, n: np.round(v * n) / n
+    o = picture(960, 600); lum = (o[..., :3] * (.3, .59, .11)).sum(-1, keepdims=True)
+    if dark: o[..., :3] = (lum * .72 + o[..., :3] * .28) * .62 + np.array((8, 9, 13)) / 255
+    else: v = np.clip((lum - .05) / .38, 0, 1); o[..., :3] = np.array((206, 205, 199)) / 255 + v * np.array((32, 30, 27)) / 255
+    save("picture", dots(o, 5 if dark else 4, 2))
+    y = np.linspace(0, 1, 341)[:, None]; o = none(341, 180); o = over(o, BASE, .82 if dark else .90); e = np.zeros((341, 180)); e[:, 0] = np.clip(np.minimum(y, 1 - y)[:, 0] * 5, 0, 1); save("sheet", over(o, G, steps(e, 8) * .8)); save("sheet_head", none(4, 4)); save("foot", over(none(4, 4), BASE, 1 if not dark else 1))
+    save("paper", box(12, 12, BASE, .97, G, .8), 3); save("dim", over(none(4, 4), (6, 7, 10), .6))
+    x = np.linspace(0, 1, 120)[None, :]; [save(n, over(none(1, 120), c, steps(np.clip(1.05 - x, 0, 1), 12) * a)) for n, c, a in (("rule", LINE, .8), ("rule_ink", LINE, .8))]
+    def lit(w, h, a): g = steps(np.clip(1 - np.linspace(0, 1, w), 0, 1) ** 1.2, 14)[None, :]; o = over(none(h, w), G, np.repeat(g, h, 0) * a); e = np.zeros((h, w)); e[0] = e[-1] = g[0]; return over(o, G, e * (a * 2.6 if a < .3 else 1))
+    save("tab_on", lit(84, 26, .26)); save("row_on", lit(150, 30, .24)); save("tab_hot", lit(84, 26, .10)); save("row_hot", lit(150, 30, .10))
+    for n, c, a, l in (("btn", FILL, .9, LINE), ("btn_hot", G, .22, G), ("btn_down", G, .36, G), ("pri", G, 1, shade(G, 1.2)), ("pri_hot", shade(G, 1.13), 1, shade(G, 1.3)), ("pri_down", shade(G, .8), 1, G), ("dng", FILL, .9, RED), ("dng_hot", RED, .5, RED), ("say", BASE, .84, LINE), ("say_hot", shade(BASE, 1.6 if dark else .92), .95, G), ("tile", FILL, .78, LINE), ("tile_on", mixc(FILL, G, .28), .95, G), ("slot", FILL, .8, LINE), ("sq", BASE, .7, LINE), ("sq_hot", G, .35, G)): save(n, box(12, 12, c, a, l, 1 if l != LINE else .75), 3)
+    y = np.linspace(0, 1, 40)[:, None]
+    for n, c in (("cell", None), *((f"cell_r{r}", c) for r, c in RARE.items())):
+        o = box(40, 40, FILL, .86, LINE, .6)
+        if c: q = mixc(c, (128, 128, 128), .25); k = np.zeros((40, 40)); k[1:-1, 1:-1] = np.repeat(steps(np.clip(y * 1.5 - .5, 0, 1), 7), 40, 1)[1:-1, 1:-1]; o = over(o, q, k * .5); e = np.zeros((40, 40)); e[-2:, 1:-1] = 1; o = over(o, shade(q, 1.25), e)
+        save(n, o)
+    o = none(44, 44); e = np.zeros((44, 44)); e[1, 1:-1] = e[-2, 1:-1] = e[1:-1, 1] = e[1:-1, -2] = 1
+    for a in (slice(0, 6), slice(-6, None)):
+        for b in (0, -1): e[b, a] = e[a, b] = 1
+    save("cell_on", over(o, shade(G, 1.15), e)); c = (232, 226, 212) if dark else (52, 48, 44)
+    for n in ("i_x", "i_back", "i_go"): p = os.path.join(out, n + ".png"); a = np.asarray(Image.open(p), float) / 255; m = (a[..., :3].mean(-1) > .4) & (a[..., 3] > .5); save(n, over(none(*m.shape), c, m * 1.0))
+    t = steps(np.clip(np.linspace(0, 1, 160) * 2.4, 0, 1) ** 1.1, 16)[:, None]; save("wash", over(none(160, 8), BASE, np.repeat(t, 8, 1) * .93)); y, x = np.mgrid[0:32, 0:128]; save("stand", over(none(32, 128), (0, 0, 0), steps(np.clip(1.05 - np.hypot(x / 63.5 - 1, y / 15.5 - 1), 0, 1), 5) * (.7 if dark else .22)))
+def mixc(a, b, t): return tuple(a[k] + (b[k] - a[k]) * t for k in range(3))
+def hush(folder, theme):                                  # icons: most of their colour taken out, so that the things in the bag are what shines
+    for d in ("icons", "quest", "forge"):
+        for f in os.listdir(os.path.join(folder, d)):
+            if d == "forge" and not f.startswith("node_"): continue
+            p = os.path.join(folder, d, f); a = np.asarray(Image.open(p).convert("RGBA"), float) / 255; l = (a[..., :3] * (.3, .59, .11)).sum(-1, keepdims=True); w = np.array((1.06, 1.0, .88)); a = a.copy(); a[..., :3] = np.clip((l * w) * .80 + a[..., :3] * .20, 0, 1); Image.fromarray((a * 255 + .5).astype("uint8"), "RGBA").save(p, optimize=True)
 if __name__ == "__main__":
     import sys; build(sys.argv[1])
