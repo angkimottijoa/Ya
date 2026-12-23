@@ -46,8 +46,8 @@ export function serpentHunt(player, st, cur, h, base) {
   const finish = () => {
     hunts.delete(player.id);
     // down into the ground, and up again under the last of them
-    let left = 9; const into = D.way;
-    const dive = () => { if (!live()) { D.remove(); return; } D.emerge = 99; D.go(add(D.head, nrm({ x: into.x * 0.5, y: -1, z: into.z * 0.5 }), 0.9)); if (--left > 0) after(1, dive); else D.remove(); };
+    let left = 12; const into = D.way;
+    const dive = () => { if (!live()) { D.remove(); return; } D.emerge = 99; D.go(add(D.head, nrm(add(D.way, sub(nrm({ x: into.x * 0.4, y: -1, z: into.z * 0.4 }), D.way), 0.34)), 0.9)); if (--left > 0) after(1, dive); else D.remove(); };
     const foes = h.near(mid(), 11).filter(alive).sort((a, b) => (order.get(b.id) ?? 0) - (order.get(a.id) ?? 0)), f = face3(player), at = foes[0] ? { ...foes[0].location } : add(player.location, f, 4.5);
     sfx(player, "bw.el_shatter", 0.7, 0.5); dive();
     after(9, () => {
@@ -55,7 +55,7 @@ export function serpentHunt(player, st, cur, h, base) {
       spawn3d(dim, "jade_spires", g, 1.35, { yaw: yawOf(f) }); beastShock(dim, "tortoise", g, 4.2); shake(player, 0.9, 0.45); sfx(player, "bw.el_shatter", 1, 0.55); sfx(player, "bw.el_roar", 1, 0.8);
       const U = new Stream(dim, "bw:black_serpent", { ...g, y: g.y - 1.5 }, { size: 0.5, joints: 36, joint: 0.5, dragon: true }); U.gape = 1; let q = 0; const a0 = rnd(0, TAU);
       const rise = () => { q++; if (!live() || q > 40) { U.remove(); return; }                                // (it winds up round the spires, looks about, and sinks back)
-        const a = a0 + q * 0.42, R = q < 22 ? 1.5 - 0.03 * q : 0.85, y = q < 22 ? -1 + q * 0.27 : 4.9 - (q - 22) * 0.42; U.gape = q < 24 ? 0.9 : 0.3; U.go({ x: g.x + Math.cos(a) * R, y: g.y + y, z: g.z + Math.sin(a) * R }); after(1, rise); };
+        const a = a0 + q * 0.42, R = 1.5 - 0.65 * Math.sin(Math.PI * q / 40), y = -1.6 + 6.5 * Math.sin(Math.PI * q / 40); U.gape = q < 24 ? 0.9 : 0.3; U.go({ x: g.x + Math.cos(a) * R, y: g.y + y, z: g.z + Math.sin(a) * R }); after(1, rise); };
       rise();
       for (const e of h.near(g, 4.6)) { h.deal(e, base * 2.4); effect(e, "poison", 120, 2); const o = sub(e.location, g), l = Math.hypot(o.x, o.z) || 1; after(1, () => { if (alive(e)) hurl(e, { x: o.x / l * 0.4, z: o.z / l * 0.4 }, 0.5, 0.95); }); }
     });

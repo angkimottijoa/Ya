@@ -282,7 +282,7 @@ export function azureFlow(player, st, cur, h, base) {
         let to = { x: 0, y: 0, z: 1 }, eye = mid(); try { to = player.getViewDirection(); eye = player.getHeadLocation(); } catch { /* */ }
         const aim = add(eye, to, 5 + 0.95 * (k - HUB));
         for (const e of h.near(D.head, 6)) { const o = sub(e.location, D.head); if (o.x * D.way.x + o.y * D.way.y + o.z * D.way.z > 0) { aim.x = (aim.x + e.location.x) / 2; aim.y = (aim.y + e.location.y + 1) / 2; aim.z = (aim.z + e.location.z) / 2; break; } }   // (it leans to a foe before it)
-        speed = Math.min(1.4, speed + 0.04); const want = sub(nrm(sub(aim, D.head)), D.way); bend = add({ x: bend.x * 0.72, y: bend.y * 0.72, z: bend.z * 0.72 }, want, 0.075);
+        speed = Math.min(1.4, speed + 0.04); const want = sub(nrm(sub(aim, D.head)), D.way); bend = add({ x: bend.x * 0.6, y: bend.y * 0.6, z: bend.z * 0.6 }, want, 0.055);
         const way = nrm(add(D.way, bend)); let p = add(D.head, way, speed);
         D.size = 0.42 + 0.5 * Math.min(1, (k - HUB) / 24); D.gape = k < HUB + 8 ? 0.8 : 0.35 + 0.35 * Math.sin(k * 0.4);
         if (k > HUB + 6 && solidAt(dim, p)) { D.go(p); end(D.head); } else D.go(p);
