@@ -46,7 +46,7 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
   concrete powder resting on iron trapdoors; it falls if you break the block below. Iron trapdoors behind the glass draw the thin
   horizontal lines; uprights are glass panes.
 - **Nihonbashi** (`mc/nihonbashi.py`): from the outlines in `nihonbashi/shape.py`, scaled from 284 m to 252 blocks. Cyan, light blue and gray
-  glass over an empty inside, no lamps; white glass panes as fins every third block; at every storey a gap two blocks high with an iron
+  glass over an empty inside, no lamps; white glass panes as fins every second block; at every storey a gap two blocks high with an iron
   trapdoor line and light gray glass behind. The expressway and the low buildings on the river side are left out;
   the south side and the roof plant are estimates.
   Since v1.5.2: floor slabs level with the upper row of the gap; an opaque crown (posts, dark screen, unbroken rim) that also shows from far away; the rear is plain grey stone panels with a service core higher than the wing.
