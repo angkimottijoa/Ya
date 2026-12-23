@@ -6,7 +6,8 @@ The wall is three thin layers:
   r2, r3      iron bars at the back of the gaps between floors, second glass, dark backing
 Bays are counted in cells along the outline: one upright, two panes, also on curved and diagonal walls.
 
-usage: facade.py hibiya|kabukicho <grid.npy from voxelize.py> <out_prefix>
+usage: facade.py hibiya|kabukicho <grid.npy from voxelize.py> <out_prefix>     -> <out_prefix>_blocks.npy
+       facade.py pack <out.mcpack> hibiya=<blocks.npy> kabukicho=<blocks.npy>
 """
 import sys, math, os, json, zipfile, uuid, struct
 import numpy as np
@@ -511,20 +512,28 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-def write_pack(g,outp,name):
-    X,Y,Z=g.shape; cmds=[]; u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/'+name+s))
-    man={'format_version':2,'header':{'name':f'Tokyo - {name}','description':'PLATEAU open data (MLIT Japan), 1 block = 1 m','uuid':u('h'),'version':[1,0,0],'min_engine_version':[1,21,70]},
+def write_pack(parts,outp):
+    """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side"""
+    u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); both=[]; x0=0
+    man={'format_version':2,'header':{'name':'Tokyo Towers','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower. 1 block = 1 m. Based on PLATEAU open data (MLIT Japan)','uuid':u('h'),'version':[1,0,0],'min_engine_version':[1,21,70]},
          'modules':[{'type':'data','uuid':u('m'),'version':[1,0,0]}]}
-    with zipfile.ZipFile(outp+'.mcpack','w',zipfile.ZIP_DEFLATED) as zf:
+    icon=os.path.join(os.path.dirname(os.path.abspath(__file__)),'pack_icon.png')
+    with zipfile.ZipFile(outp,'w',zipfile.ZIP_DEFLATED) as zf:
         zf.writestr('manifest.json',json.dumps(man,indent=1))
-        for tx in range(0,X,64):
-            for tz in range(0,Z,64):
-                s=g[tx:tx+64,:,tz:tz+64]
-                if not s.any(): continue
-                fn=f'part_{tx//64}_{tz//64}'; zf.writestr(f'structures/{name}/{fn}.mcstructure',mcstructure(s)); cmds.append(f'structure load "{name}:{fn}" ~{tx or ""} ~ ~{tz or ""}')
-        zf.writestr(f'functions/build_{name}.mcfunction','\n'.join(cmds)+'\n')
-    print('size',g.shape,'blocks',int((g>0).sum()),'tiles',len(cmds))
+        if os.path.exists(icon): zf.write(icon,'pack_icon.png')
+        for name,g in parts:
+            X,Y,Z=g.shape; cmds=[]
+            for tx in range(0,X,64):
+                for tz in range(0,Z,64):
+                    s=g[tx:tx+64,:,tz:tz+64]
+                    if not s.any(): continue
+                    fn=f'part_{tx//64}_{tz//64}'; zf.writestr(f'structures/{name}/{fn}.mcstructure',mcstructure(s))
+                    cmds.append(f'structure load "{name}:{fn}" ~{tx or ""} ~ ~{tz or ""}'); both.append(f'structure load "{name}:{fn}" ~{x0+tx or ""} ~ ~{tz or ""}')
+            zf.writestr(f'functions/build_{name}.mcfunction','\n'.join(cmds)+'\n'); print(name,'size',g.shape,'tiles',len(cmds),'offset x',x0); x0+=X+16
+        zf.writestr('functions/build_tokyo.mcfunction','\n'.join(both)+'\n')
 if __name__=='__main__':
-    name,path,outp=sys.argv[1:4]; F=load(path); g={'hibiya':hibiya,'kabukicho':kabukicho}[name](F)
-    ys=np.flatnonzero(g.any((0,2))); g=g[:,:ys.max()+1]; g=g[:,1:]
-    np.save(outp+'_blocks.npy',g); write_pack(g,outp,name)
+    if sys.argv[1]=='pack': write_pack([(a.split('=')[0],np.load(a.split('=')[1])) for a in sys.argv[3:]],sys.argv[2])
+    else:
+        name,path,outp=sys.argv[1:4]; F=load(path); g={'hibiya':hibiya,'kabukicho':kabukicho}[name](F)
+        ys=np.flatnonzero(g.any((0,2))); g=g[:,:ys.max()+1]; g=g[:,1:]
+        np.save(outp+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum()))
