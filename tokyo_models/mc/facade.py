@@ -55,6 +55,7 @@ for i in range(4):                                                              
 add('post_dark',(72,73,73),'polished_deepslate_wall',{f'wall_connection_type_{d}':'none' for d in ('east','north','south','west')}|{'wall_post_bit':True},'post')
 add('yellow_glass',(229,229,51),'yellow_stained_glass',None,'glass')
 for k,c in dict(red_wool=(142,33,33),yellow_wool=(241,175,21),blue_wool=(45,47,143)).items(): add(k,c)
+add('brown_terracotta',(77,51,35)); add('dark_fence',(66,43,21),'dark_oak_fence',None,'fence'); add('nether_fence',(44,21,26),'nether_brick_fence',None,'fence')                                                      # Tokyo Midtown Nihonbashi
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -574,12 +575,12 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,4,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,5,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
     u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); v='.'.join(map(str,VERSION)); allb=[]; allc=[]; x0=0; at=lambda n:f'~{n or ""}'
-    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka). 1 block = 1 m. Based on PLATEAU open data (MLIT Japan)','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
+    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka), 1 block = 1 m, + Tokyo Midtown Nihonbashi, 252 blocks high. Based on PLATEAU open data (MLIT Japan) and OpenStreetMap','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
          'modules':[{'type':'data','uuid':u('m'),'version':VERSION}]}
     icon=os.path.join(os.path.dirname(os.path.abspath(__file__)),'pack_icon.png')
     with zipfile.ZipFile(outp,'w',zipfile.ZIP_DEFLATED) as zf:
@@ -602,6 +603,9 @@ if __name__=='__main__':
         name,path,outp=sys.argv[1:4]
         if name=='umeda':
             sys.modules['facade']=sys.modules['__main__']; from umeda import umeda; g=umeda(path); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1][:,1:]
+            np.save(outp+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='nihonbashi':
+            sys.modules['facade']=sys.modules['__main__']; from nihonbashi import nihonbashi; g=nihonbashi(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1][:,1:]
             np.save(outp+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         F=load(path)
         if name=='hikarie': sys.modules['facade']=sys.modules['__main__']; from hikarie import hikarie

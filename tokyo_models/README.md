@@ -13,9 +13,9 @@ Blender scenes built from **PLATEAU** (Japan MLIT open 3D city models, 2025 edit
 - Textures are packed into the `.blend` files. Materials use the aerial-photo texture for colour, roughness and bump, plus a Cycles bevel node for soft edges. Render engine: Cycles.
 - Custom properties on each object: `plateau_id`, `height_m`, `storeys`.
 
-## Minecraft Bedrock packs (1 block = 1 m)
+## Minecraft Bedrock pack (1 block = 1 m, Nihonbashi 252 blocks high)
 
-One pack, `mc/tokyo_towers.mcpack`, holds all three buildings:
+One pack, `mc/tokyo_towers.mcpack`, holds all five buildings:
 
 | Building | Size (x, y, z) | Build command |
 |---|---|---|
@@ -23,11 +23,12 @@ One pack, `mc/tokyo_towers.mcpack`, holds all three buildings:
 | Tokyu Kabukicho Tower | 61 x 231 x 73 | `/function build_kabukicho` |
 | Shibuya Hikarie | 67 x 189 x 181 | `/function build_hikarie` |
 | Umeda Sky Building (Osaka) | 124 x 173 x 64 | `/function build_umeda` |
-| all, side by side | 420 x 231 x 181 | `/function build_tokyo` (needs the whole area within loaded chunks) |
+| Tokyo Midtown Nihonbashi | 148 x 252 x 99 | `/function build_nihonbashi` |
+| all, side by side | 584 x 252 x 181 | `/function build_tokyo` (needs the whole area within loaded chunks) |
 
 1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs game version 1.26.70 or later (calcite walls).
-2. Stand where the north-west bottom corner should be, at y = 85 or lower, and run the command. The building grows towards +x / +z.
-3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda` or `clear_tokyo` first.
+2. Stand where the north-west bottom corner should be, at y = 85 or lower (Nihonbashi: y = 68 or lower, the world ends at 320), and run the command. The building grows towards +x / +z.
+3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda`, `clear_nihonbashi` or `clear_tokyo` first.
    It empties the whole box, terrain included.
 
 Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the game only replaces an installed pack by a higher one.
@@ -44,6 +45,10 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
   knows the outline. Windows are black glass with cyan and green glass behind it, over real storeys. The tower's floor bands are gray
   concrete powder resting on iron trapdoors; it falls if you break the block below. Iron trapdoors behind the glass draw the thin
   horizontal lines; uprights are glass panes.
+- **Nihonbashi** (`mc/nihonbashi.py`): from the outlines in `nihonbashi/shape.py`, scaled from 284 m to 252 blocks. Cyan, light blue and gray
+  glass over an empty inside, no lamps; white glass panes as fins every third block; at every storey a gap two blocks high with an iron
+  trapdoor line and light gray glass behind. The expressway and the low buildings on the river side are left out;
+  the south side and the roof plant are estimates.
 - Each glass layer has one colour. Lighter windows are pale blocks behind the glass, lit rooms are froglights.
 
 Pictures in `previews/` are offline renders with the game's textures and face shading, checked against a player's screenshot.
@@ -55,8 +60,9 @@ python tools/extract.py <out_dir> <base_url_of_gml_folder> <lat> <lon> <radius_m
 python tools/build_scene.py <out_dir> scene.blend preview.png [context_dir] [--detail kabukicho]
 python mc/voxelize.py <out_dir> <prefix>                         # building volume -> <prefix>_grid.npy
 python mc/facade.py hibiya|kabukicho|hikarie <prefix>_grid.npy <out>     # -> <out>_blocks.npy
-python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy
+python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy
 python mc/facade.py umeda <out>/mesh.npz <out4>      # mesh.npz is written by umeda/build.py
+python mc/facade.py nihonbashi - <out5>
 python mc/fetch_textures.py <texture_dir>                       # vanilla textures from Mojang/bedrock-samples, not in this repository
 TEX=<texture_dir> python mc/preview.py <out>_blocks.npy preview.png 222
 ```
