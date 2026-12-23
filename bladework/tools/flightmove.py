@@ -45,7 +45,7 @@ def serpent():
     return dict(name="serpent_flight", size=size, joints=36, seg=8.0, path=P, line=1.9, ground=c, under=st, a=(0.85, 11.0), lash=0.0, cut=cut)
 def black():
     """Middle: where the wielder stands, (heukryong.js). Up out of the ground behind them, round them in a wide ring, climbing, round to the right and in behind
-    them, where it hangs over their head and looks on; then over them, through the line that stands before them (tools/domain3d.py black_tear, 15.5 blocks off), into the dark behind it, and down."""
+    them, where it hangs over their head and looks on; then over them, through the line that stands before them (tools/domain3d.py black_way, 15.5 blocks off), into the dark behind it, and down."""
     on = lambda a, q, y: V(-math.cos(a) * q, y, math.sin(a) * q); a0 = -1.15; a1 = math.pi + 0.05; st = on(a0 - 0.25, 11.0, 0)
     P = [st + V(0, y, 0) for y in (-58, -44, -32, -21, -11)] + [on(a0 - 0.16, 11.0, -1.5)] + [on(a0 + (a1 - a0) * u, 10.4, 2.6 + 3.6 * u ** 1.3) for u in np.arange(11) / 10]
     P += [V(9.7, 6.8, -3.8), V(7.6, 7.1, -6.4), V(5.2, 7.6, -8.4), V(2.4, 8.3, -9.0), V(0.9, 8.7, -7.6), V(0.6, 8.9, -5.0), V(0.3, 8.9, -2.0), V(0, 8.4, 1.6), V(0, 7.8, 7.0), V(0, 7.2, 13.0), V(0, 9.4, 19.0), V(0, 9.8, 25.0), V(0, 6.6, 30.4), V(0, 0, 33.2)] + [V(0, -7 * i, 34.2) for i in range(1, 11)]
