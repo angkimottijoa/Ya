@@ -1,0 +1,22 @@
+// The Black Dragon's Sword (heukryong.js): the rush and its lightning, the dragon's hunt, the vault of scales. Run like p0_bridge.mjs: node p12_heukryong.mjs
+import { world, system, Entity, Player, ItemStack, tick, log, dimension } from "@minecraft/server";
+globalThis.__items = ["rpg:training_sword", "rpg:heukryong_sword"];
+await import("./scripts/main.js");
+const { getState } = await import("./scripts/state.js"); const { classify } = await import("./scripts/weapons.js");
+let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
+const warns = []; console.warn = (...a) => { warns.push(a.join(" ")); };
+world.scoreboard.addObjective("bw_rpg_pow"); const p = new Player(0, 0); world.afterEvents.playerSpawn.fire({ player: p, initialSpawn: true }); tick(3); p.held = new ItemStack("rpg:heukryong_sword", 1); tick(3);
+const st = getState(p); st.mode = st.mode || 1; st.gauge = 9999;
+dimension.getBlock = q => ({ isAir: q.y >= 0, isLiquid: false, typeId: "x", location: q });
+const swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" }), key = () => system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p });
+const jump = () => { if (world.afterEvents.playerButtonInput?.fire) world.afterEvents.playerButtonInput.fire({ player: p, button: "Jump", newButtonState: "Pressed" }); else { p.isJumping = true; tick(2); p.isJumping = false; } };
+const by = id => (dimension.spawns ?? []).filter(e => e.typeId === "bw:" + id), reset = () => { log.length = 0; dimension.spawns = []; st.busyUntil = st.hitLockUntil = st.descentUntil = 0; st.gauge = 9999; };
+const left = () => dimension.spawns.filter(e => e.isValid && e.typeId.startsWith("bw:")).map(e => e.typeId);
+ok(classify(p)?.cls === "blackdragon" && classify(p)?.qi === "blackdragon", "its class and its qi: " + classify(p)?.cls + ", " + classify(p)?.qi);
+const foes = [new Entity("minecraft:zombie", 0, 3, 90000), new Entity("minecraft:zombie", 1, 6, 90000), new Entity("minecraft:zombie", -1, 12, 90000)], far = new Entity("minecraft:zombie", 0, 40, 90000), hp = () => foes.map(e => e.hp);
+reset(); let h = hp(); key(); tick(1); swing(); for (let i = 0; i < 12; i++) { p.location = { ...p.location, z: p.location.z + 0.8 }; tick(1); } ok(by("black_cut").length >= 1, "묵뢰: it cuts as it goes by"); const q = by("black_bolt").length; ok(q === 0, "and there is a breath before the lightning"); tick(22); ok(by("black_bolt").length >= 1, "which comes down: " + by("black_bolt").length); ok(foes[0].hp < h[0], "on those that were passed"); tick(60); ok(!left().length, "nothing left: " + left());
+p.location = { x: 0, y: 0, z: 0 }; foes.forEach((e, i) => { e.location = { x: [0, 1, -1][i], y: 0, z: [9, 13, 17][i] }; }); reset(); h = hp(); key(); tick(5); key(); tick(20); ok(by("black_dragon").length === 1, "흑룡 포식: the dragon comes"); tick(70); ok(foes.filter((e, i) => e.hp < h[i]).length >= 2, "and takes them: " + foes.map((e, i) => Math.round(h[i] - e.hp))); tick(60); ok(!left().length, "gone: " + left());
+p.location = { x: 0, y: 0, z: 0 }; foes.forEach((e, i) => { e.location = { x: [4, -9, 0][i], y: 0, z: [5, -3, 11][i] }; }); far.location = { x: 0, y: 0, z: 40 }; reset(); h = hp(); const hf = far.hp; let most = 0; key(); tick(1); jump(); tick(12); ok(by("black_dome").length === 1 && by("black_flight").length === 1, "용린옥: the vault, and the dragon in it"); tick(30); ok(foes.every((e, i) => e.hp === h[i]), "nothing falls before it is shut");
+for (let k = 0; k < 62; k++) { tick(1); most = Math.max(most, left().length); } const m = hp(); ok(foes.every((e, i) => e.hp < h[i]), "nobody within is missed: " + foes.map((e, i) => Math.round(h[i] - e.hp))); const c0 = by("black_cut").length; tick(10); ok(by("black_cut").length === c0, "then nothing at all"); tick(16); ok(foes.every((e, i) => e.hp < m[i]), "and the last of it: " + foes.map((e, i) => Math.round(m[i] - e.hp)));
+ok(far.hp === hf, "whoever stands outside is not touched"); for (let k = 0; k < 80; k++) { tick(1); most = Math.max(most, left().length); } ok(!left().length, "nothing left behind: " + left()); console.log("     at most " + most + " models at once");
+ok(!warns.length, "no errors: " + warns.slice(0, 3).join(" | ").slice(0, 400)); console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);

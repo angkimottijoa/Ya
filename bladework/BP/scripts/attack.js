@@ -15,6 +15,7 @@ import { flowRelease } from "./flow.js";
 import { azureDescent } from "./descent.js";
 import { rexArt, rexFall, bloodDrink } from "./rex.js";
 import { shellBash, serpentHunt, shellDome, tortoiseFall } from "./hyeonmu.js";
+import { blackThunder, blackHunt, blackVault } from "./heukryong.js";
 import { qiCut } from "./qi.js";
 import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, expose, exposeTicks, isExposed, seedsOf, addSeeds, takeSeeds, safeSpot, headroom,
   canL4, shownTier, freezeTicks, impact, safeKnock, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
@@ -113,6 +114,7 @@ function aimDir(player, far = false) {
 const PALETTES = {
   ...Object.fromEntries([["rex_trident", [0.12, 0.6, 0.95], [0.6, 0.95, 1], [0.02, 0.15, 0.5]], ["rex_ice", [0.35, 0.75, 1], [0.85, 0.98, 1], [0.05, 0.2, 0.6]], ["rex_staff", [0.65, 0.45, 1], [1, 0.9, 0.55], [0.2, 0.08, 0.5]], ["rex_hammer", [1, 0.75, 0.2], [1, 0.96, 0.7], [0.5, 0.25, 0.02]],
     ["rex_night", [0.9, 0.08, 0.18], [0.5, 0.3, 0.75], [0.2, 0.01, 0.1]], ["rex_levi", [0.5, 0.92, 0.15], [0.3, 0.9, 0.7], [0.02, 0.22, 0.2]], ["rex_balmung", [1, 0.22, 0.22], [1, 0.82, 0.35], [0.4, 0.02, 0.04]]].map(([k, main, alt, deep]) => [k, [0, 1, 2, 3].map(() => ({ main, alt, deep }))])),
+  blackdragon: [0, 1, 2, 3].map(() => ({ main: [0.55, 0.32, 0.78], alt: [0.86, 0.72, 0.98], deep: [0.1, 0.04, 0.2] })),      // black, and the violet at the edge of it
   tortoise: [  // jade and deep green
     { main: [0.12, 0.75, 0.5], alt: [0.6, 1, 0.85], deep: [0.02, 0.25, 0.18] },
     { main: [0.1, 0.62, 0.45], alt: [0.5, 0.95, 0.75], deep: [0.02, 0.2, 0.16] },
@@ -567,6 +569,7 @@ export function startDescent(player, st, w, t) {
   const cls = CLASSES[w.cls]; if (!cls?.descent || t < st.busyUntil || t < st.stunUntil || t < (st.descentUntil ?? 0) || (!st.free && st.gauge < cls.cost)) return false;
   if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;
   if (cls.rex) { flash(st, `bw.skill.${w.cls}_fall`, t, 40); rexFall(player, st, w.cls, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true; }
+  if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 200; blackVault(player, st, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true; }
   const tortoise = cls.descent === "tortoise"; flash(st, tortoise ? "bw.skill.tortoise_fall" : "bw.skill.azure_descent", t, 40);
   (tortoise ? tortoiseFall : azureDescent)(player, st, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true;
 }
@@ -629,6 +632,7 @@ export function startAttack(player, st, w) {
   if (move.shells) for (const c of move.shells) after(c.t, () => { if (alive(player) && st.cur === cur) shellBash(player, c); });      // (the Tortoise's Shield: plates of its shell thrown up by the blow)
   if (cur.isSkill && move.rex) after(move.rexAt ?? 4, () => { if (alive(player)) rexArt(player, st, cur, elementHelp(player, cur, t), w.dmg); });      // (Rex's Masterworks, rex.js)
   else if (cur.isSkill && move.hunt) after(6, () => { if (alive(player)) serpentHunt(player, st, cur, elementHelp(player, cur, t), w.dmg); });
+  else if (cur.isSkill && move.black) after(move.black === "hunt" ? 6 : 2, () => { if (alive(player)) (move.black === "hunt" ? blackHunt : blackThunder)(player, st, cur, elementHelp(player, cur, t), w.dmg); });
   else if (cur.isSkill && move.dome) after(12, () => { if (alive(player)) shellDome(player, st, cur, elementHelp(player, cur, t), w.dmg); });
   else if (cur.isSkill && move.ambush) ambush(player, elementHelp(player, cur, t), w.dmg);
   else if (cur.isSkill && move.apex) apex(player, elementHelp(player, cur, t), w.dmg);

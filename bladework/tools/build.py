@@ -8,7 +8,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 16, 0]
+VERSION = [6, 17, 0]
 LABEL = "v6.16"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
@@ -283,6 +283,9 @@ LANG.update({
  "bw.class.tortoise": ("Tortoise's Shield", "현무의 방패"), "bw.skill.tortoise": ("Serpent's Den", "사신독굴"), "bw.skill.tortoise_art": ("Shell of Heaven", "천수진"), "bw.skill.tortoise_fall": ("Tortoise Quake", "현무붕지"),
  "bw.trait.tortoise": ("The Tortoise's shell - every blow throws up plates of it. Sneak twice for Shell of Heaven (a dome that goes with you and shelters your friends), or once and then jump for Tortoise Quake.", "현무의 등껍질 - 모든 공격이 등껍질을 솟구치게 한다. 두 번 웅크리면 천수진(나를 따라다니며 아군까지 지키는 돔), 웅크린 채 점프로 현무붕지."),
  "bw.skilldesc.tortoise": ("The serpent winds about you as you move and fight, striking and poisoning whoever comes near, then bursts out of the ground beneath one of them.", "뱀이 움직이고 싸우는 나를 휘감고 돌며 다가오는 적을 물어 중독시키고, 마지막에 적의 발밑에서 솟구친다."),
+ "bw.class.blackdragon": ("Black Dragon's Sword", "흑룡의 검"), "bw.skill.blackdragon": ("Silent Thunder", "묵뢰"), "bw.skill.blackdragon_art": ("The Dragon's Hunt", "흑룡 포식"), "bw.skill.blackdragon_fall": ("Vault of Scales", "용린옥"),
+ "bw.trait.blackdragon": ("The Black Dragon's violet lightning runs along every cut. Sneak twice for The Dragon's Hunt, or once and then jump for the Vault of Scales: a closed vault in which no blow misses.", "흑룡의 보랏빛 번개가 모든 베기에 실린다. 두 번 웅크리면 흑룡 포식, 웅크린 채 점프로 용린옥 - 닫힌 비늘 안에서는 어떤 참격도 빗나가지 않는다."),
+ "bw.skilldesc.blackdragon": ("A breath of silence, and then black lightning falls on every foe before you.", "한순간 모든 소리가 멎고, 앞에 선 적들에게 검은 번개가 떨어진다."),
  "bw.ui.ember": ("Vermilion fire: %s", "주작 불꽃 모양: %s"), "bw.ui.ember0": ("Both, by turns", "번갈아"), "bw.ui.ember1": ("Wings (A)", "날개 (A)"), "bw.ui.ember2": ("Flames (B)", "불꽃 (B)"),
  "bw.trait.azure": ("Thunder Tide - soaks foes and sparks leap between them; sneak twice to rush from foe to foe.", "뇌수 - 적을 적시고 전기가 튀며, 두 번 웅크리면 적에서 적으로 돌진하며 벱니다."),
  "bw.skill.azure": ("Azure Pursuit", "청룡 연참"), "bw.skill.azure_descent": ("Azure Descent", "청룡 강림"),
@@ -1203,6 +1206,11 @@ write(os.path.join(BP, "entities", "azure_dragon.json"), {"format_version": "1.2
         "minecraft:timer": {"time": 14, "looping": False, "time_down_event": {"event": "bw:despawn"}}},
     "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}})
 LANG["entity.bw:azure_dragon.name"] = ("Azure Dragon", "청룡")
+# the Black Dragon: its own body (tools/black3d.py), moved by the same joints
+subprocess.run([sys.executable, os.path.join(ROOT, "tools", "black3d.py"), "--write", RP], check=True, env=dict(os.environ, BW_DRAGON_SEGS="40"))
+for d_, f_ in ((RP, "entity/bw_{}_dragon.entity.json"), (BP, "entities/{}_dragon.json")):
+    write(os.path.join(d_, f_.format("black")), json.loads(open(os.path.join(d_, f_.format("azure")), encoding="utf-8").read().replace("azure_dragon", "black_dragon")))
+LANG["entity.bw:black_dragon.name"] = ("Black Dragon", "흑룡")
 # the flood at the end of the Azure Dragon's art, built as a Blockbench model so it stands up in three dimensions (tools/vfx3d.py)
 import vfx3d
 vfx3d.write(RP, BP, os.path.join(ROOT, "blockbench")); vfx3d.write_river(RP, BP, os.path.join(ROOT, "blockbench"))
@@ -1272,7 +1280,7 @@ NAMES3D.update({k_: v_ for k_, v_ in spectacle3d.RX.NAMES.items() if k_ not in s
 for n_ in ("azure_wave", "tiger_fangs", "tiger_rift", "tiger_swipe", "storm_cloud", "sky_bolt"):                             # (painted now: tools/azureart.py, tools/tigerart.py)
     NAMES3D.pop(n_); [os.remove(f_) for f_ in (os.path.join(RP, "models", "entity", f"bw_{n_}.geo.json"), os.path.join(RP, "textures", "entity", f"bw_{n_}.png"), os.path.join(RP, "animations", f"bw_{n_}.animation.json"))]
 import beastart                                                                  # the three great performances, one unbroken animation each (tools/beastart.py)
-acts_ = [subprocess.Popen([sys.executable, os.path.join(ROOT, "tools", "beastart.py"), "--write", RP, BP, w_], env=dict(os.environ, BW_DRAGON_SEGS="40")) for w_ in ("tiger", "azure", "serpent")]
+acts_ = [subprocess.Popen([sys.executable, os.path.join(ROOT, "tools", "beastart.py"), "--write", RP, BP, w_], env=dict(os.environ, BW_DRAGON_SEGS="40")) for w_ in ("tiger", "azure", "serpent", "black")]
 assert not any([a_.wait() for a_ in acts_]), "beastart"
 subprocess.run([sys.executable, os.path.join(ROOT, "tools", "flightmove.py"), "--data"], check=True, env=dict(os.environ, BW_DRAGON_SEGS="40"))      # (and BP/scripts/flights.js: where their heads are)
 NAMES3D.update({k_: v_[:2] for k_, v_ in beastart.ACTS.items()})
@@ -1294,7 +1302,7 @@ for n_, nm_ in NAMES3D.items():
     burns_ = n_ in burnaway.WHEN or n_ in burnaway.CALLED
     LANG[f"entity.bw:{n_}.name"] = nm_; life_ = 14.0 if n_ == "phoenix" else beastart.ACTS[n_][2] + 1 if n_ in beastart.ACTS else spectacle3d.MODELS[n_]["life"]; fl = lambda a, b, d: {"type": "float", "range": [float(a), float(b)], "default": float(d), "client_sync": True}
     write(os.path.join(RP, "entity", f"bw_{n_}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": f"bw:{n_}", "materials": {"default": "entity_alphatest"}, "textures": {"default": "textures/entity/bw_azure_dragon" if n_ == "azure_flight" else f"textures/entity/bw_{n_}", **({f"b{i_}": f"textures/entity/bw_{n_}_b{i_}" for i_ in range(1, burnaway.STAGES + 1)} if burns_ else {})}, "geometry": {"default": f"geometry.bw.{n_}"},
+        "identifier": f"bw:{n_}", "materials": {"default": "entity_alphatest"}, "textures": {"default": {"azure_flight": "textures/entity/bw_azure_dragon", "black_flight": "textures/entity/bw_black_dragon"}[n_] if n_ in ("azure_flight", "black_flight") else f"textures/entity/bw_{n_}", **({f"b{i_}": f"textures/entity/bw_{n_}_b{i_}" for i_ in range(1, burnaway.STAGES + 1)} if burns_ else {})}, "geometry": {"default": f"geometry.bw.{n_}"},
         "animations": {"live": "animation.bw.phoenix.fly" if n_ == "phoenix" else f"animation.bw.{n_}.live"}, "scripts": {"pre_animation": dragon3d.smooth(EASED) + ([burnaway.expr(n_)] if burns_ else []), "scale": "query.property('bw:size')", "animate": ["live"]},
         "render_controllers": ["controller.render.bw.burning" if burns_ else "controller.render.bw.effect3d" + ("" if n_ in SHADED else "_lit")]}}})
     write(os.path.join(BP, "entities", f"{n_}.json"), {"format_version": "1.21.0", "minecraft:entity": {

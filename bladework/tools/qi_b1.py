@@ -685,12 +685,12 @@ _HEAD = [(0, -6.5), (7, -8.5), (1, -14.5), (-13, -23.5), (6, -12.5), (10, -10.5)
 
 def blackdragon(q):
     """A black crescent slash with the dragon living inside it: a jet crescent blade, needle-ended, its outer curve a
-    hot red cutting edge; the body is laid with overlapping black scale plates and its inner (back) curve carries a
-    row of small dorsal spines that shrink toward both tips; the leading tip hooks into a bone fang-barb with one red
+    violet cutting edge; the body is laid with overlapping black scale plates and its inner (back) curve carries a
+    row of small dorsal spines that shrink toward both tips; the leading tip hooks into a bone fang-barb with one violet
     eye-glint behind it. As it opens, a dragon's head flickers over the tip for two frames as an after-image. It ends
-    by crumbling to ember-edged scales from the tail forward; the red eye-glint is the last thing to go."""
+    by crumbling to violet-edged scales from the tail forward; the violet eye-glint is the last thing to go."""
     W, H, v = q["W"], q["H"], q["v"]
-    JET, STEEL, SHEEN, BLOOD, RED, EYE, FANG = hexc("07070b"), hexc("2a2a38"), hexc("6b7088"), hexc("7a0a18"), hexc("e01530"), hexc("ff3a3a"), hexc("efe6d4")
+    JET, STEEL, SHEEN, BLOOD, RED, EYE, FANG = hexc("0a0614"), hexc("2a1e48"), hexc("7a62b0"), hexc("3c1670"), hexc("8046c0"), hexc("c49af0"), hexc("efe6d4")
     r_ = random.Random(850 + v)
     sag = H * (0.34 if v == 0 else 0.3)
     Pf = lambda u: (W * 0.03 + u * W * 0.9, H * 0.7 - sag * math.sin(math.pi * u) ** 0.9 - H * 0.04 * u)
@@ -726,7 +726,7 @@ def blackdragon(q):
         col = mix(JET, STEEL, 0.12 + 0.55 * tloc ** 1.6)                    # each plate brightens to its front edge
         col = mix(col, SHEEN, 0.35 * smooth(0.82, 0.97, tloc) * (np.abs(ac) < 0.55))
         col = np.where(((tloc < 0.07) & (u > PB[1] - 0.02))[..., None], mix(col, RED, 0.55), col)   # faint red rim at each lap
-        # the hot red cutting edge along the outer curve
+        # the violet cutting edge along the outer curve
         col = np.where((ac < -0.62)[..., None], mix(BLOOD, RED, smooth(-0.62, -0.8, ac)), col)
         col = np.where((ac < -0.86)[..., None], mix(RED, np.asarray((255, 196, 190), float), smooth(-0.86, -0.97, ac) * 0.8), col)
         col = np.where(front[..., None], mix(RED, BLOOD, smooth(e + 0.005, e + 0.03, edge_x)), col)
@@ -764,7 +764,7 @@ def blackdragon(q):
             hm = hp > 0.5; ring = dilate(hm, max(1, int(round(0.5 * cv.S)))) & ~hm
             cv.over(hp * ai, mix(BLOOD, JET, 0.35))
             cv.over(ring * smooth(x + 3, x + 9, cv.xx) * min(1.0, ai * 1.8), RED)     # (no line across the open neck)
-        # the eye-glint: one red slit behind the barb; burns on after the rest has gone
+        # the eye-glint: one violet slit behind the barb; burns on after the rest has gone
         if head > 0.9:
             x, y, tx, ty, nx, ny = frame_at(0.9)
             ex, ey = x - nx * 0.6, y - ny * 0.6
@@ -773,7 +773,7 @@ def blackdragon(q):
             cv.over(eyem * ek, EYE)
             cv.over(disc(cv, ex + tx * 0.6, ey + ty * 0.6, 0.55) * ek, (255, 240, 232))
             cv.glow(EYE, 1.6, 1.1 * ek, src=eyem)
-        # ember-edged black scales shed where it crumbles
+        # violet-edged black scales shed where it crumbles
         if e > 0:
             for (uk, o, s, a0) in flakes:
                 t = (e - uk * 1.05) * 2.2
@@ -813,7 +813,7 @@ register("radiant_cross", radiant_cross, 128, 88, N, V=1, face="along", life=1.0
          en="Radiant Oath (cross)", ko="성휘검 십자", kind="sword", tint=(1.0, 0.86, 0.45), icon=("#fff6d0", "#ffc83a", "#7a4a00"), tier="A", module="qi_b1")
 register("blackdragon", blackdragon, 160, 48, N, V=2, face="along", life=1.1, length=4.0, material="blend",
          beh={"b": "stay"},
-         en="Black Dragon", ko="흑룡검", kind="saber", tint=(0.18, 0.16, 0.2), icon=("#ff3a3a", "#2a2a36", "#07070b"), tier="A", module="qi_b1")
+         en="Black Dragon", ko="흑룡검", kind="saber", tint=(0.24, 0.15, 0.36), icon=("#c49af0", "#4a2c86", "#0a0614"), tier="A", module="qi_b1")
 
 
 # ================================================================ companion pieces (qiart.piece): what comes off each qi
@@ -1032,9 +1032,9 @@ def radiant_shard(q):
 # ⑧ blackdragon - black scales shed as it breaks (a diamond scale, red-edged, turning and crumbling), and red
 #   sparks spat from its jaws
 def blackdragon_scale(q):
-    """A black dragon scale shed as it breaks: a pointed diamond scale, jet with a red-hot rim and a steel glint, that
+    """A black dragon scale shed as it breaks: a pointed diamond scale, jet with a violet rim and a steel glint, that
     tumbles (it narrows as it turns edge-on) and crumbles from its rim."""
-    JET, SHEEN, BLOOD, RED = hexc("07070b"), hexc("6b7088"), hexc("7a0a18"), hexc("e01530")
+    JET, SHEEN, BLOOD, RED = hexc("0a0614"), hexc("7a62b0"), hexc("3c1670"), hexc("8046c0")
     def fn(cv, p, f, v):
         c = q["W"] / 2; r = q["W"] * 0.42 * (1 - 0.25 * p); sq = 0.3 + 0.7 * abs(math.cos(p * 3.4 + v))
         pts = [(c, c - r), (c + r * 0.62 * sq, c - r * 0.05), (c, c + r * 0.7), (c - r * 0.62 * sq, c - r * 0.05)]
@@ -1047,9 +1047,9 @@ def blackdragon_scale(q):
 
 
 def blackdragon_wisp(q):
-    """A wisp of the dragon's red eye-glow, torn off its head and trailing back (+x is its flight): a bright red
+    """A wisp of the dragon's violet eye-glow, torn off its head and trailing back (+x is its flight): a bright violet
     streak with a white-hot point that curls into a thin smoky ribbon and goes out."""
-    RED, EYE, BLOOD = hexc("e01530"), hexc("ff3a3a"), hexc("7a0a18")
+    RED, EYE, BLOOD = hexc("8046c0"), hexc("c49af0"), hexc("3c1670")
     def fn(cv, p, f, v):
         W, H = q["W"], q["H"]; y = H / 2; sg = 1 if v == 0 else -1
         L = W * (0.85 - 0.25 * p)
@@ -1057,7 +1057,7 @@ def blackdragon_wisp(q):
         c, u, ac = stroke(cv, pts, lambda t: H * 0.2 * np.clip(t, 0, 1) ** 0.7 * (1 - 0.5 * p) + 0.1)
         fray = smooth(0.0, 0.25, u - p * 0.7)
         cv.over(c * fray, mix(BLOOD, EYE, smooth(0.3, 1.0, u) * (1 - 0.6 * p)))
-        cv.over(disc(cv, W * 0.94, y, H * 0.17 * (1 - p)), (255, 235, 225))
+        cv.over(disc(cv, W * 0.94, y, H * 0.17 * (1 - p)), (240, 226, 255))
         cv.glow(RED, 1.2, 0.8 * (1 - p))
         cv.fade(1 - smooth(0.7, 1.0, p))
     return _pframes(q, fn)

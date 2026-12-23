@@ -242,7 +242,7 @@ def leg(sg, n, fh, b, w, h, zc):
 D.assemble = assemble
 _anim = D.animation
 def animation():
-    a = _anim(); bs = a["animations"]["animation.bw.azure_dragon.swim"]["bones"]
+    a = _anim(); bs = a["animations"][f"animation.bw.{D.NAME}.swim"]["bones"]
     for n in [n for n in bs if n not in BONES]: del bs[n]
     bs.update(extra); return a
 D.animation = animation

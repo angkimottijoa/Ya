@@ -302,6 +302,13 @@ CLASSES.tortoise = {
   skill: m("azure.loose", 18, [], { iframes: 14, heavy: true, hunt: true }),
   art: m("axe.skill", 26, [h(13, 1.6, 4.6, 360, 24, 0.9, 0.4, { quake: true })], { lunge: { t: 2, f: 0.2, up: 0.5 }, iframes: 24, heavy: true, dome: true }),
 };
+// The Black Dragon's Sword (흑룡의 검) - a saber, and quiet: its three arts are in heukryong.js.
+//   art modifier + attack: 묵뢰, the rush and the lightning after it; twice: 흑룡 포식, the dragon; modifier + jump: 용린옥, the vault.
+CLASSES.blackdragon = {
+  ...CLASSES.saber, kind: "saber", artKey: "blackdragon_art", descent: "blackdragon",
+  skill: m("saber.dash", 20, [], { iframes: 14, heavy: true, black: "thunder" }),
+  art: m("azure.loose", 24, [], { iframes: 20, heavy: true, black: "hunt" }),
+};
 // Storm Blade - straight lines and sudden turns: a lunging thrust, a rising cut, a chop, two full turns, and a flashing dash.
 CLASSES.storm = {
   ...CLASSES.sword, kind: "sword",
