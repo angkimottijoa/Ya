@@ -4,6 +4,7 @@
 // air (tools/jujak.py) - and puts them a little way behind the nearest foe, facing its back, which is left dazed (with
 // none near, a dash ahead); and their blows come in a quick flurry while it burns.
 import { beastShock, spawn3d, emberFire, yawOf } from "./spectacle.js";
+import { motes, grand, blaze as blast_ } from "./motes.js";
 import { system, MolangVariableMap } from "@minecraft/server";
 import { alive, sfx, effect, starburst, streak, hurl, elementStroke, sprite, shake, plant } from "./util.js";
 import { stun, isStunned } from "./status.js";
@@ -22,21 +23,41 @@ const sub = (a, b) => V(a.x - b.x, a.y - b.y, a.z - b.z);
 const norm = a => { const n = Math.hypot(a.x, a.y, a.z) || 1; return V(a.x / n, a.y / n, a.z / n); };
 const UP = V(0, 1, 0), ZERO = V(0, 0, 0);
 
+// ---- the fire in pieces (tools/firemotes.py): scraps of flame, scrolls of it, plumes that burn away, cinders, darts, bursts, smoke
+const PIECE = { flame: "bw:jf_scrap", flake: "bw:jf_cinder", plume: "bw:jf_plume" };
+const after_ = (n, fn) => system.runTimeout(fn, n);
+const fire = (dim, how, p, o) => motes(dim, "jf", how, p, o), blaze = (dim, p, s, k) => blast_(dim, "jf", p, s, k);
+/** Stands one of its models up (spawn3d), and as it burns away (from `t` s: tools/burnaway.py WHEN) lets the plumes and cinders it breaks into go: over `r` blocks round, up to `h`. */
+function stand(dim, name, at, size, o, t, r, h, n = 14) {
+  const e = spawn3d(dim, name, at, size, o);
+  for (let i = 0; i < 3; i++) system.runTimeout(() => {
+    const from = add(at, V(-r, 0.2, -r)), up = 1 - i * 0.25;
+    flames(dim, from, V(2 * r, 0, 0), V(0, h * up, 2 * r), n, { kind: i === 1 ? "plume" : "flake", size: 0.2 + 0.02 * r, life: 1.1, v: V(0, 1.6, 0), j: 1.6, rise: 0.6 });
+  }, Math.round(t * 20) + i * 4);
+  return e;
+}
+/** A bird burning away at `p`, `z` its size, `q` how far (0..1): it goes to plumes and cinders from the wing tips in. */
+function shed(dim, p, z, q) {
+  const w = z * (3.6 - 2.4 * q);
+  flames(dim, add(p, V(-w, -1.2 * z, -w)), V(2 * w, 0, 0), V(0, 2.4 * z, 2 * w), 5, { kind: "plume", size: 0.16 + 0.12 * z, life: 1.4, v: V(0, -0.5, 0), j: 2.2 + z, rise: -0.8 });
+  flames(dim, add(p, V(-w, -1.2 * z, -w)), V(2 * w, 0, 0), V(0, 2.4 * z, 2 * w), 4, { kind: "flake", size: 0.1 + 0.08 * z, life: 1, v: V(0, 1.2, 0), j: 2.5 + z, rise: 0.8 });
+}
+
 /**
  * Flames over the segment o..o+a (or the quad o, a, b): n of them, about `size` blocks across, living `life` s once
  * they go, thrown off along v with a jitter j, rising by `rise`. Each holds still till d0 + da*r1 + db*r2 (s), r1 and r2
- * its place along a and b - so the quad can crumble from one edge to the other. kind "flake": flakes of ember.
+ * its place along a and b - so the quad can crumble from one edge to the other. kind "flake": cinders; "plume": burning plumes.
  */
 export function flames(dim, o, a, b, n, { size = 0.12, life = 0.25, v = ZERO, j = 0.15, rise = 2, d0 = 0, da = 0, db = 0, kind = "flame" } = {}) {
   try {
     const m = new MolangVariableMap();
-    m.setFloat("variable.n", Math.max(1, Math.round(n))); m.setFloat("variable.size", size * (kind === "flake" ? 1.3 : 2.8)); m.setFloat("variable.life", life);
+    m.setFloat("variable.n", Math.max(1, Math.round(n))); m.setFloat("variable.size", size * (kind === "flame" ? 1.7 : 1.9)); m.setFloat("variable.life", life);
     m.setFloat("variable.d0", d0); m.setFloat("variable.da", da); m.setFloat("variable.db", db);
     m.setFloat("variable.ax", a.x); m.setFloat("variable.ay", a.y); m.setFloat("variable.az", a.z);
     m.setFloat("variable.bx", b.x); m.setFloat("variable.by", b.y); m.setFloat("variable.bz", b.z);
     m.setFloat("variable.vx", v.x); m.setFloat("variable.vy", v.y); m.setFloat("variable.vz", v.z);
     m.setFloat("variable.j", j); m.setFloat("variable.rise", rise);
-    dim.spawnParticle(kind === "flake" ? "bw:jj_flake" : "bw:jj_flame", o, m);
+    dim.spawnParticle(PIECE[kind] ?? PIECE.flame, o, m);
   } catch { /* unloaded, or an older pack */ }
 }
 
@@ -71,14 +92,14 @@ export function afterimage(dim, at, face, motion, yaw = null, pose = 0, { hold =
   for (const [y0, y1, half] of [[1.5, 2.0, 0.25], [0.75, 1.5, 0.3], [0.0, 0.75, 0.25]]) {      // head, torso and arms, legs
     const o = add(add(at, r, -half), UP, y0), a = add(ZERO, r, 2 * half), b = V(0, y1 - y0, 0);
     const d0 = when(o), da = when(add(o, a)) - d0, T = { d0, da, db: 0 };
-    flames(dim, o, a, b, 10, { ...T, kind: "flake", size: 0.09, life: 0.6, v: add(v, ZERO, 1.6), j: 1.1, rise: 0.2 });
-    flames(dim, o, a, b, 6, { ...T, size: 0.07, life: 0.45, v, j: 0.7, rise: 0.8 });
-    flames(dim, o, a, b, 5, { size: 0.08, life: 0.4, v: V(0, 1.4, 0), j: 0.3, rise: 1.5 });     // flames licking up off it at once
+    flames(dim, o, a, b, 2, { ...T, kind: "flake", size: 0.09, life: 0.6, v: add(v, ZERO, 1.6), j: 1.1, rise: 0.2 });
+    flames(dim, o, a, b, 2, { ...T, size: 0.07, life: 0.45, v, j: 0.7, rise: 0.8 });
+    flames(dim, o, a, b, 2, { size: 0.08, life: 0.4, v: V(0, 1.4, 0), j: 0.3, rise: 1.5 });     // flames licking up off it at once
     calls += 3;
   }
   // and what it leaves: embers hanging in the air where it stood, drifting, slow to die; a little fire on the ground
   const lo = add(add(at, r, -0.7), add(ZERO, m, -0.4), 1);
-  flames(dim, add(lo, UP, 0.1), add(ZERO, r, 1.4), V(0, 2.0, 0), 12, { kind: "flake", size: 0.06, life: 1.2, d0: HOLD / 20, v: add(UP, m, -0.3), j: 0.25, rise: 0.15 });
+  flames(dim, add(lo, UP, 0.1), add(ZERO, r, 1.4), V(0, 2.0, 0), 3, { kind: "plume", size: 0.06, life: 1.2, d0: HOLD / 20, v: add(UP, m, -0.3), j: 0.25, rise: 0.15 });
   flames(dim, add(add(at, r, -0.45), UP, 0.05), add(ZERO, r, 0.9), add(ZERO, m, -0.6), 4, { size: 0.07, life: 0.8, d0: 0.25, v: ZERO, j: 0.05, rise: 0.3 });
   return calls + 2;
 }
@@ -106,8 +127,8 @@ function strike(help, e, from, amount) {
   }
   try { e.dimension.spawnParticle("minecraft:critical_hit_emitter", at); } catch { /* */ }
   starburst(dim, at, 2.2, [1, 0.85, 0.5]); starburst(dim, at, 1.5, [1, 0.35, 0.05]);
-  streak(dim, at, V(-d.z, rnd(-0.8, 0.8), d.x), 4.5, [1, 0.45, 0.1]);
-  flames(dim, add(at, V(-0.3, -0.3, -0.3)), V(0.6, 0, 0), V(0, 0.6, 0.6), 8, { size: 0.1, life: 0.35, v: add(d, UP, 0.8), j: 1.4, rise: 1 });
+  streak(dim, at, V(-d.z, rnd(-0.8, 0.8), d.x), 4.5, [1, 0.45, 0.1]); blaze(dim, at, 1.6, 0.4);
+  flames(dim, add(at, V(-0.3, -0.3, -0.3)), V(0.6, 0, 0), V(0, 0.6, 0.6), 3, { size: 0.14, life: 0.35, v: add(d, UP, 0.8), j: 1.4, rise: 1 });
   sfx(e, "bw.hit", 1, 0.9 + Math.random() * 0.3); sfx(e, "bw.el_flame", 0.7, 1.4);
 }
 
@@ -145,7 +166,7 @@ export function finale(player, help, base = 6) {
   const r0 = player.getRotation().y * Math.PI / 180, ahead = add(me, V(-Math.sin(r0), 0, Math.cos(r0)), 3);
   const centre = () => foe && alive(foe) ? foe.location : ahead;
   sfx(player, "bw.el_fireblast", 1, 1.1);
-  const spin = Math.random() * 2 * Math.PI; spawn3d(dim, "ember_seal", add(centre(), UP, 0.06), 1.4, { yaw: spin * 57.3 });        // (the wheel opens again, greater, under the foe)
+  const spin = Math.random() * 2 * Math.PI; stand(dim, "ember_seal", add(centre(), UP, 0.06), 1.4, { yaw: spin * 57.3 }, 2.55, 7, 0.6, 18);        // (the wheel opens again, greater, under the foe)
   let n = 0;
   for (let i = 0; i < RING; i++) {
     const A = spin + i * 2 * Math.PI / RING + rnd(-0.25, 0.25), R = rnd(2.4, 3.0);
@@ -166,7 +187,7 @@ export function finale(player, help, base = 6) {
           const far = R + 3, dy = leap ? -lift / R : Math.sin(tilt) * 0.6;
           const mid = add(add(top, d, far / 2), V(0, 1.1 + dy * far / 2, 0));
           cut(dim, mid, norm(V(d.x, dy, d.z)), far / 2 + 0.5, 0.45, 0.45);
-          flames(dim, add(at, UP, 1.1), add(ZERO, d, far), V(0, 0.3, 0), 12, { size: 0.09, life: 0.35, v: add(UP, d, 0.6), j: 0.5, rise: 1, da: 0.1 });
+          flames(dim, add(at, UP, 1.1), add(ZERO, d, far), V(0, 0.3, 0), 6, { size: 0.12, life: 0.35, v: add(UP, d, 0.6), j: 0.5, rise: 1, da: 0.1 });
           for (const e of help?.near(mid, far / 2 + 1.5) ?? []) {               // whatever stands on the line is cut
             const q = sub(e.location, at), along = q.x * d.x + q.z * d.z, off = Math.abs(q.x * d.z - q.z * d.x);
             if (along > -0.5 && along < far + 0.5 && off < 1.3) strike(help, e, at, Math.max(1, base * 0.45));
@@ -326,7 +347,7 @@ const HEART = { phoenix: 8.8, phoenix_chick: 0 };        // (blocks, at size 1: 
  * `ticks`; `grow`(u) its size; o.yaw the way it faces till it moves, o.lean(u) how far it leans into its climb and its stoop
  * (0: upright, wings spread, as it stands in pictures). It banks into its turns, and sheds fire.
  */
-function fly(dim, ticks, way, grow, done = null, { name = "phoenix", yaw = null, lean = () => 1 } = {}) {
+function fly(dim, ticks, way, grow, done = null, { name = "phoenix", yaw = null, lean = () => 1, burn = null } = {}) {
   const up = HEART[name], seat = (c, y, tip, z) => { const a = tip * Math.PI / 180, r = y * Math.PI / 180, h = up * z; return V(c.x + Math.sin(r) * Math.sin(a) * h, c.y - Math.cos(a) * h, c.z - Math.cos(r) * Math.sin(a) * h); };
   let e, was = way(0), yaw0 = yaw, roll = 0; try { e = dim.spawnEntity(`bw:${name}`, seat(was, yaw ?? 0, 0, grow(0))); e.setProperty("bw:size", Math.max(0.02, grow(0))); if (yaw !== null) { e.setProperty("bw:yaw", ((yaw % 360) + 360) % 360); } } catch { done?.(); return null; }
   for (let k = 1; k <= ticks; k++) system.runTimeout(() => {
@@ -336,6 +357,12 @@ function fly(dim, ticks, way, grow, done = null, { name = "phoenix", yaw = null,
       if (yaw0 !== null) { turn = Math.max(-24, Math.min(24, turn)); y = yaw0 + turn; }                                  // (it never snaps about)
       const tip = Math.max(-80, Math.min(80, -Math.atan2(d.y, Math.max(h, 0.05)) * 50)) * w; roll += (Math.max(-46, Math.min(46, turn * 2.4)) - roll) * 0.35;
       e.teleport(seat(p, y, tip, z), { rotation: { x: 0, y: ((y + 180) % 360 + 360) % 360 - 180 } }); e.setProperty("bw:yaw", (y % 360 + 360) % 360); e.setProperty("bw:size", Math.min(6, z)); e.setProperty("bw:pitch", tip); e.setProperty("bw:roll", roll);
+      const b = burn ? Math.max(0, Math.min(1, burn(u))) : 0; if (b > 0) { e.setProperty("bw:burn", b); if (k % 2) shed(dim, p, z, b); }                 // (it burns away: it does not dwindle)
+      if (name === "phoenix") {                                       // (the great one sheds plumes and cinders, and fire streams off it)
+        if (k % 2) flames(dim, add(p, V(-3 * z, -2 * z, -3 * z)), V(6 * z, 0, 0), V(0, 3 * z, 6 * z), 3, { kind: "plume", size: 0.2 + 0.1 * z, life: 1.5, v: V(-d.x * 2, -1.6, -d.z * 2), j: 1.6, rise: -0.6 });
+        else flames(dim, add(p, V(-2.5 * z, -2 * z, -2.5 * z)), V(5 * z, 0, 0), V(0, 3 * z, 5 * z), 4, { kind: "flake", size: 0.1 + 0.06 * z, life: 1.1, v: V(-d.x * 3, -0.6, -d.z * 3), j: 2, rise: 0.4 });
+        if (k % 4 === 0 && h + Math.abs(d.y) > 0.5) fire(dim, "spark", p, { n: 5, sp: 7, size: 0.4, life: 0.7 });
+      }
       if (name === "phoenix" || k % 2) flames(dim, add(p, V(-1.2 * z, -1.2 * z, -1.2 * z)), V(2.4 * z, 0, 0), V(0, 2 * z, 2.4 * z), 3, { size: 0.12 + 0.12 * Math.min(1.5, z), life: 0.6, v: V(-d.x * 3, -0.8, -d.z * 3), j: 0.8 });
       was = p; yaw0 = y; if (k === ticks) done?.();
     } catch { /* gone */ }
@@ -344,55 +371,65 @@ function fly(dim, ticks, way, grow, done = null, { name = "phoenix", yaw = null,
   return e;
 }
 
-// ---- the staging: everything in it is as great as the Bird (the models: tools/spectacle3d.py, ember_seal, ember_train, ember_bloom)
+// ---- the staging: everything in it is as great as the Bird (the models: tools/spectacle3d.py, ember_seal, ember_bloom, ember_vortex; the fire in pieces: tools/firemotes.py)
 export const CALL = 62;                                    // (ticks: from the call till it is in them; they stand planted so long)
 /**
  * It is called. A wheel of its plumes, seven blocks out, opens on the ground round the wielder and fire winds up at its rim; before them,
- * a dozen blocks off (behind, it would only fill the eye of the camera), its train spreads, and out of the ground in front of that rises the Bird itself, eighteen blocks of it, looking down at them, wings wide. It hangs there a moment,
+ * a dozen blocks off (behind, it would only fill the eye of the camera), two whirls of fire stand up, and between them out of the ground rises the Bird itself, eighteen blocks of it, looking down at them, wings wide, its plumes raining about it. It hangs there a moment,
  * then goes up, turns over, and stoops into them - and the wings of it break out of the ground where they stand.
  */
 function kindle(player) {
   const dim = player.dimension, o = { ...player.location }, yaw = player.getRotation().y, r = yaw * Math.PI / 180, f = V(-Math.sin(r), 0, Math.cos(r)), me = () => alive(player) ? player.location : o;
-  spawn3d(dim, "ember_seal", add(o, UP, 0.06), 1.12, { yaw }); shake(player, 0.4, 0.3); sfx(player, "bw.el_fireblast", 0.8, 0.8); sfx(player, "bw.el_burning", 1, 0.7);
+  stand(dim, "ember_seal", add(o, UP, 0.06), 1.12, { yaw }, 2.55, 6, 0.6, 18); shake(player, 0.4, 0.3); sfx(player, "bw.el_fireblast", 0.8, 0.8); sfx(player, "bw.el_burning", 1, 0.7);
+  grand(dim, "jf", o, 9, { f, pillar: 0, rays: 0 }); after_(8, () => grand(dim, "jf", o, 13, { f, pillar: 0, rays: 0 })); fire(dim, "ring", o, { n: 16, r0: 1, r1: 7.5, size: 0.6, life: 0.8, h: 0.8 }); fire(dim, "smoulder", o, { n: 60, dur: 2.8, r: 7, size: 0.32, h: 2.2, life: 0.9 });
+  fire(dim, "vortex", o, { n: 56, dur: 2.4, r: 5.5, h: 8, w: 300, size: 0.42, life: 1.3, taper: 0.35 }); fire(dim, "spark", add(o, UP, 0.5), { n: 16, sp: 11, lo: 0.3 });
   for (let k = 0; k < 8; k++) system.runTimeout(() => {                                    // (fire runs round the rim of it)
     for (const q of [0, Math.PI]) { const a = r + q + k * 0.4, p = add(o, V(Math.cos(a) * 6.6, 0.1, Math.sin(a) * 6.6)); sprite(dim, "bw:el_firepillar", add(p, UP, 2.2), 4.6, 0.7); }
   }, 2 + k);
-  system.runTimeout(() => { if (alive(player)) spawn3d(dim, "ember_train", add(o, f, 14), 1.6, { yaw: yaw + 180 }); sfx(player, "bw.el_flame", 1, 0.5); }, 7);
+  system.runTimeout(() => {
+    if (!alive(player)) return; sfx(player, "bw.el_flame", 1, 0.5);
+    for (const s of [1, -1]) { const p = add(add(o, f, 14), V(-f.z, 0, f.x), 13 * s); stand(dim, "ember_vortex", p, 1.35, { yaw }, 1.2, 2.6, 8, 10); fire(dim, "vortex", p, { n: 44, dur: 2, r: 3.4, h: 13, w: 320 * s, size: 0.7, life: 1.3, taper: 0.2 }); }
+  }, 7);
   system.runTimeout(() => {
     if (!alive(player)) return;
     sfx(player, "bw.el_fireblast", 1, 0.6); shake(player, 0.7, 0.5); starburst(dim, add(add(o, f, 11), UP, 1), 9, [1, 0.75, 0.3]);
+    blaze(dim, add(add(o, f, 12), UP, 1.5), 6); stand(dim, "ember_crown", add(o, f, 13), 1.7, { yaw }, 1.1, 3, 8, 8); grand(dim, "jf", add(o, f, 12), 13, { f, pillar: 0, up: 7 }); for (const s of [1, -1]) for (const q of [6, 16]) motes(dim, "jf", "pillar", add(add(o, f, q), V(-f.z, 0, f.x), 9 * s), { n: 1, size: 2.6, h: 9, life: 1.1 }); fire(dim, "ring", add(o, f, 12), { n: 16, r0: 1, r1: 8, size: 0.9, life: 0.8, h: 1 }); fire(dim, "fall", add(o, f, 9), { n: 56, dur: 2.2, r: 9, h: 11, v: 2, size: 0.42, life: 2.8 });
     const T = CALL - 10, HANG = 0.62, TURN = 0.78, FAR = 12;
     fly(dim, T, u => {
       const c = me(), rise = smooth(u / 0.34), bob = 0.5 * Math.sin(u * 14);
       if (u < HANG) { const a = FAR - 1.0 * smooth((u - 0.34) / 0.28); return V(c.x + f.x * a, c.y - 8 + 15.4 * rise + bob * rise, c.z + f.z * a); }             // up out of the ground, and it stands over them
       if (u < TURN) { const q = smooth((u - HANG) / (TURN - HANG)), a = FAR - 1 + 2.4 * q; return V(c.x + f.x * a, c.y + 7.4 + 0.5 * Math.sin(HANG * 14) * (1 - q) + 5.6 * q, c.z + f.z * a); }
       const q = (u - TURN) / (1 - TURN), a = (FAR + 1.4) * (1 - q * (0.4 + 0.6 * q)); return V(c.x + f.x * a, c.y + 13 * (1 - q) * (1 - q * 0.35) + 1.0 * q, c.z + f.z * a);             // and it stoops
-    }, u => u < 0.34 ? 0.45 + 0.65 * smooth(u / 0.34) : u < TURN ? 1.1 : 1.1 - 0.8 * smooth((u - TURN) / (1 - TURN)), () => {
+    }, u => u < 0.34 ? 0.45 + 0.65 * smooth(u / 0.34) : 1.1, () => {
       if (!alive(player)) return;                                 // (and it is in them)
       const l = { ...player.location }; spawn3d(dim, emberFire("plumes", player), l, 1.75, { yaw }); starburst(dim, add(l, UP, 1), 7, [1, 0.8, 0.35]); starburst(dim, add(l, UP, 1), 4.5, [1, 0.35, 0.05]); shake(player, 1, 0.5);
       sfx(player, "bw.el_fireblast", 1, 1); sfx(player, "bw.el_flame", 1, 0.6);
       for (let i = 0; i < 12; i++) { const a = i * 6.283 / 12, d = V(Math.cos(a), 0, Math.sin(a)); flames(dim, add(l, V(-0.3, 0.4, -0.3)), V(0.6, 0, 0), V(0, 0.6, 0.6), 3, { size: 0.2, life: 0.6, v: add(add(ZERO, d, 9), UP, 1.2), j: 1.2, rise: 1.5 }); }
-    }, { yaw: yaw + 180, lean: u => u < HANG ? 0 : u < TURN ? 0.2 * smooth((u - HANG) / (TURN - HANG)) : smooth((u - TURN) / 0.06) });
+      blaze(dim, add(l, UP, 1.2), 5); stand(dim, "ember_crown", add(l, f, 9), 1.8, { yaw }, 1.1, 2.5, 6, 8); grand(dim, "jf", l, 11, { f, pillar: 0, up: 3 }); for (const [a, b] of [[8, 0], [5, 7], [5, -7]]) motes(dim, "jf", "pillar", add(add(l, f, a), V(-f.z, 0, f.x), b), { n: 1, size: 2.8, h: 10, life: 1.1 }); after_(5, () => grand(dim, "jf", l, 15, { f, pillar: 0, rays: 0 })); fire(dim, "ring", l, { n: 18, r0: 0.8, r1: 9, size: 0.8, life: 0.75, h: 1.2 }); fire(dim, "fall", l, { n: 44, dur: 2, r: 8, h: 8, size: 0.34 }); fire(dim, "vortex", l, { n: 36, dur: 1, r: 2.6, h: 9, w: 420, size: 0.5, life: 0.9 });
+    }, { yaw: yaw + 180, lean: u => u < HANG ? 0 : u < TURN ? 0.2 * smooth((u - HANG) / (TURN - HANG)) : smooth((u - TURN) / 0.06), burn: u => (u - 0.86) / 0.14 });
   }, 10);
 }
 /** With a blink: one of its kind, four blocks across the wings, breaks from where they stood, goes through the foe with them, and up. */
 function pass(dim, from, to, foe) {
   const d = norm(V(to.x - from.x || 0.01, 0, to.z - from.z)), via = foe ? add(foe, UP, 1.1) : add(add(from, sub(to, from), 0.6), UP, 1.2), a = add(add(from, d, -2.2), UP, 1.4), end = add(add(via, d, 9), UP, 7.5);
   fly(dim, 17, u => { const q = u * u * (1.6 - 0.6 * u), k0 = (1 - q) * (1 - q), k1 = 2 * q * (1 - q), k2 = q * q, m = add(add(via, a, 0), sub(via, add(add(ZERO, a, 0.5), end, 0.5)), 1); return V(a.x * k0 + m.x * k1 + end.x * k2, a.y * k0 + m.y * k1 + end.y * k2, a.z * k0 + m.z * k1 + end.z * k2); },
-    u => u < 0.2 ? 0.5 + 3 * u : u > 0.8 ? 1.1 * (1 - (u - 0.8) / 0.22) : 1.1, () => starburst(dim, end, 2.6, [1, 0.6, 0.2]), { name: "phoenix_chick", yaw: yawOf(d) });
+    u => u < 0.2 ? 0.5 + 3 * u : 1.1, () => { starburst(dim, end, 2.6, [1, 0.6, 0.2]); blaze(dim, end, 2, 0.7); }, { name: "phoenix_chick", yaw: yawOf(d), burn: u => (u - 0.55) / 0.45 }); motes(dim, "jf", "rays", end, { n: 1, size: 3, life: 0.5 });
 }
-/** At the end: the ground opens in a flower of fire ten blocks high and more, its train stands behind it, and out of it the Bird goes up at its full size, wheeling once, and is gone into the sky. */
+/** At the end: the ground opens in a flower of fire ten blocks high and more, a whirl of fire climbs round it, and out of it the Bird goes up at its full size, wheeling once, and is gone into the sky. */
 function ascend(dim, c, yaw, who = null) {
-  const a0 = yaw * Math.PI / 180, f = V(-Math.sin(a0), 0, Math.cos(a0));
-  spawn3d(dim, "ember_bloom", c, 1.15, { yaw }); system.runTimeout(() => spawn3d(dim, "ember_train", add(c, f, 8), 1.9, { yaw: yaw + 180 }), 3);
+  const a0 = yaw * Math.PI / 180;
+  stand(dim, "ember_bloom", c, 1.15, { yaw }, 1.45, 6, 10, 26); blaze(dim, add(c, UP, 2), 7, 0.8); grand(dim, "jf", c, 17, { f: V(-Math.sin(a0), 0, Math.cos(a0)), pillar: 0, up: 8 });
+  for (let k = 0; k < 8; k++) after_(1 + k, () => { const a = a0 + k * 0.785; motes(dim, "jf", "pillar", V(c.x + Math.cos(a) * 11, c.y, c.z + Math.sin(a) * 11), { n: 1, size: 3 + (k % 2), h: 10 + 4 * (k % 2), life: 1.2 }); });      // (eight columns of fire stand up round it, one after another)
+  fire(dim, "vortex", c, { n: 60, dur: 2.2, r: 7.5, h: 19, w: 240, size: 0.75, life: 1.6, taper: 0.55 }); fire(dim, "smoulder", c, { n: 36, dur: 3, r: 10, size: 0.42, h: 2.6, life: 0.9 });
+  system.runTimeout(() => { fire(dim, "spark", add(c, UP, 3), { n: 34, sp: 22, size: 0.6, life: 1.1, lo: 0.2 }); fire(dim, "fall", c, { n: 60, dur: 3, r: 12, h: 14, v: 1.9, size: 0.44, life: 3.2 }); }, 12);
   for (let k = 0; k < 3; k++) system.runTimeout(() => {                                     // (three waves of fire running out over the ground)
     const R = 5 + 3.2 * k, n = 8 + 3 * k; for (let i = 0; i < n; i++) { const a = i * 6.283 / n + k * 0.3; sprite(dim, "bw:el_firepillar", V(c.x + Math.cos(a) * R, c.y + 2.3 - 0.3 * k, c.z + Math.sin(a) * R), 5 - 0.7 * k, 0.75); }
-    if (who && alive(who)) shake(who, 0.7 - 0.15 * k, 0.3);
+    if (k === 1) stand(dim, "ember_crown", c, 4.2, { yaw }, 1.1, 5, 10, 10); if (k) grand(dim, "jf", c, 14 + 5 * k, { f: V(-Math.sin(a0), 0, Math.cos(a0)), pillar: 0, rays: 0, wall: 14 }); fire(dim, "ring", c, { n: 12 + 4 * k, r0: 2 + 2 * k, r1: 7 + 3.5 * k, size: 1 - 0.12 * k, life: 0.7, h: 1.2 }); if (who && alive(who)) shake(who, 0.7 - 0.15 * k, 0.3);
   }, 3 + k * 5);
   system.runTimeout(() => {
     if (who && alive(who)) { sfx(who, "bw.el_fireblast", 1, 0.55); sfx(who, "bw.el_roar", 0.8, 1.5); }
     fly(dim, 58, u => { const e = Math.max(0, (u - 0.3) / 0.7), a = a0 + Math.PI / 2 + e * e * 4.6, R = 9 * smooth(e); return V(c.x + Math.cos(a) * R, c.y - 4 + 17 * smooth(u / 0.34) + 34 * e * e, c.z + Math.sin(a) * R); },
-      u => u < 0.34 ? 0.5 + 1.0 * smooth(u / 0.34) : 1.5, () => { const a = a0 + Math.PI / 2 + 4.6; starburst(dim, V(c.x + Math.cos(a) * 9, c.y + 47, c.z + Math.sin(a) * 9), 14, [1, 0.8, 0.35]); }, { yaw: yaw + 180, lean: u => 0.75 * smooth((u - 0.32) / 0.2) });
+      u => u < 0.34 ? 0.5 + 1.0 * smooth(u / 0.34) : 1.5, () => { const a = a0 + Math.PI / 2 + 4.6; const p = V(c.x + Math.cos(a) * 9, c.y + 47, c.z + Math.sin(a) * 9); starburst(dim, p, 14, [1, 0.8, 0.35]); blaze(dim, p, 9, 0.8); for (const q of [0, 4, 9]) after_(q, () => motes(dim, "jf", "rays", p, { n: 1, size: 15 + q, life: 1.1 })); }, { yaw: yaw + 180, lean: u => 0.75 * smooth((u - 0.32) / 0.2), burn: u => (u - 0.74) / 0.26 });
   }, 6);
 }
 
@@ -404,27 +441,27 @@ function fledglings(player, help, base, on) {
   const dim = player.dimension, N = 3, A0 = Math.random() * 6.283, flock = [];
   for (let i = 0; i < N; i++) system.runTimeout(() => {
     if (!alive(player) || !on()) return;
-    let e, k = 0, ang = A0 + i * 6.283 / N, at = add(player.location, UP, 1.2), way = V(Math.cos(ang), 0.4, Math.sin(ang)), prey = null, dive = 0, next = 30 + i * 22, yaw = 0, roll = 0, out = 0, sp = 0.3;
-    try { e = dim.spawnEntity("bw:phoenix_chick", at); e.setProperty("bw:size", 0.05); } catch { return; }
     const R = i ? 6.0 + 1.5 * i : 9, H = i ? 2.6 + 1.7 * i : 7.5, SZ = i ? 0.95 : 2.4;          // (one leads, more than twice as great as the two that follow it)
-   
+    let e, k = 0, ang = A0 + i * 6.283 / N, at = add(player.location, UP, 1.2), way = V(Math.cos(ang), 0.4, Math.sin(ang)), prey = null, dive = 0, next = 30 + i * 22, yaw = 0, roll = 0, out = 0, sp = 0.3;
+    try { e = dim.spawnEntity("bw:phoenix_chick", at); e.setProperty("bw:size", SZ * 0.55); e.setProperty("bw:burn", 1); } catch { return; }
     const step = () => {
       if (!e.isValid) { flock[i] = null; return; } k++;
       if (!alive(player) || player.dimension.id !== dim.id || out > 22) { try { e.remove(); } catch { /* gone */ } return; }
       if (!on()) out++;
       const c = player.location; ang += 0.08; let to = V(c.x + Math.cos(ang) * R, c.y + H + 0.3 * Math.sin(k * 0.11 + i * 2), c.z + Math.sin(ang) * R), want = 0.42 + 0.09 * i;
-      if (out) { to = add(at, V(-Math.sin(ang), 1.6, Math.cos(ang)), 2); want = 0.8; if (out === 22) { starburst(dim, at, 3.2, [1, 0.6, 0.2]); flames(dim, add(at, V(-0.5, -0.5, -0.5)), V(1, 0, 0), V(0, 1, 1), 10, { size: 0.18, life: 0.6, v: V(0, 1.5, 0), j: 3, rise: 1 }); } }          // (they go up, and out in a burst of fire: they do not dwindle)
+      if (out) { to = add(at, V(-Math.sin(ang), 1.6, Math.cos(ang)), 2); want = 0.8; if (out === 22) { starburst(dim, at, 3.2, [1, 0.6, 0.2]); blaze(dim, at, i ? 2 : 4); flames(dim, add(at, V(-0.5, -0.5, -0.5)), V(1, 0, 0), V(0, 1, 1), 10, { size: 0.18, life: 0.6, v: V(0, 1.5, 0), j: 3, rise: 1 }); } }          // (they go up, and out in a burst of fire: they do not dwindle)
       else if (!prey && k >= next) { const near = (help?.near(add(c, UP, 1), 9) ?? []).filter(alive); prey = near.length ? near[(i + k) % near.length] : null; dive = 0; next = k + (prey ? 66 : 12); if (prey) sfx(player, "bw.el_swish", 0.5, 1.8); }
       if (prey && !out) {
         if (!alive(prey) || ++dive > 24) prey = null;
         else { const l = prey.location; to = V(l.x, l.y + 1.0, l.z); want = 0.95;
-          const d = sub(to, at); if (Math.hypot(d.x, d.y, d.z) < (i ? 1.6 : 2.4)) { strike(help, prey, at, Math.max(1, base * 0.35)); starburst(dim, to, 3, [1, 0.55, 0.15]); flames(dim, add(to, V(-0.6, -0.6, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 12, { size: 0.2, life: 0.5, v: add(ZERO, norm(d), 2), j: 3.4, rise: 2 }); prey = null; } }
+          const d = sub(to, at); if (Math.hypot(d.x, d.y, d.z) < (i ? 1.6 : 2.4)) { strike(help, prey, at, Math.max(1, base * 0.35)); starburst(dim, to, 3, [1, 0.55, 0.15]); motes(dim, "jf", "rays", to, { n: 1, size: i ? 3 : 6, life: 0.5 }); if (!i) { grand(dim, "jf", prey.location, 5.5, { rays: 0, pillar: 1.1 }); blaze(dim, to, 3.2, 0.5); fire(dim, "ring", prey.location, { n: 16, r0: 0.5, r1: 4.5 }); } flames(dim, add(to, V(-0.6, -0.6, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 12, { size: 0.2, life: 0.5, v: add(ZERO, norm(d), 2), j: 3.4, rise: 2 }); prey = null; } }
       }
       const d = sub(to, at), l = Math.hypot(d.x, d.y, d.z) || 1; sp += (Math.min(want, Math.max(0.16, l)) - sp) * 0.25; way = norm(add(way, sub(norm(d), way), prey ? 0.4 : 0.28));
       for (const [j, q] of flock.entries()) if (q && j !== i) { const o = sub(at, q), w = Math.hypot(o.x, o.y, o.z); if (w < 6.5) way = norm(add(way, w > 0.05 ? V(o.x / w, o.y / w + (i > j ? 0.4 : -0.1), o.z / w) : UP, 0.35 * (6.5 - w))); }      // (they keep out of each other's way)
       at = add(at, way, sp); if (at.y < c.y + 0.5 && !prey) at = V(at.x, c.y + 0.5, at.z); flock[i] = at;
       const y = yawOf(way); let t = y - yaw; while (t > 180) t -= 360; while (t < -180) t += 360; if (k === 1) t = 0; yaw = y; roll += (Math.max(-48, Math.min(48, t * 3)) - roll) * 0.3;
-      try { e.teleport(at, { rotation: { x: 0, y } }); e.setProperty("bw:yaw", y); e.setProperty("bw:pitch", Math.max(-75, Math.min(75, -Math.asin(Math.max(-1, Math.min(1, way.y))) * 55))); e.setProperty("bw:roll", roll); if (k <= 14) e.setProperty("bw:size", Math.max(0.02, SZ * k / 14)); } catch { return; }
+      try { e.teleport(at, { rotation: { x: 0, y } }); e.setProperty("bw:yaw", y); e.setProperty("bw:pitch", Math.max(-75, Math.min(75, -Math.asin(Math.max(-1, Math.min(1, way.y))) * 55))); e.setProperty("bw:roll", roll); if (k <= 14) { e.setProperty("bw:size", SZ * (0.55 + 0.45 * k / 14)); e.setProperty("bw:burn", 1 - k / 14); } else if (out > 8) { e.setProperty("bw:burn", Math.min(1, (out - 8) / 13)); if (out % 2) shed(dim, at, SZ, (out - 8) / 13); } } catch { return; }
+      if (!i && k > 14 && k % 4 === 0) flames(dim, add(at, V(-2.2, -0.8, -2.2)), V(4.4, 0, 0), V(0, 0.8, 4.4), 2, { kind: k % 8 ? "plume" : "flake", size: 0.24, life: 1.6, v: V(-way.x, -1.1, -way.z), j: 0.8, rise: -0.4 });      // (the leader's plumes come down over them)
       if (k % 3 === i) flames(dim, add(at, way, -1.6), V(0.5, 0, 0), V(0, 0.3, 0.5), 2, { size: 0.16, life: 0.7, v: V(-way.x, -0.3, -way.z), j: 0.2 });
       system.runTimeout(step, 1);
     };
@@ -451,7 +488,8 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
     if (run.left-- <= 0 || !live()) { active.delete(id); if (alive(player)) { sfx(player, "bw.el_burning", 0.6, 0.8); finale(player, help, base); } return; }
     const dim = player.dimension, at = { ...player.location };
     if (tick % 8 === 0) flames(dim, add(at, V(-0.25, 0.1, -0.25)), V(0.5, 0, 0), V(0, 0.2, 0.5), 2, { size: 0.08, life: 0.35, v: V(0, 1, 0), j: 0.2 });   // (it burns on them while it lasts)
-    if (tick >= CALL + 4 && (tick - CALL - 4) % 60 === 0 && run.left > 30) spawn3d(dim, "ember_seal", add(at, UP, 0.06), 0.9, { yaw: tick * 7 });       // (the wheel goes on burning under them, wherever they have got to)
+    if (tick >= CALL + 4 && (tick - CALL - 4) % 60 === 0 && run.left > 30) stand(dim, "ember_seal", add(at, UP, 0.06), 0.9, { yaw: tick * 7 }, 2.55, 5, 0.5, 9);       // (the wheel goes on burning under them, wherever they have got to)
+    if (tick >= CALL && run.left > 12 && (tick - CALL) % 24 === 0) { fire(dim, "vortex", at, { n: 14, dur: 1.2, r: 2.2, h: 3.4, w: 240, size: 0.24, life: 1, taper: 0.1 }); if ((tick - CALL) % 48 === 0) { fire(dim, "fall", at, { n: 16, dur: 2.2, r: 8, h: 6.5, size: 0.28 }); fire(dim, "smoulder", at, { n: 18, dur: 2.2, r: 6 }); } }      // (fire circles them, plumes drift down, the ground smoulders)
     let jumping = false;
     try { jumping = !!player.isJumping; } catch { /* */ }
     if (tick < CALL) jumping = false;                                // (the bird has not come down into them yet)
@@ -474,7 +512,7 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
         yaw = player.getRotation().y;
       }
       afterimage(dim, at, V(to.x - at.x || 0.01, 0, to.z - at.z), sub(to, at), player.getRotation().y, k);
-      stream(dim, at, to); if (tick >= bird) { bird = tick + 14; pass(dim, at, to, foe ? { ...foe.location } : null); if (foe) beastShock(dim, "ember", foe.location, 3.4, id, player); }
+      stream(dim, at, to); blaze(dim, add(at, UP, 1), 1.8, 0.8); flames(dim, add(at, UP, 0.5), sub(to, at), V(0, 1.6, 0), 9, { kind: "plume", size: 0.17, life: 1.1, da: 0.15, v: V(0, -0.5, 0), j: 1.1, rise: -0.5 }); fire(dim, "ring", to, { n: 12, r0: 0.4, r1: 2.8, size: 0.4, life: 0.45, h: 0.2 }); if (tick >= bird) { bird = tick + 14; pass(dim, at, to, foe ? { ...foe.location } : null); if (foe) beastShock(dim, "ember", foe.location, 3.4, id, player); }
       try { player.teleport(to, { keepVelocity: false, rotation: { x: 20, y: yaw } }); } catch { /* blocked */ }      // (looking a little down at it)
       play?.(BLOW[k % BLOW.length]); k++;
       if (foe && !UNSTOPPABLE.has(foe.typeId) && !isStunned(foe.id)) { try { stun(foe, DAZE); } catch { /* gone */ } }   // (dazed: it never saw them go)

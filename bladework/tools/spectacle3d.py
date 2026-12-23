@@ -7,6 +7,7 @@ Every model's motion is written once, in Molang; the preview reads the same Mola
 
     python3 tools/spectacle3d.py out.png [name ...]      # each model at six moments of its life
 """
+import burnaway
 import json, math, os, re, sys
 import numpy as np
 from PIL import Image
@@ -79,7 +80,9 @@ def up(t0, t1, over=0.0):
     return e if not over else f"({e} + {over} * math.sin({p} * 180))"
 def gone(t0, t1):
     """1 to 0 between t0 and t1, easing in."""
+    if gone.burns: return "1"                                               # (a model that burns away does not dwindle: tools/burnaway.py)
     p = f"math.clamp(({T} - {t0:.3f}) / {t1 - t0:.3f}, 0, 1)"; return f"(1 - {p} * {p})"
+gone.burns = False
 def hold(t0, t1, t2, t3, over=0.12): return f"math.max(0.001, {up(t0, t1, over)} * {gone(t2, t3)})"
 
 # ---------------------------------------------------------------- the black hole
@@ -475,6 +478,28 @@ def tiger_swipe():
         go = f"math.clamp(({T} - {t0:.3f}) / 0.15, 0, 1)"; mo[o] = {"rotation": [0, f"{90 - a0:.1f} + {go} * {a0 - a1:.1f}", 0], "scale": f"math.max(0.001, {up(t0, t0 + 0.03)} * {gone(t0 + 0.12, t0 + 0.17)})"}
     return mo
 
+# ---- what the White Tiger's axe does to the ground it comes down on (tiger.js; the axe itself: tools/tigeraxe.py)
+AXE = {"ink": ((8, 9, 18), (14, 16, 28), (22, 25, 40), (34, 38, 58), (50, 56, 80)), "steel": ((96, 108, 138), (126, 140, 170), (162, 176, 202), (198, 210, 228), (232, 240, 250)), "white": ((206, 214, 230), (226, 232, 242), (242, 245, 250), (252, 253, 255), (255, 255, 255)),
+       "gold": ((156, 96, 24), (190, 124, 34), (222, 158, 52), (244, 194, 88), (255, 228, 150)), "glow": ((255, 196, 84), (255, 214, 116), (255, 230, 156), (255, 243, 200), (255, 252, 236)), "wood": ((44, 32, 34), (60, 44, 44), (80, 58, 54), (102, 76, 66), (128, 98, 82)),
+       "rock": ((40, 44, 62), (58, 63, 84), (80, 86, 110), (106, 112, 138), (140, 146, 172)), "pale": ((104, 110, 136), (132, 139, 164), (162, 169, 192), (190, 196, 214), (218, 222, 234))}
+@model("tiger_fissure", 2.3, AXE, lit=("glow", "white", "gold"))
+def tiger_fissure():
+    """The ground split along the way the axe fell: a black rent with gold fire in it running out from the blade, slabs heaved up and tilted off either lip, and out of it, two by two, the tiger's fangs in stone."""
+    mo = {}; rnd = np.random.default_rng(31); bone("root", None, (0, 0, 0)); N = 20; zig = lambda k: 3.4 * math.sin(k * 2.4) + 1.6 * math.sin(k * 5.1); P = lambda k: np.array([zig(k), 0.0, 14 - 7.4 * k])
+    for k in range(N):
+        f = k / (N - 1); a, b_ = P(k), P(k + 1); d = b_ - a; c = (a + b_) / 2; ln = np.linalg.norm(d) * 1.16; Fz = frame_of(d, (1, 0, 0)); w = 9.0 * math.sin(math.pi * (0.18 + 0.8 * f)) ** 0.8 + 1.0; t = 0.018 * k; b = bone(f"rent{k}", "root", c)
+        box(b, c + [0, 0.35, 0], (w, 0.7, ln), Fz, "ink"); box(b, c + [0, 0.6, 0], (w * 0.46, 0.8, ln), Fz, "gold"); box(b, c + [0, 0.8, 0], (w * 0.2, 0.9, ln), Fz, "glow"); mo[b] = {"scale": [f"math.max(0.001, {up(t, t + 0.16, 0.4)})", 1, f"math.max(0.001, {up(t, t + 0.08)})"]}
+        for sg in (1, -1):                                                                   # the slabs, heaved up
+            h = (10 + 9 * math.sin(math.pi * min(1, f * 1.1))) * rnd.uniform(0.6, 1.25); q = c + np.array([sg * (w * 0.5 + 3.5), 0, rnd.uniform(-2, 2)]); s_ = bone(f"slab{k}{'L' if sg > 0 else 'R'}", "root", q + [sg * 4, 0, 0]); R = yaw(rnd.uniform(-24, 24)) @ roll(-sg * rnd.uniform(24, 46)) @ pitch(rnd.uniform(-12, 12))
+            box(s_, q + [0, h * 0.28, 0], (4.4, h, 8.4), R, "rock"); box(s_, q + R @ np.array([-sg * 0.7, h * 0.5 + 0.2, 0]) + [0, h * 0.28, 0], (4.0, 1.4, 7.8), R, "pale"); box(s_, q + R @ np.array([-sg * 2.3, 0, 0]) + [0, h * 0.28, 0], (0.6, h * 0.8, 1.2), R, "gold"); (k % 2) and box(s_, q + [sg * 7, 1.6, 3], (4.6, 4.2, 4.6), yaw(30 * k) @ pitch(24), "rock")
+            z = f"math.clamp(({T} - {t:.3f}) / 0.3, 0, 1)"; mo[s_] = {"position": [0, f"-18 + 18 * {up(t, t + 0.16, 0.5)}", 0], "rotation": [0, 0, f"{sg * 26} * (1 - {up(t, t + 0.2, 0.3)})"]}
+        if k % 3 == 1 and k > 2:                                                             # the fangs
+            for sg in (1, -1):
+                ln_ = (26 + 26 * math.sin(math.pi * f) ** 1.2) * rnd.uniform(0.9, 1.1); q = c + np.array([sg * (w * 0.5 + 5), -4, 0]); g = bone(f"fang{k}{'L' if sg > 0 else 'R'}", "root", q); W = np.array([10.5, 9.4, 7.8, 5.8, 3.8, 1.6]) * ln_ / 48
+                chain(g, q, (sg * 0.5, 1, -0.22), (-sg, 0, 0), W, W * 0.86, np.array([0.24, 0.22, 0.2, 0.17, 0.14, 0.1]) * ln_ * 1.1, 11, 0, ("rock", "rock", "pale", "steel", "white", "glow")); chain(g, q + [0, ln_ * 0.05, 0.0], (sg * 0.5, 1, -0.22), (-sg, 0, 0), W * 0.3, W * 0.98, np.array([0.24, 0.22, 0.2, 0.14]) * ln_, 11, 0, ("gold", "gold", "glow", "glow"))
+                mo[g] = {"position": [0, f"-{ln_ * 1.1:.1f} * (1 - {up(t + 0.05, t + 0.2, 0.22)})", 0]}
+    return mo
+
 @model("ember_vortex", 1.9, PH.MATS, lit=PH.LIT)
 def ember_vortex():
     """Two wings of the Vermilion Bird climbing round one another, wide enough apart to stand in: each three quarters of a turn from the
@@ -524,50 +549,22 @@ def _petal(b, root, d, wide, L, w, first=0.0, last=4.0, bend=-40.0, n=11):
             if f > 0.88 and abs(j) == 2: continue
             tilt = math.radians(17 * j); w2 = wide * math.cos(tilt) + o * math.sin(tilt); q = c + wide * j * ww * 0.2 + o * (abs(j) ** 1.6) * ww * 0.045 - d * abs(j) * l * 0.22; box(b, q, (ww * 0.23, 1.5, l * 1.26), frame_of(d, w2), PH.RAMP[int(max(0, min(4, round(m + abs(j) * 0.75 - 0.4))))])
 
-# ---- what the Vermilion Bird's own art is staged with (jujak.js): the wheel under it, the train spread behind it, the fire it goes up in
-def _train_feather(b, root, d, wide, L, w, n=10, eye=True, first=1.2):
-    """A plume of the Bird's train: a hot quill and a broad vane of slanting barbs, widest three quarters of the way out and closing to a point; in the breadth of it an eye, long as a flame is."""
-    d = D.unit(d); wide = np.asarray(wide, float); wide = D.unit(wide - (wide @ d) * d); n_ = np.cross(d, wide); root = np.asarray(root, float); l = L * 0.94 / n; at = lambda f: root + d * L * f + n_ * math.sin(f * 2.4) * L * 0.05
-    for k in range(n):
-        f = (k + 0.5) / n; c = at(f * 0.94); ww = w * float(np.interp(f, [0, 0.3, 0.55, 0.78, 0.92, 1], [0.2, 0.42, 0.78, 1.0, 0.74, 0.34])); m = min(4, int(round(first + 2.6 * abs(f - 0.1)))); sl = 0.85 + 0.8 * f
-        box(b, c, (max(0.7, w * 0.12 * (1.3 - f * 0.7)), 1.7, l * 1.2), frame_of(d, wide), "core" if f < 0.5 else "gold")
-        for sg in (1, -1):
-            bd = D.unit(d * sl + wide * sg * 0.9); q = c + wide * sg * w * 0.05 - d * l * 0.3
-            for z, (a, e, th, mm) in enumerate(((0.0, 0.52, 1.0, m), (0.42, 0.84, 0.85, m + 1), (0.76, 1.1, 0.7, m + 2))): box(b, q + bd * ww * (a + e) / 2 - n_ * 0.25 * z, (l * (0.86, 0.72, 0.42)[z], th, ww * (e - a)), frame_of(bd, d), PH.RAMP[min(5, mm)])
-    box(b, at(0.97), (w * 0.3, 0.9, L * 0.09), frame_of(d, wide), "flame"); box(b, at(1.02), (w * 0.14, 0.7, L * 0.06), frame_of(d, wide), "crimson")
-    if eye:
-        F = np.stack([wide, n_, np.cross(wide, n_)], axis=1); c = at(0.72)
-        for r, h, m, q in ((0.5, 1.5, "gold", 4), (0.38, 2.1, "crimson", 4), (0.24, 2.7, "gold", 3), (0.13, 3.2, "core", 3)): disc(b, c, w * r, h, m, q, F); box(b, c - d * w * r * 1.1, (w * r * 1.0, h * 0.98, w * r * 1.0), F @ yaw(45), m)      # (drawn out to a point toward the quill)
-
+# ---- what the Vermilion Bird's own art is staged with (jujak.js): the wheel under it, the fire it goes up in
 @model("ember_seal", 3.4, PH.MATS, lit=PH.LIT)
 def ember_seal():
-    """The wheel of the Vermilion Bird, laid on the ground: three rings of its plumes, each turning against the last, opening like a flower; the outermost carry the eyes of its train."""
+    """The wheel of the Vermilion Bird, laid on the ground: three rings of its plumes, each turning against the last, opening like a flower; the outermost are tongues of flame, long and short, swept over like a sun wheel's."""
     mo = {}; bone("root", None, (0, 0, 0))
     for q, (n, r, L, w, y, sp, lean) in enumerate(((14, 7, 27, 6.4, 2.6, 150, 0.55), (18, 24, 34, 9.0, 1.6, -80, 0.4), (22, 44, 54, 13.5, 0.7, 34, 0.3))):
         G = bone(f"ring{q}", "root", (0, 0, 0)); t = 0.14 * q; z = f"math.max(0.01, {up(t, t + 0.5, 0.12)} * (1 + 0.12 * (1 - {gone(2.6, 3.3)})))"; mo[G] = {"rotation": [0, f"{T} * {sp} + {60 if sp > 0 else -60} * {up(t, t + 0.7)}", 0], "scale": [z, f"math.max(0.01, {gone(2.7 - 0.15 * q, 3.3 - 0.1 * q)})", z]}
         for k in range(n):
             u = circle(360 * k / n); t_ = np.cross(u, [0, 1, 0]); p = u * r + [0, y, 0]; d = u + t_ * lean + [0, 0.05, 0]
-            if q == 2: _train_feather(G, p, d, t_, L * (1.0 if k % 2 else 0.76), w * (1.0 if k % 2 else 0.82), n=6)
+            if q == 2:
+                big = k % 2; _tongue(G, p, d, t_, L * (1.06 if big else 0.7), w * (1.0 if big else 0.74), first=0.8, last=4.6, curl=0, bend=-34 if big else -46, n=9, t=1.5)
+                if big: _tongue(G, p + d * L * 0.3 + t_ * w * 0.3, d + t_ * 0.45, t_ - u * 0.4, L * 0.42, w * 0.34, first=1.8, last=5, bend=-30, n=6, t=1.2, heart=False); _tongue(G, p + d * L * 0.16 - t_ * w * 0.3, d - t_ * 0.1, t_, L * 0.34, w * 0.3, first=1.8, last=5, bend=-40, n=6, t=1.2, heart=False)      # (two lesser licks parting from it)
             else: _fire_feather(G, p, d, t_, L, w, first=0.4 + q * 0.7, curl=-6, bend=0.6, layers=2)
         hoop(G, (0, y + 0.5, 0), r, 2.2, 1.6, ("gold", "core", "amber"), 30)
     I_ = bone("coal", "root", (0, 0, 0)); disc(I_, (0, 0.9, 0), 6.5, 1.8, "core", 5); hoop(I_, (0, 1.2, 0), 8.6, 1.4, 1.6, "gold", 18); mo[I_] = {"scale": hold(0, 0.25, 2.5, 3.2)}
     _embers(mo, 26, 14, 2.4, 60, 0.05, 2.9)
-    return mo
-
-@model("ember_train", 3.3, PH.MATS, lit=PH.LIT)
-def ember_train():
-    """The train of the Vermilion Bird spread upright, as a peacock's is: plumes with burning eyes standing in a fan from the ground on one side to the ground on the
-    other, two shorter rows before them; it unfolds from the middle outward, shivers, and is blown up and away."""
-    mo = {}; bone("root", None, (0, 0, 0)); O = np.array([0.0, 13.0, 0.0])
-    for q, (n, half, r0, L, w, z) in enumerate(((17, 98, 12, 88, 14.5, 5.0), (15, 84, 10, 60, 12.5, 1.5), (13, 100, 8, 38, 8.8, -2.0))):
-        for i in range(n):
-            f = 2 * i / (n - 1) - 1; a = half * f; b = bone(f"plume{q}_{i}", "root", O + [0, 0, z]); r = math.radians(a); d = np.array([math.sin(r), math.cos(r), 0.0]); L2 = L * (1 - 0.16 * abs(f)) * (1.0 if i % 2 == 0 else 0.86); root = O + d * r0 + [0, 0, z + (0.9 if i % 2 else 0)]; wide = np.array([math.cos(r), -math.sin(r), 0.0])
-            if q < 2: _train_feather(b, root, d + np.array([0, 0, 0.12 - 0.5 * abs(f) ** 1.6]), wide, L2, w * (1.0 if q else 1.0), n=(8, 6)[q], first=2.0 - 0.5 * q)
-            else: _fire_feather(b, root, d + np.array([0, 0, 0.05 - 0.4 * abs(f) ** 1.6]), wide, L2, w, first=0.4, curl=0, bend=1.5, layers=2)
-            t = 0.05 + 0.24 * abs(f) + 0.07 * q; op = up(t, t + 0.42, 0.05)            # (unfolding: each begins folded up the middle)
-            mo[b] = {"rotation": [f"-6 * math.sin({T} * 190 - {q * 40}) + 30 * (1 - {gone(2.6, 3.25)})", 0, f"({a:.1f}) * (1 - {op}) + math.sin({T} * 900 + {i * 50}) * 0.9 * {hold(0.6, 0.9, 1.5, 2.0, 0)}"], "scale": [f"math.max(0.001, {up(t, t + 0.3)} * {gone(2.55 + 0.2 * abs(f), 3.2)})", f"math.max(0.001, {up(t * 0.5, t * 0.5 + 0.42, 0.08)} * (1 + 0.5 * (1 - {gone(2.5, 3.2)})))", f"math.max(0.001, {up(t, t + 0.3)} * {gone(2.55 + 0.2 * abs(f), 3.2)})"]}
-    H_ = bone("heart", "root", O); disc(H_, O - [0, 0, 3.4], 8.0, 1.8, "core", 5, pitch(90)); hoop(H_, O - [0, 0, 4.0], 10.0, 2.4, 2.0, ("gold", "amber"), 20, F=pitch(90)); mo[H_] = {"scale": hold(0, 0.3, 2.4, 3.0)}
-    _embers(mo, 24, 10, 2.6, 80, 0.05, 2.9)
     return mo
 
 @model("ember_bloom", 2.6, PH.MATS, lit=PH.LIT)
@@ -782,7 +779,7 @@ def sky_bolt():
 
 # ---------------------------------------------------------------- building, and the preview
 def build(name):
-    m = MODELS[name]
+    m = MODELS[name]; gone.burns = name in burnaway.WHEN
     with using(m):
         BONES.clear(); bone("facing", None, (0, 0, 0)); bone("stage", "facing", (0, 0, 0)); mo = m["fn"](); [b.update(parent="stage") for n_, b in BONES.items() if b["parent"] is None and n_ != "facing"]; mo["facing"] = {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}; mo["stage"] = {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:roll')"]}; rest = D._rest(); bones = []; n = 0; tex = print3d.paint([(q, rest[nm]) for nm, b in BONES.items() for q in b["cubes"]], m["mats"], m["lit"], m["pale"], light=(lambda n: 0.6 + 0.24 * n[:, 1] - 0.08 * n[:, 0]) if m["mats"] is PH.MATS else None)
         for nm, b in BONES.items():
@@ -1034,7 +1031,7 @@ def shell_shock():
         a = k * 137.5; r_ = 12 + k * 1.6; p = np.array([math.cos(a) * r_, 5, math.sin(a) * r_]); b = bone(f"chip{k}", "root", p); s_ = rnd.uniform(1.3, 3.0); box(b, p, (s_, s_, s_ * 1.4), roll(30) @ pitch(40), ("jade", "rock", "pale")[k % 3]); t = 0.05 + r_ / 130; q = f"math.clamp(({T} - {t:.3f}) / 0.7, 0, 1)"; mo[b] = {"position": [f"{math.cos(a) * 16:.1f} * {q}", f"{rnd.uniform(90, 170):.0f} * {q} * (1 - {q})", f"{math.sin(a) * 16:.1f} * {q}"], "rotation": [f"{T} * {250 + 30 * k}", 0, f"{T} * 220"], "scale": f"math.max(0.001, {up(t, t + 0.05)} * {gone(t + 0.4, t + 0.7)})"}
     return mo
 
-VIEW = {"ember_seal": (150, 34, 2.0, 0), "ember_train": (165, 8, 2.1, 46), "ember_bloom": (150, 14, 1.7, 72), "black_serpent": (120, 20, 1.5, 0), "black_tortoise": (150, 16, 4.2, 26), "jade_spires": (150, 16, 4.6, 26), "shell_dome": (150, 18, 2.9, 24), "shell_shock": (150, 32, 3.2, 6), "flame_vortex": (150, 14, 2.6, 52), "flame_plumes": (150, 26, 2.4, 22), "phoenix_chick": (145, 24, 4.4, 4), "tiger_swipe": (0, 16, 4.2, 0), "storm_cloud": (150, -24, 2.1, 0), "water_stream": (120, 20, 1.5, 0), "sky_bolt": (150, 6, 1.6, 110), "tiger_rift": (155, 6, 3.0, 40), "ember_vortex": (150, 14, 2.4, 54), "black_hole": (150, 14, 5.0, 30), "galaxy": (150, 28, 3.3, 20), "whale": (150, 10, 4.4, 30), "lotus": (150, 30, 5.6, 10), "clock": (155, 8, 3.9, 41), "azure_wave": (150, 24, 4.0, 10), "ember_plumes": (172, 24, 2.4, 20), "tiger_fangs": (150, 24, 4.6, 10)}
+VIEW = {"sea_crown": (150, 18, 2.4, 22), "sea_spout": (150, 6, 2.0, 76), "tiger_maw": (160, 20, 2.8, 20), "tiger_gale": (150, 18, 2.8, 30), "ember_crown": (150, 18, 2.4, 32), "tiger_axe": (158, 6, 2.0, 74), "tiger_fissure": (150, 24, 2.4, 10), "ember_seal": (150, 34, 2.0, 0), "ember_bloom": (150, 14, 1.7, 72), "black_serpent": (120, 20, 1.5, 0), "black_tortoise": (150, 16, 4.2, 26), "jade_spires": (150, 16, 4.6, 26), "shell_dome": (150, 18, 2.9, 24), "shell_shock": (150, 32, 3.2, 6), "flame_vortex": (150, 14, 2.6, 52), "flame_plumes": (150, 26, 2.4, 22), "phoenix_chick": (145, 24, 4.4, 4), "tiger_swipe": (0, 16, 4.2, 0), "storm_cloud": (150, -24, 2.1, 0), "water_stream": (120, 20, 1.5, 0), "sky_bolt": (150, 6, 1.6, 110), "tiger_rift": (155, 6, 3.0, 40), "ember_vortex": (150, 14, 2.4, 54), "black_hole": (150, 14, 5.0, 30), "galaxy": (150, 28, 3.3, 20), "whale": (150, 10, 4.4, 30), "lotus": (150, 30, 5.6, 10), "clock": (155, 8, 3.9, 41), "azure_wave": (150, 24, 4.0, 10), "ember_plumes": (172, 24, 2.4, 20), "tiger_fangs": (150, 24, 4.6, 10)}
 def _sky(im):
     a = np.asarray(im).copy(); bg = (np.abs(a.astype(int) - (10, 16, 36)).sum(-1) < 4); g = np.linspace(0, 1, a.shape[0])[:, None, None]; sky = np.broadcast_to(np.array((104, 134, 172)) * (1 - g) + np.array((66, 78, 88)) * g, a.shape); a[bg] = sky[bg]; return Image.fromarray(a)
 def _strip(name):
@@ -1054,12 +1051,14 @@ def preview(path, names):
 posed.air = False
 if __name__ != "__main__": sys.modules.setdefault("spectacle3d", sys.modules[__name__])
 else: sys.modules["spectacle3d"] = sys.modules["__main__"]
+import tigeraxe, beastfx3d
 import rexfx3d as RX                                                    # (what Rex's Masterworks call up: registered with the rest)
 
 def write(rp, blockbench=None):
     for sub in ("models/entity", "textures/entity", "animations"): os.makedirs(os.path.join(rp, sub), exist_ok=True)
     for name in MODELS:
         tex, geo, anim = build(name); tex.save(os.path.join(rp, "textures", "entity", f"bw_{name}.png"))
+        if name in burnaway.WHEN or name in burnaway.BIRDS: posed.air = name in burnaway.BIRDS; [im.save(os.path.join(rp, "textures", "entity", f"bw_{name}_b{i + 1}.png")) for i, im in enumerate(burnaway.stages(name, tex, *posed(build.motion, (burnaway.WHEN.get(name) or (0.6,))[0])))]; posed.air = False
         json.dump(geo, open(os.path.join(rp, "models", "entity", f"bw_{name}.geo.json"), "w"), separators=(",", ":")); json.dump(anim, open(os.path.join(rp, "animations", f"bw_{name}.animation.json"), "w"), indent=1)
         if blockbench: tex.save(os.path.join(blockbench, f"{name}.png")); json.dump(geo, open(os.path.join(blockbench, f"{name}.geo.json"), "w"), separators=(",", ":")); json.dump(anim, open(os.path.join(blockbench, f"{name}.animation.json"), "w"), indent=1)
 

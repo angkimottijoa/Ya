@@ -238,18 +238,20 @@ export function waterBit(dimension, kind, p, d, size, speed, life) {
  */
 const planted = new Map();
 const feet = (player, on) => { for (const c of ["Movement", "Jump"]) try { player.inputPermissions.setPermissionCategory(InputPermissionCategory[c], on); } catch { /* an older game */ } };
+const aloft = new Set();                                 // (planted, but let up off the ground: held to their spot, not pulled down)
+export function lift(player, on) { if (on) aloft.add(player.id); else aloft.delete(player.id); }
 export function plant(player, ticks) {
   const till = now() + ticks; if ((planted.get(player.id) ?? 0) >= till) return; const fresh = !planted.has(player.id); planted.set(player.id, till);
   if (!fresh) return; feet(player, false);
   const hold = () => {
     if (!planted.has(player.id)) return;
     if (!alive(player) || now() >= planted.get(player.id)) { unplant(player); return; }
-    let down = true; try { down = player.isOnGround; } catch { /* */ } if (!down) knock(player, { x: 0, z: 0 }, 0, -0.55);
+    let down = true; try { down = player.isOnGround; } catch { /* */ } if (!down && !aloft.has(player.id)) knock(player, { x: 0, z: 0 }, 0, -0.55);
     after(2, hold);
   };
   hold();
 }
-export function unplant(player) { planted.delete(player.id); feet(player, true); }
+export function unplant(player) { planted.delete(player.id); aloft.delete(player.id); feet(player, true); }
 /** One of the painted pictures lying in the plane with normal `n` (the stroke particles' ways: turning at `rate`, riding with whoever withPace says). */
 export const lay = (dimension, id, at, n, size, life, rate = 0, rot = 0, tint = 1) => quad(dimension, id, at, n, size, life, rate, [tint, tint, tint], rot);
 /** The sea breaking out of the ground at `g`, `R` blocks wide (tools/azureart.py): the flood running out over it, water thrown up round a ring - the greatest in the middle - and what flies off it. */

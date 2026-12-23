@@ -231,6 +231,9 @@ def build():
 def write(rp, blockbench=None):
     tex, geo, anim = build()
     for sub in ("models/entity", "textures/entity", "animations"): os.makedirs(os.path.join(rp, sub), exist_ok=True)
+    import burnaway
+    with _as_phoenix(): faces = D.posed({})
+    for i, im in enumerate(burnaway.stages("phoenix", tex, *faces)): im.save(os.path.join(rp, "textures", "entity", f"bw_phoenix_b{i + 1}.png"))
     tex.save(os.path.join(rp, "textures", "entity", "bw_phoenix.png")); json.dump(geo, open(os.path.join(rp, "models", "entity", "bw_phoenix.geo.json"), "w"), separators=(",", ":"))
     json.dump(anim, open(os.path.join(rp, "animations", "bw_phoenix.animation.json"), "w"), indent=1)
     if blockbench:

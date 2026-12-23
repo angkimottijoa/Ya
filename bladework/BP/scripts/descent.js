@@ -5,6 +5,8 @@
 import { action } from "./living.js";
 import { Stream, Way, foam, add, sub, len, nrm, groundY, solidAt } from "./flow.js";
 import { alive, facing, rightOf, after, sfx, shake, effect, hurl, elementStroke, wire, sprite, starburst, directed, skyStroke, seaBurst, fx, plant } from "./util.js";
+import { motes, blaze, grand } from "./motes.js";
+import { spawn3d, crown } from "./spectacle.js";
 import { MolangVariableMap } from "@minecraft/server";
 
 const rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
@@ -31,6 +33,7 @@ export function skyBolt(dim, g, size = 1.5, near = null) {
   after(2, () => {
     skyStroke(dim, g, y1, 1.15, 0.45); starburst(dim, { x: g.x, y: g.y + 0.6, z: g.z }, 4.2 * size / 1.5, [0.8, 0.92, 1]); sprite(dim, "bw:el_static", { x: g.x, y: g.y + 0.5, z: g.z }, 2.4);
     for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + rnd(0, 1); wire(dim, { x: g.x + Math.cos(a) * 1.6, y: g.y + 0.15, z: g.z + Math.sin(a) * 1.6 }, { x: Math.cos(a), y: 0.05, z: Math.sin(a) }, rnd(2.2, 3.8), 0.32); }
+    motes(dim, "jw", "spark", { x: g.x, y: g.y + 0.5, z: g.z }, { n: 9, sp: 13, size: 0.6, life: 0.5, lo: 0.1 }); motes(dim, "jw", "halo", { x: g.x, y: g.y + 0.1, z: g.z }, { n: 1, size: 4.2 * size / 1.5, life: 0.5 }); motes(dim, "jw", "wall", g, { n: 7, r0: 0.6, r1: 2.8 * size / 1.5, size: 0.9, h: 1.0, life: 0.6 });
     foam(dim, "crown", { x: g.x, y: g.y + 0.5, z: g.z }, { x: 0, y: 1, z: 0 }, 2.0, 0, 0.5);
     play(dim, "ambient.weather.lightning.impact", g, 1.2, rnd(0.8, 1.05)); play(dim, "bw.el_zap", g, 1.1, rnd(0.6, 0.8));
   });
@@ -53,7 +56,7 @@ export function azureDescent(player, st, h, base) {
   effect(player, "resistance", 80, 3);
   // the spear strikes the ground: water runs out from it, and the sky answers
   const foot = { x: o.x, y: groundY(dim, { x: o.x, y: o.y + 0.5, z: o.z }, 6), z: o.z };
-  after(5, () => { if (!live()) return; elementStroke(dim, "azure", { ...foot, y: foot.y + 0.1 }, { x: 0, y: 1, z: 0 }, 4.6, 1.1, 0, 0, "flood"); sfx(player, "bw.el_wave", 0.9, 0.55); sfx(player, "bw.el_zap", 0.8, 0.55); shake(player, 0.35, 0.5); });
+  after(5, () => { if (!live()) return; elementStroke(dim, "azure", { ...foot, y: foot.y + 0.1 }, { x: 0, y: 1, z: 0 }, 4.6, 1.1, 0, 0, "flood"); crown(dim, "sea_crown", { x: foot.x + f.x * 7, y: groundY(dim, { x: foot.x + f.x * 7, y: foot.y + 2, z: foot.z + f.z * 7 }, 6), z: foot.z + f.z * 7 }, 1.9, player); grand(dim, "jw", foot, 6.5, { f, pillar: 0, rays: 0 }); motes(dim, "jw", "vortex", foot, { n: 40, dur: 1.4, r: 4.2, h: 7, w: 300, size: 0.42, life: 1.1, taper: 0.3 }); motes(dim, "jw", "spark", foot, { n: 14, sp: 12, size: 0.6, life: 0.6 }); after(6, () => motes(dim, "jw", "wall", foot, { n: 11, a0: Math.atan2(f.z, f.x) * 180 / Math.PI, arc: 200, r0: 3, r1: 11, size: 1.6, h: 1.9, life: 1.1 })); sfx(player, "bw.el_wave", 0.9, 0.55); sfx(player, "bw.el_zap", 0.8, 0.55); shake(player, 0.35, 0.5); });
   stormCloud(dim, sky, wide, 8.4); play(dim, "ambient.weather.thunder", c, 1, 0.6);
   for (let k = 10; k < DESCENT_TICKS - 24; k += 9) after(k + Math.floor(rnd(0, 4)), () => { if (live()) cloudFlash(dim, sky, wide, k % 2 === 0); });
   const foes = () => h.near({ x: c.x, y: c.y + 1, z: c.z }, ring + 4).filter(alive);
@@ -89,7 +92,7 @@ export function azureDescent(player, st, h, base) {
   const lowAt = lengthTo(2 + Math.round(n * 0.6)), chooseAt = lengthTo(climbed - 3);
   const fly = () => {
     if (!live()) { D?.remove(); return; }
-    if (!D) { D = new Stream(dim, "bw:azure_dragon", way.at(0), { size, joints: 40, joint: 0.5625, dragon: true }); D.gape = 0.5; sfx(player, "bw.el_roar", 1, 0.7); shake(player, 0.6, 0.7); cloudFlash(dim, sky, wide); }
+    if (!D) { D = new Stream(dim, "bw:azure_dragon", way.at(0), { size, joints: 40, joint: 0.5625, dragon: true }); D.gape = 0.5; motes(dim, "jw", "rays", way.at(4), { n: 1, size: 14 * fit, life: 1 }); motes(dim, "jw", "fall", { x: hub.x, y: c.y, z: hub.z }, { n: 110, dur: 6, r: round, h: top * 0.8, v: 2.4, size: 0.42, life: 3.6 }); sfx(player, "bw.el_roar", 1, 0.7); shake(player, 0.6, 0.7); cloudFlash(dim, sky, wide); }
     k++;
     const want = s < lowAt * 0.5 ? 0.98 : s < S1 ? 1.2 : 2.1; v += (want - v) * (s > S1 ? 0.13 : 0.06); s += v * (0.7 + 0.3 * fit);
     // (it swims: a long swell from side to side all down its way, dying out in the dive)
@@ -108,10 +111,11 @@ export function azureDescent(player, st, h, base) {
       if (k % 3 === 0) foam(dim, "thread", D.body(rnd(0.05, 0.9)), jit(back, 1.0), rnd(1.4, 2.4), rnd(1.5, 3.5), rnd(0.7, 1.0)); if (k % 4 === 1) foam(dim, "fan", p, jit(add(back, { x: 0, y: 0.3, z: 0 }), 0.7), rnd(1.4, 2.2), rnd(2, 4), 0.5);
       if (k % 5 === 0) wire(dim, D.body(rnd(0.1, 0.9)), jit(D.way, 1.2), rnd(1.8, 3.4), 0.28); if (k % 5 === 2) foam(dim, "hook", D.body(rnd(0, 0.5)), jit({ x: 0, y: 0.6, z: 0 }, 1), 1.1, 1.5, 0.8);
       if (k % 12 === 4 && s < S1) elementStroke(dim, "azure", add(p, back, 1.8), D.way, rnd(2.6, 3.3), 0.5, 260, rnd(0, 360), "streak");
+      if (k % 4 === 2) motes(dim, "jw", "burst", D.body(rnd(0.02, 0.6)), { n: 7, r: 2.8, size: 0.5, life: 0.9, up: -2 }); if (k % 10 === 7) motes(dim, "jw", "spark", D.body(rnd(0, 0.8)), { n: 6, sp: 10, size: 0.7, life: 0.5 });      // (its passing tears the sea to pieces)
       if (k % 16 === 6) sfx(player, "bw.el_wave", 0.8, 0.7);
       if (k % 4 === 0) for (const e of h.near(p, 3.6)) { h.deal(e, base * 0.6); effect(e, "slowness", 30, 1); }
       // the ground under its low way answers: the sea heaves up after it
-      const under = groundY(dim, p, 9), high = p.y - under; if (high < 7.5 && k % 5 === 0 && s < S1) { const g = { x: p.x, y: under, z: p.z }, q = 3.2 + rnd(0, 1.2); sprite(dim, "bw:el_geyser", { ...g, y: g.y + q * 0.49 }, q, 0.85); if (k % 10 === 0) directed(dim, "bw:el_surge", { x: g.x, y: g.y + 1.2, z: g.z }, nrm({ x: D.way.x, y: 0, z: D.way.z }), 6, 0.9); }
+      const under = groundY(dim, p, 9), high = p.y - under; if (high < 7.5 && k % 5 === 0 && s < S1) { const g = { x: p.x, y: under, z: p.z }, q = 3.2 + rnd(0, 1.2); sprite(dim, "bw:el_geyser", { ...g, y: g.y + q * 0.49 }, q, 0.85); if (k % 10 === 0) directed(dim, "bw:el_surge", { x: g.x, y: g.y + 1.2, z: g.z }, nrm({ x: D.way.x, y: 0, z: D.way.z }), 6, 0.9); if (k % 10 === 0) { motes(dim, "jw", "wall", g, { n: 6, r0: 1, r1: 4.2, size: 1.3, h: 1.7, life: 0.9 }); motes(dim, "jw", "halo", { ...g, y: g.y + 0.1 }, { n: 1, size: 5, life: 0.7 }); } }
     } else if (k % 4 === 0) {                                                               // (its length pouring down after it: the water thrown up round the place)
       const a = rnd(0, TAU); foam(dim, "crown", { x: end.x + Math.cos(a) * 1.6, y: end.y + 0.6, z: end.z + Math.sin(a) * 1.6 }, { x: 0, y: 1, z: 0 }, rnd(2.0, 2.8), 0, 0.5); foam(dim, "thread", { x: end.x, y: end.y + 1, z: end.z }, { x: Math.cos(a), y: 1.4, z: Math.sin(a) }, 1.8, 6, 0.9);
     }
@@ -124,6 +128,10 @@ export function azureDescent(player, st, h, base) {
     sfx(player, "bw.el_splash", 1, 0.45); sfx(player, "bw.el_geyser", 1, 0.6); shake(player, 1, 0.8);
     skyStroke(dim, g, sky.y, 2.2, 0.6); after(4, () => skyStroke(dim, g, sky.y, 1.7, 0.5)); play(dim, "ambient.weather.lightning.impact", g, 1.5, 0.7); play(dim, "ambient.weather.thunder", g, 1.2, 0.6);
     seaBurst(dim, g, 8.5 * fit);
+    crown(dim, "sea_crown", g, 4 * fit, player); for (let i = 0; i < 3; i++) after(6 + i * 4, () => { const a = Math.atan2(f.z, f.x) + (i - 1) * 1.5, q = 10 * fit; spawn3d(dim, "sea_spout", { x: g.x + Math.cos(a) * q, y: g.y, z: g.z + Math.sin(a) * q }, (1.3 + 0.35 * (i % 2)) * fit, { yaw: rnd(0, 360) }); });      // (the sea goes up in a crown; beyond it, one after another, three spouts)
+    grand(dim, "jw", g, 13 * fit, { f, pillar: 0 }); blaze(dim, "jw", { x: g.x, y: g.y + 1.5, z: g.z }, 8 * fit); motes(dim, "jw", "rubble", g, { n: 30, sp: 20, size: 0.8, life: 1.6, lo: 0.8 }); motes(dim, "jw", "vortex", g, { n: 60, dur: 2, r: 7 * fit, h: 14 * fit, w: 260, size: 0.7, life: 1.4, taper: 0.4 });
+    for (let i = 0; i < 6; i++) after(2 + i * 2, () => { const a = i * TAU / 6, q = 8.5 * fit; motes(dim, "jw", "pillar", { x: g.x + Math.cos(a) * q, y: g.y, z: g.z + Math.sin(a) * q }, { n: 1, size: 2.4 * fit, h: (6 + 2 * (i % 2)) * fit, life: 1 }); });      // (six columns of the sea go up round it, one after another)
+    for (const [t, q] of [[6, 16], [13, 20]]) after(t, () => grand(dim, "jw", g, q * fit, { f, pillar: 0, rays: 0, wall: 18 }));
     try { player.camera.fade({ fadeColor: { red: 0.88, green: 0.95, blue: 1 }, fadeTime: { fadeInTime: 0, holdTime: 0.03, fadeOutTime: 0.25 } }); } catch { /* */ }
     // the sea stands up all round it, and runs out
     const a0 = rnd(0, TAU); for (let i = 0; i < 6; i++) { const a = a0 + i * TAU / 6, d = { x: Math.cos(a), y: 0, z: Math.sin(a) }, q = 5.4 * fit; after(3 + i % 2 * 2, () => { const y = groundY(dim, { x: g.x + d.x * q, y: g.y + 2, z: g.z + d.z * q }, 6); elementStroke(dim, "azure", { x: g.x + d.x * q, y: y + 2.7 * fit, z: g.z + d.z * q }, d, 3.0 * fit, 1.15, 0, 0, "wall"); }); after(9, () => directed(dim, "bw:el_surge", { x: g.x + d.x * 7, y: g.y + 1.3, z: g.z + d.z * 7 }, d, 7 * fit, 1.0)); }
@@ -133,5 +141,5 @@ export function azureDescent(player, st, h, base) {
       after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: d.x / l, z: d.z / l } : { x: f.x, z: f.z }, 1.3, 0.8); });
     }
   };
-  const last = g => { if (!live()) return; elementStroke(dim, "azure", { ...g, y: g.y + 0.1 }, { x: 0, y: 1, z: 0 }, 9 * fit, 1.8, 0, rnd(0, 360), "flood"); sfx(player, "bw.el_wave", 1, 0.45); shake(player, 0.4, 0.9); cloudFlash(dim, sky, wide, false); after(8, () => play(dim, "ambient.weather.thunder", g, 0.9, 0.5)); };
+  const last = g => { if (!live()) return; elementStroke(dim, "azure", { ...g, y: g.y + 0.1 }, { x: 0, y: 1, z: 0 }, 9 * fit, 1.8, 0, rnd(0, 360), "flood"); crown(dim, "sea_crown", g, 4.6 * fit, player); grand(dim, "jw", g, 12 * fit, { f, pillar: 1.15 }); motes(dim, "jw", "spark", { ...g, y: g.y + 2 }, { n: 26, sp: 20, size: 0.9, life: 0.9, lo: 0.2 }); motes(dim, "jw", "fall", g, { n: 70, dur: 2.4, r: 11 * fit, h: 12 * fit, v: 2, size: 0.42, life: 3 }); sfx(player, "bw.el_wave", 1, 0.45); shake(player, 0.4, 0.9); cloudFlash(dim, sky, wide, false); after(8, () => play(dim, "ambient.weather.thunder", g, 0.9, 0.5)); };
 }
