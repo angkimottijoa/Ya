@@ -60,10 +60,8 @@ for k,bs in SH.items():
     for b in bs: boxes(idx,b[:3],b[3:],grid[m]-1)
 pn=S=='pane'; full=cube|(S=='glass'); Pp=np.pad(pn|full,1)
 if pn.any():                                                                    # panes: two flat sheets, joined to their neighbours
-    lone=pn&~(sh(Pp,(1,0,0))|sh(Pp,(-1,0,0))|sh(Pp,(0,0,1))|sh(Pp,(0,0,-1)))
-    boxes(np.argwhere(pn),(7,0,7),(9,16,9),grid[pn]-1)
-    for d,b in (((1,0,0),(9,0,7,16,16,9)),((-1,0,0),(0,0,7,7,16,9)),((0,0,1),(7,0,9,9,16,16)),((0,0,-1),(7,0,0,9,16,7))):
-        m=pn&sh(Pp,d); boxes(np.argwhere(m),b[:3],b[3:],grid[m]-1)
+    px,nx,pz,nz=(pn&sh(Pp,d) for d in ((1,0,0),(-1,0,0),(0,0,1),(0,0,-1))); sx,sz=px&nx&~pz&~nz,pz&nz&~px&~nx; rest=pn&~sx&~sz
+    for m,b in ((sx,(0,0,7,16,16,9)),(sz,(7,0,0,9,16,16)),(rest,(7,0,7,9,16,9)),(rest&px,(9,0,7,16,16,9)),(rest&nx,(0,0,7,7,16,9)),(rest&pz,(7,0,9,9,16,16)),(rest&nz,(7,0,0,9,16,7))): boxes(np.argwhere(m),[max(v,e) for v,e in zip(b[:3],(.03,0,.03))],[min(v,e) for v,e in zip(b[3:],(15.97,16,15.97))],grid[m]-1)      # a hair short, or the end face would hide the block behind it
 fn=S=='fence'; Pf=np.pad(fn|full,1)                                              # fence rails reach solid blocks and glass blocks, not panes or trapdoors
 for d,b in (((1,0,0),(10,0,7,16,0,9)),((-1,0,0),(0,0,7,6,0,9)),((0,0,1),(7,0,10,9,0,16)),((0,0,-1),(7,0,0,9,0,6))):
     m=fn&sh(Pf,d)

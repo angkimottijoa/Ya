@@ -27,14 +27,15 @@ for k,c in dict(white_concrete=(207,213,214),light_gray_concrete=(125,125,115),g
 for k,c in dict(light_blue=(70,110,150),gray=(38,46,56),light_gray=(165,172,178),white=(232,238,242),cyan=(45,85,100),blue=(35,50,90)).items():
     add(k+'_glass',c,k+'_stained_glass',None,'glass')
 for k in ('gray','light_gray','cyan','light_blue','blue'): add(k+'_pane',B[k+'_glass'][3],k+'_stained_glass_pane',None,'pane')   # behind a fence: fences reach out to glass blocks, not to panes
-add('post',(200,200,202),'diorite_wall',{f'wall_connection_type_{d}':'none' for d in ('east','north','south','west')}|{'wall_post_bit':True},'post')
+add('post',(223,224,221),'calcite_wall',{f'wall_connection_type_{d}':'none' for d in ('east','north','south','west')}|{'wall_post_bit':True},'post')
 for i in range(4): add(f'arch{i}',(225,225,222),'smooth_quartz_stairs',{'upside_down_bit':True,'weirdo_direction':i},f'ustair{i}')
 add('plate_top',(205,204,203),'iron_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':True},'plate_top')
 add('teal_grate',(92,165,140),'waxed_oxidized_copper_grate',None,'glass'); add('teal',(82,150,130),'waxed_oxidized_copper'); add('teal_dark',(51,91,75),'dark_prismarine')
 add('fence',(228,219,214),'pale_oak_fence',None,'fence')
 for a in 'xyz': add('chain_'+a,(62,68,82),'iron_chain',{'pillar_axis':a},'chain_'+a)
-add('poplar',(150,137,127),'poplar_fence',None,'fence'); add('snow',(249,254,254)); add('poplar_planks',(150,137,127))
-add('poplar_stone',(165,153,140),'stripped_poplar_wood',{'pillar_axis':'y'}); add('lamp',(250,245,206),'ochre_froglight',{'pillar_axis':'y'})     # a pale blind by day, a lit room at night
+add('poplar',(150,137,127),'poplar_fence',None,'fence'); add('snow',(249,254,254)); add('prism',(99,156,151),'prismarine'); add('poplar_planks',(150,137,127))
+add('poplar_stone',(165,153,140),'stripped_poplar_wood',{'pillar_axis':'y'}); add('lamp',(250,245,206),'pearlescent_froglight',{'pillar_axis':'y'})     # a pale blind by day, a lit room at night
+add('ribbed_quartz',(236,231,224),'quartz_pillar',{'pillar_axis':'y'}); add('rose',(215,145,149),'stripped_cherry_wood',{'pillar_axis':'y'}); add('black_concrete',(8,10,15))
 add('plate',(205,204,203),'iron_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':False},'plate')      # 3/16 thick floor line
 for k,c in dict(oak_leaves=(62,98,38),dark_oak_leaves=(48,78,30),mangrove_leaves=(84,122,46),cherry_leaves=(229,172,194)).items(): add(k,c,None,LEAF)
 add('dripstone',(134,107,92),'dripstone_block'); add('quartz',(225,225,222),'smooth_quartz',{'pillar_axis':'y'}); add('mushroom_stem',(203,196,185),None,{'huge_mushroom_bits':15}); add('prismarine',(99,171,158),'prismarine_bricks'); add('polished_granite',(154,107,89))
@@ -84,10 +85,11 @@ class Wall:
                 for j in range(st[i],st[i+1]): pos[od[j]]=(i,(j-st[i])/(st[i+1]-st[i]))
             s.fins={od[st[i]]:i for i in range(s.nb)}; s.fincells=np.array(list(s.fins)); s.ftree=cKDTree(s.fincells)
             for c in s.info: s.info[c]=(s.info[c][0],)+pos[c if s.r0[c] else tuple(s.cells[s.ctree.query(c)[1]])]
-        s.fin1={}; r1=np.argwhere(s.r1); t1=cKDTree(r1)                          # glass-plane cells right behind a fin
+        s.fin1={}; s.edge0=set(); s.edge1=set(); r1=np.argwhere(s.r1); t1=cKDTree(r1)                          # glass-plane cells right behind a fin
         for (x,z),k in s.fins.items():
             adj=[(x+a,z+b) for a,b in ((1,0),(-1,0),(0,1),(0,-1)) if 0<=x+a<mask.shape[0] and 0<=z+b<mask.shape[1] and s.r1[x+a,z+b]]
             for c in adj or [tuple(r1[t1.query((x,z))[1]])]: s.fin1[c]=k
+            if not adj: s.edge0.add((x,z)); s.edge1.add(tuple(r1[t1.query((x,z))[1]]))      # upright on an outer corner: it moves back to the glass
     def axis(s,c):                     # direction in which the wall runs at this cell
         n=s.nrm[c]; return 'z' if abs(n[0])>abs(n[1]) else 'x'
     def arches(s):
@@ -113,11 +115,12 @@ class Wall:
             out[a],out[b]=(lo,hi) if pos else (hi,lo)
             for c in q[1:-1]: out[c]='plate_top'
         return out
-def blind(k,f,down):
-    """what stands behind the glass, `down` rows below the ceiling: a run of drawn blinds, a lit room, or nothing"""
-    if down>1: return None
-    if down==0 and rnd(k//3,f,7)<.045: return 'lamp'
-    v=rnd(k//7,f,11)*.7+rnd(k//3,f//4,5)*.3; return 'quartz' if v<(.30 if down==0 else .15) else None
+def blind(k,f,down,p=.38,glow=0,mats=('quartz','quartz')):
+    """what stands behind the glass, `down` rows below the ceiling: runs of 2 to 6 bays with blinds, two thirds of them drawn all the way"""
+    if glow and down<3 and rnd(k//3,f,7)<glow: return 'lamp'
+    n=2+int(rnd(f,9)*4); g=(k+int(rnd(f,3)*n))//n
+    if rnd(g,f,11)>=p: return None
+    return mats[int(rnd(g,f,13)<.3)] if rnd(g,f,5)<.67 or down==0 or down==1 and rnd(g,f,6)<.5 else None
 class World:
     def __init__(s,shape): s.g=np.zeros(shape,np.uint8)
     def put(s,x,y,z,k,over=True):
@@ -147,10 +150,12 @@ def green(x,y,z):                                                              #
 def tree(W,x,y,z,h,kind=None):
     """slim multi-stem tree: thin trunk, loose crown"""
     for i in range(h): W.put(x,y+i,z,'trunk')
-    if not kind:                                                             # slender terrace tree
-        for c in range(3 if h>2 else 2): W.put(x,y+h+c,z,green(x,y+h,z),False)
-        for j,(a,b) in enumerate(((1,0),(0,1),(-1,0),(0,-1))):
-            if rnd(x,z,j)<.6: W.put(x+a,y+h+(j%2 if h>2 else 0),z+b,green(x+a,y+h,z+b),False)
+    if not kind:                                                             # terrace tree: loose crown three to four wide
+        for a in range(-2,3):
+            for b in range(-2,3):
+                for c in range(-1,3):
+                    d=math.sqrt(a*a+b*b+(1.1*(c-.4))**2); r=rnd(x+a,y+h+c,z+b)
+                    if (a or b or c>=0) and d<1.15+.95*r: W.put(x+a,y+h+c,z+b,'leaves' if rnd(x+a,z+b,c)<.3 else green(x+a,y,z+b),False)
         return
     R=2
     for a in range(-R,R+1):
@@ -218,9 +223,9 @@ def terrace(W,m,tower,up,y0,H,i,dout):
                 elif r==H-1: b='light_gray_concrete'
             if b: W.put(x,y,z,b)
         if up[x,z]: continue
-        if not cove and R<2: W.put(x,y1,z,'plate' if R==1 else None); continue
+        if not cove and R<2: W.put(x,y1,z,'carpet' if R==1 else None); continue
         if R==0: continue
-        if R==1: W.put(x,y1,z,'plate')
+        if R==1: W.put(x,y1,z,'carpet')
         elif rail[x,z]: W.put(x,y1-1,z,'moss_block'); W.put(x,y1,z,'clear_pane')
         elif R in(3,4) or R==2:
             q=rnd(x,z,i+3); W.put(x,y1-1,z,'grass_block' if g<.6 else 'moss_block')
@@ -236,7 +241,9 @@ def terrace(W,m,tower,up,y0,H,i,dout):
 # ---------------------------------------------------------------- Tokyo Midtown Hibiya
 def hibiya(F):
     W=World(F.shape); FL=5; PT=31
+    disc=lambda r: np.hypot(*np.indices((2*r+1,2*r+1))-r)<=r+.3
     T=biggest(F[:,120]); P=F[:,25]; top=int(np.max(np.flatnonzero((F&T[:,None,:]).sum((0,2))>1500)))
+    T=biggest(ndimage.binary_opening(np.pad(ndimage.gaussian_filter(T.astype(float),2.)>.5,12),disc(9))[12:-12,12:-12])        # broad round corners, smooth folds
     w=Wall(T,3); X,Z=np.indices(T.shape); cx,cz=np.argwhere(T).mean(0)
     # crown: only the screen undulates - one storey high in the middle of each face, two at the rounded corners
     rad=np.hypot(w.cells[:,0]-cx,w.cells[:,1]-cz); cor=smooth_ring(w,((rad-rad.min())/(rad.max()-rad.min()))**1.3,4); roof=top-9
@@ -249,7 +256,7 @@ def hibiya(F):
         if south(c):
             d=c[0]
             return 'pier' if q1<=d<q1+3 or sl+2<=d<sl+4 else 'rib' if rb<=d<rb+6 else 'slot' if sl<=d<sl+2 else 'dark' if q1+3<=d<sl else ''
-        return 'slot' if w.nrm[c][0]<-abs(w.nrm[c][1]) and abs(c[1]-zm)<=1 else ''
+        return 'slot' if w.nrm[c][0]<-abs(w.nrm[c][1]) and c[1]==zm else ''
     zones={tuple(c):zone(tuple(c)) for c in w.cells}
     sw=min(map(tuple,w.cells),key=lambda c:c[0]-1.3*c[1]); LOB=(PT+1,PT+38)     # tall recess under the south-west corner
     def skin(w,use,recess):
@@ -260,112 +267,131 @@ def hibiya(F):
                 for y in range(*LOB):
                     if not use(c,y): continue
                     r=y%FL; f=y//FL
-                    if out: b='polished_andesite' if r==0 else GH[0]+('_pane' if fin else '_glass')
-                    elif mid1: b='smooth_stone' if r==0 else None
-                    elif back: b='gray_concrete' if r==0 else blind(k,f,4-r) or GH[1]+'_glass'
-                    else: b=GH[2]
+                    if out: b='quartz' if r==0 else GH[0]+('_pane' if fin else '_glass')
+                    elif mid1: b='light_gray_concrete' if r==0 else None
+                    elif back: b='light_gray_concrete' if r==0 else blind(k,f,4-r,.34,.10) or GH[1]+'_glass'
+                    else: b='light_gray_concrete'
                     if b: W.put(x,y,z,b)
                 y=LOB[1]
                 if use(c,y): W.put(x,y,z,'gray_concrete')
                 continue
             zo=zones[near]; ct=int(round(crown(near)))
-            for y in range(PT,max(ct,DECK)+1):
+            for y in range(PT,max(ct+1,DECK)+1):
                 if not use(c,y): continue
                 r=y%FL; f=y//FL; b=None; gap=r in(4,0)
-                if y>roof:                                                    # louvre screen; behind it the flat roof deck's dark ribbed edge
-                    if out: b='fence' if fin and y<=ct else 'chain_'+w.axis(near) if y in(ct,roof+2) else None
-                    elif mid1: b=GH[0]+('_pane' if fin else '_glass') if y<ct else None
-                    elif back: b='gray_glass' if y<ct-1 else None
-                    else: b='smooth_stone' if y==DECK else ('light_gray_concrete' if k%2 else 'gray_concrete') if y<DECK else None
-                elif zo=='pier': b=('white_concrete' if not gap else 'polished_diorite') if out else None
-                elif zo=='slot': b='gray_glass' if back else GH[2] if w.r3[c] else None
-                elif zo=='rib': b=('mushroom_stem' if x%2 else 'smooth_stone') if mid1 else None
+                if y>roof:                                                    # screen: fins end under one thin rail that follows the curve, a dark wall two blocks behind
+                    if y==ct+1 and (out or mid1): b='plate'
+                    elif out: b='fence' if fin and y<=ct else None
+                    elif mid1: b=None                                         # open louvre: the fins stand free in front of the dark wall
+                    elif back: b='gray_concrete' if y<=ct else None
+                    else: b='smooth_stone' if y==DECK else 'gray_concrete' if y<DECK else None      # ring wall of the roof deck
+                elif zo=='pier': b=('quartz' if gap else 'ribbed_quartz') if out else None
+                elif zo=='slot': b='black_concrete' if back else None
+                elif zo=='rib': b='mushroom_stem' if mid1 and x%2 else 'light_gray_concrete' if back else None      # fine louvre
+                elif zo=='dark':                                              # strip of upright fins only, twice as dense, one block back
+                    if mid1: b='fence' if x%2 else None
+                    elif back: b=GH[0]+('_pane' if x%2 else '_glass')
+                    elif not out: b='light_gray_concrete' if r==0 else blind(k,f,4-r,.2) or GH[2]
                 elif out: b='fence' if fin else None
                 elif mid1:
                     if gap: b='plate' if r==4 else 'plate_top'                 # two open rows between the storeys, an iron trapdoor line above and below
                     else: b=GH[0]+('_pane' if fin else '_glass')
                 elif back:
-                    if gap or zo=='dark': b=GH[1]+'_glass'                     # plain glass at the back of the gap
+                    if w.ctree.query(c)[0]>2.1: b=GH[2]                        # closes the outer corners, so no sky shows through them
+                    elif gap: b='light_gray_glass'                             # pale glass over quartz at the back of the gap
                     else: b=blind(k,f,3-r) or GH[1]+'_glass'
-                else: b='smooth_stone' if r==0 else 'light_gray_concrete' if r==4 else GH[2]
+                else: b=('light_gray_concrete' if fin else 'quartz') if gap else GH[2]
                 if b: W.put(x,y,z,b)
     we=np.array([np.argmax(T[:,z]) if T[:,z].any() else 999 for z in range(T.shape[1])]); se=np.array([T.shape[1]-1-np.argmax(T[x,::-1]) if T[x].any() else -999 for x in range(T.shape[0])])
     lx=q1+3-x0                                                                # opening: to the pale pier on the south face, a little way up the west face
     dx=np.clip((X-we[None,:])/lx,0,9); dz=np.clip((se[:,None]-Z)/22,0,9)
-    lob=T&(dx**1.35+dz**1.35<1)&(X<q1+4)&(Z>sw[1]-25); lob=biggest(ndimage.binary_opening(np.pad(lob,3),CROSS,iterations=2)[3:-3,3:-3]); Tin=T&~lob
+    lob=T&(dx**1.35+dz**1.35<1)&(X<q1+4)&(Z>sw[1]-25); lob=biggest(ndimage.binary_opening(np.pad(lob,3),CROSS,iterations=2)[3:-3,3:-3]); Tin=biggest(ndimage.binary_opening(T&~lob,np.ones((4,4)))); lob=T&~Tin      # no slivers of wall left on the rim
     wi=Wall(Tin,3); nearlob=ndimage.binary_dilation(lob,CROSS,iterations=5); inlob=lambda y: LOB[0]<=y<=LOB[1]
     skin(w,lambda c,y: not(nearlob[c] and inlob(y)) or (not lob[c] and not any(lob[min(c[0]+a,T.shape[0]-1),min(c[1]+b,T.shape[1]-1)] for a in(-1,0,1) for b in(-1,0,1)) and w.r0[c]),False)
     skin(wi,lambda c,y: nearlob[c] and inlob(y),True)
+    if os.environ.get('DUMP'): np.savez(os.environ['DUMP'],T=T,lob=lob,Tin=Tin,near=nearlob)
     for y in range(PT,roof+1):
         if y%FL==0: W.slab(y,w.core&~(lob if inlob(y) else np.zeros_like(lob)),lights=False)
     # ---- roof: a broad flat deck all round, a sunken plant court in the middle
     for x,z in np.argwhere(w.core|w.r1|w.r2|w.r3): W.put(x,roof,z,'light_gray_concrete')
-    inner=ndimage.binary_erosion(T,CROSS,iterations=13); dk=ndimage.distance_transform_edt(T)
-    for x,z in np.argwhere(w.core&~inner): W.put(x,DECK,z,'light_gray_concrete' if int(dk[x,z])==9 else 'smooth_stone')
-    for x,z in np.argwhere(ndimage.binary_dilation(inner,CROSS)&~inner):
-        for y in range(roof+1,DECK): W.put(x,y,z,'light_gray_concrete' if (x+z)%4 else 'gray_concrete')
-        W.put(x,DECK+1,z,'clear_pane')
-    fl=ndimage.binary_erosion(inner,CROSS,iterations=2); ix,iz=np.argwhere(inner).mean(0).astype(int)
-    pad_=(abs(X-ix-3)<=8)&(abs(Z-iz)<=6)&fl; pe=pad_&~ndimage.binary_erosion(pad_,CROSS)
-    for x,z in np.argwhere(pad_):                                             # box with the teal floor
-        for y in range(roof+1,roof+6): W.put(x,y,z,'polished_diorite' if pe[x,z] else 'smooth_stone' if y==roof+4 else None)
-        W.put(x,roof+5,z,'quartz' if pe[x,z] else 'prismarine')
-    for i in range(0,T.shape[0],7):                                           # rows of cooling units
-        for j in range(0,T.shape[1],5):
-            if not fl[i:i+5,j:j+3].all() or pad_[max(i-1,0):i+6,max(j-1,0):j+4].any() or fl[i:i+5,j:j+3].size<15: continue
-            hh=2+int(rnd(i,j,3)*3)
-            for a in range(5):
-                for b in range(3):
-                    for y in range(roof+1,roof+1+hh): W.put(i+a,y,j+b,'light_gray_concrete' if a in(0,4) or y==roof+hh else 'gray_concrete' if b in(0,2) else 'smooth_stone')
+    E=ndimage.binary_erosion(T,CROSS,iterations=10); xx,zz=np.nonzero(E); bx=[xx.min(),xx.max(),zz.min(),zz.max()]           # largest upright rectangle: a clean court
+    while not E[bx[0]:bx[1]+1,bx[2]:bx[3]+1].all():
+        q=[(~E[bx[0],bx[2]:bx[3]+1]).mean(),(~E[bx[1],bx[2]:bx[3]+1]).mean(),(~E[bx[0]:bx[1]+1,bx[2]]).mean(),(~E[bx[0]:bx[1]+1,bx[3]]).mean()]; i=int(np.argmax(q)); bx[i]+=1 if i in(0,2) else -1
+    ax,bx_,az,bz=bx; box=lambda q:(X>=ax-q)&(X<=bx_+q)&(Z>=az-q)&(Z<=bz+q); inner=box(0)
+    for x,z in np.argwhere(w.core&~inner): W.put(x,DECK,z,'polished_andesite' if (box(5)&~box(4)|box(2)&~box(1))[x,z] else 'light_gray_concrete' if box(1)[x,z] else 'smooth_stone')
+    for x,z in np.argwhere(box(1)&~inner):
+        for y in range(roof+1,DECK): W.put(x,y,z,'light_gray_concrete' if (x+z)%5 else 'polished_andesite')
+    def plant(x0,z0,lx,lz,h,mat='white_concrete',cap='smooth_stone'):
+        for a in range(lx):
+            for b in range(lz):
+                e=a in(0,lx-1) or b in(0,lz-1)
+                for y in range(roof+1,roof+1+h):
+                    if inner[min(x0+a,T.shape[0]-1),min(z0+b,T.shape[1]-1)]: W.put(x0+a,y,z0+b,(mat if e else cap) if y==roof+h else 'gray_concrete' if e and mat!='quartz' and (a+b)%3==1 and y>roof+1 else mat)
+    Lx,Lz=bx_-ax+1,bz-az+1; plant(ax+2,az+1,Lx-4,4,5,'white_concrete','gray_concrete')                          # long cooling-tower row on the north side
+    plant(ax+int(.34*Lx),az+int(.38*Lz),int(.36*Lx),int(.32*Lz),6,'quartz','prismarine')                          # box with the teal floor
+    for fx,fz,lx,lz,h in ((.04,.30,7,5,4),(.04,.55,5,7,3),(.17,.32,6,8,5),(.18,.70,8,4,3),(.42,.80,7,4,4),(.60,.78,5,5,3),(.76,.34,6,6,5),(.78,.62,8,5,4),(.90,.30,3,9,3),(.90,.72,4,4,2)):
+        plant(ax+int(fx*Lx),az+int(fz*Lz),lx,lz,h,'white_concrete' if lx%2 else 'light_gray_concrete')
     # ---- soffit and the one big column
     for x,z in np.argwhere(lob):
-        W.put(x,LOB[1]+1,z,'lamp' if x%8==2 and z%8==2 and not w.r0[x,z] and not w.r1[x,z] else 'light_gray_concrete' if (x+z)%3==0 else 'gray_concrete'); W.put(x,PT,z,'smooth_stone')
+        W.put(x,LOB[1]+1,z,'quartz' if w.r0[x,z] else 'lamp' if x%6==2 and z%6==2 and not w.r1[x,z] else 'polished_andesite' if x%3==0 else 'gray_concrete'); W.put(x,PT,z,'smooth_stone')
     pk=max((c for c in map(tuple,w.cells) if lob[c]),key=lambda c:cor(c)); q=w.nrm[pk]/np.hypot(*w.nrm[pk])
     px,pz=int(round(pk[0]-2.6*q[0])),int(round(pk[1]-2.6*q[1]))
-    for a in (-1,0,1):
-        for b in (-1,0,1):
-            for y in range(LOB[0],LOB[1]+1): W.put(px+a,y,pz+b,'post_gray' if a and b else 'smooth_stone')
-    # ---- stone podium: double-height colonnade, three storeys of wide dark windows, cornice, metal portal at the south-west end
-    p=Wall(P,8); zs=max(c[1] for c in map(tuple,p.cells))
+    # ---- stone podium: piers three wide, groups of three tall windows between them, thin string courses, one wide metal portal at the south-west end
+    p=Wall(P,8); zs=max(c[1] for c in map(tuple,p.cells)); st='mushroom_stem'
     for c in map(tuple,np.argwhere(p.r0|p.r1|p.r2|p.r3)):
-        x,z=c; u,k,fr=p.info[c]; near=c if p.r0[c] else tuple(p.cells[p.ctree.query(c)[1]]); out=p.r0[c]; m1=p.r1[c]; m2=p.r2[c]; d=fr*p.w; pier=d<2.05; di=int(d)
-        n=p.nrm[near]; dp=near[1]-(zs-27); portal=n[0]<-abs(n[1]) and 0<=dp<=19
+        x,z=c; u,k,fr=p.info[c]; out=p.r0[c]; m1=p.r1[c]; m2=p.r2[c]; d=fr*p.w; pier=d<3.02; di=int(d); mull=di in(4,6)
         for y in range(1,PT+1):
-            r=(y-15)%5; b=None; st='poplar_stone' if pier else 'poplar_planks'
-            if portal and y<=13:
-                fr_=y>=12 or dp<=1 or dp>=18
-                b=('gray_concrete' if out else 'smooth_stone' if m1 else None) if fr_ else ('gray_concrete' if y==7 and (out or m1) else None) if out or m1 else GH[0]+('_pane' if dp%4==0 else '_glass') if m2 else GH[2]
-            elif y>=PT-1: b=('smooth_stone' if y==PT-1 else 'plate') if out else 'smooth_stone' if y==PT-1 and m1 else None
-            elif y<=14:
-                if pier: b=st if out or m1 else None
-                elif y>=13: b=st if out or m1 else None
-                elif y==7: b='plate' if m1 else 'smooth_stone' if m2 else None
-                elif m2: b='gray_pane' if di in(3,6) else 'gray_glass'
-                elif p.r3[c]: b=blind(k*3+di,1,abs(12-y)) or GH[2]
-            elif out: b=st if pier or r==0 else None
-            elif m1: b=st if pier or r==0 else 'gray_pane' if di in(3,5) and p.w-d>1.2 else 'gray_glass'
-            elif m2 and not pier and r: b=blind(k*2+di//3,y//5,4-r) or GH[2]
+            r=(y-14)%5; b=None
+            if y>=PT-1: b=('smooth_stone' if y==PT-1 else 'plate') if out else 'smooth_stone' if y==PT-1 and m1 else None
+            elif pier: b=st if out or m1 else GH[2] if p.r3[c] else None
+            elif y<14:                                                        # arcade
+                if m1: b='plate' if y==8 else None
+                elif m2: b='smooth_stone' if y==1 else 'gray_pane' if mull else 'gray_glass'
+                elif not out: b=blind(k*2,1,abs(12-y),.3) or GH[2]
+            elif r==0: b='poplar_stone' if out or m1 else GH[2]
+            elif m1: b='poplar_stone' if mull else None
+            elif m2: b='gray_glass'
+            elif not out: b=blind(k*3+di//2,y//5,4-r,.3) or GH[2]
             if b: W.put(x,y,z,b)
-    for y in (1,7,15,20,25): W.slab(y,p.core|p.r3,lights=False)
+    for y in (1,8,14,19,24): W.slab(y,p.core,lights=False)
+    for z in range(zs-27,zs-6):                                               # portal: thin frame, five blocks deep, white balcony, glass above it, dark entrance below
+        x0_=int(np.argmax(P[:,z])); e=z in(zs-27,zs-7)
+        for d in range(7):
+            for y in range(1,14):
+                if y==13 or e: b='polished_andesite' if d<6 else 'gray_concrete'
+                elif d==5: b='quartz' if y in(7,8) else ('light_blue' if y>8 else 'gray')+('_pane' if (z-zs)%4==0 else '_glass')
+                elif d==6: b='lamp' if y in(5,11) and (z-zs)%4==2 else 'gray_concrete'
+                else: b='quartz' if y==7 and d>1 else 'clear_pane' if y==8 and d==2 else None
+                W.put(x0_+d,y,z,b)
     for x,z in np.argwhere(p.mask&solid_ring(p.mask)): W.put(x,PT+1,z,'clear_pane')
     # ---- roof garden and four planted terraces that sweep into the recess
     A=ndimage.binary_dilation(T,CROSS,iterations=1); D=np.hypot(*np.indices((19,19))-9)<=9; pad=lambda m:np.pad(m,12); H=7
     lev=[]; dout=ndimage.distance_transform_edt(np.pad(P,1))[1:-1,1:-1]
-    for y0,ys in ((PT+1,34),(PT+8,43),(PT+15,51),(PT+22,58)):
+    dT=ndimage.distance_transform_edt(~T); zj=min(c[1] for c in map(tuple,w.cells) if lob[c]); taper=np.clip((Z-zj)/14,0,1)              # the two lowest ones start at the left jamb and pass in front of the column
+    for i,(y0,ys) in enumerate(((PT+1,34),(PT+8,43),(PT+15,51),(PT+22,58))):
         m=ndimage.binary_opening(F[:,ys],CROSS)&~A
         if m.sum()<150: continue
-        m=(ndimage.binary_closing(pad(m|Tin),D)[12:-12,12:-12]&~Tin&(m|lob|~T))&(m|(lob&(X>px+4))|ndimage.binary_dilation(m,CROSS,iterations=8))&P
+        if i<2: m|=P&~A&(dT<=(8.5,5)[i]*taper+.5)&(Z>=zj)&(X<px+40)
+        m=(ndimage.binary_closing(pad(m|Tin),D)[12:-12,12:-12]&~Tin&(m|lob|~T))&(m|(lob&((X>px+4)|(i<2)))|ndimage.binary_dilation(m,CROSS,iterations=8))&P
         full=ndimage.gaussian_filter(pad(m|Tin).astype(float),2.2)[12:-12,12:-12]>.5; m=full&~Tin&P&(lob|~T)      # round off the survey's steps
         if lev: m&=lev[-1][1]|lob
         lev.append((y0,biggest(m)))
     garden(W,p,T&~lob|lev[0][1],PT)
     for i,(y0,m) in enumerate(lev): terrace(W,m,Tin,lev[i+1][1] if i+1<len(lev) else np.zeros_like(m),y0,H,i,dout)
+    for a,b in ((0,0),(1,0),(-1,0),(0,1),(0,-1)):                             # the one big column, a slim round shaft
+        for y in range(LOB[0],LOB[1]+1): W.put(px+a,y,pz+b,'ribbed_quartz')
+    g=W.g; f_=g==ID['fence']; f_[:,:PT+1]=False; cube=np.isin(g,[ID[k] for k in KEYS if B[k][2]=='cube' and not k.endswith('leaves')]); glas=np.isin(g,[ID[k] for k in KEYS if B[k][2]=='glass'])
+    for ax_ in (0,2):                                                         # no fence may reach for a neighbour: glass beside it becomes a pane, a fence beside a wall goes
+        for sg in (1,-1):
+            g[f_&np.roll(cube,sg,ax_)]=0; t_=glas&np.roll(f_&(g==ID['fence']),sg,ax_)
+            for k in ('gray','light_gray','cyan','light_blue','blue'): g[t_&(g==ID[k+'_glass'])]=ID[k+'_pane']
     return W.g
 
 # ---------------------------------------------------------------- Tokyu Kabukicho Tower
 def kabukicho(F):
     W=World(F.shape); FL=5; PT=29; SH=112
     T=biggest(ndimage.binary_opening(F[:,150],np.ones((7,7)))); A=biggest(F[:,50]); X,Z=np.indices(T.shape)
+    A=ndimage.binary_closing(ndimage.binary_closing(np.pad(A,9),np.ones((1,13))),np.ones((9,1)))[9:-9,9:-9]                    # levels the survey's shallow dents, so the walls run straight
     strip=A&~ndimage.binary_opening(A,np.ones((19,19)))&(Z>np.argwhere(A)[:,1].max()-4)          # dark glass shaft on the south end
     A=A|T; h=np.where(F[:,:125].any(1),124-np.argmax(F[:,:125][:,::-1],1),0); h=np.where(T,0,h)
     a,t=Wall(A,3),Wall(T,3)                                                     # fin + two panes
@@ -388,10 +414,10 @@ def kabukicho(F):
     a.heads,t.heads=a.arches(),t.arches(); UT=213
     # crest: one sharp main peak at the corner by the glass shaft, lower ones at the others, long shallow sweeps between them
     sx,sz=np.argwhere(strip).mean(0); cs=[max(map(tuple,t.cells),key=lambda c:a_*c[0]+b_*c[1]) for a_ in (-1,1) for b_ in (-1,1)]; cs.sort(key=lambda c:math.hypot(c[0]-sx,c[1]-sz))
-    pk=[(t.tree.query(c)[1]*0.25,h_) for c,h_ in zip(cs,(13,9,7,6))]
+    pk=[(t.tree.query(c)[1]*0.25,h_) for c,h_ in zip(cs,(13,11,9,9))]
     def crest_t(c):
         u=t.tree.query(c)[1]*0.25; q=0
-        for v,h_ in pk: d=abs(u-v); d=min(d,t.L-d); q=max(q,h_*math.exp(-d/13))
+        for v,h_ in pk: d=abs(u-v); d=min(d,t.L-d); q=max(q,h_*math.exp(-(d/11)**1.2))
         return UT+4+q+.6*math.sin(u*2*math.pi/t.L*5)
     # horizontal lines, spacing measured on the reference pictures: T = white band with arched heads, t = thin line.
     # They do not repeat evenly: 5-block storeys at the bottom, then 4; near the top the lines pair up 1 or 2 blocks apart.
@@ -401,48 +427,55 @@ def kabukicho(F):
         return out
     LA=lines(PT,[(5,'t'),(5,'T'),(5,'T'),(5,'T')]+[(4,k) for k in 'tTTTtTTTtTTTtTTTt'])
     LT=lines(80,[(4,'t')]*6+[(4,k) for k in 'TTtTtTTTtTTtTtTT']+[(g_,'t') for g_ in (4,4,4,4,4,1,4,2,4,1,4,4,4,4)])
-    def skin(w,c,bottom,crest,depth,f0,rise,back_top,roof,LN,ymax=999):
+    def skin(w,c,bottom,crest,fb,f0,ends,back_top,roof,LN,ymax=999):
         """below f0: heavy posts, white bands and thin lines; above: thin poplar fences and thin lines only; then the white-to-teal crown"""
         x,z=c; u,k,fr=w.info[c]; out=w.r0[c]; back=w.r2[c]; deep=w.r3[c]; near=c if out else tuple(w.cells[w.ctree.query(c)[1]])
         fin=near in w.fins if not w.r1[c] else c in w.fin1; col=0 if fin else 1+int(fr*w.w>1.5)
-        crest,kb=crest; top=int(round(crest))+(1 if fin else -1); fb=int(round(crest-depth))
-        fe=f0+rise+(0,3,1,5,2,4)[k%6]; f=0                                      # staggered ends of the heavy posts
+        crest,kb=crest; top=int(round(crest))-(0 if fin else 2); fb=int(round(fb))+(not fin)                 # crown: every bay is one fin, the two cells beside it step in one row later and stop two rows lower
+        fe=f0+ends[k%6]; f=0                                                    # staggered ends of the heavy posts
+        gap_=any(strip[min(x+i,X.shape[0]-1),min(z+j,X.shape[1]-1)] for i in(-1,0,1) for j in(-1,0,1)); d0=0 if out else w.ctree.query(c)[0]; shut_=w.r1[c] and not any(w.r2[x+i,z+j] for i,j in((1,0),(-1,0),(0,1),(0,-1)))      # outer corner of the glass plane: closed, no sky shows through
         for y in range(bottom,min(top+2,ymax)):
             ln=LN.get(y); f+=ln is not None; low=y<f0; b=None; t=(y-fb)/max(crest-fb,1)          # t: 0 at the crown's foot, 1 at its crest
             band=ln=='T' and low                                               # one row of mirrored stairs, nothing stacked on it
-            ceil=LN.get(y+1) is not None
-            if out:                                                          # only the uprights stand proud of the glass
+            down=next((j for j in range(5) if LN.get(y+1+j)),9)
+            if gap_ and (w is a or y<=SH): b=None if out else (GK[0]+'_glass' if w.r1[c] else GK[2]) if y<fb else 'snow' if y<=crest-2 else None      # glazed joint beside the glass shaft
+            elif out:                                                        # only the uprights stand proud of the glass
                 if fin and y<=top: b='post' if y<fe else 'poplar' if y<fb else None           # white posts, then the frame goes on as thin grey-brown fences
             elif deep:
-                if y>roof: b='white_concrete' if y<=crest-4 else None      # flush inner face, no ledges behind the crown
-                elif y<back_top: b='light_gray_concrete' if ln else GK[2]
+                if y>=fb: b='snow' if y<=crest-3 else None                    # flush inner face
+                else: b='light_gray_concrete' if ln else GK[2]
             elif back:
-                if y>=fb: b=('teal_dark' if t<.16 else 'teal' if t<.34 else 'prismarine' if t<.5 else 'white_concrete') if y<=crest-2 else None
-                elif y>=back_top: b='gray_concrete'
-                elif ln: b=GK[0]+'_glass'                                       # the outer colour again, so the line does not sit in a dark stripe
-                else: b=blind(k,f,0 if ceil else 1 if LN.get(y+2) else 2) or GK[1]+'_glass'
-            elif y>top: b='post' if fin and y==top+1 else None                 # needle tip
-            elif y>=fb: b=GK[0]+'_glass' if t<.1 else 'white_glass' if t<.55 else 'white_concrete' if t<.7 else 'snow'     # teal shows through milky glass, then solid white
+                if y>=fb:
+                    if y<=crest-3: b='snow'
+                elif d0>2.1: b=GK[2]                                           # closes the outer corners, so no sky shows through them
+                elif ln: b=GK[0]+'_glass'                                      # the outer colour again, so the line does not sit in a dark stripe
+                else: b=blind(k,f,down,.13 if low else .30,.02,('light_gray_concrete','quartz')) or GK[1]+'_glass'
+            elif y>=fb:
+                if y<=top:                                                     # the front is one flat plane; only the top edge is jagged
+                    n_=y-fb-(0 if fin else 1 if col==1 else 0)*(t>.2); H_=crest-fb        # opaque, one colour per height; the middle cell of a bay changes one row later, so the tones interlock
+                    b='teal_dark' if y==fb and fin else 'prismarine' if n_<.15*H_ else 'prism' if n_<.33*H_ else 'white_concrete' if n_<.33*H_+1 else 'snow'
+                elif fin: b='post'                                             # needle tip
+            elif shut_ and not ln: b=GK[2]
             elif band: b=w.heads[c]
             elif ln: b='plate'                                               # thin line in the glass plane
-            else: b=GK[0]+('_pane' if fin else '_glass')
+            else: b=GK[0]+('_pane' if fin and y>=fe else '_glass')                    # a pane only behind the fences, or they would grow arms into the glass
             if b: W.put(x,y,z,b)
     ta,aa=bays(t,crest_t),bays(a,lambda c:lo(c)+2)
     for c in map(tuple,np.argwhere(t.r0|t.r1|t.r2|t.r3)):                               # upper tower
         near=c if t.r0[c] else tuple(t.cells[t.ctree.query(c)[1]]); ct=ta(near)
-        skin(t,c,84,ct,11,169,1.1*(ct[0]-UT-4),UT-4,UT-3,LT)
+        low_=ct[0]-UT-4; skin(t,c,84,ct,UT-7+.62*low_,169+1.1*low_,(0,3,1,5,2,4),UT-4,UT-3,LT)
     for c in map(tuple,np.argwhere(a.r0|a.r1|a.r2|a.r3)):                               # lower volume
         near=c if a.r0[c] else tuple(a.cells[a.ctree.query(c)[1]])
         if strip[c]:
             if a.r3[c]: continue
-            for y in range(1,SH+1):                                             # dark glass shaft with a fine grid, down to the street
-                if a.r2[c]: b=(GK[2] if y%4 else 'light_gray_concrete') if y<SH-1 else None
-                elif a.r0[c]: b='poplar' if near in a.fins else None
-                else: b='plate' if y%4==0 else GK[0]+('_pane' if c in a.fin1 else '_glass')
+            for y in range(1,SH+1):                                             # glass shaft: same glass over black, a fine grid, down to the street
+                if a.r2[c]: b='gray_concrete'
+                elif a.r0[c]: b=('post' if c in a.edge0 else 'poplar') if near in a.fins and y<SH and not any(A[min(c[0]+i,X.shape[0]-1),min(c[1]+j,X.shape[1]-1)] and not strip[min(c[0]+i,X.shape[0]-1),min(c[1]+j,X.shape[1]-1)] for i in(-1,0,1) for j in(-1,0,1)) else None
+                else: b='quartz' if y==SH else 'plate' if y%4==0 else GK[0]+('_pane' if c in a.fin1 else '_glass')
                 if b: W.put(c[0],y,c[1],b)
             continue
-        cr=aa(near); skin(a,c,PT,cr,10,cr[0]-24,0,cr[0]-8,999,LA,84 if T[c] else 999)      # below y 84 the lower facade also runs where the tower stands flush
-    for x,z in np.argwhere(strip): W.put(x,SH-1,z,'light_gray_concrete')
+        cr=aa(near); skin(a,c,PT,cr,cr[0]-11,cr[0]-18,(1,0,2,0,1,3),cr[0]-8,999,LA,84 if T[c] else 999)      # below y 84 the lower facade also runs where the tower stands flush
+    for x,z in np.argwhere(strip&~a.r0): W.put(x,SH,z,'quartz')
     for y in LA:
         if y<84: W.slab(y,a.core)
     for y in LT:
@@ -452,45 +485,65 @@ def kabukicho(F):
         yy=int(aa(tuple(a.cells[a.ctree.query((x,z))[1]]))[0])-6
         for y in range(PT,yy+1):
             if y in LA or y==yy: W.put(x,y,z,'smooth_stone' if y<yy else 'light_gray_concrete',False)
-    for x,z in np.argwhere(t.core|t.r2|t.r3): W.put(x,UT-3,z,'light_gray_concrete')
+    for x,z in np.argwhere(t.core): W.put(x,UT-3,z,'light_gray_concrete')
     Fr=F.copy(); Fr[:,UT+2:]=False                                             # plant stays hidden behind the crest
     rooftop(W,Fr,UT-2,ndimage.binary_erosion(T,CROSS,iterations=4))
-    # ---- pink stone base with tall arches, then a recessed glass band under the tower
-    p=Wall(A,11); H0=PT-4; U=lambda c: p.tree.query(c)[1]*0.25
-    cn=[U(max(map(tuple,p.cells),key=lambda c:a_*c[0]+b_*c[1])) for a_ in (-1,1) for b_ in (-1,1)]
-    su=[U(c) for c in map(tuple,p.cells) if strip[c]]
-    if max(su)-min(su)>p.L/2: su=[v if v>p.L/2 else v+p.L for v in su]
-    cuts=sorted(set(round(v%p.L,1) for v in cn+[min(su)-.5,max(su)+.5])); arches=[]
-    for i,u0 in enumerate(cuts):                                             # each face: solid corner piers, one wide arch, then narrow ones
-        ln=(cuts[(i+1)%len(cuts)]-u0)%p.L; q=u0+2.5; rem=ln-5
-        if rem<6: continue
-        if rem>34: arches.append((q+9,7.6,i)); q+=18; rem-=18
-        n=max(1,round(rem/9.5)); arches+=[(q+rem/n*(j+.5),rem/n/2-1.1,i) for j in range(n)]
-    last={}
-    for m,hw,i in arches: last[i]=(m,i)
-    closed=set(last.values())                                                # one closed arch at the end of each face
-    def opening(u):
-        for m,hw,i in arches:
-            e=(u-m+p.L/2)%p.L-p.L/2
-            if abs(e)<hw: rise=min(hw*1.15,7.5); return H0-3-rise+rise*math.sqrt(1-(e/hw)**2),e+hw,(m,i) not in closed
-        return 0,0,True
-    for c in map(tuple,np.argwhere(p.r0|p.r1|p.r2|p.r3)):
-        u,k,fr=p.info[c]; near=c if p.r0[c] else tuple(p.cells[p.ctree.query(c)[1]])
-        if strip[near]: continue
-        arc,pos,glazed=opening(U(near))
+    # ---- pink stone base: arches only on straight stretches of wall, each mirrored about its own axis; then an open band under the tower
+    p=Wall(A,11); H0=PT-5; sc=np.argwhere(strip).mean(0); core4=p.core&~ndimage.binary_erosion(p.core,CROSS)
+    for c in map(tuple,np.argwhere((p.r0|p.r1|p.r2|p.r3|core4)&~strip)):
+        x,z=c; out=p.r0[c]
         for y in range(1,PT):
-            if y<=H0:                                                         # plain pale pink stone over a darker plinth, one clean line between them
-                st='polished_granite' if y<=7 else 'white_terracotta'
-                if y>arc: b=st if p.r0[c] or p.r1[c] else None
-                elif p.r0[c] or p.r1[c]: b=None
-                elif not glazed: b=('light_gray_concrete' if int(pos)%2 else 'polished_andesite') if p.r2[c] else None
-                elif p.r2[c]: b='plate' if y%5==0 else GK[0]+('_pane' if int(pos)%3==0 else '_glass')
-                else: b='light_gray_concrete' if y%5==0 else blind(int(U(near))//2,y//5,4-y%5) or GK[2]
-            else: b=('clear_pane' if y==H0+1 else 'gray_concrete' if y==PT-1 else None) if p.r0[c] else ('gray_concrete' if y==PT-1 or int(U(near))%9<2 else None) if p.r1[c] else 'gray_concrete' if y==PT-1 else GK[0]+'_glass' if p.r2[c] else GK[2]
-            if b: W.put(c[0],y,c[1],b)
-    for y in (1,6,11,16,H0): W.slab(y,p.core|p.r3,lights=False)
-    for x,z in np.argwhere(p.r2&~strip): W.put(x,H0,z,'white_terracotta')
-    for x,z in np.argwhere(p.r1&~strip): W.put(x,H0,z,'white_terracotta')
+            if y<=H0: b=('rose' if y<=7 else 'white_terracotta') if out or p.r1[c] else 'white_terracotta' if y==H0 else GK[2]
+            elif y==PT-1: b='plate_top' if out else 'smooth_stone'              # thin pale edge of the tower's floor
+            elif out: b='clear_pane' if y==H0+1 else None
+            elif p.r1[c]: b='post' if int(p.info[c][0])%7==0 else None          # slim columns in the open band
+            elif p.r2[c]: b=None
+            else: b=GK[0]+'_glass' if p.r3[c] else GK[2]
+            if b: W.put(x,y,z,b)
+    runs=[]
+    for ax in (0,1):                                                           # straight stretches: cells of the outline that share x (ax 0) or z (ax 1)
+        for v in range(A.shape[ax]):
+            ln_=(p.r0&~strip)[v] if ax==0 else (p.r0&~strip)[:,v]; e=np.flatnonzero(np.diff(np.r_[0,ln_.astype(int),0]))
+            for s0,s1 in zip(e[::2],e[1::2]):
+                mid=(s0+s1)//2; sg=next((g for g in (1,-1) if (p.r1[v+g,mid] if ax==0 else p.r1[mid,v+g])),0)
+                if s1-s0>=8 and sg: runs.append((ax,v,s0,s1,sg))
+    if os.environ.get("DUMP"): print("runs",runs)
+    for ax,v,s0,s1,sg in runs:
+        L=s1-s0; west=ax==0 and sg==1; pier=2
+        if west: ws=[14] if L>=20 else [4]*3 if L>=17 else [L-4]                # street front: one wide arch, three slim ones, one in between
+        elif ax==1 and v>40: ws=[5,11] if L>=20 else [L-4]                      # south: slim one beside the shaft, then a wide one
+        else: n=max(1,round((L-2)/9)); ws=[(L-4-2*(n-1))//n]*n
+        spare=L-sum(ws)-pier*(len(ws)-1); q=s0+spare//2; far=[]
+        for i,wd in enumerate(ws):
+            m=q+wd/2; P0=(v,m) if ax==0 else (m,v); far.append((math.hypot(P0[0]-sc[0],P0[1]-sc[1]),i,q,wd)); q+=wd+2
+        # glazed arches on the street front; the other sides and the arch beside the shaft are louvred
+        for _,i,q,wd in far:
+            hw=wd/2; shut=not west; mull=(lambda j:abs(j+.5-hw)%3==1.5 and 0<j<wd-1) if wd>9 else (lambda j:wd>4 and j in(1,wd-2))
+            for j in range(wd):
+                off=abs(j+.5-hw)/hw; top=H0-3-int(round((6 if wd<8 else 8)*(1-math.sqrt(1-off*off))))      # steep sides, flat crown
+                for d in range(-3,4):
+                    x,z=(v+sg*d,q+j) if ax==0 else (q+j,v+sg*d)
+                    if d<0:
+                        if wd>9 and not shut: W.put(x,7,z,'quartz')            # solid pale canopy over the big entrance arch
+                        continue
+                    for y in range(1,top+1):
+                        if shut: b=None if d==0 else 'light_gray_concrete' if y%2 else 'smooth_stone'
+                        elif d==0: b=None
+                        elif d==1: b='quartz' if wd>9 and y==13 else 'poplar' if mull(j) and y<top else None     # white beam across the big arch, thin mullions
+                        elif d==2: b='polished_andesite' if y==1 else GK[0]+('_pane' if mull(j) else '_glass')
+                        else: b=GK[2]
+                        W.put(x,y,z,b)
+    for ax,v,s0,s1,sg in runs:                                                 # low glazed entrance hall in front of the three slim arches: brown deck, pale edge
+        if ax==0 and sg==1 and 17<=s1-s0<20:
+            for z in range(s0,s1):
+                for y in range(1,7):
+                    e=z in(s0,s1-1)
+                    for x in range(v-4,v):
+                        if y==6: b='quartz' if x==v-4 or e else 'spruce_planks'
+                        elif x==v-4: b=None
+                        elif x==v-3: b='gray_concrete' if e or (z-s0)%4==0 or y==1 else 'gray_glass'
+                        else: b='gray_concrete' if e else 'lamp' if x==v-2 and y==5 and (z-s0)%4==2 else GK[2] if x==v-2 else None
+                        W.put(x,y,z,b)
     return W.g
 
 # ---------------------------------------------------------------- .mcstructure / .mcpack
@@ -510,12 +563,12 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,1,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,2,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
     u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); v='.'.join(map(str,VERSION)); allb=[]; allc=[]; x0=0; at=lambda n:f'~{n or ""}'
-    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower. 1 block = 1 m. Based on PLATEAU open data (MLIT Japan)','uuid':u('h'),'version':VERSION,'min_engine_version':[1,21,70]},
+    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower. 1 block = 1 m. Based on PLATEAU open data (MLIT Japan)','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
          'modules':[{'type':'data','uuid':u('m'),'version':VERSION}]}
     icon=os.path.join(os.path.dirname(os.path.abspath(__file__)),'pack_icon.png')
     with zipfile.ZipFile(outp,'w',zipfile.ZIP_DEFLATED) as zf:

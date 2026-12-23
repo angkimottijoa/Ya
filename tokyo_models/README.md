@@ -19,10 +19,10 @@ One pack, `mc/tokyo_towers.mcpack`, holds both buildings:
 | Building | Size (x, y, z) | Build command |
 |---|---|---|
 | Tokyo Midtown Hibiya | 120 x 189 x 111 | `/function build_hibiya` |
-| Tokyu Kabukicho Tower | 61 x 232 x 73 | `/function build_kabukicho` |
-| both, side by side | 197 x 232 x 111 | `/function build_tokyo` (needs the whole area within loaded chunks) |
+| Tokyu Kabukicho Tower | 61 x 231 x 73 | `/function build_kabukicho` |
+| both, side by side | 197 x 231 x 111 | `/function build_tokyo` (needs the whole area within loaded chunks) |
 
-1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs a game version with poplar wood.
+1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs game version 1.26.70 or later (calcite walls).
 2. Stand where the north-west bottom corner should be, at y = 85 or lower, and run the command. The building grows towards +x / +z.
 3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho` or `clear_tokyo` first.
    It empties the whole box, terrain included.
@@ -31,10 +31,11 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
 
 - **Hibiya**: pale oak fences as uprights; between the storeys two open rows between iron trapdoor lines, plain glass at the back;
   undulating screen in front of a flat roof deck; curved recess with one slim column; four planted terraces.
-- **Kabukicho**: white posts that end at staggered heights and continue as thin poplar fences; horizontal lines spaced as measured
+- **Kabukicho**: white calcite-wall posts that end at staggered heights and continue as thin poplar fences; horizontal lines spaced as measured
   on reference pictures (single rows of mirrored upside-down stairs mixed with iron trapdoor lines, paired lines near the top);
-  white-to-teal crown on the roof and at the setback; stone base with arches.
-- Each glass layer has one colour. Lighter windows are quartz behind the glass, lit rooms are froglights.
+  opaque white-to-green crown on the roof and at the setback, its front one flat plane and only the top edge jagged;
+  glass shaft at the south end; stone base with one wide, three slim and one medium arch, louvred arches on the other sides.
+- Each glass layer has one colour. Lighter windows are pale blocks behind the glass, lit rooms are froglights.
 
 Pictures in `previews/` are offline renders with the game's textures and face shading, checked against a player's screenshot.
 
