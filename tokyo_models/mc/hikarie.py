@@ -2,13 +2,12 @@
 
 The survey model only knows the outline (base, theatre block, tower), so the stacked boxes on the station side are drawn from
 photographs whose cameras were solved against the survey's corners.
-Windows on the tower and in the theatre foyer are cyan, green and black glass, one behind the other, which reads as a dark teal; the
-boxes below are black over cyan. Nothing is walled up behind them: one looks into real storeys with floors, a few blinds, lamps and
-a back wall several blocks away. A storey of the tower is two rows of bare gray concrete powder and two rows of window, with an iron
-trapdoor behind the glass as a thin light line along the window head. Powder falls when nothing carries it, so there is always glass
-right below it. In the foyer a white slab edge runs unbroken in front of every gallery, with a trapdoor line behind the glass right
-under it; in the middle box a trapdoor louvre runs behind the glass every other row. The uprights are single glass panes, white on
-the front of the tower; those of the foyer stop at the slab edges.
+All windows are black glass outside with cyan and green glass behind it, which reads as a dark teal; unseen light blocks keep the inner
+panes from going grey. Nothing is walled up right behind them: one looks into storeys with floors and a back wall several blocks away.
+A storey of the tower is a band of gray concrete powder and a row of window over a solid teal lintel, with an iron trapdoor behind the
+glass as a thin light line between them. Powder falls when nothing carries it: it rests on the trapdoor. In the foyer a trapdoor and a
+prismarine slab edge mark every gallery; in the middle box a trapdoor louvre runs behind the glass every other row. The uprights are
+glass panes.
 
 Drawn with x = 0 at the station front and z = 0 at the north side; turned at the end so that the front faces south, the brighter
 side in the game: there the edges of the panes come out lighter than their sides, which keeps the uprights crisp.
@@ -58,14 +57,14 @@ def hikarie(F):
         if d==6: return teal
         return 'light' if d==3 and r==0 and a%4==1 else None                   # unseen lights right behind the panes, so the inner ones keep their colour
     def hall(a,y,d,s):                                                         # theatre foyer: galleries every 4 rows, a flight of escalators, a lift shaft
-        r=(y-64)%4; f=(y-64)//4; teal=f in(3,4) or (s=='W' and 40<=a<=45)
-        if d==0: return 'cyan_glass'
-        if d==1: return 'green_glass' if r else 'plate_top'                    # iron trapdoor behind the outer pane: the thin light edge of the gallery
-        if d==2: return 'black_glass' if r else 'sandstone'                    # the gallery's slab, a softer band below the edge
+        r=(y-64)%4; f=(y-64)//4; teal=f in(2,3,4) or (s=='W' and 40<=a<=45)
+        if d==0: return None
+        if d==1: return 'cyan_glass' if r else 'plate_top'                     # iron trapdoor behind the outer pane: the thin light edge of the gallery
+        if d==2: return 'green_glass' if r else 'prism'                    # the gallery's slab, a softer band below the edge
         if r==0: return 'black_concrete' if d<7 else None
         if s=='W' and d in(4,5) and f<5 and r+1>=a-(17+f*4)>=r-1: return 'white_concrete'       # escalators
-        if teal and d==4 and r==2 and a%4==1: return 'light'                       # unseen lights right behind the panes, so the inner ones keep their colour
-        return ('warped_planks' if teal else 'black_concrete') if d==(5 if teal else 9) else None
+        if d==4 and r==2 and a%4==1 and (teal or a%8==1): return 'light'                       # unseen lights right behind the panes, so the inner ones keep their colour
+        return ('warped_planks' if teal else 'teal_dark') if d==(5 if teal else 9) else None
     def shops(a,y,d,s):                                                        # middle box, the darkest: a louvre line every 2 rows, three storeys
         t=y-29; f=t//8; r=t%8
         if d==0: return None
@@ -76,9 +75,9 @@ def hikarie(F):
         return 'light' if d==5 and r==4 and a%8==3 and lit(a,f,s,8,.45) else None
     def bright(a,y,d,s):                                                       # small box on the north side, glazed like the foyer
         r=(y-48)%4
-        if d==0: return 'cyan_glass'
-        if d==1: return 'green_glass' if r else 'plate_top'
-        if d==2: return 'black_glass' if r else 'sandstone'
+        if d==0: return None
+        if d==1: return 'cyan_glass' if r else 'plate_top'
+        if d==2: return 'green_glass' if r else 'prism'
         if r==0: return 'black_concrete' if d<6 else None
         return 'teal_dark' if d==6 else 'light' if d==4 and r==2 and a%6==3 else None
     def plain(a,y,d,s):                                                        # tall glazing without shops behind it
@@ -98,7 +97,7 @@ def hikarie(F):
             if y in(5,10,15,20,25): return 'polished_deepslate' if x>=27 else 'smooth_basalt'
             if x<27: return 'gray_concrete'
             if x<=57: return 'cyan_terracotta' if x%3==0 else 'polished_tuff'
-        return 'light_gray_concrete'
+        return 'light_gray_wool' if n=='N' else 'light_gray_concrete'
     for x in range(27,138):
         for z in range(3,zs(x)+1):
             n='N' if z==3 else 'E' if x==137 or z>zs(min(x+1,137)) or (x==93 and z>31) else 'S' if z==zs(x) else None
@@ -119,13 +118,13 @@ def hikarie(F):
     for x in range(64,92,9): box(x,x+1,50,66,55,56,'smooth_stone')
 
     # ---------------------------------------------------------------- theatre block, y 67-98
-    box(32,92,67,98,3,3,'light_gray_concrete'); box(92,92,67,98,3,57,'light_gray_concrete')
+    box(32,92,67,98,3,3,'light_gray_wool'); box(92,92,67,98,3,57,'light_gray_concrete')
     for z in range(5,57,3):
         for y in range(67,99): P(93,y,z,FIN)
     box(92,92,88,91,44,57,'black_glass'); box(91,91,88,91,44,56,'gray_concrete')
     box(2,92,98,98,4,57,lambda x,y,z:'white_concrete' if z in(55,56,57) else 'stone'); box(32,92,99,99,3,3,'smooth_stone'); box(92,92,99,99,3,57,'smooth_stone')
     slot=lambda x,y,z:(x in(30,31) and 72<=y<=92) or (x>=66 and 88<=y<=90)     # one upright window slit, one long one near the back
-    box(1,92,68,98,58,58,lambda x,y,z:None if x==1 and y<70 else 'black_glass' if slot(x,y,z) else 'light_blue_terracotta'); box(2,92,68,98,57,57,lambda x,y,z:'gray_concrete' if slot(x,y,z) else 'light_gray_wool' if x<9 else 'light_blue_terracotta')
+    box(1,92,68,98,58,58,lambda x,y,z:None if x==1 and y<70 else 'black_glass' if slot(x,y,z) else 'stone'); box(2,92,68,98,57,57,lambda x,y,z:'gray_concrete' if slot(x,y,z) else 'light_gray_wool' if x<9 else 'stone')
     box(2,92,68,68,55,58,'smooth_stone'); box(28,92,99,99,58,58,'smooth_stone')
 
     # ---------------------------------------------------------------- lower front: canopy, drum, glazed shop box, footbridge
@@ -168,7 +167,7 @@ def hikarie(F):
 
     # ---------------------------------------------------------------- middle box, y 27-55
     box(3,26,29,53,6,57,None); curtain(3,26,6,57,29,53,'WS',shops,0,fin='gray_pane',depth=8); box(11,27,29,53,57,58,None); curtain(9,27,40,57,29,53,'S',plain,1,pitch=3,glass='cyan_glass')
-    box(1,26,54,55,3,58,lambda x,y,z:'snow' if y==55 and (x==1 or z==3 or (z==58 and x<10)) else None if z==58 or x==1 else 'stone' if y==55 else 'smooth_stone'); box(1,2,27,55,3,5,lambda x,y,z:'snow' if x==1 and z==3 else 'stone' if x==2 else None)
+    box(1,26,54,55,3,58,lambda x,y,z:'white_concrete' if y==55 and (x==1 or z==3 or (z==58 and x<10)) else None if z==58 or x==1 else 'stone' if y==55 else 'smooth_stone'); box(1,2,27,55,3,5,lambda x,y,z:'white_concrete' if x==1 and z==3 else 'stone' if x==2 else None)
     box(2,26,27,28,3,57,lambda x,y,z:'stone' if x==2 else 'smooth_basalt'); box(2,27,28,55,3,3,'cyan_terracotta')
     box(9,9,56,62,8,53,'black_glass'); box(10,15,56,62,8,53,None); box(16,16,56,62,8,53,'black_concrete'); box(10,15,56,56,8,53,'smooth_stone')      # the open floor between the boxes
     for z in range(9,53,9): box(7,8,56,61,z,z,'cyan_terracotta')
@@ -176,12 +175,12 @@ def hikarie(F):
         if W.g[8+OX,57,z+OZ]==0: box(8,8,56,62,z,z,'gray_pane')
 
     # ---------------------------------------------------------------- upper box, y 60-98
-    box(3,26,64,95,8,54,None); curtain(3,26,8,54,64,95,'WN',hall,depth=10,pitch=lambda s:2 if s=='W' else 4,fin=lambda s:'white_pane' if s=='W' else 'gray_pane')
+    box(3,26,64,95,8,54,None); curtain(3,26,8,54,64,95,'WN',hall,depth=10,pitch=lambda s:2 if s=='W' else 3,fin=lambda s:FIN if s=='W' else 'gray_pane')
     box(2,26,63,63,8,54,'smooth_stone'); box(2,26,62,62,8,54,'stone'); box(5,26,61,61,8,53,'stone')      # tapering soffit
     box(2,26,96,96,6,56,'polished_andesite'); box(0,27,98,98,4,58,lambda x,y,z:'snow' if x==0 or z==4 else 'white_concrete' if x<4 or z<7 or z>54 else 'stone'); box(1,27,97,97,5,58,'smooth_stone')
     box(0,1,70,98,57,58,lambda x,y,z:'snow' if x==0 and z==58 else 'smooth_stone' if x==1 else None); box(9,9,64,96,55,56,'light_gray_wool')
     # small box hanging on the north side
-    curtain(9,26,1,8,48,69,'WN',bright,depth=7,pitch=lambda s:2 if s=='W' else 4); box(8,9,46,71,6,8,'quartz')
+    curtain(9,26,1,8,48,69,'WN',bright,depth=7,pitch=lambda s:2 if s=='W' else 3,fin=lambda s:FIN if s=='W' else 'gray_pane'); box(8,9,46,71,6,8,'quartz')
     box(8,27,71,71,0,8,lambda x,y,z:'snow' if z==0 or x==8 else 'stone'); box(9,27,70,70,1,8,'smooth_stone'); box(8,27,46,46,0,8,lambda x,y,z:'snow' if z==0 or x==8 else 'smooth_stone'); box(9,27,47,47,1,8,'smooth_stone'); box(27,27,46,71,0,0,'snow'); box(27,27,47,70,1,3,'quartz')
 
     # ---------------------------------------------------------------- north core: white walls, one long glass bay, y 51-184
@@ -195,8 +194,8 @@ def hikarie(F):
 
     # ---------------------------------------------------------------- tower, y 106-184
     curtain(7,82,12,46,107,T,'WNES',tower,skip=lambda s,a:s=='N' and a>31,depth=8,pitch=lambda s:2 if s=='W' else 4)
-    for x in (7,82):                                                           # solid corners in the colour of the front, so no sky shows through between the bands
-        box(x,x,107,174,46,46,lambda x,y,z:'mud' if (y-107)%4>1 else 'deepslate_tiles'); box(min(x+1,81),min(x+1,81),107,174,45,45,lambda x,y,z:'polished_andesite' if (y-107)%4>1 else 'warped_planks')
+    for x in (7,82):                                                           # closed behind the corner panes
+        box(min(x+1,81),min(x+1,81),107,174,45,45,lambda x,y,z:'polished_andesite' if (y-107)%4>1 else 'warped_planks')
     edge=lambda x,z: x in(7,82) or z==46 or (z==12 and x<=31)
     box(7,82,106,106,12,46,lambda x,y,z:'mud' if edge(x,z) else 'white_concrete'); box(8,81,105,105,13,45,lambda x,y,z:'stone' if x in(8,81) or z in(13,45) else None)
     box(18,78,99,105,20,38,lambda x,y,z:'black_glass' if x in(18,78) or z in(20,38) else 'black_concrete' if x in(19,77) or z in(21,37) else None)
