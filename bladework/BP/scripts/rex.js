@@ -208,13 +208,14 @@ function lanceFan(player, st, cur, h, base) {
   });
 }
 function icePrison(player, st, cur, h, base) {
-  const live = lay(player), dim = player.dimension, { at } = aimAt(player, h, 14, 6), R = 3.0, held = new Map();
+  const live = lay(player), dim = player.dimension, { at } = aimAt(player, h, 14, 6), R = 3.7, held = new Map();
   ring(dim, { ...at, y: at.y + 0.1 }, UP, R + 0.6, 0.5, "ice"); sfx(player, "bw.el_chill", 1, 0.6);
   after(3, () => {
-    if (!live()) return; spawn3d(dim, "ice_prison", at, 1.35, { yaw: rnd(0, 360) }); shake(player, 0.6, 0.35); sfx(player, "bw.el_shatter", 1, 0.8);
+    if (!live()) return; spawn3d(dim, "ice_prison", at, 1.8, { yaw: rnd(0, 360) }); shake(player, 0.6, 0.35); sfx(player, "bw.el_shatter", 1, 0.8);
     strikeAll(h, at, R + 0.4, base * 0.8, e => held.set(e.id, e)); let k = 0;
     const hold = () => {
       if (!live() || ++k > 60) return;
+      if (k === 14 || k === 28 || k === 42) { const j = k / 14, a0 = rnd(0, 6.28); shake(player, 0.25 + 0.15 * j, 0.25); sfx(player, "bw.el_shatter", 0.8, 1.3 - 0.15 * j); motes(dim, "ri", "burst", { ...at, y: at.y + 1.2 * j }, { n: 12, r: 2 + j, size: 0.4, life: 0.9 }); for (let i = 0; i < 2; i++) { const t = a0 + i * Math.PI, g = onGround(dim, { x: at.x + Math.cos(t) * (R + 0.6), y: at.y, z: at.z + Math.sin(t) * (R + 0.6) }); spawn3d(dim, "ice_bloom", g, 0.5 + 0.16 * j, { yaw: rnd(0, 360) }); } }      // (the cold goes on growing round it)
       if (k % 5 === 1) for (const e of h.near({ ...at, y: at.y + 1 }, R)) held.set(e.id, e);
       for (const e of held.values()) { if (!alive(e)) continue; const o = sub(e.location, at), l = Math.hypot(o.x, o.z); if (l > R + 3) { held.delete(e.id); continue; } if (k % 8 === 1) effect(e, "slowness", 12, UNSTOPPABLE.has(e.typeId) ? 2 : 6); if (l > R * 0.62 && !UNSTOPPABLE.has(e.typeId)) hurl(e, { x: -o.x / l, z: -o.z / l }, 0.35, 0); if (k % 15 === 0) { h.deal(e, base * 0.15); embers(dim, chest(e), "ice"); } }
       after(1, hold);
@@ -252,17 +253,17 @@ function starChains(player, st, cur, h, base) {
 }
 function starSphere(player, st, cur, h, base) {
   const run = claim(player, "sphere"), live = lay(player, run), dim = player.dimension, T = 200; let k = 0, shots = 0, back = 0;
-  const e = spawn3d(dim, "star_sphere", { ...player.location, y: player.location.y + 3 }, 0.46, { life: 11.4 }), at = carry(player, e, live, [0.95, 2.9, -0.7], 0.3); sfx(player, "bw.el_chill", 1, 1.2); grand(dim, "rs", onGround(dim, player.location), 5.5);
+  const e = spawn3d(dim, "star_sphere", { ...player.location, y: player.location.y + 3 }, 0.66, { life: 11.4 }), at = carry(player, e, live, [1.3, 3.2, -0.8], 0.3); sfx(player, "bw.el_chill", 1, 1.2); grand(dim, "rs", onGround(dim, player.location), 5.5);
   // a sign of the sky is drawn over the field, star by star; when the last is lit, one falls out of it on each foe beneath
   const sign = () => {
-    const f = face3(player), g = onGround(dim, add(player.location, f, 8)), top = { ...g, y: g.y + 3.4 }; spawn3d(dim, "star_dipper", top, 1.15, { yaw: yawOf({ x: -f.x, z: -f.z }) });
+    const f = face3(player), g = onGround(dim, add(player.location, f, 8)), top = { ...g, y: g.y + 4.2 }; spawn3d(dim, "star_dipper", top, 1.9, { yaw: yawOf({ x: -f.x, z: -f.z }) });
     for (let i = 0; i < 7; i++) after(2 + Math.round(i * 3.4), () => { if (live()) sfx(player, "bw.clash", 0.35, 1.3 + i * 0.1); });
-    after(28, () => { if (!live()) return; sfx(player, "bw.el_chill", 1, 1.7); motes(dim, "rs", "burst", { ...top, y: top.y + 3.6 }, { n: 26, r: 6, size: 0.42, life: 1, lo: -0.9, up: -2 }); const foes = h.near({ ...g, y: g.y + 1 }, 9).filter(alive).slice(0, 4);
-      if (!foes.length) foes.push(null); foes.forEach((x, i) => after(i * 3, () => { if (live()) starFall(player, h, x && alive(x) ? x.location : g, 0.75, 2.4, base * 0.95, live); })); });
+    after(28, () => { if (!live()) return; sfx(player, "bw.el_chill", 1, 1.7); motes(dim, "rs", "burst", { ...top, y: top.y + 5 }, { n: 30, r: 8, size: 0.42, life: 1, lo: -0.9, up: -2 }); const foes = h.near({ ...g, y: g.y + 1 }, 9).filter(alive).slice(0, 4);
+      if (!foes.length) foes.push(null); foes.forEach((x, i) => after(i * 3, () => { if (live()) starFall(player, h, x && alive(x) ? x.location : g, 1.15, 2.6, base * 0.95, live); })); });
   };
   const step = () => {
     if (!live()) return; k++; if (k > T) { sfx(player, "bw.el_shatter", 0.6, 1.5); melt(e, "star", 18, run.done); return; }
-    try { e?.setProperty("bw:size", 0.46 * (1 + 0.28 * back)); } catch { /* */ } back *= 0.7;                                    // (it swells as it shoots)
+    try { e?.setProperty("bw:size", 0.66 * (1 + 0.28 * back)); } catch { /* */ } back *= 0.7;                                    // (it swells as it shoots)
     if (k === 14 || k === 76 || k === 138) { back = 1; sign(); }
     if (k > 12 && k % 16 === 0) {
       const o = at(), foes = h.near(chest(player), 13).filter(alive).sort((a, b) => len(sub(a.location, o)) - len(sub(b.location, o))), foe = foes[shots % Math.min(3, foes.length || 1)];
@@ -361,10 +362,10 @@ function nightGate(player, st, cur, h, base) {
 }
 function dreadEye(player, st, cur, h, base) {
   const run = claim(player, "eye"), live = lay(player, run), dim = player.dimension, T = 200; let k = 0, prey = null, look = null, flying = 0;
-  const e = spawn3d(dim, "night_eye", { ...player.location, y: player.location.y + 3 }, 0.5, { life: 11 }), at = carry(player, e, live, [-0.9, 3.0, -0.6], 0.3, p => { const to = prey && alive(prey) ? nrm(sub(prey.location, p)) : face3(player); look = look ? nrm(add(look, sub(to, look), 0.35)) : to; return look; });
+  const e = spawn3d(dim, "night_eye", { ...player.location, y: player.location.y + 3 }, 0.95, { life: 11 }), at = carry(player, e, live, [-1.1, 3.7, -0.8], 0.3, p => { const to = prey && alive(prey) ? nrm(sub(prey.location, p)) : face3(player); look = look ? nrm(add(look, sub(to, look), 0.35)) : to; return look; });
   sfx(player, "bw.el_roar", 0.7, 0.6); sfx(player, "bw.el_chill", 1, 0.4); grand(dim, "rn", onGround(dim, player.location), 6);
   const wraith = foe => {
-    flying++; const s = new Flyer(dim, "night_wraith", at(), 0.36, { life: 4, way: add(look ?? face3(player), UP, 0.7) }); let q = 0; sfx(player, "bw.el_swish", 0.8, 0.5); ring(dim, at(), look ?? UP, 1.2, 0.35, "night");
+    flying++; const s = new Flyer(dim, "night_wraith", at(), 0.62, { life: 4, way: add(look ?? face3(player), UP, 0.7) }); let q = 0; sfx(player, "bw.el_swish", 0.8, 0.5); ring(dim, at(), look ?? UP, 1.2, 0.35, "night");
     const fly = () => { if (!alive(player) || !s.up || ++q > 60) { s.fade("night"); flying--; return; } if (!alive(foe)) { foe = h.near(s.at, 8).find(alive); if (!foe) { s.fade("night"); flying--; return; } }
       const to = chest(foe); if (q < 26) { const o = nrm(cross(sub(to, s.at), UP)); to.x += o.x * Math.sin(q * 0.45) * 1.6; to.z += o.z * Math.sin(q * 0.45) * 1.6; to.y += 0.5; }                          // (it weaves on its way)
       const l = s.go(to, 0.78, 0.4); if (q % 3 === 0) embers(dim, s.at, "night");
@@ -373,13 +374,18 @@ function dreadEye(player, st, cur, h, base) {
   // whoever it looks upon goes stiff; and a hand comes up out of the ground and closes on them
   const seize = foe => {
     const g = onGround(dim, foe.location), o = away(foe, player.location), p = at(), c = chest(foe), d = sub(c, p); wire(dim, add(p, d, 0.5), nrm(d), Math.min(9, len(d)), 0.4); daze(foe, 26); dread(foe, 60); effect(foe, "slowness", 26, 6); sfx(foe, "bw.el_chill", 1, 0.5); motes(dim, "rn", "vortex", g, { n: 16, dur: 0.4, r: 1.6, h: 2.6, w: 300, size: 0.32, life: 0.6 });
-    spawn3d(dim, "night_claw", g, 0.62, { yaw: yawOf({ x: -o.x, z: -o.z }) }); after(9, () => { if (!live() || !alive(foe)) return; h.deal(foe, base * 1.0); burst(dim, chest(foe), "night", 2.4); sfx(foe, "bw.clash", 0.9, 0.5); shake(player, 0.3, 0.2); });
+    spawn3d(dim, "night_claw", g, 1.15, { yaw: yawOf({ x: -o.x, z: -o.z }) }); spawn3d(dim, "night_claw", g, 0.85, { yaw: yawOf(o) }); after(9, () => { if (!live() || !alive(foe)) return; h.deal(foe, base * 1.0); burst(dim, chest(foe), "night", 2.4); sfx(foe, "bw.clash", 0.9, 0.5); shake(player, 0.3, 0.2); });
   };
   const step = () => {
     if (!live()) return; k++; if (k > T) { sfx(player, "bw.el_shatter", 0.6, 0.6); melt(e, "night", 18, run.done); return; }
     if (k % 10 === 5) { const foes = h.near(chest(player), 12).filter(alive); prey = foes[Math.floor(rnd(0, foes.length))] ?? null; for (const x of foes.slice(0, 6)) effect(x, "weakness", 30, 0); }
     if (k > 14 && k % 44 === 0 && prey && alive(prey) && flying < 3) wraith(prey);
-    if (k > 14 && k % 44 === 22 && prey && alive(prey)) seize(prey);
+    if (k > 14 && k < T - 40 && k % 44 === 22 && prey && alive(prey)) seize(prey);
+    if (k === T - 26) {                                                  // the last of the night: one hand for all of them
+      const foes = h.near(chest(player), 13).filter(alive), foe = foes.sort((x, y) => h.near(y.location, 4).length - h.near(x.location, 4).length)[0], g = onGround(dim, foe ? foe.location : add(player.location, face3(player), 6)), o = away({ location: g }, player.location);
+      sfx(player, "bw.el_roar", 1, 0.45); shake(player, 0.5, 0.5); motes(dim, "rn", "vortex", g, { n: 30, dur: 0.5, r: 4.5, h: 4, w: 260, size: 0.44, life: 0.7 }); spawn3d(dim, "night_claw", g, 2.5, { yaw: yawOf({ x: -o.x, z: -o.z }) });
+      after(9, () => { if (!live()) return; blaze(dim, "rn", { ...g, y: g.y + 2 }, 5); grand(dim, "rn", g, 7); shake(player, 1.1, 0.45); boom(dim, g, 0.6, 0.6); sfx(player, "bw.clash", 1, 0.4); strikeAll(h, g, 4.6, base * 1.9, x => { dread(x, 60); fling1(x, away(x, g), 0.3, 0.7); }); });
+    }
     after(1, step);
   };
   after(1, step);
@@ -407,36 +413,36 @@ function leviBite(player, st, cur, h, base) {
   after(13, () => { if (!live()) return; action(player, st, "dagger.c4", now()); knock(player, facing(player), 0.8, 0.15); bite(1.25, 2.0, 0.8, -1); });
 }
 function leviathanRises(player, st, cur, h, base) {
-  const run = claim(player, "beast"), live = lay(player, run), dim = player.dimension, LEAPS = 2, size = 0.52, hits = new Map(); let k = 0, n = 0, a, b, top, span, u = 0, under = 9, dirN, D = null;
+  const run = claim(player, "beast"), live = lay(player, run), dim = player.dimension, LEAPS = 2, size = 0.8, hits = new Map(); let k = 0, n = 0, a, b, top, span, u = 0, under = 9, dirN, D = null;
   sfx(player, "bw.el_roar", 1, 0.6); sfx(player, "bw.el_wave", 1, 0.5); shake(player, 0.6, 0.6); brine(dim, onGround(dim, add(player.location, face3(player), 2)), 1); const order = new Map();
   const plan = () => {                                                  // the next leap: up on one side of a foe, over and through it, down on the other
     const p = player.location, foe = h.near(chest(player), 13).filter(alive).sort((x, y) => (order.get(x.id) ?? 0) - (order.get(y.id) ?? 0) || len(sub(x.location, p)) - len(sub(y.location, p)))[0]; if (foe) order.set(foe.id, (order.get(foe.id) ?? 0) + 1);
-    const c = foe ? foe.location : add(p, face3(player), 5), t = D ? Math.atan2(c.z - D.head.z, c.x - D.head.x) + rnd(-0.5, 0.5) : Math.atan2(facing(player).x, -facing(player).z) + rnd(-0.4, 0.4); dirN = { x: Math.cos(t), y: 0, z: Math.sin(t) }; span = 4.6; a = onGround(dim, add(c, dirN, -span), 8); b = onGround(dim, add(c, dirN, span), 8); if (Math.abs(a.y - c.y) > 4) a.y = c.y; if (Math.abs(b.y - c.y) > 4) b.y = c.y; top = 3.0 + n; u = 0;
+    const c = foe ? foe.location : add(p, face3(player), 5), t = D ? Math.atan2(c.z - D.head.z, c.x - D.head.x) + rnd(-0.5, 0.5) : Math.atan2(facing(player).x, -facing(player).z) + rnd(-0.4, 0.4); dirN = { x: Math.cos(t), y: 0, z: Math.sin(t) }; span = 6.4; a = onGround(dim, add(c, dirN, -span), 8); b = onGround(dim, add(c, dirN, span), 8); if (Math.abs(a.y - c.y) > 4) a.y = c.y; if (Math.abs(b.y - c.y) > 4) b.y = c.y; top = 4.4 + n; u = 0;
   };
   // the last of it: up out of the ground beside a foe, round and round it, tighter, holding all within; up over them, and straight down
   let coil = null, s = 0, held = null;
   const wind = () => {
     const foe = h.near(chest(player), 13).filter(alive).sort((x, y) => h.near(y.location, 4).length - h.near(x.location, 4).length)[0], c = onGround(dim, foe ? foe.location : add(player.location, face3(player), 6), 8), a0 = Math.atan2(D.head.z - c.z, D.head.x - c.x), pts = [{ ...D.head }], on = (t, R, y) => ({ x: c.x + Math.cos(t) * R, y: c.y + y, z: c.z + Math.sin(t) * R });
-    pts.push(on(a0 + 0.3, 4.4, -2.2)); for (let i = 0; i <= 22; i++) { const v = i / 22; pts.push(on(a0 + 0.8 + v * 14.2, 3.6 - 1.2 * Math.min(1, v * 1.6), -0.6 + 5.6 * v)); }
-    const t = a0 + 15; pts.push(on(t + 0.7, 2.6, 7.2), on(t + 1.6, 2.2, 9.2), on(t + 2.8, 1.2, 9.8), on(t, 0, 7.4), on(t, 0, 3.5), on(t, 0, 0), on(t, 0, -4), on(t, 0, -9), on(t, 0, -16)); coil = new Way(pts); held = c; s = 0;
+    pts.push(on(a0 + 0.3, 5.6, -2.6)); for (let i = 0; i <= 22; i++) { const v = i / 22; pts.push(on(a0 + 0.8 + v * 14.2, 4.7 - 1.3 * Math.min(1, v * 1.6), -0.6 + 7.4 * v)); }
+    const t = a0 + 15; pts.push(on(t + 0.7, 3.4, 9.0), on(t + 1.6, 3.0, 11.4), on(t + 2.8, 1.7, 12.2), on(t, 0, 9.2), on(t, 0, 3.5), on(t, 0, 0), on(t, 0, -4), on(t, 0, -9), on(t, 0, -16), on(t, 0, -26)); coil = new Way(pts); held = c; s = 0;
   };
   const squeeze = () => {
-    s += 1.12 + 0.5 * Math.max(0, (s - coil.length * 0.82) / 10); const p = coil.at(s), down = s > coil.length - 21, L = 11; D.gape = down ? 1 : 0.25 + 0.2 * Math.sin(k * 0.3); D.go(p);
+    s += 1.5 + 0.6 * Math.max(0, (s - coil.length * 0.82) / 10); const p = coil.at(s), down = s > coil.length - 34, L = 16; D.gape = down ? 1 : 0.25 + 0.2 * Math.sin(k * 0.3); D.go(p);
     if (!down && k % 2) for (const e of h.near({ ...held, y: held.y + 1 }, 4)) { const o = away(e, held), d = Math.hypot(e.location.x - held.x, e.location.z - held.z); if (d > 0.8 && !UNSTOPPABLE.has(e.typeId)) hurl(e, { x: -o.x, z: -o.z }, 0.3, 0.02); if (k % 10 === 1) { h.deal(e, base * 0.32); venom(e, 0.6); effect(e, "slowness", 20, 5); burst(dim, chest(e), "levi", 1.6); } }
     if (k % 4 === 0) motes(dim, "rl", "burst", D.body(rnd(0, 0.7)), { n: 6, r: 1.6, size: 0.34, life: 0.9, up: -3 }); if (k % 9 === 0) sfx(player, "bw.el_swish", 0.7, 0.5);
     if (down && !squeeze.hit && p.y < held.y + 0.6) { squeeze.hit = true; brine(dim, held, 2.2); burst(dim, { ...held, y: held.y + 1 }, "levi", 5); crown(dim, "levi_crown", held, 2.1, player); motes(dim, "rl", "smoulder", held, { n: 34, dur: 2.4, r: 6, h: 2, size: 0.34 }); shake(player, 1.3, 0.6); boom(dim, held, 0.5, 1); sfx(player, "bw.el_splash", 1, 0.5); sfx(player, "bw.el_roar", 1, 0.5); strikeAll(h, held, 5, base * 2.2, e => { venom(e, 1.8); fling1(e, away(e, held), 0.7, 0.8); }); }
     if (s > coil.length + L * 0.2 || !squeeze.hit && s > coil.length) { D.remove(); run.done(); return false; } return true;
   };
-  plan(); D = new Stream(dim, "bw:leviathan", { ...a, y: a.y - 3 }, { size, joints: 36, joint: 0.5, dragon: true });
+  plan(); D = new Stream(dim, "bw:leviathan", { ...a, y: a.y - 4 }, { size, joints: 36, joint: 0.77, dragon: true });
   const step = () => {
     if (!live()) { D.remove(); return; } k++;
     if (n >= LEAPS) { if (!coil) { D.gape = 0; D.go(add(D.head, nrm({ x: D.way.x * 0.5, y: -0.8, z: D.way.z * 0.5 }), 0.9)); if (++u > 5) wind(); after(1, step); return; } if (squeeze()) after(1, step); return; }
     if (under > 0) {                                                    // (below the ground, on its way to where it comes up)
-      const to = { ...a, y: a.y - 1.8 }, d = sub(to, D.head), l = len(d); D.gape = 0; D.go(l > 0.05 ? add(D.head, nrm(d), Math.min(l, 1.9)) : D.head); if (l < 1.2 && --under > 0) under = Math.min(under, 1); if (l < 1.2 || --under <= -30) { under = 0; brine(dim, a, 1.0); sfx(player, "bw.el_wave", 0.9, 0.7); shake(player, 0.5, 0.3); }
+      const to = { ...a, y: a.y - 1.8 }, d = sub(to, D.head), l = len(d); D.gape = 0; D.go(l > 0.05 ? add(D.head, nrm(d), Math.min(l, 2.4)) : D.head); if (l < 1.2 && --under > 0) under = Math.min(under, 1); if (l < 1.2 || --under <= -30) { under = 0; brine(dim, a, 1.0); sfx(player, "bw.el_wave", 0.9, 0.7); shake(player, 0.5, 0.3); }
       after(1, step); return;
     }
-    u += 1 / 15; const q = Math.min(1, u), p = add(add(a, sub(b, a), q), UP, -1.6 + (top + 1.6) * Math.sin(Math.PI * q)); D.gape = q < 0.62 ? Math.min(1, D.gape + 0.2) : Math.max(0, D.gape - 0.25); D.go(p);
-    for (const w of [0, 0.12, 0.25]) for (const e of h.near(D.body(w), w ? 1.5 : 2.1)) if ((hits.get(e.id) ?? -99) < k - 13) { hits.set(e.id, k); const last = false; h.deal(e, base * (last ? 1.5 : 0.8)); venom(e); burst(dim, chest(e), "levi", 2.6, 4); sfx(e, "bw.hit", 1, 0.7); fling1(e, dirN, 0.35, last ? 0.9 : 0.55); }
+    u += 1 / 17; const q = Math.min(1, u), p = add(add(a, sub(b, a), q), UP, -1.6 + (top + 1.6) * Math.sin(Math.PI * q)); D.gape = q < 0.62 ? Math.min(1, D.gape + 0.2) : Math.max(0, D.gape - 0.25); D.go(p);
+    for (const w of [0, 0.12, 0.25]) for (const e of h.near(D.body(w), w ? 1.9 : 2.6)) if ((hits.get(e.id) ?? -99) < k - 13) { hits.set(e.id, k); const last = false; h.deal(e, base * (last ? 1.5 : 0.8)); venom(e); burst(dim, chest(e), "levi", 2.6, 4); sfx(e, "bw.hit", 1, 0.7); fling1(e, dirN, 0.35, last ? 0.9 : 0.55); }
     if (k % 3 === 0) embers(dim, D.body(rnd(0, 0.6)), "levi");
     if (u >= 1) { brine(dim, b, 1.1); sfx(player, "bw.el_wave", 1, 0.6); shake(player, 0.4, 0.3); strikeAll(h, b, 2.6, base * 0.4, e => fling1(e, away(e, b), 0.5, 0.4)); n++; under = 9; u = 0; if (n < LEAPS) plan(); }
     after(1, step);
