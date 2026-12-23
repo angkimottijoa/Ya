@@ -5,7 +5,7 @@
 import { action } from "./living.js";
 import { skyBolt } from "./descent.js";
 import { motes, blaze, grand } from "./motes.js";
-import { spawn3d, crown } from "./spectacle.js";
+import { crown } from "./spectacle.js";
 import { Ribbon, foam, add, sub, len, nrm, groundY, solidAt } from "./flow.js";
 import { alive, facing, after, now, sfx, shake, effect, hurl, knock, elementStroke, wire, directed, starburst, seaBurst } from "./util.js";
 
@@ -42,7 +42,7 @@ export function azurePursuit(player, st, h, base) {
     // they look the way they go, when that is well off to the side
     if (foe) try { const y = Math.atan2(-way.x, way.z) * 180 / Math.PI, r = player.getRotation(); let t = y - r.y; while (t > 180) t -= 360; while (t < -180) t += 360; if (Math.abs(t) > 40) player.teleport(player.location, { rotation: { x: 8, y }, keepVelocity: true }); } catch { /* */ }
     // off they go: the wave they leave from, thrown back; the cut they wear, turning about the way they go
-    elementStroke(dim, "azure", add(from, way, 0.8), way, 2.2, 0.32, 380, rnd(0, 360), "streak"); { const g0 = { ...from, y: groundY(dim, from, 4) + 0.1 }; motes(dim, "jw", "halo", g0, { n: 1, size: 3.4, life: 0.5 }); motes(dim, "jw", "wall", g0, { n: 7, r0: 0.6, r1: 3, size: 0.9, h: 1, life: 0.6 }); } foam(dim, "crown", { ...from, y: groundY(dim, from, 4) + 0.5 }, UP, 1.7, 0, 0.45);
+    elementStroke(dim, "azure", add(from, way, 0.8), way, 2.2, 0.32, 380, rnd(0, 360), "streak"); { const g0 = { ...from, y: groundY(dim, from, 4) + 0.1 }; motes(dim, "jw", "ring", g0, { n: 14, r0: 0.4, r1: 3.2, size: 0.5, life: 0.55 }); } foam(dim, "crown", { ...from, y: groundY(dim, from, 4) + 0.5 }, UP, 1.7, 0, 0.45);
     for (const s of [1, -1]) foam(dim, "thread", from, { x: -way.x - way.z * 0.5 * s, y: 0.35, z: -way.z + way.x * 0.5 * s }, 1.6, 4, 0.6);
     let k = 0, turn = rnd(0, 6.28), near = 1e9; W.pts = []; const side = { x: -way.z, y: 0, z: way.x };
     const go = () => {
@@ -67,7 +67,7 @@ export function azurePursuit(player, st, h, base) {
     // (the picture's own right hand is up x normal, which is the way they go, or straight against it: then it is turned round)
     elementStroke(dim, "azure", c, n, 3.3, 0.42, 210, (Math.sin(a) < 0 ? 180 : 0) - 45, i % 3 === 2 ? "great" : "cut");
     after(2, () => elementStroke(dim, "azure", c, nrm(add(n, s, i % 2 ? 0.5 : -0.5)), 2.7, 0.34, i % 2 ? 260 : -260, rnd(0, 360), "twin"));
-    wire(dim, add(c, way, -2.2), way, 5.6, 0.26); starburst(dim, c, 1.7, [0.75, 0.92, 1]); motes(dim, "jw", "rays", c, { n: 1, size: 3.4, life: 0.4 }); blaze(dim, "jw", c, 2.2, 0.8); motes(dim, "jw", "fall", { ...c, y: c.y - 1 }, { n: 7, dur: 0.4, r: 2, h: 3, size: 0.26, life: 1.4 });
+    wire(dim, add(c, way, -2.2), way, 5.6, 0.26); starburst(dim, c, 1.7, [0.75, 0.92, 1]); motes(dim, "jw", "burst", c, { n: 22, r: 3.4, size: 0.55, life: 0.4, lo: -0.9, up: 0 }); blaze(dim, "jw", c, 2.2, 0.8); motes(dim, "jw", "fall", { ...c, y: c.y - 1 }, { n: 7, dur: 0.4, r: 2, h: 3, size: 0.26, life: 1.4 });
     for (const q of [0, 1, 2]) foam(dim, ["thread", "hook", "fan"][q], c, add(add(way, UP, rnd(0.1, 0.7)), s, rnd(-0.8, 0.8)), rnd(1.1, 1.6), rnd(4, 7), rnd(0.5, 0.75));
     if (hit) {
       count.set(foe.id, (count.get(foe.id) ?? 0) + 1); h.deal(foe, base * 1.35); effect(foe, "slowness", 60, 4); sfx(player, "bw.clash", 0.7, 1.15 + 0.05 * i); shake(player, 0.25, 0.12);
@@ -86,7 +86,7 @@ export function azurePursuit(player, st, h, base) {
     const seen = new Set(), spots = cut.filter(q => !q.foe || (!seen.has(q.foe.id) && seen.add(q.foe.id)));
     spots.forEach((q, j) => after(10 + j * 3, () => {
       const at = q.foe && alive(q.foe) ? body(q.foe) : q.at, y = groundY(dim, at, 6), g = { x: at.x, y, z: at.z }; let roof = 15; for (let u = 3; u < 15; u++) if (solidAt(dim, { ...g, y: y + u })) { roof = u; break; }
-      skyBolt(dim, g, Math.max(0.35, roof / 10)); seaBurst(dim, g, 2.6); if (j % 2 && j < 5) spawn3d(dim, "sea_spout", g, 0.75, { yaw: rnd(0, 360) }); else if (j < 5) crown(dim, "sea_crown", g, 1.3, player); grand(dim, "jw", g, 5.5, { pillar: 0.95 }); motes(dim, "jw", "rubble", g, { n: 9, sp: 12, size: 0.45, life: 1.1 }); if (live()) shake(player, 0.35, 0.2);
+      skyBolt(dim, g, Math.max(0.35, roof / 10)); seaBurst(dim, g, 2.6); if (j < 5) crown(dim, "sea_crown", g, 1.3, player); grand(dim, "jw", g, 5.5); motes(dim, "jw", "rubble", g, { n: 9, sp: 12, size: 0.45, life: 1.1 }); if (live()) shake(player, 0.35, 0.2);
       for (const e of h.near({ ...g, y: y + 1 }, 2.4)) { h.deal(e, base * 1.6); after(1, () => { if (alive(e)) hurl(e, UP, 0, 0.55); }); }
     }));
     after(12, done);

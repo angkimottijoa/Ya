@@ -8,7 +8,8 @@ import { getState, flash } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
 import { blazing, echo, stream } from "./jujak.js";
-import { beastShock } from "./spectacle.js";
+import { beastShock, spawn3d } from "./spectacle.js";
+import { motes } from "./motes.js";
 import { tigerClaw, ambush, apex } from "./tiger.js";
 import { flowRelease } from "./flow.js";
 import { azureDescent } from "./descent.js";
@@ -226,11 +227,10 @@ function ignition(player, st, cur, e, spot, dim, n, full, t) {
   after(4, () => {                                                     // the burst
     const c = at(0);
     puff(dim, "jjr_ball", at(0.8), { n: 26, speed: 7, k: 6, size: 0.6, life: 0.4, hold: 0.1, rise: 1.2, d0: 0, dd: 0.04, ys: 0.9, yb: 0.15, r0: 0.25 });
-    puff(dim, "jjr_shock", { x: c.x, y: c.y + 0.06, z: c.z }, { size: 5.0, life: 0.22, d0: 0 });
+    motes(dim, "jf", "ring", c, { n: 22, r0: 0.4, r1: 5, size: 0.55, life: 0.55, h: 0.6 }); motes(dim, "jf", "burst", at(0.8), { n: 26, r: 3.6, size: 0.42, life: 0.8 }); motes(dim, "jf", "spark", at(0.8), { n: 14, sp: 13, size: 0.45, life: 0.7 }); spawn3d(dim, "ember_crown", c, 0.55, { yaw: 40 });
     puff(dim, "jjr_blast", { x: c.x, y: c.y + 0.15, z: c.z }, { n: 16, speed: 9, k: 5.5, size: 0.42, life: 0.28, hold: 0.04, rise: 1.2, d0: 0, dd: 0.1, ys: 0.06, yb: 0.04, r0: 0.5 });
     puff(dim, "jjr_streak", at(0.9), { n: 18, speed: 10, life: 0.6, len: 0.7 });
-    after(2, () => puff(dim, "jjr_scorch", { x: c.x, y: c.y + 0.03, z: c.z }, { size: 3.6, life: 1.6, d0: 0 }));
-    for (let k = 0; k < 5; k++) { const a = k * 1.26 + 0.4, d = 0.6 + 0.35 * (k % 3); after(3 + k, () => puff(dim, "jjr_lick", { x: c.x + Math.cos(a) * d, y: c.y, z: c.z + Math.sin(a) * d }, { size: 0.5 + 0.12 * (k % 2), life: 0.9 })); }
+    motes(dim, "jf", "smoulder", c, { n: 14, dur: 1, r: 1.4, h: 1.2, size: 0.3 });
     try { dim.playSound("bw.el_fireblast", c, { volume: 1.1, pitch: 0.95 }); dim.playSound("random.explode", c, { volume: 0.6, pitch: 1.2 }); } catch { /* */ }
     if (!alive(player)) return;
     const k = [1, 0.5, 0][st.shk ?? 0]; if (k) shake(player, 0.6 * k, 0.35);

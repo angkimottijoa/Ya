@@ -3,7 +3,8 @@
 // and the shockwaves of the divine beasts, the Azure Dragon's, the Vermilion Bird's and the White Tiger's.
 import { getState } from "./state.js";
 import { MolangVariableMap } from "@minecraft/server";
-import { after, starburst, seaBurst, sprite } from "./util.js";
+import { after, starburst, seaBurst } from "./util.js";
+import { motes } from "./motes.js";
 
 const UP = { x: 0, y: 1, z: 0 }, rnd = (a, b) => a + Math.random() * (b - a);
 const lift = (p, y) => ({ x: p.x, y: p.y + y, z: p.z });
@@ -18,7 +19,7 @@ export function show(dim, id, at, size, life, o = {}) {
 }
 
 // ---- the models (tools/spectacle3d.py): each lives out its own animation and is gone
-const LIVES = { black_hole: 2.6, galaxy: 3.4, whale: 2.4, lotus: 2.8, clock: 2.6, azure_wave: 1.6, ember_plumes: 1.6, ember_seal: 3.4, tiger_axe: 2.45, tiger_fissure: 2.3, sea_crown: 1.9, sea_spout: 2, tiger_maw: 1.6, tiger_gale: 1.5, ember_crown: 1.9, ember_bloom: 2.6, tiger_fangs: 1.5, tiger_rift: 1.7, tiger_swipe: 0.95, ember_vortex: 1.9, flame_plumes: 1.6, flame_vortex: 1.9, sky_bolt: 0.7, phoenix_chick: 13, black_tortoise: 3.0, jade_spires: 1.9, shell_dome: 5.6, shell_shock: 1.4, storm_cloud: 7.6,
+const LIVES = { black_hole: 2.6, galaxy: 3.4, whale: 2.4, lotus: 2.8, clock: 2.6, azure_wave: 1.6, ember_plumes: 1.6, ember_seal: 3.4, tiger_axe: 2.45, tiger_crag: 1.6, ember_spire: 1.6, tiger_fissure: 2.3, sea_crown: 1.9, tiger_maw: 1.6, tiger_gale: 1.5, ember_crown: 1.9, ember_bloom: 2.6, tiger_fangs: 1.5, tiger_rift: 1.7, tiger_swipe: 0.95, ember_vortex: 1.9, flame_plumes: 1.6, flame_vortex: 1.9, sky_bolt: 0.7, phoenix_chick: 13, black_tortoise: 3.0, jade_spires: 1.9, shell_dome: 5.6, shell_shock: 1.4, storm_cloud: 7.6,
   tide_crest: 2.6, tide_shark: 9.0, tide_trident: 2.5, ice_lance: 7.0, ice_prison: 3.7, ice_fall: 2.6, star_chain: 2.6, star_sphere: 11.0, star_pillar: 1.5, star_seal: 4.2, judge_throw: 7.0, judge_hammer: 2.3, judge_quake: 1.7, judge_bolt: 0.7, night_gate: 2.6, night_eye: 11.0, night_wraith: 6.0, night_hands: 2.5, levi_jaws: 1.5, abyss_maw: 4.4, drake_blade: 9.0, drake_wings: 11.0, drake_skull: 2.3, drake_fall: 2.6 };
 const up3 = [], MAX3 = 16;                                                // (no more than this many stand at once: the oldest gives way)
 /** Calls up the model `bw:<name>` at `at`: `size` times its own size; o: yaw, pitch, roll (degrees), life (s). Returns the entity, or null. */
@@ -86,17 +87,14 @@ const shockAt = new Map();
 export function beastShock(dim, beast, at, R, key = null, who = null) {
   const now = Date.now();
   if (key) { if (now - (shockAt.get(key) ?? 0) < 300) return; shockAt.set(key, now); if (shockAt.size > 60) shockAt.clear(); }
-  const g = lift(at, 0.09), turn = rnd(0, 360), big = R >= 4;
-  const flat = beast !== "tortoise";                                       // (the Tortoise's is all plates: no picture under it)
-  if (flat) show(dim, `${beast}_shock0`, g, R, big ? 1.1 : 0.8, { grow: 0.35, rot: turn });
-  if (big && flat) after(4, () => show(dim, `${beast}_shock0`, lift(at, 0.12), R * 0.62, 0.9, { grow: 0.35, rot: turn + 40 }));
-  // the thing itself, in the round: breakers rearing up in a ring, burning feathers, or fangs driven up out of the ground
-  // (the Azure Dragon's sea and the White Tiger's fangs are painted, as their cuts are: tools/azureart.py, tools/tigerart.py)
-  if (beast === "azure") { seaBurst(dim, at, R); return; }
+  const turn = rnd(0, 360), big = R >= 4;
+  // the thing itself, in the round, and pieces flying: nothing painted flat on the ground, nothing stood up like a board
+  if (beast === "azure") { seaBurst(dim, at, R); if (big) crown(dim, "sea_crown", at, R / 3.2, who); return; }
   if (beast === "tiger") {
-    const fang = (p, h) => sprite(dim, "bw:tiger_fangs", { x: p.x, y: p.y + h * 0.49, z: p.z }, h, 0.85), n = big ? 5 : 0, a0 = rnd(0, 6.28);
-    after(1, () => fang(at, R * (big ? 0.72 : 0.85))); for (let i = 0; i < n; i++) after(3 + i % 2 * 2, () => fang(round(at, a0 + i * 6.283 / n, R * 0.72), R * rnd(0.34, 0.48))); return;
+    if (big) after(1, () => spawn3d(dim, "tiger_crag", at, R / 3.1, { yaw: turn }));
+    motes(dim, "jt", "rubble", at, { n: Math.round(6 + 2 * R), sp: 6 + R, size: 0.2 + 0.05 * R, life: 1, lo: 0.6 }); motes(dim, "jt", "ring", at, { n: Math.round(8 + 2 * R), r0: 0.3, r1: R, size: 0.24 + 0.06 * R, life: 0.55, h: 0.6 }); motes(dim, "jt", "smoke", at, { n: big ? 6 : 2, r: R * 0.5, h: 1.2, size: 0.35 + 0.1 * R, life: 1.1 }); return;
   }
+  if (beast === "ember") { motes(dim, "jf", "ring", at, { n: Math.round(8 + 2.5 * R), r0: 0.4, r1: R, size: 0.28 + 0.07 * R, life: 0.6, h: 0.7 }); motes(dim, "jf", "burst", lift(at, 0.4), { n: Math.round(6 + 3 * R), r: R * 0.8, size: 0.2 + 0.05 * R, life: 0.8, lo: 0.1 }); }
   const [id, span] = { ember: [emberFire("plumes", who), 3.4], tortoise: ["shell_shock", 3.5] }[beast];      // (span: how far out each reaches at size 1, in blocks)
   let yaw = turn; if (beast === "ember" && who) try { yaw = who.getRotation().y; } catch { /* gone */ }                 // (the bird's two wings open to either side of the way they look)
   after(1, () => spawn3d(dim, id, at, R * (beast === "ember" ? 1.1 : 0.9) / span, { yaw }));

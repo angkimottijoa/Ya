@@ -1,9 +1,10 @@
 """What stands up about the great arts of the Azure Dragon, the White Tiger and the Vermilion Bird, in the round (부수 3D 효과):
 
   sea_crown    a ring of waves heaved up out of the ground, each going over outward in claws of foam
-  sea_spout    a waterspout: three ropes of sea twined, foam torn off them, lightning wound the other way
   tiger_maw    fangs of ivory in two rows, breaking out of the rock and closing over whoever stands between
   tiger_gale   claws of wind, tier over tier, whirling about the middle
+  tiger_crag   the ground broken up by a blow, slab by slab
+  ember_spire  a column of fire, wound out of four tongues
   ember_crown  a ring of tongues of flame that lash up and outward, a wreath of fire turning within
 
 (Registered with the rest by spectacle3d; let go by BP/scripts/motes.js' callers through spawn3d; none of them dwindles: tools/burnaway.py.)
@@ -13,8 +14,10 @@ import numpy as np
 import spectacle3d as S
 from spectacle3d import T, bone, box, chain, circle, hoop, model, up, yaw, roll, pitch, D
 
-SEA = {"abyss": ((8, 22, 72), (12, 32, 96), (18, 46, 126), (28, 66, 160), (46, 94, 196)), "deep": ((16, 52, 140), (24, 72, 172), (36, 96, 202), (58, 126, 224), (92, 160, 240)), "blue": ((40, 110, 206), (60, 140, 226), (92, 170, 240), (134, 200, 250), (178, 224, 254)),
-       "pale": ((130, 190, 232), (164, 212, 242), (196, 230, 249), (222, 243, 253), (242, 251, 255)), "foam": ((206, 226, 240), (228, 241, 249), (244, 250, 253), (253, 254, 255), (255, 255, 255)), "bolt": ((255, 206, 96), (255, 224, 140), (255, 240, 190), (255, 250, 226), (255, 255, 250))}
+# (the inks of the painted arts they stand among: tools/azureart.py, tools/tigerart.py, tools/elements.py)
+rgb = lambda t: tuple(tuple(int(x[i:i + 2], 16) for i in (0, 2, 4)) for x in t.split())
+SEA = {"ink": rgb("090e20 0b1126 0d142c 101a38 142146"), "abyss": rgb("0d142c 11224c 142b5b 16346a 1b437e"), "deep": rgb("11224c 16346a 1b437e 205292 2f67a3"), "blue": rgb("205292 2f67a3 3e7cb4 5d97c1 84acc2"), "pale": rgb("5d97c1 84acc2 9dbfca bed8da dbe4da"), "foam": rgb("bed8da dbe4da ece9dc f6f0de fdf8ea"), "bolt": rgb("d0a850 e8cc80 f4e2ac f6f0de fffaec")}
+TIGER = {"ink": rgb("0a0a10 0e0e14 14151e 1a1c28 222532"), "steel": rgb("3e4558 525a6e 667084 7f8a9b a4abb4"), "white": rgb("ccccc4 dedacc ece6d6 f7f2e2 fffaee"), "gold": rgb("8a5a20 b07a2c cc983e e0b45c f0d088"), "glow": rgb("e0b45c f0d088 f7e6b4 fbf2d4 fffaee"), "rock": rgb("222532 303444 3e4558 525a6e 667084"), "pale": rgb("667084 7f8a9b 9aa0a8 b4b6b4 ccccc4")}
 UP = np.array([0.0, 1, 0])
 def about(a): o = circle(a); return o, np.cross(UP, o)                   # (outward, and along the ring)
 
@@ -25,34 +28,18 @@ def sea_crown():
         a = 360 * k / N + rnd.uniform(-7, 7); o, t = about(a); big = 1.0 if k % 2 else 0.74; big *= rnd.uniform(0.92, 1.1); R = 30; root = o * R + [0, -5, 0]; b = bone(f"wave{k}", "root", root); m = 7
         W = np.array([25, 24, 22, 19.5, 16.5, 13, 9.5]) * big; L = np.array([11, 11, 10.5, 9.5, 8.5, 7, 6]) * big; TH = np.array([9, 8, 7, 6, 4.8, 3.8, 2.8]) * big
         chain(b, root, UP * 1.0 - o * 0.22, t, W, TH, L, 0, -17, ("abyss", "deep", "deep", "blue", "blue", "pale", "foam"))
-        for j in range(5): q = (j - 2) / 2.4; chain(b, root - o * TH[0] * 0.5 + t * q * W[0] * 0.5, UP * 1.0 - o * 0.22, t, W[:6] * 0.075, TH[:6] * 0.4, L[:6] * 1.03, -q * 2.2, -17, ("blue", "pale", "blue", "pale", "foam", "foam"))      # (the lines that run up the back of it)
+        for j in range(4): q = (j - 1.5) / 1.9; chain(b, root - o * TH[0] * 0.5 + t * q * W[0] * 0.5, UP * 1.0 - o * 0.22, t, W[:6] * 0.075, TH[:6] * 0.4, L[:6] * 1.03, -q * 2.2, -17, ("ink", "ink", "abyss", "ink", "abyss", "pale") if j % 2 == 0 else ("blue", "pale", "blue", "pale", "foam", "foam"))      # (the lines that run up the back of it)
         P = root.copy(); d = D.unit(UP - o * 0.22)                       # where its crest is: along the same bend
         for i in range(m):
             if i: ax = np.cross(d, t); e = math.radians(-17); d = D.unit(d * math.cos(e) + ax * math.sin(e))
             P = P + d * L[i] * 0.78
-            if i >= 3:                                                  # claws of foam, off either edge and out of the crest
+            if i >= 4:                                                  # claws of foam, off either edge and out of the crest
                 for s in (1, -1): chain(b, P + t * s * W[i] * 0.42, d + t * s * 0.5, t, np.array([4.4, 3.8, 2.8, 1.4]) * big, np.array([3.4, 2.8, 2, 1.2]) * big, np.array([5, 4.6, 4, 3.4]) * big, 0, -24, ("pale", "foam", "foam", "foam"))
         for j in range(5): q = (j - 2) / 2; chain(b, P + t * q * W[-1] * 0.7, d + t * q * 0.4, t, np.array([4.6, 4, 3, 1.6]) * big, np.array([3.2, 2.8, 2, 1.2]) * big, np.array([5.4, 5, 4.4, 3.6]) * big, q * 6, -30, "foam")
         t0 = 0.035 * (k % 3); mo[b] = {"position": [0, f"-58 + 58 * {up(t0, t0 + 0.3, 0.14)}", 0], "rotation": [f"{-22 * t[0]:.2f} * {up(0.45, 1.7)}", f"{22 * t[1]:.2f}", f"{22 * t[2]:.2f} * {up(0.45, 1.7)}"]}
     return mo
 
-@model("sea_spout", 2.0, SEA, lit=("foam", "bolt", "pale"))
-def sea_spout():
-    mo = {}; rnd = np.random.default_rng(8); bone("root", None, (0, 0, 0)); H = 150; n = 26; rad = lambda u: 9 + 30 * u ** 1.9 + 17 * (1 - u) ** 5
-    W = bone("whirl", "root", (0, 0, 0)); core = bone("core", "root", (0, 0, 0))
-    for k in range(12): u = (k + 0.5) / 12; r = rad(u) * 0.76; [box(core, (0, H * u, 0), (2 * r, H / 12 * 1.05, 2 * r * 0.42), yaw(60 * j + 9 * k), "deep" if (k + j) % 3 else "abyss") for j in range(3)]
-    for s in range(3):
-        P = np.array([[rad(u) * math.cos(6.3 * u * 1.5 + s * 2.094), H * u, rad(u) * math.sin(6.3 * u * 1.5 + s * 2.094)] for u in np.linspace(0, 1, n + 1)])
-        for i in range(n):
-            u = i / n; d = P[i + 1] - P[i]; c = (P[i] + P[i + 1]) / 2; o = D.unit(c * [1, 0, 1]); F = D.frame_of(d, UP); w = 13 * (0.6 + 0.5 * math.sin(math.pi * min(1, u * 1.1 + 0.1))); ln = np.linalg.norm(d) * 1.2; box(W, c, (w, 5.6, ln), F, ("deep", "blue", "blue")[s]); box(W, c + o * 1.6, (w * 0.5, 4.6, ln), F, ("blue", "pale", "deep")[s]); box(W, c + o * 1.4 + np.array([0, w * 0.5, 0]), (2.4, 4.4, ln), F, "foam")
-            if i % 3 == s: chain(W, c + o * 2 + [0, w * 0.4, 0], o * 0.8 + D.unit(d) * -0.7 + UP * 0.5, UP, (4.6, 3.8, 2.8, 1.4), (3.4, 2.8, 2, 1.2), (6, 5.4, 4.6, 3.6), -18, 0, ("pale", "foam", "foam", "foam"))
-    Z_ = bone("bolt", "root", (0, 0, 0)); P = np.array([[(rad(u) + 9) * math.cos(-9.5 * u + 1) + rnd.uniform(-4, 4), H * u, (rad(u) + 9) * math.sin(-9.5 * u + 1) + rnd.uniform(-4, 4)] for u in np.linspace(0.02, 0.95, 21)])
-    for i in range(20): d = P[i + 1] - P[i]; box(Z_, (P[i] + P[i + 1]) / 2, (1.9, 1.9, np.linalg.norm(d) * 1.04), D.frame_of(d, UP + 0.01), "bolt")
-    g = f"math.max(0.001, {up(0, 0.34, 0.12)})"
-    for b, sp in ((W, -420), (core, -260), (Z_, 300)): mo[b] = {"rotation": [0, f"{T} * {sp}", 0], "scale": [f"0.55 + 0.45 * {up(0.1, 0.6)}", g, f"0.55 + 0.45 * {up(0.1, 0.6)}"]}
-    mo[Z_]["scale"] = [1, f"math.sin({T} * 2600) > -0.35 ? {g} : 0.001", 1]; return mo
-
-@model("tiger_maw", 1.6, S.AXE, lit=("glow", "white", "gold"))
+@model("tiger_maw", 1.6, TIGER, lit=("glow", "white", "gold"))
 def tiger_maw():
     mo = {}; rnd = np.random.default_rng(6); bone("root", None, (0, 0, 0))
     for s in (1, -1):
@@ -64,7 +51,7 @@ def tiger_maw():
         shut = f"math.clamp(({T} - 0.2) / 0.12, 0, 1)"; mo[J] = {"position": [0, f"-62 * (1 - {up(0, 0.16, 0.1)})", 0], "rotation": [0, 0, f"{s} * (30 - 62 * {shut} * {shut} + 7 * math.sin(math.clamp(({T} - 0.32) / 0.3, 0, 1) * 180))"]}
     return mo
 
-@model("tiger_gale", 1.5, S.AXE, lit=("glow", "white", "gold", "steel"))
+@model("tiger_gale", 1.5, TIGER, lit=("glow", "white", "gold", "steel"))
 def tiger_gale():
     mo = {}; bone("root", None, (0, 0, 0))
     for i, (y, r, n, sp, lean) in enumerate(((7, 34, 4, 560, 0), (24, 27, 3, -680, 12), (42, 33, 4, 620, -14), (62, 25, 3, -740, 16))):
@@ -75,8 +62,7 @@ def tiger_gale():
         mo[b] = {"rotation": [0, f"{T} * {sp}", 0], "scale": [f"math.max(0.001, 0.35 + 0.65 * {up(0.04 * i, 0.3 + 0.04 * i, 0.1)} + 0.35 * math.clamp(({T} - 0.8) / 0.7, 0, 1))"] * 3}
     return mo
 
-FIRE = {"char": ((58, 8, 12), (84, 12, 14), (112, 18, 16), (142, 28, 18), (176, 42, 20)), "red": ((150, 22, 14), (184, 34, 16), (216, 52, 20), (238, 78, 26), (250, 110, 38)), "orange": ((226, 78, 18), (244, 104, 24), (255, 132, 34), (255, 160, 52), (255, 188, 80)),
-        "gold": ((250, 160, 40), (255, 184, 62), (255, 206, 92), (255, 224, 130), (255, 240, 178)), "hot": ((255, 226, 140), (255, 238, 178), (255, 247, 210), (255, 252, 234), (255, 255, 250))}
+FIRE = {"char": rgb("2a0504 3e0806 5a0c06 780f05 961604"), "red": rgb("961604 b41e08 cc280c e23410 f04c12"), "orange": rgb("e23410 f45a12 ff7014 ff8416 ffa42c"), "gold": rgb("ff8416 ffa42c ffc038 ffd450 ffe484"), "hot": rgb("ffd040 ffe27c fff0a4 fff4b0 fffae1")}
 @model("ember_crown", 1.9, FIRE, lit=("hot", "gold", "orange"))
 def ember_crown():
     mo = {}; rnd = np.random.default_rng(14); bone("root", None, (0, 0, 0)); N = 11
@@ -90,3 +76,37 @@ def ember_crown():
     w = bone("wreath", "root", (0, 0, 0))
     for k in range(9): o, t = about(40 * k); chain(w, o * 19 + [0, 3, 0], t + UP * 0.32 + o * 0.12, UP, (8, 8.6, 7.4, 5.4, 2.4), (4.4, 4.2, 3.6, 2.8, 1.4), (7, 7, 6.6, 6, 5), 9, -13, ("hot", "gold", "orange", "red", "char"))
     mo[w] = {"rotation": [0, f"-{T} * 330", 0], "scale": [f"math.max(0.001, {up(0, 0.3, 0.15)} * (1 + 0.55 * math.clamp({T} / 1.8, 0, 1)))"] * 3}; return mo
+
+@model("ember_spire", 1.6, FIRE, lit=("hot", "gold", "orange"))
+def ember_spire():
+    """A column of fire going up: four tongues wound about one another, each ribbed and lipped with char, whipping apart at the top; scraps torn off it."""
+    mo = {}; rnd = np.random.default_rng(21); bone("root", None, (0, 0, 0)); n = 15; H = 112
+    for s in range(5):
+        hot = s == 4; b = bone("heart" if hot else f"rope{s}", "root", (0, 0, 0)); h = H * (0.8 if hot else (1.0, 0.8, 0.92, 0.7)[s]); r = lambda u: 2.0 if hot else 8 + 12 * (1 - u) ** 3 + 5 * math.sin(6 * u)
+        P = np.array([[r(u) * math.cos(5.2 * u + s * 1.571), h * u - 3, r(u) * math.sin(5.2 * u + s * 1.571)] for u in np.linspace(0, 1, n + 1)])
+        for i in range(n):
+            u = (i + 0.5) / n; d = P[i + 1] - P[i]; c = (P[i] + P[i + 1]) / 2; o = D.unit(c * [1, 0, 1] + [1e-3, 0, 0]); F = D.frame_of(d, np.cross(UP, o)); L = np.linalg.norm(d) * 1.3; w = (13 if hot else 17) * math.sin(math.pi * min(1, 0.3 + 0.7 * u)) ** 0.9 + 1.4
+            if hot: box(b, c, (w, w, L), F, "hot" if u < 0.55 else "gold"); continue
+            box(b, c, (w, w * 0.5, L), F, "red" if u < 0.7 else "char"); box(b, c + o * 1.2, (w * 0.66, w * 0.5, L), F, "orange"); u < 0.6 and box(b, c + o * 2.2, (w * 0.3, w * 0.5, L), F, "gold")
+            if i % 3 == s % 3 and 0 < i < n - 1: z = 1.25 - 0.5 * u; chain(b, c + o * w * 0.12, UP * 1.0 + o * 0.62 - np.cross(UP, o) * 0.25, np.cross(UP, o), np.array((11, 11.5, 9.5, 6.4, 2.4)) * z, np.array((5, 4.6, 3.8, 2.8, 1.4)) * z, np.array((8, 8, 7.4, 6.6, 5.6)) * z, -13, 5, ("orange", "orange", "red", "red", "char")); chain(b, c + o * (w * 0.12 + 1.4), UP * 1.0 + o * 0.62 - np.cross(UP, o) * 0.25, np.cross(UP, o), np.array((5, 5, 3.4)) * z, np.array((5, 4.6, 3.8)) * z, np.array((8, 8, 7.4)) * z, -13, 5, ("gold", "gold", "orange"))
+        mo[b] = {"rotation": [f"2.5 * math.sin({T} * 460 + {90 * s})", f"-{T} * {360 if hot else 250}", f"2.5 * math.cos({T} * 420 + {90 * s})"], "scale": [f"(0.6 + 0.4 * {up(0, 0.25)})", f"math.max(0.001, {up(0.02 * s, 0.24 + 0.02 * s, 0.18)} * (1 + 0.07 * math.sin({T} * 800 + {80 * s})))", f"(0.6 + 0.4 * {up(0, 0.25)})"]}
+    return mo
+
+@model("tiger_crag", 1.6, TIGER, lit=("glow", "gold"))
+def tiger_crag():
+    """The ground broken by a blow: slabs of it heaved up in two rings and tipped outward, rough and none alike, gold fire in the cracks between; loose blocks thrown off."""
+    mo = {}; rnd = np.random.default_rng(17); bone("root", None, (0, 0, 0))
+    for r0, N, big, t0, lean in ((15, 7, 1.0, 0.0, 34), (33, 10, 0.8, 0.07, 52)):
+        for k in range(N):
+            a = 360 * k / N + rnd.uniform(-11, 11); o, t = about(a); q = o * r0 * rnd.uniform(0.9, 1.12); z = big * rnd.uniform(0.7, 1.3); b = bone(f"slab{r0}_{k}", "root", q); le = math.radians(lean + rnd.uniform(-9, 9)); n_ = D.unit(UP * math.cos(le) - o * math.sin(le)); al = D.unit(o * math.cos(le) + UP * math.sin(le)); F = np.stack([np.cross(n_, al), n_, al], 1) @ yaw(rnd.uniform(-16, 16)); at = lambda x, y, zz: q + F @ np.array([x, y, zz]) * z
+            box(b, at(0, 0, 5), np.array((19, 7, 17)) * z, F, "rock"); box(b, at(rnd.uniform(-4, 4), -0.4, 14), np.array((12, 6, 9)) * z, F @ yaw(rnd.uniform(-20, 20)), "rock"); box(b, at(-0.6, 3.2, 5.4), np.array((17, 2.4, 15)) * z, F, "pale"); box(b, at(2, 4.0, 3), np.array((9, 1.8, 8)) * z, F @ yaw(14), "white")
+            box(b, at(-4.5, 4.2, 6), np.array((1.1, 1.4, 13)) * z, F @ yaw(24), "ink"); box(b, at(4.5, 4.3, 8), np.array((1.0, 1.4, 9)) * z, F @ yaw(-31), "ink"); box(b, at(0, -4.4, 4), np.array((13, 2.2, 13)) * z, F, "gold")
+            mo[b] = {"position": [0, f"-26 + 26 * {up(t0, t0 + 0.13, 0.35)}", 0], "rotation": [f"{-16 * t[0]:.2f} * (1 - {up(t0, t0 + 0.24, 0.3)})", 0, f"{-16 * t[2]:.2f} * (1 - {up(t0, t0 + 0.24, 0.3)})"]}
+    for k in range(9):                                                                        # the cracks, running out from the middle
+        c = bone(f"crack{k}", "root", (0, 0, 0)); a = 40 * k + rnd.uniform(-8, 8); p = np.array([0, 0.4, 0.0])
+        for i in range(6): o, _ = about(a + rnd.uniform(-26, 26)); d = o * 8.6; w = 4.6 - 0.65 * i; F = D.frame_of(d, UP); box(c, p + d / 2, (w * 1.7, 0.7, 10), F, "ink"); box(c, p + d / 2 + [0, 0.3, 0], (w * 0.6, 0.8, 9.6), F, "glow" if i < 3 else "gold"); p = p + d
+        mo[c] = {"scale": [f"math.max(0.001, {up(0, 0.14)})", 1, f"math.max(0.001, {up(0, 0.14)})"]}
+    for k in range(12):                                                                       # what flies off
+        a = 30 * k + rnd.uniform(-9, 9); o, _ = about(a); b = bone(f"chip{k}", "root", o * 14 + [0, 4, 0]); z = rnd.uniform(4, 8); box(b, o * 14 + [0, 4, 0], (z, z * 0.7, z * 1.2), yaw(a) @ pitch(24), "rock"); box(b, o * 14 + [0, 4 + z * 0.3, 0], (z * 0.8, z * 0.4, z), yaw(a) @ pitch(24), "pale"); v = rnd.uniform(40, 66); h = rnd.uniform(120, 190)
+        mo[b] = {"position": [f"{o[0] * v:.1f} * {T}", f"math.max(-6, {h:.0f} * {T} - 190 * {T} * {T})", f"{o[2] * v:.1f} * {T}"], "rotation": [f"{T} * {rnd.uniform(200, 460):.0f}", f"{T} * 190", 0]}
+    return mo

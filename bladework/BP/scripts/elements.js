@@ -5,14 +5,15 @@
 //   storm (Storm Blade)       - sparks jump to nearby foes; the art calls lightning down on everything in reach
 //   azure (Azure Dragon Spear) - the tide's water and the storm's lightning together; sneaking twice calls the Azure Dragon
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
-import { beastShock, spawn3d } from "./spectacle.js";
+import { beastShock, spawn3d, crown } from "./spectacle.js";
+import { motes } from "./motes.js";
 import { MolangVariableMap } from "@minecraft/server";
 import { azureCoil } from "./coil.js";
 import { azureFlow } from "./flow.js";
 import { azurePursuit } from "./chain.js";
 import { vermilion } from "./jujak.js";
 import { action } from "./living.js";
-import { now, alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke, waterBit } from "./util.js";
+import { now, alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke, waterBit, seaLeap } from "./util.js";
 import { CFG } from "./config.js";
 
 const T = (main, alt, deep) => ({ main, alt, deep });
@@ -252,10 +253,10 @@ function waterDragon(player, st, cur, h, th, base) {
     sfx(player, "bw.el_geyser", 1, 0.7); sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.thud", 1, 0.6); sfx(player, "bw.el_roar", 0.7, 1.25); shake(player, 0.9, 0.4);
     starburst(dim, at(T, 1), 6, th.alt);
     for (let i = 0; i < 3; i++) after(1 + i * 2, () => ring(dim, at(T, 0.12), UP, 2 + i * 1.5, 0.5, i % 2 ? th.alt : th.main));
-    sprite(dim, "bw:el_geyser", at(T, 2.4 + 2 * size), 4.8 + 4 * size, 0.95);
+    seaLeap(dim, T, 4.8 + 3 * size); crown(dim, "sea_crown", T, 1.2 + 0.6 * size, player);
     for (let k = 0; k < 5; k++) after(2 + (k % 3), () => {
       const a = k * 1.257 + 0.4, g = { x: T.x + Math.cos(a) * 2.6, y: T.y, z: T.z + Math.sin(a) * 2.6 };
-      sprite(dim, "bw:el_geyser", at(g, 2.2), 4.4, 0.75); sprite(dim, "bw:el_wave", at(g, 0.9), 3); sprite(dim, "bw:el_drop", at(g, 3));
+      seaLeap(dim, g, 3.6); sprite(dim, "bw:el_wave", at(g, 0.9), 3); sprite(dim, "bw:el_drop", at(g, 3));
     });
     for (const e of h.near(T, 2.6 + 1.6 * size)) {
       h.deal(e, base * (1.0 + 0.6 * power)); effect(e, "slowness", 60, 2);
@@ -526,8 +527,8 @@ export function elementSkill(player, st, cur, h) {
     const l = at(player.location);
     sfx(player, "bw.el_fireblast", 1, 1); sfx(player, "bw.el_flame", 0.8, 0.8); shake(player, 0.7, 0.3);
     starburst(dim, at(l, 1), 5, th.main); beastShock(dim, "ember", l, 6.5, null, player); spawn3d(dim, "ember_seal", at(l, 0.06), 0.8);
-    sprite(dim, "bw:el_firepillar", at(l, 4), 8, 0.9); sprite(dim, "bw:el_ash", at(l, 1.5));                 // a pillar of fire where the wielder stands
-    after(3, () => { for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.5; sprite(dim, "bw:el_firepillar", { x: l.x + Math.cos(a) * 2.7, y: l.y + 2.4, z: l.z + Math.sin(a) * 2.7 }, 4.8, 0.7); } });   // and six round it
+    spawn3d(dim, "ember_spire", l, 1.1, { yaw: 0 }); motes(dim, "jf", "ring", l, { n: 26, r0: 0.5, r1: 6, size: 0.6, life: 0.7, h: 0.8 }); sprite(dim, "bw:el_ash", at(l, 1.5));                 // a pillar of fire where the wielder stands
+    after(3, () => { for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.5; motes(dim, "jf", "burst", { x: l.x + Math.cos(a) * 2.7, y: l.y + 0.2, z: l.z + Math.sin(a) * 2.7 }, { n: 7, r: 4, size: 0.5, life: 0.8, lo: 0.8, up: 3 }); } });   // and six round it
     for (let i = 0; i < 3; i++) after(1 + i * 2, () => {                                                      // rings of flame racing outward
       const r = 1.2 + i * 1.1, n = 8 + i * 4;
       ring(dim, at(l, 0.15), UP, r, 0.45, i % 2 ? th.alt : th.main);
@@ -535,7 +536,7 @@ export function elementSkill(player, st, cur, h) {
     });
     for (const e of h.near(l, 3.4)) {
       h.deal(e, base * 0.9); try { e.setOnFire(6, true); } catch { /* fire immune */ }
-      sprite(dim, "bw:el_firepillar", at(e.location, 1.8), 3.6, 0.7); sprite(dim, "bw:el_ash", at(e.location, 1.2));
+      motes(dim, "jf", "burst", at(e.location, 0.3), { n: 9, r: 3, size: 0.42, life: 0.8, lo: 0.5, up: 3 }); sprite(dim, "bw:el_ash", at(e.location, 1.2));
     }
     // the ground burns on: for a second and a half flames flicker over it, and what stands in them keeps burning
     for (let k = 1; k <= 5; k++) after(4 + k * 6, () => {

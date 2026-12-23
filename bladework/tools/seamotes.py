@@ -11,7 +11,8 @@ import firemotes as F
 from firemotes import C, FR, KINDS, X, Y, _noise, _stroke, _join
 
 h_ = lambda *v: np.array([[int(x[i:i + 2], 16) for i in (0, 2, 4)] for x in v], np.uint8)
-SEA = h_("0a1c4e", "14398c", "2264c4", "3f97e4", "86c8f2", "d2effa", "ffffff"); FOAM = h_("14398c", "2a62b4", "6fb0e4", "b4dcf4", "dcf2fa", "f4fcff", "ffffff"); BOLT = h_("1c2f8c", "2f62d8", "46a4f4", "8fdcff", "d0f6ff", "f4ffff", "ffffff"); MIST = h_("ffffff", "eaf6fb", "cfe6f3", "a9cfe8", "86b6dc", "6a9ccc", "5284ba")
+# (the inks of the painted waves, tools/azureart.py: indigo, slate blue, and cream for foam - no bright cyan, no pure white)
+SEA = h_("0d142c", "16346a", "205292", "3e7cb4", "84acc2", "d4dfd8", "f6f0de"); FOAM = SEA; BOLT = h_("0d142c", "205292", "5d97c1", "bed8da", "f0dca0", "f6f0de", "fffaec"); MIST = h_("f6f0de", "e6e8dc", "c6d8d8", "9dbfca", "7cacc2", "5d97c1", "2f67a3")
 
 def scale(f):
     """A scale: shield-shaped, blue going deep to its root, ribbed, the rim gold; it turns edge-on and back."""
@@ -47,7 +48,7 @@ def draw(kind, f):
 def sheet():
     o = np.zeros((C * KINDS, C * FR, 4), np.uint8)
     for k in range(KINDS):
-        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = draw(k, f)
+        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = (F.whole if k in (2, 4) and f < 5 else lambda q: q)(F.ink(draw(k, f), SEA[0], 62))
     return Image.fromarray(o, "RGBA")
 def write(rp): F.write(rp, "jw", "bw_seamotes", sheet())
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ import { CFG } from "./config.js";
 import { beastShock, crown } from "./spectacle.js";
 import { motes, blaze, grand } from "./motes.js";
 import { action } from "./living.js";
-import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, knock, elementStroke, wire, directed, sprite, waterBit } from "./util.js";
+import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, knock, elementStroke, wire, directed, sprite, waterBit, seaLeap } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
@@ -236,15 +236,15 @@ export function azureFlow(player, st, cur, h, base) {
     st.busyUntil = now() + 12; action(player, st, "azure.loose", now());
     const D = new Stream(dim, "bw:azure_dragon", from, { size: 0.42, joints: 40, joint: 0.5625, dragon: true });
     D.gape = 0.8; D.size = 0.3; D.draw();
-    motes(dim, "jw", "rays", from, { n: 1, size: 7, life: 0.7 }); blaze(dim, "jw", from, 3.4); sfx(player, "bw.el_roar", 1, 1.0); sfx(player, "bw.el_splash", 0.9, 0.8); shake(player, 0.4, 0.3);
+    motes(dim, "jw", "burst", from, { n: 22, r: 7, size: 0.55, life: 0.7, lo: -0.9, up: 0 }); blaze(dim, "jw", from, 3.4); sfx(player, "bw.el_roar", 1, 1.0); sfx(player, "bw.el_splash", 0.9, 0.8); shake(player, 0.4, 0.3);
     for (let j = 0; j < 14; j++) if (j % 2) foam(dim, j % 4 === 1 ? "fan" : "puff", from, jit({ x: 0, y: 0.5, z: 0 }, 1.6), rnd(1.0, 1.7), rnd(1.5, 4), rnd(0.4, 0.6));
     let k = 0, speed = 0.6, dead = false, wound = 0, hub = mid(), bend = { x: 0, y: 0, z: 0 };      // (`hub`, `bend`: the middle it rounds and the way it turns, both eased, so its head never jerks)
     const end = at => {
       if (dead) return; dead = true;
       const g = { x: at.x, y: groundY(dim, { x: at.x, y: at.y + 1, z: at.z }, 5), z: at.z };
-      sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_wave", 1, 0.6); shake(player, 0.7, 0.35); beastShock(dim, "azure", g, 5); crown(dim, "sea_crown", g, 2.1, player); grand(dim, "jw", g, 8, { pillar: 1 }); blaze(dim, "jw", { ...g, y: g.y + 1 }, 4); motes(dim, "jw", "rubble", g, { n: 16, sp: 14, size: 0.5, life: 1.2 }); motes(dim, "jw", "fall", g, { n: 30, dur: 1.4, r: 6, h: 7, size: 0.34 }); after(6, () => grand(dim, "jw", g, 11, { pillar: 0, rays: 0 }));
+      sfx(player, "bw.el_splash", 1, 0.6); sfx(player, "bw.el_wave", 1, 0.6); shake(player, 0.7, 0.35); beastShock(dim, "azure", g, 5); crown(dim, "sea_crown", g, 2.1, player); grand(dim, "jw", g, 8); blaze(dim, "jw", { ...g, y: g.y + 1 }, 4); motes(dim, "jw", "rubble", g, { n: 16, sp: 14, size: 0.5, life: 1.2 }); motes(dim, "jw", "fall", g, { n: 30, dur: 1.4, r: 6, h: 7, size: 0.34 }); after(6, () => grand(dim, "jw", g, 11));
       for (let j = 0; j < 22; j++) { const a = rnd(0, TAU), d = { x: Math.cos(a), y: rnd(0.3, 1.5), z: Math.sin(a) }; if (j % 2) foam(dim, j % 4 === 1 ? "fan" : "puff", add(at, d, 0.4), d, rnd(1.2, 2.0), rnd(3, 8), rnd(0.5, 0.85)); }
-      for (let j = 0; j < 6; j++) { const a = j * TAU / 6; sprite(dim, "bw:el_geyser", add({ ...g, y: g.y + 2.2 }, { x: Math.cos(a) * 2.6, y: 0, z: Math.sin(a) * 2.6 }), 4.2 + (j % 2), 0.75); } elementStroke(dim, "azure", { ...g, y: g.y + 0.12 }, { x: 0, y: 1, z: 0 }, 5.2, 0.9, 0, 0, "flood");
+      for (let j = 0; j < 6; j++) { const a = j * TAU / 6; seaLeap(dim, add(g, { x: Math.cos(a) * 2.6, y: 0, z: Math.sin(a) * 2.6 }), 3.6 + (j % 2)); } elementStroke(dim, "azure", { ...g, y: g.y + 0.12 }, { x: 0, y: 1, z: 0 }, 5.2, 0.9, 0, 0, "flood");
       for (const e of h.near(at, 4.6)) { h.deal(e, base * 2.2); effect(e, "slowness", 60, 2); const o = sub(e.location, at), l = Math.hypot(o.x, o.z); after(1, () => { if (alive(e)) hurl(e, l > 0.3 ? { x: o.x / l, z: o.z / l } : { x: D.way.x, z: D.way.z }, 1.1, 0.5); }); }
     };
     const fly = () => {

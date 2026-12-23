@@ -104,15 +104,15 @@ function greatAxe(dim, player, at, f, size, blow = null) {
   const yaw = yawOf(f), g = { x: at.x, y: at.y + 0.05, z: at.z }, r = rightOf(f), H = 12 * size;
   spawn3d(dim, "tiger_axe", g, size, { yaw }); sfx(player, "bw.swing_heavy", 1, 0.4);
   // it takes its place up there: wind drawn in about it, light behind it; its mark upon the ground
-  motes(dim, "jt", "rays", { x: g.x + f.x * 2, y: g.y + H + 4 * size, z: g.z + f.z * 2 }, { n: 1, size: 8 * size, life: 0.6 }); motes(dim, "jt", "vortex", g, { n: Math.round(26 * size), dur: 0.5, r: 3.2 * size, h: 8 * size, w: 420, size: 0.36 * size, life: 0.6 }); motes(dim, "jt", "halo", { ...g, y: g.y + 0.1 }, { n: 1, size: 4 * size, life: 0.55 });
+  motes(dim, "jt", "burst", { x: g.x + f.x * 2, y: g.y + H + 4 * size, z: g.z + f.z * 2 }, { n: 22, r: (8 * size), size: 0.55, life: 0.6, lo: -0.9, up: 0 }); motes(dim, "jt", "vortex", g, { n: Math.round(26 * size), dur: 0.5, r: 3.2 * size, h: 8 * size, w: 420, size: 0.36 * size, life: 0.6 }); motes(dim, "jt", "ring", { ...g, y: g.y + 0.1 }, { n: 20, r0: 0.5, r1: 4 * size, size: 0.5, life: 0.75, h: 1 });
   // the fall of it: the air torn open straight down
   after(STRUCK - 6, () => { for (let k = 0; k < 5; k++) after(k, () => { const y = g.y + H * (1 - k / 5) + 2; for (const q of [-1, 1]) piece(dim, "gust", { x: g.x + r.x * q * 1.6 * size, y, z: g.z + r.z * q * 1.6 * size }, { x: 0, y: -1, z: 0 }, 16, 2.6 * size, 0.28); motes(dim, "jt", "spark", { x: g.x, y: y + 2, z: g.z }, { n: 5, sp: 6, size: 0.36, life: 0.5 }); }); });
   after(STRUCK, () => {
     const ways = [0.62, -0.62].map(a => ({ x: f.x * Math.cos(a) + r.x * Math.sin(a), y: 0, z: f.z * Math.cos(a) + r.z * Math.sin(a) }));
     for (const w of ways) spawn3d(dim, "tiger_fissure", { x: g.x + w.x * 1.6 * size, y: g.y, z: g.z + w.z * 1.6 * size }, 0.8 * size, { yaw: yawOf(w) });
-    grand(dim, "jt", at, 7 * size, { f, pillar: 0 }); blaze(dim, "jt", { x: g.x, y: g.y + 0.8, z: g.z }, 3.6 * size); slam(dim, at, 1.4 * size);
-    for (const [a, b, h] of [[4, 0, 9], [1, 4.5, 6], [1, -4.5, 6]]) motes(dim, "jt", "pillar", { x: g.x + (f.x * a + r.x * b) * size, y: g.y, z: g.z + (f.z * a + r.z * b) * size }, { n: 1, size: h * 0.3 * size, h: h * size, life: 0.8 });      // (three columns of it thrown up: behind, and to either hand)
-    after(4, () => grand(dim, "jt", at, 10 * size, { f, pillar: 0, rays: 0 }));                              // (and the shock of it goes out again, wider)
+    grand(dim, "jt", at, 7 * size); blaze(dim, "jt", { x: g.x, y: g.y + 0.8, z: g.z }, 3.6 * size); slam(dim, at, 1.4 * size);
+    for (const [a, b, h] of [[4, 0, 9], [1, 4.5, 6], [1, -4.5, 6]]) motes(dim, "jt", "burst", { x: g.x + (f.x * a + r.x * b) * size, y: g.y, z: g.z + (f.z * a + r.z * b) * size }, { n: 9, r: h * 0.8 * size, size: 0.42 * size, life: 1, lo: 0.8, up: -4 });      // (three columns of it thrown up: behind, and to either hand)
+    after(4, () => grand(dim, "jt", at, 10 * size));                              // (and the shock of it goes out again, wider)
     sfx(player, "bw.clash", 1, 0.3); sfx(player, "bw.el_shatter", 1, 0.45); try { dim.playSound("random.explode", g, { volume: 0.9, pitch: 0.7 }); } catch { /* */ } if (alive(player)) shake(player, 1, 0.7);
     for (let k = 0; k < 4; k++) after(k * 2, () => { for (const w of ways) {                       // (along the rents, as they run)
       const d = (1.4 + 2.1 * k) * size, p = { x: g.x + w.x * d, y: g.y, z: g.z + w.z * d };
@@ -121,7 +121,7 @@ function greatAxe(dim, player, at, f, size, blow = null) {
     } });
   });
   after(STRUCK + 16, () => motes(dim, "jt", "smoulder", g, { n: 26, dur: 1.2, r: 4.5 * size, h: 3.4, size: 0.26, life: 1 }));
-  after(STRUCK + 24, () => { motes(dim, "jt", "vortex", g, { n: Math.round(34 * size), dur: 0.7, r: 2.4 * size, h: 10 * size, w: 260, size: 0.34, life: 1.1 }); motes(dim, "jt", "rays", { x: g.x, y: g.y + 5 * size, z: g.z }, { n: 1, size: 6 * size, life: 0.6 }); });      // (it goes to gold dust, and the wind has it)
+  after(STRUCK + 24, () => { motes(dim, "jt", "vortex", g, { n: Math.round(34 * size), dur: 0.7, r: 2.4 * size, h: 10 * size, w: 260, size: 0.34, life: 1.1 }); motes(dim, "jt", "burst", { x: g.x, y: g.y + 5 * size, z: g.z }, { n: 22, r: (6 * size), size: 0.55, life: 0.6, lo: -0.9, up: 0 }); });      // (it goes to gold dust, and the wind has it)
 }
 /** The ground under `p` (they may be in the air as this is asked). */
 function groundAt(dim, p) { for (let k = 0; k < 8; k++) { try { const b = dim.getBlock({ x: p.x, y: p.y - k - 0.1, z: p.z }); if (b && !b.isAir && !b.isLiquid) return Math.min(p.y, b.location.y + 1); } catch { break; } } return p.y; }
@@ -198,7 +198,7 @@ export function apex(player, help, base) {
   after(TOTAL + 40, () => { try { tiger?.remove(); } catch { /* gone */ } });                             // (whatever happens, it does not stay)
   after(BURST, () => {
     if (!alive(player)) return;
-    sfx(player, "bw.clash", 1, 0.4); sfx(player, "bw.el_roar", 0.8, 0.7); shake(player, 0.7, 0.4); starburst(dim, mouth, 7, [1, 0.95, 0.82]); blaze(dim, "jt", mouth, 5); motes(dim, "jt", "rays", mouth, { n: 1, size: 15, life: 0.9 }); after(3, () => motes(dim, "jt", "rays", mouth, { n: 1, size: 10, life: 0.8 })); motes(dim, "jt", "fall", { x: c.x, y: o.y, z: c.z }, { n: 40, dur: 2.4, r: 8, h: 9, v: 1.8, size: 0.36, life: 2.6 });
+    sfx(player, "bw.clash", 1, 0.4); sfx(player, "bw.el_roar", 0.8, 0.7); shake(player, 0.7, 0.4); starburst(dim, mouth, 7, [1, 0.95, 0.82]); blaze(dim, "jt", mouth, 5); motes(dim, "jt", "burst", mouth, { n: 22, r: 15, size: 0.55, life: 0.9, lo: -0.9, up: 0 }); after(3, () => motes(dim, "jt", "burst", mouth, { n: 22, r: 10, size: 0.55, life: 0.8, lo: -0.9, up: 0 })); motes(dim, "jt", "fall", { x: c.x, y: o.y, z: c.z }, { n: 40, dur: 2.4, r: 8, h: 9, v: 1.8, size: 0.36, life: 2.6 });
     for (let k = 0; k < 12; k++) piece(dim, k % 3 ? "shard" : "gust", { x: mouth.x + rnd(-3, 3), y: mouth.y + rnd(-3, 3), z: mouth.z + rnd(-3, 3) }, { x: back.x + rnd(-0.6, 0.6), y: rnd(-0.3, 0.5), z: back.z + rnd(-0.6, 0.6) }, rnd(7, 12), k % 3 ? rnd(0.3, 0.5) : 2.4, 0.6);
     const from = { x: mouth.x - f.x * 0.6, y: mouth.y - 3.4, z: mouth.z - f.z * 0.6 }, goal = { x: c.x + f.x * 7.2, y: o.y, z: c.z + f.z * 7.2 }, SZ = 2.7, y0 = yawOf(back);       // (it lands beyond them, near enough to reach them with a paw: what falls between is seen)
     try { tiger = dim.spawnEntity("bw:white_tiger", from); } catch { tiger = null; } set("bw:pose", 1); set("bw:size", 1.5); put(from, y0);
@@ -207,15 +207,15 @@ export function apex(player, help, base) {
       const u = k / LEAP, at = arc(from, goal, u, 1.9); set("bw:size", 1.5 + (SZ - 1.5) * Math.min(1, k / 4)); put(at, y0);
       if (k % 2) piece(dim, "gust", { x: at.x, y: at.y + 2, z: at.z }, { x: back.x, y: 0.6 - 1.4 * u, z: back.z }, 9, 2.6, 0.3);
       if (k < LEAP) return;
-      set("bw:pose", 2); sfx(player, "bw.clash", 1, 0.4); shake(player, 0.9, 0.35); beastShock(dim, "tiger", goal, 5); grand(dim, "jt", goal, 10, { f, pillar: 0, rays: 0 }); motes(dim, "jt", "rubble", goal, { n: 20, sp: 12, size: 0.5, life: 1.3 }); motes(dim, "jt", "ring", goal, { n: 26, r0: 1, r1: 8, size: 0.6, life: 0.7, h: 1.2 }); motes(dim, "jt", "smoke", goal, { n: 9, r: 3.4, h: 2.6, size: 1.2, life: 1.5 });
+      set("bw:pose", 2); sfx(player, "bw.clash", 1, 0.4); shake(player, 0.9, 0.35); beastShock(dim, "tiger", goal, 5); grand(dim, "jt", goal, 10); motes(dim, "jt", "rubble", goal, { n: 20, sp: 12, size: 0.5, life: 1.3 }); motes(dim, "jt", "ring", goal, { n: 26, r0: 1, r1: 8, size: 0.6, life: 0.7, h: 1.2 }); motes(dim, "jt", "smoke", goal, { n: 9, r: 3.4, h: 2.6, size: 1.2, life: 1.5 });
       for (let q = 0; q < 10; q++) { const a = q * 0.628; piece(dim, "dust", { x: goal.x, y: o.y + 0.1, z: goal.z }, { x: Math.cos(a), y: 0.25, z: Math.sin(a) }, rnd(4, 7), rnd(1.2, 1.8), 0.7); }
       after(1, () => spawn3d(dim, "tiger_maw", { x: c.x, y: o.y + 0.05, z: c.z }, 1.5, { yaw: yawOf(f) }));      // (fangs break out of the ground to either side of them, and shut as the paw falls)
       after(6, () => {                                           // the paw comes down across them (tools/tiger3d.py: strike, 0.24-0.36 s)
         tigerClaw(player, null, 3, { base: { x: c.x + f.x * 2.6, y: o.y, z: c.z + f.z * 2.6 }, face: back, ang: -150, size: 2.4, y: 2.2 });
-        clash(dim, { x: c.x, y: o.y + 1.5, z: c.z }); blaze(dim, "jt", { x: c.x, y: o.y + 1.4, z: c.z }, 3.4); motes(dim, "jt", "rays", { x: c.x, y: o.y + 2, z: c.z }, { n: 1, size: 6, life: 0.55 }); shake(player, 1, 0.4);
+        clash(dim, { x: c.x, y: o.y + 1.5, z: c.z }); blaze(dim, "jt", { x: c.x, y: o.y + 1.4, z: c.z }, 3.4); motes(dim, "jt", "burst", { x: c.x, y: o.y + 2, z: c.z }, { n: 22, r: 6, size: 0.55, life: 0.55, lo: -0.9, up: 0 }); shake(player, 1, 0.4);
         for (const e of help.near({ x: c.x, y: o.y + 1, z: c.z }, 6)) { help.deal(e, base * 3); try { hurl(e, back, 0.5, 0.25); } catch { /* gone */ } }
       });
-      after(15, () => { sfx(player, "bw.el_roar", 1, 1.05); shake(player, 0.5, 0.6); piece(dim, "ring", { x: goal.x, y: o.y + 0.1, z: goal.z }, { x: 0, y: 1, z: 0 }, 0, 9, 0.5); for (let q = 0; q < 3; q++) after(q * 4, () => motes(dim, "jt", "ring", { x: goal.x, y: o.y + 0.1, z: goal.z }, { n: 14, r0: 1.5, r1: 11, size: 0.5, life: 0.8, h: 0.6 })); for (let q = 0; q < 3; q++) after(q * 4, () => motes(dim, "jt", "halo", { x: goal.x, y: o.y + 0.15, z: goal.z }, { n: 1, size: 11 + 2 * q, life: 0.8 })); });      // (the roar goes out over the ground in three rings)
+      after(15, () => { sfx(player, "bw.el_roar", 1, 1.05); shake(player, 0.5, 0.6); piece(dim, "ring", { x: goal.x, y: o.y + 0.1, z: goal.z }, { x: 0, y: 1, z: 0 }, 0, 9, 0.5); for (let q = 0; q < 3; q++) after(q * 4, () => motes(dim, "jt", "ring", { x: goal.x, y: o.y + 0.1, z: goal.z }, { n: 14, r0: 1.5, r1: 11, size: 0.5, life: 0.8, h: 0.6 })); for (let q = 0; q < 3; q++) after(q * 4, () => motes(dim, "jt", "ring", { x: goal.x, y: o.y + 0.15, z: goal.z }, { n: 20, r0: 0.5, r1: 11 + 2 * q, size: 0.5, life: 0.75, h: 1 })); });      // (the roar goes out over the ground in three rings)
       // it has done: it turns its back on them, unhurried, and goes home - one leap, up into the wound; the dark takes it, and the lips of it close
       for (let q = 1; q <= TURN; q++) after(STAY + q, () => { const x = q / TURN; put(goal, y0 + 180 * x * x * (3 - 2 * x)); });
       const home = { x: mouth.x + f.x * 1.2, y: mouth.y - 2.6, z: mouth.z + f.z * 1.2 };
@@ -223,7 +223,7 @@ export function apex(player, help, base) {
       for (let q = 1; q <= GO; q++) after(STAY + TURN + 1 + q, () => {
         const x = q / GO, at = arc(goal, home, x, 1.5); put(at, y0 + 180); if (q % 3 === 1) piece(dim, "gust", { x: at.x, y: at.y + 2, z: at.z }, { x: f.x, y: 0.5, z: f.z }, 6, 2.2, 0.35); if (q > GO - 3) glints(3);
         if (q < GO) return;
-        try { tiger?.remove(); } catch { /* gone */ } tiger = null; wound("shut", 0.6); motes(dim, "jt", "rays", mouth, { n: 1, size: 13, life: 0.9 }); motes(dim, "jt", "burst", mouth, { n: 24, r: 5, size: 0.6, life: 1 }); motes(dim, "jt", "fall", { x: mouth.x, y: o.y, z: mouth.z }, { n: 26, dur: 1, r: 4, h: 9, size: 0.34 }); starburst(dim, mouth, 6, [1, 0.95, 0.82]); sfx(player, "bw.el_roar", 0.7, 0.55); sfx(player, "bw.el_shatter", 0.8, 0.45); shake(player, 0.35, 0.5);
+        try { tiger?.remove(); } catch { /* gone */ } tiger = null; wound("shut", 0.6); motes(dim, "jt", "burst", mouth, { n: 22, r: 13, size: 0.55, life: 0.9, lo: -0.9, up: 0 }); motes(dim, "jt", "burst", mouth, { n: 24, r: 5, size: 0.6, life: 1 }); motes(dim, "jt", "fall", { x: mouth.x, y: o.y, z: mouth.z }, { n: 26, dur: 1, r: 4, h: 9, size: 0.34 }); starburst(dim, mouth, 6, [1, 0.95, 0.82]); sfx(player, "bw.el_roar", 0.7, 0.55); sfx(player, "bw.el_shatter", 0.8, 0.45); shake(player, 0.35, 0.5);
         for (let n = 0; n < 6; n++) piece(dim, "shard", { x: mouth.x + r.x * rnd(-3, 3), y: mouth.y + rnd(-4, 4), z: mouth.z + r.z * rnd(-3, 3) }, { x: rnd(-0.3, 0.3), y: -0.4, z: rnd(-0.3, 0.3) }, rnd(0.5, 1.5), rnd(0.3, 0.5), 0.9);
       });
     });

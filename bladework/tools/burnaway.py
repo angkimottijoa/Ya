@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 STAGES = 6
-WHEN = {"ember_seal": (2.55, 3.35), "ember_bloom": (1.45, 2.5), "ember_vortex": (1.2, 1.85), "ember_plumes": (0.9, 1.55), "flame_plumes": (0.9, 1.55), "flame_vortex": (1.2, 1.72), "tiger_axe": (1.75, 2.4), "tiger_fissure": (1.55, 2.25), "sea_crown": (1.0, 1.85), "sea_spout": (1.3, 1.95), "tiger_maw": (0.95, 1.55), "tiger_gale": (0.85, 1.45), "ember_crown": (1.1, 1.85)}      # (seconds: from when, to when)
+WHEN = {"ember_seal": (2.55, 3.35), "ember_bloom": (1.45, 2.5), "ember_vortex": (1.2, 1.85), "ember_plumes": (0.9, 1.55), "flame_plumes": (0.9, 1.55), "flame_vortex": (1.2, 1.72), "tiger_axe": (1.75, 2.4), "tiger_fissure": (1.55, 2.25), "sea_crown": (1.0, 1.85), "tiger_maw": (0.95, 1.55), "tiger_gale": (0.85, 1.45), "ember_crown": (1.1, 1.85), "ember_spire": (0.85, 1.55), "tiger_crag": (0.95, 1.55)}      # (seconds: from when, to when)
 BIRDS = ("phoenix", "phoenix_chick")
 HOT = ((0.02, (255, 252, 230)), (0.065, (255, 226, 120)), (0.12, (255, 150, 34)), (0.17, (206, 40, 14)), (0.24, (74, 12, 12)))
 SPRAY = ((0.03, (255, 255, 255)), (0.08, (222, 243, 253)), (0.13, (150, 206, 242)), (0.18, (60, 140, 226)))      # (the sea's: it goes to foam)

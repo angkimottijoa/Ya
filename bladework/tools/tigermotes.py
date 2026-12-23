@@ -10,10 +10,10 @@ from PIL import Image
 import firemotes as F
 from firemotes import C, FR, KINDS, X, Y, _noise, _stroke, _join
 
-WHITE = np.array([(18, 20, 34), (70, 80, 108), (142, 154, 184), (206, 214, 232), (242, 242, 238), (255, 250, 226), (255, 255, 255)], np.uint8)
-GOLD = np.array([(62, 30, 12), (150, 84, 20), (214, 138, 32), (250, 190, 66), (255, 224, 128), (255, 246, 204), (255, 255, 255)], np.uint8)
-DUST = np.array([(232, 230, 226), (206, 206, 210), (170, 172, 184), (134, 137, 154), (104, 108, 128), (86, 90, 110), (70, 74, 94)], np.uint8)      # (dust is lit from above: the smoke's tones turned over)
-ROCK = np.array([(20, 21, 34), (52, 56, 76), (86, 92, 116), (126, 132, 156), (172, 178, 198), (222, 224, 232), (255, 214, 110)], np.uint8)
+WHITE = np.array([(14, 14, 20), (34, 37, 50), (82, 90, 110), (127, 138, 155), (204, 204, 196), (247, 242, 226), (255, 250, 236)], np.uint8)
+GOLD = np.array([(40, 24, 14), (120, 74, 26), (176, 122, 44), (216, 166, 72), (240, 208, 136), (247, 236, 200), (255, 250, 236)], np.uint8)
+DUST = np.array([(247, 242, 226), (222, 219, 208), (190, 192, 192), (152, 160, 172), (112, 121, 140), (82, 90, 110), (62, 69, 88)], np.uint8)      # (dust is lit from above: the smoke's tones turned over)
+ROCK = np.array([(14, 14, 20), (34, 37, 50), (62, 69, 88), (102, 112, 132), (154, 160, 168), (222, 219, 208), (216, 166, 72)], np.uint8)
 
 def stone(f, poly, ridge, seed):
     """A broken rock: three faces, each its own tone, cracks of gold in it; it turns over and crumbles from its edges."""
@@ -44,7 +44,7 @@ def draw(kind, f):
 def sheet():
     o = np.zeros((C * KINDS, C * FR, 4), np.uint8)
     for k in range(KINDS):
-        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = draw(k, f)
+        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = (F.whole if k == 2 and f < 5 else lambda q: q)(F.ink(draw(k, f), WHITE[0], 74))
     return Image.fromarray(o, "RGBA")
 
 def write(rp): F.write(rp, "jt", "bw_tigermotes", sheet())

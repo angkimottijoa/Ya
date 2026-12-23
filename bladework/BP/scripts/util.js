@@ -1,4 +1,5 @@
 import { world, system, MolangVariableMap, InputPermissionCategory } from "@minecraft/server";
+import { motes } from "./motes.js";
 
 /**
  * Lag: mobs of one kind near any player. The engine is asked (one query per player) only every `every` ticks; in between
@@ -220,7 +221,7 @@ export function sprite(dimension, id, loc, size = 1, life = 0.6) {
   } catch { /* particle unavailable */ }
 }
 /** What each kind of the azure water's debris is drawn as (tools/azureart.py BITS). No drops, beads, bubbles or fine spray fly off it. */
-const BITS = { crown: ["crown", 3, 1], fan: ["fan", 3, 1.25], dissolve: ["fan", 3, 1.35], breaker: ["fan", 3, 1.1], puff: ["puff", 4, 1.2], chunk: ["puff", 4, 1.4],
+const BITS = { crown: ["hook", 4, 0.8], fan: ["fan", 3, 1.25], dissolve: ["fan", 3, 1.35], breaker: ["fan", 3, 1.1], puff: ["puff", 4, 1.2], chunk: ["puff", 4, 1.4],
   scatter: ["hook", 4, 0.62], beads: ["thread", 4, 1.35], thread: ["thread", 4, 1.35], hook: ["hook", 4, 0.8] };
 /** A piece of the azure water torn off at `p`, thrown along `d` (blocks a second, for `life` seconds). */
 export function waterBit(dimension, kind, p, d, size, speed, life) {
@@ -256,11 +257,15 @@ export function unplant(player) { planted.delete(player.id); aloft.delete(player
 export const lay = (dimension, id, at, n, size, life, rate = 0, rot = 0, tint = 1) => quad(dimension, id, at, n, size, life, rate, [tint, tint, tint], rot);
 /** The sea breaking out of the ground at `g`, `R` blocks wide (tools/azureart.py): the flood running out over it, water thrown up round a ring - the greatest in the middle - and what flies off it. */
 export function seaBurst(dimension, g, R) {
-  const big = R >= 4, up = { x: 0, y: 1, z: 0 }, stand = (x, z, h, life) => { try { const v = new MolangVariableMap(); v.setFloat("variable.size", h); v.setFloat("variable.life", life); dimension.spawnParticle("bw:el_geyser", { x, y: g.y + h * 0.49, z }, v); } catch { /* unloaded */ } };
+  const big = R >= 4, up = { x: 0, y: 1, z: 0 }, n = big ? 10 : 6, a0 = Math.random() * 6.283;
   quad(dimension, "bw:el_stroke_azure_flood", { x: g.x, y: g.y + 0.1, z: g.z }, up, R * 1.25, big ? 1.25 : 0.95, 14, [1, 1, 1], Math.random() * 360);
-  stand(g.x, g.z, R * (big ? 0.95 : 0.85), big ? 1.05 : 0.8); const n = big ? 6 : 3, a0 = Math.random() * 6.283;
-  for (let i = 0; i < n; i++) { const a = a0 + i * 6.283 / n, r = R * (big ? 0.62 : 0.5), x = g.x + Math.cos(a) * r, z = g.z + Math.sin(a) * r; after(2 + (i % 2) * 2, () => stand(x, z, R * (big ? 0.5 : 0.42) * (0.85 + Math.random() * 0.3), 0.85)); }
-  for (let i = 0; i < n + 2; i++) { const a = a0 + i * 6.283 / (n + 2) + 0.4, d = { x: Math.cos(a), y: 0.9, z: Math.sin(a) }; after(2 + i % 3, () => waterBit(dimension, ["thread", "hook", "fan"][i % 3], { x: g.x + d.x * R * 0.45, y: g.y + 0.6, z: g.z + d.z * R * 0.45 }, d, 0.9 + Math.random() * 0.5, 4 + R * 0.6, 0.8)); }
+  motes(dimension, "jw", "burst", { x: g.x, y: g.y + 0.3, z: g.z }, { n: Math.round(8 + 2.4 * R), r: R * 0.9, size: 0.26 + 0.05 * R, life: 0.9, up: -3, lo: 0.25 }); motes(dimension, "jw", "smoke", g, { n: big ? 5 : 2, r: R * 0.4, h: R * 0.35, size: 0.4 + 0.09 * R, life: 1 });
+  for (let i = 0; i < n; i++) { const a = a0 + i * 6.283 / n, d = { x: Math.cos(a), y: 1.1 + 0.8 * Math.random(), z: Math.sin(a) }; after(i % 3, () => waterBit(dimension, ["thread", "fan"][i % 2], { x: g.x + d.x * R * 0.35, y: g.y + 0.5, z: g.z + d.z * R * 0.35 }, d, (0.9 + Math.random() * 0.4) * (big ? 1.7 : 1), 3 + R * 0.7, 0.7)); }
+}
+/** The sea leaping up at `g`, `h` blocks high: threads and claws of it thrown straight up, and coming down again. */
+export function seaLeap(dimension, g, h) {
+  motes(dimension, "jw", "burst", { x: g.x, y: g.y + 0.2, z: g.z }, { n: Math.round(6 + 2 * h), r: h, size: 0.24 + 0.07 * h, life: 0.9, up: -h * 1.6, lo: 0.75 });
+  for (let i = 0; i < 4; i++) { const a = i * 1.571 + Math.random(), d = { x: Math.cos(a) * 0.3, y: 1, z: Math.sin(a) * 0.3 }; waterBit(dimension, i % 2 ? "fan" : "thread", { x: g.x + d.x, y: g.y + 0.5, z: g.z + d.z }, d, 0.35 * h, 1.7 * h, 0.6); }
 }
 /** Lightning from `y1` down to the ground at `p` (tools/azureart.py bolt); `wide` its breadth. */
 export function skyStroke(dimension, p, y1, wide = 1, life = 0.5) {

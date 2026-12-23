@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image
 
 C, FR, KINDS = 48, 8, 8
-RAMP = np.array([(56, 8, 12), (140, 18, 14), (218, 48, 16), (255, 112, 22), (255, 184, 52), (255, 234, 148), (255, 252, 230)], np.uint8)
+RAMP = np.array([(62, 8, 6), (150, 22, 4), (226, 52, 16), (255, 112, 20), (255, 164, 40), (255, 212, 80), (255, 244, 190)], np.uint8)      # (the inks of the painted cuts, tools/elements.py)
 Y, X = np.mgrid[0:C, 0:C]; X = (X + 0.5) / C * 2 - 1; Y = 1 - (Y + 0.5) / C * 2
 
 def _noise(seed, n):
@@ -68,17 +68,41 @@ def draw(kind, f, RAMP=RAMP):
         L = ((-0.46, -0.28, 0.36), (0.06, -0.34, 0.42), (0.52, -0.2, 0.32), (-0.2, 0.14, 0.46), (0.3, 0.16, 0.4), (0.06, 0.48, 0.28)); g = 0.78 + 0.22 * a; h = np.max([r * g - np.hypot(X - x * (1 + 0.2 * a), Y - y * (1 + 0.2 * a)) for x, y, r in L], 0)
         q = 0.30 - 0.42 * Y - 0.5 * np.clip(0.3 - h, 0, 0.3) + 0.35 * (n1 - 0.5)
         for x, y, rr, z in ((0.1, 0.06, 0.4, 1),): d = np.hypot(X - x, Y - y); an = (np.arctan2(Y - y, (X - x) * z) / 6.283) % 1; q = np.where((np.abs(d - rr * (0.35 + 0.65 * an)) < 0.045) & (an > 0.1), q - 0.24, q)
-        q = np.clip(q, 0.0, 0.62); cool = 0.34 * a; bite = 0.62
+        q = np.clip(q, 0.0, 0.62); cool = 0.34 * a; h = np.where(0.55 * X - 0.62 * Y + 0.5 * (n1 - 0.5) + 0.22 * (n2 - 0.5) > 1.05 - 1.85 * a, -1, h)      # (the wind takes it from one side: no holes, which look like eyes)
     if bite and f: h = np.where(eat < bite * a ** 1.3 * 1.35, -0.2, h)
     on = h > 0; near = np.zeros_like(on)
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)): near |= np.roll(on, (dy, dx), (0, 1))
     v = np.clip(q * 1.0 - cool + (n2 - 0.5) * 0.16, 0, 1.3); v = v + (0.07 * np.sin((X * 0.5 + Y) * 17 + 5 * n1 + ph) if kind in (0, 1) else 0); t = np.digitize(v, (0.07, 0.2, 0.36, 0.54, 0.73, 0.92)); t = np.maximum(t, 0 if kind in (4, 7) else 1); im = np.zeros((C, C, 4), np.uint8); im[on, :3] = RAMP[t][on]; im[on, 3] = 255; rim = near & ~on; im[rim, :3] = RAMP[0 if kind in (4, 7) or a > 0.6 else 1]; im[rim, 3] = 255
     im[0] = im[-1] = 0; im[:, 0] = im[:, -1] = 0; return im
 
+def ink(im, dark, cut=60):
+    """The line of the old prints: wherever a pale tone meets a much darker one, and round the whole, a stroke of ink (`dark`)."""
+    a = im.astype(int); on = a[..., 3] > 0; lum = (a[..., :3] * (30, 59, 11)).sum(-1) / 100; o = im.copy(); line = np.zeros_like(on)
+    for dy, dx in ((1, 0), (0, 1)):
+        n, nl = np.roll(on, (-dy, -dx), (0, 1)), np.roll(lum, (-dy, -dx), (0, 1)); line |= on & n & (np.abs(nl - lum) > cut) & (lum < nl)
+        line |= np.roll(on & n & (np.abs(nl - lum) > cut) & (nl < lum), (dy, dx), (0, 1))
+    o[line, :3] = dark; e = np.zeros_like(on)
+    for d in ((1, 0), (-1, 0), (0, 1), (0, -1)): e |= ~np.roll(on, d, (0, 1))
+    o[on & e, :3] = dark; return o
+
+def whole(im):
+    """Only the one piece that hangs together: the loose bits beside it, which look like drops, are left out."""
+    on = im[..., 3] > 0; left = on.copy(); best = np.zeros_like(on)
+    while left.any():
+        m = np.zeros_like(on); m[tuple(np.argwhere(left)[0])] = True
+        while True:
+            g = m.copy()
+            for d in ((1, 0), (-1, 0), (0, 1), (0, -1)): g |= np.roll(m, d, (0, 1))
+            g &= on
+            if (g == m).all(): break
+            m = g
+        left &= ~m; best = m if m.sum() > best.sum() else best
+    o = im.copy(); o[~best] = 0; return o
+
 def sheet():
     o = np.zeros((C * KINDS, C * FR, 4), np.uint8)
     for k in range(KINDS):
-        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = draw(k, f)
+        for f in range(FR): o[k * C:(k + 1) * C, f * C:(f + 1) * C] = (whole if k == 2 and f < 5 else lambda q: q)(ink(draw(k, f), RAMP[0], 70) if k != 6 else draw(k, f))
     return Image.fromarray(o, "RGBA")
 
 V, R_ = "variable.", "variable.particle_random_"

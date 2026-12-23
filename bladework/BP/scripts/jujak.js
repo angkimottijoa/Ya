@@ -36,6 +36,11 @@ function stand(dim, name, at, size, o, t, r, h, n = 14) {
   }, Math.round(t * 20) + i * 4);
   return e;
 }
+/** A column of fire at `p` - or, where it would stand in the wielder's eyes, only flames leaping up. */
+function spire(dim, p, size, o) {
+  try { for (const w of dim.getPlayers({ location: p, maxDistance: 2.5 + 3 * size })) if (w) { motes(dim, "jf", "burst", p, { n: 10, r: 5 * size, size: 0.5, life: 0.9, lo: 0.75, up: 3 }); return; } } catch { /* unloaded */ }
+  spawn3d(dim, "ember_spire", p, size, o);
+}
 /** A bird burning away at `p`, `z` its size, `q` how far (0..1): it goes to plumes and cinders from the wing tips in. */
 function shed(dim, p, z, q) {
   const w = z * (3.6 - 2.4 * q);
@@ -141,12 +146,7 @@ function swing(dim, at, d, tilt = 0, size = 2.0) {
 
 /** A long cut of fire through `c` along `d` (half `len` blocks each way), `width` across. */
 function cut(dim, c, d, len, width = 0.35, life = 0.4) {
-  try {
-    const m = new MolangVariableMap();
-    m.setFloat("variable.len", len); m.setFloat("variable.width", width); m.setFloat("variable.life", life);
-    m.setFloat("variable.dx", d.x); m.setFloat("variable.dy", d.y); m.setFloat("variable.dz", d.z);
-    dim.spawnParticle("bw:jj_cut", c, m);
-  } catch { /* */ }
+  const from = add(c, d, -len); flames(dim, from, V(d.x * len * 2, d.y * len * 2, d.z * len * 2), V(0, width, 0), Math.round(4 + len * 2), { kind: "flake", size: 0.12 + width * 0.35, life, da: 0.06, v: ZERO, j: 0.7, rise: 0.8 });
 }
 
 const RING = 8;                                         // (the afterimages round the foe at the finale)
@@ -221,6 +221,7 @@ export function ring(player, help, follow, at, base = 6) {
       if (ent) try { ent.teleport(V(c.x, c.y + RING_Y, c.z)); } catch { ent = null; }
     }
     for (const [, id, o, vars] of BY_TICK.get(t) ?? []) {
+      if (/shock|scorch|lick|puff|halo/.test(id)) continue;                                   // (the flat ones: left out)
       try {
         const m = new MolangVariableMap();
         for (const k in vars) m.setFloat("variable." + k, vars[k]);
@@ -261,7 +262,7 @@ function blast(player, help, c, base) {
   const dim = player.dimension, mid = V(c.x, c.y + 1, c.z);
   sfx(player, "bw.el_fireblast", 1, 0.9); sfx(player, "bw.el_flame", 1, 0.7); shake(player, 0.6, 0.3);
   starburst(dim, mid, 5, [1, 0.8, 0.4]); starburst(dim, mid, 3.5, [1, 0.35, 0.05]);
-  sprite(dim, "bw:el_firepillar", V(c.x, c.y + 3, c.z), 6, 0.8);
+  spire(dim, c, 0.85, { yaw: rnd(0, 360) });
   for (let k = 0; k < 10; k++) {                                // flames thrown out all round, and up
     const a = k * 2 * Math.PI / 10 + rnd(-0.2, 0.2), d = V(Math.cos(a), 0, Math.sin(a));
     flames(dim, add(mid, V(-0.4, -0.6, -0.4)), V(0.8, 0, 0), V(0, 1.0, 0.8), 6, { size: 0.16, life: 0.5, v: add(add(ZERO, d, 5.5), UP, 1.5), j: 1.2, rise: 2 });
@@ -381,10 +382,10 @@ export const CALL = 62;                                    // (ticks: from the c
 function kindle(player) {
   const dim = player.dimension, o = { ...player.location }, yaw = player.getRotation().y, r = yaw * Math.PI / 180, f = V(-Math.sin(r), 0, Math.cos(r)), me = () => alive(player) ? player.location : o;
   stand(dim, "ember_seal", add(o, UP, 0.06), 1.12, { yaw }, 2.55, 6, 0.6, 18); shake(player, 0.4, 0.3); sfx(player, "bw.el_fireblast", 0.8, 0.8); sfx(player, "bw.el_burning", 1, 0.7);
-  grand(dim, "jf", o, 9, { f, pillar: 0, rays: 0 }); after_(8, () => grand(dim, "jf", o, 13, { f, pillar: 0, rays: 0 })); fire(dim, "ring", o, { n: 16, r0: 1, r1: 7.5, size: 0.6, life: 0.8, h: 0.8 }); fire(dim, "smoulder", o, { n: 60, dur: 2.8, r: 7, size: 0.32, h: 2.2, life: 0.9 });
+  grand(dim, "jf", o, 9); after_(8, () => grand(dim, "jf", o, 13)); fire(dim, "ring", o, { n: 16, r0: 1, r1: 7.5, size: 0.6, life: 0.8, h: 0.8 }); fire(dim, "smoulder", o, { n: 60, dur: 2.8, r: 7, size: 0.32, h: 2.2, life: 0.9 });
   fire(dim, "vortex", o, { n: 56, dur: 2.4, r: 5.5, h: 8, w: 300, size: 0.42, life: 1.3, taper: 0.35 }); fire(dim, "spark", add(o, UP, 0.5), { n: 16, sp: 11, lo: 0.3 });
   for (let k = 0; k < 8; k++) system.runTimeout(() => {                                    // (fire runs round the rim of it)
-    for (const q of [0, Math.PI]) { const a = r + q + k * 0.4, p = add(o, V(Math.cos(a) * 6.6, 0.1, Math.sin(a) * 6.6)); sprite(dim, "bw:el_firepillar", add(p, UP, 2.2), 4.6, 0.7); }
+    for (const q of [0, Math.PI]) { const a = r + q + k * 0.4, p = add(o, V(Math.cos(a) * 6.6, 0.1, Math.sin(a) * 6.6)); if (k % 4 === 1) spire(dim, p, 0.65, { yaw: a * 57.3 }); else fire(dim, "burst", p, { n: 9, r: 3.4, size: 0.5, life: 0.8, lo: 0.7, up: 3 }); }
   }, 2 + k);
   system.runTimeout(() => {
     if (!alive(player)) return; sfx(player, "bw.el_flame", 1, 0.5);
@@ -393,7 +394,7 @@ function kindle(player) {
   system.runTimeout(() => {
     if (!alive(player)) return;
     sfx(player, "bw.el_fireblast", 1, 0.6); shake(player, 0.7, 0.5); starburst(dim, add(add(o, f, 11), UP, 1), 9, [1, 0.75, 0.3]);
-    blaze(dim, add(add(o, f, 12), UP, 1.5), 6); stand(dim, "ember_crown", add(o, f, 13), 1.7, { yaw }, 1.1, 3, 8, 8); grand(dim, "jf", add(o, f, 12), 13, { f, pillar: 0, up: 7 }); for (const s of [1, -1]) for (const q of [6, 16]) motes(dim, "jf", "pillar", add(add(o, f, q), V(-f.z, 0, f.x), 9 * s), { n: 1, size: 2.6, h: 9, life: 1.1 }); fire(dim, "ring", add(o, f, 12), { n: 16, r0: 1, r1: 8, size: 0.9, life: 0.8, h: 1 }); fire(dim, "fall", add(o, f, 9), { n: 56, dur: 2.2, r: 9, h: 11, v: 2, size: 0.42, life: 2.8 });
+    blaze(dim, add(add(o, f, 12), UP, 1.5), 6); stand(dim, "ember_crown", add(o, f, 13), 1.7, { yaw }, 1.1, 3, 8, 8); grand(dim, "jf", add(o, f, 12), 13); for (const s of [1, -1]) for (const q of [6, 16]) spire(dim, add(add(o, f, q), V(-f.z, 0, f.x), 9 * s), 1.25, { yaw: q * 23 }); fire(dim, "ring", add(o, f, 12), { n: 16, r0: 1, r1: 8, size: 0.9, life: 0.8, h: 1 }); fire(dim, "fall", add(o, f, 9), { n: 56, dur: 2.2, r: 9, h: 11, v: 2, size: 0.42, life: 2.8 });
     const T = CALL - 10, HANG = 0.62, TURN = 0.78, FAR = 12;
     fly(dim, T, u => {
       const c = me(), rise = smooth(u / 0.34), bob = 0.5 * Math.sin(u * 14);
@@ -405,7 +406,7 @@ function kindle(player) {
       const l = { ...player.location }; spawn3d(dim, emberFire("plumes", player), l, 1.75, { yaw }); starburst(dim, add(l, UP, 1), 7, [1, 0.8, 0.35]); starburst(dim, add(l, UP, 1), 4.5, [1, 0.35, 0.05]); shake(player, 1, 0.5);
       sfx(player, "bw.el_fireblast", 1, 1); sfx(player, "bw.el_flame", 1, 0.6);
       for (let i = 0; i < 12; i++) { const a = i * 6.283 / 12, d = V(Math.cos(a), 0, Math.sin(a)); flames(dim, add(l, V(-0.3, 0.4, -0.3)), V(0.6, 0, 0), V(0, 0.6, 0.6), 3, { size: 0.2, life: 0.6, v: add(add(ZERO, d, 9), UP, 1.2), j: 1.2, rise: 1.5 }); }
-      blaze(dim, add(l, UP, 1.2), 5); stand(dim, "ember_crown", add(l, f, 9), 1.8, { yaw }, 1.1, 2.5, 6, 8); grand(dim, "jf", l, 11, { f, pillar: 0, up: 3 }); for (const [a, b] of [[8, 0], [5, 7], [5, -7]]) motes(dim, "jf", "pillar", add(add(l, f, a), V(-f.z, 0, f.x), b), { n: 1, size: 2.8, h: 10, life: 1.1 }); after_(5, () => grand(dim, "jf", l, 15, { f, pillar: 0, rays: 0 })); fire(dim, "ring", l, { n: 18, r0: 0.8, r1: 9, size: 0.8, life: 0.75, h: 1.2 }); fire(dim, "fall", l, { n: 44, dur: 2, r: 8, h: 8, size: 0.34 }); fire(dim, "vortex", l, { n: 36, dur: 1, r: 2.6, h: 9, w: 420, size: 0.5, life: 0.9 });
+      blaze(dim, add(l, UP, 1.2), 5); stand(dim, "ember_crown", add(l, f, 9), 1.8, { yaw }, 1.1, 2.5, 6, 8); grand(dim, "jf", l, 11); for (const [a, b] of [[8, 0], [5, 7], [5, -7]]) spire(dim, add(add(l, f, a), V(-f.z, 0, f.x), b), 1.3, { yaw: a * 40 + b }); after_(5, () => grand(dim, "jf", l, 15)); fire(dim, "ring", l, { n: 18, r0: 0.8, r1: 9, size: 0.8, life: 0.75, h: 1.2 }); fire(dim, "fall", l, { n: 44, dur: 2, r: 8, h: 8, size: 0.34 }); fire(dim, "vortex", l, { n: 36, dur: 1, r: 2.6, h: 9, w: 420, size: 0.5, life: 0.9 });
     }, { yaw: yaw + 180, lean: u => u < HANG ? 0 : u < TURN ? 0.2 * smooth((u - HANG) / (TURN - HANG)) : smooth((u - TURN) / 0.06), burn: u => (u - 0.86) / 0.14 });
   }, 10);
 }
@@ -413,23 +414,23 @@ function kindle(player) {
 function pass(dim, from, to, foe) {
   const d = norm(V(to.x - from.x || 0.01, 0, to.z - from.z)), via = foe ? add(foe, UP, 1.1) : add(add(from, sub(to, from), 0.6), UP, 1.2), a = add(add(from, d, -2.2), UP, 1.4), end = add(add(via, d, 9), UP, 7.5);
   fly(dim, 17, u => { const q = u * u * (1.6 - 0.6 * u), k0 = (1 - q) * (1 - q), k1 = 2 * q * (1 - q), k2 = q * q, m = add(add(via, a, 0), sub(via, add(add(ZERO, a, 0.5), end, 0.5)), 1); return V(a.x * k0 + m.x * k1 + end.x * k2, a.y * k0 + m.y * k1 + end.y * k2, a.z * k0 + m.z * k1 + end.z * k2); },
-    u => u < 0.2 ? 0.5 + 3 * u : 1.1, () => { starburst(dim, end, 2.6, [1, 0.6, 0.2]); blaze(dim, end, 2, 0.7); }, { name: "phoenix_chick", yaw: yawOf(d), burn: u => (u - 0.55) / 0.45 }); motes(dim, "jf", "rays", end, { n: 1, size: 3, life: 0.5 });
+    u => u < 0.2 ? 0.5 + 3 * u : 1.1, () => { starburst(dim, end, 2.6, [1, 0.6, 0.2]); blaze(dim, end, 2, 0.7); }, { name: "phoenix_chick", yaw: yawOf(d), burn: u => (u - 0.55) / 0.45 }); motes(dim, "jf", "burst", end, { n: 22, r: 3, size: 0.55, life: 0.5, lo: -0.9, up: 0 });
 }
 /** At the end: the ground opens in a flower of fire ten blocks high and more, a whirl of fire climbs round it, and out of it the Bird goes up at its full size, wheeling once, and is gone into the sky. */
 function ascend(dim, c, yaw, who = null) {
   const a0 = yaw * Math.PI / 180;
-  stand(dim, "ember_bloom", c, 1.15, { yaw }, 1.45, 6, 10, 26); blaze(dim, add(c, UP, 2), 7, 0.8); grand(dim, "jf", c, 17, { f: V(-Math.sin(a0), 0, Math.cos(a0)), pillar: 0, up: 8 });
-  for (let k = 0; k < 8; k++) after_(1 + k, () => { const a = a0 + k * 0.785; motes(dim, "jf", "pillar", V(c.x + Math.cos(a) * 11, c.y, c.z + Math.sin(a) * 11), { n: 1, size: 3 + (k % 2), h: 10 + 4 * (k % 2), life: 1.2 }); });      // (eight columns of fire stand up round it, one after another)
+  stand(dim, "ember_bloom", c, 1.15, { yaw }, 1.45, 6, 10, 26); blaze(dim, add(c, UP, 2), 7, 0.8); grand(dim, "jf", c, 17);
+  for (let k = 0; k < 8; k++) after_(1 + k, () => { const a = a0 + k * 0.785; if (k % 2) spire(dim, V(c.x + Math.cos(a) * 11, c.y, c.z + Math.sin(a) * 11), 1.7, { yaw: k * 40 }); else motes(dim, "jf", "burst", V(c.x + Math.cos(a) * 11, c.y, c.z + Math.sin(a) * 11), { n: 12, r: 9, size: 0.8, life: 1.2, lo: 0.8, up: 3 }); });      // (eight columns of fire stand up round it, one after another)
   fire(dim, "vortex", c, { n: 60, dur: 2.2, r: 7.5, h: 19, w: 240, size: 0.75, life: 1.6, taper: 0.55 }); fire(dim, "smoulder", c, { n: 36, dur: 3, r: 10, size: 0.42, h: 2.6, life: 0.9 });
   system.runTimeout(() => { fire(dim, "spark", add(c, UP, 3), { n: 34, sp: 22, size: 0.6, life: 1.1, lo: 0.2 }); fire(dim, "fall", c, { n: 60, dur: 3, r: 12, h: 14, v: 1.9, size: 0.44, life: 3.2 }); }, 12);
   for (let k = 0; k < 3; k++) system.runTimeout(() => {                                     // (three waves of fire running out over the ground)
-    const R = 5 + 3.2 * k, n = 8 + 3 * k; for (let i = 0; i < n; i++) { const a = i * 6.283 / n + k * 0.3; sprite(dim, "bw:el_firepillar", V(c.x + Math.cos(a) * R, c.y + 2.3 - 0.3 * k, c.z + Math.sin(a) * R), 5 - 0.7 * k, 0.75); }
-    if (k === 1) stand(dim, "ember_crown", c, 4.2, { yaw }, 1.1, 5, 10, 10); if (k) grand(dim, "jf", c, 14 + 5 * k, { f: V(-Math.sin(a0), 0, Math.cos(a0)), pillar: 0, rays: 0, wall: 14 }); fire(dim, "ring", c, { n: 12 + 4 * k, r0: 2 + 2 * k, r1: 7 + 3.5 * k, size: 1 - 0.12 * k, life: 0.7, h: 1.2 }); if (who && alive(who)) shake(who, 0.7 - 0.15 * k, 0.3);
+    const R = 5 + 3.2 * k, n = 8 + 3 * k; for (let i = 0; i < n; i++) { const a = i * 6.283 / n + k * 0.3; const p = V(c.x + Math.cos(a) * R, c.y, c.z + Math.sin(a) * R); if (k === 1 && i % 4 === 0) spire(dim, p, 1.5, { yaw: i * 50 }); else if (i % 2 === 0) fire(dim, "burst", p, { n: 6, r: 3.6 - 0.5 * k, size: 0.55, life: 0.8, lo: 0.7, up: 3 }); }
+    if (k === 1) stand(dim, "ember_crown", c, 4.2, { yaw }, 1.1, 5, 10, 10); if (k) grand(dim, "jf", c, 14 + 5 * k); fire(dim, "ring", c, { n: 12 + 4 * k, r0: 2 + 2 * k, r1: 7 + 3.5 * k, size: 1 - 0.12 * k, life: 0.7, h: 1.2 }); if (who && alive(who)) shake(who, 0.7 - 0.15 * k, 0.3);
   }, 3 + k * 5);
   system.runTimeout(() => {
     if (who && alive(who)) { sfx(who, "bw.el_fireblast", 1, 0.55); sfx(who, "bw.el_roar", 0.8, 1.5); }
     fly(dim, 58, u => { const e = Math.max(0, (u - 0.3) / 0.7), a = a0 + Math.PI / 2 + e * e * 4.6, R = 9 * smooth(e); return V(c.x + Math.cos(a) * R, c.y - 4 + 17 * smooth(u / 0.34) + 34 * e * e, c.z + Math.sin(a) * R); },
-      u => u < 0.34 ? 0.5 + 1.0 * smooth(u / 0.34) : 1.5, () => { const a = a0 + Math.PI / 2 + 4.6; const p = V(c.x + Math.cos(a) * 9, c.y + 47, c.z + Math.sin(a) * 9); starburst(dim, p, 14, [1, 0.8, 0.35]); blaze(dim, p, 9, 0.8); for (const q of [0, 4, 9]) after_(q, () => motes(dim, "jf", "rays", p, { n: 1, size: 15 + q, life: 1.1 })); }, { yaw: yaw + 180, lean: u => 0.75 * smooth((u - 0.32) / 0.2), burn: u => (u - 0.74) / 0.26 });
+      u => u < 0.34 ? 0.5 + 1.0 * smooth(u / 0.34) : 1.5, () => { const a = a0 + Math.PI / 2 + 4.6; const p = V(c.x + Math.cos(a) * 9, c.y + 47, c.z + Math.sin(a) * 9); starburst(dim, p, 14, [1, 0.8, 0.35]); blaze(dim, p, 9, 0.8); for (const q of [0, 4, 9]) after_(q, () => motes(dim, "jf", "burst", p, { n: 22, r: (15 + q), size: 0.55, life: 1.1, lo: -0.9, up: 0 })); }, { yaw: yaw + 180, lean: u => 0.75 * smooth((u - 0.32) / 0.2), burn: u => (u - 0.74) / 0.26 });
   }, 6);
 }
 
@@ -454,7 +455,7 @@ function fledglings(player, help, base, on) {
       if (prey && !out) {
         if (!alive(prey) || ++dive > 24) prey = null;
         else { const l = prey.location; to = V(l.x, l.y + 1.0, l.z); want = 0.95;
-          const d = sub(to, at); if (Math.hypot(d.x, d.y, d.z) < (i ? 1.6 : 2.4)) { strike(help, prey, at, Math.max(1, base * 0.35)); starburst(dim, to, 3, [1, 0.55, 0.15]); motes(dim, "jf", "rays", to, { n: 1, size: i ? 3 : 6, life: 0.5 }); if (!i) { grand(dim, "jf", prey.location, 5.5, { rays: 0, pillar: 1.1 }); blaze(dim, to, 3.2, 0.5); fire(dim, "ring", prey.location, { n: 16, r0: 0.5, r1: 4.5 }); } flames(dim, add(to, V(-0.6, -0.6, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 12, { size: 0.2, life: 0.5, v: add(ZERO, norm(d), 2), j: 3.4, rise: 2 }); prey = null; } }
+          const d = sub(to, at); if (Math.hypot(d.x, d.y, d.z) < (i ? 1.6 : 2.4)) { strike(help, prey, at, Math.max(1, base * 0.35)); starburst(dim, to, 3, [1, 0.55, 0.15]); motes(dim, "jf", "burst", to, { n: 22, r: (i ? 3 : 6), size: 0.55, life: 0.5, lo: -0.9, up: 0 }); if (!i) { grand(dim, "jf", prey.location, 5.5); blaze(dim, to, 3.2, 0.5); fire(dim, "ring", prey.location, { n: 16, r0: 0.5, r1: 4.5 }); } flames(dim, add(to, V(-0.6, -0.6, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 12, { size: 0.2, life: 0.5, v: add(ZERO, norm(d), 2), j: 3.4, rise: 2 }); prey = null; } }
       }
       const d = sub(to, at), l = Math.hypot(d.x, d.y, d.z) || 1; sp += (Math.min(want, Math.max(0.16, l)) - sp) * 0.25; way = norm(add(way, sub(norm(d), way), prey ? 0.4 : 0.28));
       for (const [j, q] of flock.entries()) if (q && j !== i) { const o = sub(at, q), w = Math.hypot(o.x, o.y, o.z); if (w < 6.5) way = norm(add(way, w > 0.05 ? V(o.x / w, o.y / w + (i > j ? 0.4 : -0.1), o.z / w) : UP, 0.35 * (6.5 - w))); }      // (they keep out of each other's way)
