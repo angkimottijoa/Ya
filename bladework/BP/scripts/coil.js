@@ -7,7 +7,7 @@ import { MolangVariableMap, system } from "@minecraft/server";
 import { showLines } from "./overlay.js";
 import { COIL } from "./coil_data.js";
 import { CFG } from "./config.js";
-import { alive, facing, rightOf, after, sfx, shake, effect, hurl, elementStroke, waterBit } from "./util.js";
+import { homeView, alive, facing, rightOf, after, sfx, shake, effect, hurl, elementStroke, waterBit } from "./util.js";
 
 const W8 = { main: 1, second: 0.7, thread: 0.4, hmain: 1, hsecond: 0.7, hthread: 0.4 };            // (how much each strand throws)
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -498,7 +498,7 @@ export function azureCoil(player, st, cur, h, base) {
       [S + HIT + 34, true, 0, null],
     ];
     const free = (eye, look, ease) => { try { player.camera.setCamera("minecraft:free", ease ? { location: eye, facingLocation: look, easeOptions: { easeTime: ease, easeType: "Linear" } } : { location: eye, facingLocation: look }); } catch { /* camera API unavailable */ } };
-    const release = () => { try { player.camera.clear(); } catch { /* unavailable */ } st.camOn = false; st.cineUntil = 0; };
+    const release = () => { st.cineUntil = 0; homeView(player, st); };
     // walls: never inside one, never looking through one - the eye is drawn in along its line to what it looks at, to
     // just short of the first wall in the way (at once), and let back out only gently once it is clear (no popping);
     // if that leaves it all but on top of them, it goes up over their head and looks down instead

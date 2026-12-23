@@ -3,7 +3,7 @@
 // drop, and the short camera of a finishing blow.
 import { system } from "@minecraft/server";
 import { UNSTOPPABLE } from "./config.js";
-import { now, alive, flat, facing, after, effect, shake, sfx, glow, embers, knock } from "./util.js";
+import { homeView, now, alive, flat, facing, after, effect, shake, sfx, glow, embers, knock } from "./util.js";
 import { showLines } from "./overlay.js";
 import { isStunned } from "./status.js";
 import { DUELIST, MASTER, BEAST, isStuck } from "./mobs.js";
@@ -275,8 +275,7 @@ function setShot(player, eye, look, ease, type) {
   catch { return false; }
 }
 function endShot(player, st) {
-  try { if (alive(player)) player.camera.clear(); } catch { /* camera API unavailable */ }
-  st.camOn = false; st.dynOn = false; st.cineUntil = 0;
+  st.cineUntil = 0; homeView(player, st);
 }
 /**
  * The finisher's camera, over at most eleven ticks: high behind the leap, down with it, hard in as it lands, thrown

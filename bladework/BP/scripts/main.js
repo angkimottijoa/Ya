@@ -17,7 +17,7 @@ import { tickTitans } from "./titan.js";
 import { tickElements } from "./elements.js";
 import { tickFeel } from "./feel.js";
 import { tickDefense, onJumpPress, onParryKey, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
-import { tickLiving, release } from "./living.js";
+import { tickLiving, tickPlainCamera, release } from "./living.js";
 import { drawHud } from "./hud.js";
 import { openMenu, toggleMode } from "./menu.js";
 import { tigerClaw } from "./tiger.js";
@@ -46,11 +46,12 @@ system.runInterval(() => {
       if (!alive(player)) return;
       const st = getState(player); paceTick(player);
       tickOverlay(player, st, t);
-      if (!st.mode) { if (st.living || st.camOn || (st.animUntil && t >= (st.stunUntil ?? 0))) release(player, st); tickDynamicCamera(player, st, null, t); return; }
+      if (!st.mode) { if (st.living || (st.animUntil && t >= (st.stunUntil ?? 0))) release(player, st); tickPlainCamera(player, st); tickDynamicCamera(player, st, null, t); return; }
       const w = classify(player);
       tickDefense(player, st, w, t, !HAS_BUTTONS);
       if (st.artAsked === t && w) startArt(player, st, w);
       tickLiving(player, st, w, t);
+      tickPlainCamera(player, st);
       tickDynamicCamera(player, st, w, t);
       if (t % CFG.HUD_INTERVAL === 0) drawHud(player, st, w, t);
     })();
@@ -184,6 +185,7 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   if (!isPlayer(player)) return;
   if (ev.id === "bw:menu") openMenu(player);
   else if (ev.id === "bw:parry") onParryKey(player, getState(player), now());                       // a guard asked for from outside (nothing sends it now: sneaking is the key)
+  else if (ev.id === "bw:view") { const st = getState(player); st.camOn = false; st.dynOn = false; }      // Line Age has handed the view back after a scene or a talk: the chosen camera is set again
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines

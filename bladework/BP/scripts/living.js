@@ -23,17 +23,18 @@ export function action(player, st, name, t) {
   st.animUntil = t + (ANIM_TICKS[name] ?? 10);
 }
 
-function setCamera(player, st, on) {
+/** The game's plain third person (Codex camera 1), for as long as it is chosen: whatever is in the hand, guarding or not. (2, the dynamic one, is driven from cinema.js.) */
+export function tickPlainCamera(player, st) {
   if (system.currentTick < (st.cineUntil ?? 0)) return;        // (a showpiece camera is running: leave it be)
+  const on = !!st.mode && st.cam === 1;
   if (!!st.camOn === on) return;
   st.camOn = on;
-  try { if (on) player.camera.setCamera("minecraft:third_person"); else player.camera.clear(); } catch { /* camera API unavailable */ }
+  try { if (on) player.camera.setCamera("minecraft:third_person"); else if (!(st.mode && st.cam === 2)) player.camera.clear(); } catch { /* camera API unavailable */ }
 }
 
 export function release(player, st) {
   if (st.living || st.animUntil) run(player, "none");
   st.living = null; st.animUntil = 0;
-  setCamera(player, st, false);
 }
 
 export function tickLiving(player, st, w, t) {
@@ -41,8 +42,7 @@ export function tickLiving(player, st, w, t) {
   try { busy = player.isSwimming || player.isGliding || player.isSleeping || !!player.getComponent("minecraft:riding"); } catch { /* keep false */ }
   const idleFist = w?.cls === "fist" && t - (st.lastCombat ?? -999) > 200;
   const plain = !!w && CLASSES[w.cls].noStance && t >= st.animUntil;      // the bow keeps the game's own poses (dodges still animate)
-  if (!w || busy || idleFist || plain) { if (st.living || st.camOn || (st.animUntil && (t >= st.animUntil || (!w && t >= (st.stunUntil ?? 0))))) release(player, st); return; }
-  setCamera(player, st, st.cam === 1);        // 1 = the game's plain third person; 2 (dynamic) is driven from cinema.js
+  if (!w || busy || idleFist || plain) { if (st.living || (st.animUntil && (t >= st.animUntil || (!w && t >= (st.stunUntil ?? 0))))) release(player, st); return; }
   if (t < st.animUntil) return;
   let state = "idle";
   if (st.guarding) state = "guard";

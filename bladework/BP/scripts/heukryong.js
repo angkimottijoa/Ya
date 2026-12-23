@@ -16,7 +16,7 @@ import { Stream, add, sub, len, nrm, groundY, solidAt, drive } from "./flow.js";
 import { stun } from "./status.js";
 import { UNSTOPPABLE, TITANS } from "./config.js";
 import { realm, living } from "./realm.js";
-import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, starburst, plant, knock, rooted } from "./util.js";
+import { homeView, alive, facing, rightOf, after, now, sfx, shake, effect, hurl, starburst, plant, knock, rooted } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a), VIOLET = [0.62, 0.36, 0.86], PALE = [0.9, 0.8, 1];
 const face3 = p => { const f = facing(p), l = Math.hypot(f.x, f.z) || 1; return { x: f.x / l, y: 0, z: f.z / l }; };
@@ -97,7 +97,7 @@ function reveal(player, st, dim, mid, f, r, fit, ticks) {
   const at = (a, b, y) => ({ x: mid.x + (f.x * a + r.x * b) * fit, y: mid.y + y * fit, z: mid.z + (f.z * a + r.z * b) * fit }), look = at(-2, 0.3, 5.6), eye = at(8.2, 2.2, 0.9), then = at(6.6, 1.6, 0.8); if (solidAt(dim, eye) || solidAt(dim, then)) return;
   const shot = (e, o) => { try { player.camera.setCamera("minecraft:free", { location: e, facingLocation: look, ...o }); return true; } catch { return false; } };
   if (!shot(eye, {})) return; st.camOn = true; st.camAt = now(); st.cineUntil = now() + ticks; after(1, () => { if (alive(player)) shot(then, { easeOptions: { easeTime: ticks / 20, easeType: "Linear" } }); });
-  after(ticks, () => { try { if (alive(player)) player.camera.clear(); } catch { /* */ } st.camOn = false; st.dynOn = false; st.cineUntil = 0; });
+  after(ticks, () => { st.cineUntil = 0; homeView(player, st); });
 }
 
 const LINE = 5, DARK = 40, IN = 46, FIRST = 84, STILL = 144, OUT = 158, HOME = 170, SHUTS = 222, OVER = 266;      // (ticks: the sword comes down, and the air is parted; it goes dark; they are within; the cuts begin, and stop; the dragon goes through; they are back, and it comes out after them, takes what is there, and goes in again; and it shuts)
