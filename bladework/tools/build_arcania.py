@@ -139,13 +139,9 @@ PATCHES = [
      "    const r2 = state.scanRadius * state.scanRadius, near = state.scanRadius - 1;\n"
      "    const fine = !state.world && Math.hypot(state.speedX ?? 0, state.speedZ ?? 0) > 0.05 ? near * near + 1 : r2;   // 렉: 걷는 동안은 지도에 보이는 청크만 자세히\n    let oldest = null;\n", 1),
     ("scripts/minimap/main.js", "            if (!full) full = { layer, cx: tx, cz: tz };\n", "            if (!full && offset.d2 <= fine) full = { layer, cx: tx, cz: tz };\n", 1),
-    # ...the check for dungeons not yet set up asked the game where every player stands once per dungeon (over a hundred), all in one tick
-    ("scripts/mobs.js", "  let moved = 0; const todo = [];\n  for (const key of DEF_KEYS) {\n",
-     "  let moved = 0; const todo = [], at = [];                                       // 렉: 플레이어 자리는 한 번만 물음 (던전마다 묻던 것)\n"
-     "  for (const p of players) { try { if (p.dimension.id === dim.id) at.push(p.location); } catch {} }\n  for (const key of DEF_KEYS) {\n", 1),
-    ("scripts/mobs.js", "    for (const p of players) { try { if (p.dimension.id === dim.id) best = Math.min(best, Math.hypot(p.location.x - a.x, p.location.z - a.z)); } catch {} }\n    if (best <= 96)",
-     "    for (const l of at) best = Math.min(best, Math.hypot(l.x - a.x, l.z - a.z));\n    if (best <= 96)", 1),
 ]
+from lineage_light import LIGHT
+PATCHES += LIGHT      # (what the add-on does itself, done with less: the dungeons)
 
 
 def unpack(mcpack, dest):
