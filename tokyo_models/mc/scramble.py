@@ -50,9 +50,9 @@ def er(m,n=1): return ndimage.binary_erosion(m,CROSS,iterations=n)
 def di(m,n=1): return ndimage.binary_dilation(m,CROSS,iterations=n)
 def curve(y,pts): p=np.array(sorted(pts)); return float(PchipInterpolator(p[:,0],p[:,1])(np.clip(y,p[0,0],p[-1,0])))     # one smooth curve
 # widths of the louvred corners along each front, (height, metres from the corner)
-NWn=[(91,5),(80,5.5),(70,6.6),(61,8.6),(53,11.6),(45,16.2),(38,22),(32,28.6),(27,35.4),(22,43.5)]
+NWn=[(91,5),(72,5.8),(62,7.4),(54,9.6),(47,12.6),(41,16.4),(36,20.8),(32,25.4),(28,31.2),(25,36.4),(22,42.5)]      # drawn like a bow: upright above, lying down at the foot
 NWw=[(91,10),(80,9.8),(68,8.8),(55,6.6),(40,3.6),(22,1.6)]
-NEn=[(44,0),(43.4,2.8),(41.6,5),(38,6.8),(33,8.8),(28,11.8),(24.5,15),(22,18)]; NEe=[(44,0),(43.4,2.4),(41.6,4),(38,5.4),(32,7.2),(26,9.6),(22,12.4)]
+NEn=[(44,0),(43.5,2.4),(42,4),(39,5),(35,6),(31,7.6),(28,9.6),(25,12.6),(22,17)]; NEe=[(44,0),(43.5,2),(42,3.2),(39,4),(34,4.9),(29,6.8),(25,9.4),(22,12.4)]
 def quads(u,y,pts):
     """quarters of the cell (u, y) that lie beyond the curve, i.e. in the front: lower near, lower far, upper near, upper far"""
     a,b=curve(y+.25,pts),curve(y+.75,pts); return u+.25>=a,u+.75>=a,u+.25>=b,u+.75>=b
@@ -66,7 +66,7 @@ def scramble():
     for y in range(0,222):
         c=np.zeros_like(BOX); zn=np.zeros(BOX.shape,np.uint8)
         if 22<=y<91:                                                         # both corners lie a little behind the fronts, so the curve is one clean shadow line
-            q=4 if y>=80 else 3 if y>=66 else 2 if y>=48 else 1
+            q=2
             for u,v,p,d in ((X,Z,NWn,0),(Z,X,NWw,2)):
                 k=quads(u,y,p); t=sum(a.astype(int) for a in k); o=(u>=0)&(t<3); c|=o&(v<q); zn[o&(v<q+3)&(v>=0)]=1
                 STEP+=[(y,(t==3)&(v==0)&~k[0],f'arch_dark{d}'),(y,(t==3)&(v==0)&~k[2],f'qst_dark{d}')]
@@ -87,7 +87,7 @@ def scramble():
             for y in range(a,b): slot.setdefault((s,y),[]).append(x)
     side={'N':(Z==0,W-1-X),'S':(Z==D-1,X),'E':(X==W-1,D-1-Z),'W':(X==0,Z)}            # front, metres from its left edge
     ends={'N':(3,47),'S':(3,55),'E':(6,59),'W':(10,61)}
-    low={'N':{84:(0,40),76:(0,30),71:(0,24),65:(0,14)},'S':{84:(3,51),76:(3,46),71:(3,41),65:(3,36),60:(3,32),55:(12,27),50:(17,24)},
+    low={'N':{84:(0,40),76:(0,30),71:(0,24),65:(0,14)},'S':{84:(3,60),76:(3,57),71:(3,53),65:(3,47),60:(3,40),55:(12,31),50:(17,26)},
          'E':{84:(12,61),76:(20,61),71:(28,61),65:(43,61)},'W':{84:(10,62),76:(12,62),71:(11,62),65:(10,62),60:(8,62)}}
     for y in range(0,222):
         m=M[y]; r0=m&~er(m); r1=er(m)&~er(m,2); r2=er(m,2)&~er(m,3); r3=er(m,3)&~er(m,4); r4=er(m,4)&~er(m,5); z=ZONE[y]
@@ -112,7 +112,7 @@ def scramble():
             if y in LINE and y<91 and lim: lay(b1&(u>=lim[0])&(u<=lim[1]),y,'white_glass')            # soft light bands of the shopping floors
             for x in slot.get((s,y),()):                                                            # the black slots: a mullion that turns black
                 t=x-(x-1)%3 if (x-1)%3<2 else x+1
-                o={'N':np.roll(f,-1,1),'S':np.roll(f,1,1),'E':np.roll(f,1,0),'W':np.roll(f,-1,0)}[s]; lay(o&(u==t),y,'black_pane'); lay(b1&(u==t),y,'black_glass')
+                o={'N':np.roll(f,-1,1),'S':np.roll(f,1,1),'E':np.roll(f,1,0),'W':np.roll(f,-1,0)}[s]; lay(o&(u==t),y,'black_pane'); y in LINE or lay(b1&(u==t),y,'black_glass')
         if y>=217: lay(r0,y,'cyan_glass'); lay(r1,y,'gray_glass'); lay(r2,y,'black_glass')
         # louvred corners: grey glass, a pale floor line, slim louvres that fan out along the curve
         s=z>0
@@ -120,12 +120,12 @@ def scramble():
         if y in LINE: lay(r1&s,y,'plate')
         out=BOX&~m; op=BOX&~M[max(y-1,0)]
         if 22<=y<91:
-            wl=r0&(z==0)&((Z==0)|(X==0)|(X==W-1)); lay(wl&di(out|op&(y>22))&~((y>=85)&(X<5)&(Z>7)),y,'polished_deepslate')      # the curve itself: one unbroken dark line
+            wl=r0&(z==0)&((Z<2)|(X<2)|(X==W-1)); lay(wl&di(out|op&(y>22))&~((y>=85)&(X<5)&(Z>7)),y,'polished_deepslate')      # the curve itself: one unbroken dark line
             hz=m&s; fr=BOX&~m
             hf=np.roll(hz,-1,1); lay(fr&hf&(X%2==1),y,'light_gray_pane'); lay(fr&(np.roll(hz,-1,0)|np.roll(hz,1,0))&~hf&(Z%2==1),y,'light_gray_pane')   # straight louvres, cut off by the curve
         # the screen on the north front, wrapped round the north-east corner
         if 22<=y<51:
-            sc=r0&(z==0)&((Z==0)|(X==W-1)&(Z<9)); pl=sc&~di(out&(z>0))
+            sc=r0&(z==0)&((Z==0)|(X==W-1)&(Z<9)); pl=sc&~di(out&(z>0))&(G[:,y]!=I['polished_deepslate'])
             lay(pl,y,'light_gray_glass')     # pale media glass
             lay(di(sc)&r1&(z==0),y,'light_blue_glass'); lay(di(sc,2)&r2&(z==0),y,'light_gray_glass')
         if y==51: lay((r0&(z==0)&((Z==0)|(X==W-1)&(Z<9))),y,'gray_concrete')
@@ -171,18 +171,16 @@ def scramble():
     for y in (*range(114,117),*range(118,121)): lay(f&(X>=30)&(X<=34)&(X!=32),y,'black_concrete')
     top=lambda t,u:next((v for a,v in t if u<=a),0)
     TS=[(32,0),(34,36),(36,41),(38,46),(40,51),(42,56),(44,61),(46,66),(58,76)]; TE=[(6,77),(9,71),(12,66),(14,61),(17,55),(20,50),(24,45),(27,41),(30,35),(33,25),(37,20),(40,14)]
-    # white stripes behind and on the glass, dense at the foot and at the corner, dissolving upwards
-    for n,T,cu,fo,b1,b2 in ((W,TS,X,(Z==D),(Z==D-2),(Z==D-3)),(D,TE,D-1-Z,(X==W),(X==W-2),(X==W-3))):
-        for u in range(n):
-            t=top(T,u)
-            if not t: continue
-            t=t+(4 if u%4<2 else 0); a0=6 if n==D else 12
-            for y in range(a0,min(t+9,84)):
-                g=(y-a0)/max(t-a0,1)+(.10 if u%4==1 else -.06 if u%4==3 else 0)                 # 0 at the foot, 1 at the measured upper end
-                bk=G[:,y]==I['black_pane']; free=(cu==u)&~di(bk)
-                # every column striped at the foot, then every second, then every fourth
-                if u%2==0 and g<(1.0 if u%4==0 else .72): lay(free&fo,y,'white_pane' if g<.72 else 'light_gray_pane')
-                if u%2==1 and g<.55 and y not in LINE: lay((cu==u)&b1&BOX,y,'white_glass')
+    # white stripes behind and on the glass: a dense patch at the foot of the corner that melts away in every direction
+    for n,cu,fo,b1,far,y0,hi in ((W,W-1-X,(Z==D),(Z==D-2),30,12,64),(D,D-1-Z,(X==W),(X==W-2),52,6,72)):
+        for v in range(1,far+1):
+            for y in range(y0,min(y0+hi,85)):
+                d=(1-np.hypot(v/far,(y-y0)/hi))/.62                                           # 1 inside the patch, 0 on its rounded rim
+                if d<=.04: continue
+                c=(cu==v); k=v%4; p=G[:,y]; bk=p==I['black_pane']
+                if v%2: lay(c&fo&(p==I['light_gray_pane'])&(d>.16),y,None)                      # the grid of the mullions gives way to the stripes
+                elif d>(.04 if k==0 else .30): lay(c&~di(bk)&fo,y,'white_pane' if d>(.16 if k==0 else .42) else 'light_gray_pane')
+                if v%2 and d>(.55 if k==1 else .80) and y not in LINE: lay(c&b1&BOX,y,'white_glass')
     r=ndimage.gaussian_filter(np.random.RandomState(7).rand(W,60),(1.1,2.2)); q1,q2,q3=np.quantile(r,[.5,.78,.93])
     for a,b,lo,hi in ((1,11,30,56),(12,16,22,51),(17,23,12,45),(24,29,12,40),(30,32,12,35),(33,36,12,30),(37,39,12,25)):
         for u in range(a,b+1):
