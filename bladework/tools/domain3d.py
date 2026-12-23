@@ -91,9 +91,9 @@ def black_tear(): return scar(0.02, 0.35, 90, tear=True)
 @model("black_mend", 2.3, BK, lit=LIT)
 def black_mend(): return scar(-9, -8, 0.30, mend=True)
 @model("black_way", 9.0, BK, lit=LIT)
-def black_way(): return scar(0.02, 5.9, 90, way=True)
+def black_way(): return scar(0.02, 5.55, 90, way=True)
 
-R = 48.0; BREAKS = 5.9
+R = 48.0; BREAKS = 5.55
 @model("black_realm", 9.0, BK, lit=LIT)
 def black_realm():
     """Where the scar leads: the Black Dragon's own space (heukryong.js: size 9; twenty-seven blocks to the wall of it). Its scales stand over it on every side, course upon course, and the ground is the same black, lapping

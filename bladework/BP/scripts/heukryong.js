@@ -137,7 +137,7 @@ export function blackCollapse(player, st, h, base) {
     }
     if (k === DARK) { veil(player, BLACK, 0.25, 0.35, 0.7); sfx(player, "bw.clash", 1, 0.2); }
     if (k === IN) {                                                   // within: the Black Dragon's own space
-      const F = about(); W = realm(dim, o); mid = W ? { ...W.mid } : { ...g }; const spot = i => { const a = Math.atan2(f.z, f.x) + (i % 2 ? 1 : -1) * (0.18 + 0.33 * Math.floor(i / 2 % 4)), q = 6 + 2.6 * (i % 3) + 0.4 * Math.floor(i / 8); return { x: mid.x + q * Math.cos(a), y: mid.y, z: mid.z + q * Math.sin(a) }; };
+      const F = about(); W = realm(dim, o); mid = W ? { ...W.mid } : { ...g }; const spot = i => { const a = Math.atan2(f.z, f.x) + (i % 2 ? 1 : -1) * (0.18 + 0.33 * Math.floor(i / 2 % 4)), q = 9.6 + 2.2 * (i % 3) - 0.4 * Math.floor(i / 8); return { x: mid.x + q * Math.cos(a), y: mid.y, z: mid.z + q * Math.sin(a) }; };
       const foot = i => { const a = i * 2.4, q = 1.2 + 0.4 * (i % 5), p = onGround(dim, { x: rent.x - f.x * 2.5 * fit + q * Math.cos(a), y: rent.y + 0.5, z: rent.z - f.z * 2.5 * fit + q * Math.sin(a) }, 5); return solidAt(dim, { ...p, y: p.y + 0.5 }) || solidAt(dim, { ...p, y: p.y + 1.5 }) || !solidAt(dim, { ...p, y: p.y - 0.5 }) ? null : p; };
       let i = 0; for (const e of F) { if (W && !TOO_GREAT(e) && taken.length < 24 && W.take(e, spot(i), foot(i) ?? { ...e.location })) { taken.push(e); i++; } else if (W) stays.push(e); else taken.push(e); }
       if (W) W.take(player, mid, o, { facingLocation: add({ ...mid, y: mid.y + 1.6 }, f, 10) }); else if (Math.hypot(player.location.x - o.x, player.location.z - o.z) > 2) try { player.teleport(o, { keepVelocity: false }); } catch { /* */ }
@@ -150,7 +150,7 @@ export function blackCollapse(player, st, h, base) {
     if (beats[n] === k) {                                             // nothing is aimed, and nothing misses
       const F = here(), late = n / beats.length; n++; if (F.length) { sfx(player, "bw.swing", 0.55, 0.55 + 0.5 * late); if (n % 3 === 0) sfx(player, "bw.hit", 0.8, 0.6); }
       for (const e of F) h.deal(e, base * 0.32); const seen = F.filter(e => !stays.includes(e)), shown = Math.min(seen.length, late < 0.5 ? 6 : 4); for (let i = 0; i < shown; i++) { const e = seen[(turn++) % seen.length]; if (!alive(e)) continue; const p = chest(e); slit({ x: p.x + rnd(-0.4, 0.4), y: p.y + rnd(0.2, 0.9), z: p.z + rnd(-0.4, 0.4) }, rnd(0.6, 0.85) + 0.3 * late); motes(dim, "jb", "spark", p, { n: 5, sp: 9, size: 0.3, life: 0.5 }); if (n % 3 === 0) motes(dim, "jb", "burst", p, { n: 8, r: 2, size: 0.32, life: 0.7 }); }
-      if (!seen.length || late > 0.5) { const a = Math.atan2(f.z, f.x) + rnd(-1.0, 1.0), q = rnd(6.5, 14); slit({ x: mid.x + q * Math.cos(a), y: mid.y + rnd(3, 6), z: mid.z + q * Math.sin(a) }, rnd(1.0, 1.9)); }      // (and through the empty air, before them: never across their own eyes)
+      if (!seen.length || late > 0.5) { const a = Math.atan2(f.z, f.x) + rnd(-1.0, 1.0), q = rnd(10, 15); slit({ x: mid.x + q * Math.cos(a), y: mid.y + rnd(3, 6), z: mid.z + q * Math.sin(a) }, rnd(1.0, 1.9)); }      // (and through the empty air, before them: never across their own eyes)
       if (n % 3 === 1) sfx(player, "bw.el_shatter", 0.45, 0.5 + 0.4 * late); if (late > 0.5) shake(player, 0.15 + 0.2 * late, 0.12);
     }
     if (D && D.tick < D.ticks - 1 && k > IN) { D.step(); if (k > STILL + 2 && k < OUT && k % 2) motes(dim, "jb", "smoke", D.body(0.1), { n: 2, r: 0.8, h: 0.8, size: 0.6, life: 0.8 }); }
