@@ -80,9 +80,9 @@ def up(t0, t1, over=0.0):
     return e if not over else f"({e} + {over} * math.sin({p} * 180))"
 def gone(t0, t1):
     """1 to 0 between t0 and t1, easing in."""
-    if gone.burns: return "1"                                               # (a model that burns away does not dwindle: tools/burnaway.py)
+    if gone.burns and t1 > gone.at: return "1"                                               # (a model that burns away does not dwindle: tools/burnaway.py)
     p = f"math.clamp(({T} - {t0:.3f}) / {t1 - t0:.3f}, 0, 1)"; return f"(1 - {p} * {p})"
-gone.burns = False
+gone.burns = False; gone.at = -1.0                                      # (at: only what would dwindle after this second is left whole)
 def hold(t0, t1, t2, t3, over=0.12): return f"math.max(0.001, {up(t0, t1, over)} * {gone(t2, t3)})"
 
 # ---------------------------------------------------------------- the black hole
@@ -779,7 +779,7 @@ def sky_bolt():
 
 # ---------------------------------------------------------------- building, and the preview
 def build(name):
-    m = MODELS[name]; gone.burns = name in burnaway.WHEN
+    m = MODELS[name]; gone.burns = name in burnaway.WHEN; gone.at = burnaway.WHEN[name][0] if name in burnaway.REX else -1.0
     with using(m):
         BONES.clear(); bone("facing", None, (0, 0, 0)); bone("stage", "facing", (0, 0, 0)); mo = m["fn"](); [b.update(parent="stage") for n_, b in BONES.items() if b["parent"] is None and n_ != "facing"]; mo["facing"] = {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}; mo["stage"] = {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:roll')"]}; rest = D._rest(); bones = []; n = 0; tex = print3d.paint([(q, rest[nm]) for nm, b in BONES.items() for q in b["cubes"]], m["mats"], m["lit"], m["pale"], light=(lambda n: 0.6 + 0.24 * n[:, 1] - 0.08 * n[:, 0]) if m["mats"] is PH.MATS else None)
         for nm, b in BONES.items():
@@ -1052,13 +1052,18 @@ posed.air = False
 if __name__ != "__main__": sys.modules.setdefault("spectacle3d", sys.modules[__name__])
 else: sys.modules["spectacle3d"] = sys.modules["__main__"]
 import tigeraxe, beastfx3d
-import rexfx3d as RX                                                    # (what Rex's Masterworks call up: registered with the rest)
+import rexfx3d as RX, rexmore3d as RM                                                    # (what Rex's Masterworks call up: registered with the rest)
 
+RM._again("tide_crown", {"ink": beastfx3d.rgb("061430 0a1c3c 0c264e 0d3260 0f3f74"), "abyss": beastfx3d.rgb("0a1c3c 0b2a58 0b3a72 0d4c8c 146ca8"), "deep": beastfx3d.rgb("0b3a72 0d4c8c 146ca8 1d82b8 2a9cc8"), "blue": beastfx3d.rgb("146ca8 2a9cc8 48b4d2 6cccdc 98dce2"), "pale": beastfx3d.rgb("48b4d2 6cccdc 98dce2 cdeee6 e2f2e6"), "foam": beastfx3d.rgb("cdeee6 e2f2e6 f0f3e4 f8f4e2 fffbee"), "bolt": beastfx3d.rgb("d8b45c ecd088 f6e6b4 f8f4e2 fffbee")})
+RM._again("levi_crown", {"ink": beastfx3d.rgb("030f0d 06201c 082a25 0a342e 0c4038"), "abyss": beastfx3d.rgb("06201c 0a342e 0c4038 105844 147058"), "deep": beastfx3d.rgb("0c4038 105844 147058 268864 3aa070"), "blue": beastfx3d.rgb("147058 3aa070 62b45c 8ccc48 b0de6c"), "pale": beastfx3d.rgb("62b45c 8ccc48 b0de6c d2ee8c e6f4b4"), "foam": beastfx3d.rgb("d2ee8c e6f4b4 f0f6c8 f8f8dc fffff0"), "bolt": beastfx3d.rgb("ff9c10 ffb838 ffd468 ffeca4 ffffff")})
+
+SHELVED = ("drake_skull", "drake_cleft")                                  # (made, and kept for later: the red dragon goes into no pack yet)
 def write(rp, blockbench=None):
     for sub in ("models/entity", "textures/entity", "animations"): os.makedirs(os.path.join(rp, sub), exist_ok=True)
     for name in MODELS:
+        if name in SHELVED: continue
         tex, geo, anim = build(name); tex.save(os.path.join(rp, "textures", "entity", f"bw_{name}.png"))
-        if name in burnaway.WHEN or name in burnaway.BIRDS: posed.air = name in burnaway.BIRDS; [im.save(os.path.join(rp, "textures", "entity", f"bw_{name}_b{i + 1}.png")) for i, im in enumerate(burnaway.stages(name, tex, *posed(build.motion, (burnaway.WHEN.get(name) or (0.6,))[0])))]; posed.air = False
+        if name in burnaway.WHEN or name in burnaway.CALLED: posed.air = name in burnaway.BIRDS or name in RX.AIR; [im.save(os.path.join(rp, "textures", "entity", f"bw_{name}_b{i + 1}.png")) for i, im in enumerate(burnaway.stages(name, tex, *posed(build.motion, (burnaway.WHEN.get(name) or (0.6,))[0])))]; posed.air = False
         json.dump(geo, open(os.path.join(rp, "models", "entity", f"bw_{name}.geo.json"), "w"), separators=(",", ":")); json.dump(anim, open(os.path.join(rp, "animations", f"bw_{name}.animation.json"), "w"), indent=1)
         if blockbench: tex.save(os.path.join(blockbench, f"{name}.png")); json.dump(geo, open(os.path.join(blockbench, f"{name}.geo.json"), "w"), separators=(",", ":")); json.dump(anim, open(os.path.join(blockbench, f"{name}.animation.json"), "w"), indent=1)
 

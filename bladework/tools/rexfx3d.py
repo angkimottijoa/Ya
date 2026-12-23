@@ -125,13 +125,6 @@ def tide_trident():
         chain(b, p - [0, 4, 0], u * 0.34 + Y, np.cross(u, Y), [(9.5 if big else 7.5) * (1 - 0.1 * k) for k in range(n)], [(5.4 if big else 4.2) * (1 - 0.1 * k) for k in range(n)], [L / n * 1.3] * n, 0, 15 if big else 19, m)
         for e in (-1, 1): chain(b, p + np.cross(u, Y) * e * 3.4 + [0, L * 0.34, 0], u * 0.7 + Y + np.cross(u, Y) * e * 0.5, np.cross(u, Y), (3.4, 2.6, 1.6, 0.6), (2, 1.6, 1.1, 0.6), [L * 0.12] * 4, 0, 24, ("sea", "aqua", "foam", "white"))
         s = t + 0.02 + 0.012 * (i * 5 % 7) + (0 if big else 0.07); mo[b] = {"scale": [f"math.max(0.001, {up(s, s + 0.16)} * {gone(1.05, 1.5)})", f"math.max(0.001, {up(s, s + 0.36, 0.12)} * {gone(0.72, 1.45)})", f"math.max(0.001, {up(s, s + 0.16)} * {gone(1.05, 1.5)})"], "rotation": [f"{u[2] * 14:.1f} * {lin(s, 1.4)}", 0, f"{-u[0] * -14:.1f} * {lin(s, 1.4)}"]}
-    for j in range(3):                                                                      # rings of surf running out along the ground
-        b = bone(f"surf{j}", "root", (0, 0, 0)); [hoop(b, (0, 2.0 - 0.4 * k, 0), 30 - 3.8 * k, 4.6, (4.4, 3.2, 1.8)[k], ("white", "aqua", "deep")[k], 34, phase=5 * k) for k in range(3)]
-        for k in range(12): a = k * 30 + 11 * j; u = circle(a); chain(b, u * 30 + [0, 2, 0], u + Y * 0.8, np.cross(u, Y), (4.4, 3, 1.4), (1.8, 1.4, 0.8), (4.6, 4, 3.4), 0, 26, ("aqua", "foam", "white"))
-        s = t + 0.02 + 0.16 * j; g = f"math.max(0.001, (0.35 + {2.6 - 0.45 * j:.2f} * {up(s, s + 0.95)}) * {show(s, s + 0.98)})"; mo[b] = {"scale": [g, f"math.max(0.01, 1.7 * {gone(s + 0.2, s + 0.95)})", g], "rotation": [0, f"{T} * {(-1) ** j * 30}", 0]}
-    for sg in (0, 1):                                                                       # two currents winding up the shaft
-        b = bone(f"wind{sg}", "root", (0, 0, 0)); P = [circle(sg * 180 + k * 26) * (15 - 0.18 * k) + [0, 2 + 3.6 * k, 0] for k in range(34)]; rod(b, P, 34, (5.4, 1.2), (3.0, 1.0), (0, 1, 0), ("deep",) * 6 + ("fin",) * 8 + ("sea",) * 8 + ("aqua",) * 8 + ("white",) * 4, 0.35)
-        mo[b] = {"rotation": [0, f"-{T} * 420", 0], "scale": [f"math.max(0.001, {up(t + 0.1, t + 0.3)} * {gone(1.5, 1.95)})", f"math.max(0.001, {up(t + 0.1, t + 0.7)})", f"math.max(0.001, {up(t + 0.1, t + 0.3)} * {gone(1.5, 1.95)})"]}
     shards(mo, 26, ("white", "aqua", "foam", "sea"), 16, 76, 62, t, 1.25, 5, (1.8, 4.2), long=1.3)
     return mo
 
@@ -166,25 +159,6 @@ def ice_prison():
     hoop(G, (0, 0.6, 0), 46, 3.2, 1.0, "clear", 36); hoop(G, (0, 0.5, 0), 50, 2.6, 0.9, "ice", 36); g = f"math.max(0.001, {up(0, 0.35)})"; mo[G] = {"scale": [g, f"math.max(0.01, {gone(3.2, 3.65)})", g], "rotation": [0, f"12 * {up(0, 0.6)}", 0]}
     for k in range(18): a = k * 137.5; h = 8 + (k * 11 % 62); p = circle(a) * (14 + k % 5 * 5) + [0, h, 0]; b = bone(f"snow{k}", "root", p); gem(b, p, 2.2 + k % 3 * 0.6, "snow" if k % 2 else "core"); mo[b] = {"position": [f"5 * math.sin({T} * 90 + {k * 50})", f"-7 * {T}", f"5 * math.cos({T} * 90 + {k * 50})"], "rotation": [0, f"{T} * 120", 0], "scale": f"math.max(0.001, {up(0.3 + 0.03 * k, 0.6 + 0.03 * k)} * (0.7 + 0.3 * math.sin({T} * 500 + {k * 70})) * {gone(3.0, 3.4)})"}
     shards(mo, 24, ("frost", "clear", "ice", "core"), 30, 78, 52, e, 3.68, 6, (2.4, 5.4), y=26)
-    return mo
-
-@model("ice_fall", 2.6, ICE, lit=ICELIT)
-def ice_fall():
-    """The Ice Spear grown to a glacier's tooth, dropped point first: it stands in the ground, and the cold runs out from it in ranks of crystal, nearest first, till everything goes to snow."""
-    mo = {}; bone("root", None, (0, 0, 0)); t = 0.27; w = bone("spear", "root", (0, 0, 0)); D_ = -Y
-    crystal(w, (0, 150, 0), -Y, 156, 34, ("ice", "clear", "frost"), X_, 13); crystal(w, (0, 150, 0), Y, 42, 15, ("deep", "ice", "frost"), X_, 6)
-    for k in range(6): u = circle(k * 60); crystal(w, u * 8 + [0, 146, 0], u * 0.62 - Y, 74 if k % 2 else 52, 14 if k % 2 else 11, ("deep", "ice", "frost"), np.cross(u, Y), 7); crystal(w, u * 7 + [0, 150, 0], u * 0.9 + Y * 0.55, 30, 9, ("ice", "clear", "frost"), np.cross(u, Y), 4)
-    z = lin(1.8, 2.08); mo[w] = {"position": [0, f"{drop(240, 0, t)} + 20 * {z}", 0], "rotation": [f"math.sin({T} * 3000) * 1.8 * {gone(t, 0.6)} * {show(t, 9)}", f"60 * (1 - {up(0, t)})", 0], "scale": [f"math.max(0.001, 1 - {z})", f"math.max(0.001, 1 - {z} * {z})", f"math.max(0.001, 1 - {z})"]}
-    H = bone("halo", w, (0, 150, 0)); hoop(H, (0, 150, 0), 38, 2.6, 2.6, "frost", 30)
-    for k in range(6): u = circle(k * 60); box(H, u * 27 + [0, 150, 0], (2.4, 2.4, 24), frame_of(u, Y), "clear"); crystal(H, u * 37 + [0, 150, 0], u, 17, 6.5, ("ice", "clear", "frost"), Y, 4); [box(H, u * 27 + unit(u + np.cross(u, Y) * sg) * 6 + [0, 150, 0], (1.8, 1.8, 12), frame_of(u + np.cross(u, Y) * sg, Y), "frost") for sg in (1, -1)]
-    mo[H] = {"rotation": [0, f"{T} * 140", 0]}
-    r = np.random.default_rng(12)
-    for j, (R, n, L, ww) in enumerate(((26, 7, 36, 11), (44, 10, 32, 10), (64, 13, 26, 8.6))):                          # ranks of crystal, each a little later, leaning out
-        for i in range(n):
-            a = i * 360 / n + 13 * j + r.uniform(-7, 7); u = circle(a); p = u * R * r.uniform(0.92, 1.08); b = bone(f"rank{j}_{i}", "root", p); l = L * r.uniform(0.75, 1.3); crystal(b, p - [0, 4, 0], u * 0.55 + Y + np.cross(u, Y) * r.uniform(-0.2, 0.2), l, ww, ("deep", "ice", "frost") if i % 3 else ("ice", "clear", "frost"), np.cross(u, Y), 6); crystal(b, p + np.cross(u, Y) * 5 - [0, 3, 0], u * 0.9 + Y * 0.9 + np.cross(u, Y) * 0.5, l * 0.5, ww * 0.6, ("ink", "ice", "frost"), np.cross(u, Y), 4)
-            s = t + 0.03 + 0.1 * j + 0.008 * (i * 5 % 7); mo[b] = {"position": [0, f"-{l + 8:.0f} * (1 - {up(s, s + 0.13, 0.2)}) - {l + 8:.0f} * (1 - {gone(1.75 + 0.05 * j, 2.4)})", 0], "scale": show(s, 2.4)}
-    G = bone("rime", "root", (0, 0, 0)); [hoop(G, (0, 0.5 + 0.1 * k, 0), 74 - 11 * k, 7 - 0.5 * k, 0.9, ("ice", "clear", "frost", "clear", "ice")[k], 40, phase=4 * k) for k in range(5)]; g = f"math.max(0.001, {up(t, t + 0.4)})"; mo[G] = {"scale": [g, f"math.max(0.01, {gone(1.9, 2.5)})", g]}
-    shards(mo, 24, ("frost", "clear", "snow", "ice"), 20, 84, 60, t, 1.3, 7, (2.0, 5.0)); shards(mo, 14, ("snow", "core"), 18, 50, 50, 1.8, 2.58, 9, (2.4, 5.6), y=90)
     return mo
 
 # ================================================================ 심판의 지팡이
@@ -299,7 +273,6 @@ def judge_quake():
             t = 0.02 + 0.09 * j; hh = (13, 17, 11)[j]; z = f"math.sin(180 * {lin(t, t + 0.42)})"; tl = 33 - 5 * j; mo[b] = {"position": [f"{u[0] * 5:.1f} * {up(t, t + 0.3)}", f"{hh} * {z} - 9 * (1 - {up(t, t + 0.07)}) - 11 * (1 - {gone(1.1 + 0.05 * j, 1.6)})", f"{u[2] * 5:.1f} * {up(t, t + 0.3)}"], "rotation": [f"{u[2] * tl:.1f} * {up(t, t + 0.28, 0.2)}", 0, f"{u[0] * tl:.1f} * {up(t, t + 0.28, 0.2)}"], "scale": f"math.max(0.001, {show(t, 1.6)})"}
     for j, (R, n, L) in enumerate(((24, 9, 46), (46, 12, 30))):
         b = bone(f"crown{j}", "root", (0, 0, 0)); [chain(b, circle(k * 360 / n + 9) * R, circle(k * 360 / n + 9) * 0.55 + Y, np.cross(circle(k * 360 / n + 9), Y), (6.4, 5.2, 3.6, 1.4), (1.8, 1.5, 1.2, 0.6), [L * 0.3 * (1 + 0.3 * (k % 2))] * 4, 0, 3, ("amber", "sun", "white", "white")) for k in range(n)]; t = 0.04 + 0.1 * j; mo[b] = {"scale": [f"math.max(0.001, 0.6 + 0.6 * {up(t, t + 0.4)}) * {show(t, 0.9)}", f"math.max(0.001, {up(t, t + 0.14, 0.2)} * {gone(0.3 + 0.08 * j, 0.85)})", f"math.max(0.001, 0.6 + 0.6 * {up(t, t + 0.4)}) * {show(t, 0.9)}"]}
-    q = bone("wave", "root", (0, 0, 0)); hoop(q, (0, 1.6, 0), 40, 4.4, 3.0, "sun", 40); hoop(q, (0, 1.2, 0), 35.4, 2.6, 2.0, "amber", 40); hoop(q, (0, 2.2, 0), 43, 1.8, 2.4, "white", 40); g = f"math.max(0.001, (0.2 + 1.65 * {up(0.02, 0.7)}) * {show(0.02, 0.8)})"; mo[q] = {"scale": [g, f"math.max(0.01, 1.4 * {gone(0.2, 0.78)})", g]}
     shards(mo, 22, ("stone", "sun", "char", "amber"), 16, 78, 58, 0.02, 1.15, 12, (2.0, 5.2), long=1.2)
     return mo
 MODELS["judge_bolt"] = dict(MODELS["sky_bolt"], mats={"white": ramp5("fff4c8", "fffbe6", "ffffff", "ffffff", "ffffff"), "cyan": ramp5("ffc23c", "ffd468", "ffe696", "fff4c4", "fffce8"), "blue": ramp5("d8780c", "ee951c", "ffb234", "ffcb66", "ffe4a4"), "violet": ramp5("ff9c28", "ffb450", "ffcc7c", "ffe2ac", "fff4d8"), "char": ramp5("120c06", "1e140a", "2e2012", "46321e", "684c30")})
@@ -387,7 +360,6 @@ def night_hands():
                 d = unit(d + P(-0.34, -0.08, 0)) if not th else unit(d + P(-0.4, 0, 0.3))
         mo[A] = {"position": [f"{sg * -11} * {g}", f"-112 * (1 - {up(0.03, 0.36, 0.05)}) - 122 * (1 - {go})", 0], "rotation": [0, 0, f"{sg * 13} * (1 - {g}) + {-sg * 9} * {g}"], "scale": show(0.03, 2.35)}; mo[H] = {"rotation": [0, 0, f"{sg * 12} * (1 - {g}) + {-sg * 16} * {g}"]}
     P_ = bone("pool", "root", (0, 0, 0)); [hoop(P_, (0, 0.4 + 0.12 * k, 0), 78 - 11 * k, 11.6, 0.9, "void" if k % 2 == 0 else "ink", 40) for k in range(7)]; g = f"math.max(0.001, {up(0, 0.3)} * {gone(1.95, 2.45)})"; mo[P_] = {"scale": [g, 1, g]}
-    b = bone("whorl", "root", (0, 0, 0)); [hoop(b, (0, 1.4, 0), 70 - 12 * k, 2.6, 0.9, ("vein", "blood", "smoke")[k % 3], 14, k * 73 + q * 180, k * 73 + q * 180 + 120, taper=True) for k in range(5) for q in (0, 1)]; mo[b] = {"rotation": [0, f"-{T} * 170", 0], "scale": [g, 1, g]}
     X = bone("burst", "root", (0, 40, 0)); rays(X, (0, 40, 0), 14, 52, 6, ("eye", "glow", "blood", "vein"), -0.2, 5, 0.8); ball(X, (0, 40, 0), 9, "glow", 5, 6); mo[X] = {"scale": f"math.max(0.001, {up(shut - 0.02, shut + 0.1, 0.3)} * {gone(shut + 0.12, shut + 0.45)})"}
     for k in range(8): a = k * 45 + 20; q = circle(a) * 66; b = bone(f"tend{k}", "root", q); _tendril(b, q, circle(a) * 0.5 + Y, 34 + 7 * (k % 3), 5.6, wide=np.cross(circle(a), Y)); mo[b] = {"rotation": [f"15 * math.sin({T} * 230 + {k * 57})", 0, f"15 * math.cos({T} * 200 + {k * 91})"], "scale": f"math.max(0.001, {up(0.1, 0.4)} * {gone(1.7, 2.2)})"}
     shards(mo, 14, ("blood", "ink", "smoke"), 14, 62, 30, shut, 1.5, 13, (2.0, 4.6), y=38); return mo
@@ -411,15 +383,24 @@ def _head(b, J, s, C=(0, 0, 0), wide=1.0):
 
 @model("levi_jaws", 1.5, LV, lit=LVL)
 def levi_jaws():
-    """The Leviathan's head and nothing more of it, out of black water: it comes on with its mouth wide, and the mouth shuts."""
-    mo = {}; bone("root", None, (0, 0, 0)); s = 1.75; C = V(0, 20, 14); H = bone("head", "root", C + [0, 0, 8]); U = bone("upper", H, C + [0, -2, 6]); J = bone("jaw", H, C + [0, -4, 6]); _head(U, J, s, C); t = 0.3
-    for i in range(6): g = 1 - 0.1 * i; z = C[2] + 13 + 9 * i; b = bone(f"neck{i}", H, (0, 20, z)); y = 20 + 1.6 * s - 2.4 * i; box(b, (0, y, z), (16 * g, 11 * g, 12), pitch(-8), "scute"); box(b, (0, y + 1, z), (11 * g, 15 * g, 12), pitch(-8), "scute"); box(b, (0, y - 6 * g, z), (11 * g, 5 * g, 12), pitch(-8), "belly"); spike(b, (0, y + 7 * g, z), (0, 1, 0.9), 12 * g, 5, ("ink", "jade", "pale"), n=4); [box(b, (e * 8 * g, y + 1, z + q), (2.0, 7 * g, 5.4), yaw(-9 * e), "moss" if q > 0 else "ink") for e in (1, -1) for q in (-3, 3)]; mo[b] = {"scale": f"math.max(0.001, {gone(0.55 + 0.06 * (5 - i), 1.0 + 0.05 * (5 - i))})", "position": [f"2 * math.sin({T} * 600 - {i * 50})", 0, 0]}
-    op = f"({up(0.02, 0.16)} * (1 - {lin(t - 0.07, t)}))"; mo[U] = {"rotation": [f"-46 * {op}", 0, 0]}; mo[J] = {"rotation": [f"44 * {op}", 0, 0]}
-    mo[H] = {"position": [0, f"-9 * (1 - {up(0, 0.2)}) + 3 * math.sin(180 * {lin(t, t + 0.16)})", f"50 - 50 * {up(0, t)} + 34 * (1 - {gone(0.75, 1.4)})"], "scale": f"math.max(0.001, {up(0, 0.1, 0.1)} * {gone(0.9, 1.4)})", "rotation": [f"math.sin({T} * 2600) * 2.4 * {show(t, 0.6)}", 0, f"math.sin({T} * 1300) * 7 * {show(t, 0.7)}"]}
-    for k in range(14): a = k * 360 / 14; u = circle(a); p = V(u[0] * 19, 0, 10 + u[2] * 26); b = bone(f"spl{k}", "root", p); L = 22 + 8 * (k % 3); chain(b, p, u * 0.6 + Y, np.cross(u, Y), (7.4, 6, 4.2, 2), (3.4, 2.8, 2, 1), [L * 0.32] * 4, 0, 16, ("water", "water", "moss", "foam")); q = 0.02 * (k % 5); mo[b] = {"scale": [f"math.max(0.001, {up(q, q + 0.12)} * {gone(0.5, 0.95)})", f"math.max(0.001, {up(q, q + 0.24)} * {gone(0.36, 0.95)})", f"math.max(0.001, {up(q, q + 0.12)} * {gone(0.5, 0.95)})"]}
-    P = bone("pool", "root", (0, 0, 8)); [hoop(P, (0, 0.5, 8), 32 - 7 * k, 7.4, 0.9, ("foam", "water", "ink", "water", "ink")[k], 26) for k in range(5)]; g = f"math.max(0.001, {up(0, 0.2)} * {gone(0.9, 1.4)})"; mo[P] = {"scale": [g, 1, g]}
-    X = bone("snap", "root", C + V(0, -4, -26)); rays(X, C + V(0, -4, -26), 12, 34, 5, ("pale", "jade", "jade", "moss"), -0.3, 6, 0.9); mo[X] = {"scale": f"math.max(0.001, {up(t - 0.01, t + 0.08, 0.3)} * {gone(t + 0.08, t + 0.34)})"}
-    shards(mo, 14, ("jade", "foam", "moss"), 12, 48, 34, t, 1.1, 21, (1.8, 3.8), y=18, long=1.2); return mo
+    """The Leviathan out of the ground as out of black water: neck and all it heaves up, draws back with its mouth wide, strikes down before the wielder, and the mouth shuts."""
+    mo = {}; bone("root", None, (0, 0, 0)); s = 1.75; C = V(0, 26, 6); t = 0.34; A = bone("base", "root", (0, 0, 62)); N = bone("neck", A, (0, 46, 58)); H = bone("head", N, C + [0, 2, 12]); U = bone("upper", H, C + [0, -2, 6]); J = bone("jaw", H, C + [0, -4, 6]); _head(U, J, s, C)
+    P = D.spline([C + V(0, 1, 9), (0, 37, 27), (0, 54, 40), (0, 58, 56), (0, 42, 68), (0, 16, 70), (0, -26, 66)], 19)
+    for k in range(18):
+        f = k / 17; b = N if P[k][2] < 50 and k < 9 else A; d = P[k + 1] - P[k]; l = float(np.linalg.norm(d)) * 1.36; g = 15 + 8 * f; F = frame_of(d, X_); c = (P[k] + P[k + 1]) / 2; up_ = F[:, 1] if F[1, 1] + 0.7 * F[2, 1] > 0 else -F[:, 1]
+        for e, h, m in ((1.0, 0.60, "scute"), (0.78, 0.92, "scute" if k % 2 else "ink"), (0.5, 1.06, "ink")): box(b, c, (g * e, g * h, l), F, m)
+        box(b, c - up_ * g * 0.5, (g * 0.62, g * 0.16, l * 0.86), F, "belly"); spike(b, c + up_ * g * 0.42, up_ + unit(d) * 0.6, g * (1.15 - 0.3 * (k % 2)), g * 0.34, ("ink", "scute", "jade", "pale"), n=4, t=0.45)
+        for sg in (1, -1):
+            box(b, c + X_ * sg * g * 0.47 + up_ * g * 0.1, (g * 0.13, g * 0.36, l * 0.8), F @ pitch(12), "jade" if k % 4 == 0 else "moss")
+            if k % 3 == 1: fin(b, c + X_ * sg * g * 0.42, X_ * sg + unit(d) * 0.9 + up_ * 0.25, g * 1.25, g * 0.7, ("scute", "moss", "jade", "pale"), 5 * sg, n=6, wide=F[:, 2])
+    back = f"({up(0, 0.2)} * (1 - {lin(t - 0.10, t)}))"; ho = lin(t - 0.10, t); op = f"({up(0.03, 0.17)} * (1 - {lin(t - 0.05, t + 0.02)}))"; mo[U] = {"rotation": [f"-40 * {op}", 0, 0]}; mo[J] = {"rotation": [f"40 * {op}", 0, 0]}
+    mo[A] = {"position": [0, f"-96 * (1 - {up(0, 0.22, 0.05)}) - 96 * {lin(0.95, 1.42)} * {lin(0.95, 1.42)}", 0], "rotation": [f"-20 * {back} + 7 * {show(t, 9)} * {gone(t, t + 0.35)}", f"4 * math.sin({T} * 200)", 0]}
+    mo[N] = {"rotation": [f"-32 * {back}", 0, 0]}; mo[H] = {"rotation": [f"14 * {back} + math.sin({T} * 2600) * 2.2 * {show(t, 0.62)}", 0, f"math.sin({T} * 1300) * 8 * {show(t, 0.75)}"]}
+    r = np.random.default_rng(8)
+    for k in range(15):                                             # the water it comes out of, thrown up in claws; no ring of it lies on the ground
+        a = k * 24 + r.uniform(-6, 6); u = circle(a); p = V(u[0] * 23, -2, 66 + u[2] * 21); b = bone(f"spl{k}", "root", p); L = r.uniform(22, 38); w = r.uniform(8, 12); chain(b, p, u * 0.25 + Y, np.cross(u, Y), [w * v for v in (1, 0.94, 0.8, 0.6, 0.32)], [w * v for v in (0.5, 0.42, 0.34, 0.26, 0.16)], [L * 0.27] * 5, 0, 17, ("ink", "water", "moss", "jade" if k % 3 == 0 else "foam", "foam")); q = 0.02 * (k % 5); mo[b] = {"position": [0, f"-46 * (1 - {up(q, q + 0.2, 0.15)} + {lin(0.55, 1.05)} * {lin(0.55, 1.05)})", 0]}
+    X = bone("snap", "root", C + V(0, -6, -28)); rays(X, C + V(0, -6, -28), 12, 34, 5, ("pale", "jade", "jade", "moss"), -0.3, 6, 0.9); mo[X] = {"scale": f"math.max(0.001, {up(t - 0.01, t + 0.08, 0.3)} * {show(t - 0.01, t + 0.24)})"}
+    shards(mo, 22, ("jade", "foam", "moss"), 12, 58, 40, t, 1.2, 21, (2.0, 4.4), y=16, long=1.2); return mo
 
 @model("leviathan", 14.0, {k: v for k, v in LV.items() if k not in ("water", "foam")}, lit=LVL, pale=("belly",))
 def leviathan():
@@ -441,26 +422,8 @@ def leviathan():
     h = bone("head", "skin0", (0, 0, 2)); jw = bone("jaw", h, (0, -1.8, 1)); _head(h, jw, 0.92, (0, 0, -2)); mo[jw] = {"rotation": [f"{PR('gape')} * 40", 0, 0]}; mo[h] = {"rotation": [f"-{PR('gape')} * 20", 0, 0]}
     return mo
 
-@model("abyss_maw", 4.4, LV, lit=LVL)
-def abyss_maw():
-    """A whirlpool of black water with a mouth at the bottom of it: arms of venom wound in to the middle, everything on it going round and down; then teeth stand up all round the rim, and it closes."""
-    mo = {}; bone("root", None, (0, 0, 0)); shut = 3.3; r = np.random.default_rng(15); GO = gone(3.75, 4.3); g = f"math.max(0.001, {up(0, 0.5, 0.05)} * {GO})"
-    for j in range(7):                                                                 # the funnel: rings, the outer ones heaped up, each quicker than the last
-        R = 84 - 11.5 * j; b = bone(f"whirl{j}", "root", (0, 0, 0)); y = 9.0 * math.exp(-j * 0.55) + 0.7; m = ("water", "scute", "water", "ink", "scute", "ink", "ink")[j]; hoop(b, (0, y * 0.5, 0), R, 12.2, y, m, 40 - 3 * j, phase=7 * j)
-        for q in range(3): a = q * 120 + 47 * j; hoop(b, (0, y + 0.5, 0), R + 2, 2.8 - 0.2 * j, 1.2, "foam" if j < 2 else "jade" if j % 2 else "moss", 11, a, a + 74, taper=True); hoop(b, (0, y + 0.4, 0), R - 4, 1.7, 1.0, "moss" if j % 2 else "jade", 9, a + 50, a + 104, taper=True)
-        mo[b] = {"rotation": [0, f"-{T} * {70 + 52 * j}", 0], "scale": [g, f"math.max(0.01, {up(0.1, 0.6)} * {GO} * (1 + 0.12 * math.sin({T} * 400 + {j * 60})))", g]}
-    for i in range(5): b = bone(f"arm{i}", "root", (0, 0, 0)); P = [circle(i * 72 + a) * (82 - 70 * (a / 190) ** 0.85) + [0, 8.0 * math.exp(-a / 45) + 2.2, 0] for a in range(0, 191, 19)]; rod(b, P, 22, (5.4, 1.6), (1.8, 1.0), Y if 0 else V(0, 0.01, 1), ("foam",) * 3 + ("pale",) * 4 + ("jade",) * 9 + ("moss",) * 6, 0.35); mo[b] = {"rotation": [0, f"-{T} * 165", 0], "scale": [g, f"math.max(0.01, {GO})", g]}
-    W0 = bone("well", "root", (0, 0, 0)); disc(W0, (0, 1.6, 0), 12, 1.4, "ink", 7); disc(W0, (0, 2.6, 0), 8, 0.8, "mouth", 6); disc(W0, (0, 3.1, 0), 4.4, 0.8, "ink", 6); hoop(W0, (0, 2.6, 0), 13, 2.0, 1.8, "jade", 20); mo[W0] = {"rotation": [0, f"-{T} * 400", 0], "scale": [g, 1, g]}
-    for i in range(14):                                                                # the teeth, two ranks, gums of black hide at their feet
-        big = i % 2 == 0; a = i * 360 / 14; u = circle(a); p = u * (70 if big else 60); b = bone(f"tooth{i}", "root", p); L = 66 if big else 44; n = 8; chain(b, p - [0, 5, 0], u * 0.42 + Y, np.cross(u, Y), [(13.5 if big else 10) * (1 - (k / n) ** 1.6) + 0.8 for k in range(n)], [(9.5 if big else 7) * (1 - (k / n) ** 1.6) + 0.8 for k in range(n)], [L / n * 1.3] * n, 0, -9, ("belly", "claw", "claw", "claw", "claw", "claw", "claw", "pale"))
-        box(b, p + [0, 2, 0], (19 if big else 14, 11, 13), np.stack([np.cross(Y, u), Y, u], axis=1), "scute"); box(b, p + [0, 5, 0], (15 if big else 11, 11, 10), np.stack([np.cross(Y, u), Y, u], axis=1) @ pitch(12), "mouth"); chain(b, p + u * 6, u + Y * 0.8, np.cross(u, Y), (8, 6, 4, 1.4), (2, 1.6, 1.2, 0.7), (8, 7, 6, 5), 0, 8, ("scute", "moss", "jade", "pale"))
-        s = 1.9 + 0.05 * (i * 3 % 7); c = lin(shut - 0.2, shut); mo[b] = {"position": [f"{-u[0] * 26:.1f} * {c} * {c}", f"-{L + 14} * (1 - {up(s, s + 0.4, 0.1)}) - {L + 14} * (1 - {gone(3.7, 4.2)})", f"{-u[2] * 26:.1f} * {c} * {c}"], "rotation": [f"{-u[2] * 44:.1f} * {c} * {c}", 0, f"{-u[0] * 44:.1f} * {c} * {c}"], "scale": show(s, 4.25)}
-    for k in range(12): a = k * 137.5; p = circle(a) * (30 + 4.2 * k) + [0, 9, 0]; w = bone(f"way{k}", "root", (0, 0, 0)); b = bone(f"bub{k}", w, p); s_ = r.uniform(2, 4.4); ball(b, p, s_, ("jade", "foam", "moss")[k % 3], 4, 5); ph = f"math.mod({T} * 0.7 + {k * 0.29 % 1:.2f}, 1)"; mo[w] = {"rotation": [0, f"-{T} * 150 - 120 * {ph}", 0], "scale": f"math.max(0.001, 1.1 - 0.85 * {ph})"}; mo[b] = {"position": [0, f"16 * math.sin(180 * {ph})", 0], "scale": f"math.max(0.001, math.sin(180 * {ph}) * {gone(3.1, 3.4)})"}
-    X = bone("snap", "root", (0, 34, 0)); rays(X, (0, 34, 0), 16, 72, 7, ("pale", "jade", "jade", "moss"), 0.0, 6, 0.9); mo[X] = {"scale": f"math.max(0.001, {up(shut - 0.02, shut + 0.1, 0.25)} * {gone(shut + 0.12, shut + 0.5)})"}
-    shards(mo, 24, ("jade", "foam", "scute", "pale"), 24, 88, 66, shut, 4.35, 31, (2.2, 5.0), long=1.2, y=20); return mo
-
 # ================================================================ 발뭉
-BL = {**WEAPONS["balmung"]["mats"], "white": ramp5("fff0c0", "fff8dc", "ffffff", "ffffff", "ffffff"), "clot": ramp5("2c0208", "46040e", "6c0a18", "981a28", "cc3a3e"), "ruby": ramp5("a80a1c", "d01a2a", "f03c40", "ff7468", "ffc0b0"), "bone": ramp5("8a7458", "b29a76", "d6c29c", "f0e2c2", "fffaec"), "amber": ramp5("c06a10", "e08c1c", "fcb034", "ffd068", "ffeeb4")}
+BL = {**WEAPONS["balmung"]["mats"], "hide": ramp5("120308", "24060e", "3a0a16", "5a1220", "8c2830"), "white": ramp5("fff0c0", "fff8dc", "ffffff", "ffffff", "ffffff"), "clot": ramp5("2c0208", "46040e", "6c0a18", "981a28", "cc3a3e"), "ruby": ramp5("a80a1c", "d01a2a", "f03c40", "ff7468", "ffc0b0"), "bone": ramp5("8a7458", "b29a76", "d6c29c", "f0e2c2", "fffaec"), "amber": ramp5("c06a10", "e08c1c", "fcb034", "ffd068", "ffeeb4")}
 BLL = ("blood", "sun", "white", "ruby", "amber")
 @model("drake_blade", 9.0, tinted(BL, "ffcf60", 0.16), lit=BLL)
 def drake_blade():
@@ -488,31 +451,71 @@ def drake_wings():
     mo["root"] = {"scale": f"math.max(0.001, {up(0, 0.4, 0.1)})"}; return mo
 
 def _skull(b, J, s, C):
-    """A dragon's skull, looking down -z."""
-    C = np.asarray(C, float); q = lambda x, y, z: C + V(x, y, z) * s; B = lambda bb, x, y, z, sz, m, R=I3: box(bb, q(x, y, z), V(*sz) * s, R, m)
-    for x, y, z, sz, m, a in ((0, 3, 3, (11, 8, 9), "bone", 0), (0, 4.4, -2, (9, 7, 9), "bone", -8), (0, 2.6, -9, (7.4, 5, 9), "bone", -12), (0, 1.4, -16.5, (6.4, 4, 8), "bone", -6), (0, 1.2, -21.6, (5.2, 3.6, 4), "bone", -4), (0, 5.4, -8, (2.4, 2.0, 16), "gold", -13), (0, 1.0, 2, (8, 6, 8), "clot", 0)): B(b, x, y, z, sz, m, pitch(a))
+    """The living head of the dragon Balmung slew, looking down -z: a long wedge plated in black and blood, narrow eyes alight under swept brows, horns that run back and up."""
+    C = np.asarray(C, float); q = lambda x, y, z: C + V(x, y, z) * s; B = lambda bb, x, y, z, sz, m, R=I3: box(bb, q(x, y, z), V(*sz) * s, R, m); ip = lambda z, v: float(np.interp(-z, [-9, -5, 0, 4, 8, 12, 16, 20, 24, 27], v))
+    Wd = (7.4, 10.0, 11.2, 10.2, 8.2, 6.8, 6.0, 5.6, 4.8, 2.8); Tp = (6.4, 8.0, 8.8, 7.8, 5.6, 4.4, 3.9, 4.0, 3.4, 1.0); Bt = (-2.4, -1.6, -0.6, -0.4, -0.4, -0.4, -0.5, -0.8, -1.4, -2.6)
+    for k in range(13):                                             # the upper head: slice by slice, broad below and narrow above, each following its slope
+        z = 7.6 - 2.7 * k; w, t, u = ip(z, Wd), ip(z, Tp), ip(z, Bt); a = math.degrees(math.atan2(ip(z + 1.4, Tp) - ip(z - 1.4, Tp), 2.8)); h = t - u
+        B(b, 0, u + h * 0.30, z, (w, h * 0.60, 3.3), "hide"); B(b, 0, u + h * 0.5, z, (w * 0.80, h * 0.86, 3.3), "blood", pitch(a * 0.5)); B(b, 0, t - 0.5, z, (w * 0.50, 1.6, 3.6), "hide" if k % 2 else "blood", pitch(a))
+        if k < 11: B(b, 0, t + 0.5, z + 0.5, (w * 0.20, 1.5, 3.0), "ruby" if k % 2 else "blood", pitch(a + 12))
+        for sg in (1, -1): B(b, sg * w * 0.47, u + 0.5, z, (0.9, 1.3, 3.2), "bone" if k > 3 else "blood")                  # (the lip)
     for sg in (1, -1):
-        B(b, 4.8 * sg, 4.0, -3.4, (2.6, 4.2, 5.4), "clot", yaw(-7 * sg)); B(b, 5.4 * sg, 3.8, -3.8, (1.8, 2.4, 3.0), "ruby", yaw(-7 * sg)); B(b, 5.8 * sg, 3.8, -4.0, (1.5, 1.1, 1.3), "white", yaw(-7 * sg)); B(b, 4.8 * sg, 6.8, -3.6, (3.0, 1.8, 7.6), "gold", pitch(-16) @ yaw(-8 * sg)); B(b, 4.6 * sg, 0.4, -2, (2.0, 2.4, 9), "bone", yaw(-6 * sg)); B(b, 1.8 * sg, 2.4, -22.4, (1.4, 1.5, 2.2), "clot")
-        spike(b, q(3.6 * sg, 6.6, 3), (0.42 * sg, 0.72, 1), 31 * s, 5.4 * s, ("gold", "bone", "bone", "bone", "sun"), n=9, bend=0, curl=-4 * sg, t=0.95); spike(b, q(5.2 * sg, 4.0, 5), (0.9 * sg, 0.25, 1), 20 * s, 4.2 * s, ("gold", "bone", "bone", "sun"), n=7, t=0.95); [spike(b, q(5.4 * sg, 0.6 - 1.6 * k, 4), (1 * sg, -0.25 - 0.3 * k, 0.8), (12 - 2 * k) * s, 3 * s, ("bone", "bone", "sun"), n=5) for k in range(3)]
-        for k in range(8): L = (6.2, 4.0, 5.2, 3.4, 4.2, 3.0, 3.4, 2.6)[k]; z = -22 + 2.7 * k; x = sg * (2.0 + 0.26 * k); spike(b, q(x, -0.4, z), (0.06 * sg, -1, 0.12), L * s, 1.7 * s, "bone", n=3, t=0.9); spike(J, q(x, -3.6, z + 1.3), (0.1 * sg, 1, 0.08), L * 0.85 * s, 1.5 * s, "bone", n=3, t=0.9)
-        B(J, 3.2 * sg, -4.4, -9, (1.9, 2.8, 22), "bone", yaw(5 * sg)); B(J, 4.6 * sg, -1.6, 2.4, (2.2, 7, 5), "bone", pitch(10)); spike(J, q(2.2 * sg, -5.4, -17), (0.3 * sg, -1, 0.7), 7 * s, 2.4 * s, ("bone", "sun"), n=4)
-    B(J, 0, -4.8, -19, (4.6, 2.2, 5), "bone"); B(J, 0, -4.2, -9, (4.6, 0.8, 16), "clot")
+        for k in range(4): spike(b, q((2.0 + 0.95 * k) * sg, 5.2 + 0.95 * k, -9.4 + 2.6 * k), (0.30 * sg, 0.34 + 0.05 * k, 1), (9 + 2.4 * k) * s, (3.0 + 0.3 * k) * s, ("hide", "blood", "gold", "sun"), n=4, t=0.62)       # the brow, plate on plate, running back into the horns
+        B(b, 4.35 * sg, 4.0, -5.8, (2.0, 2.6, 6.8), "hide", yaw(-13 * sg) @ pitch(-17)); B(b, 4.85 * sg, 3.95, -6.0, (1.5, 1.15, 5.2), "amber", yaw(-13 * sg) @ pitch(-17)); B(b, 5.05 * sg, 3.85, -6.5, (1.4, 0.8, 2.4), "white", yaw(-13 * sg) @ pitch(-17))
+        B(b, 2.0 * sg, 3.3, -23.6, (1.9, 1.7, 3.2), "blood", yaw(12 * sg)); B(b, 2.5 * sg, 2.8, -24.6, (1.3, 0.9, 1.6), "hide", yaw(12 * sg))
+        rod(b, [q(3.6 * sg, 7.4, 3), q(6.0 * sg, 10.6, 11), q(8.4 * sg, 12.4, 22), q(9.0 * sg, 16.4, 33), q(7.0 * sg, 23.0, 41)], 13, (4.8 * s, 0.7 * s), (4.6 * s, 0.7 * s), X_, ("hide", "hide", "hide", "blood", "hide", "bone", "bone", "bone", "bone", "gold", "gold", "sun", "sun"), 0.3)
+        rod(b, [q(5.0 * sg, 4.4, 5), q(8.6 * sg, 5.0, 12), q(11.2 * sg, 7.4, 20), q(11.8 * sg, 11.4, 26)], 8, (3.4 * s, 0.6 * s), (3.0 * s, 0.6 * s), X_, ("hide", "hide", "bone", "bone", "bone", "gold", "sun", "sun"), 0.3)
+        for k in range(4): spike(b, q((5.0 - 0.2 * k) * sg, 1.6 - 1.7 * k, 5.4 - 0.6 * k), (0.72 * sg, 0.10 - 0.24 * k, 1), (13.5 - 2.4 * k) * s, (3.2 - 0.3 * k) * s, ("hide", "blood", "ruby", "gold"), n=5, curl=4 * sg, t=0.5)     # a ruff behind the jaw
+        B(b, 5.2 * sg, 0.6, 1.0, (1.8, 5.0, 8.4), "blood", yaw(-7 * sg)); B(b, 5.9 * sg, 1.4, 2.2, (1.2, 3.2, 5.0), "hide", yaw(-12 * sg))
+        for k, (z, L) in enumerate(((-24.6, 3.6), (-21.8, 7.0), (-18.6, 3.2), (-15.6, 4.6), (-12.6, 2.8), (-9.8, 3.4), (-7.2, 2.2))): spike(b, q(sg * (ip(z, Wd) * 0.44), ip(z, Bt) + 0.3, z), (0.05 * sg, -1, 0.22), L * s, (1.2 + 0.09 * L) * s, ("bone", "white"), n=3, bend=0, t=0.9)
+        for k, (z, L) in enumerate(((-23.4, 5.6), (-20.0, 2.8), (-17.0, 3.8), (-14.0, 2.4), (-11.0, 2.8), (-8.2, 1.9))): spike(J, q(sg * (ip(z, Wd) * 0.36), -4.6, z), (0.05 * sg, 1, 0.16), L * s, (1.1 + 0.08 * L) * s, ("bone", "white"), n=3, t=0.9)
+        for k in range(8): z = 3.0 - 3.5 * k; B(J, sg * (ip(z, Wd) * 0.36), -5.6 + 0.10 * k, z, (1.8, 3.4 - 0.14 * k, 3.9), "hide" if k % 2 else "blood"); B(J, sg * (ip(z, Wd) * 0.40), -4.4 + 0.05 * k, z, (0.8, 0.9, 3.8), "bone" if k > 2 else "hide")
+        for k in range(3): spike(J, q((3.6 - 0.8 * k) * sg, -7.0, -2 - 7.6 * k), (0.4 * sg, -0.7, 1), (8.4 - 1.5 * k) * s, (2.4 - 0.3 * k) * s, ("hide", "blood", "gold"), n=4)
+    for k in range(8): z = 3.0 - 3.5 * k; B(J, 0, -6.7 + 0.16 * k, z, (ip(z, Wd) * 0.62, 1.7, 3.9), "amber" if k % 2 else "bone"); B(J, 0, -5.4, z, (ip(z, Wd) * 0.6, 0.8, 3.8), "hide")
+    B(J, 0, -5.4, -25.4, (3.4, 2.6, 2.6), "blood"); spike(J, q(0, -6.4, -24.6), (0, -1, 0.35), 5.4 * s, 2.2 * s, ("blood", "gold", "sun"), n=4); chain(J, q(0, -4.6, -3), (0, 0.1, -1), X_, [v * s for v in (3.0, 2.8, 2.2, 1.0)], [v * s for v in (1.2, 1.0, 0.9, 0.6)], [5.0 * s] * 4, 0, 9, ("ruby", "ruby", "amber", "white")); B(b, 0, -1.0, -9, (4.6, 0.8, 26), "ruby")
+def _neck(b, pts, n, w, seed=0):
+    """Its neck along `pts`, from the head down: round and plated, gold scutes before, a comb of spines behind."""
+    P = D.spline(pts, n + 1)
+    for k in range(n):
+        f = k / (n - 1); d = P[k + 1] - P[k]; l = float(np.linalg.norm(d)) * 1.34; g = w * (0.62 + 0.55 * f); F = frame_of(d, X_); c = (P[k] + P[k + 1]) / 2; back = F[:, 1] if F[2, 1] > 0 else -F[:, 1]
+        for e, h, m in ((1.0, 0.62, "hide"), (0.78, 0.92, "blood"), (0.5, 1.08, "hide")): box(b, c, (g * e, g * h, l), F, m)
+        box(b, c - back * g * 0.50, (g * 0.62, g * 0.16, l * 0.86), F, "amber" if k % 2 else "bone")
+        for sg in (1, -1): box(b, c + X_ * sg * g * 0.47 + back * g * 0.12, (g * 0.12, g * 0.36, l * 0.8), F @ pitch(12), "ruby" if k % 3 == 0 else "blood")
+        if k % 2 == 0: spike(b, c + back * g * 0.45, back - unit(d) * -0.55, g * (1.0 + 0.25 * math.sin(math.pi * f)), g * 0.32, ("hide", "blood", "gold", "sun"), n=4, t=0.6)
+        if k % 2: [spike(b, c + X_ * sg * g * 0.36 + back * g * 0.34, back + X_ * sg * 0.8 + unit(d) * 0.4, g * 0.6, g * 0.22, ("hide", "blood", "gold"), n=3) for sg in (1, -1)]
 
 @model("drake_skull", 2.3, BL, lit=BLL)
 def drake_skull():
-    """The skull of the dragon Balmung slew, risen in a storm of its own blood: it rears, its jaw falls open, light roars out of it, and it breaks up into rubies."""
-    mo = {}; bone("root", None, (0, 0, 0)); s = 2.0; C = V(0, 40, 6); H = bone("skull", "root", C); J = bone("jaw", H, C + V(0, -4, 6)); _skull(H, J, s, C); t = 0.42; z = lin(1.6, 2.25)
-    mo[H] = {"position": [0, f"-46 * (1 - {up(0, 0.34, 0.08)}) + 16 * {z}", f"-8 * {up(t, t + 0.2)}"], "rotation": [f"-24 * {up(0.05, 0.3)} * (1 - {lin(t - 0.06, t + 0.08)}) + math.sin({T} * 2400) * 2 * {show(t, 1.1)}", 0, 0], "scale": f"math.max(0.001, {up(0, 0.2, 0.1)} * (1 - {z} * {z}))"}; mo[J] = {"rotation": [f"6 + 36 * {up(t - 0.06, t + 0.08, 0.2)} * {gone(1.1, 1.5)}", 0, 0]}
-    R = bone("roar", "root", (0, 38, -22))
-    for j in range(5): b = bone(f"wave{j}", R, (0, 38, -30)); hoop(b, (0, 38, -30), 12 + 4 * j, 2.6 - 0.3 * j, 2.0, ("white", "sun", "ruby", "amber", "blood")[j], 24, F=UPR); a = t + 0.07 * j; mo[b] = {"position": [0, 0, f"-{52 + 6 * j} * {lin(a, a + 0.5)}"], "scale": f"math.max(0.001, (0.5 + 1.1 * {lin(a, a + 0.5)}) * {show(a, a + 0.5)} * {gone(a + 0.2, a + 0.5)})", "rotation": [0, 0, f"{T} * {(-1) ** j * 160}"]}
-    b = bone("breath", R, (0, 36, -26)); [chain(b, (0, 36, -26), V(0.28 * math.cos(k * 0.785), 0.28 * math.sin(k * 0.785), -1), V(-math.sin(k * 0.785), math.cos(k * 0.785), 0), (6, 6.4, 5, 2), (2.0, 1.8, 1.4, 0.8), (17, 16, 15, 12), 5, 0, ("white", "sun", "ruby", "blood")) for k in range(8)]; mo[b] = {"scale": [f"math.max(0.001, {up(t, t + 0.12)} * {gone(0.95, 1.35)})", f"math.max(0.001, {up(t, t + 0.12)} * {gone(0.95, 1.35)})", f"math.max(0.001, {up(t, t + 0.2)})"], "rotation": [0, 0, f"{T} * 260"]}
-    for i in range(3): b = bone(f"coil{i}", "root", (0, 0, 0)); P = [circle(i * 120 + k * 24) * (31 - 0.5 * k) + [0, 1 + 3.4 * k, 6] for k in range(20)]; rod(b, P, 20, (6.6, 1.2), (2.6, 0.9), Y, ("clot",) * 6 + ("blood",) * 7 + ("ruby",) * 7, 0.35); mo[b] = {"rotation": [0, f"-{T} * 260", 0], "scale": [f"math.max(0.001, {up(0, 0.25)} * (1 + 0.5 * {lin(1.0, 1.7)}) * {gone(1.1, 1.7)})", f"math.max(0.001, {up(0, 0.4)})", f"math.max(0.001, {up(0, 0.25)} * (1 + 0.5 * {lin(1.0, 1.7)}) * {gone(1.1, 1.7)})"]}
-    shards(mo, 22, ("ruby", "bone", "amber", "blood"), 14, 60, 34, 1.6, 2.28, 41, (2.4, 5.4), y=44); return mo
+    """The dragon Balmung slew, called up in its own blood: it breaks out of the ground to the breast, throws its wings wide, rears its head and roars, and burns away to red ash."""
+    mo = {}; bone("root", None, (0, 0, 0)); s = 1.7; C = V(0, 88, -8); t = 0.52; bd = bone("body", "root", (0, 0, 30)); N = bone("neck", bd, (0, 34, 30)); H = bone("skull", N, C + V(0, 2, 10)); J = bone("jaw", H, C + V(0, -3, 6) ); _skull(H, J, s, C)
+    _neck(N, [C + V(0, 1, 9), (0, 86, 18), (0, 72, 30), (0, 54, 32), (0, 36, 26), (0, 16, 26)], 14, 17)
+    for y, z, w, h, d, m in ((16, 28, 34, 26, 28, "hide"), (24, 28, 27, 24, 26, "blood"), (10, 24, 26, 26, 24, "hide")): box(bd, (0, y, z), (w, h, d), pitch(-10), m)
+    for k in range(5): box(bd, (0, 32 - 7 * k, 14.6 - 0.8 * k), (16 + 1.4 * k, 6.0, 4), pitch(-14), "amber" if k % 2 else "bone")
+    for sg, nm in ((1, "L"), (-1, "R")):
+        for k in range(3): box(bd, (sg * (15 + 0.6 * k), 24 - 7 * k, 26 + 2 * k), (6, 9, 15), roll(-14 * sg) @ yaw(8 * sg), "blood" if k % 2 == 0 else "hide")
+        A = bone(f"arm{nm}", bd, (sg * 16, 20, 20)); rod(A, [(sg * 16, 22, 22), (sg * 27, 19, 12), (sg * 29, 10, 1), (sg * 27, 3, -5)], 7, (11, 6), (12, 6.4), X_, ("hide", "blood", "hide", "blood", "hide", "blood", "hide"), 0.35); [spike(A, (sg * (27 + k), 20 - 5 * k, 10 - 5 * k), (sg * 0.5, 0.7, 1), 11 - 2 * k, 3.6, ("hide", "blood", "gold"), n=4) for k in range(2)]; box(A, (sg * 27, 3.4, -8), (10, 5.4, 9), I3, "hide")
+        for j in (-1, 0, 1): d = V(sg * 0.05 + j * 0.36, -0.12, -1); p = V(sg * 27 + j * 3.4, 3.6, -11); chain(A, p, d + V(0, 0.4, 0), X_, (3.8, 3.2), (3.8, 3.2), (5, 4.6), 0, 26, ("blood", "hide")); spike(A, p + d * 8.6 + V(0, 2.2, 0), d + V(0, -0.4, 0), 9, 2.9, ("bone", "bone", "sun", "white"), n=5, bend=16)
+        O = V(sg * 13, 32, 36); el = V(sg * 36, 62, 48); wr = V(sg * 58, 92, 44); W0 = bone(f"wing{nm}", bd, O); W2 = bone(f"hand{nm}", W0, el)      # the wings, thrown up and wide behind it
+        rod(W0, [O, (O + el) / 2 + V(sg * -3, 4, 0), el], 7, (8.4, 6.0), (8, 5.6), Z_, ("hide", "blood", "hide", "blood", "hide"), 0.35); rod(W2, [el, (el + wr) / 2 + V(sg * -3, 3, 0), wr], 7, (6.0, 4.2), (5.6, 4), Z_, ("hide", "blood", "hide", "blood", "gold"), 0.35); spike(W2, wr, (sg * -0.2, 1, -0.3), 20, 5, ("gold", "gold", "sun", "white"), curl=sg * 10, n=7); spike(W0, el, (sg * -0.7, 0.7, 0), 13, 4, ("hide", "gold", "sun"), n=5)
+        tips = [V(sg * 104, 108, 50), V(sg * 108, 70, 54), V(sg * 88, 36, 56), V(sg * 56, 14, 54)]
+        for i, e in enumerate(tips): p = wr if i < 3 else el; m = (p + e) / 2 + V(sg * 3, 6, 2); rod(W2, [p, m, e], 10, (3.8, 1.2), (3.6, 1.2), Z_, ("hide", "blood", "hide", "hide", "blood", "hide", "hide", "gold", "gold", "sun"), 0.3); spike(W2, e, e - m, 8, 2.2, ("sun", "white"), n=3)
+        def web(b, p, a, c, n, sag=0.2):
+            for k in range(n):
+                f = (k + 0.5) / n; e = a + (c - a) * f; L = float(np.linalg.norm(e - p)) * (1 - sag * math.sin(math.pi * f)); d = unit(e - p); wd = float(np.linalg.norm(c - a)) / n * 1.12
+                for j in range(4): f0 = 0.05 + 0.237 * j; box(b, p + d * L * (f0 + 0.12), (max(1.4, wd * (f0 + 0.237)), 1.0, L * 0.25), frame_of(d, c - a), ("hide", "hide", "clot", "blood")[j] if (k + j) % 4 else ("hide", "clot", "blood", "ruby")[j])
+        web(W2, wr, tips[0], tips[1], 8); web(W2, wr, tips[1], tips[2], 8); web(W2, wr, tips[2], tips[3], 7); web(W2, tips[3] + V(0, 1, 0), el, wr, 6, 0); web(W0, el, tips[3], V(sg * 12, 14, 40), 7)
+        o = f"(1 - {up(0.18, 0.62, 0.10)})"; fl = f"math.sin({T} * 210)"; mo[W0] = {"rotation": [0, f"{sg} * (6 * {fl} + 38 * {o})", f"{sg} * (5 * {fl} - 46 * {o})"]}; mo[W2] = {"rotation": [0, f"{sg} * (8 * math.sin({T} * 210 - 50) + 44 * {o})", f"{sg} * (5 * math.sin({T} * 210 - 50) - 40 * {o})"]}; mo[A] = {"rotation": [f"-52 * (1 - {up(0.12, 0.40, 0.10)})", 0, 0]}
+    rear = f"{up(0.10, 0.40)} * (1 - {lin(t - 0.06, t + 0.10)})"; mo[bd] = {"position": [0, f"-118 * (1 - {up(0, 0.36, 0.06)})", 0]}
+    mo[N] = {"rotation": [f"-20 * {rear} + 1 * {up(t - 0.04, t + 0.12, 0.2)} + 2.4 * math.sin({T} * 150)", f"3 * math.sin({T} * 130)", 0]}; mo[H] = {"rotation": [f"-16 * {rear} - 7 * {up(t - 0.04, t + 0.12)} + math.sin({T} * 2400) * 1.6 * {show(t, 1.2)}", f"4 * math.sin({T} * 130 - 40)", 0]}; mo[J] = {"rotation": [f"4 + 31 * {up(t - 0.08, t + 0.08, 0.2)} * {gone(1.3, 1.6)}", 0, 0]}
+    br = bone("breath", H, C + V(0, -4, -34)); [chain(br, C + V(0, -4, -34), V(0.34 * math.cos(k * 0.698), 0.34 * math.sin(k * 0.698) - 0.12, -1), V(-math.sin(k * 0.698), math.cos(k * 0.698), 0), (5.6, 7.2, 6.4, 4.4, 1.6), (2.4, 2.4, 2.0, 1.4, 0.8), [L] * 5, 6, 0, ("white", "sun", "amber", "ruby", "blood")) for k, L in enumerate((13, 9, 12, 8, 13, 10, 12, 8, 11))]; g = f"{up(t, t + 0.12)} * {gone(1.15, 1.45)}"; mo[br] = {"scale": [f"math.max(0.001, {g})"] * 3, "rotation": [0, 0, f"14 * math.sin({T} * 1300)"]}
+    r = np.random.default_rng(6)
+    for k in range(18): a = k * 20 + r.uniform(-7, 7); u = circle(a); p = u * V(40, 0, 32) + V(0, -4, 22); b = bone(f"gem{k}", "root", p); L = r.uniform(16, 32); crystal(b, p, u * 0.7 + Y, L, L * 0.30, ("hide", "blood", "ruby"), np.cross(u, Y), 5); q_ = 0.02 + 0.012 * (k * 7 % 9); mo[b] = {"position": [0, f"-34 * (1 - {up(q_, q_ + 0.18, 0.15)})", 0]}
+    shards(mo, 26, ("ruby", "hide", "amber", "blood"), 26, 74, 52, 0.03, 1.2, 41, (2.6, 6.4), y=4); return mo
 
 @model("drake_fall", 2.6, BL, lit=BLL)
 def drake_fall():
     """The dragonslayer's stroke: Balmung as tall as a keep, driven down to the guard's length; the ground cracks gold, and the dragon's blood comes up through it in a crown of rubies."""
-    mo = {}; bone("root", None, (0, 0, 0)); t = 0.26; w = bone("sword", "root", (0, 0, 0)); great(w, "balmung", 1.75, roll(180), (0, 152, 0)); z = lin(1.95, 2.25)
+    mo = {}; bone("root", None, (0, 0, 0)); t = 0.26; w = bone("sword", "root", (0, 0, 0)); great(w, "balmung", 1.75, roll(180), (0, 152, 0)); z = "0"
     mo[w] = {"position": [0, f"{drop(250, 0, t)} + 40 * {z}", 0], "rotation": [f"math.sin({T} * 3000) * 2.0 * {gone(t, 0.6)} * {show(t, 9)}", f"-70 * (1 - {up(0, t)})", 0], "scale": [f"math.max(0.001, 1 - {z} * {z})", f"math.max(0.001, 1 - {z} * {z})", f"math.max(0.001, 1 - {z} * {z})"]}
     a_ = bone("aura", "root", (0, 0, 0)); [box(a_, circle(k * 45) * 17 + [0, 80, 0], (1.7, 150 + 24 * (k % 3), 1.0), np.stack([np.cross(Y, circle(k * 45)), Y, circle(k * 45)], axis=1), ("amber", "sun", "ruby", "sun")[k % 4]) for k in range(8)]; mo[a_] = {"rotation": [0, f"{T} * 200", 0], "scale": [f"math.max(0.001, (0.6 + 0.8 * {up(t, t + 0.5)}) * {show(t, 1.0)})", f"math.max(0.001, {up(t, t + 0.12)} * {gone(0.4, 1.0)})", f"math.max(0.001, (0.6 + 0.8 * {up(t, t + 0.5)}) * {show(t, 1.0)})"]}
     fissures(mo, "crack", 9, 84, 5.2, ("clot", "amber", "white"), t, 2.55, 17); r = np.random.default_rng(3)
@@ -520,13 +523,10 @@ def drake_fall():
         for i in range(n):
             a = i * 360 / n + 19 * j; u = circle(a); p = u * R * r.uniform(0.93, 1.07); b = bone(f"ruby{j}_{i}", "root", p); l = L * r.uniform(0.75, 1.25); sd = np.cross(u, Y); crystal(b, p - [0, 4, 0], u * 0.6 + Y + sd * r.uniform(-0.2, 0.2), l, ww, ("clot", "blood", "ruby") if i % 3 else ("blood", "ruby", "white"), sd, 6); crystal(b, p + sd * 5 - [0, 3, 0], u * 0.9 + Y + sd * 0.5, l * 0.5, ww * 0.6, ("clot", "ruby", "sun"), sd, 4)
             s = t + 0.05 + 0.1 * j + 0.008 * (i * 5 % 7); mo[b] = {"position": [0, f"-{l + 8:.0f} * (1 - {up(s, s + 0.14, 0.2)}) - {l + 8:.0f} * (1 - {gone(1.75 + 0.05 * j, 2.4)})", 0], "scale": show(s, 2.42)}
-    q = bone("wave", "root", (0, 0, 0)); hoop(q, (0, 1.6, 0), 40, 4.6, 3.0, "sun", 40); hoop(q, (0, 1.2, 0), 35, 2.8, 2.0, "blood", 40); hoop(q, (0, 2.0, 0), 43.4, 1.6, 2.4, "white", 40); g = f"math.max(0.001, (0.2 + 1.9 * {up(t, t + 0.7)}) * {show(t, t + 0.78)})"; mo[q] = {"scale": [g, f"math.max(0.01, 1.4 * {gone(t + 0.15, t + 0.76)})", g]}
     shards(mo, 24, ("ruby", "amber", "blood", "sun"), 18, 86, 62, t, 1.4, 19, (2.0, 5.0)); shards(mo, 16, ("sun", "amber", "white", "ruby"), 12, 56, 46, 1.95, 2.58, 20, (2.4, 6.0), y=80); return mo
 
-NAMES = {"tide_crest": ("Tide's Crest", "조류의 물마루"), "tide_shark": ("Shark of the Deep", "심해 상어"), "tide_trident": ("Trident of the Sea", "해신의 삼지창"), "ice_lance": ("Lance of Ice", "빙창"), "ice_prison": ("Gaol of Ice", "얼음 감옥"), "ice_fall": ("Glacier's Tooth", "빙하의 송곳니"),
-         "star_chain": ("Holy Chains", "성스러운 사슬"), "star_sphere": ("Armillary Sphere", "별의 천구"), "star_pillar": ("Pillar of Judgment", "심판의 빛기둥"), "star_seal": ("Seven Stars", "일곱 별자리"), "judge_throw": ("Thrown Judgment", "던져진 심판"), "judge_hammer": ("Hammer of Heaven", "하늘의 망치"), "judge_quake": ("Holy Quake", "성광 진동"), "judge_bolt": ("Golden Lightning", "금빛 벼락"),
-         "night_gate": ("Nightmare's Gate", "악몽의 문"), "night_eye": ("Eye of Dread", "공포의 눈"), "night_wraith": ("Wraith", "원혼"), "night_hands": ("Hands of Night", "악몽의 손"), "levi_jaws": ("Leviathan's Jaws", "레비아탄의 턱"), "abyss_maw": ("Maw of the Abyss", "심연의 아가리"),
-         "drake_blade": ("Balmung's Shade", "발뭉의 환영"), "drake_wings": ("Wings of Blood", "피의 날개"), "drake_skull": ("Dragon's Skull", "용의 해골"), "drake_fall": ("Dragonslayer", "용살검")}
-S.VIEW.update({"tide_crest": (150, 24, 4.6, 14), "tide_shark": (125, 14, 5.2, 0), "tide_trident": (150, 12, 1.55, 90), "ice_lance": (120, 14, 7.0, 0), "ice_prison": (150, 20, 3.0, 34), "ice_fall": (150, 14, 1.7, 80), "star_chain": (150, 20, 5.0, 22), "star_sphere": (150, 12, 5.4, 0), "star_pillar": (150, 10, 1.6, 100), "star_seal": (150, 26, 1.9, 40),
-    "judge_throw": (120, 10, 3.6, 0), "judge_hammer": (110, 10, 1.35, 90), "judge_quake": (150, 26, 2.4, 14), "judge_bolt": (150, 6, 1.6, 110), "night_gate": (160, 8, 3.4, 42), "night_eye": (155, 6, 5.0, -4), "night_wraith": (135, 14, 5.6, 0), "night_hands": (160, 14, 2.1, 50), "levi_jaws": (125, 14, 3.2, 22), "leviathan": (120, 20, 1.4, 0), "abyss_maw": (150, 26, 2.1, 22), "drake_blade": (125, 20, 5.0, 0), "drake_wings": (20, 8, 3.0, 22), "drake_skull": (135, 10, 2.7, 40), "drake_fall": (150, 12, 1.55, 90)})
+NAMES = {"tide_crest": ("Tide's Crest", "조류의 물마루"), "tide_shark": ("Shark of the Deep", "심해 상어"), "tide_trident": ("Trident of the Sea", "해신의 삼지창"), "ice_lance": ("Lance of Ice", "빙창"), "ice_prison": ("Gaol of Ice", "얼음 감옥"), "star_chain": ("Holy Chains", "성스러운 사슬"), "star_sphere": ("Armillary Sphere", "별의 천구"), "star_pillar": ("Pillar of Judgment", "심판의 빛기둥"), "star_seal": ("Seven Stars", "일곱 별자리"), "judge_throw": ("Thrown Judgment", "던져진 심판"), "judge_hammer": ("Hammer of Heaven", "하늘의 망치"), "judge_quake": ("Holy Quake", "성광 진동"), "judge_bolt": ("Golden Lightning", "금빛 벼락"),
+         "night_gate": ("Nightmare's Gate", "악몽의 문"), "night_eye": ("Eye of Dread", "공포의 눈"), "night_wraith": ("Wraith", "원혼"), "night_hands": ("Hands of Night", "악몽의 손"), "levi_jaws": ("Leviathan's Jaws", "레비아탄의 턱"), "drake_blade": ("Balmung's Shade", "발뭉의 환영"), "drake_wings": ("Wings of Blood", "피의 날개"), "drake_skull": ("Dragon's Skull", "용의 해골"), "drake_fall": ("Dragonslayer", "용살검")}
+S.VIEW.update({"tide_crest": (150, 24, 4.6, 14), "tide_shark": (125, 14, 5.2, 0), "tide_trident": (150, 12, 1.55, 90), "ice_lance": (120, 14, 7.0, 0), "ice_prison": (150, 20, 3.0, 34), "star_chain": (150, 20, 5.0, 22), "star_sphere": (150, 12, 5.4, 0), "star_pillar": (150, 10, 1.6, 100), "star_seal": (150, 26, 1.9, 40),
+    "judge_throw": (120, 10, 3.6, 0), "judge_hammer": (110, 10, 1.35, 90), "judge_quake": (150, 26, 2.4, 14), "judge_bolt": (150, 6, 1.6, 110), "night_gate": (160, 8, 3.4, 42), "night_eye": (155, 6, 5.0, -4), "night_wraith": (135, 14, 5.6, 0), "night_hands": (160, 14, 2.1, 50), "levi_jaws": (125, 8, 1.9, 44), "leviathan": (120, 20, 1.4, 0), "drake_blade": (125, 20, 5.0, 0), "drake_wings": (20, 8, 3.0, 22), "drake_skull": (155, 8, 1.5, 66), "drake_fall": (150, 12, 1.55, 90)})
 AIR = ("tide_shark", "ice_lance", "star_sphere", "judge_throw", "night_eye", "night_wraith", "leviathan", "drake_blade")              # (models that hang in the air: the preview shows them under y = 0 too)

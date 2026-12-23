@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 14, 0]
-LABEL = "v6.14"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 15, 0]
+LABEL = "v6.15"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -1146,7 +1146,7 @@ write(os.path.join(BP, "entities", "water_dragon.json"), {"format_version": "1.2
         "minecraft:timer": {"time": 8, "looping": False, "time_down_event": {"event": "bw:despawn"}}},      # a safety net: never left behind
     "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}}}})
 import subprocess
-subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dragon3d.py"), "--variant", "azure", RP], check=True, env=dict(os.environ, BW_DRAGON_SEGS="40"))
+subprocess.run([sys.executable, os.path.join(ROOT, "tools", "azure3d.py"), "--write", RP], check=True, env=dict(os.environ, BW_DRAGON_SEGS="40"))
 write(os.path.join(RP, "entity", "bw_azure_dragon.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
     "identifier": "bw:azure_dragon", "materials": {"default": "entity_alphatest"},
     "textures": {"default": "textures/entity/bw_azure_dragon"}, "geometry": {"default": "geometry.bw.azure_dragon"},
@@ -1188,17 +1188,16 @@ coil3d.write(RP, BP, os.path.join(ROOT, "blockbench")); coil3d.write_flow(RP, BP
 import tigermark                                                                 # the White Tiger's claw marks: one picture, three to a swipe (scriptevent bw:claw)
 tigermark.write_data(BP)
 import jujak                                                                     # the Vermilion Bird's art: Ghost Afterimages, Ember Dagger fire, cuts, the bird
-jujak.write(RP, BP); import firemotes, tigermotes, seamotes; firemotes.write(RP); tigermotes.write(RP); seamotes.write(RP); LANG["entity.bw:jujak_ghost.name"] = ("Vermilion Afterimage", "주작의 잔상"); LANG["entity.bw:jujak_river.name"] = ("Vermilion Stream", "주작의 불결")
+jujak.write(RP, BP); import firemotes, tigermotes, seamotes, rexmotes; firemotes.write(RP); rexmotes.write(RP); tigermotes.write(RP); seamotes.write(RP); LANG["entity.bw:jujak_ghost.name"] = ("Vermilion Afterimage", "주작의 잔상"); LANG["entity.bw:jujak_river.name"] = ("Vermilion Stream", "주작의 불결")
 import jujakring                                                                 # the Vermilion ring: a 3D band of fire round the foe, wound into a ball, burst
 jujakring.write(RP, BP); LANG["entity.bw:jujak_ring.name"] = ("Vermilion Ring", "주작의 불고리")
 trails.write(RP, BP, os.path.join(ROOT, "blockbench")); LANG["entity.bw:trail_c1.name"] = ("Blade Trail", "검기 궤적")
 with zipfile.ZipFile(os.path.join(ROOT, "water_dragon_blockbench.zip"), "w", zipfile.ZIP_DEFLATED) as z_:
     for f_ in ("water_dragon.geo.json", "water_dragon.png", "water_dragon.animation.json"): z_.write(os.path.join(ROOT, "blockbench", f_), f_)
 
-# The white tiger: a model of a few hundred cuboids with its stripes painted over them (tools/tiger3d.py). /summon bw:white_tiger
+# The white tiger: a model of a few hundred cuboids with its stripes painted over them (tools/baekho3d.py). /summon bw:white_tiger
 # stands it idle; the White Tiger's Axe art (tiger.js apex) calls it up giant (bw:size) and flings it in its pounce (bw:pose 1).
-import tiger3d
-tiger3d.write(RP, os.path.join(ROOT, "blockbench"))
+subprocess.run([sys.executable, os.path.join(ROOT, "tools", "baekho3d.py"), "--write", RP, os.path.join(ROOT, "blockbench")], check=True)
 LANG["entity.bw:white_tiger.name"] = ("White Tiger", "백호")
 write(os.path.join(RP, "entity", "bw_white_tiger.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
     "identifier": "bw:white_tiger", "materials": {"default": "entity_alphatest"},
@@ -1229,8 +1228,8 @@ with zipfile.ZipFile(os.path.join(ROOT, "white_tiger_blockbench.zip"), "w", zipf
 import spectacle3d, phoenix3d
 spectacle3d.write(RP, os.path.join(ROOT, "blockbench")); phoenix3d.write(RP, os.path.join(ROOT, "blockbench"))
 REX_TEXT = {  # class: its name, its trait; its three arts (sneak + attack, sneak twice, sneak + jump); what the first does
- "trident": (("Trident of the Sea", "해신의 삼지창"), ("The deep sea - its water soaks and slows; with the Mermaid Ring it heals you and one more shark comes.", "심해 - 물이 적을 적시고 느리게 한다. 인어의 반지를 끼면 회복하고 상어가 한 마리 더 온다."), (("Tidal Ride", "해일 질주"), ("Hunters of the Deep", "심해의 사냥꾼"), ("Judgment of the Sea God", "해신의 심판")), ("A breaker carries you the way you look, bearing foes along before it.", "해일이 보는 방향으로 나를 싣고 달리며 적을 앞에 밀고 간다.")),
- "ice": (("Glacial Lance", "빙하의 창"), ("Deep cold - every blow slows; its arts freeze.", "혹한 - 모든 공격이 적을 느리게 하고 스킬은 얼린다."), (("Fan of Lances", "빙창진"), ("Gaol of Ice", "얼음 감옥"), ("Glacier's Fall", "빙하 낙창")), ("Six lances of ice at your back, let go one by one.", "등 뒤에 얼음창 여섯 자루가 펼쳐져 하나씩 날아간다.")),
+ "trident": (("Trident of the Sea", "해신의 삼지창"), ("The deep sea - its water soaks and slows; with the Mermaid Ring it heals you and one more shark comes.", "심해 - 물이 적을 적시고 느리게 한다. 인어의 반지를 끼면 회복하고 상어가 한 마리 더 온다."), (("Tidal Ride", "해일 질주"), ("Hunters of the Deep", "심해의 사냥꾼"), ("Judgment of the Sea God", "해신의 심판")), ("A breaker carries you the way you look, sharks tearing along on either side.", "해일을 타고 보는 방향으로 돌진하고, 상어 떼가 양옆을 가르며 적을 문다.")),
+ "ice": (("Glacial Lance", "빙하의 창"), ("Deep cold - every blow slows; its arts freeze.", "혹한 - 모든 공격이 적을 느리게 하고 스킬은 얼린다."), (("Fan of Lances", "빙창진"), ("Gaol of Ice", "얼음 감옥"), ("Iceberg's Bloom", "빙산 낙화")), ("Six lances of ice at your back, let go one by one.", "등 뒤에 얼음창 여섯 자루가 펼쳐져 하나씩 날아간다.")),
  "staff": (("Staff of Judgment", "심판의 지팡이"), ("Starlight - what it binds cannot move.", "별빛 - 묶인 적은 움직이지 못한다."), (("Holy Chains", "성스러운 사슬"), ("Armillary Sphere", "별의 천구"), ("Judgment of Seven Stars", "일곱 별의 심판")), ("Binds as many as four foes where they stand.", "적을 최대 넷까지 그 자리에 사슬로 묶는다.")),
  "hammer": (("Hammer of Judgment", "심판의 망치"), ("Golden thunder - lightning follows its heavy blows.", "금빛 천둥 - 묵직한 일격마다 벼락이 따른다."), (("Thrown Judgment", "심판 투척"), ("Last Judgment", "최후의 심판"), ("Holy Quake", "성광 진동")), ("Thrown from foe to foe and back into your hand.", "망치가 적에서 적으로 날아다니다 손으로 돌아온다.")),
  "night": (("Nightmare", "나이트메어"), ("Dread - foes that look on it falter.", "공포 - 바라본 적은 주춤한다."), (("Nightmare's Gate", "악몽의 문"), ("Eye of Dread", "공포의 눈"), ("Hands of Night", "악몽의 손")), ("Through a gate and out behind the foe: three cuts.", "문을 지나 적의 등 뒤로 나와 세 번 벤다.")),
@@ -1244,7 +1243,7 @@ NAMES3D = {"black_hole": ("Black Hole", "블랙홀"), "galaxy": ("Galaxy", "은�
            "phoenix_chick": ("Vermilion Fledgling", "작은 주작"), "storm_cloud": ("Thunderhead", "먹구름"), "sky_bolt": ("Lightning", "벼락"), "phoenix": ("Vermilion Bird", "주작"), "flame_plumes": ("Vermilion Flames", "주작의 불꽃"), "flame_vortex": ("Vermilion Firestorm", "주작의 불기둥"),
            "black_tortoise": ("Black Tortoise", "현무"), "jade_spires": ("Jade Spires", "비취 바위"), "shell_dome": ("Tortoise's Shell", "현무의 등껍질"), "shell_shock": ("Shell Wave", "등껍질 파동"),
            "ember_seal": ("Vermilion Wheel", "주작의 불바퀴"), "tiger_crag": ("Broken Earth", "갈라진 대지"), "ember_spire": ("Spire of Flame", "불기둥"), "tiger_axe": ("Axe of Heaven", "백호의 천부"), "tiger_fissure": ("Tiger's Fissure", "백호의 지열"), "sea_crown": ("Crown of Waves", "청룡의 파도관"), "tiger_maw": ("Tiger's Maw", "백호의 송곳니"), "tiger_gale": ("Tiger's Gale", "백호의 풍랑"), "ember_crown": ("Crown of Flame", "주작의 화관"), "ember_bloom": ("Vermilion Bloom", "주작의 불꽃송이")}
-NAMES3D.update(spectacle3d.RX.NAMES)                                                                                       # (and what Rex's Masterworks call up: tools/rexfx3d.py)
+NAMES3D.update({k_: v_ for k_, v_ in spectacle3d.RX.NAMES.items() if k_ not in spectacle3d.SHELVED})                                                                                       # (and what Rex's Masterworks call up: tools/rexfx3d.py)
 for n_ in ("azure_wave", "tiger_fangs", "tiger_rift", "tiger_swipe", "storm_cloud", "sky_bolt"):                             # (painted now: tools/azureart.py, tools/tigerart.py)
     NAMES3D.pop(n_); [os.remove(f_) for f_ in (os.path.join(RP, "models", "entity", f"bw_{n_}.geo.json"), os.path.join(RP, "textures", "entity", f"bw_{n_}.png"), os.path.join(RP, "animations", f"bw_{n_}.animation.json"))]
 # whatever is turned from tick to tick by a script is turned evenly: its animation reads the eased values (dragon3d.smooth), not the bare properties
@@ -1262,7 +1261,7 @@ for glow_ in (False, True):
 import burnaway                                                                  # (the Vermilion Bird's models burn away: tools/burnaway.py)
 write(os.path.join(RP, "render_controllers", "bw_burning.render_controllers.json"), burnaway.controller())
 for n_, nm_ in NAMES3D.items():
-    burns_ = n_ in burnaway.WHEN or n_ in burnaway.BIRDS
+    burns_ = n_ in burnaway.WHEN or n_ in burnaway.CALLED
     LANG[f"entity.bw:{n_}.name"] = nm_; life_ = 14.0 if n_ == "phoenix" else spectacle3d.MODELS[n_]["life"]; fl = lambda a, b, d: {"type": "float", "range": [float(a), float(b)], "default": float(d), "client_sync": True}
     write(os.path.join(RP, "entity", f"bw_{n_}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
         "identifier": f"bw:{n_}", "materials": {"default": "entity_alphatest"}, "textures": {"default": f"textures/entity/bw_{n_}", **({f"b{i_}": f"textures/entity/bw_{n_}_b{i_}" for i_ in range(1, burnaway.STAGES + 1)} if burns_ else {})}, "geometry": {"default": f"geometry.bw.{n_}"},
@@ -1270,7 +1269,7 @@ for n_, nm_ in NAMES3D.items():
         "render_controllers": ["controller.render.bw.burning" if burns_ else "controller.render.bw.effect3d" + ("" if n_ in SHADED else "_lit")]}}})
     write(os.path.join(BP, "entities", f"{n_}.json"), {"format_version": "1.21.0", "minecraft:entity": {
         "description": {"identifier": f"bw:{n_}", "is_spawnable": False, "is_summonable": True, "is_experimental": False,
-                        "properties": {"bw:size": fl(0.01, 6, 1), "bw:pitch": fl(-90, 90, 0), "bw:roll": fl(-180, 180, 0), "bw:yaw": fl(-720, 720, 0), **({"bw:burn": fl(0, 1, 0)} if n_ in burnaway.BIRDS else {})}},
+                        "properties": {"bw:size": fl(0.01, 6, 1), "bw:pitch": fl(-90, 90, 0), "bw:roll": fl(-180, 180, 0), "bw:yaw": fl(-720, 720, 0), **({"bw:burn": fl(0, 1, 0)} if n_ in burnaway.CALLED else {})}},
         "component_groups": {"bw:gone": {"minecraft:instant_despawn": {}}}, "events": {"bw:despawn": {"add": {"component_groups": ["bw:gone"]}}},
         "components": {"minecraft:type_family": {"family": ["inanimate", "bw_effect"]}, "minecraft:collision_box": {"width": 0.1, "height": 0.1}, "minecraft:health": {"value": 1000, "max": 1000},
                        "minecraft:damage_sensor": {"triggers": [{"cause": "all", "deals_damage": "no"}]}, "minecraft:physics": {"has_gravity": False, "has_collision": False},
