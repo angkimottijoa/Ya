@@ -34,9 +34,12 @@ globalThis.__rpgHeld = (p, age = 0) => {
   return id;
 };
 globalThis.__rpgSlotNow = (pid, slot) => { const h = HELD.get(pid); if (h && h.slot !== slot) { h.slot = slot; h.t = -1e9; } };
-//  ③ 가방: 재료 주머니 · 설명줄 · 귀속 무기 · 옛 아이템 · 유물이 저마다 36칸을 훑던 것 → 매 틱 두 칸씩 한 번만 읽어 이름을 적어 두고, 저마다 볼 것이 있는 칸만 봄
+//  · 플레이어가 있는 차원 (0.5초 기억): 아무도 없는 차원의 몹은 불러와져 있지 않으니 찾지 않음
+let DIMS = new Set(), DIMT = -99;
+globalThis.__rpgDims = () => { if (TICK_NO - DIMT >= 10) { DIMT = TICK_NO; DIMS = new Set(); for (const p of world.getAllPlayers()) try { DIMS.add(p.dimension.id.replace("minecraft:", "")); } catch {} } return DIMS; };
+//  ③ 가방: 재료 주머니 · 설명줄 · 귀속 무기 · 옛 아이템 · 유물이 저마다 36칸을 훑던 것 → 한 칸씩 한 번만 읽어 이름을 적어 두고, 저마다 볼 것이 있는 칸만 봄
 const BAG = new Map(), BAG_ON = [];
-const AHEAD = 2;
+//     새 물건이 들어오면 빈 칸 수가 줄어듦 → 그때 0.5초 안에 한 바퀴 훑고, 평소에는 천천히 돎
 globalThis.__rpgBag = {
   /** 칸마다의 아이템 이름 (한 바퀴 돌기 전에는 null → 부르는 쪽이 예전처럼 다 훑음) */
   ids: (p) => { const b = BAG.get(p.id); return b?.full ? b.ids : null; },
@@ -46,14 +49,19 @@ globalThis.__rpgBag = {
 try {
   system.runInterval(() => {
     for (const p of world.getAllPlayers()) {
-      let b = BAG.get(p.id); if (!b) BAG.set(p.id, (b = { i: 0, n: 0, ids: [], full: false }));
-      let c; try { c = p.getComponent("minecraft:inventory").container; if (!b.size) b.size = c.size; } catch { continue; }
-      for (let k = 0; k < AHEAD; k++) {
-        const i = b.i; let it; try { it = c.getItem(i); } catch { break; }
-        const id = it ? it.typeId : undefined; b.ids[i] = id;
-        if (id !== undefined) for (const [test, fn] of BAG_ON) try { if (test(id)) fn(p, it, i, c, b.n); } catch {}
-        if (++b.i >= b.size) { b.i = 0; b.n++; b.full = true; }
-      }
+      let b = BAG.get(p.id); if (!b) BAG.set(p.id, (b = { i: 0, n: 0, ids: [], full: false, off: BAG.size * 5, fast: 36, empty: -1, c: null, at: 0 }));
+      const t = TICK_NO + b.off;
+      if (b.fast <= 0 && t % 3 !== 0 && t % 8 !== 0) continue;
+      try {
+        if (!b.c || TICK_NO - b.at >= 40) { b.c = p.getComponent("minecraft:inventory").container; b.at = TICK_NO; b.size ??= b.c.size; }
+        if (t % 8 === 0) { const e = b.c.emptySlotsCount; if (typeof e !== "number") b.fast = 1; else if (e !== b.empty) { b.empty = e; b.fast = b.size; } if (b.fast <= 0 && t % 3 !== 0) continue; }
+        const c = b.c; for (let k = b.fast > 0 ? 4 : 1; k > 0; k--) {
+          const i = b.i, it = c.getItem(i), id = it ? it.typeId : undefined; b.ids[i] = id; b.fast--;
+          const h = HELD.get(p.id); if (h && h.slot === i && h.id !== id) h.t = -1e9;
+          if (id !== undefined) for (const [test, fn] of BAG_ON) try { if (test(id)) fn(p, it, i, c, b.n); } catch {}
+          if (++b.i >= b.size) { b.i = 0; b.n++; b.full = true; }
+        }
+      } catch { b.c = null; }
     }
   }, 1);
   world.afterEvents.playerLeave.subscribe(({ playerId }) => { BAG.delete(playerId); HELD.delete(playerId); });
@@ -73,7 +81,7 @@ try {
         "    if (ids && !BY_ITEM[ids[i]]) continue;\n    const it = c.getItem(i); const key = it && BY_ITEM[it.typeId]; if (!key) continue;\n    const o = ownerOf(key);", 1),
     ("scripts/hidden_weapons.js", "function scan(p) {\n", "function scan(p) {\n  const ids = globalThis.__rpgBag?.ids?.(p);\n", 1),
     ("scripts/rex.js", "  const c = inv(p); if (!c) return; const has = new Set();\n  for (let i = 0; i < c.size; i++) {\n",
-        "  const c = inv(p); if (!c) return; const has = new Set(), ids = globalThis.__rpgBag?.ids?.(p);\n  for (let i = 0; i < c.size; i++) {\n    if (ids && !BY_ITEM.has(ids[i])) continue;\n", 1),
+        "  const c = inv(p); if (!c) return; const has = new Set(), ids = globalThis.__rpgBag?.ids?.(p), carried = CARRY.has(p.id);\n  for (let i = 0; i < c.size; i++) {\n    if (ids && !carried && !BY_ITEM.has(ids[i])) continue;       // 렉: 지닌 적 없는 사람은 이름이 맞는 칸만\n", 1),
     ("scripts/migrate.js", "export function convertContainer(c, mk = (id, n) => new ItemStack(id, n)) {", "export function convertContainer(c, mk = (id, n) => new ItemStack(id, n), ids = null) {", 1),
     ("scripts/migrate.js", "    let it; try { it = c.getItem(i); } catch { continue; }\n", "    if (ids && !MAP[ids[i]]) continue;\n    let it; try { it = c.getItem(i); } catch { continue; }\n", 1),
     ("scripts/migrate.js", "  const r = convertContainer(c);\n", "  const r = convertContainer(c, undefined, globalThis.__rpgBag?.ids?.(p) ?? null);\n", 1),
@@ -83,12 +91,12 @@ try {
     # ---- the hand
     ("scripts/main.js", "    const current = p.selectedSlotIndex;\n", "    const current = p.selectedSlotIndex; globalThis.__rpgSlotNow?.(p.id, current);\n", 1),
     ("scripts/main.js", "system.runInterval(() => {\n  for (const p of world.getAllPlayers()) {\n    if (system.currentTick % 20 === 0)", "system.runInterval(() => {\n  if (globalThis.__bwBridge && system.currentTick % 20 !== 0) return;\n  for (const p of world.getAllPlayers()) {\n    if (system.currentTick % 20 === 0)", 1),
-    ("scripts/fiends.js", "    if (heldId(p) !== \"rpg:taowu_hammer\") continue;", "    if (globalThis.__rpgHeld(p, 3) !== \"rpg:taowu_hammer\") continue;", 1),
-    ("scripts/fiends.js", "    if (heldId(p) !== \"rpg:taotie_maw\") continue;", "    if (globalThis.__rpgHeld(p, 3) !== \"rpg:taotie_maw\") continue;", 1),
+    ("scripts/fiends.js", "    if (heldId(p) !== \"rpg:taowu_hammer\") continue;", "    if (globalThis.__rpgHeld(p, 10) !== \"rpg:taowu_hammer\") continue;", 1),
+    ("scripts/fiends.js", "    if (heldId(p) !== \"rpg:taotie_maw\") continue;", "    if (globalThis.__rpgHeld(p, 10) !== \"rpg:taotie_maw\") continue;", 1),
     ("scripts/hidden_jobs.js", "    if (!isShepherd(p)) continue;\n    let d; try { d = data(p); } catch { continue; }\n    if (d.adv3 !== \"spirit_shepherd\") continue;\n",
         "    let d; try { d = data(p); } catch { continue; }\n    if (d.adv3 !== \"spirit_shepherd\") continue;           // 렉: 아는 것(직업)부터 보고, 맞을 때만 손을 봄\n    if (!isShepherd(p)) continue;\n", 1),
     ("scripts/jujak.js", "    try { held = p.getComponent(\"minecraft:inventory\").container.getItem(p.selectedSlotIndex)?.typeId === BOW_ID; } catch {}\n    if (!held) continue;\n    if (system.currentTick -",
-        "    try { held = globalThis.__rpgHeld(p, 3) === BOW_ID; } catch {}\n    if (!held) continue;\n    if (system.currentTick -", 1),
+        "    try { held = globalThis.__rpgHeld(p, 10) === BOW_ID; } catch {}\n    if (!held) continue;\n    if (system.currentTick -", 1),
 
     # ---- damage numbers and health bars: kinds whose bar the client draws need not be fetched, looked at and dropped again twice a second
     ("scripts/dmgfx.js", "    if (b.client) { try { b.orig = cleanName(e.nameTag); } catch {}\n", "    if (b.client) {\n", 1),
@@ -144,7 +152,9 @@ try {
     (MM, "function scanSurfaceColumn(dimension, layer, chunk, x, z) {\n", "let topLiquid = false;      // 렉: getTopmostBlock 이 물을 돌려주는 판인가 (물을 한 번 보면 앎) → 그 뒤로는 '위에 물이 있나' 를 기둥마다 묻지 않음\nfunction scanSurfaceColumn(dimension, layer, chunk, x, z) {\n", 1),
     (MM, "    if (isWaterId(id)) {\n        chunk.water[i] = 1;\n        if (level >= 1) {\n            chunk.h[i] = y;", "    if (isWaterId(id)) {\n        topLiquid = true;\n        chunk.water[i] = 1;\n        if (level >= 1) {\n            chunk.h[i] = y;", 1),
     (MM, "    const above = block.above();\n    if (above) {\n        const aboveId", "    const above = topLiquid ? null : block.above();\n    if (above) {\n        const aboveId", 1),
-    (MM, "    fullGap = players.length > 4 ? 10 : FULL_MIN_GAP;\n", "    fullGap = players.length > 4 ? 10 : FULL_MIN_GAP;\n    COLS_PER_TICK = Math.min(64, 24 + 10 * players.length);        // (뛰는 한 사람이 새로 보는 땅은 한 틱에 약 30기둥)\n", 1),
+    (MM, "Math.min(layer.cave ? 3 : MAX_SCAN_RADIUS, wanted)", "Math.min(layer.cave ? (size > 90 || cfg.zoom < 1 ? 4 : 3) : MAX_SCAN_RADIUS, wanted)", 1),      # (a big map in a cave: its corners too, which used to stay empty or not by chance)
+    (MM, "        if (square & 1) { colN += 2; yield; }", "        if (square & 1) { colN += 1; yield; }       // (거친 첫 그림은 예전 속도로)", 1),
+    (MM, "    fullGap = players.length > 4 ? 10 : FULL_MIN_GAP;\n", "    fullGap = players.length > 4 ? 10 : FULL_MIN_GAP;\n    let moving = false; for (const st of states.values()) if (Math.hypot(st.speedX ?? 0, st.speedZ ?? 0) > 0.05) moving = true;\n    COLS_PER_TICK = moving ? Math.min(64, 24 + 10 * players.length) : 64;        // (뛰는 한 사람이 새로 보는 땅은 한 틱에 약 30기둥 · 막 도착해 서 있으면 예전 속도로 마저 그림)\n", 1),
     # Land kept from an earlier visit is already drawn in full; it was read again from end to end. It is looked over quietly, a chunk near a player now and then, and at once where a block changes.
     (MM, "            if (!full && offset.d2 <= fine) full = { layer, cx: tx, cz: tz };\n", "            if (chunk.restored && !chunk.redo) { if (!rest && offset.d2 <= 4) rest = { layer, cx: tx, cz: tz }; continue; }\n            if (!full && offset.d2 <= fine) full = { layer, cx: tx, cz: tz };\n", 1),
     (MM, "    let full = null;\n    let oldestStamp", "    let full = null, rest = null;\n    let oldestStamp", 1),
@@ -243,7 +253,7 @@ function renderMap(state, originX, originZ, yawDegrees) {
         "    const state = getState(player);\n    const cfg = state.cfg;\n"
         "    if (state.layer && !state.world && tick - state.lastRender < Math.max(MIN_RENDER_TICKS, Math.round(20 / cfg.fps), players.length > 4 ? 4 : players.length > 2 ? 3 : 0)) return;   // 렉: 그릴 차례가 아니면 아무것도 묻지 않음\n"
         "    if (cfg.cave === \"auto\") updateRoof(state, player);\n", 1),
-    (MM, "    if (tick % 5 !== 0) return;\n    let roofed = false;\n", "    const since = tick - (state.roofAt ?? tick - 5);\n    if (since < 5 && state.roofAt !== undefined) return;\n    state.roofAt = tick;\n    let roofed = false;\n", 1),
+    (MM, "    if (tick % 5 !== 0) return;\n    let roofed = false;\n", "    const since = tick - (state.roofAt ?? tick - 5);\n    if (since < 5 && state.roofAt !== undefined) return;\n    const bx = Math.floor(state.x ?? 0), bz = Math.floor(state.z ?? 0);\n    if (state.roofX === bx && state.roofZ === bz && state.roofTicks === 0 && since < 20) return;      // 렉: 제자리면 1초에 한 번\n    state.roofX = bx; state.roofZ = bz;\n    state.roofAt = tick;\n    let roofed = false;\n", 1),
     (MM, "    state.roofTicks += 5;\n", "    state.roofTicks += since;\n", 1),
     (MM, "    if (state.x !== undefined) {\n        const stepX = location.x - state.x;\n        const stepZ = location.z - state.z;\n        if (Math.abs(stepX) > 8 || Math.abs(stepZ) > 8) {\n",
         "    if (state.x !== undefined) {\n        const gone = Math.max(1, tick - (state.movedAt ?? tick - 1));\n        const stepX = (location.x - state.x) / gone;\n        const stepZ = (location.z - state.z) / gone;\n        const keep = gone === 1 ? 0.85 : Math.pow(0.85, gone);\n        if (Math.abs(stepX) > 8 || Math.abs(stepZ) > 8) {\n", 1),
@@ -254,4 +264,71 @@ function renderMap(state, originX, originZ, yawDegrees) {
         "        state.dotFrom = dots; state.dotZoom = zoom; state.dotKey = k;\n    }\n    const dotKey = state.dotKey;\n", 1),
     (MM, "function clockText() {\n    const time = world.getTimeOfDay();\n", "let clockAt = -99, clockWas = \"\";\nfunction clockText() {\n    if (tick - clockAt < 8) return clockWas;            // 렉: 시계의 1분은 16틱\n    clockAt = tick;\n    const time = world.getTimeOfDay();\n", 1),
     (MM, "    return `${String(hours).padStart(2, \"0\")}:${String(minutes).padStart(2, \"0\")}`;\n", "    return clockWas = `${String(hours).padStart(2, \"0\")}:${String(minutes).padStart(2, \"0\")}`;\n", 1),
+    # ---- the hand, the health, the neighbours: asked once
+    ("scripts/fiends.js", "const heldId = (p) => { try { return p.getComponent(\"minecraft:inventory\")?.container?.getItem(p.selectedSlotIndex)?.typeId; } catch { return undefined; } };",
+        "const heldId = (p) => globalThis.__rpgHeld(p);", 1),
+    ("scripts/heukryong.js", "const heldId = (p) => { try { return p.getComponent(\"minecraft:inventory\")?.container?.getItem(p.selectedSlotIndex)?.typeId; } catch { return undefined; } };",
+        "const heldId = (p) => globalThis.__rpgHeld(p);", 1),
+    ("scripts/hidden_jobs.js", "const heldId = (p) => { try { return p.getComponent(\"minecraft:inventory\")?.container?.getItem(p.selectedSlotIndex)?.typeId; } catch { return undefined; } };",
+        "const heldId = (p) => globalThis.__rpgHeld(p);", 1),
+    ("scripts/warrior.js", "const heldId = (p) => { try { return p.getComponent(\"minecraft:inventory\")?.container?.getItem(p.selectedSlotIndex)?.typeId; } catch { return undefined; } };",
+        "const heldId = (p) => globalThis.__rpgHeld(p);", 1),
+    ("scripts/hud.js", "const heldBow = (p) => { try { return p.getComponent(\"minecraft:inventory\").container.getItem(p.selectedSlotIndex)?.typeId === BOW_ID; } catch { return false; } };",
+        "const heldBow = (p) => globalThis.__rpgHeld(p) === BOW_ID;", 1),
+    ("scripts/hyeonmu.js", "export const heldShield = (p) => { try { return p.getComponent(\"minecraft:inventory\")?.container?.getItem(p.selectedSlotIndex)?.typeId === SHIELD_ID; } catch { return false; } };",
+        "export const heldShield = (p) => globalThis.__rpgHeld(p) === SHIELD_ID;", 1),
+    ("scripts/reaper.js", "export const heldScythe = (p) => { try { return p.getComponent(\"minecraft:inventory\")?.container?.getItem(p.selectedSlotIndex)?.typeId === \"rpg:jt_soul_reaper\"; } catch { return false; } };",
+        "export const heldScythe = (p) => globalThis.__rpgHeld(p) === \"rpg:jt_soul_reaper\";", 1),
+    ("scripts/skills.js", "export const heldPath = (p) => J.pathOfTool(heldStack(p)?.typeId);",
+        "export const heldPath = (p) => J.pathOfTool(globalThis.__rpgHeld(p));", 1),
+    ("scripts/skills.js", "export const heldWeaponSkills = (p) => WEAPON_SKILLS[heldStack(p)?.typeId] ?? null;",
+        "export const heldWeaponSkills = (p) => WEAPON_SKILLS[globalThis.__rpgHeld(p)] ?? null;", 1),
+    ("scripts/skills.js", "  return heldStack(p)?.typeId === J.toolId(s.path);",
+        "  return globalThis.__rpgHeld(p) === J.toolId(s.path);", 1),
+    ("scripts/hud.js", "export function hpValue(p) {\n",
+        "const HPN = new Map();\n/** 렉: 체력은 한 틱에 한 번만 물음 (숫자 · 막대가 같이 씀) */\nfunction hpNow(p) { const t = system.currentTick; let r = HPN.get(p.id); if (r && r.t === t) return r; const c = p.getComponent(\"minecraft:health\"); r = { t, cur: c?.currentValue, max: c?.effectiveMax }; HPN.set(p.id, r); return r; }\nexport function hpValue(p) {\n", 1),
+    ("scripts/hud.js", "  const c = p.getComponent(\"minecraft:health\");\n  const hp = Math.max(0, Math.ceil(c?.currentValue ?? 0)), max = Math.round(c?.effectiveMax ?? 20);",
+        "  const c = hpNow(p);\n  const hp = Math.max(0, Math.ceil(c.cur ?? 0)), max = Math.round(c.max ?? 20);", 1),
+    ("scripts/hud.js", "  const hpc = p.getComponent(\"minecraft:health\");\n  const hp = Math.max(0, hpc?.currentValue ?? 0), hpMax = Math.max(1, hpc?.effectiveMax ?? 20);",
+        "  const hpc = hpNow(p);\n  const hp = Math.max(0, hpc.cur ?? 0), hpMax = Math.max(1, hpc.max ?? 20);", 1),
+    ("scripts/dmgfx.js", "  for (const d of [\"overworld\", \"nether\", \"the_end\"]) {\n    let list",
+        "  for (const d of globalThis.__rpgDims()) {\n    let list", 1),
+    ("scripts/jujak.js", "  for (const dn of [\"overworld\", \"nether\", \"the_end\"]) {\n    try { for (const e of world.getDimension(dn).getEntities({ type: \"rpg:jj_decoy\" }))",
+        "  for (const dn of globalThis.__rpgDims()) {\n    try { for (const e of world.getDimension(dn).getEntities({ type: \"rpg:jj_decoy\" }))", 1),
+    ("scripts/bosses.js", "  for (const dimName of [\"overworld\", \"nether\", \"the_end\"]) {\n    let dim; try { dim = world.getDimension(dimName); } catch { continue; }\n    let all;",
+        "  for (const dimName of bossIdle === 0 && bossWas ? [\"overworld\", \"nether\", \"the_end\"] : globalThis.__rpgDims()) {      // (보스가 있는 동안은 예전처럼 모두)\n    let dim; try { dim = world.getDimension(dimName); } catch { continue; }\n    let all;", 1),
+    ("scripts/bosses.js", "let bossIdle = 0;\n",
+        "let bossIdle = 0, bossWas = false;\n", 1),
+    ("scripts/prism_boss.js", "const active = new Map();\n", "const active = new Map();\nlet prismIdle = 0;\n", 1),
+    ("scripts/prism_boss.js", "  const tick = system.currentTick;\n  for (const dimName of [\"overworld\", \"nether\", \"the_end\"]) {\n",
+        "  const tick = system.currentTick;\n  if (!active.size && prismIdle-- > 0) return;            // 렉: 프리즘 드래곤이 없으면 1초에 한 번만 찾음 (나타나면 바로)\n  prismIdle = 1;\n  for (const dimName of active.size ? [\"overworld\", \"nether\", \"the_end\"] : globalThis.__rpgDims()) {\n", 1),
+    ("scripts/npc.js", "    let list = []; try { list = p.dimension.getEntities({ type: \"rpg:npc\", location: p.location, maxDistance: 16 }); } catch {}\n",
+        "    // 렉: 가까운 NPC 는 4칸 넘게 움직였거나 3초가 지났을 때만 다시 찾음 (4칸 넓게 찾아 두니 16칸 안은 빠지지 않음)\n    let list = []; try {\n      const L = p.location, d = p.dimension.id, o = NPCS.get(p.id);\n      if (o && o.d === d && system.currentTick - o.t < 60 && Math.abs(L.x - o.x) < 2.3 && Math.abs(L.y - o.y) < 2.3 && Math.abs(L.z - o.z) < 2.3) list = o.list.filter((e) => e.isValid);\n      else { list = p.dimension.getEntities({ type: \"rpg:npc\", location: L, maxDistance: 20 }); NPCS.set(p.id, { d, t: system.currentTick, x: L.x, y: L.y, z: L.z, list }); if (NPCS.size > 60) NPCS.clear(); }\n    } catch {}\n", 1),
+    ("scripts/npc.js", "const AP = new Map();   // npc id",
+        "const NPCS = new Map();\nconst AP = new Map();   // npc id", 1),
+    (MM, "    const hostileIds = new Set();\n    for (const entity of dimension.getEntities({ location, maxDistance: radius, families: [\"monster\"] })) {\n        hostileIds.add(entity.id);\n    }\n    for (const entity of dimension.getEntities({ location, maxDistance: radius, excludeTypes: RADAR_EXCLUDED_TYPES, excludeFamilies: [\"rpg_helper\"] })) {\n        const typeId = entity.typeId;\n",
+        "    // 렉: 적인지는 처음 보는 몹이 있을 때만 엔진에 물음 (10초 기억)\n    const around = dimension.getEntities({ location, maxDistance: radius, excludeTypes: RADAR_EXCLUDED_TYPES, excludeFamilies: [\"rpg_helper\"] });\n    if (tick - foesAt >= 200) { foesAt = tick; foeOf.clear(); }\n    const idsNow = around.map(entity => entity.id);\n    if (idsNow.some(id => !foeOf.has(id))) {\n        const foes = new Set(dimension.getEntities({ location, maxDistance: radius, families: [\"monster\"] }).map(entity => entity.id));\n        for (const entity of around) if (!foeOf.has(entity.id)) foeOf.set(entity.id, { hostile: foes.has(entity.id), typeId: entity.typeId });\n    }\n    for (let n = 0; n < around.length; n++) {\n        const entity = around[n], known = foeOf.get(idsNow[n]);\n        const typeId = known.typeId;\n", 1),
+    (MM, "        const hostile = hostileIds.has(entity.id);\n",
+        "        const hostile = known.hostile;\n", 1),
+    (MM, "function indexMobs(state, player, radius) {\n",
+        "const foeOf = new Map();\nlet foesAt = 0;\nfunction indexMobs(state, player, radius) {\n", 1),
+    (NAV, "const groundCache = new Map();\n",
+        "const groundCache = new Map();\n// 렉: '이 칸을 지나갈 수 있나' 를 칸마다 기억 (길 확인이 같은 칸을 거듭 읽던 것) — 블록을 놓거나 캐면 그 둘레는 잊음\nconst passAtC = new Map();\nconst passKey = (x, y, z) => ((x + 0x100000) * 0x200000 + (z + 0x100000)) * 512 + (y + 128);\nfunction passAt(dim, x, y, z) {\n  const k = passKey(x, y, z), c = passAtC.get(k); if (c !== undefined) return c;\n  const b = dim.getBlock({ x, y, z }); if (!b) return true;\n  const v = passable(b.typeId); if (passAtC.size > 30000) passAtC.clear(); passAtC.set(k, v); return v;\n}\nfor (const n of [\"playerPlaceBlock\", \"playerBreakBlock\", \"explosion\"]) try { world.afterEvents[n]?.subscribe(() => { passAtC.clear(); groundCache.clear(); }); } catch {}\nsystem.runInterval(() => { passAtC.clear(); }, 600);\n", 1),
+    (NAV, "const at = (yy) => { const b = dim.getBlock({ x: bx, y: yy, z: bz }); return b ? passable(b.typeId) : true; };",
+        "const at = (yy) => passAt(dim, bx, yy, bz);", 1),
+    (NAV, "      const head = dim.getBlock({ x: Math.floor(x), y: Math.floor(ny) + 1, z: Math.floor(z) });\n      if (head && !passable(head.typeId)) return false;\n",
+        "      if (!passAt(dim, Math.floor(x), Math.floor(ny) + 1, Math.floor(z))) return false;\n", 1),
+    # ---- painting the land: only what a new chunk can change
+    (MM, "function shadeChunk(layer, chunk) {\n    if (chunk.restored) return false;\n",
+        "/** x1 · z1: 서쪽 x1 줄 · 북쪽 z1 줄만 (옆 청크의 높이가 닿는 곳은 거기뿐) */\nfunction shadeChunk(layer, chunk, x1 = 16, z1 = 16) {\n    if (chunk.restored) return false;\n", 1),
+    (MM, "        for (let z = 0; z < 16; z++) {\n            for (let x = 0; x < 16; x++) {\n                const i = (z << 4) | x;\n                let col = rgb[i];",
+        "        for (let z = 0; z < z1; z++) {\n            for (let x = 0; x < x1; x++) {\n                const i = (z << 4) | x;\n                let col = rgb[i];", 1),
+    (MM, "    if (changed) chunk.ver = ++landVer;\n    return changed;\n",
+        "    if (x1 === 16 && z1 === 16) chunk.baked = activeVariants;\n    if (changed) chunk.ver = ++landVer;\n    return changed;\n", 1),
+    (MM, "    for (const chunk of list) refreshHeights(chunk);\n    let changed = false;\n    for (const chunk of list) { colN += 8; yield; if (shadeChunk(layer, chunk)) changed = true; }\n",
+        "    // 렉: 한 청크를 읽을 때마다 둘레 9청크를 통째로 칠하던 것 → 그늘은 북쪽 · 서쪽 이웃의 높이로만 달라지므로 동쪽 이웃의 첫 세로줄 · 남쪽 이웃의 첫 가로줄만\n    const whole = leafOut; leafOut = false;                                                  // (나뭇잎이 이웃 청크로 넘어갔으면 예전처럼 모두)\n    for (const chunk of list) if (whole || (chunk.cx === cx && chunk.cz === cz) || chunk.baked !== activeVariants) refreshHeights(chunk);\n    let changed = false;\n    for (const chunk of list) {\n        const dx = chunk.cx - cx, dz = chunk.cz - cz;\n        if (whole || (dx === 0 && dz === 0) || chunk.baked !== activeVariants || chunk.fresh) { colN += 8; yield; if (shadeChunk(layer, chunk)) changed = true; }\n        else if (dx === 1 && dz === 0) { if (shadeChunk(layer, chunk, 1, 16)) changed = true; }\n        else if (dx === 0 && dz === 1) { if (shadeChunk(layer, chunk, 16, 1)) changed = true; }\n    }\n", 1),
+    (MM, "function setLeaf(layer, x, y, z, rgb) {\n",
+        "let leafOut = false, scanCx = 0, scanCz = 0;\nfunction setLeaf(layer, x, y, z, rgb) {\n    if (x >> 4 !== scanCx || z >> 4 !== scanCz) leafOut = true;\n", 1),
+    (MM, "function scanColumn(dimension, layer, chunk, x, z) {\n",
+        "function scanColumn(dimension, layer, chunk, x, z) {\n    scanCx = chunk.cx; scanCz = chunk.cz;\n", 1),
 ]

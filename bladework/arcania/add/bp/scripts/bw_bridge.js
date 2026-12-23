@@ -31,7 +31,7 @@ system.runInterval(() => {
   const o = objective();
   if (!o) return;
   for (const p of world.getAllPlayers()) {
-    const id = globalThis.__rpgHeld(p, 3);          // (perf.js: what is in the hand, asked once for all)
+    const id = globalThis.__rpgHeld(p, 10);          // (perf.js: what is in the hand, asked once for all)
     const atk = bwAtk(id);
     if (!atk) continue;
     let v; try { v = Math.max(1, Math.round(atk * dealMul(p) * 10)); } catch { continue; }
