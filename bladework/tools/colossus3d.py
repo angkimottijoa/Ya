@@ -47,9 +47,11 @@ def wave():
             # it stands up straighter while it rises, hangs, and then goes over: the more, the nearer the lip
             early = V_(0, 2, 5, 8, 12, 16, 18, 16)[j]; over = V_(3, 5, 7, 9, 10, 9, 7, 5)[j]; t0 = 1.35 + lag + 0.07 * j; mo[b] = {"rotation": [f"-{early:.1f} * (1 - {ease(0.3 + lag, 1.45 + lag)}) + {over:.1f} * {ease(t0, t0 + 1.0)} + {0.3 + 0.22 * j:.2f} * math.sin({T} * 170 + {24 * k + 38 * j})", 0, 0]}
             p = p + d * L * 0.96
-    for k in range(20):                                              # what boils along its foot: sprays of small hooked claws, thrown forward and up, none of them a lump
-        x = (k - 9.5) * 8.0; g = r.uniform(0.75, 1.2) * (1.3 if k % 4 == 0 else 0.9); z = -16 + 8 * math.sin(k * 1.7); b = bone(f"boil{k}", "root", (x, 0, z)); c = V_(x, -3, z)
-        for s in range(3): a = (s - 1) * 38 + r.uniform(-9, 9); chain(b, c + V_((s - 1) * 3, 0, r.uniform(-3, 3)), V_(math.sin(math.radians(a)), 1.0, -0.55), X, np.array([5.2, 4.8, 3.8, 2.4, 1.1]) * g, np.array([4.0, 3.6, 2.8, 1.9, 1.0]) * g, np.array([6.4, 6.2, 5.8, 5.2, 4.2]) * g, a * 0.26, 19, ("blue", "pale", "foam", "foam", "foam"))
+    for k in range(20):                                              # what boils along its foot: the chop of broken water, nothing in it long enough to look like a limb
+        x = (k - 9.5) * 8.0; z = -9 + 5 * math.sin(k * 1.7); b = bone(f"boil{k}", "root", (x, 0, z)); q = r.uniform(0, 1, (16, 6))
+        for s in range(16):                                          # (broken water: a low heap of small splinters lapping one another every way, dark beneath and white where it tops)
+            h = 1 - abs(q[s, 1] * 2 - 1); hi = (1.0 + 9.5 * h * (0.45 + 0.55 * q[s, 2])) if s < 13 else 11 + 9 * q[s, 2]; F = yaw(q[s, 3] * 150 - 75) @ pitch(-50 * (q[s, 1] - 0.5) + 24 * q[s, 4] - 12) @ roll(56 * q[s, 5] - 28)
+            box(b, V_(x + (q[s, 0] - 0.5) * 13, hi - 4, z + (q[s, 1] - 0.5) * 17), (2.6 + 3.0 * q[s, 4], 2.0, 2.0 + 2.0 * q[s, 3]) if s < 13 else (1.6, 1.5, 1.6), F, "foam" if hi > 6.0 else "pale" if hi > 4.2 else "blue" if hi > 2.6 else "deep")
         mo[b] = {"position": [0, f"7 * math.sin({T} * 330 + {77 * k})", f"-5 * math.sin({T} * 260 + {51 * k})"], "rotation": [f"-14 * math.sin({T} * 300 + {63 * k})", 0, 0]}
     return mo
 model("great_wave", 3.5, SEA, lit=("foam", "bolt", "pale"))(wave)
