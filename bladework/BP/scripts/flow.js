@@ -91,7 +91,7 @@ export class Stream {
     let az = this.az ?? Math.atan2(w.z, w.x); const seen = Math.atan2(w.z, w.x); let t = seen - az; while (t > Math.PI) t -= TAU; while (t < -Math.PI) t += TAU;
     const far = Math.abs(t) > 1.7 && Math.abs(el) > 0.9;                                  // (gone over the top: it is upside down now, not turned about)
     if (this.az === undefined) az = seen; else if (!far) az += t * Math.min(1, Math.max(0, (h - 0.08) * 2.2));
-    this.bank = (this.bank ?? 0) + (Math.max(-38, Math.min(38, t * 57.3 * 2.6)) - (this.bank ?? 0)) * 0.13;
+    this.bank = (this.bank ?? 0) + (Math.max(-38, Math.min(38, t * 57.3 * 2.6)) - (this.bank ?? 0)) * (this.leans ?? 0.13);
     this.az = az; this.el = el;
   }
   /** The bends (degrees a joint) at KEYS points down the body that lay it, as nearly as can be, along the way it has come. */

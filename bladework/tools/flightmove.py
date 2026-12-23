@@ -49,7 +49,7 @@ def black():
     them, where it hangs over their head and looks on; then over them, through the line that stands before them (tools/domain3d.py black_way, 15.5 blocks off), into the dark behind it, and down."""
     on = lambda a, q, y: V(-math.cos(a) * q, y, math.sin(a) * q); C = GATE; o_ = unit(V(C[0], 0, C[2])); st = C
     P = [C + o_ * d for d in (66, 54, 42, 31, 20, 9)] + [C - o_ * 2, V(-10.8, 6.0, 12.6), V(-5.6, 5.3, 11.0)] + [on(a_, 10.4, 5.0 + 1.3 * u ** 1.3) for u, a_ in zip(np.arange(6) / 5, np.linspace(1.42, math.pi + 0.05, 6))]
-    P += [V(9.7, 6.8, -3.8), V(8.4, 7.1, -7.0), V(5.8, 7.6, -9.8), V(2.9, 8.3, -10.9), V(1.2, 8.7, -9.4), V(0.7, 8.9, -6.4), V(0.4, 8.9, -2.8), V(0, 8.4, 1.6), V(0, 7.8, 7.0), V(0, 7.2, 13.0), V(0, 9.4, 19.0), V(0, 9.8, 25.0), V(0, 6.6, 30.4), V(0, 0, 33.2)] + [V(0, -7 * i, 34.2) for i in range(1, 11)]
+    P += [V(10.2, 6.7, -4.2), V(9.4, 7.0, -8.2), V(6.9, 7.5, -12.0), V(3.2, 8.1, -14.0), V(0.4, 8.5, -12.4), V(-0.3, 8.8, -9.0), V(0, 8.9, -5.6), V(0.1, 8.9, -2.4), V(0, 8.4, 1.6), V(0, 7.8, 7.0), V(0, 7.2, 13.0), V(0, 9.4, 19.0), V(0, 9.8, 25.0), V(0, 6.6, 30.4), V(0, 0, 33.2)] + [V(0, -7 * i, 34.2) for i in range(1, 11)]
     return dict(name="black_flight", size=1.7, joints=40, seg=9.0, path=P, line=1.5, ground=V(0, 0, 4), under=st, gate=C, a=(0.7, 17.0), lash=1.0)
 FLIGHTS = {"azure": azure, "serpent": serpent, "black": black}
 
@@ -63,6 +63,7 @@ def solve(which, fps=30):
     if which != "serpent": flat = np.convolve(np.pad(np.clip(1.15 - 1.25 * np.abs(tan[:, 1]) ** 2, 0.5, 1), 60, "edge"), np.ones(121) / 121, "valid") * ss((S - s_up + 14) / 12) * (1 + 0.05 * ss((S - s_in + 40) / 26))      # (it swims all the way, up and down too, though less)
     hz = np.cross(tan, V(0, 1, 0)); side = carried(tan, hz, 0.05 * np.clip(1 - (np.abs(tan[:, 1]) / 0.85) ** 4, 0, 1), int(np.nonzero((np.abs(tan[:, 1]) < 0.5) & (S > s_up))[0][0])); nrm_ = np.cross(side, tan); sw = A * flat * np.sin(S * TAU / lam); rise = 0.5 * A * flat * np.sin(S * TAU / (lam * 0.83) + 1)
     if which == "azure": k_ = (S > s_up + 25) & (S < s_in - 50); low = S[k_][base[k_, 1].argmin()]; sw = sw * (1 - 0.32 * np.exp(-((S - low) / 11) ** 2)); rise = rise * (1 - 0.9 * np.exp(-((S - low - 9) / 15) ** 4))      # (low and fast it holds itself steadier, and the climb out is one sweep)
+    if which == "black": sw = sw * (1 - 0.88 * np.exp(-(np.linalg.norm(base - V(0.1, 8.9, -6.5), axis=1) / 7.5) ** 4) * (S > s_up + 30))      # (drawn back, it goes straight back, not aside)
     way = soft(base + side * sw[:, None] + nrm_ * rise[:, None], 0.8, step); m = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]); q = np.arange(0, m[-1], step); way = np.stack([np.interp(q, m, way[:, k]) for k in range(3)], 1); n = len(way); S = np.arange(n) * step
     above = np.nonzero(way[:, 1] > 0)[0]; s_up, s_in = S[above[0]], S[above[-1]]; s_up = S[np.linalg.norm(way - F["gate"], axis=1).argmin()] if "gate" in F else s_up; tan = np.gradient(way, step, axis=0); tan /= np.linalg.norm(tan, axis=1)[:, None]; at = lambda s: np.array([np.interp(s, S, way[:, k]) for k in range(3)])
     # how fast (blocks a second), told along the way; then the clock
@@ -71,7 +72,7 @@ def solve(which, fps=30):
         v = np.convolve(np.pad(v, 60, "edge"), np.ones(121) / 121, "valid"); t_ = np.concatenate([[0], np.cumsum(step / ((v[1:] + v[:-1]) / 2))]); s0 = s_up - 1.0; t_ -= np.interp(s0, S, t_); LIFE = float(np.interp(s_in + L + 3, S, t_)); T = np.arange(0, LIFE + 1e-6, 1 / fps); s = np.interp(T, t_, S)
     elif which == "black":                                           # (heukryong.js keeps the time: it begins at tick 8; it hangs behind them from 60 to 102, and is through the line at 120)
         tk = lambda k: (k - 8) / 20; back = np.nonzero((S > s_up + 40) & (way[:, 2] > -6.3) & (np.abs(way[:, 0]) < 2.5))[0]; h0 = S[back[0]]; wall = S[np.nonzero((S > h0) & (way[:, 2] > 14.6))[0][0]]
-        s = curve([(0, s_up - 4), (0.50, s_up - 0.5), (0.90, s_up + (h0 - s_up) * 0.12), (1.30, s_up + (h0 - s_up) * 0.355), (1.75, s_up + (h0 - s_up) * 0.65), (2.20, s_up + (h0 - s_up) * 0.88), (tk(60), h0 - 0.4), (tk(76), h0 + 0.6), (tk(89), h0 + 0.9), (tk(99), h0 + 0.8), *[(tk(99 + 21.6 * a_), h0 + 0.8 + (wall - h0) * y_) for a_, y_ in ((0.2, 0.040), (0.4, 0.192), (0.6, 0.404), (0.8, 0.677), (1.0, 1.0))], (tk(121.8), wall + 2.4), (tk(125), wall + 5.0), (tk(129), wall + 10.2), (tk(135), wall + 15.8), (tk(143), max(s_in + 1, wall + 26)), (tk(150), s_in + 14), (tk(168), s_in + L + 5)], np.arange(0, tk(167), 1 / fps), 0.06); t0_ = np.arange(len(s)) / fps; s = s + 0.62 * np.sin(t0_ * TAU * 1.25) * ss(t0_ / 0.5) * (1 - ss((t0_ - 1.9) / 0.6)); T = np.arange(len(s)) / fps; LIFE = float(T[-1])
+        s = curve([(0, s_up - 4), (0.50, s_up - 0.5), (0.90, s_up + (h0 - s_up) * 0.12), (1.30, s_up + (h0 - s_up) * 0.40), (1.75, s_up + (h0 - s_up) * 0.71), (2.20, s_up + (h0 - s_up) * 0.90), (tk(62), h0 - 0.4), (tk(76), h0 + 0.6), (tk(89), h0 + 0.9), (tk(99), h0 + 0.8), *[(tk(99 + 21.6 * a_), h0 + 0.8 + (wall - h0) * y_) for a_, y_ in ((0.2, 0.040), (0.4, 0.192), (0.6, 0.404), (0.8, 0.677), (1.0, 1.0))], (tk(121.8), wall + 2.4), (tk(125), wall + 5.0), (tk(129), wall + 10.2), (tk(135), wall + 15.8), (tk(143), max(s_in + 1, wall + 26)), (tk(150), s_in + 14), (tk(168), s_in + L + 5)], np.arange(0, tk(167), 1 / fps), 0.06); t0_ = np.arange(len(s)) / fps; s = s + 0.62 * np.sin(t0_ * TAU * 1.25) * ss(t0_ / 0.5) * (1 - ss((t0_ - 1.9) / 0.6)); T = np.arange(len(s)) / fps; LIFE = float(T[-1])
     else:                                                            # (the eye keeps the time: hyeonmu.js OPENS 60, SHUTS 122, BREAKS 176 ticks; it begins at tick 3)
         E_ = V(0, 9.8, 21); inring = np.nonzero(np.linalg.norm(way - E_, axis=1) < 6.9)[0]; r0 = S[inring[0]]; r1 = r0 + TAU * 6.3 * 1.20; r2 = r1 + 12.0; tk = lambda k: (k - 3) / 20
         s = curve([(0, s_up - 1), (tk(34), r0), (tk(58), r1 - 0.8), (tk(68), r1), (tk(118), r2), (tk(130), r2 + 6.5), (tk(160), s_in - 19.8), (tk(168), s_in - 15.6), (tk(176), s_in + 0.5), (tk(182), s_in + 16), (tk(208), s_in + 68)], np.arange(0, tk(200), 1 / fps), 0.12); T = np.arange(len(s)) / fps; LIFE = float(T[-1])
@@ -92,12 +93,12 @@ def solve(which, fps=30):
 
 def hang(t):
     """The Black Dragon behind its wielder -> how far its head is let down; how far drawn back for the blow."""
-    return float(ss((t - 2.05) / 0.9) * (1 - ss((t - 4.05) / 0.5))), float(ss((t - 4.1) / 0.5) * (1 - ss((t - 4.45) / 0.57)))
+    return float(ss((t - 2.05) / 0.9) * (1 - ss((t - 4.05) / 0.5))), float(ss((t - 3.86) / 0.52) * (1 - ss((t - 4.52) / 0.5)))
 def toward(A, B, w):
     """The turn A, brought by `w` toward B."""
     if w <= 0: return A
     M = A * (1 - w) + B * w; U_, _, Vt = np.linalg.svd(M); return U_ @ Vt
-def leant(H, u, k=0.5):
+def leant(H, u, k=0.75):
     """H, its crown leaning some of the way the neck does."""
     d = H[:, 2]; v = H[:, 1] * (1 - k) + u * k; v = unit(v - d * (v @ d)); return np.stack([np.cross(v, d), v, d], 1)
 def glance(t):
@@ -118,12 +119,12 @@ def pose(G, which):
         wind = hang(T[i])[1] if which == "black" else 0; rec = want = 0.0
         for go in range(6 if wind > 1e-3 else 1):                    # (drawing back: first as it would lie; then with its neck bent, and its head brought back by just what the bend takes up, so that the rest of it lies where it lay)
             bk = wind if go else 0.0
-            q = s[i] - np.linspace(0, L * 1.03, J * 6 + 1); u = np.linspace(0, 1.03, len(q)); q = q - rec * np.clip(1 - u / 0.5, 0, 1) ** 2; c = look(np.maximum(q, 0), way); c[q < 0] += V(0, 1, 0) * q[q < 0][:, None]; h = look(np.maximum(q, 0), up); a = F["lash"] * F["size"] * 0.95 * np.clip(u, 0, 1) ** 1.5 * np.interp(np.maximum(q, 0), S, fl)      # (the lash of it: a wave running down the body, wider the further back)
+            q = s[i] - np.linspace(0, L * 1.03, J * 6 + 1); u = np.linspace(0, 1.03, len(q)); q = q - rec * np.clip(1 - u / 0.5, 0, 1) ** 2; c = look(np.maximum(q, 0), way); c[q < 0] += V(0, 1, 0) * q[q < 0][:, None]; h = look(np.maximum(q, 0), up); a = (1 + (0.9 * ss((T[i] - 0.45) / 0.4) * (1 - ss((T[i] - 1.5) / 0.7)) if which == "black" else 0)) * F["lash"] * F["size"] * 0.95 * np.clip(u, 0, 1) ** 1.5 * np.interp(np.maximum(q, 0), S, fl)      # (the lash of it: a wave running down the body, wider the further back)
             if F["lash"]: t = np.gradient(c, axis=0); sd = np.cross(t, h); sd /= np.linalg.norm(sd, axis=1)[:, None]; c = c + sd * (a * np.sin(u * L * TAU / lam - beat[i] * 0.42 * TAU / lam * 1.0 - 1.4 * T[i]))[:, None]
             if which == "black": w = float(ss((T[i] - 1.9) / 0.9) * (1 - ss((T[i] - 4.5) / 0.8))) * ss(u / 0.14); c = c + sd * (0.55 * w * np.sin(u * TAU * 1.25 - 1.9 * T[i]))[:, None] + h * (0.42 * w * np.sin(u * TAU * 0.9 - 1.5 * T[i] + 1))[:, None]      # (it hangs there, but it does not stand: breath goes down the length of it)
             if which == "black":                                       # (its neck: let down from the shoulders to look at them, going after the look; then drawn up and back before it throws itself)
                 t_ = T[i]; dn = hang(t_)[0]; c = c + h * (0.36 * np.exp(-((u * L - 38 * (t_ - 5.60)) / 5.0) ** 2) * ss((t_ - 5.58) / 0.22) * (1 - ss((u - 0.75) / 0.25)))[:, None] if t_ > 5.58 else c      # (the shock of it runs down it)
-                nk = np.clip(1 - u / 0.17, 0, 1) ** 2; ws = np.clip(u / 0.52, 0, 1); c = c + (h * (-1.2 * dn + 0.8 * bk) + sd * (0.35 * dn * glance(t_ - 0.15))) * nk[:, None] + (h * -2.6) * (bk * np.sin(TAU * ws) * np.sin(math.pi * ws) ** 0.6)[:, None]      # (drawn back, only its neck goes: what it gives up in length it lays in a bend; the rest of it holds)
+                nk = np.clip(1 - u / 0.17, 0, 1) ** 2; ws = np.clip(u / 0.52, 0, 1); c = c + (h * (-1.9 * dn + 0.2 * bk) + sd * (0.35 * dn * glance(t_ - 0.15))) * nk[:, None] + (h * -2.6) * (bk * np.sin(TAU * ws) * np.sin(math.pi * ws) ** 0.6)[:, None]      # (drawn back, only its neck goes: what it gives up in length it lays in a bend; the rest of it holds)
                 c = c - V(0, 3.4, 0) * (ss((t_ - 3.7) / 1.3) * (1 - ss((t_ - 5.75) / 0.6)) * ss((u - 0.58) / 0.36))[:, None]                      # (and its tail sinks out of the way its head will take)
             elif not F["lash"]:                                         # (wound up, it breathes and shifts its coils; and coming down it is a live thing, not a pole)
                 E_ = V(0, 9.8, 21); m = ss((9.0 - np.linalg.norm(c - E_, axis=1)) / 2.5); m = m * ss((T[i] - 1.9) / 1.2) * (1 - ss((T[i] - 4.9) / 1.9)); nk = m * (1 - ss(u / 0.17)); c = c + (c - E_) * (0.045 * m * math.sin(2.1 * T[i]) - 0.10 * nk * (1 + math.sin(2.0 * T[i])))[:, None] + V(0, 0, 1) * (0.34 * m * np.sin(u * TAU * 1.6 - 1.7 * T[i]) - 1.1 * nk * (1 + 0.6 * math.sin(1.7 * T[i] + 1)))[:, None]      # (its neck stands off the ring toward them, and sways)
