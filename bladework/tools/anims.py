@@ -250,13 +250,18 @@ def chop(name, S, ti, end, start=None, power=1.0, two=False, air=False, hop=0.0)
         (end, S)])
 
 def thrust(name, S, ti, end, start=None, power=1.0, two=False, high=0):
-    """Straight thrust with the blade in line with the forearm."""
-    g = dict(grip=two)
-    anim(name, [(0, start or S),
-        (ti * 0.5, P(S, ra=[52, 0, 18], rf=-96, it=[44, 0, 0], **torso(48 * power, 2), **legs(-0.1, 0.1), **g)),
-        (ti, P(S, ra=[-74 - high, 0, 0], rf=-8, it=[82 + high, 0, 0], **torso(-38 * power, 20), **legs(1.0 * power, 0.3), **g)),
-        (ti + (end - ti) * 0.4, P(S, ra=[-78 - high, 0, 0], rf=-4, it=[82 + high, 0, 0], **torso(-40 * power, 22), **legs(1.0 * power, 0.3), **g)),
-        (end, S)])
+    """A thrust from the ground up: the weight goes back and the blade is levelled at the foe over the off hand; the hips go, the arm still behind them; the shoulder;
+    and last the arm, all of it in one line from the back foot to the point, turning in the hand as it goes home. It stays there. Then the elbow draws it back, and the feet follow."""
+    g = dict(grip=two); k = min(1.15, power); yaw = 44 if two else 58
+    coil = P(S, ra=[40 - high * 0.5, 0, 20], rf=-112, it=[70 + high, 0, 0], la=[-76, 14, 0], lf=-14, **torso(yaw * k, -3), **legs(0.10, 1.0), rp=[0, 0, 3.0 * k], **g)
+    held = P(coil, ra=[46 - high * 0.5, 0, 22], rf=-116, w=[-5, yaw * k + 5, 0], rp=[0, 0, 3.8 * k])
+    hips = P(S, ra=[4 - high * 0.7, 0, 14], rf=-92, it=[84 + high, 0, 8], la=[-44, 10, -8], lf=-34, **torso(14, 12), **legs(0.75 * k, 0.55), rp=[0, 0, -2.6 * k], **g)
+    home = P(S, ra=[-93 - high, 0, 0], rf=-6, it=[82 + high, 0, 34], la=[44, 0, -24], lf=-26, **torso(-46 * k, 24), **legs(1.5 * k, 0.60), rp=[0, 0, -7.0 * k], **g)
+    past = P(home, ra=[-99 - high, 0, -2], rf=-1, it=[82 + high, 0, 48], la=[54, 0, -28], lf=-16, **torso(-52 * k, 27), **legs(1.62 * k, 0.70), rp=[0, 0, -8.4 * k], **g)
+    rest = P(home, ra=[-94 - high, 0, 0], rf=-5, it=[82 + high, 0, 42], la=[46, 0, -24], lf=-24, **torso(-47 * k, 25), rp=[0, 0, -7.6 * k], **g)
+    draw = P(S, ra=[-34 - high * 0.4, 0, 10], rf=-74, it=[84 + high * 0.6, 0, 10], la=[-8, 0, -18], lf=-46, **torso(-6, 14), **legs(0.8 * k, 0.40), rp=[0, 0, -4.2 * k], **g)
+    r = end - ti
+    anim(name, [(0, start or S), (ti * 0.42, coil), (ti * 0.60, held), (ti * 0.80, hips), (ti, home), (ti + min(0.05, r * 0.14), past), (ti + r * 0.42, rest), (ti + r * 0.70, draw), (end, S)])
 
 def rising(name, S, ti, end, start=None, power=1.0, two=False):
     """Upward cut from low on the left to high on the right."""
@@ -493,6 +498,7 @@ def build_attacks(DUR):
     cut_l2r("saber.c1", S, 0.15, 0.52, tilt=-10, power=1.0, low=0.15)
     cut_r2l("saber.c2", S, 0.15, 0.52, start=c("saber.c1", S), tilt=14, power=1.0, low=0.15)
     cut_l2r("saber.c3", S, 0.25, 0.75, start=c("saber.c2", S), tilt=0, power=1.3, low=0.35)
+    thrust("saber.thrust", S, 0.30, 0.85, start=c("saber.c3", S), power=1.25)
     cut_l2r("saber.dash", S, 0.20, 0.72, tilt=0, power=1.3, low=0.5)
     chop("saber.air", S, 0.20, 0.70, air=True)
     low = P(S, ra=[-6, -46, 8], rf=-70, it=[74, 0, 0], **torso(-44, 26), **legs(0.6, 0.8))

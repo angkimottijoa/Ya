@@ -80,6 +80,7 @@ def kind(name): return KIND.get(name) or qiart.TESTS[name]["kind"]
 def bend(q, fr):
     """{'arc': frames, 'ring': frames, 'lance': frames} of one variant's painted frames."""
     if q["name"].startswith("rex_"): import qi_rexform; return qi_rexform.shapes(q["name"])          # (drawn as they are, not bent)
+    if q["name"] == "blackdragon": import qi_blackform; return qi_blackform.shapes()
     F = FORM[kind(q["name"])]; H = q["H"]; sp = spine(fr); W = len(sp); P = [premul(f) for f in fr]
     yy, xx = np.mgrid[0:N, 0:N].astype(float); c = N / 2; x, y = (xx + 0.5 - c) / c, (c - yy - 0.5) / c
     r, th = np.hypot(x, y), np.degrees(np.arctan2(y, x))
@@ -133,6 +134,7 @@ def bend(q, fr):
 SHAPES = {"arc": (N, N), "ring": (N, N), "lance": (LW, LH)}
 def shapes(name):
     if name.startswith("rex_"): import qi_rexform; return {k: qi_rexform.SIZES[k] for k in SHAPES}
+    if name == "blackdragon": import qi_blackform; return qi_blackform.SIZES
     return SHAPES
 
 

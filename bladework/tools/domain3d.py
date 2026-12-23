@@ -86,7 +86,7 @@ def scar(SLASH, TORN, SHUT, tear=False, mend=False, way=False):
         mo[b] = {"position": [0, f"-9 + 9 * {up(t0, t0 + 0.2, 0.35)} - 14 * {ease(SHUT + 0.7 + 0.02 * k, SHUT + 1.6)}", 0], "scale": f"({T} > {t0:.2f} ? 1 : 0.001)"}
     return mo
 
-@model("black_tear", 12.0, BK, lit=LIT)
+@model("black_tear", 14.0, BK, lit=LIT)
 def black_tear(): return scar(0.02, 0.35, 90, tear=True)
 @model("black_mend", 2.3, BK, lit=LIT)
 def black_mend(): return scar(-9, -8, 0.30, mend=True)

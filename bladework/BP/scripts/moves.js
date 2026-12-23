@@ -303,9 +303,10 @@ CLASSES.tortoise = {
   art: m("axe.skill", 26, [h(13, 1.6, 4.6, 360, 24, 0.9, 0.4, { quake: true })], { lunge: { t: 2, f: 0.2, up: 0.5 }, iframes: 24, heavy: true, dome: true }),
 };
 // The Black Dragon's Sword (흑룡의 검) - a saber, and quiet: its three arts are in heukryong.js.
-//   art modifier + attack: 묵참, the rush and the lightning after it; twice: 흑룡 포식, the dragon; modifier + jump: 공간붕괴, space torn.
+//   art modifier + attack: 묵참, the rush and the air splitting after it; twice: 흑룡 포식, the dragon; modifier + jump: 공간붕괴, space torn.
 CLASSES.blackdragon = {
   ...CLASSES.saber, kind: "saber", artKey: "blackdragon_art", descent: "blackdragon",
+  combo: [...CLASSES.saber.combo, m("saber.thrust", 17, [h(6, 1.9, 6.2, 44, 16, 1.4)], { lunge: { t: 4, f: 2.3 }, heavy: true, fx: 2, thrust: true, iframes: 4, vfx: [line(5, [0.25, 1.3, 0.6], [0.25, 1.3, 6.4])] })],      // (the last of the four goes straight through)
   skill: m("saber.dash", 20, [], { iframes: 14, heavy: true, black: "sever" }),
   art: m("azure.loose", 24, [], { iframes: 20, heavy: true, black: "hunt" }),
 };

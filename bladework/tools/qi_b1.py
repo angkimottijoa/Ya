@@ -677,116 +677,10 @@ def radiant_cross(q):
     return out
 
 
-# ---------------------------------------------------------------- ⑧ 흑룡검 Black Dragon
-_HEAD = [(0, -6.5), (7, -8.5), (1, -14.5), (-13, -23.5), (6, -12.5), (10, -10.5), (2, -16), (-6, -19.5), (12, -10.2), (16, -11.5),
-         (21, -9), (29, -6.2), (36, -4.4), (37.5, -2.2), (35.5, -0.6), (33.8, -0.6), (33.2, 2.4), (32.2, -0.6), (25, -0.4),
-         (17, 2.6), (26, 5.0), (29, 5.4), (29.6, 3.0), (30.6, 5.6), (33, 6.4), (31.5, 8.4), (26, 10.2), (15, 10.2), (7, 8.4), (0, 6.5)]
-
-
+# ---------------------------------------------------------------- ⑧ 흑룡검 Black Dragon (its cuts: qi_blackform.py; here only the straight picture of it)
 def blackdragon(q):
-    """A black crescent slash with the dragon living inside it: a jet crescent blade, needle-ended, its outer curve a
-    violet cutting edge; the body is laid with overlapping black scale plates and its inner (back) curve carries a
-    row of small dorsal spines that shrink toward both tips; the leading tip hooks into a bone fang-barb with one violet
-    eye-glint behind it. As it opens, a dragon's head flickers over the tip for two frames as an after-image. It ends
-    by crumbling to violet-edged scales from the tail forward; the violet eye-glint is the last thing to go."""
-    W, H, v = q["W"], q["H"], q["v"]
-    JET, STEEL, SHEEN, BLOOD, RED, EYE, FANG = hexc("0a0614"), hexc("2a1e48"), hexc("7a62b0"), hexc("3c1670"), hexc("8046c0"), hexc("c49af0"), hexc("efe6d4")
-    r_ = random.Random(850 + v)
-    sag = H * (0.34 if v == 0 else 0.3)
-    Pf = lambda u: (W * 0.03 + u * W * 0.9, H * 0.7 - sag * math.sin(math.pi * u) ** 0.9 - H * 0.04 * u)
-    path = [Pf(u) for u in np.linspace(0, 1, 48)]
-    hw = lambda u: H * 0.16 * crescent_w(u, 0.55, 0.8)
-    def frame_at(u):
-        x, y = Pf(u); x2, y2 = Pf(min(1, u + 0.01)); x1, y1 = Pf(max(0, u - 0.01))
-        tx, ty = x2 - x1, y2 - y1; n = math.hypot(tx, ty) + 1e-9; tx, ty = tx / n, ty / n
-        return x, y, tx, ty, -ty, tx            # point, tangent, inner (down/back) normal
-    PB = [0.0, 0.07, 0.16, 0.27, 0.4, 0.55, 0.72, 1.01]             # 7 plates, longer toward the head
-    spines = [0.3, 0.45, 0.58, 0.69, 0.78, 0.86]
-    flakes = [(r_.uniform(0, 1.15), r_.uniform(-1, 1), r_.uniform(0.7, 1.4), r_.uniform(0, 6.28)) for _ in range(48)]
-    Ls = W * 0.95
-    out = []
-    for f in range(q["N"]):
-        p = f / (q["N"] - 1); cv = Canvas(W, H)
-        head = [0.45, 0.8, 1.0][f] if f < 3 else 1.0
-        e = smooth(0.42, 0.96, p) * 1.2                 # it crumbles from the tail
-        brk = fbm(cv.xx * 0.25, cv.yy * 0.25, 90 + v); rag = noise(cv.xx * 1.3, cv.yy * 1.3, 95 + v)
-        edge_x = cv.xx / W + 0.1 * (brk - 0.5) + 0.08 * (rag - 0.5)
-        keep = smooth(e - 0.006, e + 0.012, edge_x)
-        front = (edge_x > e - 0.004) & (edge_x < e + 0.03) & (e > 0.02)
-        cov, u, ac = stroke(cv, path, lambda t: hw(t), 0, head)
-        if head < 1: cov = cov * smooth(0, 0.35, (head - u) / 0.1 - np.abs(ac))
-        # seven large overlapping armour plates, growing toward the head; each laps back over the one behind it
-        bnd = np.zeros(cov.shape); tloc = np.zeros(cov.shape)
-        curv = 0.045 * (1 - ac ** 2)                       # plate edges bow toward the head
-        uu = u - curv
-        for k in range(len(PB) - 1):
-            a_, b_ = PB[k], PB[k + 1]
-            m = (uu >= a_) & (uu < b_)
-            tloc = np.where(m, (uu - a_) / (b_ - a_), tloc)
-        col = mix(JET, STEEL, 0.12 + 0.55 * tloc ** 1.6)                    # each plate brightens to its front edge
-        col = mix(col, SHEEN, 0.35 * smooth(0.82, 0.97, tloc) * (np.abs(ac) < 0.55))
-        col = np.where(((tloc < 0.07) & (u > PB[1] - 0.02))[..., None], mix(col, RED, 0.55), col)   # faint red rim at each lap
-        # the violet cutting edge along the outer curve
-        col = np.where((ac < -0.62)[..., None], mix(BLOOD, RED, smooth(-0.62, -0.8, ac)), col)
-        col = np.where((ac < -0.86)[..., None], mix(RED, np.asarray((255, 196, 190), float), smooth(-0.86, -0.97, ac) * 0.8), col)
-        col = np.where(front[..., None], mix(RED, BLOOD, smooth(e + 0.005, e + 0.03, edge_x)), col)
-        cv.over(cov * keep, col)
-        outer = cov * (ac < -0.55) * keep
-        # dorsal spines on the inner (back) curve: few, swept back toward the tail, tallest near the head, red-tipped
-        for us in spines:
-            if us > head - 0.04: continue
-            x, y, tx, ty, nx, ny = frame_at(us)
-            hl = hw(us); hh = 1.0 + 4.0 * smooth(0.2, 0.86, us)
-            bx0, by0 = x + nx * hl * 0.75 - tx * 1.0, y + ny * hl * 0.75 - ty * 1.0
-            bx1, by1 = x + nx * hl * 0.75 + tx * 2.6, y + ny * hl * 0.75 + ty * 2.6
-            ax, ay = x + nx * (hl + hh) - tx * hh * 1.25, y + ny * (hl + hh) - ty * hh * 1.25
-            sp = polygon(cv, [(bx0, by0), (bx1, by1), (ax, ay)])
-            cv.over(sp * keep, mix(JET, STEEL, 0.3))
-            tip = polygon(cv, [(ax, ay), (ax * 0.55 + bx0 * 0.45, ay * 0.55 + by0 * 0.45), (ax * 0.55 + bx1 * 0.45, ay * 0.55 + by1 * 0.45)])
-            cv.over(tip * keep, RED)
-        # the leading tip hooks into a bone fang-barb
-        if head > 0.97:
-            x, y, tx, ty, nx, ny = frame_at(0.985)
-            tipx, tipy = Pf(1.0)
-            barb = [(tipx, tipy), (x + nx * 2.0 - tx * 3.0, y + ny * 2.0 - ty * 3.0),
-                    (x + nx * 6.5 - tx * 7.5, y + ny * 6.5 - ty * 7.5),          # the barb point, curling back
-                    (x + nx * 3.2 - tx * 4.0, y + ny * 3.2 - ty * 4.0), (x - tx * 7.0, y - ty * 7.0)]
-            bc = polygon(cv, barb)
-            cv.over(bc * keep, FANG)
-        cv.outline(RED, 0.5, thresh=0.3, alpha=0.95 * (1 - 0.5 * smooth(0.7, 1.0, p)))
-        cv.glow(RED, 2.0, 0.65 * (1 - 0.7 * smooth(0.6, 1.0, p)), src=outer)
-        # the after-image: a dragon's head flickers over the tip as the slash opens (two frames only)
-        ai = {1: 0.5, 2: 0.5, 3: 0.32}.get(f, 0.0)
-        if ai:
-            x, y, tx, ty, nx, ny = frame_at(min(head, 1.0) - 0.22)
-            ang = math.atan2(ty, tx)
-            hp = polygon(cv, _rot(_HEAD, ang, x, y - 2.0, 1.0)) * smooth(x - 1, x + 9, cv.xx)
-            hm = hp > 0.5; ring = dilate(hm, max(1, int(round(0.5 * cv.S)))) & ~hm
-            cv.over(hp * ai, mix(BLOOD, JET, 0.35))
-            cv.over(ring * smooth(x + 3, x + 9, cv.xx) * min(1.0, ai * 1.8), RED)     # (no line across the open neck)
-        # the eye-glint: one violet slit behind the barb; burns on after the rest has gone
-        if head > 0.9:
-            x, y, tx, ty, nx, ny = frame_at(0.9)
-            ex, ey = x - nx * 0.6, y - ny * 0.6
-            ek = (1 - smooth(0.9, 1.0, p)) * (0.85 + 0.15 * math.sin(f * 2.0))
-            eyem = polygon(cv, [(ex - tx * 3.2, ey - ty * 3.2), (ex - nx * 1.1, ey - ny * 1.1), (ex + tx * 2.4, ey + ty * 2.4), (ex + nx * 0.8, ey + ny * 0.8)])
-            cv.over(eyem * ek, EYE)
-            cv.over(disc(cv, ex + tx * 0.6, ey + ty * 0.6, 0.55) * ek, (255, 240, 232))
-            cv.glow(EYE, 1.6, 1.1 * ek, src=eyem)
-        # violet-edged black scales shed where it crumbles
-        if e > 0:
-            for (uk, o, s, a0) in flakes:
-                t = (e - uk * 1.05) * 2.2
-                if t <= 0 or t > 1: continue
-                x, y, tx, ty, nx, ny = frame_at(min(uk, 1.0))
-                fx_, fy_ = x - t * 8 + o * 2, y + o * hw(min(uk, 1.0)) - t * 9 * (0.5 + abs(o))
-                sz = s * 1.5 * (1 - t); rot = a0 + t * 3; sq = 0.5 + 0.5 * abs(math.cos(a0 + t * 4))
-                pts_ = [(fx_ + math.cos(rot + k_ * 1.5708) * sz * (1 if k_ % 2 == 0 else 0.6 * sq), fy_ + math.sin(rot + k_ * 1.5708) * sz * (1 if k_ % 2 == 0 else 0.6 * sq)) for k_ in range(4)]
-                cv.over(polygon(cv, pts_), mix(BLOOD, RED, 0.5))
-                cv.over(polygon(cv, [(fx_ + (x_ - fx_) * 0.6, fy_ + (y_ - fy_) * 0.6) for x_, y_ in pts_]), JET)
-        cv.fade(_end(p, 0.95))
-        out.append(cv.frame())
-    return out
+    import qi_blackform; from qiart import SCALE; from PIL import Image
+    return [np.asarray(Image.fromarray(qi_blackform.frame("lance", min(i, 9)), "RGBA").resize((int(q["W"] * SCALE), int(q["H"] * SCALE)), Image.BOX)) for i in range(q["N"])]
 
 
 # ---------------------------------------------------------------- register ②-⑧
@@ -811,9 +705,9 @@ register("radiant", radiant, 160, 36, N, V=1, face="along", life=0.8, length=3.2
 register("radiant_cross", radiant_cross, 128, 88, N, V=1, face="along", life=1.0, length=3.4, material="blend",
          beh={"b": "stay", "every": [3]},
          en="Radiant Oath (cross)", ko="성휘검 십자", kind="sword", tint=(1.0, 0.86, 0.45), icon=("#fff6d0", "#ffc83a", "#7a4a00"), tier="A", module="qi_b1")
-register("blackdragon", blackdragon, 160, 48, N, V=2, face="along", life=1.1, length=4.0, material="blend",
+register("blackdragon", blackdragon, 160, 64, N, V=1, face="along", life=1.15, length=4.4, material="blend",
          beh={"b": "stay"},
-         en="Black Dragon", ko="흑룡검", kind="saber", tint=(0.24, 0.15, 0.36), icon=("#c49af0", "#4a2c86", "#0a0614"), tier="A", module="qi_b1")
+         en="Black Dragon", ko="흑룡검", kind="saber", tint=(0.24, 0.15, 0.36), icon=("#d6bcfc", "#6a38b8", "#0a0614"), tier="A", module="qi_b1")
 
 
 # ================================================================ companion pieces (qiart.piece): what comes off each qi
@@ -1029,40 +923,6 @@ def radiant_shard(q):
     return _pframes(q, fn)
 
 
-# ⑧ blackdragon - black scales shed as it breaks (a diamond scale, red-edged, turning and crumbling), and red
-#   sparks spat from its jaws
-def blackdragon_scale(q):
-    """A black dragon scale shed as it breaks: a pointed diamond scale, jet with a violet rim and a steel glint, that
-    tumbles (it narrows as it turns edge-on) and crumbles from its rim."""
-    JET, SHEEN, BLOOD, RED = hexc("0a0614"), hexc("7a62b0"), hexc("3c1670"), hexc("8046c0")
-    def fn(cv, p, f, v):
-        c = q["W"] / 2; r = q["W"] * 0.42 * (1 - 0.25 * p); sq = 0.3 + 0.7 * abs(math.cos(p * 3.4 + v))
-        pts = [(c, c - r), (c + r * 0.62 * sq, c - r * 0.05), (c, c + r * 0.7), (c - r * 0.62 * sq, c - r * 0.05)]
-        m = polygon(cv, pts) * (noise(cv.xx * 0.8, cv.yy * 0.8, 31 + v) > smooth(0.5, 1.0, p) * 0.9)
-        e = blur(m, 0.7 * cv.S)
-        col = np.where((e < 0.62)[..., None], mix(RED, BLOOD, smooth(0.2, 0.9, p)), np.asarray(JET, float))
-        col = np.where(((cv.yy < c - r * 0.3) & (e >= 0.62) & (np.abs(cv.xx - c) < r * 0.15))[..., None], np.asarray(SHEEN, float), col)
-        cv.over(m, col)
-    return _pframes(q, fn)
-
-
-def blackdragon_wisp(q):
-    """A wisp of the dragon's violet eye-glow, torn off its head and trailing back (+x is its flight): a bright violet
-    streak with a white-hot point that curls into a thin smoky ribbon and goes out."""
-    RED, EYE, BLOOD = hexc("8046c0"), hexc("c49af0"), hexc("3c1670")
-    def fn(cv, p, f, v):
-        W, H = q["W"], q["H"]; y = H / 2; sg = 1 if v == 0 else -1
-        L = W * (0.85 - 0.25 * p)
-        pts = curve(lambda t: (W * 0.94 - (1 - t) * L, y + sg * H * 0.28 * math.sin(math.pi * (1 - t) * (1 + p)) * (1 - t)), 14)
-        c, u, ac = stroke(cv, pts, lambda t: H * 0.2 * np.clip(t, 0, 1) ** 0.7 * (1 - 0.5 * p) + 0.1)
-        fray = smooth(0.0, 0.25, u - p * 0.7)
-        cv.over(c * fray, mix(BLOOD, EYE, smooth(0.3, 1.0, u) * (1 - 0.6 * p)))
-        cv.over(disc(cv, W * 0.94, y, H * 0.17 * (1 - p)), (240, 226, 255))
-        cv.glow(RED, 1.2, 0.8 * (1 - p))
-        cv.fade(1 - smooth(0.7, 1.0, p))
-    return _pframes(q, fn)
-
-
 
 piece("moon", "dust", moon_dust, 10, 10, N=6, V=2, face="xyz", gravity=0.5, drag=2.0, count=7, speed=(0.3, 0.8),
       size=(0.09, 0.12), life=(0.55, 0.85), at="along", dir="down", spread=0.6, delay=2, stagger=3)
@@ -1086,7 +946,7 @@ piece("radiant", "mote", radiant_mote, 12, 12, N=6, V=2, face="xyz", gravity=-0.
       size=(0.16, 0.22), life=(0.7, 1.0), at="along", dir="up", spread=0.6, delay=3, stagger=3)
 piece("radiant_cross", "mote", radiant_mote, 12, 12, N=6, V=2, face="xyz", gravity=-0.5, drag=2.2, count=6, speed=(0.3, 0.6),
       size=(0.16, 0.22), life=(0.6, 0.9), at="along", dir="up", spread=0.6, delay=11, stagger=5)
-piece("blackdragon", "scale", blackdragon_scale, 10, 10, N=6, V=2, face="xyz", gravity=1.5, drag=2.0, spin=220, count=6, speed=(0.5, 1.2),
-      size=(0.13, 0.18), life=(0.5, 0.8), at="along", dir="out", spread=0.6, delay=9, stagger=10)
-piece("blackdragon", "wisp", blackdragon_wisp, 24, 8, N=6, V=2, face="dir", gravity=-0.4, drag=2.5, count=2, speed=(0.8, 1.4),
-      size=(0.32, 0.42), life=(0.35, 0.55), at="tip", dir="back", spread=0.4, delay=3, stagger=4)
+from qi_rexform import flake_bit
+from qi_blackform import RAMP
+piece("blackdragon", "shard", flake_bit(RAMP[[6, 4, 3, 2, 1]], (0.93, 0.84, 1.0), 0.42), 16, 16, N=8, V=3, face="xyz", gravity=3.0, drag=1.6, spin=160, count=11, speed=(1.5, 5.0), size=(0.10, 0.30), life=(0.6, 1.2), at="along", dir="out", spread=0.7, stagger=5)
+piece("blackdragon", "needle", flake_bit(RAMP[[8, 6, 5, 3]], (1.0, 0.97, 1.0), 0.10), 16, 16, N=8, V=2, face="dir", gravity=0.5, drag=2.2, count=5, speed=(4.0, 8.0), size=(0.16, 0.36), life=(0.3, 0.6), at="along", dir="fwd", spread=0.5, stagger=5)

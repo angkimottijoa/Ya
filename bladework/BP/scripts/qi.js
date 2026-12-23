@@ -215,7 +215,9 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       const from = add(W([a[0], a[1] + (o.up ?? 0), a[2]]), gone), life = (o.life ?? q.life * kl) * 0.7;
       put(dim, id("lance"), add(from, D, half * 0.8), D, half, { grow: 0.7, tint, life, ...(o.speed ? fly : { move: add(C.v, D, 9), speed: Math.hypot(C.v.x + D.x * 9, D.y * 9, C.v.z + D.z * 9), drag: 6 }) });
       if (M.bore && !o.bare) after(3, () => put(dim, id("lance"), add(add(from, D, half * 1.15), ride(3)), D, half * 0.8, { grow: 0.5, tint: tint * 0.8, life: life * 0.8, move: add(C.v, D, 16), speed: Math.hypot(C.v.x + D.x * 16, D.y * 16, C.v.z + D.z * 16), drag: 5 }));      // (and through, out of the back of it)
-      if (!o.bare) for (const [w, u, sz] of heavy ? [[1, 0.35, 0.5], [2, 0.7, 0.75], [4, 1.05, 1.05]] : [[1, 0.4, 0.45], [3, 0.95, 0.75]])
+      if (name === "blackdragon") {                    // (nothing turns about it: it is simply through; and a second one stands crosswise in the first, so that it has depth from wherever it is seen; then the splinters go on without it)
+        if (!o.bare) { after(1, () => put(dim, id("lance"), add(add(from, D, half * 0.62), ride(1)), D, half * 0.72, { grow: 0.6, tint: tint * 0.75, life: life * 0.8, move: add(C.v, D, 5), speed: Math.hypot(C.v.x + D.x * 5, D.y * 5, C.v.z + D.z * 5), drag: 6 })); after(3, () => { const tip = add(add(from, D, half * 1.7), ride(3)); for (let i = 0; i < 9; i++) throwPiece(dim, name, q.pieces[i % 2], tip, unit(add(D, { x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(-1, 1) }, 0.55)), { speed: rnd(4, 9) }); }); }
+      } else if (!o.bare) for (const [w, u, sz] of heavy ? [[1, 0.35, 0.5], [2, 0.7, 0.75], [4, 1.05, 1.05]] : [[1, 0.4, 0.45], [3, 0.95, 0.75]])
         after(w, () => put(dim, id("ring"), add(add(from, D, ln * u), ride(w)), D, sz * k, { grow: 0.8, swell: 1.6, rot: rnd(0, 360), rate: 500, hold: 5, life: Math.min(0.6, life), move: D, speed: 4, drag: 4, tint }));
       if (!o.trail && !flurry) companions(dim, name, u => ({ p: add(from, D, ln * u), out: unit(add(add(O, r, rnd(-1, 1)), { x: 0, y: 1, z: 0 }, rnd(-1, 1))), tan: D }), k, motion, v);
       return;
