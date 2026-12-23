@@ -22,21 +22,21 @@ One pack, `mc/tokyo_towers.mcpack`, holds both buildings:
 | Tokyu Kabukicho Tower | 61 x 232 x 73 | `/function build_kabukicho` |
 | both, side by side | 197 x 232 x 111 | `/function build_tokyo` (needs the whole area within loaded chunks) |
 
-1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on).
+1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs a game version with poplar wood.
 2. Stand where the north-west bottom corner should be, at y = 85 or lower, and run the command. The building grows towards +x / +z.
+3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho` or `clear_tokyo` first.
+   It empties the whole box, terrain included.
 
-Only blocks of the building are placed; existing terrain inside it is not cleared. Block names and states are checked
-against Bedrock 1.21.70 data, but the pack has not been loaded in the game yet.
+Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the game only replaces an installed pack by a higher one.
 
-The facades are three thin layers with a bay of one upright and two panes everywhere (counted in blocks).
-
-- **Hibiya**: pale oak fences as uprights; between the storeys a two-block gap is left open with a grille of iron bars at
-  its back; undulating screen in front of a flat roof deck; curved recess with one slim column; four planted terraces.
-- **Kabukicho**: heavy posts that end at staggered heights and continue as thin grey bars; horizontal lines spaced as measured
-  on reference pictures (single rows of mirrored upside-down stairs mixed with thin lines, paired lines near the top);
+- **Hibiya**: pale oak fences as uprights; between the storeys two open rows between iron trapdoor lines, plain glass at the back;
+  undulating screen in front of a flat roof deck; curved recess with one slim column; four planted terraces.
+- **Kabukicho**: white posts that end at staggered heights and continue as thin poplar fences; horizontal lines spaced as measured
+  on reference pictures (single rows of mirrored upside-down stairs mixed with iron trapdoor lines, paired lines near the top);
   white-to-teal crown on the roof and at the setback; stone base with arches.
+- Each glass layer has one colour. Lighter windows are quartz behind the glass, lit rooms are froglights.
 
-See `mc/facade.py`; pictures in `previews/` are offline renders, not game screenshots.
+Pictures in `previews/` are offline renders with the game's textures and face shading, checked against a player's screenshot.
 
 ## Rebuilding
 
@@ -46,7 +46,8 @@ python tools/build_scene.py <out_dir> scene.blend preview.png [context_dir] [--d
 python mc/voxelize.py <out_dir> <prefix>                         # building volume -> <prefix>_grid.npy
 python mc/facade.py hibiya|kabukicho <prefix>_grid.npy <out>     # -> <out>_blocks.npy
 python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy
-python mc/preview.py <out>_blocks.npy preview.png 222
+python mc/fetch_textures.py <texture_dir>                       # vanilla textures from Mojang/bedrock-samples, not in this repository
+TEX=<texture_dir> python mc/preview.py <out>_blocks.npy preview.png 222
 ```
 Needs `bpy`, `lxml`, `numpy`, `scipy`, `scikit-image`, `pillow`, `pynbt`, `mapbox_earcut`.
 

@@ -1,9 +1,11 @@
 """Rule-based Minecraft (Bedrock) facades for the PLATEAU towers, 1 block = 1 m.
 
-The wall is three thin layers:
-  r0 outside  uprights only (Hibiya: fences; Kabukicho: posts, then iron bars higher up)
-  r1 middle   the glass plane with thin floor lines; Kabukicho's window heads are mirrored pairs of upside-down stairs
-  r2, r3      iron bars at the back of the gaps between floors, second glass, dark backing
+The wall is a few thin layers, each in one glass colour:
+  r0 outside  uprights only (Hibiya: pale oak fences; Kabukicho: white posts that go on as poplar fences higher up)
+  r1 middle   the outer glass with iron trapdoors as floor lines; panes of the same colour behind a fence, so it grows no arms;
+              Kabukicho's window heads are mirrored pairs of upside-down stairs
+  r2          the inner glass; runs of quartz (drawn blinds) and a few lamps stand here, so lighter windows come from behind the glass
+  r3          solid dark backing, pale at the floors
 Bays are counted in cells along the outline: one upright, two panes, also on curved and diagonal walls.
 
 usage: facade.py hibiya|kabukicho <grid.npy from voxelize.py> <out_prefix>     -> <out_prefix>_blocks.npy
@@ -24,15 +26,15 @@ for k,c in dict(white_concrete=(207,213,214),light_gray_concrete=(125,125,115),g
     grass_block=(110,150,70),moss_block=(89,110,45),sea_lantern=(200,225,220)).items(): add(k,c)
 for k,c in dict(light_blue=(70,110,150),gray=(38,46,56),light_gray=(165,172,178),white=(232,238,242),cyan=(45,85,100),blue=(35,50,90)).items():
     add(k+'_glass',c,k+'_stained_glass',None,'glass')
-add('white_pane',(232,238,242),'white_stained_glass_pane',None,'pane'); add('gray_pane',(165,172,178),'light_gray_stained_glass_pane',None,'pane')
-add('bars',(150,152,150),'iron_bars',None,'pane')
+for k in ('gray','light_gray','cyan','light_blue','blue'): add(k+'_pane',B[k+'_glass'][3],k+'_stained_glass_pane',None,'pane')   # behind a fence: fences reach out to glass blocks, not to panes
 add('post',(200,200,202),'diorite_wall',{f'wall_connection_type_{d}':'none' for d in ('east','north','south','west')}|{'wall_post_bit':True},'post')
 for i in range(4): add(f'arch{i}',(225,225,222),'smooth_quartz_stairs',{'upside_down_bit':True,'weirdo_direction':i},f'ustair{i}')
 add('plate_top',(205,204,203),'iron_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':True},'plate_top')
 add('teal_grate',(92,165,140),'waxed_oxidized_copper_grate',None,'glass'); add('teal',(82,150,130),'waxed_oxidized_copper'); add('teal_dark',(51,91,75),'dark_prismarine')
-add('glowstone',(250,205,130)); add('pink_terracotta',(161,78,78)); add('black_glass',(18,20,24),'black_stained_glass',None,'glass')
 add('fence',(228,219,214),'pale_oak_fence',None,'fence')
-for a in 'xyz': add('chain_'+a,(62,68,82),'chain',{'pillar_axis':a},'chain_'+a)
+for a in 'xyz': add('chain_'+a,(62,68,82),'iron_chain',{'pillar_axis':a},'chain_'+a)
+add('poplar',(150,137,127),'poplar_fence',None,'fence'); add('snow',(249,254,254)); add('poplar_planks',(150,137,127))
+add('poplar_stone',(165,153,140),'stripped_poplar_wood',{'pillar_axis':'y'}); add('lamp',(250,245,206),'ochre_froglight',{'pillar_axis':'y'})     # a pale blind by day, a lit room at night
 add('plate',(205,204,203),'iron_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':False},'plate')      # 3/16 thick floor line
 for k,c in dict(oak_leaves=(62,98,38),dark_oak_leaves=(48,78,30),mangrove_leaves=(84,122,46),cherry_leaves=(229,172,194)).items(): add(k,c,None,LEAF)
 add('dripstone',(134,107,92),'dripstone_block'); add('quartz',(225,225,222),'smooth_quartz',{'pillar_axis':'y'}); add('mushroom_stem',(203,196,185),None,{'huge_mushroom_bits':15}); add('prismarine',(99,171,158),'prismarine_bricks'); add('polished_granite',(154,107,89))
@@ -44,7 +46,8 @@ for i in range(4): add(f'chair{i}',(192,175,121),'birch_stairs',{'upside_down_bi
 add('trunk',(100,76,45),'spruce_fence',None,'fence'); add('clear_pane',(205,225,228),'glass_pane',None,'pane')
 add('leaves',(70,110,45),'azalea_leaves',LEAF); add('flowers',(120,110,80),'azalea_leaves_flowered',LEAF)
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
-LINE=os.environ.get('LINE','plate')      # floor line between the fins
+# One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
+GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
 CROSS=ndimage.generate_binary_structure(2,1)
 
 # ---------------------------------------------------------------- helpers
@@ -110,9 +113,11 @@ class Wall:
             out[a],out[b]=(lo,hi) if pos else (hi,lo)
             for c in q[1:-1]: out[c]='plate_top'
         return out
-def lit(k,f): return rnd(k//3,f,7)<0.13 and rnd(k,f,2)<0.75                   # clusters of lit rooms
-def lamp(k,f): return 'glowstone' if rnd(k//2,f,3)<0.6 else 'sea_lantern'
-def bright(k,f): return rnd(k//6,f,11)<0.36                                    # runs of panes that read lighter
+def blind(k,f,down):
+    """what stands behind the glass, `down` rows below the ceiling: a run of drawn blinds, a lit room, or nothing"""
+    if down>1: return None
+    if down==0 and rnd(k//3,f,7)<.045: return 'lamp'
+    v=rnd(k//7,f,11)*.7+rnd(k//3,f//4,5)*.3; return 'quartz' if v<(.30 if down==0 else .15) else None
 class World:
     def __init__(s,shape): s.g=np.zeros(shape,np.uint8)
     def put(s,x,y,z,k,over=True):
@@ -186,7 +191,6 @@ def cafe(W,x,y,z):
     else: W.put(x,y,z+1,'chair2',False); W.put(x,y,z-1,'chair3',False)
 def solid_ring(m):                                                             # 4-connected rim, so panes join up without gaps
     return m&~ndimage.binary_erosion(m,np.ones((3,3)))
-def stone(k,y): return 'dripstone' if rnd(k,y//5,4)<.3 else 'mud_bricks'   # cladding panels in two close tones
 def terrace(W,m,tower,up,y0,H,i,dout):
     """one planted storey, bottom to top: recessed glazing, a thin pale lip with low shrubs, a hanging green wall set one
     block back, a pale coping and an unbroken glass rail; behind it the planter with slim trees, a walk and cafe tables"""
@@ -204,9 +208,9 @@ def terrace(W,m,tower,up,y0,H,i,dout):
                 if R==0: b='plate_top' if r==G else green(x,y,z) if r==G+1 and g<.55 else None
                 elif R==1: b='plate_top' if r==G else green(x,y,z) if r>G else None
                 elif R==2: b='gray_concrete' if r==G else 'moss_block' if r>G else None
-                elif R==3: b='gray_concrete' if r>=G else 'bars' if s_%4==0 else 'gray_glass' if rnd(s_//8,i)<.6 else 'light_blue_glass'
-                elif r==G: b='sea_lantern' if s_%9==4 and R==5 else 'light_gray_concrete'
-                elif R==4 and r<G and s_%8==3: b='bars'
+                elif R==3: b='gray_concrete' if r>=G else GH[0]+'_pane' if s_%4==0 else GH[0]+'_glass'
+                elif r==G: b='lamp' if s_%9==4 and R==5 else 'light_gray_concrete'
+                elif R==4 and r<G and s_%8==3: b='post_gray'
                 elif R==6 and r<G: b='smooth_stone' if rnd(s_//6,i,4)<.5 else 'gray_concrete'
             else:                                                             # closed flank: ribbed grey metal
                 if R==0: b='post_gray' if s_%2==0 else None
@@ -255,10 +259,11 @@ def hibiya(F):
             if recess:                                                        # smooth curtain wall: flush glass, fine grey mullions, one straight spandrel a floor
                 for y in range(*LOB):
                     if not use(c,y): continue
-                    r=y%FL; f=y//FL; q=rnd(k//6,f,8)
-                    if out: b='polished_andesite' if r==0 else 'bars' if fin else 'light_blue_glass' if q<.4 else 'gray_glass'
+                    r=y%FL; f=y//FL
+                    if out: b='polished_andesite' if r==0 else GH[0]+('_pane' if fin else '_glass')
                     elif mid1: b='smooth_stone' if r==0 else None
-                    else: b='gray_concrete' if r==0 else 'gray_glass' if back else 'black_glass'
+                    elif back: b='gray_concrete' if r==0 else blind(k,f,4-r) or GH[1]+'_glass'
+                    else: b=GH[2]
                     if b: W.put(x,y,z,b)
                 y=LOB[1]
                 if use(c,y): W.put(x,y,z,'gray_concrete')
@@ -269,24 +274,20 @@ def hibiya(F):
                 r=y%FL; f=y//FL; b=None; gap=r in(4,0)
                 if y>roof:                                                    # louvre screen; behind it the flat roof deck's dark ribbed edge
                     if out: b='fence' if fin and y<=ct else 'chain_'+w.axis(near) if y in(ct,roof+2) else None
-                    elif mid1: b='gray_glass' if y<ct else None
-                    elif back: b='black_glass' if y<ct-1 else None
+                    elif mid1: b=GH[0]+('_pane' if fin else '_glass') if y<ct else None
+                    elif back: b='gray_glass' if y<ct-1 else None
                     else: b='smooth_stone' if y==DECK else ('light_gray_concrete' if k%2 else 'gray_concrete') if y<DECK else None
                 elif zo=='pier': b=('white_concrete' if not gap else 'polished_diorite') if out else None
-                elif zo=='slot': b='black_glass' if back else 'gray_concrete' if w.r3[c] else None
+                elif zo=='slot': b='gray_glass' if back else GH[2] if w.r3[c] else None
                 elif zo=='rib': b=('mushroom_stem' if x%2 else 'smooth_stone') if mid1 else None
                 elif out: b='fence' if fin else None
                 elif mid1:
-                    q=rnd(k//7,f,8)
-                    if gap: b='plate' if r==4 else 'plate_top' if zo!='dark' else None      # two open rows between the storeys, a thin line above and below
-                    elif fin: b='gray_pane'                                    # a pane, so the fence in front keeps a clean edge
-                    elif zo=='dark': b='gray_glass' if q<.7 else 'cyan_glass'
-                    else: b='light_blue_glass' if q<.45 else 'blue_glass' if q<.62 else 'gray_glass'
+                    if gap: b='plate' if r==4 else 'plate_top'                 # two open rows between the storeys, an iron trapdoor line above and below
+                    else: b=GH[0]+('_pane' if fin else '_glass')
                 elif back:
-                    if gap: b='bars'                                           # grille at the back of the gap
-                    elif r==3 and rnd(k//4,f,7)<.05: b='sea_lantern'
-                    else: b='bars' if col==1 else 'light_gray_glass' if rnd(k//7,f,8)<.2 else 'gray_glass'
-                else: b='gray_glass' if gap else None
+                    if gap or zo=='dark': b=GH[1]+'_glass'                     # plain glass at the back of the gap
+                    else: b=blind(k,f,3-r) or GH[1]+'_glass'
+                else: b='smooth_stone' if r==0 else 'light_gray_concrete' if r==4 else GH[2]
                 if b: W.put(x,y,z,b)
     we=np.array([np.argmax(T[:,z]) if T[:,z].any() else 999 for z in range(T.shape[1])]); se=np.array([T.shape[1]-1-np.argmax(T[x,::-1]) if T[x].any() else -999 for x in range(T.shape[0])])
     lx=q1+3-x0                                                                # opening: to the pale pier on the south face, a little way up the west face
@@ -302,8 +303,8 @@ def hibiya(F):
     inner=ndimage.binary_erosion(T,CROSS,iterations=13); dk=ndimage.distance_transform_edt(T)
     for x,z in np.argwhere(w.core&~inner): W.put(x,DECK,z,'light_gray_concrete' if int(dk[x,z])==9 else 'smooth_stone')
     for x,z in np.argwhere(ndimage.binary_dilation(inner,CROSS)&~inner):
-        for y in range(roof+1,DECK): W.put(x,y,z,'light_gray_concrete' if (x+z)%4 else 'bars')
-        W.put(x,DECK+1,z,'bars')
+        for y in range(roof+1,DECK): W.put(x,y,z,'light_gray_concrete' if (x+z)%4 else 'gray_concrete')
+        W.put(x,DECK+1,z,'clear_pane')
     fl=ndimage.binary_erosion(inner,CROSS,iterations=2); ix,iz=np.argwhere(inner).mean(0).astype(int)
     pad_=(abs(X-ix-3)<=8)&(abs(Z-iz)<=6)&fl; pe=pad_&~ndimage.binary_erosion(pad_,CROSS)
     for x,z in np.argwhere(pad_):                                             # box with the teal floor
@@ -315,10 +316,10 @@ def hibiya(F):
             hh=2+int(rnd(i,j,3)*3)
             for a in range(5):
                 for b in range(3):
-                    for y in range(roof+1,roof+1+hh): W.put(i+a,y,j+b,'light_gray_concrete' if a in(0,4) or y==roof+hh else 'bars' if b in(0,2) else 'smooth_stone')
+                    for y in range(roof+1,roof+1+hh): W.put(i+a,y,j+b,'light_gray_concrete' if a in(0,4) or y==roof+hh else 'gray_concrete' if b in(0,2) else 'smooth_stone')
     # ---- soffit and the one big column
     for x,z in np.argwhere(lob):
-        W.put(x,LOB[1]+1,z,'sea_lantern' if x%8==2 and z%8==2 and not w.r0[x,z] and not w.r1[x,z] else 'light_gray_concrete' if (x+z)%3==0 else 'gray_concrete'); W.put(x,PT,z,'smooth_stone')
+        W.put(x,LOB[1]+1,z,'lamp' if x%8==2 and z%8==2 and not w.r0[x,z] and not w.r1[x,z] else 'light_gray_concrete' if (x+z)%3==0 else 'gray_concrete'); W.put(x,PT,z,'smooth_stone')
     pk=max((c for c in map(tuple,w.cells) if lob[c]),key=lambda c:cor(c)); q=w.nrm[pk]/np.hypot(*w.nrm[pk])
     px,pz=int(round(pk[0]-2.6*q[0])),int(round(pk[1]-2.6*q[1]))
     for a in (-1,0,1):
@@ -330,20 +331,20 @@ def hibiya(F):
         x,z=c; u,k,fr=p.info[c]; near=c if p.r0[c] else tuple(p.cells[p.ctree.query(c)[1]]); out=p.r0[c]; m1=p.r1[c]; m2=p.r2[c]; d=fr*p.w; pier=d<2.05; di=int(d)
         n=p.nrm[near]; dp=near[1]-(zs-27); portal=n[0]<-abs(n[1]) and 0<=dp<=19
         for y in range(1,PT+1):
-            r=(y-15)%5; b=None; st=stone(k,y)
+            r=(y-15)%5; b=None; st='poplar_stone' if pier else 'poplar_planks'
             if portal and y<=13:
                 fr_=y>=12 or dp<=1 or dp>=18
-                b=('gray_concrete' if out else 'smooth_stone' if m1 else None) if fr_ else ('gray_concrete' if y==7 and (out or m1) else None) if out or m1 else ('bars' if dp%4==0 else 'light_blue_glass') if m2 else 'black_glass'
+                b=('gray_concrete' if out else 'smooth_stone' if m1 else None) if fr_ else ('gray_concrete' if y==7 and (out or m1) else None) if out or m1 else GH[0]+('_pane' if dp%4==0 else '_glass') if m2 else GH[2]
             elif y>=PT-1: b=('smooth_stone' if y==PT-1 else 'plate') if out else 'smooth_stone' if y==PT-1 and m1 else None
             elif y<=14:
                 if pier: b=st if out or m1 else None
                 elif y>=13: b=st if out or m1 else None
                 elif y==7: b='plate' if m1 else 'smooth_stone' if m2 else None
-                elif m2: b='bars' if di in(3,6) else 'gray_glass'
-                elif p.r3[c]: b='black_glass'
+                elif m2: b='gray_pane' if di in(3,6) else 'gray_glass'
+                elif p.r3[c]: b=blind(k*3+di,1,abs(12-y)) or GH[2]
             elif out: b=st if pier or r==0 else None
-            elif m1: b=st if pier or r==0 else 'bars' if di in(3,5) and p.w-d>1.2 else 'gray_glass'
-            elif m2 and not pier and r: b='sea_lantern' if r==4 and rnd(k,y//5,3)<.1 else 'black_glass'
+            elif m1: b=st if pier or r==0 else 'gray_pane' if di in(3,5) and p.w-d>1.2 else 'gray_glass'
+            elif m2 and not pier and r: b=blind(k*2+di//3,y//5,4-r) or GH[2]
             if b: W.put(x,y,z,b)
     for y in (1,7,15,20,25): W.slab(y,p.core|p.r3,lights=False)
     for x,z in np.argwhere(p.mask&solid_ring(p.mask)): W.put(x,PT+1,z,'clear_pane')
@@ -401,33 +402,30 @@ def kabukicho(F):
     LA=lines(PT,[(5,'t'),(5,'T'),(5,'T'),(5,'T')]+[(4,k) for k in 'tTTTtTTTtTTTtTTTt'])
     LT=lines(80,[(4,'t')]*6+[(4,k) for k in 'TTtTtTTTtTTtTtTT']+[(g_,'t') for g_ in (4,4,4,4,4,1,4,2,4,1,4,4,4,4)])
     def skin(w,c,bottom,crest,depth,f0,rise,back_top,roof,LN,ymax=999):
-        """below f0: heavy posts, white bands and thin lines; above: grey bars and thin lines only; then the white-to-teal crown"""
+        """below f0: heavy posts, white bands and thin lines; above: thin poplar fences and thin lines only; then the white-to-teal crown"""
         x,z=c; u,k,fr=w.info[c]; out=w.r0[c]; back=w.r2[c]; deep=w.r3[c]; near=c if out else tuple(w.cells[w.ctree.query(c)[1]])
         fin=near in w.fins if not w.r1[c] else c in w.fin1; col=0 if fin else 1+int(fr*w.w>1.5)
-        crest,kb=crest; top=int(round(crest))+(1 if fin else -1); fb=int(round(crest-depth+1.1*math.sin(kb*2.1)))-(1 if fin else 0)
+        crest,kb=crest; top=int(round(crest))+(1 if fin else -1); fb=int(round(crest-depth))
         fe=f0+rise+(0,3,1,5,2,4)[k%6]; f=0                                      # staggered ends of the heavy posts
         for y in range(bottom,min(top+2,ymax)):
             ln=LN.get(y); f+=ln is not None; low=y<f0; b=None; t=(y-fb)/max(crest-fb,1)          # t: 0 at the crown's foot, 1 at its crest
             band=ln=='T' and low                                               # one row of mirrored stairs, nothing stacked on it
             ceil=LN.get(y+1) is not None
             if out:                                                          # only the uprights stand proud of the glass
-                if fin and y<=top: b='post' if y<fe else 'bars' if y<fb else None
+                if fin and y<=top: b='post' if y<fe else 'poplar' if y<fb else None           # white posts, then the frame goes on as thin grey-brown fences
             elif deep:
                 if y>roof: b='white_concrete' if y<=crest-4 else None      # flush inner face, no ledges behind the crown
-                elif y<back_top and ln: b='black_glass'
+                elif y<back_top: b='light_gray_concrete' if ln else GK[2]
             elif back:
-                if y>=fb: b=('teal_dark' if t<.13 else 'teal' if t<.42 else 'white_concrete') if y<=crest-2 else None
-                elif y>=back_top: b='gray_concrete' if y>roof else 'black_glass'
-                elif ln: b='bars'                                            # grille at the back of the gap
-                elif ceil and rnd(k//3,f,7)<.07: b=lamp(k,f)
-                elif col==1: b='bars'
-                elif not bright(k,f): b='gray_glass'
+                if y>=fb: b=('teal_dark' if t<.16 else 'teal' if t<.34 else 'prismarine' if t<.5 else 'white_concrete') if y<=crest-2 else None
+                elif y>=back_top: b='gray_concrete'
+                elif ln: b=GK[0]+'_glass'                                       # the outer colour again, so the line does not sit in a dark stripe
+                else: b=blind(k,f,0 if ceil else 1 if LN.get(y+2) else 2) or GK[1]+'_glass'
             elif y>top: b='post' if fin and y==top+1 else None                 # needle tip
-            elif y>=fb: b='cyan_glass' if t<.13 else 'teal_grate' if t<.27 else 'white_glass' if t<.54 else 'white_concrete' if not col==1 else 'quartz'
+            elif y>=fb: b=GK[0]+'_glass' if t<.1 else 'white_glass' if t<.55 else 'white_concrete' if t<.7 else 'snow'     # teal shows through milky glass, then solid white
             elif band: b=w.heads[c]
             elif ln: b='plate'                                               # thin line in the glass plane
-            elif fin and low: b='gray_pane'
-            else: b='cyan_glass' if rnd(k//6,f,11)<.2 else 'light_blue_glass' if rnd(k//4,f,5)<.05 else 'gray_glass'
+            else: b=GK[0]+('_pane' if fin else '_glass')
             if b: W.put(x,y,z,b)
     ta,aa=bays(t,crest_t),bays(a,lambda c:lo(c)+2)
     for c in map(tuple,np.argwhere(t.r0|t.r1|t.r2|t.r3)):                               # upper tower
@@ -438,9 +436,9 @@ def kabukicho(F):
         if strip[c]:
             if a.r3[c]: continue
             for y in range(1,SH+1):                                             # dark glass shaft with a fine grid, down to the street
-                if a.r2[c]: b='black_glass' if y<SH-1 else None
-                elif a.r0[c]: b='bars' if near in a.fins else None
-                else: b='plate' if y%4==0 else 'cyan_glass' if rnd(a.info[near][1]//3,y//4)<.25 else 'gray_glass'
+                if a.r2[c]: b=(GK[2] if y%4 else 'light_gray_concrete') if y<SH-1 else None
+                elif a.r0[c]: b='poplar' if near in a.fins else None
+                else: b='plate' if y%4==0 else GK[0]+('_pane' if c in a.fin1 else '_glass')
                 if b: W.put(c[0],y,c[1],b)
             continue
         cr=aa(near); skin(a,c,PT,cr,10,cr[0]-24,0,cr[0]-8,999,LA,84 if T[c] else 999)      # below y 84 the lower facade also runs where the tower stands flush
@@ -470,25 +468,25 @@ def kabukicho(F):
         n=max(1,round(rem/9.5)); arches+=[(q+rem/n*(j+.5),rem/n/2-1.1,i) for j in range(n)]
     last={}
     for m,hw,i in arches: last[i]=(m,i)
-    blind=set(last.values())                                                 # one closed arch at the end of each face
+    closed=set(last.values())                                                # one closed arch at the end of each face
     def opening(u):
         for m,hw,i in arches:
             e=(u-m+p.L/2)%p.L-p.L/2
-            if abs(e)<hw: rise=min(hw*1.15,7.5); return H0-3-rise+rise*math.sqrt(1-(e/hw)**2),e+hw,(m,i) not in blind
+            if abs(e)<hw: rise=min(hw*1.15,7.5); return H0-3-rise+rise*math.sqrt(1-(e/hw)**2),e+hw,(m,i) not in closed
         return 0,0,True
     for c in map(tuple,np.argwhere(p.r0|p.r1|p.r2|p.r3)):
         u,k,fr=p.info[c]; near=c if p.r0[c] else tuple(p.cells[p.ctree.query(c)[1]])
         if strip[near]: continue
-        arc,pos,glazed=opening(U(near)); hwide=lambda u: any(hw>6 and abs((u-m+p.L/2)%p.L-p.L/2)<hw for m,hw,i in arches)
+        arc,pos,glazed=opening(U(near))
         for y in range(1,PT):
             if y<=H0:                                                         # plain pale pink stone over a darker plinth, one clean line between them
                 st='polished_granite' if y<=7 else 'white_terracotta'
                 if y>arc: b=st if p.r0[c] or p.r1[c] else None
-                elif p.r0[c] or p.r1[c]: b='quartz' if y==8 and p.r1[c] and arc>H0-5.2 and hwide(U(near)) else None
+                elif p.r0[c] or p.r1[c]: b=None
                 elif not glazed: b=('light_gray_concrete' if int(pos)%2 else 'polished_andesite') if p.r2[c] else None
-                elif p.r2[c]: b='bars' if y%5==0 or int(pos)%3==0 else 'gray_glass' if rnd(int(pos)//3,y//5,int(U(near))//9)<.7 else 'light_gray_glass'
-                else: b='black_glass'
-            else: b=('clear_pane' if y==H0+1 else 'gray_concrete' if y==PT-1 else None) if p.r0[c] else ('gray_concrete' if y==PT-1 or int(U(near))%9<2 else None) if p.r1[c] else 'gray_concrete' if y==PT-1 else 'black_glass' if int(u)%4 else 'bars'
+                elif p.r2[c]: b='plate' if y%5==0 else GK[0]+('_pane' if int(pos)%3==0 else '_glass')
+                else: b='light_gray_concrete' if y%5==0 else blind(int(U(near))//2,y//5,4-y%5) or GK[2]
+            else: b=('clear_pane' if y==H0+1 else 'gray_concrete' if y==PT-1 else None) if p.r0[c] else ('gray_concrete' if y==PT-1 or int(U(near))%9<2 else None) if p.r1[c] else 'gray_concrete' if y==PT-1 else GK[0]+'_glass' if p.r2[c] else GK[2]
             if b: W.put(c[0],y,c[1],b)
     for y in (1,6,11,16,H0): W.slab(y,p.core|p.r3,lights=False)
     for x,z in np.argwhere(p.r2&~strip): W.put(x,H0,z,'white_terracotta')
@@ -512,25 +510,28 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
+VERSION=(1,1,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
-    """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side"""
-    u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); both=[]; x0=0
-    man={'format_version':2,'header':{'name':'Tokyo Towers','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower. 1 block = 1 m. Based on PLATEAU open data (MLIT Japan)','uuid':u('h'),'version':[1,0,0],'min_engine_version':[1,21,70]},
-         'modules':[{'type':'data','uuid':u('m'),'version':[1,0,0]}]}
+    """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
+    clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
+    u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); v='.'.join(map(str,VERSION)); allb=[]; allc=[]; x0=0; at=lambda n:f'~{n or ""}'
+    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower. 1 block = 1 m. Based on PLATEAU open data (MLIT Japan)','uuid':u('h'),'version':VERSION,'min_engine_version':[1,21,70]},
+         'modules':[{'type':'data','uuid':u('m'),'version':VERSION}]}
     icon=os.path.join(os.path.dirname(os.path.abspath(__file__)),'pack_icon.png')
     with zipfile.ZipFile(outp,'w',zipfile.ZIP_DEFLATED) as zf:
+        fn=lambda n,c: zf.writestr(f'functions/{n}.mcfunction','\n'.join(c)+'\n')
         zf.writestr('manifest.json',json.dumps(man,indent=1))
         if os.path.exists(icon): zf.write(icon,'pack_icon.png')
         for name,g in parts:
-            X,Y,Z=g.shape; cmds=[]
+            X,Y,Z=g.shape; tiles=[]
             for tx in range(0,X,64):
                 for tz in range(0,Z,64):
                     s=g[tx:tx+64,:,tz:tz+64]
-                    if not s.any(): continue
-                    fn=f'part_{tx//64}_{tz//64}'; zf.writestr(f'structures/{name}/{fn}.mcstructure',mcstructure(s))
-                    cmds.append(f'structure load "{name}:{fn}" ~{tx or ""} ~ ~{tz or ""}'); both.append(f'structure load "{name}:{fn}" ~{x0+tx or ""} ~ ~{tz or ""}')
-            zf.writestr(f'functions/build_{name}.mcfunction','\n'.join(cmds)+'\n'); print(name,'size',g.shape,'tiles',len(cmds),'offset x',x0); x0+=X+16
-        zf.writestr('functions/build_tokyo.mcfunction','\n'.join(both)+'\n')
+                    if s.any(): t=f'part_{tx//64}_{tz//64}'; zf.writestr(f'structures/{name}/{t}.mcstructure',mcstructure(s)); tiles.append((t,tx,tz))
+            build=lambda o:[f'structure load "{name}:{t}" {at(o+tx)} ~ {at(tz)}' for t,tx,tz in tiles]
+            clear=lambda o:[f'fill {at(o+x)} {at(y)} {at(z)} {at(o+min(x+63,X-1))} {at(min(y+7,Y-1))} {at(min(z+63,Z-1))} air' for y in range((Y-1)//8*8,-1,-8) for x in range(0,X,64) for z in range(0,Z,64)]     # 32768 blocks a time, top down
+            fn('build_'+name,build(0)); fn('clear_'+name,clear(0)); allb+=build(x0); allc+=clear(x0); print(name,'size',g.shape,'tiles',len(tiles),'offset x',x0); x0+=X+16
+        fn('build_tokyo',allb); fn('clear_tokyo',allc)
 if __name__=='__main__':
     if sys.argv[1]=='pack': write_pack([(a.split('=')[0],np.load(a.split('=')[1])) for a in sys.argv[3:]],sys.argv[2])
     else:
