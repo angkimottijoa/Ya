@@ -5,7 +5,7 @@ UI = [
     (U, "    if (!hasClose && !(this.mode === \"D\" && texts.some(isNav))) out.push({ text: `§l${NAV_CLOSE}`, fn: () => {} });", "    if (!hasClose && this.mode === \"D\" && !texts.some(isNav)) out.push({ text: \"이만 가 볼게요\", fn: () => {} });      // (closing is the X's work, on every window; a talk may also be ended with words)", 1),
     (U, "    return out.map((x) => ({ ...x, marker }));", "    return out.map((x) => ({ ...x, marker: x.fn && x.text.includes(NAV_BACK) ? \"[BACK]\" : marker }));", 1),
     (U, "      const lightSurface = new Set([\"G\", \"H\", \"J\", \"L\"]).has(this.mode);\n", "", 1),
-    (U, '''      const bodyText = lightSurface ? { rawtext: bodyRaw.rawtext.map((part) => typeof part.text === "string" ? { ...part, text: part.text.replace(/§[f7]/g, "§8").replace(/§e/g, "§6").replace(/§b/g, "§3").replace(/§a/g, "§2") } : part) } : bodyRaw;''', "      const bodyText = KIT.each(KIT.once(bodyRaw, this.sel?.text), this.mode === 'D' || this.mode === 'F' ? KIT.soft : KIT.ink);", 1),
+    (U, '''      const bodyText = lightSurface ? { rawtext: bodyRaw.rawtext.map((part) => typeof part.text === "string" ? { ...part, text: part.text.replace(/§[f7]/g, "§8").replace(/§e/g, "§6").replace(/§b/g, "§3").replace(/§a/g, "§2") } : part) } : bodyRaw;''', "      const bodyText = KIT.each(KIT.tidy(KIT.once(bodyRaw, this.sel?.text)), this.mode === 'D' || this.mode === 'F' ? KIT.soft : KIT.ink);", 1),
     (U, "${this.uiMarker}§l${this.crumb}`", "${this.uiMarker}${KIT.stage(player.id, this.mode + KIT.plain(this.crumb))}${(this.mode === \"D\" ? this.items : this.actions).length > 4 ? \"[LONG]\" : \"\"}${KIT.plain(this.crumb)}`", 1),
     (U, "      for (const c of this.chips) add(", "      for (const c of this.mode === \"F\" ? this.chips : KIT.chips(this.chips)) add(", 1),
     (U, "      let res;\n", "      let res;\n      try {\n", 1), (U, "      if (!res || res.canceled || res.selection === closeIndex) {\n", "      } finally { KIT.leave(player.id); }\n      if (!res || res.canceled || res.selection === closeIndex) {\n", 1),
@@ -31,7 +31,7 @@ UI = [
     (R, '''    return { text: this.backFn ? "§l◀ 뒤로" : "§l× 닫기", mark: this.mode === "D" ? "[I]" : "[T]", i: this.backFn ? -2 : -3 };''', '''    if (this.backFn) return { text: "◀ 뒤로", mark: "[BACK]", i: -2 };
     return this.mode === "D" ? { text: "이만 가 볼게요", mark: "[I]", i: -3 } : null;''', 1),
     (R, "new ActionFormData().title(this.t)", "new ActionFormData().title(this.t.replace(/^(\\[RPG:.\\])/, (m) => m + KIT.stage(p.id, this.t) + (this.btns.filter((x) => x.mark === (this.mode === 'D' ? '[I]' : '[A]')).length > 4 ? '[LONG]' : '')))", 1), (R, "    const r = await f.show(p);\n", "    const r = await f.show(p); KIT.leave(p.id);\n", 1),
-    (R, ".body(this.b);", ".body(KIT.each(this.b, this.mode === 'D' ? KIT.soft : KIT.ink));", 1),
+    (R, ".body(this.b);", ".body(KIT.each(KIT.tidy(this.b), this.mode === 'D' ? KIT.soft : KIT.ink));", 1),
     (R, "    if (nav && nav.mark === \"[T]\") list.push(nav);\n    list.push(...this.btns);\n", "    const own = this.mode === \"D\" ? this.btns : this.btns.filter((x) => !(x.i >= 0 && KIT.isClose(x.text)));      // (a line that only closes: the X does that)\n    const marks = KIT.ranks(own.filter((x) => x.mark === \"[A]\").map((x) => x.text)); let k = 0;\n    list.push(...own.map((x) => x.mark === \"[A]\" ? { ...x, mark: `[A]${marks[k++]}`, text: KIT.label(x.text) } : x));\n", 1),
     (R, "if (nav && nav.mark !== \"[T]\") list.push(nav);", "if (nav) list.push(nav);", 1),
     (R, "f.button(`${x.mark}§r§l${x.text}`, x.icon || undefined);", "f.button(typeof x.text === \"string\" ? `${x.mark}§r${KIT.soft(x.text)}` : { rawtext: [{ text: `${x.mark}§r` }, KIT.each(x.text, KIT.soft)] }, x.icon || undefined);", 1),
@@ -66,3 +66,5 @@ UI = [
     ("scripts/enhance.js", "  SCROLLS.forEach((sc, i) => scr.chip(`textures/items", "  SCROLLS.forEach((sc, i) => countItem(p, sc.id) && scr.chip(`textures/items", 1), ("scripts/enhance.js", "  STONES.forEach((st, i) => scr.chip(`textures/items", "  STONES.forEach((st, i) => (countItem(p, st.id) || !i) && scr.chip(`textures/items", 1),
     ("scripts/rank.js", 'ICON(i <= t ? "star" : "close")', 'ICON(i <= t ? "star" : "lock")', 1),
 ]
+from lineage_ui_words import WORDS
+UI += [(M, 'import { world, system, EquipmentSlot } from "@minecraft/server";', 'import * as KIT from "./uikit.js";\n' + 'import { world, system, EquipmentSlot } from "@minecraft/server";', 1)] + WORDS
