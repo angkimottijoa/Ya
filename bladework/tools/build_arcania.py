@@ -142,7 +142,8 @@ PATCHES = [
 ]
 from lineage_light import LIGHT
 from lineage_tick import TICK
-PATCHES += LIGHT + TICK      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
+from lineage_ui_js import UI
+PATCHES += LIGHT + TICK + UI      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
 
 
 def unpack(mcpack, dest):
@@ -338,6 +339,7 @@ def main():
         merge_hud(rp)
         import rexdot; rexdot.write(rp)             # (Rex's Masterworks, their own pictures given a body: tools/rexdot.py)
         import inkmotes; print("mob particles redrawn:", inkmotes.write(rp))      # (their skills' puffs, in our own hand: tools/inkmotes.py)
+        import lineage_ui; lineage_ui.build(rp)      # (every window of theirs, laid out anew: tools/lineage_ui.py)
         geos = patch_w3d(rp)
         jt = joints.patch_rp(rp)
         bump(rp, "RP")

@@ -1,85 +1,84 @@
-"""The art of Line Age's windows (tools/lineage_ui.py lays them out): lacquer the colour of ink, thin gold, a sea of waves worked into the ground.
-Drawn at 4 pixels to a unit of the interface; every frame is a nine-slice, so it keeps its corners at any size."""
-import json, math, os
+"""The surfaces of Line Age's windows (tools/lineage_ui.py lays them out): a woodblock print set in the game's own pixels - one texel to a unit of the interface, few flat colours, the slots and buttons
+bevelled as Minecraft's are. An indigo picture over the whole screen, one sheet of paper at the right, a stroke of the brush for what is chosen. Nothing is a rounded card."""
+import json, os
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
-K = 4                                                     # pixels a unit
-INK, NIGHT, DEEP, GOLD, PALE, DIM, TEAL, RED = (13, 17, 27), (20, 27, 42), (8, 11, 18), (203, 164, 92), (240, 226, 190), (92, 80, 58), (38, 104, 108), (150, 52, 40)
-RARE = {1: (126, 132, 142), 2: (74, 148, 96), 3: (66, 124, 190), 4: (142, 88, 184), 5: (222, 158, 62)}
-mix = lambda a, b, t: tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
-def cut(w, h, c):                                         # a box with its corners cut (units -> mask at K)
-    m = Image.new("L", (w * K * 2, h * K * 2)); z = K * 2; W, H, c = w * z - 1, h * z - 1, c * z
-    ImageDraw.Draw(m).polygon([(c, 0), (W - c, 0), (W, c), (W, H - c), (W - c, H), (c, H), (0, H - c), (0, c)], fill=255); return np.asarray(m.resize((w * K, h * K), Image.LANCZOS), float) / 255
-def inset(w, h, c, d): m = np.zeros((h * K, w * K)); a = cut(w, h, c); n = round(d * K); im = Image.fromarray((a * 255).astype("uint8")); im = im.filter(ImageFilter.MinFilter(2 * n + 1)) if n else im; m = np.asarray(im, float) / 255; e = max(n, 0); f = np.zeros_like(m); f[e:h * K - e or None, e:w * K - e or None] = 1; return m * f
-def seigaiha(w, h, r=9):                                  # the wave ground: overlapping rings, 0..1
-    y, x = np.mgrid[0:h * K, 0:w * K] / K; out = np.zeros((h * K, w * K)); done = np.zeros_like(out, bool)
-    for row in range(int(h / (r / 2)) + 3, -2, -1):
-        cy = row * r / 2 + r / 2; off = r if row % 2 else 0
-        cx = np.round((x - off) / (2 * r)) * 2 * r + off; d = np.hypot(x - cx, y - cy); hit = (d <= r) & (y <= cy) & ~done
-        ring = np.maximum.reduce([np.clip(1 - np.abs(d - q) / .32, 0, 1) for q in (r * .97, r * .72, r * .47, r * .22)]); out[hit] = ring[hit]; done |= hit
-    return out
-def plate(w, h, c, top, bot, a=1.0, line=GOLD, lw=.5, la=1.0, gap=None, glow=None, ground=0, sheen=.10):
-    y, x = np.mgrid[0:h * K, 0:w * K]; t = (y / (h * K))[..., None]; rgb = np.array(top, float) * (1 - t) + np.array(bot, float) * t; m = cut(w, h, c); al = m * a
-    if ground: g = seigaiha(w, h)[..., None] * ground * (.35 + .65 * t); rgb = rgb * (1 - g) + np.array(mix(TEAL, PALE, .35)) * g
-    if glow: g = np.exp(-((x / (w * K) - .5) ** 2 / .12 + (y / (h * K) - glow[1]) ** 2 / .10))[..., None] * glow[2]; rgb = rgb * (1 - g) + np.array(glow[0], float) * g
-    s = np.clip(1 - y / (1.2 * K), 0, 1)[..., None] * sheen; rgb = rgb * (1 - s) + 255 * s
-    if lw:
-        e = np.clip(m - inset(w, h, c, lw), 0, 1)[..., None] * la; L = np.array(mix(line, PALE, .30)) * (1 - t) + np.array(mix(line, DEEP, .30)) * t; rgb = rgb * (1 - e) + L * e; al = np.maximum(al, m * e[..., 0])
-        if gap: e2 = np.clip(inset(w, h, c, gap) - inset(w, h, c, gap + .25), 0, 1)[..., None] * la * .45; rgb = rgb * (1 - e2) + np.array(line, float) * e2
-    return np.dstack([rgb, al * 255]).clip(0, 255)
-def img(a): return Image.fromarray(a.astype("uint8"), "RGBA")
-def corner(im, u, col=GOLD, s=1):                         # a cloud-scroll worked into each corner
-    q = Image.new("RGBA", (u * K * 4,) * 2); d = ImageDraw.Draw(q); z = K * 4; c = tuple(int(v) for v in mix(col, PALE, .25)) + (255,)
-    d.line([(1.6 * z, (u - 1) * z), (1.6 * z, 6 * z), (6 * z, 1.6 * z), ((u - 1) * z, 1.6 * z)], fill=c, width=round(.55 * z))
-    for cx, cy, r, a, b in ((6.6, 6.6, 3.0, 150, 400), (8.0, 7.6, 1.4, 330, 560), (10.9, 4.6, 1.7, 160, 380), (4.6, 10.9, 1.7, 70, 290)): d.arc([(cx - r) * z, (cy - r) * z, (cx + r) * z, (cy + r) * z], a, b, fill=c, width=round(.5 * z))
-    d.polygon([(3.2 * z, 4.4 * z), (4.4 * z, 3.2 * z), (5.6 * z, 4.4 * z), (4.4 * z, 5.6 * z)], fill=c)
-    q = q.resize((u * K,) * 2, Image.LANCZOS); W, H = im.size
-    for fx, fy in ((0, 0), (1, 0), (0, 1), (1, 1)):
-        p = q.transpose(Image.FLIP_LEFT_RIGHT) if fx else q; p = p.transpose(Image.FLIP_TOP_BOTTOM) if fy else p; im.alpha_composite(p, (W - p.width if fx else 0, H - p.height if fy else 0))
-    return im
-def line_h(w, h, col, dia=True):                          # a rule that dies away at both ends
-    a = np.zeros((h * K, w * K, 4)); x = np.linspace(-1, 1, w * K); a[..., :3] = mix(col, PALE, .2); mid = h * K // 2; a[mid - 1:mid + 1, :, 3] = 255 * np.clip(1.15 - np.abs(x), 0, 1) ** .8; im = img(a)
-    if dia: d = ImageDraw.Draw(im); c = w * K // 2; r = h * K // 2 - 1; d.polygon([(c - r, mid), (c, mid - r), (c + r, mid), (c, mid + r)], fill=tuple(int(v) for v in PALE) + (255,))
-    return im
-def icon(kind, col=PALE, u=16):
-    z = 16; im = Image.new("RGBA", (u * z,) * 2); d = ImageDraw.Draw(im); c = tuple(int(v) for v in col) + (255,); L = lambda p, w=1.5: (d.line([(x * z, y * z) for x, y in p], fill=c, width=round(w * z), joint="curve"), [d.ellipse([(x - w / 2) * z, (y - w / 2) * z, (x + w / 2) * z, (y + w / 2) * z], fill=c) for x, y in p])
-    if kind == "x": L([(4.4, 4.4), (11.6, 11.6)], 1.7); L([(11.6, 4.4), (4.4, 11.6)], 1.7)
-    if kind == "back": L([(9.6, 3.6), (5.2, 8), (9.6, 12.4)], 1.8)
-    if kind == "go": L([(6.4, 4.2), (10.2, 8), (6.4, 11.8)], 1.6)
-    if kind == "crest":                                   # a wave in a ring
-        d.ellipse([1 * z, 1 * z, 15 * z, 15 * z], outline=c, width=round(.8 * z))
-        for k in range(3): d.arc([(3 + k * 1.3) * z, (4.4 + k * 1.3) * z, (12.4 - k * 1.3) * z, (13.8 - k * 1.3) * z], 175, 330 - k * 12, fill=c, width=round(.95 * z))
-        d.arc([8.6 * z, 6.6 * z, 13.6 * z, 11.4 * z], 60, 200, fill=c, width=round(.8 * z))
-    return im.resize((u * K,) * 2, Image.LANCZOS)
+from PIL import Image, ImageDraw
+K = 4
+PAPER, INK, INDIGO, SEA, VERM, OCHRE, FOAM = (229, 216, 188), (34, 31, 33), (20, 32, 52), (44, 74, 98), (164, 56, 40), (206, 156, 84), (196, 204, 196)
+RARE = {1: (112, 116, 118), 2: (84, 124, 88), 3: (62, 100, 142), 4: (112, 78, 132), 5: (188, 122, 52)}
+def noise(h, w, ch, cw, seed):                            # smooth noise, 0..1, about ch by cw blobs
+    r = np.random.default_rng(seed); g = r.random((max(2, ch), max(2, cw))); return np.asarray(Image.fromarray((g * 65535).astype("int32"), "I").convert("F").resize((w, h), Image.BICUBIC), float) / 65535
+def grain(h, w, seed): r = np.random.default_rng(seed); return r.normal(0, 1, (h, w)) * .5 + (noise(h, w, h // 3, w // 40 + 2, seed + 1) - .5) * 2.4      # (paper: fine specks and long fibres of the block)
+def over(u, rgb, a): a = np.broadcast_to(a, u.shape[:2]); A = a + u[..., 3] * (1 - a); return np.dstack([(np.array(rgb, float) / 255 * a[..., None] + u[..., :3] * (u[..., 3] * (1 - a))[..., None]) / np.maximum(A, 1e-6)[..., None], A])
+def tint(o, g, k): o = o.copy(); o[..., :3] = np.clip(o[..., :3] * (1 + g[..., None] * k), 0, 1); return o
+none = lambda h, w: np.zeros((h, w, 4)); smooth = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1))
+def cut(w, h, seed, wob=.45, d=0.0):                      # a plate cut by hand: straight, never quite (coverage)
+    H, W = h * K, w * K; y, x = np.mgrid[0:H, 0:W] / K; n = lambda s, L: (noise(1, L, 2, L // 14 + 2, seed + s)[0] - .5) * 2 * wob
+    return np.clip(np.minimum.reduce([y - .8 - d - n(1, W)[None, :], h - .8 - d - y - n(2, W)[None, :], x - .8 - d - n(3, H)[:, None], w - .8 - d - x - n(4, H)[:, None]]) * K + .5, 0, 1)
+def stroke(w, h, seed, dry=.5):                           # one stroke of a wide brush, from left to right, running dry
+    H, W = h * K, w * K; y, x = np.mgrid[0:H, 0:W].astype(float); y /= H; x /= W; hair = noise(H, W, H // 3, 5, seed); hair2 = noise(H, W, H // 2, 3, seed + 5)
+    start = .012 + .05 * noise(1, H, 2, H // 7, seed + 1)[0][:, None]; end = .99 - .16 * noise(1, H, 2, H // 4, seed + 2)[0][:, None] * dry * 2; top = .07 + .07 * noise(1, W, 2, 9, seed + 3)[0][None, :]; bot = .93 - .07 * noise(1, W, 2, 8, seed + 4)[0][None, :]
+    a = np.clip((x - start) * W / 3, 0, 1) * np.clip((end - x) * W / 5, 0, 1) * np.clip((y - top) * H / 1.6, 0, 1) * np.clip((bot - y) * H / 1.6, 0, 1)
+    return a * np.clip(1 - np.clip((x - .45) / .55, 0, 1) * dry * 3.4 * np.clip(hair * .6 + hair2 * .4 - .40, 0, 1) * 2, 0, 1)
+def picture(W, H, seed=7):                                # the ground of every window: night sea and a far mountain, in few flat inks
+    y, x = np.mgrid[0:H, 0:W].astype(float); u, v = x / W, y / H; o = none(H, W); sky = smooth(v / .62)[..., None]; c = np.array((13, 21, 37)) * (1 - sky) + np.array((37, 60, 80)) * sky; o[..., :3] = c / 255; o[..., 3] = 1
+    band = lambda yy, k: noise(1, W, 2, k, seed + int(yy * 999))[0]
+    o = over(o, (52, 80, 98), np.clip(noise(H, W, 26, 3, seed + 2) - .60, 0, 1) * 1.5 * np.exp(-((v - .34) / .16) ** 2))          # long mists, wiped along the block
+    peak = .47 + np.abs(u - .30) ** .82 * .62 + (noise(1, W, 2, 40, 3)[0] - .5) * .02; m = np.clip((v - peak) * H / 1.5, 0, 1) * np.clip((.70 - v) / .16, 0, 1); o = over(o, (25, 42, 62), m)
+    snow = np.clip((v - peak) * H / 1.5, 0, 1) * np.clip((.535 + .045 * noise(1, W, 2, 60, 4)[0] - v) * H / 2, 0, 1); o = over(o, (92, 116, 124), snow * .55)
+    for i in range(7):                                    # swells, nearer and darker, each with the few long lines of its back
+        b = .665 + i * .052; amp = .010 + .007 * i; ph = seed * 1.7 + i * 2.1; f = 3.4 - .32 * i; s = np.sin(u * f * 6.283 + ph); crest = b - amp * (1.6 * np.maximum(s, 0) ** 1.6 - .5 * np.maximum(-s, 0)) - amp * .5 * np.sin(u * 6.283 * 1.3 + ph)
+        k = i / 6; o = over(o, tuple((1 - k) * np.array((40, 68, 90)) + k * np.array((15, 27, 45))), np.clip((v - crest) * H / 1.4, 0, 1)); o = over(o, (112, 138, 142), np.clip(1 - np.abs((v - crest) * H - 1.4) / (1.1 + .9 * np.maximum(s, 0)), 0, 1) * (.50 - .035 * i))
+        for q in (1, 2, 3): line = crest + q * (.0085 + .0016 * i) * (1 + .5 * s); br = np.clip(noise(1, W, 2, 34, seed + i * 9 + q)[0] * 2.6 - .9, 0, 1); o = over(o, (92, 122, 132), np.clip(1 - np.abs(v - line) * H / 1.0, 0, 1) * br * (.30 - .06 * q))
+    return tint(o, grain(H, W, seed), .045)
+def paper(w, h, seed=21, edge=True):
+    H, W = h * K, w * K; o = over(none(H, W), PAPER, cut(w, h, seed, .5) if edge else 1); f = noise(H, W, H // 2, W // 30 + 2, seed) - .5; return tint(tint(o, grain(H, W, seed), .022), f, .07)
+def dots(o, step=14, k=K):                                # to the game's pixels: k by k averaged, colours in steps, edges hard
+    h, w = o.shape[0] // k * k, o.shape[1] // k * k; q = o[:h, :w].reshape(h // k, k, w // k, k, 4); a = q[..., 3].mean((1, 3)); c = (q[..., :3] * q[..., 3:]).mean((1, 3)) / np.maximum(a, 1e-6)[..., None]
+    c = np.round(c * 255 / step) * step / 255; a = np.where(a < .3, 0, np.where(a > .8, 1, np.round(a * 5) / 5)); return np.dstack([c.clip(0, 1), a])
+def bevel(o, up, down, line=None, deep=1):                # light above and left, dark below and right (texels)
+    o = o.copy(); c = lambda v: np.array([*np.array(v[:3]) / 255, 1]); i = 1 if line else 0; h, w = o.shape[:2]
+    if line: o[0, :] = o[-1, :] = o[:, 0] = o[:, -1] = c(line); o[0, 0] = o[0, -1] = o[-1, 0] = o[-1, -1] = 0
+    o[i, i:w - i] = c(up); o[i:h - i, i] = c(up); o[h - i - deep:h - i, i:w - i] = c(down); o[i + 1:h - i, w - i - 1] = c(down); return o
+def shade(c, k): return tuple(int(max(0, min(255, v * k))) for v in c)
 def build(out):
     os.makedirs(out, exist_ok=True)
-    def save(n, im, ns=None):
-        im = img(im) if isinstance(im, np.ndarray) else im; im.save(os.path.join(out, n + ".png"), optimize=True)
-        if ns: json.dump({"nineslice_size": ns, "base_size": [im.width // K, im.height // K]}, open(os.path.join(out, n + ".json"), "w"))
-    save("window", corner(img(plate(96, 96, 5, (24, 32, 50), (10, 14, 23), .97, gap=1.6, ground=.0)), 18), 20)
-    save("waves", img(np.dstack([np.full((72 * K, 144 * K, 3), mix(TEAL, PALE, .3)), seigaiha(144, 72, 12) * 255 * .20 * (np.mgrid[0:72 * K, 0:144 * K][0] / (72 * K)) ** 1.6])))
-    save("header", plate(64, 28, 3, (34, 45, 68), (17, 23, 37), .96, lw=0, sheen=.05, ground=.12), 5)
-    save("well", plate(32, 32, 3, (7, 10, 17), (12, 17, 28), .74, line=DIM, lw=.5, la=.75, sheen=0), 5)
-    save("card", plate(64, 64, 3, (27, 36, 55), (13, 18, 30), .96, line=DIM, lw=.5, la=.9, sheen=.06), 6)
-    save("foot", plate(32, 24, 2, (13, 18, 30), (17, 24, 38), 1.0, lw=0, sheen=0), 4)
-    for n, t, b, l, la in (("row", (30, 40, 60), (20, 27, 42), DIM, .55), ("row_hot", (44, 60, 86), (28, 40, 60), GOLD, .75), ("row_on", (56, 92, 104), (24, 52, 64), GOLD, 1)): save(n, plate(40, 26, 2, t, b, .95, line=l, lw=.6 if n == "row_on" else .5, la=la), 6)
-    for n, t, b, l, la in (("tab", (22, 30, 46), (16, 22, 35), DIM, .35), ("tab_hot", (40, 54, 78), (26, 36, 55), GOLD, .7), ("tab_on", (58, 96, 108), (26, 56, 68), GOLD, 1)):
-        im = img(plate(40, 26, 2, t, b, .95, line=l, la=la))
-        if n == "tab_on": ImageDraw.Draw(im).rectangle([K, 5 * K, 2 * K + 1, 21 * K], fill=tuple(int(v) for v in PALE) + (255,))
-        save(n, im, 6)
-    for n, t, b, l, la in (("btn", (50, 62, 86), (30, 39, 58), DIM, 1), ("btn_hot", (72, 90, 120), (46, 60, 86), GOLD, 1), ("btn_down", (24, 31, 47), (36, 46, 68), GOLD, 1), ("pri", (190, 146, 74), (122, 84, 36), PALE, .9), ("pri_hot", (222, 180, 104), (152, 108, 50), PALE, 1), ("pri_down", (112, 78, 34), (146, 104, 48), PALE, 1), ("dng", (112, 48, 42), (70, 28, 28), (190, 100, 80), .8), ("dng_hot", (150, 64, 52), (98, 38, 34), (230, 140, 110), 1)): save(n, plate(40, 24, 3, t, b, 1, line=l, la=la, sheen=.22), 7)
-    save("cell", plate(38, 38, 3, (9, 12, 20), (24, 32, 49), .95, line=DIM, la=.9, sheen=0), 6)
-    for r, c in RARE.items(): save(f"cell_r{r}", plate(38, 38, 3, mix(c, INK, .86), mix(c, INK, .42), .96, line=c, la=.95, glow=(mix(c, PALE, .25), 1.0, .38), sheen=0), 6)
-    f = np.zeros((38 * K, 38 * K, 4)); m = cut(38, 38, 3) - inset(38, 38, 3, 1.1); f[..., :3] = mix(GOLD, PALE, .55); f[..., 3] = m.clip(0, 1) * 255; im = img(f); g = im.filter(ImageFilter.GaussianBlur(K * 1.4)); g.putalpha(g.getchannel("A").point(lambda v: int(v * .8))); g.alpha_composite(im); save("cell_on", g, 6)
-    f[..., :3] = PALE; f[..., 3] = cut(38, 38, 3) * 34 + (cut(38, 38, 3) - inset(38, 38, 3, .6)).clip(0, 1) * 150; save("cell_hot", f, 6)
-    save("frame", corner(img(plate(48, 48, 4, (10, 14, 23), (32, 44, 66), .96, glow=((90, 150, 150), .62, .32), sheen=0)), 12, s=.6), 13)
-    save("chip", plate(28, 16, 4, (9, 13, 21), (16, 22, 35), .9, line=DIM, la=.8, sheen=0), 5)
-    for n, t, b, l in (("sq", (40, 52, 76), (22, 30, 46), GOLD), ("sq_hot", (150, 58, 44), (96, 34, 30), PALE), ("sqb_hot", (58, 96, 108), (26, 56, 68), PALE)): save(n, plate(24, 24, 4, t, b, 1, line=l, la=.9, sheen=.15), 6)
-    save("rule", line_h(120, 5, GOLD)); save("rule_dim", line_h(120, 3, DIM, False))
-    for k in ("x", "back", "go", "crest"): save("i_" + k, icon(k, PALE if k != "crest" else mix(GOLD, PALE, .35)))
-    save("name", plate(64, 20, 4, (62, 98, 108), (22, 46, 58), 1, gap=1.3), 6); save("talk", corner(img(plate(96, 72, 5, (22, 30, 47), (9, 12, 20), .95, gap=1.6)), 18), 20)
-    y, x = np.mgrid[0:128, 0:128] / 63.5 - 1; d = np.hypot(x, y); h = np.zeros((128, 128, 4)); h[..., :3] = mix(TEAL, PALE, .5); ang = np.arctan2(y, x); h[..., 3] = (np.clip(1 - d, 0, 1) ** 1.5 * 150 + np.clip(1 - np.abs(d - .82) / .012, 0, 1) * 200 + np.clip(1 - np.abs(d - .70) / .008, 0, 1) * 110 + (np.abs(d - .76) < .035) * (np.cos(ang * 24) > .72) * 120).clip(0, 255); save("halo", h)
-    v = np.zeros((90, 160, 4)); yy, xx = np.mgrid[0:90, 0:160]; r = np.hypot(xx / 80 - 1, yy / 45 - 1); v[..., :3] = DEEP; v[..., 3] = (120 + 90 * np.clip(r / 1.3, 0, 1)); save("dim", v)
-    fl = Image.new("RGBA", (120 * K, 110 * K)); a = np.zeros((110 * K, 120 * K, 4)); yy, xx = np.mgrid[0:110 * K, 0:120 * K]; r = np.hypot((xx / K - 60) / 52, (yy / K - 96) / 12); a[..., :3] = mix(TEAL, PALE, .4); a[..., 3] = np.clip(1 - np.abs(r - .95) / .035, 0, 1) * 200 + np.clip(1 - np.abs(r - .72) / .03, 0, 1) * 110 + np.clip(1 - r, 0, 1) * 90; save("stand", a)
+    def save(n, o, ns=None, step=14, k=K):                # (k = 0: it is in texels already)
+        o = dots(o, step, k) if k else o; im = Image.fromarray((o * 255 + .5).clip(0, 255).astype("uint8"), "RGBA"); im.save(os.path.join(out, n + ".png"), optimize=True)
+        if ns: json.dump({"nineslice_size": ns, "base_size": [im.width, im.height]}, open(os.path.join(out, n + ".json"), "w"))
+    flat = lambda w, h, c, s, k=.05: tint(over(none(h, w), c, 1), np.round(grain(h, w, s) * 1.2) / 1.2, k)
+    save("picture", picture(960, 600), step=9, k=2)
+    # the sheet at the right: paper, its left edge torn, its head washed with indigo whose lower edge the brush left open
+    W, H = 180, 341; o = dots(paper(W, H, edge=False), 7); x = np.mgrid[0:H, 0:W][1]; left = np.round(1 + 3 * noise(1, H, 2, 60, 31)[0])[:, None]; o[..., 3] = x >= left; o[(x == left)] = (*np.array(shade(PAPER, .62)) / 255, 1); o[(x == left + 1)] = (*np.array(shade(PAPER, 1.1)).clip(0, 255) / 255, 1); save("sheet", o, k=0)
+    W, H = 180, 66; w, h = W * K, H * K; y, x = np.mgrid[0:h, 0:w].astype(float); low = h * (.80 + .07 * noise(1, w, 2, 12, 42)[0] + .13 * (noise(1, w, 2, 90, 43)[0] - .5)); o = over(none(h, w), INDIGO, np.clip((low - y) / 4, 0, 1)); g = smooth(y / h)[..., None]; o[..., :3] = (np.array((21, 34, 55)) * (1 - g) + np.array((50, 82, 104)) * g) / 255; o = tint(o, grain(h, w, 44), .06); save("sheet_head", o, step=8)
+    save("paper", bevel(flat(32, 32, PAPER, 22, .006), shade(PAPER, 1.08), shade(PAPER, .72), INK, 2), 5, k=0); save("foot", over(none(4, 4), (231, 217, 189), 1), k=0)
+    ln = noise(1, 120, 2, 24, 51)[0]
+    for n, c in (("rule", FOAM), ("rule_ink", INK)): o = none(1, 120); o[0, :, :3] = np.array(c) / 255; o[0, :, 3] = np.where((np.arange(120) < 6) | (np.arange(120) > 112), .2, np.where(ln > .75, .3, .55)); save(n, o, k=0)
+    # strokes: what is chosen, what the finger is on
+    for n, c, a, s, dr in (("tab_on", VERM, 1, 61, .5), ("tab_hot", FOAM, .2, 62, .5), ("row_on", VERM, 1, 63, .42), ("row_hot", FOAM, .2, 64, .42)): t = stroke(150 if "row" in n else 84, 30 if "row" in n else 26, s, dr); save(n, tint(over(none(*t.shape), c, t * a), noise(*t.shape, t.shape[0] // 4, 4, s + 1) - .5, .30), step=12)
+    # buttons, as the game's own: a dark line around, light from above, a thick lower lip (pressed: the lip is gone)
+    def slip(n, c, s, down=False): o = bevel(flat(60, 24, c, s), shade(c, .8 if down else 1.28), shade(c, 1.1 if down else .66), (12, 12, 16), 1 if down else 3); save(n, o, [4, 3, 4, 5], k=0)
+    P = (212, 196, 162); slip("btn", P, 71); slip("btn_hot", (236, 224, 194), 71); slip("btn_down", (184, 168, 136), 71, True); slip("pri", (44, 72, 104), 72); slip("pri_hot", (64, 100, 138), 72); slip("pri_down", (30, 50, 74), 72, True); slip("dng", VERM, 73); slip("dng_hot", (196, 82, 58), 73); slip("say", (30, 44, 66), 74); slip("say_hot", VERM, 74)
+    # slots, sunk into the board as a chest's are; the rare ones lie on their own colour, a slip of paper below carries the number
+    def cell(c, s): o = over(none(160, 160), tuple(np.array(c) * .42 + np.array((14, 20, 30)) * .4), 1); y = np.mgrid[0:160, 0:160][0] / 160; o = over(o, c, smooth(y * 1.25 - .1) * .85); o = over(o, FOAM, np.clip(noise(160, 160, 40, 4, s) - .62, 0, 1) * .5); o = dots(tint(o, grain(160, 160, s), .05), 12); o[30:] = dots(paper(40, 40, s, False), 8)[30:]; o[30] = (*np.array(shade(c, .45)) / 255, 1); return bevel(o, shade(c, .34), shade(c, 1.35), None)
+    for r, c in RARE.items(): save(f"cell_r{r}", cell(c, 80 + r), k=0)
+    save("cell", cell((58, 74, 92), 80), k=0); save("slot", bevel(flat(24, 24, (22, 33, 50), 90, .06), (9, 14, 23), (74, 98, 118), None), 3, k=0); save("cell_hot", over(none(8, 8), (255, 255, 255), .2), k=0)
+    o = none(42, 42); o[:2] = o[-2:] = (1, .96, .84, 1); o[:, :2] = o[:, -2:] = (1, .96, .84, 1); o[2, 2:-2] = o[-3, 2:-2] = (*np.array(OCHRE) / 255, 1); o[2:-2, 2] = o[2:-2, -3] = (*np.array(OCHRE) / 255, 1); o[[0, 0, -1, -1], [0, -1, 0, -1]] = 0; save("cell_on", o, 4, k=0)
+    save("tile", bevel(flat(32, 32, (28, 42, 63), 92, .06), (62, 86, 106), (12, 19, 31), (9, 13, 22), 2), 5, k=0); save("tile_on", bevel(flat(32, 32, VERM, 93, .07), shade(VERM, 1.35), shade(VERM, .6), (24, 10, 10), 2), 5, k=0)
+    def mark(rows, c, dark): h, w = len(rows), len(rows[0]); o = none(h + 1, w + 1); M = np.array([[ch == "#" for ch in r] for r in rows]); o[1:, 1:][M] = (*np.array(dark) / 255, 1); o[:-1, :-1][M] = (*np.array(c) / 255, 1); return o
+    X = ["##.....##", "###...###", ".###.###.", "..#####..", "...###...", "..#####..", ".###.###.", "###...###", "##.....##"]; Bk = [".....##", "....###", "...###.", "..###..", ".###...", "###....", ".###...", "..###..", "...###.", "....###", ".....##"]
+    save("i_x", mark(X, PAPER, (10, 14, 22)), k=0); save("i_back", mark(Bk, PAPER, (10, 14, 22)), k=0); save("i_go", mark([r[::-1] for r in ["...##", "..##.", ".##..", "##...", ".##..", "..##.", "...##"]], PAPER, (10, 14, 22)), k=0)
+    for n, c in (("sq", (34, 52, 76)), ("sq_hot", VERM)): save(n, bevel(flat(22, 22, c, 95), shade(c, 1.45), shade(c, .55), (9, 12, 20), 2), 5, k=0)
+    y, x = np.mgrid[0:64, 0:256]; r = np.hypot(x / 127.5 - 1, y / 31.5 - 1); save("stand", over(none(64, 256), (8, 13, 22), np.clip(1.05 - r, 0, 1) ** .6 * .8), step=8, k=2)
+    w, h = 960, 320; y, x = np.mgrid[0:h, 0:w].astype(float); top = h * (.17 + .11 * noise(1, w, 2, 9, 98)[0] + .06 * noise(1, w, 2, 90, 99)[0]); a = np.clip((y - top) / 9, 0, 1); hair = noise(h, w, 80, 6, 100); a *= np.clip(.93 - np.clip(hair - .55, 0, 1) * 2.4 * np.clip(1 - (y - top) / 90, 0, 1), 0, 1); save("wash", tint(over(none(h, w), (15, 23, 38), a), grain(h, w, 101), .06), step=6, k=2)
+    save("dim", over(none(4, 4), (8, 12, 20), .55), k=0)
+def hud(ui, icons):                                       # on the screen while playing: slots sunk like the game's own, the bag's button; the bars of health and mana stay as they were
+    put = lambda o, *names: [Image.fromarray((o * 255 + .5).clip(0, 255).astype("uint8"), "RGBA").save(os.path.join(ui, n + ".png"), optimize=True) for n in names]
+    plate = lambda w, c, s, a=1.0: (lambda o: (o.__setitem__((..., 3), o[..., 3] * a), o)[1])(bevel(tint(over(none(w, w), c, 1), np.round(grain(w, w, s) * 1.2) / 1.2, .06), shade(c, .45), shade(c, 1.7), (9, 12, 20)))
+    def on(n, o): b = none(n, n); k = (n - o.shape[0]) // 2; b[k:k + o.shape[0], k:k + o.shape[1]] = o; return b
+    put(on(28, plate(25, (30, 43, 62), 110)), "rpg/hud/diamond_slot_idle", *[f"hotbar_{k}" for k in range(9)])
+    o = none(28, 28); o[1:-1, 1:-1] = (1, .96, .84, 1); o[2:-2, 2:-2] = (*np.array(OCHRE) / 255, 1); o[3:-3, 3:-3] = 0; o[[1, 1, -2, -2], [1, -2, 1, -2]] = 0; put(o, "rpg/hud/diamond_slot_selected", "selected_hotbar_slot")
+    for n, c in (("idle", (34, 52, 76)), ("hover", (52, 80, 112)), ("pressed", VERM)): put(on(42, bevel(tint(over(none(34, 34), c, 1), np.round(grain(34, 34, 111) * 1.2) / 1.2, .06), shade(c, 1.45), shade(c, .55), (9, 12, 20), 3)), "rpg/hud/diamond_button_" + n)
+    b = np.asarray(icons.dots(icons.SET["bag"]().im), float) / 255; put(on(22, b), "rpg/hud/bag_glyph")
 if __name__ == "__main__":
     import sys; build(sys.argv[1])
