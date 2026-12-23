@@ -56,6 +56,7 @@ add('post_dark',(72,73,73),'polished_deepslate_wall',{f'wall_connection_type_{d}
 add('yellow_glass',(229,229,51),'yellow_stained_glass',None,'glass')
 for k,c in dict(red_wool=(142,33,33),yellow_wool=(241,175,21),blue_wool=(45,47,143)).items(): add(k,c)
 add('brown_terracotta',(77,51,35)); add('dark_fence',(66,43,21),'dark_oak_fence',None,'fence'); add('nether_fence',(44,21,26),'nether_brick_fence',None,'fence')                                                      # Tokyo Midtown Nihonbashi
+add('black_pane',(25,25,25),'black_stained_glass_pane',None,'pane')                    # Shibuya Scramble Square
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -604,6 +605,8 @@ if __name__=='__main__':
         if name=='umeda':
             sys.modules['facade']=sys.modules['__main__']; from umeda import umeda; g=umeda(path); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1][:,1:]
             np.save(outp+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='scramble':
+            sys.modules['facade']=sys.modules['__main__']; from scramble import scramble; g=scramble(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='nihonbashi':
             sys.modules['facade']=sys.modules['__main__']; from nihonbashi import nihonbashi; g=nihonbashi(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1][:,1:]
             np.save(outp+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
