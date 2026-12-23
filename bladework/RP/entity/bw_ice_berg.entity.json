@@ -1,0 +1,42 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:ice_berg",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_ice_berg",
+    "b1": "textures/entity/bw_ice_berg_b1",
+    "b2": "textures/entity/bw_ice_berg_b2",
+    "b3": "textures/entity/bw_ice_berg_b3",
+    "b4": "textures/entity/bw_ice_berg_b4",
+    "b5": "textures/entity/bw_ice_berg_b5",
+    "b6": "textures/entity/bw_ice_berg_b6"
+   },
+   "geometry": {
+    "default": "geometry.bw.ice_berg"
+   },
+   "animations": {
+    "live": "animation.bw.ice_berg.live"
+   },
+   "scripts": {
+    "pre_animation": [
+     "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
+     "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
+     "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
+     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
+     "variable.burn = math.clamp((query.life_time - 1.05) / 0.80, 0, 1);"
+    ],
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.burning"
+   ]
+  }
+ }
+}

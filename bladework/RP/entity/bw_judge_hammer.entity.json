@@ -7,7 +7,13 @@
     "default": "entity_alphatest"
    },
    "textures": {
-    "default": "textures/entity/bw_judge_hammer"
+    "default": "textures/entity/bw_judge_hammer",
+    "b1": "textures/entity/bw_judge_hammer_b1",
+    "b2": "textures/entity/bw_judge_hammer_b2",
+    "b3": "textures/entity/bw_judge_hammer_b3",
+    "b4": "textures/entity/bw_judge_hammer_b4",
+    "b5": "textures/entity/bw_judge_hammer_b5",
+    "b6": "textures/entity/bw_judge_hammer_b6"
    },
    "geometry": {
     "default": "geometry.bw.judge_hammer"
@@ -20,7 +26,8 @@
      "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
      "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
      "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
-     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;"
+     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
+     "variable.burn = math.clamp((query.life_time - 1.35) / 0.80, 0, 1);"
     ],
     "scale": "query.property('bw:size')",
     "animate": [
@@ -28,7 +35,7 @@
     ]
    },
    "render_controllers": [
-    "controller.render.bw.effect3d_lit"
+    "controller.render.bw.burning"
    ]
   }
  }

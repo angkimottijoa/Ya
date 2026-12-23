@@ -7,7 +7,7 @@
     "spear": {
      "position": [
       0,
-      "230 * (1 - math.clamp((query.life_time - 0.000) / 0.260, 0, 1) * math.clamp((query.life_time - 0.000) / 0.260, 0, 1)) - 210 * (1 - (1 - math.clamp((query.life_time - 1.750) / 0.600, 0, 1) * math.clamp((query.life_time - 1.750) / 0.600, 0, 1)))",
+      "230 * (1 - math.clamp((query.life_time - 0.000) / 0.260, 0, 1) * math.clamp((query.life_time - 0.000) / 0.260, 0, 1)) - 210 * (1 - 1)",
       0
      ],
      "rotation": [
@@ -192,66 +192,6 @@
       "-6.1 * math.clamp((query.life_time - 0.374) / 1.026, 0, 1)",
       0,
       "12.6 * math.clamp((query.life_time - 0.374) / 1.026, 0, 1)"
-     ]
-    },
-    "surf0": {
-     "scale": [
-      "math.max(0.001, (0.35 + 2.60 * (1 - (1 - math.clamp((query.life_time - 0.280) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.950, 0, 1)))) * (query.life_time > 0.280 && query.life_time < 1.260 ? 1 : 0.001))",
-      "math.max(0.01, 1.7 * (1 - math.clamp((query.life_time - 0.480) / 0.750, 0, 1) * math.clamp((query.life_time - 0.480) / 0.750, 0, 1)))",
-      "math.max(0.001, (0.35 + 2.60 * (1 - (1 - math.clamp((query.life_time - 0.280) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.280) / 0.950, 0, 1)))) * (query.life_time > 0.280 && query.life_time < 1.260 ? 1 : 0.001))"
-     ],
-     "rotation": [
-      0,
-      "query.life_time * 30",
-      0
-     ]
-    },
-    "surf1": {
-     "scale": [
-      "math.max(0.001, (0.35 + 2.15 * (1 - (1 - math.clamp((query.life_time - 0.440) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.440) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.440) / 0.950, 0, 1)))) * (query.life_time > 0.440 && query.life_time < 1.420 ? 1 : 0.001))",
-      "math.max(0.01, 1.7 * (1 - math.clamp((query.life_time - 0.640) / 0.750, 0, 1) * math.clamp((query.life_time - 0.640) / 0.750, 0, 1)))",
-      "math.max(0.001, (0.35 + 2.15 * (1 - (1 - math.clamp((query.life_time - 0.440) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.440) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.440) / 0.950, 0, 1)))) * (query.life_time > 0.440 && query.life_time < 1.420 ? 1 : 0.001))"
-     ],
-     "rotation": [
-      0,
-      "query.life_time * -30",
-      0
-     ]
-    },
-    "surf2": {
-     "scale": [
-      "math.max(0.001, (0.35 + 1.70 * (1 - (1 - math.clamp((query.life_time - 0.600) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.600) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.600) / 0.950, 0, 1)))) * (query.life_time > 0.600 && query.life_time < 1.580 ? 1 : 0.001))",
-      "math.max(0.01, 1.7 * (1 - math.clamp((query.life_time - 0.800) / 0.750, 0, 1) * math.clamp((query.life_time - 0.800) / 0.750, 0, 1)))",
-      "math.max(0.001, (0.35 + 1.70 * (1 - (1 - math.clamp((query.life_time - 0.600) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.600) / 0.950, 0, 1)) * (1 - math.clamp((query.life_time - 0.600) / 0.950, 0, 1)))) * (query.life_time > 0.600 && query.life_time < 1.580 ? 1 : 0.001))"
-     ],
-     "rotation": [
-      0,
-      "query.life_time * 30",
-      0
-     ]
-    },
-    "wind0": {
-     "rotation": [
-      0,
-      "-query.life_time * 420",
-      0
-     ],
-     "scale": [
-      "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1))) * (1 - math.clamp((query.life_time - 1.500) / 0.450, 0, 1) * math.clamp((query.life_time - 1.500) / 0.450, 0, 1)))",
-      "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.360) / 0.600, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.600, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.600, 0, 1))))",
-      "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1))) * (1 - math.clamp((query.life_time - 1.500) / 0.450, 0, 1) * math.clamp((query.life_time - 1.500) / 0.450, 0, 1)))"
-     ]
-    },
-    "wind1": {
-     "rotation": [
-      0,
-      "-query.life_time * 420",
-      0
-     ],
-     "scale": [
-      "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1))) * (1 - math.clamp((query.life_time - 1.500) / 0.450, 0, 1) * math.clamp((query.life_time - 1.500) / 0.450, 0, 1)))",
-      "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.360) / 0.600, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.600, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.600, 0, 1))))",
-      "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1)) * (1 - math.clamp((query.life_time - 0.360) / 0.200, 0, 1))) * (1 - math.clamp((query.life_time - 1.500) / 0.450, 0, 1) * math.clamp((query.life_time - 1.500) / 0.450, 0, 1)))"
      ]
     },
     "sh5_0": {
