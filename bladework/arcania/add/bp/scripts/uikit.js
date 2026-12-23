@@ -11,7 +11,18 @@ export const tally = (t) => !t.includes("/") ? t : t.replace(COUNT, (m, a, c1, c
   const line = t.slice(t.lastIndexOf("\n", i) + 1, i + a.length).replace(/§./g, ""); if (!line.trim() || (line.match(/[(（\[]/g)?.length ?? 0) > (line.match(/[)）\]]/g)?.length ?? 0) || /(?:MP|HP|Lv)$/.test(line)) return m;
   return `${a}${verb ? ` ${verb.trim()}` : ""} ${c1}${c2}${c3}(${comma(x)}/${comma(y)})`;
 });
-const turn = (T) => (v) => tally(v).replace(/\u0002/g, "").replace(/[★☆]{2,}/g, "").replace(/[★☆✦]\s*(?=\D)/g, "").replace(/§8(?=[|▏▎▍▌▋▊▉█░▒▓■□]{2})/g, "§\u0001").replace(/§([0-9a-z])/g, (m, k) => (k in T ? (T[k] ? "§" + T[k] : "") : m)).replace(/§\u0001/g, "§8");
+/** no brackets around a word, no arrow, box or bullet before a line: a dot between two things is enough */
+const bald = (t) => t.replace(/§./g, "").trim();
+export const neat = (t) => !/[\[▶▷▲▼◆◇◉●○□☞✎✔└!·-]/.test(t) ? t : t.split("\n").map((line) => {
+  let s = line.replace(/\[([^\[\]]{1,16})\]/g, (m, x) => /[가-힣]/.test(x) ? `\u0003${x}\u0003` : m);
+  s = s.replace(/^((?:§.|\s)*)(?:[▶▷▲▼◆◇◉●○□☞✎!·-]\s+|└\s*)+((?:§.)*)/, "$1$2").replace(/^((?:§.|\s)*)└\s*/, "$1").replace(/[◆◇◉☞✎□]\s*/g, "").replace(/\s*[▶✔]((?:§.|\s)*)$/, "$1");
+  for (let i; (i = s.indexOf("\u0003")) >= 0;) {
+    const a = s.slice(0, i), b = s.slice(i + 1), A = bald(a), B = bald(b.replace(/\u0003/g, ""));
+    s = !A || (!B && !/\s$/.test(b)) ? a + (A ? b : b.trimStart()) : `${a.replace(/\s+((?:§.|\s)*)$/, (m) => m.replace(/\s/g, ""))}${/·$/.test(A) ? " " : " · "}${b.trimStart()}`;
+  }
+  return s;
+}).join("\n");
+const turn = (T) => (v) => neat(tally(v)).replace(/\u0002/g, "").replace(/[★☆]{2,}/g, "").replace(/[★☆✦]\s*(?=\D)/g, "").replace(/§8(?=[|▏▎▍▌▋▊▉█░▒▓■□]{2})/g, "§\u0001").replace(/§([0-9a-z])/g, (m, k) => (k in T ? (T[k] ? "§" + T[k] : "") : m)).replace(/§\u0001/g, "§8");
 export const bare = (t) => turn({})(t).replace(/§./g, ""), soft = turn(SOFT), ink = soft, calm = (t) => soft(t).replace(/§n/g, "§f");
 /** string or RawMessage, every written part of it through f */
 export const each = (v, f) => typeof v === "string" ? f(v) : Array.isArray(v?.rawtext) ? { ...v, rawtext: v.rawtext.map((x) => each(x, f)) } : typeof v?.text === "string" ? { ...v, text: f(v.text) } : v;
@@ -21,10 +32,10 @@ export const label = (v) => {
   if (typeof v !== "string") return each(v, (t) => t.replace(/§./g, ""));
   let t = v.replace(/§./g, "").replace(/\s*\n\s*/g, " ").trim();
   const s = t.replace(/\s*[(（](?![^()（）]*(?:없음|부족|불가|잠김|대기|전부|처음부터|초기화))[^()（）0-9]*[)）]\s*$/, ""); if (s) t = s;      // (a price, a number or what will be lost stays)
-  return tally(t);
+  return neat(tally(t));
 };
 export const isClose = (t) => /^[×✕✖]?\s*닫기$/.test(plain(t));
-export const isBack = (t) => /^(?:◀.*|(?:[←‹<]\s*)?(?:뒤로|돌아가기|메뉴|메뉴로|목록으로)(?:\s*가기)?)$/.test(plain(t));
+export const isBack = (t) => /^(?:◀.*|(?:[←‹<]\s*)?(?:뒤로|돌아가기|메뉴|메뉴로|목록으로)(?:\s*가기)?|.{1,8}로 돌아가기)$/.test(plain(t));
 const RISK = /버리기|삭제|탈퇴|추방|초기화|해산|포기|나가기$/, FIRST = /^(?:수락|완료 보고|보고|장착|손에 들기|사용|먹기|구매|판매|제작|강화|가입|승급)/, MINOR = /^(?:정렬|다음|이전|앞쪽|뒤쪽|새로고침|◀|▶|취소)/;
 /** marks for a column of buttons: which one stands out, which ones are dangerous */
 export const ranks = (texts) => { let first = texts.some((v) => FIRST.test(plain(v))), want = first; return texts.map((v) => { const t = plain(v); if (RISK.test(t)) return "[DNG]"; if (want && FIRST.test(t)) { want = false; return "[PRI]"; } if (first || MINOR.test(t)) return ""; first = true; return "[PRI]"; }); };
@@ -73,20 +84,28 @@ export const words = (v) => {
       now().push({ x: { text: from + t }, bold: b });
     });
   }
-  const out = []; let gap = false, first = null;
+  const out = []; let gap = false, first = null; const bars = [];
+  const put = (m, parts, icon) => out.push({ mark: m, parts, icon });
   for (const l of lines) {
+    const tail = l[l.length - 1], cut = tail?.x.text?.match(/(?:§.|\s)*(?:[|■□](?:§.)*){5,}\s*$/);      // a row of strokes was a gauge: the window draws one
+    let gauge = -1;
+    if (cut) { const row = l.map((s) => s.x.text ?? "").join("").match(/(?:§.|\s)*(?:[|■□](?:§.)*){5,}\s*$/)[0]; let on = true, n = 0, all = 0; for (const q of row.split(/(§.)/)) { if (/^§.$/.test(q)) on = q[1] !== "8"; else for (const c of q) if (/[|■□]/.test(c)) { all++; if (on && c !== "□") n++; } } gauge = Math.round((n / all) * 20); if (n && !gauge) gauge = 1;
+      let left = row.length; while (left > 0 && l.length) { const e = l[l.length - 1], t = e.x.text; if (t.length <= left) { left -= t.length; l.pop(); } else { l[l.length - 1] = { ...e, x: { text: t.slice(0, -left) } }; left = 0; } } }
     const str = l.map((s) => s.x.text ?? "").join(""), said = l.filter((s) => s.bold !== null), empty = !said.length;
-    if (empty) { gap = true; continue; }
+    if (empty) { if (gauge >= 0) { put("[WB]", [], gauge); gap = false; } else gap = true; continue; }
     const key = !first && (str.includes(KEY) || /^(?:● *)?(?:공격력|방어력|가격)[ :]/.test(plain(str))), head = !key && said.every((s) => s.bold) && plain(str).length < 26, mark = key ? "[W1]" : head ? "[W2]" : "[W3]", last = out[out.length - 1];
     const parts = l.map((s) => each(s.x, head ? bare : soft));
-    if (key) { if (typeof parts[0].text === "string") parts[0] = { text: parts[0].text.replace(/● */, "") }; first = { mark, parts }; continue; }      // (whatever stood before it comes after it)
+    if (key) { if (typeof parts[0].text === "string") parts[0] = { text: parts[0].text.replace(/● */, "").replace(/(공격력|방어력):/, "$1") }; first = { mark, parts }; if (gauge >= 0) { bars.unshift(gauge); } continue; }      // (whatever stood before it comes after it)
     if (mark === "[W3]" && last?.mark === mark) last.parts.push({ text: gap ? "\n\n" : "\n" }, ...parts); else out.push({ mark, parts });
+    if (gauge >= 0) put("[WB]", [], gauge);
     gap = false;
   }
-  if (first) out.unshift(first);
-  return out.map((o) => ({ mark: o.mark, text: o.parts.every((x) => typeof x.text === "string") ? o.parts.map((x) => x.text).join("") : { rawtext: o.parts } }));
+  if (first) out.unshift(first, ...bars.map((g) => ({ mark: "[WB]", parts: [], icon: g })));
+  return out.map((o) => ({ mark: o.mark, icon: o.icon, text: o.parts.every((x) => typeof x.text === "string") ? o.parts.map((x) => x.text).join("") : { rawtext: o.parts } }));
 };
 /** the words put into a form: after all its buttons, so no button's number changes */
-export const say = (f, v) => { for (const w of words(v)) f.button(typeof w.text === "string" ? `${w.mark}§r${w.text}` : { rawtext: [{ text: `${w.mark}§r` }, ...w.text.rawtext] }); };
+export const say = (f, v) => { for (const w of words(v)) if (w.mark === "[WB]") f.button("[WB]", `textures/ui/bwl/meter_${w.icon}`); else f.button(typeof w.text === "string" ? `${w.mark}§r${w.text}` : { rawtext: [{ text: `${w.mark}§r` }, ...w.text.rawtext] }); };
 /** a long name at the head of a sheet stands in smaller letters, so that it stays in its place on a narrow screen too */
 export const long = (t) => { const w = [...plain(t)].reduce((n, c) => n + (c > "\u1100" ? 2 : 1), 0); return w > 20 ? "[SM]" : ""; };
+/** lines that were broken by hand to fit a small box, whole again (the window breaks them where it ends) */
+export const unwrap = (lines) => lines.reduce((o, l) => { const q = o[o.length - 1]; if (q && (/^§.  \S/.test(l) || (l.startsWith("§f") && q.startsWith("§f")))) o[o.length - 1] = `${q} ${l.replace(/^§. */, "")}`; else o.push(l); return o; }, []);
