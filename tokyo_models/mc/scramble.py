@@ -41,6 +41,8 @@ FINS={  # (metres from the left edge seen from outside, first storey, last store
       (45,22,23),(56,22,23),(52,23,24),(26,24,25),(32,24,25),(37,24,25),(16,25,26),(41,25,26),(48,25,26),(12,27,28),(23,27,28),
       (32,27,28),(44,27,28),(18,28,28)],
 }
+# long black slots of the lower floors near the south-east corner, (metres from the left edge, bottom, top); read off street photographs
+LOWFINS={'E':[(4,58,75),(4,42,56),(7,61,71),(7,22,41),(22,57,71),(25,41,55),(28,26,39),(40,62,76)],'S':[(55,28,45),(52,46,60),(49,62,77),(10,60,83),(16,58,81),(28,64,83),(40,60,72)]}
 ix,kz=np.meshgrid(np.arange(NX),np.arange(NZ),indexing='ij'); X=ix-MX; Z=kz-MN; BOX=(X>=0)&(X<W)&(Z>=0)&(Z<D)
 P2=np.stack([(X+.5).ravel(),(Z+.5).ravel()],1)
 def mask(p): return points_in_poly(P2,np.array(p,float)).reshape(NX,NZ)
@@ -48,9 +50,9 @@ def er(m,n=1): return ndimage.binary_erosion(m,CROSS,iterations=n)
 def di(m,n=1): return ndimage.binary_dilation(m,CROSS,iterations=n)
 def curve(y,pts): p=np.array(sorted(pts)); return float(PchipInterpolator(p[:,0],p[:,1])(np.clip(y,p[0,0],p[-1,0])))     # one smooth curve
 # widths of the louvred corners along each front, (height, metres from the corner)
-NWn=[(91,5.6),(80,6.4),(70,7.8),(60,10.2),(50,14),(41,19.4),(33,26),(27,32.4),(22,39)]
+NWn=[(91,5),(80,5.5),(70,6.6),(61,8.6),(53,11.6),(45,16.2),(38,22),(32,28.6),(27,35.4),(22,43.5)]
 NWw=[(91,10),(80,9.8),(68,8.8),(55,6.6),(40,3.6),(22,1.6)]
-NEn=[(44,0),(43.6,3.4),(42.2,6.2),(39,8.6),(34,10.8),(28,13.6),(22,18)]; NEe=[(44,0),(43.6,2.8),(42.2,4.8),(39,6.6),(33,8.6),(22,12)]
+NEn=[(44,0),(43.4,2.8),(41.6,5),(38,6.8),(33,8.8),(28,11.8),(24.5,15),(22,18)]; NEe=[(44,0),(43.4,2.4),(41.6,4),(38,5.4),(32,7.2),(26,9.6),(22,12.4)]
 def quads(u,y,pts):
     """quarters of the cell (u, y) that lie beyond the curve, i.e. in the front: lower near, lower far, upper near, upper far"""
     a,b=curve(y+.25,pts),curve(y+.75,pts); return u+.25>=a,u+.75>=a,u+.25>=b,u+.75>=b
@@ -80,6 +82,9 @@ def scramble():
         for x,a,b in L:
             top=int(round(FL[a]))-1; bot=int(round(FL[min(b+1,29)]))
             for y in range(bot,top+1): slot.setdefault((s,y),[]).append(x)
+    for s,L in LOWFINS.items():
+        for x,a,b in L:
+            for y in range(a,b): slot.setdefault((s,y),[]).append(x)
     side={'N':(Z==0,W-1-X),'S':(Z==D-1,X),'E':(X==W-1,D-1-Z),'W':(X==0,Z)}            # front, metres from its left edge
     ends={'N':(3,47),'S':(3,55),'E':(6,59),'W':(10,61)}
     low={'N':{84:(0,40),76:(0,30),71:(0,24),65:(0,14)},'S':{84:(3,51),76:(3,46),71:(3,41),65:(3,36),60:(3,32),55:(12,27),50:(17,24)},
@@ -92,8 +97,15 @@ def scramble():
         lay(r1&det,y,None); lay(r2&det,y,GL[1]); lay(r4&(z==0)&(y>5)&(y<213),y,GL[2])                       # r3 stays empty: the depth between the panes
         for s,(f,u) in side.items():
             q=r1&det&{'N':Z<=5,'S':Z>=D-6,'E':X>=W-6,'W':X<=5}[s]&(G[:,y]==0)
+            near={'N':Z<=5,'S':Z>=D-6,'E':X>=W-6,'W':X<=5}[s]; dz=det&near; c=u%3; hx='chain_x' if s in 'NS' else 'chain_z'
+            up=min([v-y for v in rows if v>=y] or [9])                                             # rows below the next floor
+            # second pane: darker strips behind the mullions; last pane: some bays darker than others, two floors at a time
+            lay(r2&dz&((c==1)|(c==2)&((u//3)*5%7<3)),y,'gray_glass'); fl=sum(v<y for v in rows)//2; h=((u//3)*7+fl*5+(u//3)*fl*3)%11; lay(r4&dz&(z==0)&(h<4),y,'black_glass')
+            # between the panes: two depths of slim bars that shift against each other
+            lay(q&(c==0),y,'chain_y'); e3=r3&dz&(G[:,y]==0); lay(e3&(c==2),y,'chain_y')
+            if up==2: lay(q,y,hx)
+            if up==1: lay(q,y,'gray_glass'); lay(e3,y,hx)
             if y in LINE: lay(q,y,'plate')                                                         # a thin bright line at every floor, a darker band under it
-            elif y+1 in LINE: lay(q,y,'gray_glass')
         for s,(f,u) in side.items():
             f=f&r0&(z==0); lim=ends[s] if y>90 else low[s].get(y)
             b1={'N':np.roll(f,1,1),'S':np.roll(f,-1,1),'E':np.roll(f,-1,0),'W':np.roll(f,1,0)}[s]&r1
@@ -159,12 +171,18 @@ def scramble():
     for y in (*range(114,117),*range(118,121)): lay(f&(X>=30)&(X<=34)&(X!=32),y,'black_concrete')
     top=lambda t,u:next((v for a,v in t if u<=a),0)
     TS=[(32,0),(34,36),(36,41),(38,46),(40,51),(42,56),(44,61),(46,66),(58,76)]; TE=[(6,77),(9,71),(12,66),(14,61),(17,55),(20,50),(24,45),(27,41),(30,35),(33,25),(37,20),(40,14)]
-    for u in range(W):
-        if u%2==0 and top(TS,u):
-            for y in range(12 if u>=53 else 26,top(TS,u)): lay(o&(X==u),y,'white_pane')
-    for u in range(D):
-        if u%2==0 and top(TE,u):
-            for y in range(6,top(TE,u)): lay((X==W)&(D-1-Z==u),y,'white_pane')
+    # white stripes behind and on the glass, dense at the foot and at the corner, dissolving upwards
+    for n,T,cu,fo,b1,b2 in ((W,TS,X,(Z==D),(Z==D-2),(Z==D-3)),(D,TE,D-1-Z,(X==W),(X==W-2),(X==W-3))):
+        for u in range(n):
+            t=top(T,u)
+            if not t: continue
+            t=t+(4 if u%4<2 else 0); a0=6 if n==D else 12
+            for y in range(a0,min(t+9,84)):
+                g=(y-a0)/max(t-a0,1)+(.10 if u%4==1 else -.06 if u%4==3 else 0)                 # 0 at the foot, 1 at the measured upper end
+                bk=G[:,y]==I['black_pane']; free=(cu==u)&~di(bk)
+                # every column striped at the foot, then every second, then every fourth
+                if u%2==0 and g<(1.0 if u%4==0 else .72): lay(free&fo,y,'white_pane' if g<.72 else 'light_gray_pane')
+                if u%2==1 and g<.55 and y not in LINE: lay((cu==u)&b1&BOX,y,'white_glass')
     r=ndimage.gaussian_filter(np.random.RandomState(7).rand(W,60),(1.1,2.2)); q1,q2,q3=np.quantile(r,[.5,.78,.93])
     for a,b,lo,hi in ((1,11,30,56),(12,16,22,51),(17,23,12,45),(24,29,12,40),(30,32,12,35),(33,36,12,30),(37,39,12,25)):
         for u in range(a,b+1):
