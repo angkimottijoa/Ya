@@ -268,13 +268,13 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       const bit = (p, at, d, o_) => { const pc = q.pieces?.find(x => x.p === p); if (pc) throwPiece(dim, name, pc, at, d, o_); }, dust = (at, n, sp, sz = 0.2) => { for (let i = 0; i < n; i++) bit("sliver", at, unit({ x: rnd(-1, 1), y: rnd(-0.6, 1), z: rnd(-1, 1) }), { speed: sp * rnd(0.3, 1), life: rnd(0.4, 1.0), size: sz * rnd(0.5, 1.2) }); };
       const D = unit(foe ? { x: foe.location.x - tip.x, y: foe.location.y + 1 - tip.y, z: foe.location.z - tip.z } : { x: fwd.x, y: see, z: fwd.z }), life = 0.6, L = 3.6, wait = great ? 4 : 1;
       let far = range; for (let k = 1; k < range; k++) { const p = add(tip, D, k); try { const c = dim.getBlock({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }); if (c && !c.isAir && !c.isLiquid) { far = k; break; } } catch { far = k; break; } }
-      put(dim, wheel, tip, D, great ? 1.0 : 0.6, { grow: 0.6, rot: rnd(0, 360), rate: 260, hold: 1.2, life: life + wait / 20 + 0.15 });
+      put(dim, wheel, tip, D, great ? 1.35 : 0.8, { grow: 0.6, rot: rnd(0, 360), rate: 260, hold: 1.2, life: life + wait / 20 + 0.15 });
       for (let i = 0, m = great ? 10 : 4; i < m; i++) { const d = unit({ x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(-1, 1) }); bit("sliver", add(tip, d, great ? 1.5 : 0.9), add(O, d, -1), { speed: great ? 6 : 5, life: 0.25, size: rnd(0.1, 0.22) }); }      // (drawn in to the head of it)
       after(wait, () => {
         if (!alive(player)) return; sfx(player, "bw.el_zap", great ? 0.8 : 0.5, great ? 0.9 : 1.5);
         const burst = (at, z) => { put(dim, wheel, at, add(O, D, -1), z, { grow: 0.8, swell: 0.8, rot: rnd(0, 360), rate: 300, hold: 4, life: 0.35 }); dust(at, great ? 11 : 7, great ? 4 : 3); };
         if (!great) {                                              // a shot, gone in a moment to where it was meant
-          const speed = 34, t = far / speed; put(dim, `qa_${name}0_lance`, add(tip, D, 0.8), D, 0.95, { grow: 0.2, move: D, speed, life: Math.max(0.12, t) }); let gone = 0; const step_ = () => {
+          const speed = 26, t = far / speed; put(dim, `qa_${name}0_lance`, add(tip, D, 1.2), D, 1.7, { grow: 0.35, move: D, speed, life: Math.max(0.12, t) }); let gone = 0; const step_ = () => {
             const was = gone; gone = Math.min(far, gone + speed / 20); for (let k = was; k <= gone; k += 0.8) { const at = add(tip, D, k), got = help.near(at, 1.1).filter(alive); if (got.length) { burst(at, 0.6); for (const e of got) help.deal(e, dmg * 1.15); return; } }
             gone < far ? after(1, step_) : far < range && burst(add(tip, D, far), 0.5); }; step_(); return;
         }

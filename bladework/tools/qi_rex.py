@@ -11,12 +11,12 @@ def drawn(q): import qi_rexform; return qi_rexform.strip(q["name"], q["N"])     
 NAMES = {"rex_tide": ("#cdeee6", "#146ca8", "#0a1c3c"), "rex_ice": ("#e2f6fb", "#74b4e6", "#20509e"), "rex_star": ("#fbe8a8", "#8262e0", "#1c0f4e"), "rex_judge": ("#ffeca8", "#f0ac30", "#7a4412"),
          "rex_night": ("#e03a44", "#6a4488", "#0e0716"), "rex_levi": ("#d2ee8c", "#3aa070", "#0c4038"), "rex_drake": ("#fcc860", "#e03038", "#24040a")}
 for n_, (life, length, beh, H_) in {
-        "rex_tide": (1.1, 4.4, {"b": "multi", "layout": [[-1.0, 0, 0.92, -15, 0], [0, 0, 1.08, 0, 1], [1.0, 0, 0.92, 15, 2]], "fin": {"b": "ground", "speed": 13, "range": 12}}, 60),
+        "rex_tide": (1.1, 4.4, {"b": "stay", "fin": {"b": "ground", "speed": 13, "range": 12}}, 60),
         "rex_ice": (1.1, 4.2, {"b": "echo", "ticks": 7, "fin": {"b": "fall", "count": 7, "height": 7}}, 52),
         "rex_star": (0.55, 4.4, {"b": "beam", "range": 16, "fin": {"b": "beam", "range": 20, "great": True}}, 56),
         "rex_judge": (1.1, 4.8, {"b": "stay", "fin": {"b": "ground", "speed": 12, "range": 11}}, 60),
         "rex_night": (1.1, 4.0, {"b": "echo", "ticks": 6, "fin": {"b": "multi", "layout": [[0, 0, 1.15, 0, 0], [-0.8, 0, 0.9, -34, 2], [0.8, 0, 0.9, 34, 4], [0, 0.2, 1.0, 68, 6]]}}, 52),
-        "rex_levi": (0.9, 3.4, {"b": "multi", "layout": [[-0.9, 0, 1.0, -20, 0], [0.9, 0, 1.0, 20, 1]], "fin": {"b": "boomerang", "speed": 15, "range": 8}}, 44),
+        "rex_levi": (0.9, 3.4, {"b": "stay", "fin": {"b": "boomerang", "speed": 15, "range": 8}}, 44),
         "rex_drake": (1.1, 4.6, {"b": "stay", "fin": {"b": "fly", "speed": 16, "range": 13, "pierce": 4}}, 60)}.items():
     register(n_, drawn, 112, 42, 12, V=1, face="along", life=life, length=length, material="blend", beh=beh, icon=NAMES[n_], module="qi_rex")
 
