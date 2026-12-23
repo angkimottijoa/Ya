@@ -1,0 +1,41 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "animation.bw.tiger_axe.live": {
+   "loop": true,
+   "bones": {
+    "axe": {
+     "position": [
+      0,
+      "query.life_time < 0.6 ? 190 * (1 - math.clamp((query.life_time - 0.3) / 0.3, 0, 1) * math.clamp((query.life_time - 0.3) / 0.3, 0, 1) * math.clamp((query.life_time - 0.3) / 0.3, 0, 1)) + 9 * math.sin(math.clamp(query.life_time / 0.3, 0, 1) * 180) : -5 * math.sin(math.clamp((query.life_time - 0.6) / 0.45, 0, 1) * 180) * (1 - math.clamp((query.life_time - 0.6) / 0.45, 0, 1))",
+      0
+     ],
+     "rotation": [
+      "query.life_time > 0.6 ? math.sin(query.life_time * 5200) * 2.2 * (1 - math.clamp((query.life_time - 0.6) / 0.45, 0, 1)) : 0",
+      "-200 * (1 - (1 - (1 - math.clamp((query.life_time - 0.000) / 0.320, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.320, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.320, 0, 1))))",
+      "query.life_time > 0.6 ? 4 * (1 - (1 - math.clamp((query.life_time - 0.600) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.600) / 0.080, 0, 1)) * (1 - math.clamp((query.life_time - 0.600) / 0.080, 0, 1))) + math.cos(query.life_time * 4600) * 1.6 * (1 - math.clamp((query.life_time - 0.6) / 0.45, 0, 1)) : 0"
+     ],
+     "scale": [
+      "math.max(0.001, ((1 - (1 - math.clamp((query.life_time - 0.000) / 0.160, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.160, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.160, 0, 1))) + 0.2 * math.sin(math.clamp((query.life_time - 0.000) / 0.160, 0, 1) * 180)))",
+      "math.max(0.001, ((1 - (1 - math.clamp((query.life_time - 0.000) / 0.160, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.160, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.160, 0, 1))) + 0.2 * math.sin(math.clamp((query.life_time - 0.000) / 0.160, 0, 1) * 180)))",
+      "math.max(0.001, ((1 - (1 - math.clamp((query.life_time - 0.000) / 0.160, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.160, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.160, 0, 1))) + 0.2 * math.sin(math.clamp((query.life_time - 0.000) / 0.160, 0, 1) * 180)))"
+     ]
+    },
+    "facing": {
+     "rotation": [
+      0,
+      "query.property('bw:yaw') - query.body_y_rotation",
+      0
+     ]
+    },
+    "stage": {
+     "rotation": [
+      "query.property('bw:pitch')",
+      0,
+      "query.property('bw:roll')"
+     ]
+    }
+   }
+  }
+ }
+}

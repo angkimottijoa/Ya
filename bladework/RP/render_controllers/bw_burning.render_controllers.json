@@ -1,0 +1,30 @@
+{
+ "format_version": "1.8.0",
+ "render_controllers": {
+  "controller.render.bw.burning": {
+   "arrays": {
+    "textures": {
+     "Array.burn": [
+      "Texture.default",
+      "Texture.b1",
+      "Texture.b2",
+      "Texture.b3",
+      "Texture.b4",
+      "Texture.b5",
+      "Texture.b6"
+     ]
+    }
+   },
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Array.burn[math.clamp(math.floor(variable.burn * 6.99), 0, 6)]"
+   ],
+   "ignore_lighting": true
+  }
+ }
+}

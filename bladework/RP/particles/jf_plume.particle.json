@@ -1,0 +1,54 @@
+{
+ "format_version": "1.10.0",
+ "particle_effect": {
+  "description": {
+   "identifier": "bw:jf_plume",
+   "basic_render_parameters": {
+    "material": "particles_alpha",
+    "texture": "textures/particle/bw_firemotes"
+   }
+  },
+  "components": {
+   "minecraft:emitter_rate_instant": {
+    "num_particles": "variable.n"
+   },
+   "minecraft:emitter_lifetime_once": {
+    "active_time": 0.05
+   },
+   "minecraft:emitter_shape_point": {},
+   "minecraft:particle_lifetime_expression": {
+    "max_lifetime": "(variable.d0+variable.da*variable.particle_random_1+variable.db*variable.particle_random_2)+variable.life*(0.8+0.4*variable.particle_random_4)"
+   },
+   "minecraft:particle_motion_parametric": {
+    "relative_position": [
+     "variable.ax*variable.particle_random_1+variable.bx*variable.particle_random_2+(variable.vx+variable.j*math.cos(variable.particle_random_3*360))*((1-math.exp(-3*math.max(0,variable.particle_age-(variable.d0+variable.da*variable.particle_random_1+variable.db*variable.particle_random_2))))/3)",
+     "variable.ay*variable.particle_random_1+variable.by*variable.particle_random_2+(variable.vy+variable.j*(variable.particle_random_4-0.3))*((1-math.exp(-3*math.max(0,variable.particle_age-(variable.d0+variable.da*variable.particle_random_1+variable.db*variable.particle_random_2))))/3)+0.5*variable.rise*math.max(0,variable.particle_age-(variable.d0+variable.da*variable.particle_random_1+variable.db*variable.particle_random_2))*math.max(0,variable.particle_age-(variable.d0+variable.da*variable.particle_random_1+variable.db*variable.particle_random_2))",
+     "variable.az*variable.particle_random_1+variable.bz*variable.particle_random_2+(variable.vz+variable.j*math.sin(variable.particle_random_3*360))*((1-math.exp(-3*math.max(0,variable.particle_age-(variable.d0+variable.da*variable.particle_random_1+variable.db*variable.particle_random_2))))/3)"
+    ]
+   },
+   "minecraft:particle_initial_spin": {
+    "rotation": "math.random(-180,180)",
+    "rotation_rate": "math.random(-110,110)"
+   },
+   "minecraft:particle_appearance_billboard": {
+    "size": [
+     "variable.size*(0.6+0.8*variable.particle_random_2)",
+     "variable.size*(0.6+0.8*variable.particle_random_2)"
+    ],
+    "facing_camera_mode": "lookat_xyz",
+    "uv": {
+     "texture_width": 8,
+     "texture_height": 8,
+     "uv": [
+      "math.min(7,math.floor(math.clamp(math.max(0,variable.particle_age-(variable.d0+variable.da*variable.particle_random_1+variable.db*variable.particle_random_2))/variable.life,0,1)*8))",
+      3
+     ],
+     "uv_size": [
+      1,
+      1
+     ]
+    }
+   }
+  }
+ }
+}
