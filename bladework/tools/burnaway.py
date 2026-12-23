@@ -13,7 +13,7 @@ REX = {"tide_crest": (1.85, 2.5), "tide_trident": (1.75, 2.42), "ice_prison": (3
        "night_gate": (1.85, 2.5), "night_hands": (1.7, 2.4), "levi_jaws": (0.85, 1.42), "drake_skull": (1.55, 2.2), "drake_fall": (1.8, 2.5), "ice_berg": (1.05, 1.85), "ice_bloom": (1.45, 2.2), "star_dipper": (2.15, 2.85), "star_meteor": (0.78, 1.28), "night_claw": (0.98, 1.6),
        "abyss_maw": (2.35, 3.0), "drake_sigil": (1.85, 2.6), "drake_cleft": (1.6, 2.5), "tide_crown": (1.0, 1.85), "levi_crown": (1.0, 1.85)}
 WHEN.update(REX)
-WHEN.update({"great_wave": (2.45, 3.4), "black_wave": (2.45, 3.4), "tiger_ridge": (2.1, 3.0), "ember_sun": (1.82, 2.5)})      # (tools/colossus3d.py)
+WHEN.update({"great_wave": (2.45, 3.4), "tiger_ridge": (2.1, 3.0), "ember_sun": (1.82, 2.5)})      # (tools/colossus3d.py)
 BIRDS = ("phoenix", "phoenix_chick")
 CALLED = BIRDS + ("tide_shark", "ice_lance", "star_sphere", "judge_throw", "night_eye", "night_wraith", "drake_blade", "drake_wings")      # (these go when a script says so: bw:burn)
 HOT = ((0.02, (255, 252, 230)), (0.065, (255, 226, 120)), (0.12, (255, 150, 34)), (0.17, (206, 40, 14)), (0.24, (74, 12, 12)))

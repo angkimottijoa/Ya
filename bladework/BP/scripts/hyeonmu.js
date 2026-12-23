@@ -5,13 +5,13 @@
 //                into the ground under the last of them and comes up through it in a thicket of jade.
 //   shellDome    (the key twice)     천수진 - its shell raised over the wielder and their friends, going where they go: nothing pushes
 //                in, foes are thrown back by three waves of it, and at the end the plates are flung outward.
-//   tortoiseFall (modifier + jump)   현무붕지 - it heaves up out of black water, stamps, and its shell comes up as a mountain, which the serpent crushes.
+//   tortoiseFall (modifier + jump)   현무붕지 - it the serpent closes a ring on them, a shell closes over them and gets up, and the serpent and then all its weight come down.
 //
 // The models: tools/spectacle3d.py (black_serpent, black_tortoise, jade_spires, shell_dome, shell_shock).
 import { spawn3d, beastShock, yawOf, colossus } from "./spectacle.js";
 import { motes, blaze, grand } from "./motes.js";
 import { action } from "./living.js";
-import { Stream, add, sub, len, nrm, cross, groundY, solidAt } from "./flow.js";
+import { Stream, Way, add, sub, len, nrm, cross, groundY, solidAt } from "./flow.js";
 import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, knock, starburst, streak, ring, embers, plant } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
@@ -107,62 +107,63 @@ export function shellDome(player, st, cur, h, base) {
 /** The other players within `r` of this one. */
 function friends(player, r) { try { return player.dimension.getPlayers({ location: player.location, maxDistance: r }).filter(q => q.id !== player.id); } catch { return []; } }
 
-const HEAVE = 14, STAMP = 18, REACH = 8, TOWER = HEAVE + STAMP + 18;                 // (ticks: the ground sinks; it is up and brings its feet down; the mountain begins to rise)
+const LID = 24, DOWN = LID + 93;                                      // (ticks: the plates begin to rise; the Tortoise comes down with all its weight: colossus3d.py shell_tortoise, 4.68 s)
+export const FALL_TICKS = DOWN + 50;
 /**
- * The ground sinks a little, and black water comes up through it from both sides. Out of the water heaves the Tortoise, as big as a hall, rears, and stamps: spires run out ahead of it. Where the
- * last of them breaks the ground the whole of its shell comes up, a mountain of six-sided pillars, and whatever stood there with it; the Serpent, freed off its back, winds up round that mountain
- * and draws tight, and tighter - until it splits from top to bottom, and goes down again under the black water.
+ * It has nothing of the sea in it: the serpent, the shell, and weight. The ground breaks into the six-sided plates of a shell; something long goes round the foes with its back out of the earth, till it has
+ * closed a ring on them. Great plates come up inside the ring, go over, and lock together above their heads - and the shell puts out a head and four legs and gets up: they are under the belly of the Black
+ * Tortoise. The Serpent leaves the ground and winds itself about the shell, as the two have always been drawn; from the top of it it looks down, and strikes in under the shell, right through them and into
+ * the ground. Then the Tortoise rears, and lets itself fall on that place. The plates of the ground leap up ring after ring from under it; its own come loose, and go back with it into the earth.
  */
 export function tortoiseFall(player, st, h, base) {
   const dim = player.dimension, f = face3(player), r = { ...rightOf(f), y: 0 }, o = { ...player.location }, g = onGround(dim, o), live = () => alive(player) && player.dimension.id === dim.id;
-  action(player, st, "azure.loose", h.t); st.busyUntil = Math.max(st.busyUntil, h.t + HEAVE + STAMP + 6); st.iframeUntil = Math.max(st.iframeUntil ?? 0, h.t + HEAVE + STAMP + 6);
-  effect(player, "resistance", 100, 3); plant(player, HEAVE + STAMP + 12);
-  let room = 30; for (let k = 2; k <= 30; k++) if (solidAt(dim, { x: g.x + f.x * k, y: g.y + 2.5, z: g.z + f.z * k })) { room = Math.max(5, k - 1); break; }      // (indoors all of it is drawn in)
-  const fit = Math.max(0.4, Math.min(1, room / 30)), at = (a, b = 0) => { const p = add(add(g, f, a * fit), r, b * fit); p.y = onGround(dim, p, 7).y; return p; }, seat = at(9.5), peak = at(25), JB = "jw";
-  const jade = (p, n, s) => { for (let i = 0; i < n; i++) embers(dim, { x: p.x + rnd(-s, s), y: p.y + rnd(0, s), z: p.z + rnd(-s, s) }, i % 3 ? JADE : i % 2 ? PALE : DEEP); };
-  // the omen: it sinks, and the black water comes
-  sfx(player, "bw.el_shatter", 1, 0.3); sfx(player, "bw.el_wave", 0.9, 0.35); shake(player, 0.5, 1.6);
-  for (let k = 0; k < 3; k++) after(1 + k * 5, () => { if (!live()) return; motes(dim, JB, "ring", at(9), { n: 24, r0: 16 * fit, r1: 2, size: 0.45, life: 1.1, h: 0.3 }); jade(at(6 + 4 * k), 5, 3); });
-  for (const q of [1, -1]) after(q > 0 ? 3 : 6, () => { if (live()) colossus(dim, "black_wave", at(15, 16 * q), 2.3 * fit, { x: -r.x * q + f.x * 0.25, z: -r.z * q + f.z * 0.25 }, 7.4); });
-  after(HEAVE, () => {                                       // it rises
-    if (!live()) return; spawn3d(dim, "black_tortoise", seat, 2.7 * fit, { yaw: yawOf(f) }); sfx(player, "bw.el_roar", 1, 0.4); sfx(player, "bw.el_geyser", 1, 0.45); shake(player, 0.9, 0.7); grand(dim, JB, seat, 9 * fit); motes(dim, JB, "burst", seat, { n: 34, r: 9 * fit, size: 0.55, life: 1.3, lo: 0.6, up: -8 });
-    for (const e of h.near(seat, 6 * fit)) { h.deal(e, base * 0.7); hurl(e, f, 0.6, 0.6); }
+  action(player, st, "azure.loose", h.t); st.busyUntil = Math.max(st.busyUntil, h.t + 34); st.iframeUntil = Math.max(st.iframeUntil ?? 0, h.t + 34);
+  effect(player, "resistance", DOWN, 3); plant(player, 30);
+  let room = 20; for (let k = 2; k <= 20; k++) if (solidAt(dim, { x: g.x + f.x * k, y: g.y + 2.5, z: g.z + f.z * k })) { room = Math.max(5, k - 1); break; }      // (indoors all of it is drawn in)
+  const fit = Math.max(0.4, Math.min(1, room / 20)), at = (a, b = 0) => { const p = add(add(g, f, a * fit), r, b * fit); p.y = onGround(dim, p, 7).y; return p; }, mid = at(12.5), Z = 3.7 * fit, SZ = 2.9 * fit, R = 9.2 * fit, U = Z / 16;
+  // it stands across the way, its head to one side and a little toward the one who called it: shell, serpent and all are seen from the flank. (d: to its head; e: to its near flank)
+  const d = (() => { const x = r.x * 0.92 - f.x * 0.39, z = r.z * 0.92 - f.z * 0.39, l = Math.hypot(x, z); return { x: x / l, y: 0, z: z / l }; })(), e_ = (() => { return { x: d.z, y: 0, z: -d.x }; })();
+  const near = e_.x * f.x + e_.z * f.z < 0 ? e_ : { x: -e_.x, y: 0, z: -e_.z }, of = (a, b, y) => ({ x: mid.x + d.x * a * U + near.x * b * U, y: mid.y + y * U, z: mid.z + d.z * a * U + near.z * b * U });
+  const jade = (p, n, s) => { for (let i = 0; i < n; i++) embers(dim, { x: p.x + rnd(-s, s), y: p.y + rnd(0, s), z: p.z + rnd(-s, s) }, i % 3 ? JADE : i % 2 ? PALE : DEEP); }, stones = (p, n, sp) => motes(dim, "jt", "rubble", p, { n, sp, size: 0.45, life: 1.3, lo: 0.6 });
+  const held = q => h.near({ ...mid, y: mid.y + 1 }, q * fit).filter(alive), hit = (e, x, venom = 0) => { h.deal(e, base * x); effect(e, "slowness", 60, 3); if (venom) effect(e, "poison", venom, 1); };
+  // the way of the serpent, all of it one line: round them, half in the ground; up onto the shell and about it; over the crown; down the near flank, in under the belly, and into the earth
+  const a0 = Math.atan2(-f.z, -f.x) + 1.1, ringed = a => ({ x: mid.x + Math.cos(a) * R, z: mid.z + Math.sin(a) * R }), pts = [{ ...ringed(a0 - 0.5), y: g.y - 6 }, { ...ringed(a0 - 0.2), y: g.y - 2 }], TURNS = 7.6, W0 = a0 + TURNS;
+  for (let i = 0; i <= 14; i++) pts.push({ ...ringed(a0 + TURNS * i / 14), y: g.y + 0.55 * fit + 0.35 * Math.sin(i * 1.9) });
+  const circled = new Way(pts).length, w0 = Math.atan2(Math.sin(W0) * near.z + Math.cos(W0) * near.x, Math.sin(W0) * d.z + Math.cos(W0) * d.x), turn = Math.sign((d.x * near.z - d.z * near.x)) || 1;      // (angles about the shell are measured from its head to its near flank)
+  for (let i = 1; i <= 20; i++) { const u = i / 20, a = w0 + turn * (0.5 + 11.6 * u), ph = 0.05 + 1.02 * u ** 1.25, c = Math.cos(ph); pts.push(of(Math.cos(a) * (30 * c + 8), Math.sin(a) * (25 * c + 8), Math.max(5 + 22 * Math.min(1, u * 4), 22 + 25 * Math.sin(ph)))); }
+  pts.push(of(14, 2, 60), of(17, 15, 66)); const poised = new Way(pts).length; pts.push(of(11, 34, 58), of(5, 40, 34), of(2, 26, 12), of(0, 6, 3)); const bitten = new Way(pts).length; for (let i = 1; i <= 6; i++) pts.push({ x: mid.x - near.x * 0.5 * i, y: g.y - 9 * i, z: mid.z - near.z * 0.5 * i });
+  const way = new Way(pts), T1 = 36, T2 = 76, T3 = 84, T4 = 90;         // (ticks: the ring is closed; it is over the crown; it strikes; it bites)
+  // the omen: no wind, no water: the ground itself
+  sfx(player, "bw.el_shatter", 1, 0.3); sfx(player, "bw.clash", 0.6, 0.3); shake(player, 0.5, 1.6); after(2, () => { if (live()) spawn3d(dim, "hex_field", { ...mid, y: mid.y - 0.7 * fit }, 1.2 * fit, { yaw: yawOf(f) }); });
+  for (let k = 0; k < 5; k++) after(1 + k * 4, () => { if (live()) jade(at(5 + 3 * k, rnd(-4, 4)), 5, 3); });
+  const D = new Stream(dim, "bw:black_serpent", way.at(0), { size: SZ, joints: 36, joint: 0.5, dragon: true }); let k = 0, s = 0;
+  const step = () => {
+    if (!live()) { D.remove(); return; } k++;
+    const u = (k - T1) / (T2 - T1), to = k <= T1 ? circled * (k / T1) ** 0.95 : k <= T2 ? circled + (poised - circled) * u * (1.35 - 0.35 * u) : k <= T3 ? poised + 0.14 * (k - T2) : k <= T4 ? poised + 1.1 + (bitten - poised - 1.1) * ((k - T3) / (T4 - T3)) ** 1.4 : s + 4.2;      // (it hangs a moment at the top, looking down)
+    s = Math.max(s + 0.05, to); D.gape = k > T2 - 5 && k <= T4 + 3 ? Math.min(1, D.gape + 0.14) : 0.15 + 0.12 * Math.sin(k * 0.2); D.go(way.at(s)); const p = D.head;
+    if (k <= T1 && k % 3 === 0) { const q = { ...p, y: g.y + 0.1 }; stones(q, 6, 7); motes(dim, "jt", "smoke", q, { n: 2, r: 1.2, h: 1.6, size: 0.7, life: 1.1 }); jade(q, 1, 0.6); if (k % 6 === 0) sfx(player, "bw.el_shatter", 0.5, 0.55); }      // (the earth thrown off its back)
+    if (k < T3 && k % 12 === 0) for (const e of held(8.5)) { hit(e, 0.3, 60); const q = sub(mid, e.location), l = Math.hypot(q.x, q.z); if (l > 2.5) after(1, () => { if (alive(e)) hurl(e, { x: q.x / l, z: q.z / l }, 0.45, 0.1); }); }      // (they are driven in to the middle of the ring, and kept there)
+    if (k > T1 && k < T2 && k % 6 === 0) { stones(p, 5, 5); jade(p, 1, 0.8); sfx(player, "bw.el_swish", 0.6, 0.5); } if (k === T2) { sfx(player, "bw.el_roar", 1, 1.25); shake(player, 0.6, 0.5); starburst(dim, p, 5 * fit, PALE); }
+    if (k === T4) { const q = { ...mid, y: mid.y + 1 }; starburst(dim, q, 9 * fit, PALE); starburst(dim, q, 5 * fit, JADE); grand(dim, "jt", mid, 10 * fit); jade(mid, 16, 3); shake(player, 1, 0.5); sfx(player, "bw.clash", 1, 0.5); sfx(player, "bw.el_shatter", 1, 0.6); for (const e of held(6)) hit(e, 1.8, 140); }
+    if (k > T4 && k % 3 === 0 && s < way.length - 6) { stones(mid, 7, 10); jade(mid, 2, 2); }      // (all its length going down after it)
+    if (s >= way.length - 1 || k > 150) { D.remove(); return; } after(1, step);
+  };
+  after(4, step);
+  after(LID, () => {                                         // the shell
+    if (!live()) return; colossus(dim, "shell_tortoise", mid, Z, d, 4.2); sfx(player, "bw.el_shatter", 1, 0.35); shake(player, 0.9, 1);
+    for (let q = 0; q < 8; q++) { const a = q * TAU / 8, p = { x: mid.x + Math.cos(a) * 7 * fit, y: mid.y, z: mid.z + Math.sin(a) * 7 * fit }; after(q % 4, () => { stones(p, 9, 13); motes(dim, "jt", "smoke", p, { n: 3, r: 2, h: 3, size: 0.8, life: 1.6 }); }); }
+    for (let q = 0; q < 7; q++) after(8 + 2 * q, () => { if (live()) { sfx(player, "bw.clash", 0.55, 0.42 + 0.03 * q); shake(player, 0.25 + 0.05 * q, 0.12); jade(of(rnd(-20, 20), rnd(-14, 14), 30 + 2 * q), 2, 1); } });      // (each course of it going home)
+    after(22, () => { if (live()) { const c = of(0, 0, 38); sfx(player, "bw.clash", 1, 0.3); starburst(dim, c, 9 * fit, JADE); motes(dim, "jt", "ring", mid, { n: 40, r0: 6 * fit, r1: 17 * fit, size: 0.6, life: 0.9, h: 1.4 }); shake(player, 0.9, 0.4); for (const e of held(7)) hit(e, 0.6); } });
+    after(32, () => { if (live()) { sfx(player, "bw.el_roar", 1, 0.4); shake(player, 0.9, 1.1); motes(dim, "jt", "smoke", mid, { n: 14, r: 9 * fit, h: 3, size: 0.9, life: 2 }); stones(mid, 20, 12); } });      // (it gets up)
+    after(78, () => { if (live()) sfx(player, "bw.el_roar", 1, 0.32); });
   });
-  after(HEAVE + STAMP, () => {                                // it stamps
-    if (!live()) return; const toe = at(15.5);
-    beastShock(dim, "tortoise", toe, 11 * fit); after(3, () => beastShock(dim, "tortoise", toe, 16 * fit)); grand(dim, JB, toe, 13 * fit); motes(dim, "jt", "rubble", toe, { n: 26, sp: 16, size: 0.55, life: 1.5, lo: 0.7 }); starburst(dim, add(toe, { x: 0, y: 1, z: 0 }), 9, PALE); shake(player, 1.3, 0.7); sfx(player, "bw.clash", 1, 0.3); sfx(player, "bw.el_shatter", 1, 0.4);
-    try { dim.playSound("random.explode", toe, { volume: 0.9, pitch: 0.5 }); } catch { /* */ }
-    for (const e of h.near(toe, 8 * fit)) { h.deal(e, base * 1.6); const q = e; after(1, () => { if (alive(q)) hurl(q, f, 0.6, 0.8); }); }
-    // the ground runs up on from its feet in spires, by twos, each pair a little greater than the last
-    const struck = new Set();
-    for (let i = 0; i < REACH; i++) after(2 + i * 2, () => {
-      if (!live()) return; const p = at(16 + 1.1 * i, (i % 2 ? 1 : -1) * (2.2 + 0.7 * i)); if (solidAt(dim, { ...p, y: p.y + 2.6 }) || Math.abs(p.y - g.y) > 6) return;
-      spawn3d(dim, "jade_spires", p, (0.8 + 0.12 * i) * fit, { yaw: yawOf(f) + rnd(-24, 24) }); motes(dim, "jt", "rubble", p, { n: 8, sp: 9, size: 0.4, life: 1.1, lo: 0.6 }); jade(p, 3, 1.4); sfx(player, "bw.el_shatter", 0.7, 0.75 - 0.04 * i);
-      for (const e of h.near({ ...p, y: p.y + 1 }, 3 * fit)) { if (struck.has(e.id)) continue; struck.add(e.id); h.deal(e, base * 1.1); effect(e, "slowness", 60, 2); const q = e; after(1, () => { if (alive(q)) hurl(q, f, 0.35, 0.8); }); }
-    });
-  });
-  const held = () => h.near({ ...peak, y: peak.y + 2 }, 13 * fit).filter(alive);
-  after(TOWER, () => {                                       // the mountain; and the serpent round it
-    if (!live()) return; const Z = 2.5 * fit, SZ = 3.7 * fit, foot = 6.4 * Z; colossus(dim, "jade_mount", peak, Z, f, 11); sfx(player, "bw.el_roar", 1, 0.3); sfx(player, "bw.el_shatter", 1, 0.35); shake(player, 1, 1.3);
-    for (let k = 0; k < 4; k++) after(1 + k * 5, () => { grand(dim, "jt", peak, (8 + 3 * k) * fit); motes(dim, JB, "burst", peak, { n: 26, r: 11 * fit, size: 0.5, life: 1.2, lo: 0.6, up: -7 }); jade(peak, 5, 6); });
-    for (const q of [1, -1]) after(q > 0 ? 8 : 12, () => { if (live()) colossus(dim, "black_wave", at(30, 19 * q), 2.4 * fit, { x: -f.x - r.x * q * 0.35, z: -f.z - r.z * q * 0.35 }, 7.4); });      // (the black sea stands up behind it)
-    for (const e of held()) { h.deal(e, base * 1.8); effect(e, "slowness", 90, 3); const q = e; after(1, () => { if (alive(q)) hurl(q, { x: 0, z: 0 }, 0, 1.15); }); }
-    const a0 = Math.atan2(-f.z, -f.x) - 1.2, way = u => { const a = a0 + u * 8.5, tight = u < 0.55 ? 1 : 1 - 0.10 * Math.min(1, (u - 0.55) / 0.2), y = -3 + 9.4 * Z * u; return { x: peak.x + Math.cos(a) * foot * (1.10 - 0.80 * u) * tight, y: peak.y + y, z: peak.z + Math.sin(a) * foot * (1.10 - 0.80 * u) * tight }; };
-    const D = new Stream(dim, "bw:black_serpent", way(0), { size: SZ, joints: 36, joint: 0.5, dragon: true }); D.gape = 0.4; let k = 0; const CLIMB = 46, HOLD = 62;
-    const step = () => {
-      if (!live()) { D.remove(); return; } k++;
-      if (k <= CLIMB) D.go(way(0.02 + 0.98 * k / CLIMB)); else if (k <= HOLD) { D.gape = 1; const a = a0 + 8.5 + (k - CLIMB) * 0.075, t = way(1), R = Math.hypot(t.x - peak.x, t.z - peak.z); D.go({ x: peak.x + Math.cos(a) * R, y: t.y + 0.12 * (k - CLIMB), z: peak.z + Math.sin(a) * R }); } else { const w = nrm({ x: D.way.x, y: -1.1, z: D.way.z }); D.go(add(D.head, w, 1.3)); if (k > HOLD + 24) { D.remove(); return; } }
-      if (k % 12 === 0 && k <= HOLD) { sfx(player, "bw.el_shatter", 0.8, 0.6); shake(player, 0.4, 0.25); motes(dim, "jt", "rubble", { ...peak, y: peak.y + 3 }, { n: 12, sp: 12, size: 0.45, life: 1.4, lo: 0.2 }); for (const e of held()) { h.deal(e, base * 0.35); effect(e, "poison", 80, 1); } }      // (it draws tight)
-      if (k % 4 === 0) embers(dim, D.body(rnd(0, 0.8)), k % 8 ? JADE : DEEP);
-      after(1, step);
-    };
-    after(6, step); after(24, () => { if (live()) sfx(player, "bw.el_roar", 0.9, 1.2); });
-    after(64, () => {                                        // it splits
-      if (!live()) return; sfx(player, "bw.el_shatter", 1, 0.3); sfx(player, "bw.clash", 1, 0.3); try { dim.playSound("random.explode", peak, { volume: 1, pitch: 0.45 }); } catch { /* */ } shake(player, 1.4, 0.9);
-      for (let y = 0; y < 4; y++) after(1 + y, () => blaze(dim, "jt", { ...peak, y: peak.y + (14 - 4 * y) * fit }, 5 * fit)); starburst(dim, { ...peak, y: peak.y + 8 * fit }, 14 * fit, PALE); beastShock(dim, "tortoise", peak, 15 * fit); grand(dim, "jt", peak, 17 * fit); jade(peak, 12, 8);
-      for (const e of held()) { h.deal(e, base * 1.8); const d = sub(e.location, peak), l = Math.hypot(d.x, d.z) || 1, q = e; after(1, () => { if (alive(q)) hurl(q, { x: d.x / l, z: d.z / l }, 0.9, 0.7); }); }
-      for (const q of [1, -1]) after(4 + q, () => { if (live()) colossus(dim, "black_wave", at(21, 17 * q), 1.8 * fit, { x: -r.x * q, z: -r.z * q }, 7.4); });      // (and the water closes over it)
-      for (let y = 0; y < 4; y++) after(16 + y * 8, () => { grand(dim, JB, peak, (15 - 2 * y) * fit); motes(dim, JB, "ring", peak, { n: 24, r0: (15 - 2 * y) * fit, r1: 1, size: 0.45, life: 1.2, h: 0.4 }); jade(peak, 5, 5); });
-    });
+  after(DOWN, () => {                                        // all its weight
+    if (!live()) return; sfx(player, "bw.clash", 1, 0.25); sfx(player, "bw.el_shatter", 1, 0.3); try { dim.playSound("random.explode", mid, { volume: 1, pitch: 0.4 }); } catch { /* */ } shake(player, 1.6, 1.0);
+    spawn3d(dim, "hex_field", mid, 2.3 * fit, { yaw: yawOf(f) }); starburst(dim, { ...mid, y: mid.y + 1.5 }, 14 * fit, PALE);
+    for (let q = 0; q < 8; q++) { const a = q * TAU / 8 + 0.3, p = { x: mid.x + Math.cos(a) * 7.5 * fit, y: mid.y, z: mid.z + Math.sin(a) * 7.5 * fit }; after(q % 3, () => { q % 2 || blaze(dim, "jt", { ...p, y: p.y + 1.2 }, 5 * fit, 0.7); stones(p, 11, 17); }); } after(3, () => grand(dim, "jt", mid, 15 * fit)); after(8, () => grand(dim, "jt", mid, 21 * fit)); jade(mid, 14, 8);
+    try { player.camera.fade({ fadeColor: { red: 0.02, green: 0.07, blue: 0.05 }, fadeTime: { fadeInTime: 0, holdTime: 0.05, fadeOutTime: 0.3 } }); } catch { /* */ }
+    for (const e of held(8.5)) { hit(e, 3.4, 100); const q = sub(e.location, mid), l = Math.hypot(q.x, q.z) || 1; after(2, () => { if (alive(e)) hurl(e, { x: q.x / l, z: q.z / l }, 0.5, 1.0); }); }
+    after(12, () => { for (const e of held(13)) hit(e, 0.9); });
+    for (let q = 0; q < 4; q++) after(12 + q * 8, () => { motes(dim, "jt", "fall", mid, { n: 26, dur: 1.2, r: 10 * fit, h: 9, v: 1.6, size: 0.3, life: 3 }); jade(at(6 + 4 * q), 6, 5); motes(dim, "jt", "smoke", at(8 + 3 * q), { n: 6, r: 6, h: 3, size: 0.8, life: 2.2 }); if (q < 3) shake(player, 0.3, 0.4); });      // (stone dust, and green sparks in it, and the ground closing)
   });
 }

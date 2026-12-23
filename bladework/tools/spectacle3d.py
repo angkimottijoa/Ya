@@ -1059,7 +1059,7 @@ RM._again("tide_crown", {"ink": beastfx3d.rgb("061430 0a1c3c 0c264e 0d3260 0f3f7
 RM._again("levi_crown", {"ink": beastfx3d.rgb("030f0d 06201c 082a25 0a342e 0c4038"), "abyss": beastfx3d.rgb("06201c 0a342e 0c4038 105844 147058"), "deep": beastfx3d.rgb("0c4038 105844 147058 268864 3aa070"), "blue": beastfx3d.rgb("147058 3aa070 62b45c 8ccc48 b0de6c"), "pale": beastfx3d.rgb("62b45c 8ccc48 b0de6c d2ee8c e6f4b4"), "foam": beastfx3d.rgb("d2ee8c e6f4b4 f0f6c8 f8f8dc fffff0"), "bolt": beastfx3d.rgb("ff9c10 ffb838 ffd468 ffeca4 ffffff")})
 
 RX.NAMES.update(CO.NAMES); RX.AIR = tuple(RX.AIR) + ("ember_sun",)
-VIEW.update({"great_wave": (125, 8, 1.35, 52), "black_wave": (150, 8, 1.5, 48), "tiger_ridge": (140, 16, 1.25, 40), "ember_sun": (150, 8, 2.2, 0), "jade_mount": (150, 14, 1.45, 56)})
+VIEW.update({"great_wave": (125, 8, 1.35, 52), "storm_bolt": (150, 4, 1.7, 88), "hex_field": (150, 24, 1.7, 14), "shell_tortoise": (125, 16, 3.0, 22), "tiger_ridge": (140, 16, 1.25, 40), "ember_sun": (150, 8, 2.2, 0)})
 SHELVED = ("drake_skull", "drake_cleft")                                  # (made, and kept for later: the red dragon goes into no pack yet)
 def write(rp, blockbench=None):
     for sub in ("models/entity", "textures/entity", "animations"): os.makedirs(os.path.join(rp, sub), exist_ok=True)

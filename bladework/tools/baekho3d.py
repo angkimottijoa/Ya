@@ -174,6 +174,8 @@ def animation():
         strike[f"toesF{n}"] = {"rotation": K((0, [-30, 0, 0]), (0.08, [0, 0, 0]), (0.24, [-34, 0, 0] if n == "R" else [0, 0, 0]), (0.36, [30, 0, 0] if n == "R" else [0, 0, 0]), (0.72, [0, 0, 0]))}
     for an, keys in ((pounce, ((0, -6, 0), (0.14, 13, 5), (0.36, 4, -7), (0.6, 7, 4))), (strike, ((0, 7, 0), (0.2, -4, 10), (0.38, 4, -12), (0.72, 10, 6), (1.1, 9, -7), (1.5, 0, 0)))):
         for k in range(8): an[f"tail{k}"] = {"rotation": K(*[(round(t + (0.02 * k if 0 < t < keys[-1][0] else 0), 3), [x * (1.2 - 0.16 * k), y * (0.5 + 0.12 * k), 0]) for t, x, y in keys])}
+    # when the leap lasts longer than a pounce (tiger.js apex) it tips over at the top, and comes down head and forepaws first
+    pounce["body"]["rotation"].update(K((0.68, [30, 0, 0]), (0.78, [66, 0, 0]), (0.9, [58, 0, 0]))); [pounce[n]["rotation"].update(K((0.78, v), (0.9, v))) for n, v in (("neck", [-34, 0, 0]), ("head", [-26, 0, 0]), ("legFR", [-118, 0, 8]), ("legFL", [-104, 0, -8]), ("legHR", [44, 0, 0]), ("legHL", [34, 0, 0]))]; a["animation.bw.white_tiger.pounce"]["animation_length"] = 0.9
     out = {"format_version": "1.8.0", "animations": a}
     for v in a.values():
         for n in [n for n in v["bones"] if n not in BONES]: del v["bones"][n]
