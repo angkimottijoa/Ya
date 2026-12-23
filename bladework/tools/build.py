@@ -1368,6 +1368,7 @@ for i, lang in enumerate(("en_US", "ko_KR")):
                                    "콤보, 회피, 가드, 패링, 무기 기술 전투 시스템.")[i]]
     for pack in (BP, RP):
         write(os.path.join(pack, "texts", f"{lang}.lang"), "\n".join(head + (lines if pack == RP else [])) + "\n")
+import optimize; print("lightened:", optimize.light(RP))      # (lag: tools/optimize.py)
 os.makedirs(DIST, exist_ok=True)
 for old in os.listdir(DIST) if os.path.isdir(DIST) else []: os.remove(os.path.join(DIST, old))
 out = os.path.join(DIST, f"Bladework_{LABEL}.mcaddon")

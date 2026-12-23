@@ -25,7 +25,7 @@ import { artKey, spendKey } from "./defense.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
 import { rpgOn, markHit, rpgCrit, TITAN_UNIT } from "./rpg.js";
-import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak, STRIKE, elementStroke, withPace } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, hurl, sfx, fx, effect, shake, health, after, strokeArc, dustLane, ring, embers, starburst, streak, STRIKE, elementStroke, withPace, rooted, settle } from "./util.js";
 
 /** True when the engine lets scripts cancel damage before it lands; vanilla melee is then fully replaced. */
 export const HAS_BEFORE = !!world.beforeEvents?.entityHurt;
@@ -149,7 +149,8 @@ function hitEffects(player, cur, hit, target, tier = 0) {
   // a cut throws the target the way the blade travels; thrusts and slams push it straight away
   const dir = hit.side ? (flat({ x: away.x * 0.45 + r.x * hit.side, z: away.z * 0.45 + r.z * hit.side }) ?? away) : away;
   const big = cur.move.heavy || cur.isSkill;
-  if (!UNSTOPPABLE.has(target.typeId)) {
+  if (rooted(target)) settle(target);
+  else if (!UNSTOPPABLE.has(target.typeId)) {
     const lift = hit.lift, force = hit.kb;
     // thrown a tick after the damage, so the game's own hurt reaction does not swallow it
     const held = tier ? freezeTicks(target, tier) : big ? 4 : 2;      // hit-stop: the target freezes for an instant (longer the harder the blow)

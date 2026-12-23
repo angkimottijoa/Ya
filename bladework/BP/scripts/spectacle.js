@@ -1,6 +1,7 @@
 // The great pictures (tools/spectacle.py): what a sword is about, called up whole at the height of its weapon skill - the
 // galaxy turning underfoot with planets and constellations circling the swordsman, the moon rising, the lotus opening -
 // and the shockwaves of the divine beasts, the Azure Dragon's, the Vermilion Bird's and the White Tiger's.
+import { late } from "./load.js";
 import { getState } from "./state.js";
 import { MolangVariableMap } from "@minecraft/server";
 import { after, starburst, seaBurst, rightOf } from "./util.js";
@@ -25,6 +26,7 @@ const LIVES = { black_tear: 14, black_mend: 2.3, black_way: 9, black_realm: 9, b
 const up3 = [], MAX3 = 16;                                                // (no more than this many stand at once: the oldest gives way)
 /** Calls up the model `bw:<name>` at `at`: `size` times its own size; o: yaw, pitch, roll (degrees), life (s), keep (never made to give way). Returns the entity, or null. */
 export function spawn3d(dim, name, at, size = 1, o = {}) {
+  if (!o.keep && late() && up3.filter(q => { try { return q.typeId === `bw:${name}`; } catch { return false; } }).length >= 2) return null;      // (lag: of a thing there are two of already, no third while the ticks come late)
   let e; try { e = dim.spawnEntity(`bw:${name}`, at); } catch { return null; }
   try { e.setProperty("bw:size", Math.max(0.05, Math.min(6, size))); if (o.yaw !== undefined) e.setProperty("bw:yaw", ((o.yaw % 360) + 360) % 360); if (o.pitch) e.setProperty("bw:pitch", o.pitch); if (o.roll) e.setProperty("bw:roll", ((o.roll + 540) % 360) - 180); e.teleport(at, { rotation: { x: 0, y: ((((o.yaw ?? 0) + 180) % 360) + 360) % 360 - 180 } }); } catch { /* an older pack */ }
   const drop = () => { const i = up3.indexOf(e); if (i >= 0) up3.splice(i, 1); try { if (e.isValid) e.remove(); } catch { /* gone */ } };

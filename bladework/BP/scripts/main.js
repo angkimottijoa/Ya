@@ -25,6 +25,7 @@ import { QI_SWORDS } from "./qi.js";
 import { rpgOn, isRpgBoss } from "./rpg.js";
 import { vermilion } from "./jujak.js";
 import { action } from "./living.js";
+import { paceLoad } from "./load.js";
 
 const CODEX = "bw:combat_codex";
 const isPlayer = e => e?.typeId === "minecraft:player";
@@ -32,7 +33,7 @@ const HAS_BUTTONS = !!world.afterEvents.playerButtonInput;
 const guarded = (label, fn) => (...args) => { try { fn(...args); } catch (err) { console.warn(`[Bladework] ${label}: ${err}`); } };
 
 system.runInterval(() => {
-  const t = now();
+  const t = now(); paceLoad();
   guarded("status", tickStatus)();
   guarded("masters", tickMasters)(t);
   guarded("beasts", tickBeasts)(t);

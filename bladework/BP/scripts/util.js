@@ -51,7 +51,19 @@ export function facing(player) {
 }
 /** The player's right-hand direction for a given facing. */
 export const rightOf = f => ({ x: -f.z, z: f.x });
+/** Townsfolk, merchants, quest givers, dummies, chests: struck or not, they stay where they stand (an impulse would carry them off in spite of their own resistance). */
+const ROOTED = new Map([["minecraft:player", false]]);
+export function rooted(e) {
+  let id; try { id = e.typeId; } catch { return false; }
+  let r = ROOTED.get(id); if (r !== undefined) return r;
+  r = /^minecraft:(npc|villager(_v2)?|wandering_trader|armor_stand)$/.test(id);
+  if (!r) try { const f = e.getComponent("minecraft:type_family"); r = !!f && ["npc", "villager", "wandering_trader", "inanimate"].some(k => f.hasTypeFamily(k)); } catch { return false; }
+  ROOTED.set(id, r); return r;
+}
+/** Takes back what push the game itself gave one of them with the blow. */
+export function settle(e) { if (rooted(e)) for (const t of [1, 2]) after(t, () => { try { if (e.isValid) e.clearVelocity(); } catch { /* gone */ } }); }
 export function knock(entity, dir, force, up = 0) {
+  if (rooted(entity)) return;
   try { entity.applyKnockback({ x: dir.x * force, z: dir.z * force }, up); }
   catch {
     try { entity.applyKnockback(dir.x, dir.z, force, up); } catch { /* immune to knockback */ }
@@ -59,6 +71,7 @@ export function knock(entity, dir, force, up = 0) {
 }
 /** Throws a target: mobs take a direct impulse (their own hurt-knockback cannot overwrite it), players a knockback. */
 export function hurl(entity, dir, force, up = 0) {
+  if (rooted(entity)) return;
   if (entity.typeId !== "minecraft:player") {
     try {
       if (up > 0.5) entity.clearVelocity();

@@ -16,7 +16,7 @@ import { Stream, add, sub, len, nrm, groundY, solidAt, drive } from "./flow.js";
 import { stun } from "./status.js";
 import { UNSTOPPABLE, TITANS } from "./config.js";
 import { realm, living } from "./realm.js";
-import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, starburst, plant, knock } from "./util.js";
+import { alive, facing, rightOf, after, now, sfx, shake, effect, hurl, starburst, plant, knock, rooted } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a), VIOLET = [0.62, 0.36, 0.86], PALE = [0.9, 0.8, 1];
 const face3 = p => { const f = facing(p), l = Math.hypot(f.x, f.z) || 1; return { x: f.x / l, y: 0, z: f.z / l }; };
@@ -113,7 +113,7 @@ const loose = (() => {
 export const COLLAPSE_TICKS = OVER;
 const hush = (p, on) => { try { p.runCommand(on ? "fog @s push bw:black_hush bw_hush" : "fog @s remove bw_hush"); } catch { /* */ } };      // (the light goes out of the day while it lasts)
 world.afterEvents.playerSpawn.subscribe(ev => hush(ev.player, false));
-const TOO_GREAT = e => TITANS.has(e.typeId) || e.typeId === "minecraft:ender_dragon" || e.typeId === "minecraft:player";      // (they are not to be moved; the cuts find them where they are)
+const TOO_GREAT = e => TITANS.has(e.typeId) || e.typeId === "minecraft:ender_dragon" || e.typeId === "minecraft:player" || rooted(e);      // (they are not to be moved; the cuts find them where they are)
 const veil = (p, c, a, b, d) => { try { p.camera.fade({ fadeColor: c, fadeTime: { fadeInTime: a, holdTime: b, fadeOutTime: d } }); } catch { /* */ } }, BLACK = { red: 0.02, green: 0, blue: 0.05 }, LIGHT = { red: 0.93, green: 0.88, blue: 1 };
 export function blackCollapse(player, st, h, base) {
   const dim = player.dimension, f = face3(player), r = { ...rightOf(f), y: 0 }, o = { ...player.location }, g = onGround(dim, o), live = () => living(player) && player.dimension.id === dim.id;

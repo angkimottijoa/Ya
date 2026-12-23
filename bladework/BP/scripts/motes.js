@@ -1,6 +1,7 @@
 // Pieces that fly, fall, whirl and are flung about: many to one call (tools/firemotes.py; tools/tigermotes.py). Each beast has a set of its own:
 // "jf" the Vermilion Bird's fire, "jt" the White Tiger's rock, wind and gold; the ways they move are the same for every set.
 import { MolangVariableMap } from "@minecraft/server";
+import { ration } from "./load.js";
 const DEF = {                                            // (what each way they move wants, where nothing else is asked)
   burst: { n: 20, r: 3, size: 0.4, life: 0.8, up: 2, lo: -0.6 }, ring: { n: 24, r0: 0.6, r1: 6, size: 0.6, life: 0.7, h: 0.5 },
   vortex: { n: 40, dur: 1.5, r: 3, h: 8, w: 260, size: 0.45, life: 1.2, taper: 0.4 }, fall: { n: 24, dur: 2, r: 6, h: 7, v: 1.6, size: 0.3, life: 2.6 },
@@ -9,7 +10,7 @@ const DEF = {                                            // (what each way they 
 /** (No piece is ever so big that its dots show like bricks: a greater art has more of them, not larger.)
  * Lets go pieces of `set` at `p`, moving as `how` says; `o` over its defaults above. One call to the game, however many the pieces. */
 export function motes(dim, set, how, p, o = {}) {
-  try { const m = new MolangVariableMap(), q = { ...DEF[how], ...o }; if (how !== "rose") q.size = Math.min(q.size, how === "smoke" ? 0.85 : 0.58); for (const k in q) m.setFloat("variable." + k, q[k]); dim.spawnParticle(`bw:${set}_${how}`, p, m); } catch { /* unloaded, or an older pack */ }
+  try { const m = new MolangVariableMap(), q = { ...DEF[how], ...o }; if (how !== "rose") q.size = Math.min(q.size, how === "smoke" ? 0.85 : 0.58); if (q.n > 4) q.n = ration(q.n, q.life); for (const k in q) m.setFloat("variable." + k, q[k]); dim.spawnParticle(`bw:${set}_${how}`, p, m); } catch { /* unloaded, or an older pack */ }
 }
 /**
  * What goes out over the ground from a great blow: two rings of the beast's own pieces running to its edge, one behind the other, what it throws up, and the
