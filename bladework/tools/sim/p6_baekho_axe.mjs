@@ -2,6 +2,7 @@
 // claws (bw:tiger_cut0/1, three gashes to each), sneak + attack is 습격, sneaking twice is 천붕 with the giant White Tiger (bw:white_tiger).
 // Offline test, run like p0_bridge.mjs: node p6_baekho_axe.mjs (folder with ./scripts = BP/scripts and the stand-in @minecraft/server)
 import { world, system, Entity, Player, ItemStack, tick, log, dimension } from "@minecraft/server";
+const near = (a, b) => Math.abs(a - b) < .02;      // (the weapon's own share, k, is in BP/scripts/balance.js)
 globalThis.__items = ["rpg:training_sword", "rpg:baekho_axe"];
 await import("./scripts/main.js");
 const { getState } = await import("./scripts/state.js");
@@ -14,7 +15,7 @@ const p = new Player(0, 0);
 world.afterEvents.playerSpawn.fire({ player: p, initialSpawn: true }); tick(3);
 p.held = new ItemStack("rpg:baekho_axe", 1); tick(3);
 const w = classify(p);
-ok(w?.cls === "tiger" && w.rpg && w.dmg === 240, "the axe is a White Tiger weapon on the RPG power: " + JSON.stringify(w && { cls: w.cls, el: w.el, dmg: w.dmg }));
+ok(w?.cls === "tiger" && w.rpg && near(w.dmg, 240 * w.k), "the axe is a White Tiger weapon on the RPG power: " + JSON.stringify(w && { cls: w.cls, el: w.el, dmg: w.dmg }));
 const cls = CLASSES.tiger;
 ok(cls.combo.every(mv => mv.claws?.length && !mv.vfx) && cls.dash.claws.length === 5 && cls.air.claws[0].ang === -90, "every blow is claws, no sword-qi arcs");
 ok(cls.skill.ambush && cls.art.apex, "sneak + attack is 습격, sneaking twice is 천붕");

@@ -6,7 +6,7 @@ import lineage_ui_art as art, lineage_ui_icons as icons
 T = "textures/ui/bwl/"; COLL = "form_buttons"
 RS = [f"[R{k}]" for k in range(1, 6)]; QS = ["[Q0]", "[Q1]", "[Q2]", "[Q3]", "[Q4]", "[QF]", "[QE]", "[QG]"]; HOMES = ["[HOME_" + k + "]" for k in ("HEAD", "CHEST", "LEGS", "FEET", "WEAPON", "ARTIFACT")]
 WITH = {"[T]": ["[ON]"], "[C]": ["[SM]"], "[I]": ["[ON]", *RS, *QS], "[S]": ["[P]", "[SM]"], "[A]": ["[PRI]", "[DNG]"], "[FL]": ["[ON]"], "[FR]": ["[ON]"], "[FT]": ["[OK]"], "[FG]": ["[NO]"], "gear": ["[I]", "[ON]", *RS, *HOMES]}      # the marks that can stand before a line's words (each one is a sum to do for every label: only those that can be there)
-FLAGS = [f"[RPG:{m}]" for m in "GHLQDJKF"] + ["[GEAR_INFO]", "[HOME]", "[BT]", "[NEW]", "[SWP]", "[LONG]"]
+FLAGS = [f"[RPG:{m}]" for m in "GHLQDJKF"] + ["[GEAR_INFO]", "[HOME]", "[BT]", "[NEW]", "[SWP]", "[LONG]", "[PAIR]", "[P1]", "[P2]", "[P3]", "[P5]"]
 def minus(v, words):
     for w in words: v = f"({v} - '{w}')"
     return v
@@ -68,6 +68,7 @@ def build_form():
     face = lambda rest, hot, down, col: [{"b@common.button": button(rest, hot, down)}, {"t": label(["100% - 12px", "default"], 1.0, col, "center", "center", shadow=SHADE and col is not ONPRI)}]
     d["act"] = entry("[A]", ["100%", 26], [{"in": panel(["100%", 23], [{"plain": panel(["100%", "100%"], face("btn", "btn_hot", "btn_down", IVORY), layer=0, bindings=[TXT, view(f"({hasnt('[PRI]')} and {hasnt('[DNG]')})")])},
         {"first": panel(["100%", "100%"], face("pri", "pri_hot", "pri_down", ONPRI), layer=0, bindings=when("[PRI]"))}, {"danger": panel(["100%", "100%"], face("dng", "dng_hot", "dng", WARN), layer=0, bindings=when("[DNG]"))}])}])
+    d["act2"] = {"type": "panel", "size": ["100%", "100%"], "controls": [{"in": {**d["act"]["controls"][0]["in"], "size": ["100% - 4px", 23], "bindings": when("[A]")}}]}
     d["head"] = entry("[S]", ["100%", 50], [{"icon": {**icon(32, "left_middle", 4), "bindings": icon(1)["bindings"][:2] + [TXT, view(f"((not ((#texture = '') or (#texture = 'loading'))) and {hasnt('[P]')})")]}},
         {"doll": panel([34, 46], [{"me": {"type": "custom", "renderer": "live_player_renderer", "property_bag": {"#look_at_cursor": True}, "size": [22, 38], "layer": 3, "offset": [0, -4]}}], "left_middle", 4, bindings=when("[P]"))}, {"name": label(["100% - 72px", "default"], 1.4, x=44, only="[SM]", no=True, shadow=SHADE)}, {"long": label(["100% - 72px", "default"], 1.05, x=44, only="[SM]", shadow=SHADE)}])
     sq = lambda ic: [{"b@common.button": button("sq", "sq_hot", size=[22, 22])}, ic]
@@ -91,11 +92,17 @@ def build_form():
               {"list": panel(["100%", "100%"], [{"s@common.scrolling_panel": scroll("rows")}], **seen(f"(({has('[RPG:L]', t)} or {has('[RPG:Q]', t)} or {has('[RPG:K]', t)}) and {hasnt('[HOME]', t)})"))},
               {"home": panel(["100%", "100%"], [{"stand": pic("stand", [128, 32], "center", 0, 58)}, {"me": {"type": "custom", "renderer": "live_player_renderer", "property_bag": {"#look_at_cursor": True}, "size": [72, 124], **at("center", 0, -6), "layer": 4}},
                   {"gear": {"type": "grid", **at("center", 0, -2), "size": ["100%", "100%"], "max_size": ["100%", 204], "grid_dimensions": [2, 3], "grid_item_template": "rpg_form.gear", "collection_name": COLL, "layer": 3}}], **seen(has("[HOME]", t)))}]
-    short, long = [TITLE, view(hasnt("[LONG]", t))], [TITLE, view(has("[LONG]", t))]      # (more than four buttons: they are drawn up and down in their own place, and never push the words out)
+    short, long = [TITLE, view(f"({hasnt('[LONG]', t)} and {hasnt('[PAIR]', t)})")], [TITLE, view(has("[LONG]", t))]      # (more than four buttons: they are drawn up and down in their own place, and never push the words out)
     d["acts"] = each("act", ["100%", "100%c"], **at("top_left"))
+    # the journal's buttons, two by two: up to two rows stand still, more are drawn up and down (the third looks out from below)
+    pairs = lambda r: {"type": "grid", **at("top_left"), "size": ["100% + 4px", r * 26], "grid_dimensions": [2, r], "grid_item_template": "rpg_form.act2", "collection_name": COLL}
+    d["pair3"], d["pair5"] = [{"type": "panel", "size": ["100%", r * 26 + 6], "controls": [{"g": pairs(r)}]} for r in (3, 5)]
+    fade = {"fade": pic("foot_fade", ["100%", 16], "top_left", 0, -16, layer=0)}
+    feet = [{f"foot_p{r}": pic("foot", ["100% + 200px", r * 26 + 14], "bottom_left", layer=8, bindings=[TITLE, view(has(f"[P{r}]", t))], controls=[fade, {"g": panel(["100% - 222px", r * 26], [{"g": pairs(r)}], "top_left", 11, 6)}])} for r in (1, 2)] + [
+        {f"foot_p{r}": pic("foot", ["100% + 200px", 78], "bottom_left", layer=8, bindings=[TITLE, view(has(f"[P{r}]", t))], controls=[fade, {"s@common.scrolling_panel": scroll(f"pair{r}", ("100% - 220px", 66), "top_left", 11, 5)}])} for r in (3, 5)]
     right = [{"bg": pic("sheet", ["100% + 200px", "100%"], "top_left", layer=0)}, {"head": {**each("head", ["100% - 20px", 50], **at("top_left", 10, 6), layer=2), "clips_children": True, "anims": slide("in_head", [18, 6], [10, 6])}}, {"text@common.scrolling_panel": {**scroll("words", ("100% - 18px", "100% - 66px"), "top_left", 11, 62), "anims": slide("in_text", [19, 62], [11, 62], .18)}},
              {"foot": pic("foot", ["100% + 200px", "100%c + 18px"], "bottom_left", layer=8, bindings=short, controls=[{"fade": pic("foot_fade", ["100%", 16], "top_left", 0, -16, layer=0)}, {"acts": each("act", ["100% - 222px", "100%c"], **at("top_left", 11, 6))}])},
-             {"foot_long": pic("foot", ["100% + 200px", 118], "bottom_left", layer=8, bindings=long, controls=[{"fade": pic("foot_fade", ["100%", 16], "top_left", 0, -16, layer=0)}, {"s@common.scrolling_panel": scroll("acts", ("100% - 220px", 104), "top_left", 11, 5)}])}]
+             {"foot_long": pic("foot", ["100% + 200px", 118], "bottom_left", layer=8, bindings=long, controls=[{"fade": pic("foot_fade", ["100%", 16], "top_left", 0, -16, layer=0)}, {"s@common.scrolling_panel": scroll("acts", ("100% - 220px", 104), "top_left", 11, 5)}])}] + feet
     ground = {"sky": pic("picture", ["100%", "100%"], layer=0)}
     d["window"] = {"type": "panel", "size": ["100%", "100%"], "bindings": [TITLE, view(f"({has('[RPG:', t)} and {hasnt('[RPG:D]', t)} and {hasnt('[RPG:F]', t)})")], "controls": [ground, {"safe": safe([{"title": title(100, 11)}, {"chips": chips(100, 27, "62% - 106px")}, {"line": pic("rule", ["62% - 106px", 1], "top_left", 100, 44)},
         {"tabs@common.scrolling_panel": scroll("tabs", (84, "100% - 44px"), "top_left", 10, 40)}, {"mid": panel(["62% - 112px", "100% - 52px"], middle, "top_left", 102, 48, 2)}, {"mid_veil": veil("[SWP]", ["62% - 98px", "100% - 46px"], "top_left", 98, 46)}, {"right": panel(["38%", "100%"], right, "top_right", 0, 0, 2)}])}, {"all_veil": veil("[NEW]", ["100%", "100%"], "center")}]}

@@ -69,4 +69,10 @@ UI = [
     ("scripts/rank.js", 'ICON(i <= t ? "star" : "close")', 'ICON(i <= t ? "star" : "lock")', 1),
 ]
 from lineage_ui_words import WORDS
-UI += [(M, 'import { world, system, EquipmentSlot } from "@minecraft/server";', 'import * as KIT from "./uikit.js";\n' + 'import { world, system, EquipmentSlot } from "@minecraft/server";', 1)] + WORDS
+UI += [(M, 'import { world, system, EquipmentSlot } from "@minecraft/server";', 'import * as KIT from "./uikit.js";\n' + 'import { world, system, EquipmentSlot } from "@minecraft/server";', 1),
+    # a window of the journal has much to tell: its buttons stand two by two (they come first in the form, so the grid that holds them has no holes)
+    (U, "      const bodyRaw = rt(this.bodyText);\n", "      const bodyRaw = rt(this.bodyText);\n      const two = this.mode === \"Q\" ? KIT.pair(this.actions.filter((a) => !KIT.isClose(a.text) && !(KIT.isBack(a.text) && a.fn))) : null;\n", 1),
+    (U, '${(this.mode === "D" ? this.items : this.actions).length > 4 ? "[LONG]" : ""}', '${two ? KIT.pairs(two.length) : (this.mode === "D" ? this.items : this.actions).length > 4 ? "[LONG]" : ""}', 1),
+    (U, "      for (const it of items) add(", "      if (two) { const m = KIT.ranks(two.map((a) => a.text)); two.forEach((a, k) => add(`[A]${m[k]}`, a, a.fn)); }\n      for (const it of items) add(", 1),
+    (U, "      actions.forEach((a, k) => add(", "      if (!two) actions.forEach((a, k) => add(", 1),
+] + WORDS

@@ -3,6 +3,7 @@
 // The RPG side is the patched combat.js player-attacker rule, restated here: a target tagged "bw_hit" is skipped, otherwise the RPG adds
 // (damage - 1 + ATK) x dealMul - damage. Arcania items "exist" through globalThis.__items.
 import { world, system, Entity, Player, ItemStack, tick, log } from "@minecraft/server";
+const near = (a, b) => Math.abs(a - b) < .02;      // (the weapon's own share, k, is in BP/scripts/balance.js)
 globalThis.__items = ["rpg:training_sword", "rpg:jt_warrior", "rpg:jt_swordmaster", "rpg:baekho_axe", "rpg:cheongryong_sword", "rpg:jt_soul_reaper"];
 await import("./scripts/main.js");
 const { getState } = await import("./scripts/state.js");
@@ -37,11 +38,11 @@ const { CLASSES } = await import("./scripts/moves.js");
 ok(Object.values(RPG_WEAPONS).every(w => CLASSES[w.cls]), "all " + Object.keys(RPG_WEAPONS).length + " Arcania weapons map to an existing class");
 hold("rpg:jt_warrior");
 let w = classify(p);
-ok(w?.cls === "sword" && w.dmg === 75 && w.rpg, "no published power yet: the ATK table (75): " + JSON.stringify(w && { cls: w.cls, dmg: w.dmg }));
+ok(w?.cls === "sword" && near(w.dmg, 75 * w.k) && w.rpg, "no published power yet: the ATK table (75): " + JSON.stringify(w && { cls: w.cls, dmg: w.dmg }));
 pow.setScore(p, 1350);                     // the RPG pack publishes 75 x 1.8 = 135.0
 system.currentTick += 300; tick(1);        // (objective lookup is cached for 200 ticks)
 w = classify(p);
-ok(w?.dmg === 135, "published power is the unit damage: " + w?.dmg);
+ok(near(w?.dmg, 135 * w?.k), "published power is the unit damage: " + w?.dmg);
 
 // 2. a combo on a dummy: every hit is tagged, the RPG listener adds nothing, damage = power x move multiplier (x1.5 on a crit)
 const dummy = new Entity("minecraft:slime", 0, 2.5, 100000); dummy.max = 100000; dummy.setOnFire = () => {};
@@ -50,9 +51,9 @@ for (let i = 0; i < 12; i++) { swing(p); tick(16); }
 const hits = log.filter(l => l.startsWith("dmg minecraft:slime")).map(l => +l.split(" ")[2]);
 ok(hits.length >= 8, "the combo landed: " + hits.length + " hits");
 ok(rpgCalls === hits.length && rpgSkipped === rpgCalls && rpgExtra === 0, `RPG listener skipped every Bladework hit (${rpgSkipped}/${rpgCalls}), added ${rpgExtra}`);
-const mults = hits.map(h => +(h / 135).toFixed(3));
+const mults = hits.map(h => +(h / w.dmg).toFixed(3));
 console.log("hit / power:", mults.join(" "));
-ok(hits.every(h => h >= 135 * 0.3 && h <= 135 * 6), "each hit is power x a move multiplier");
+ok(hits.every(h => h >= w.dmg * 0.3 && h <= w.dmg * 6), "each hit is power x a move multiplier");
 ok(Math.abs((hp0 - dummy.hp) - hits.reduce((a, b) => a + b, 0)) < 1e-6, "HP changed only by Bladework's hits");
 tick(5);
 ok(!dummy.hasTag("bw_hit"), "the tag is cleared after the hit");

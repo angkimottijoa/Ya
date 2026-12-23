@@ -109,3 +109,13 @@ export const say = (f, v) => { for (const w of words(v)) if (w.mark === "[WB]") 
 export const long = (t) => { const w = [...plain(t)].reduce((n, c) => n + (c > "\u1100" ? 2 : 1), 0); return w > 20 ? "[SM]" : ""; };
 /** lines that were broken by hand to fit a small box, whole again (the window breaks them where it ends) */
 export const unwrap = (lines) => lines.reduce((o, l) => { const q = o[o.length - 1]; if (q && (/^§.  \S/.test(l) || (l.startsWith("§f") && q.startsWith("§f")))) o[o.length - 1] = `${q} ${l.replace(/^§. */, "")}`; else o.push(l); return o; }, []);
+/** the buttons of a window that has much to tell: short names, two side by side, what is used most first (null: a name is too long for that, or there are too many) */
+const SHORT = [[/^(?:이 대상으로 )?길찾기.*$/, "길찾기"], [/^주 추적으로.*$/, "추적하기"], [/^일지에 고정$/, "고정하기"], [/^(?:가장 )?가까운 비석으로 이동$/, "비석 이동"], [/^작위 · 공적 보기$/, "작위 보기"], [/^내 성으로 가기$/, "내 성 가기"], [/^포기.*$/, "포기하기"], [/^이야기 책장.*$/, "이야기 책장"], [/^의뢰인 길찾기$/, "의뢰인 찾기"], [/^워프 —.*$/, "워프 불가"], [/^(가까운|번호) 순으로 보기$/, "$1 순"], [/^다음 장 시작.*$/, "다음 장 시작"]];
+const USED = [/^수락/, /^워프/, /^다음 장/, /^(?:길찾기|의뢰인)/, /^추적/, /^자세히/, /^비석 이동/, /^내 성 가기/, /보기$|기록$|메뉴$|책장$|일지$/, /^고정/, /순$/, /^앞쪽/, /^뒤쪽/, /^포기/];
+export const pair = (list) => {
+  const out = list.map((a) => { let t = label(a.text); t = typeof t === "string" ? t : plain(t); for (const [r, w] of SHORT) if (r.test(t)) { t = t.replace(r, w); break; } const k = USED.findIndex((r) => r.test(t)); return { ...a, text: t, k: k < 0 ? 8.5 : k }; });
+  if (!out.length || out.length > 10 || out.some((a) => [...a.text].reduce((n, c) => n + (c > "\u1100" ? 1 : .5), 0) > 6.6)) return null;
+  return out.sort((a, b) => a.k - b.k);
+};
+/** how many rows they take */
+export const pairs = (n) => (n <= 2 ? "[PAIR][P1]" : n <= 4 ? "[PAIR][P2]" : n <= 6 ? "[PAIR][P3]" : "[PAIR][P5]");

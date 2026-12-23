@@ -31,6 +31,9 @@ WORDS = [
     (Q, "§7장 사이에는 자유 활동 — 월드 임무 · 탐험 · 던전으로 공적을 쌓으세요.", "", 1), (Q, " · 공적`);\n", "`);\n", 1),
     (Q, " §f§l${q.title}§r\\n`];", "`];", 1), (Q, "`§7권장 Lv.${q.recLv ?? q.minLv ?? 1}\\n\\n`", "`  §7권장 Lv.${q.recLv ?? q.minLv ?? 1}\\n\\n`", 1), (Q, "`§e§l지금 할 일§r\\n${Q.stepLabel(p, id)}${dist}\\n\\n`", "Q.stepLabel(p, id) ? `§f${Q.stepLabel(p, id)}${dist}\\n\\n` : \"\"", 1),
     (Q, " : \"\\n\\n§8이 줄은 정해진 장소가 없어요.\"}`", " : \"\"}`", 1), (Q, "포기 (다시 발견하면 처음부터)", "포기 (처음부터 다시)", 1),
+    # the journal tells all there is: arcania/add/bp/scripts/journal.js
+    (Q, 'import { ICON } from "./itemdb.js";\n', 'import { ICON } from "./itemdb.js";\nimport * as TELL from "./journal.js";\n', 1), (Q, "scr.body(cardBody(p, c, CAT));", "scr.body(TELL.cardWords(p, c));", 1), (Q, "scr.body(body(p, sel));", "scr.body(TELL.questWords(p, sel));", 1),
+    ("scripts/qengine.js", "tree: questTree, journal: openJournal,", "tree: questTree, stepIndex: (p, id) => Q2(p).a[id]?.s ?? 0, journal: openJournal,", 1),
     # jobs: each skill in its first sentence (all of it stands with the tool: 자세히 보기)
     (M, "`§e${L.ident} §7· 고향 ${L.home}\\n§8${L.story}\\n§7${t.desc}\\n\\n§e§l전용 도구§r\\n§f${tName(J.PATHS[L.base])} · ${tName(t)}\\n\\n§e§l스킬§r\\n`", "`§f${L.ident}\\n§7${KIT.first(t.desc)}\\n\\n`", 1),
     (M, "`§f${s.name} §7(Lv.${s.lv}) ${s.desc}\\n`", "`§f${s.name} §7Lv.${s.lv}\\n§7${KIT.first(s.desc)}\\n\\n`", 2),
