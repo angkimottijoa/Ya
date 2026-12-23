@@ -98,13 +98,8 @@ def nihonbashi():
         t=TW.copy(); hid=di(u,1)&TW|di(core&~TW,1)&TW
         curtain(t,a,b,skip=(hid|u|core)&~(TW&~hid),mep=mep)
     curtain(TI2,T1,T2,mep=mep); curtain(TI3,T2,T3)
-    for y in (219,221,223,225):                                           # the four dark lines under the crown
-        r0=rings(TI3,TI3,1)[0]; lay(r0&((ys>N_-2)&(X>=7)&(X<68)|(X>W_-3)&(ys>19)&(ys<78)),y,'black_concrete')
-    for y in (212,214):
-        r0=rings(TI2,TI2,1)[0]; lay(r0&(X<34)&(ys<77)&~((ys>N_-3)),y,'black_concrete')
-    r0=rings(TW,TW,1)[0]; lay(r0&(X<30)&(ys<52)&(ys>9),178,'black_concrete')
-    r0=rings(TI2,TI2,1)[0]                                                    # the wedge-shaped opening beside the lower setback
-    for y in range(T1,T1+5): lay(r0&(X<30)&(ys<59)&(ys>48+2*(y-T1)),y,'black_concrete')
+    for y in (219,221,223,225):                                           # the four dark lines under the crown: slots one block deep
+        a,b_=rings(TI3,TI3,2)[:2]; w=((ys>N_-3)&(X>=7)&(X<68)|(X>W_-4)&(ys>19)&(ys<78)); lay(a&w,y,None); lay(b_&w,y,'black_glass')
     # roofs
     def roof(m,y,k='smooth_stone',rim='polished_andesite',h=1):
         lay(m,y,k); [lay(m&~er(m),y+i,rim) for i in range(h)]
@@ -156,6 +151,17 @@ def nihonbashi():
     podium(G,I,lay,er,di,PO,MI,TW,CO,X,rings)
     for y,m in FLOORS:                                                       # the floor slabs, behind the glass
         k=er(m,3)&(G[:,y]==0); lay(k,y,'smooth_stone')
+    # ---- the two wedge-shaped openings on the west side, where the upper storeys step back: really hollow, the dark is shadow
+    for m,t,a,b,h0,h1 in ((TI2,T1,18,63,3,7),(TI3,T2,34,68,2,4)):
+        D=5; win=(ys>a)&(ys<b)&(X<45); rg=rings(m,m,D+3); hole=m&~er(m,D)&win; front=di(m)&~m&win; hh=np.rint(h0+(h1-h0)*(ys-a)/(b-a)).astype(int)
+        wide=di(m&~er(m,D+1)&win)&m&~hole
+        lay(hole,t,'smooth_stone')
+        for i in range(1,h1+2):
+            y=t+i; o=i<=hh; lay(front&o,y,None)
+            lay(wide&~er(m,D)&o,y,'polished_andesite')                          # cheeks
+            for c,k in zip(rg[D:],('cyan_glass','gray_glass','black_glass')): lay(c&win&o,y,k)
+            lay(hole&o,y,None); lay(rg[0]&hole&o&(ks%4==0),y,'post')              # columns in the wall line
+            lay(hole&(i==hh+1),y,'polished_andesite'); lay(rg[0]&hole&(i==hh+1),y,'smooth_stone')   # soffit
     foot(G,I,lay,TW,PO,BASE,CO,CO2,X,mask,cell)
     return G
 

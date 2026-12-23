@@ -50,6 +50,7 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
   trapdoor line and light gray glass behind. The expressway and the low buildings on the river side are left out;
   the south side and the roof plant are estimates.
   Since v1.5.2: floor slabs level with the upper row of the gap; an opaque crown (posts, dark screen, unbroken rim) that also shows from far away; the rear is plain grey stone panels with a service core higher than the wing.
+  Since v1.5.3: the dark wedges at the two setbacks on the west side are hollow terraces five blocks deep, no longer black blocks; the four lines under the crown are slots one block deep.
 - Each glass layer has one colour. Lighter windows are pale blocks behind the glass, lit rooms are froglights.
 
 Pictures in `previews/` are offline renders with the game's textures and face shading, checked against a player's screenshot.
