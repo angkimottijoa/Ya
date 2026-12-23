@@ -576,7 +576,7 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,5,1)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,5,2)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
@@ -596,7 +596,7 @@ def write_pack(parts,outp):
                     if s.any(): t=f'part_{tx//64}_{tz//64}'; zf.writestr(f'structures/{name}/{t}.mcstructure',mcstructure(s)); tiles.append((t,tx,tz))
             build=lambda o:[f'structure load "{name}:{t}" {at(o+tx)} ~ {at(tz)}' for t,tx,tz in tiles]
             clear=lambda o:[f'fill {at(o+x)} {at(y)} {at(z)} {at(o+min(x+63,X-1))} {at(min(y+7,Y-1))} {at(min(z+63,Z-1))} air' for y in range((Y-1)//8*8,-1,-8) for x in range(0,X,64) for z in range(0,Z,64)]     # 32768 blocks a time, top down
-            fn('build_'+name,build(0)); fn('clear_'+name,clear(0)); allb+=build(x0); allc+=clear(x0); print(name,'size',g.shape,'tiles',len(tiles),'offset x',x0); x0+=X+16
+            fn('build_'+name,build(0)); (fn(f'build_{name}_y{320-Y}',[f'execute positioned ~ {320-Y} ~ run '+c for c in build(0)]) if Y>235 else None); fn('clear_'+name,clear(0)); allb+=build(x0); allc+=clear(x0); print(name,'size',g.shape,'tiles',len(tiles),'offset x',x0); x0+=X+16
         fn('build_tokyo',allb); fn('clear_tokyo',allc)
 if __name__=='__main__':
     if sys.argv[1]=='pack': write_pack([(a.split('=')[0],np.load(a.split('=')[1])) for a in sys.argv[3:]],sys.argv[2])
