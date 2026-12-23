@@ -193,7 +193,7 @@ class View:
             w = W if W is not None else max((sum(s.adv(q[0], q[2]) for q in l) for l in L), default=0) * sc
             n.need = len(L) * 10 * sc; h = n.need if sz[1] == "default" else s.dim(sz[1], 1, pw, ph, n); n.w, n.h = w, h; return w, h
         fw = sz[0] in ("fill", "default"); fh = sz[1] in ("fill", "default")
-        w = pw if fw else s.dim(sz[0], 0, pw, ph, n); h = ph if fh else s.dim(sz[1], 1, pw, ph, n, w)
+        hy = s.dim(sz[1], 1, pw, ph, n) if '%y' in str(sz[0]) and not fh else ph; w = pw if fw else s.dim(sz[0], 0, pw, ph, n, hy); h = ph if fh else s.dim(sz[1], 1, pw, ph, n, w)
         for k, f in (("max_size", min), ("min_size", max)):
             m = n.V(k)
             if m:

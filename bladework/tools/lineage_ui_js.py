@@ -10,7 +10,7 @@ UI = [
     (U, "      for (const c of this.chips) add(", "      for (const c of this.mode === \"F\" ? this.chips : KIT.chips(this.chips)) add(", 1),
     (U, "      let res;\n", "      let res;\n      try {\n", 1), (U, "      if (!res || res.canceled || res.selection === closeIndex) {\n", "      } finally { KIT.leave(player.id); }\n      if (!res || res.canceled || res.selection === closeIndex) {\n", 1),
     (M, "  scr.action(`정렬: ${SORTS[sort]}`, () => {", "  scr.tab(`${SORTS[sort]}순`, ICON(\"repeat\"), () => {", 1),
-    (U, '''        f.button(rt(marker, "§r§l", e.text), e.icon || undefined);''', '''        f.button(rt(marker, "§r", KIT.each(e.text ?? "", /^\\[(S|FA|FG)\\]/.test(marker) ? KIT.bare : marker.startsWith("[I]") && this.mode === "H" ? KIT.calm : marker.startsWith("[I]") && this.mode === "G" ? KIT.ink : KIT.soft)), e.icon || undefined);''', 1),
+    (U, '''        f.button(rt(marker, "§r§l", e.text), e.icon || undefined);''', '''        f.button(rt(marker, "§r", KIT.each(e.text ?? "", /^\\[(S|FA|FG)\\]/.test(marker) ? KIT.bare : marker.startsWith("[I]") && /[HJ]/.test(this.mode) ? KIT.calm : marker.startsWith("[I]") && this.mode === "G" ? KIT.ink : KIT.soft)), e.icon || undefined);''', 1),
     (U, "      const nav = this.navButtons(player);\n      for (const n of nav) if (n.marker === \"[T]\") add(n.marker, n, n.fn);   // 탭 줄 맨 앞\n", '''      const nav = this.navButtons(player).filter((n) => n.marker !== "[BACK]" || this.navDone);
       // back and close stand in the window's corners, never in its lists (and the list starts with its first thing, so no cell of a grid is lost)
       let backBtn = nav.find((n) => n.marker === "[BACK]") ?? null, closeFn = null; const talk = this.mode === "D";
