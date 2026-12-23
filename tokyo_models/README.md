@@ -16,8 +16,8 @@ Blender scenes built from **PLATEAU** (Japan MLIT open 3D city models, 2025 edit
 
 | Pack | Size (x, y, z) | Build command |
 |---|---|---|
-| `mc/tokyo_midtown_hibiya.mcpack` | 120 x 194 x 111 | `/function build_hibiya` |
-| `mc/kabukicho_tower.mcpack` | 61 x 231 x 73 | `/function build_kabukicho` |
+| `mc/tokyo_midtown_hibiya.mcpack` | 120 x 189 x 111 | `/function build_hibiya` |
+| `mc/kabukicho_tower.mcpack` | 61 x 232 x 73 | `/function build_kabukicho` |
 
 1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on).
 2. Stand where the north-west bottom corner should be, at y = 85 or lower, and run the command. The building grows towards +x / +z.
@@ -25,8 +25,15 @@ Blender scenes built from **PLATEAU** (Japan MLIT open 3D city models, 2025 edit
 Only blocks of the building are placed; existing terrain inside it is not cleared. Block names and states are checked
 against Bedrock 1.21.70 data, but the packs have not been loaded in the game yet.
 
-The facades are three thin layers: fins, floor lines and rails outside; glass in the middle, replaced by iron bars in the
-gap between floors; recessed glass, inner bars and blinds behind. See `mc/facade.py`.
+The facades are three thin layers with a bay of one upright and two panes everywhere (counted in blocks).
+
+- **Hibiya**: pale oak fences as uprights; between the storeys a two-block gap is left open with a grille of iron bars at
+  its back; undulating screen in front of a flat roof deck; curved recess with one slim column; four planted terraces.
+- **Kabukicho**: heavy posts that end at staggered heights and continue as thin grey bars; horizontal lines spaced as measured
+  on reference pictures (single rows of mirrored upside-down stairs mixed with thin lines, paired lines near the top);
+  white-to-teal crown on the roof and at the setback; stone base with arches.
+
+See `mc/facade.py`; pictures in `previews/` are offline renders, not game screenshots.
 
 ## Rebuilding
 
