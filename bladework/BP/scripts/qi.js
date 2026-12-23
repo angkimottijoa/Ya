@@ -24,11 +24,23 @@ const REX = { rex_tide: ["rt", "tide_crown", 0.75, 4.2], rex_ice: ["ri", "ice_bl
 const SWIFT = { turn: 70, hold: 11, grow: 0.25, after: 1 }, WAVE = { turn: 48, hold: 3.5, grow: 0.5, after: 1 }, BURST = { turn: 26, hold: 12, grow: 0.75, after: 0 },
   BEAST = { turn: 85, hold: 7, grow: 0.4, after: 2 }, WIND = { turn: 120, hold: 4.5, grow: 0.3, after: 0 };
 const OPENS = {
-  rex_tide: WAVE, rex_ice: SWIFT, rex_judge: BURST, rex_night: BEAST, rex_levi: BEAST, rex_drake: BEAST,
+  rex_tide: WAVE,
   whale: WAVE, aurora: WAVE, cloud: WAVE, sand: WAVE, smoke: WAVE, ink: WAVE, galaxy: WAVE, soul: WAVE, silk: WAVE, crane: WAVE, butterfly: WAVE,
   magma: BURST, lotus: BURST, lotus_bloom: BURST, glassrose: BURST, gravity: BURST, void: BURST, earth: BURST, radiant_cross: BURST, resonance: BURST, thorn: BURST, butterfly_wing: BURST, ink_seal: BURST,
   blackdragon: BEAST, qilin: BEAST, qilin_hoof: BEAST, ninetails: BEAST, crimson: BEAST, venom: BEAST, chain: BEAST, flame: BEAST,
   clockwork: WIND, magnet: WIND, wind: WIND, petal: WIND, paper: WIND,
+};
+
+// The weapon it comes off has the last word (the shapes of them: tools/qiwarp.py FORM). `life`, `reach`: how long it lies and how far it goes against the rest; `again`: a second,
+// smaller cut so many ticks after, turned `fan` degrees; `thump`: how hard it strikes the ground before them on every blow; `bore`: how much longer its thrust is, and how thin.
+const FORMS = {
+  dagger: { turn: 14, hold: 16, grow: 0.45, after: 0, life: 0.62, reach: 0.86, again: [3, 0.78, 38] },          // in and out again before the first has gone
+  saber: { turn: 115, hold: 6, grow: 0.2, after: 2, life: 0.95 },                                                      // one long drawing cut, wheeling after the hand
+  longsword: { turn: 18, hold: 9, grow: 0.35, after: 1, life: 0.95, reach: 1.1 },                                    // straight and clean
+  greatsword: { turn: 44, hold: 3, grow: 0.55, after: 1, life: 1.25, reach: 1.14 },                                 // slow to come and slow to go
+  spear: { turn: 30, hold: 10, grow: 0.3, after: 0, life: 0.85, bore: 1.4 },                                           // everything into the thrust
+  axe: { turn: 34, hold: 15, grow: 0.7, after: 0, life: 0.9, thump: 0.5 },                                           // it falls, and stops dead
+  mace: { turn: 8, hold: 18, grow: 0.85, after: 0, life: 0.95, thump: 0.8 },                                          // it is simply there, and the ground answers
 };
 
 /** Set one particle going: `dir` its normal (arc, ring) or the way it points (lance, strip). */
@@ -191,7 +203,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
     }
   };
   const flurry = cur.isSkill && (cur.move?.vfx ?? cur.move?.hits ?? []).length > 3 && Math.random() < 0.6;      // (a skill of many cuts: not every one throws its things)
-  const M = OPENS[name] ?? SWIFT, pivot = st.n ? W(st.c) : at;
+  const M = { ...(OPENS[name] ?? SWIFT), ...FORMS[q.kind] }, kl = M.life ?? 1, pivot = st.n ? W(st.c) : at;
 
   /** The cut itself. `o`: { v, mirror, fan (degrees its plane is turned about the way ahead), k (size), up, tint, life, move, speed, acc, trail } */
   const draw = (o = {}) => {
@@ -199,9 +211,10 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
     const motion = o.speed ? { v: o.move ?? fwd, speed: o.speed, acc: o.acc } : pace ? { ride: t => add(ride(w0 + t), gone, -1) } : null, id = sh => `qa_${name}${v}_${sh}`;
     if (st.a) {                                    // --- a thrust: a lance drawn out ahead, and rings of the qi opening round it as it bores through
       const fa = (o.fan ?? 0) * 0.6 * Math.PI / 180, a = st.a, d0 = [st.b[0] - a[0], st.b[1] - a[1], st.b[2] - a[2]], ln = Math.hypot(...d0);
-      const d = nrm([d0[0] * Math.cos(fa) + d0[2] * Math.sin(fa) * (o.mirror ? -1 : 1), d0[1], d0[2] * Math.cos(fa) - d0[0] * Math.sin(fa) * (o.mirror ? -1 : 1)]), D = V(d), half = Math.max(1.7, ln * 0.55) * k;
-      const from = add(W([a[0], a[1] + (o.up ?? 0), a[2]]), gone), life = (o.life ?? q.life) * 0.7;
+      const d = nrm([d0[0] * Math.cos(fa) + d0[2] * Math.sin(fa) * (o.mirror ? -1 : 1), d0[1], d0[2] * Math.cos(fa) - d0[0] * Math.sin(fa) * (o.mirror ? -1 : 1)]), D = V(d), half = Math.max(1.7, ln * 0.55) * k * (M.bore ?? 1);
+      const from = add(W([a[0], a[1] + (o.up ?? 0), a[2]]), gone), life = (o.life ?? q.life * kl) * 0.7;
       put(dim, id("lance"), add(from, D, half * 0.8), D, half, { grow: 0.7, tint, life, ...(o.speed ? fly : { move: add(C.v, D, 9), speed: Math.hypot(C.v.x + D.x * 9, D.y * 9, C.v.z + D.z * 9), drag: 6 }) });
+      if (M.bore && !o.bare) after(3, () => put(dim, id("lance"), add(add(from, D, half * 1.15), ride(3)), D, half * 0.8, { grow: 0.5, tint: tint * 0.8, life: life * 0.8, move: add(C.v, D, 16), speed: Math.hypot(C.v.x + D.x * 16, D.y * 16, C.v.z + D.z * 16), drag: 5 }));      // (and through, out of the back of it)
       if (!o.bare) for (const [w, u, sz] of heavy ? [[1, 0.35, 0.5], [2, 0.7, 0.75], [4, 1.05, 1.05]] : [[1, 0.4, 0.45], [3, 0.95, 0.75]])
         after(w, () => put(dim, id("ring"), add(add(from, D, ln * u), ride(w)), D, sz * k, { grow: 0.8, swell: 1.6, rot: rnd(0, 360), rate: 500, hold: 5, life: Math.min(0.6, life), move: D, speed: 4, drag: 4, tint }));
       if (!o.trail && !flurry) companions(dim, name, u => ({ p: add(from, D, ln * u), out: unit(add(add(O, r, rnd(-1, 1)), { x: 0, y: 1, z: 0 }, rnd(-1, 1))), tan: D }), k, motion, v);
@@ -216,19 +229,20 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
     // seen by the swordsman a cut's plane must not run through their own eye, or it is only a line: it is let down (and aside) till it is
     // EYE_GAP off the eye, and then the whole width of the crescent opens out in front of them
     const spin = (st.s ?? 200) > 300, nf = face(n), sg = nf[1] < 0 ? -1 : 1, gap = (1.62 - st.c[1]) * nf[1] * sg - st.c[0] * nf[0] * sg, go = Math.max(0, EYE_GAP - gap);
-    const c = add(add(add(pivot, gone), N, -sg * go), { x: 0, y: (o.up ?? 0) + Math.max(0, 0.35 - (st.c[1] - go * Math.abs(nf[1]))), z: 0 }), R = st.r * k;
+    const c = add(add(add(pivot, gone), N, -sg * go), { x: 0, y: (o.up ?? 0) + Math.max(0, 0.35 - (st.c[1] - go * Math.abs(nf[1]))), z: 0 }), R = st.r * k * (M.reach ?? 1);
     if (spin) {                                    // --- a turn on the spot: a spiral running out of the body and on past the blade; its second turn climbs round the first
       const second = s !== (cur.move?.vfx?.[0] ?? cur.move?.hits?.[0]), rate = M.turn * M.hold * 1.6;
       put(dim, id("ring"), c, N, R * 1.04, { grow: 0.65, swell: o.swell ?? (second ? (cur.isSkill ? 0.5 : 1.1) : 0.3), rot: rnd(0, 360), rate, hold: M.hold, life: (o.life ?? q.life) * 0.85, tint, ...fly });
       if (!o.bare) after(2, () => put(dim, id("ring"), add(add(c, ride(2)), { x: 0, y: second ? 0.55 : -0.45, z: 0 }), add(N, fwd, second ? 0.22 : -0.2), R * (second ? 0.72 : 0.85),
         { grow: 0.8, swell: 0.6, rot: rnd(0, 360), rate: rate * 1.2, hold: M.hold, life: q.life * 0.6, tint: tint * 0.7, ...(o.speed ? {} : fly) }));
     } else {                                       // --- a crescent: out from the body along the blade's own path, after-images behind it in planes a little askew
-      const rate = M.turn * M.hold, life = (o.life ?? q.life) * 0.8;
+      const rate = M.turn * M.hold, life = (o.life ?? q.life * kl) * 0.8;
       for (let i = o.bare ? 0 : M.after; i >= 0; i--) {
         const lag = () => put(dim, id("arc"), add(c, ride(i)), i ? V(face(rot(n, [0, 0, 1], (i % 2 ? 13 : -11) * i))) : N, R * (1.1 - 0.13 * i),
           { grow: M.grow, swell: o.speed ? 0 : 0.25, rot: -M.turn * 0.6 - 14 * i, rate, hold: M.hold, life: i ? life * 0.6 : life, tint: i ? tint * (0.62 - 0.14 * i) : tint, ...fly });
         i ? after(i, lag) : lag();
       }
+      if (M.again && !o.bare) { const [t, z, fan] = M.again, n2 = V(face(rot(n, [0, 0, 1], fan * (Math.random() < 0.5 ? 1 : -1)))); after(t, () => put(dim, id("arc"), add(add(c, ride(t)), fwd, 0.35), n2, R * z, { grow: 0.5, swell: 0, rot: 180 + rnd(-25, 25), rate: 0, hold: 0, life: life * 0.9, tint, ...fly })); }
     }
     const turn = Math.min(spin ? 360 : 235, st.s ?? 200) * Math.PI / 180;
     const on = u => {
@@ -242,32 +256,33 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
   if (!q.bent) {                                               // falling blades: no cut of their own
     if (plain) { picture(dim, name, v0, at, { x: 0, y: -1, z: 0 }, len); return; }
   }
-  if (rex) {                                                   // its own pieces off the edge, and on the finishing blow something of it standing where the blow lands
-    const set = rex[0], reach = W([0, 1.2, 1.9]); motes(dim, set, "spark", reach, { n: fin ? 9 : 5, sp: fin ? 9 : 6, size: 0.34, life: 0.6, lo: -0.1 }); motes(dim, set, "burst", reach, { n: fin ? 8 : 4, r: 2.6, size: 0.36, life: 0.8, up: -2 });
-    if (fin && b.b !== "cast" && s === (cur.move?.vfx?.at(-1) ?? cur.move?.hits?.at(-1) ?? s)) after(3, () => { if (!alive(player)) return; const g = W([0, 0.05, rex[3]]); spawn3d(dim, rex[1], g, rex[2], { yaw: yawOf(fwd) }); grand(dim, set, g, 4.5); shake(player, 0.5, 0.2); strikeNear(add(g, { x: 0, y: 1, z: 0 }), 2.6, 0.8); if (name === "rex_ice") for (const e of help.near(g, 3)) effect(e, "slowness", 50, 2); });
+  if (rex) {                                                   // on the finishing blow something of it standing where the blow lands
+    const set = rex[0];
+    if (fin && b.b !== "beam" && s === (cur.move?.vfx?.at(-1) ?? cur.move?.hits?.at(-1) ?? s)) after(3, () => { if (!alive(player)) return; const g = W([0, 0.05, rex[3]]); spawn3d(dim, rex[1], g, rex[2], { yaw: yawOf(fwd) }); grand(dim, set, g, 4.5); shake(player, 0.5, 0.2); strikeNear(add(g, { x: 0, y: 1, z: 0 }), 2.6, 0.8); if (name === "rex_ice") for (const e of help.near(g, 3)) effect(e, "slowness", 50, 2); });
   }
   switch (plain ? "stay" : b.b) {
-    case "cast": {                                               // the staff strikes nobody: a wheel of stars opens at its head, and what comes out of it flies at the one they face, bending after them
-      const n = b.count ?? 1, set = rex?.[0] ?? "rs", tip = W([0.3, 1.55, 1.25]), see = (() => { try { return player.getViewDirection().y || 0; } catch { return 0; } })(), range = b.range ?? 18;
+    case "beam": {                                               // the staff cuts nothing: a small ring of light opens at its head, and a shaft of light goes from it; its last blow is a ray, fine as a thread, through everything on its line
+      const great = !!b.great, set = rex?.[0] ?? "rs", range = b.range ?? 16, see = (() => { try { return player.getViewDirection().y || 0; } catch { return 0; } })(), wheel = `qa_${name}0_ring`;
       const off = e => { const d = { x: e.location.x - o.x, z: e.location.z - o.z }, l = Math.hypot(d.x, d.z) || 1; return Math.acos(Math.max(-1, Math.min(1, (d.x * fwd.x + d.z * fwd.z) / l / (Math.hypot(fwd.x, fwd.z) || 1)))); };
-      const foes = help.near(add(o, fwd, range * 0.5), range * 0.6).filter(e => alive(e) && off(e) < 0.7).sort((a, c) => off(a) - off(c) || 0);
-      put(dim, `qa_${name}0_ring`, tip, fwd, n > 1 ? 1.9 : 1.15, { grow: 0.6, rot: rnd(0, 360), rate: 420, hold: 3, life: 0.55 + 0.06 * n }); if (n > 1) after(2, () => put(dim, `qa_${name}0_ring`, add(tip, fwd, 0.5), fwd, 1.15, { grow: 0.6, rot: rnd(0, 360), rate: -500, hold: 3, life: 0.6 }));
-      motes(dim, set, "vortex", tip, { n: 10, dur: 0.15, r: 1.4, h: 1.2, turn: 3, size: 0.24, life: 0.5 });
-      for (let i = 0; i < n; i++) after(1 + i * 2, () => {
-        if (!alive(player)) return; const foe = foes[i % Math.max(1, foes.length)], fan = n > 1 ? (i - (n - 1) / 2) : (cur.step ?? 0) % 2 ? 0.5 : -0.5, sp = (b.speed ?? 24) / 20;
-        let p = add(add(tip, r, fan * 0.55), { x: 0, y: n > 1 ? 0.35 * Math.cos(fan) : 0, z: 0 }), d = unit(add(add(fwd, r, fan * 0.42), { x: 0, y: 0.10 + see * (foe ? 0.4 : 1), z: 0 })), gone = 0, hit = false; sfx(player, "bw.el_zap", 0.5, 1.5 + 0.08 * i);
-        const step_ = () => {
-          if (hit || gone > range) { if (!hit) burst_(p, 0.6); return; }
-          if (foe && alive(foe)) { const t = { x: foe.location.x - p.x, y: foe.location.y + 1 - p.y, z: foe.location.z - p.z }, k = Math.min(0.5, 0.10 + gone * 0.035); d = unit(add(d, unit(t), k / (1 - k))); }
-          if (Math.round(gone / sp) % 2 === 0) { put(dim, `qa_${name}0_lance`, p, d, n > 1 ? 1.35 : 1.75, { grow: 0.1, move: d, speed: sp * 20, life: 0.24 }); motes(dim, set, "fall", p, { n: 2, dur: 0.1, r: 0.25, h: 0.2, v: 0.6, size: 0.24, life: 0.8 }); }
-          p = add(p, d, sp); gone += sp;
-          const got = help.near(p, 1.5).filter(alive); if (got.length) { hit = true; burst_(p, 1); for (const e of got) help.deal(e, dmg * (n > 1 ? 0.75 : 1.15)); return; }
-          let wall = false; try { const c = dim.getBlock({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }); wall = !!c && !c.isAir && !c.isLiquid; } catch { wall = true; } if (wall) { hit = true; burst_(p, 0.8); return; }
-          after(1, step_);
-        }, burst_ = (at, z) => { put(dim, `qa_${name}0_ring`, at, add(O, d, -1), 1.5 * z, { grow: 0.8, swell: 1.4, rot: rnd(0, 360), rate: 300, hold: 4, life: 0.45 }); motes(dim, set, "burst", at, { n: 12, r: 3.4 * z, size: 0.4, life: 0.8, up: -2 }); sfx(player, "bw.el_shatter", 0.5, 1.5); };
-        step_();
+      const foe = help.near(add(o, fwd, range * 0.5), range * 0.6).filter(e => alive(e) && off(e) < 0.5).sort((a, c) => off(a) - off(c))[0], tip = W([0.3, 1.55, 1.2]);
+      const bit = (p, at, d, o_) => { const pc = q.pieces?.find(x => x.p === p); if (pc) throwPiece(dim, name, pc, at, d, o_); }, dust = (at, n, sp, sz = 0.2) => { for (let i = 0; i < n; i++) bit("sliver", at, unit({ x: rnd(-1, 1), y: rnd(-0.6, 1), z: rnd(-1, 1) }), { speed: sp * rnd(0.3, 1), life: rnd(0.4, 1.0), size: sz * rnd(0.5, 1.2) }); };
+      const D = unit(foe ? { x: foe.location.x - tip.x, y: foe.location.y + 1 - tip.y, z: foe.location.z - tip.z } : { x: fwd.x, y: see, z: fwd.z }), life = 0.6, L = 3.6, wait = great ? 4 : 1;
+      let far = range; for (let k = 1; k < range; k++) { const p = add(tip, D, k); try { const c = dim.getBlock({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }); if (c && !c.isAir && !c.isLiquid) { far = k; break; } } catch { far = k; break; } }
+      put(dim, wheel, tip, D, great ? 1.0 : 0.6, { grow: 0.6, rot: rnd(0, 360), rate: 260, hold: 1.2, life: life + wait / 20 + 0.15 });
+      for (let i = 0, m = great ? 10 : 4; i < m; i++) { const d = unit({ x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(-1, 1) }); bit("sliver", add(tip, d, great ? 1.5 : 0.9), add(O, d, -1), { speed: great ? 6 : 5, life: 0.25, size: rnd(0.1, 0.22) }); }      // (drawn in to the head of it)
+      after(wait, () => {
+        if (!alive(player)) return; sfx(player, "bw.el_zap", great ? 0.8 : 0.5, great ? 0.9 : 1.5);
+        const burst = (at, z) => { put(dim, wheel, at, add(O, D, -1), z, { grow: 0.8, swell: 0.8, rot: rnd(0, 360), rate: 300, hold: 4, life: 0.35 }); dust(at, great ? 11 : 7, great ? 4 : 3); };
+        if (!great) {                                              // a shot, gone in a moment to where it was meant
+          const speed = 34, t = far / speed; put(dim, `qa_${name}0_lance`, add(tip, D, 0.8), D, 0.95, { grow: 0.2, move: D, speed, life: Math.max(0.12, t) }); let gone = 0; const step_ = () => {
+            const was = gone; gone = Math.min(far, gone + speed / 20); for (let k = was; k <= gone; k += 0.8) { const at = add(tip, D, k), got = help.near(at, 1.1).filter(alive); if (got.length) { burst(at, 0.6); for (const e of got) help.deal(e, dmg * 1.15); return; } }
+            gone < far ? after(1, step_) : far < range && burst(add(tip, D, far), 0.5); }; step_(); return;
+        }
+        const n = Math.max(1, Math.ceil(far / L)); for (let k = 0; k < n; k++) after(Math.floor(k / 3), () => picture(dim, name, 0, add(tip, D, L * (k + 0.5)), D, L, { life }));      // (length after length of it, end to end)
+        const hit = () => { const done = new Set(); for (let k = 1; k <= far; k += 1.4) for (const e of help.near(add(tip, D, k), 1.3)) if (!done.has(e.id) && alive(e)) { done.add(e.id); help.deal(e, dmg * 1.1); burst({ ...e.location, y: e.location.y + 1 }, 0.7); } };
+        for (const k of [1, 5, 9]) after(k, hit); shake(player, 0.25, 0.2); for (let k = 0.6; k < far; k += 0.9) after(3 + Math.floor(rnd(0, 9)), () => dust(add(tip, D, k), 2, 1.0, 0.17));      // (and dust of it drifting off all down the line)
+        if (great && foe) after(9, () => { if (alive(foe)) { spawn3d(dim, "star_pillar", { ...foe.location }, 0.55, { yaw: yawOf(fwd) }); grand(dim, set, { ...foe.location }, 4); help.deal(foe, dmg); } });
       });
-      if (n > 1 && foes[0]) after(9, () => { if (alive(foes[0])) { const e = foes[0]; spawn3d(dim, "star_pillar", { ...e.location }, 0.55, { yaw: yawOf(fwd) }); grand(dim, set, { ...e.location }, 4); help.deal(e, dmg); } });
       return;
     }
     case "fly": case "boomerang": {
@@ -329,6 +344,9 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
     default:                                                       // "stay": it lies where it was cut
       draw({ k, up });
   }
+  if (M.thump && depth === 0 && !cur.isSkill && !st.a && !plain) after(2, () => {       // (a heavy head: the ground before them is struck with every blow)
+    if (!alive(player)) return; const g = W([0.1, 0.05, Math.min(3.4, st.r * 0.8)]); qiShock(dim, name, g, fwd, M.thump); shake(player, 0.18 + 0.2 * M.thump, 0.15);
+  });
   if (depth === 0) stage(player, cur, s, st, name, W, fwd);
   if (b.pair && depth === 0) after(1, () => qiCut(player, cur, s, help, b.pair, 1));
 }

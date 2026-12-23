@@ -5,14 +5,14 @@
 // what a blow strikes is decided by the move (attack.js) and the qi's behaviour (qi.js).
 import { QI } from "./qi_data.js";
 import { after, ring, starburst } from "./util.js";
-import { put, throwPiece, unit, add, rnd } from "./qi.js";
+import { put, picture, throwPiece, unit, add, rnd } from "./qi.js";
 
 const UP = { x: 0, y: 1, z: 0 };
 const around = (f, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { x: f.x * c - f.z * s, y: 0, z: f.z * c + f.x * s }; };
 
 // qi: [the form of its shockwave, how many of them, its tempo in ticks, the second form its skill ends on]
 const FORMS = {
-  rex_tide: ["waves", 3, 2, "column"], rex_ice: ["spikes", 7, 1, "crown"], rex_star: ["crown", 5, 1, "wheels"], rex_judge: ["cracks", 6, 1, "waves"], rex_night: ["cross", 4, 2, "draw"], rex_levi: ["spikes", 6, 1, "waves"], rex_drake: ["cracks", 7, 1, "crown"],
+rex_tide: ["rise", 3, 1, "crown"], rex_ice: ["spikes", 7, 1, "crown"], rex_star: ["crown", 5, 1, "column"], rex_judge: ["rise", 3, 1, "crown"], rex_night: ["cross", 4, 2, "spikes"], rex_levi: ["spikes", 6, 1, "cross"], rex_drake: ["spikes", 8, 1, "crown"],
   crane: ["crown", 4, 2, "column"], galaxy: ["draw", 3, 2, "wheels"], lotus: ["crown", 6, 1, "waves"], lotus_bloom: ["crown", 8, 1, "column"], qilin: ["cracks", 6, 1, "waves"], qilin_hoof: ["waves", 2, 2, "cracks"],
   ninetails: ["crown", 9, 1, "draw"], whale: ["waves", 3, 3, "column"], ink: ["splash", 2, 1, "cross"], ink_seal: ["splash", 3, 1, "cracks"], butterfly: ["column", 4, 3, "splash"], butterfly_wing: ["splash", 2, 2, "column"],
   aurora: ["crown", 6, 3, "waves"], glassrose: ["splash", 3, 2, "crown"], wind: ["column", 5, 1, "wheels"], chain: ["cross", 3, 2, "cracks"], earth: ["spikes", 8, 1, "cracks"], venom: ["splash", 2, 3, "spikes"],
@@ -24,7 +24,7 @@ const FORMS = {
 
 /** Throw `n` of the qi's own pieces from `at`: "ring" outward along the ground and up, "up", or "in" from `r` blocks round. */
 export function fling(dim, name, at, n, how, r = 0.4, fast = 1) {
-  const pcs = QI[name]?.pieces; if (!pcs?.length) return;
+  const pcs = QI[name]?.pieces?.filter(x => x.count || x.p === "sliver"); if (!pcs?.length) return;
   for (let i = 0; i < n; i++) {
     const o = around({ x: 1, y: 0, z: 0 }, i * 360 / n + rnd(-14, 14)), pc = pcs[i % pcs.length];
     const d = how === "in" ? unit({ x: -o.x, y: rnd(-0.1, 0.25), z: -o.z }) : how === "up" ? unit({ x: o.x * 0.35, y: 1, z: o.z * 0.35 }) : unit({ x: o.x, y: rnd(0.35, 0.9), z: o.z });
@@ -43,6 +43,9 @@ const draw = {
   cracks(c, n, gap, k) { for (let i = 0; i < n; i++) { const a = i * 360 / n + rnd(-12, 12), o = around(c.f, a), o2 = around(c.f, a + rnd(18, 34) * (i % 2 ? -1 : 1)), mid = add(c.at, o, 1.5 * k);
     after(1 + (i % 3) * gap, () => c.lance(add(add(c.at, o, 0.75 * k), UP, 0.14), o, 0.85 * k, { move: o, speed: 3, drag: 8, life: 0.9 }));
     after(3 + (i % 3) * gap, () => { c.lance(add(add(mid, o2, 0.6 * k), UP, 0.12), o2, 0.6 * k, { move: o2, speed: 3, drag: 8, life: 0.75 }); if (i % 2 === 0) fling(c.dim, c.name, mid, 2, "up", 0.2, 0.8); }); } },
+  // standing up out of the ground, one before them and one to either hand: the picture that stands across its way (a sea breaking, the ground thrown up)
+  rise(c, n, gap, k) { for (let i = 0; i < n; i++) { const q = i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 62 : 0, o = around(c.f, q), len = (i ? 2.7 : 3.6) * k;
+    after(1 + i * gap, () => { picture(c.dim, c.name, 0, add(add(c.at, o, (i ? 0.7 : 0.35) * k), UP, len * 0.17), { x: -o.z, y: 0, z: o.x }, len, { move: o, speed: 2.4, drag: 4, life: 0.85 }); fling(c.dim, c.name, c.at, 3, "up", 0.5 * k); }); } },
   // climbing in a column, turn over turn
   column(c, n, gap, k) { for (let i = 0; i < n; i++) after(1 + i * gap, () => { c.ring(add(c.at, UP, 0.15 + 0.55 * i), { x: rnd(-0.12, 0.12), y: 1, z: rnd(-0.12, 0.12) }, (1.35 - 0.12 * i + 0.22 * (i % 2)) * k, { swell: 0.7, life: 0.8, rate: 620, hold: 1.5, move: UP, speed: 1.6, drag: 1 }); fling(c.dim, c.name, add(c.at, UP, 0.5 * i), 3, "up", 1.0 * k); }); },
   // drawn in from all round, held a moment, and let go

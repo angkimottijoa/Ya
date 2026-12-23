@@ -18,7 +18,7 @@ ok(CLASSES[w.cls].art?.jujak === true, "its sneak-twice art is the Vermilion Bir
 const foe = new Entity("minecraft:zombie", 0, 3, 200);
 const st = getState(p); st.mode = st.mode || 1; st.gauge = 9999; st.hitLockUntil = 0; st.busyUntil = 0;
 system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(5); system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(1);
-tick(30);
+tick(62);
 ok(blazing(p.id), "sneaking twice sets the Vermilion Bird burning");
 log.length = 0;
 // jump-blinks while it burns leave the 3D ghost afterimages
