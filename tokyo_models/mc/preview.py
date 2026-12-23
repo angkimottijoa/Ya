@@ -11,7 +11,7 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import facade as 
 grid=np.load(sys.argv[1]); out=sys.argv[2]; angles=[float(a) for a in sys.argv[3:]] or [215.0]; env=os.environ.get; TEX=env('TEX','textures')
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 grid=np.pad(grid,((2,2),(0,3),(2,2))); X,Y,Z=grid.shape                          # room for light around the building
-name=np.array(['air']+[fc.B[k][0] for k in fc.KEYS]); GLOW=('sea_lantern','glowstone','lantern','ochre_froglight'); shape=np.array(['air']+[fc.B[k][2] for k in fc.KEYS]); S=shape[grid]
+EDGE=[k for k in fc.KEYS if fc.B[k][2]=='pane']; name=np.array(['air']+[fc.B[k][0] for k in fc.KEYS]+[fc.B[k][0]+'_edge' for k in EDGE]); edge_of=np.array([len(fc.KEYS)+EDGE.index(k) if k in EDGE else 0 for k in fc.KEYS]); GLOW=('light_block_15','sea_lantern','glowstone','lantern','ochre_froglight'); shape=np.array(['air']+[fc.B[k][2] for k in fc.KEYS]); S=shape[grid]
 clear=np.array([n.endswith('leaves') or n.endswith('grate') for n in name])[grid]
 glass=(S=='glass')|clear; cube=(S=='cube')&~clear
 # ---- light: open sky 15, one less per block sideways or down; lamps the same
@@ -48,11 +48,13 @@ def emit(idx,d,q,shade,m,lo=(0,0,0),hi=(1,1,1),smooth=False):
     lm=np.where(np.isin(name[m+1],GLOW),1.,0.)[:,None]; cols.append(np.maximum(v*shade,lm))
 Pi=np.pad(grid,1); Pc=np.pad(cube,1); Pc[:,0]=True; sh=lambda P,d: P[1+d[0]:1+d[0]+X,1+d[1]:1+d[1]+Y,1+d[2]:1+d[2]+Z]
 for d,q,s in D:
-    show=(cube|glass)&~sh(Pc,d)&~(glass&(sh(Pi,d)==grid)); idx=np.argwhere(show); emit(idx,d,q,s,grid[show]-1,smooth=True)
+    show=(cube|glass)&~sh(Pc,d)&~(glass&(sh(Pi,d)==grid))
+    for m,e in ((show&~glass,0),(show&glass,.004)):                             # glass faces a hair inside their block: two panes that touch would share one plane, and the ray would skip the second
+        emit(np.argwhere(m),d,q,s,grid[m]-1,[e*(v<0) for v in d],[1-e*(v>0) for v in d],smooth=True)
 def boxes(idx,lo,hi,m):
     for d,q,s in D: emit(idx,d,q,s,m,np.array(lo)/16,np.array(hi)/16)
 STAIR=[(8,0,0,16,8,16),(0,0,0,8,8,16),(0,0,8,16,8,16),(0,0,0,16,8,8)]
-SH={'carpet':[(0,0,0,16,1,16)],'lantern':[(5,1,5,11,8,11),(7,8,7,9,16,9)],'post':[(4,0,4,12,16,12)],'fence':[(6,0,6,10,16,10)],'plate':[(0,0,0,16,3,16)],'plate_top':[(0,13,0,16,16,16)],
+SH={'carpet':[(0,0,0,16,1,16)],'lantern':[(5,1,5,11,8,11),(7,8,7,9,16,9)],'post':[(4,0,4,12,16,12)],'fence':[(6,0,6,10,16,10)],'plate':[(.1,.1,.1,15.9,3,15.9)],'plate_top':[(.1,13,.1,15.9,15.9,15.9)],
     'chain_x':[(0,7,7,16,9,9)],'chain_y':[(7,0,7,9,16,9)],'chain_z':[(7,7,0,9,9,16)]}
 for i in range(4): SH[f'ustair{i}']=[(0,8,0,16,16,16),STAIR[i]]; SH[f'stair{i}']=[(0,0,0,16,8,16),tuple(v+(8 if j in(1,4) else 0) for j,v in enumerate(STAIR[i]))]
 for k,bs in SH.items():
@@ -60,8 +62,17 @@ for k,bs in SH.items():
     for b in bs: boxes(idx,b[:3],b[3:],grid[m]-1)
 pn=S=='pane'; full=cube|(S=='glass'); Pp=np.pad(pn|full,1)
 if pn.any():                                                                    # panes: two flat sheets, joined to their neighbours
-    px,nx,pz,nz=(pn&sh(Pp,d) for d in ((1,0,0),(-1,0,0),(0,0,1),(0,0,-1))); sx,sz=px&nx&~pz&~nz,pz&nz&~px&~nx; rest=pn&~sx&~sz
-    for m,b in ((sx,(0,0,7,16,16,9)),(sz,(7,0,0,9,16,16)),(rest,(7,0,7,9,16,9)),(rest&px,(9,0,7,16,16,9)),(rest&nx,(0,0,7,7,16,9)),(rest&pz,(7,0,9,9,16,16)),(rest&nz,(7,0,0,9,16,7))): boxes(np.argwhere(m),[max(v,e) for v,e in zip(b[:3],(.03,0,.03))],[min(v,e) for v,e in zip(b[3:],(15.97,16,15.97))],grid[m]-1)      # a hair short, or the end face would hide the block behind it
+    con={d:pn&sh(Pp,d) for d in ((1,0,0),(-1,0,0),(0,0,1),(0,0,-1))}; e=.03/16                # e: a hair short, or the end face would hide the block behind it
+    QU={d:(q,s) for d,q,s in D}
+    def face(m,d,lo,hi,rim): emit(np.argwhere(m),d,*QU[d],edge_of[grid[m]-1] if rim else grid[m]-1,np.array(lo)/16,np.array(hi)/16)
+    for d in ((0,1,0),(0,-1,0)): face(pn&(sh(np.pad(grid,1),d)!=grid),d,(7,0,7),(9,16,9),True)
+    for d,c in con.items():
+        lo=[7,0,7]; hi=[9,16,9]; a=0 if d[0] else 2
+        face(pn&~c,d,lo,hi,True)                                               # free end of the pane: the narrow rim
+        if d[a]>0: lo[a],hi[a]=9,15.97
+        else: lo[a],hi[a]=.03,7
+        for s_ in (1,-1): v=[0,0,0]; v[2-a]=s_; face(c,tuple(v),lo,hi,False)  # the two flat sides
+        for s_ in (1,-1): face(c&(sh(np.pad(grid,1),(0,s_,0))!=grid),(0,s_,0),lo,hi,True)
 fn=S=='fence'; Pf=np.pad(fn|full,1)                                              # fence rails reach solid blocks and glass blocks, not panes or trapdoors
 for d,b in (((1,0,0),(10,0,7,16,0,9)),((-1,0,0),(0,0,7,6,0,9)),((0,0,1),(7,0,10,9,0,16)),((0,0,-1),(7,0,0,9,0,6))):
     m=fn&sh(Pf,d)
@@ -77,7 +88,7 @@ me.color_attributes.new('lit','FLOAT_COLOR','CORNER').data.foreach_set('color',n
 TINT={'oak_leaves':(119,171,47),'dark_oak_leaves':(119,171,47),'mangrove_leaves':(146,193,71),'short_grass':(145,189,89),'fern':(145,189,89),'grass_block':(255,)*3}   # plains
 def texture(n):
     f=glob.glob(f'{TEX}/{n}.png')+glob.glob(f'{TEX}/{n}.tga')
-    a=np.asarray(Image.open(f[0]).convert('RGBA')).astype(np.float32)/255 if f else np.ones((16,16,4),np.float32)*np.array([*[v/255 for v in next(b[3] for b in fc.B.values() if b[0]==n)],1],np.float32)
+    a=np.asarray(Image.open(f[0]).convert('RGBA')).astype(np.float32)/255 if f else np.ones((16,16,4),np.float32)*np.array([*[v/255 for v in next(b[3] for b in fc.B.values() if b[0]==n.removesuffix('_edge'))],1],np.float32)
     a=a[:a.shape[1]].copy(); a[...,:3]*=np.array(TINT.get(n,(255,)*3))/255
     if n.endswith('leaves') or n in TINT: a[...,3]=1. if n=='grass_block' else a[...,3]>.5
     im=bpy.data.images.new(n,a.shape[1],a.shape[0],alpha=True,float_buffer=True); im.colorspace_settings.name='Non-Color'; im.alpha_mode='CHANNEL_PACKED'; im.pixels.foreach_set(a[::-1].ravel()); im.update(); return im
@@ -92,6 +103,7 @@ def material(n,scale=None):
         g2=N('ShaderNodeNewGeometry'); k=N('ShaderNodeMath'); k.operation='SUBTRACT'; k.inputs[0].default_value=1; L(g2.outputs['Backfacing'],k.inputs[1]); k2=N('ShaderNodeMath'); k2.operation='MULTIPLY'; L(k.outputs[0],k2.inputs[0]); L(t.outputs['Alpha'],k2.inputs[1]); L(k2.outputs[0],mx.inputs[0])
     L(tr.outputs[0],mx.inputs[1]); L(e.outputs[0],mx.inputs[2]); L(mx.outputs[0],o.inputs['Surface']); return m
 for k in fc.KEYS: me.materials.append(bpy.data.materials.get(fc.B[k][0]) or material(fc.B[k][0]))
+for k in EDGE: me.materials.append(material(fc.B[k][0]+'_edge'))
 me.polygons.foreach_set('material_index',M.astype(np.int32)); me.update(); sc.collection.objects.link(bpy.data.objects.new('vox',me))
 # ---- sky and a flat grass world that fades into the horizon
 w=bpy.data.worlds.new('W'); sc.world=w; w.use_nodes=True; nt=w.node_tree; tc=nt.nodes.new('ShaderNodeTexCoord'); sp=nt.nodes.new('ShaderNodeSeparateXYZ'); cr=nt.nodes.new('ShaderNodeValToRGB')

@@ -10,7 +10,8 @@ def main(out):
     os.makedirs(out,exist_ok=True); b,t=js('blocks.json'),js('textures/terrain_texture.json')['texture_data']
     def path(n):
         if n in OVER: return OVER[n]
-        x=b.get(n,{}).get('textures'); x=(x.get('side') or x.get('north') or x.get('up')) if isinstance(x,dict) else x
+        edge=n.endswith('_edge'); x=b.get(n[:-5] if edge else n,{}).get('textures')
+        x=x['east'] if edge else (x.get('side') or x.get('north') or x.get('up')) if isinstance(x,dict) else x
         y=t[x]['textures']; y=y[0] if isinstance(y,list) else y; return y['path'] if isinstance(y,dict) else y
     def get(n):
         if any(os.path.exists(f'{out}/{n}.{e}') for e in ('png','tga')): return
@@ -18,5 +19,5 @@ def main(out):
             try: d=rd(f'{path(n)}.{e}'); open(f'{out}/{n}.{e}','wb').write(d); return
             except Exception: pass
         print('no texture for',n)
-    with cf.ThreadPoolExecutor(12) as ex: list(ex.map(get,sorted({v[0] for v in f.B.values()})))
+    with cf.ThreadPoolExecutor(12) as ex: list(ex.map(get,sorted({v[0] for v in f.B.values()}|{v[0]+'_edge' for v in f.B.values() if v[2]=='pane'})))
 if __name__=='__main__': main(sys.argv[1])
