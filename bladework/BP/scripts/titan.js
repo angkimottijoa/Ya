@@ -8,7 +8,7 @@ import { getState } from "./state.js";
 import { TITANS, REACH } from "./config.js";
 import { mobStrike } from "./mobs.js";
 import { TITAN } from "./titan_data.js";
-import { foundNear, anyFound, rescanOn, now, alive, sfx, effect, health, shake, after, starburst, streak, ring, embers, mark, knock, clash, strokeArc, STRIKE } from "./util.js";
+import { homeView, foundNear, anyFound, rescanOn, now, alive, sfx, effect, health, shake, after, starburst, streak, ring, embers, mark, knock, clash, strokeArc, STRIKE } from "./util.js";
 import { action, STYLE } from "./living.js";
 import { classify } from "./weapons.js";
 import { CLASSES } from "./moves.js";
@@ -95,7 +95,7 @@ function eyeClear(dim, eye, look) {       // a camera inside a wall is pulled to
   for (let i = 0; i < 5; i++) { if (clear(dim, eye)) return eye; eye = { x: (eye.x + look.x) / 2, y: (eye.y + look.y) / 2 + 0.4, z: (eye.z + look.z) / 2 }; }
   return null;
 }
-function endCam(p, st) { try { if (alive(p)) p.camera.clear(); } catch { /* camera API unavailable */ } st.camOn = false; st.cineUntil = 0; st.titanCam = 0; }
+function endCam(p, st) { st.cineUntil = 0; st.titanCam = 0; homeView(p, st); }
 /** A close camera for a moment. frames: [tick, eye(p), look(p), easeSeconds]. Not shown when the Codex turns showpiece cameras off. */
 function closeUp(players, ticks, frames) {
   for (const p of players) {

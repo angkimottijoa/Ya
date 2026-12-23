@@ -129,9 +129,9 @@ PATCHES = [
     ("scripts/dmgfx.js", "const same = nums.find((n) => n.target === e.id && now - n.t0 < 6 && n.e.isValid);",
      "const same = nums.find((n) => n.target === e.id && now - n.t0 < 12 && n.e.isValid);   // (Bladework 연타: 12틱)", 1),
     # ── lag (v6.17, measured offline: tools/sim/load): the minimap's reading of the ground was 7 in 10 of all calls the add-on makes to the game,
-    #    64 columns every tick for as long as one walks. Half as many - and next to none while the server falls behind.
+    #    64 columns every tick for as long as one walks, however few walk. As many as those who are here can outrun - and next to none while the server falls behind.
     ("scripts/minimap/main.js", "const COLS_PER_TICK = 64, SCAN_MS = 2;\nlet colN = 0, scanGen = null;\nfunction stepScan() {\n    if (!scanGen) return;\n    colN = 0; const t0 = Date.now();\n",
-     "const COLS_PER_TICK = 32, SCAN_MS = 1;\nlet colN = 0, scanGen = null, mmLast = 0, mmGap = 50;\nfunction stepScan() {\n"
+     "let COLS_PER_TICK = 34;      // 렉: 사람 수에 맞춤 (아래 고리에서)\nconst SCAN_MS = 2;\nlet colN = 0, scanGen = null, mmLast = 0, mmGap = 50;\nfunction stepScan() {\n"
      "    const t0 = Date.now(), gap = t0 - mmLast; mmLast = t0; if (gap > 0 && gap < 1500) mmGap += (Math.min(gap, 250) - mmGap) * 0.08;\n"
      "    if (!scanGen) return;\n    if (mmGap > 60 && tick % 4 !== 0) return;   // 렉: 서버가 밀리는 동안은 지형 읽기를 4틱에 한 번만\n    colN = 0;\n", 1),
     # ...and while one walks only the chunks the map can show are read column by column; those past its edge keep their first rough reading until one stands still
@@ -141,7 +141,8 @@ PATCHES = [
     ("scripts/minimap/main.js", "            if (!full) full = { layer, cx: tx, cz: tz };\n", "            if (!full && offset.d2 <= fine) full = { layer, cx: tx, cz: tz };\n", 1),
 ]
 from lineage_light import LIGHT
-PATCHES += LIGHT      # (what the add-on does itself, done with less: the dungeons)
+from lineage_tick import TICK
+PATCHES += LIGHT + TICK      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
 
 
 def unpack(mcpack, dest):

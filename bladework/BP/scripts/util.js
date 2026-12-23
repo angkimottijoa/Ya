@@ -341,3 +341,17 @@ export function clash(dimension, loc, color = [1, 0.9, 0.7]) {
   fx(dimension, "bw:spark", loc);
   fx(dimension, "bw:spark", loc);
 }
+
+/**
+ * Hands the view back after a showpiece camera: to the third person the player chose in the Codex, never through first person on the way.
+ * (camera.clear() is the game's own view, which is first person for most: clearing first and choosing again a moment later showed as a flip.)
+ */
+export function homeView(player, st) {
+  st.camOn = false; st.dynOn = false;
+  if (!alive(player)) return;
+  try {
+    if (st.mode && st.cam === 2) { player.camera.setCamera("bw:orbit"); st.dynOn = true; st.dynPreset = st.dynWant = "bw:orbit"; return; }
+    if (st.mode && st.cam === 1) { player.camera.setCamera("minecraft:third_person"); st.camOn = true; return; }
+  } catch { /* the preset is not there: the game's own view */ }
+  try { player.camera.clear(); } catch { /* camera API unavailable */ }
+}

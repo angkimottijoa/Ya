@@ -1,6 +1,6 @@
 // Cameras and showpieces: the over-the-shoulder camera and arm aura of the chest thrust, and the dynamic third-person camera.
 import { system, MolangVariableMap } from "@minecraft/server";
-import { alive, facing, rightOf, after, glow, embers, starburst } from "./util.js";
+import { homeView, alive, facing, rightOf, after, glow, embers, starburst } from "./util.js";
 import { showLines } from "./overlay.js";
 
 const norm = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
@@ -48,8 +48,7 @@ export function execCamera(player, st, target, hitTick, endTick) {
     after(2, () => showLines(st, system.currentTick, 7));          // focus lines burst over the screen as it lands
   });
   after(endTick, () => {
-    try { if (alive(player)) player.camera.clear(); } catch { /* camera API unavailable */ }
-    st.camOn = false;                                             // the stance camera option re-applies itself if it is on
+    st.cineUntil = 0; homeView(player, st);
   });
 }
 
@@ -57,19 +56,19 @@ export function execCamera(player, st, target, hitTick, endTick) {
 // ---------------------------------------------------------------------------------------------------------------
 // Dynamic third-person camera (Codex option): the "bw:orbit" camera preset (BP/cameras/presets), an over-the-shoulder
 // orbit camera that the game itself turns with the player's look input - so it responds every frame, with no lag from
-// the script. The script only switches it on while the blade is held and off again afterwards.
+// the script. Chosen, it stays: whatever is in the hand, guarding, parrying, struck. (It used to go with the blade: a parry, or one tick
+// in which the hand read as empty, threw the view back into first person.)
 export function tickDynamicCamera(player, st, w, t) {
   let blocked = false;
-  try { blocked = player.isSwimming || player.isGliding || player.isSleeping || !!player.getComponent("minecraft:riding"); } catch { /* keep false */ }
-  const cine = t < (st.cineUntil ?? 0);                       // a showpiece camera is running
-  if (cine) { st.dynOn = false; return; }
-  if (st.cam !== 2 || !st.mode || !w || blocked) {
-    if (st.dynOn) { st.dynOn = false; try { player.camera.clear(); } catch { /* unavailable */ } }
+  try { blocked = player.isSleeping; } catch { /* keep false */ }
+  if (t < (st.cineUntil ?? 0)) { st.dynOn = false; return; }                 // a showpiece camera is running
+  if (st.cam !== 2 || !st.mode || blocked) {
+    if (st.dynOn) { st.dynOn = false; if (st.cam !== 1 || !st.mode) try { player.camera.clear(); } catch { /* unavailable */ } }
     return;
   }
-  // Which framing suits the moment: far when sprinting, close when guarding or stunned. A change has to last a
-  // moment before the camera follows it, and the switch is eased, so the view moves on purpose instead of twitching.
-  const want = player.isSprinting ? "bw:orbit_far" : (st.guarding || t < st.stunUntil) ? "bw:orbit_near" : "bw:orbit";
+  // Which framing suits the moment: far when sprinting. A change has to last a moment before the camera follows it, and the switch is
+  // eased, so the view moves on purpose instead of twitching. (Guarding does not touch the camera.)
+  const want = player.isSprinting ? "bw:orbit_far" : "bw:orbit";
   if (want !== st.dynWant) { st.dynWant = want; st.dynSince = t; }
   if (t < (st.nearUntil ?? 0)) return;                        // (leaning in on a heavy blow: feel.js)
   if (st.dynOn && (want === st.dynPreset || t - st.dynSince < 6)) return;
