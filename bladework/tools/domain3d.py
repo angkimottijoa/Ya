@@ -80,10 +80,32 @@ def black_scales():
         mo[b] = {"position": [f"{v[0]:.0f} * {T}", f"{h:.0f} * {T} - 150 * {T} * {T}", f"{v[2]:.0f} * {T}"], "rotation": [f"{x:.0f} * {T}" for x in w]}
     return mo
 
-def bolt():
-    """The storm's own stroke (colossus3d.storm_bolt) in the Black Dragon's colours."""
-    m = S.MODELS["storm_bolt"]; mats = {k: v for k, v in m["mats"].items()}; mats.update({"white": BK["ink"], "bolt": BK["violet"], "blue": BK["glow"], "foam": BK["glow"], "pale": BK["lip"], "deep": BK["dye"], "ink": BK["ink"], "abyss": BK["jet"]}); S.MODELS["black_bolt"] = dict(m, mats={k: v for k, v in mats.items() if k in m["mats"]})
-bolt()
+@model("black_bolt", 0.95, BK, lit=LIT)
+def black_bolt():
+    """Lightning with the light taken out of it: a black stroke eleven blocks high, thin and broken sharp, lit only along its edges. Its forks run down and away and end in points; where it strikes, the ground cracks outward. Struck twice."""
+    mo = {}; bone("root", None, (0, 0, 0))
+    def path(r, a, b, rough, n):
+        P = [a, b]
+        for _ in range(n):
+            Q = [P[0]]
+            for u, v in zip(P, P[1:]): l = np.linalg.norm(v - u); o = np.cross(v - u, r.normal(size=3)); Q += [u + (v - u) * r.uniform(0.36, 0.64) + D.unit(o) * l * rough * r.uniform(0.6, 1.2), v]
+            P = Q
+        return P
+    def stroke(b, P, w0, w1):
+        n = len(P) - 1
+        for k in range(n):
+            w = w0 + (w1 - w0) * (k + 0.5) / n; e = P[k + 1] - P[k]; l = np.linalg.norm(e) + w * 0.35; F = D.frame_of(e, (0.6, 0.1, 0.8)); c = (P[k] + P[k + 1]) / 2
+            box(b, c, (w, w, l), F, "ink")
+            for s_ in ((w * 1.55, w * 0.34, l * 0.985), (w * 0.34, w * 1.55, l * 0.985)): box(b, c, s_, F, "violet")
+            if w > 0.9: [box(b, c, s_, F, "glow") for s_ in ((w * 1.95, max(0.3, w * 0.10), l * 0.95), (max(0.3, w * 0.10), w * 1.95, l * 0.95))]
+    for h, (seed, t0, t1) in enumerate(((4, 0.0, 0.20), (11, 0.26, 0.95))):
+        r = np.random.default_rng(seed); b = bone(f"s{h}", "root", (0, 0, 0)); top = V_(r.uniform(-22, 22), 178, r.uniform(-22, 22)); P = path(r, top, V_(0, 0, 0), 0.20, 4); stroke(b, P, 5.4, 2.8)
+        for k, i in enumerate((3, 5, 7, 9, 11, 13)):                        # the forks: down and out, each shorter than the way left to fall
+            a = P[i]; u = about(k * 137.5 + 40 * h)[0]; g = min(62, a[1] * 0.62) * r.uniform(0.7, 1.1); q = path(r, a, a + u * g * 0.62 - UP * g * 0.72, 0.17, 3); stroke(b, q, 2.3, 0.4)
+        for k in range(9):                                                  # and the ground cracked
+            u = about(k * 40 + r.uniform(-14, 14))[0]; g = r.uniform(18, 36); q = path(r, V_(0, 0.9, 0), u * g + UP * 0.9, 0.16, 2); stroke(b, [V_(x[0], 0.9, x[2]) for x in q], 2.4, 0.4)
+        on = f"({T} >= {t0} && {T} < {t1})"; mo[b] = {"scale": [f"({on} ? 1 : 0.001)"] * 3 if not h else [f"({on} && math.abs({T} - 0.47) > 0.03 && math.abs({T} - 0.70) > 0.04 ? 1 : 0.001)"] * 3}
+    return mo
 COLOSSI = ("black_dome", "black_bolt")
 NAMES = {"black_dome": ("Vault of Scales", "용린옥"), "black_cut": ("Black Cut", "흑룡의 참격"), "black_bolt": ("Black Lightning", "묵뢰"), "black_scales": ("Black Scales", "흑룡의 비늘")}
 VIEW = {"black_dome": (150, 14, 2.6, 26), "black_cut": (165, 8, 5.0, 0), "black_bolt": (150, 4, 1.7, 88), "black_scales": (150, 10, 4.0, 16)}
