@@ -5,9 +5,12 @@ UI = [
     (U, "    if (!hasClose && !(this.mode === \"D\" && texts.some(isNav))) out.push({ text: `§l${NAV_CLOSE}`, fn: () => {} });", "    if (!hasClose && this.mode === \"D\" && !texts.some(isNav)) out.push({ text: \"이만 가 볼게요\", fn: () => {} });      // (closing is the X's work, on every window; a talk may also be ended with words)", 1),
     (U, "    return out.map((x) => ({ ...x, marker }));", "    return out.map((x) => ({ ...x, marker: x.fn && x.text.includes(NAV_BACK) ? \"[BACK]\" : marker }));", 1),
     (U, "      const lightSurface = new Set([\"G\", \"H\", \"J\", \"L\"]).has(this.mode);\n", "", 1),
-    (U, '''      const bodyText = lightSurface ? { rawtext: bodyRaw.rawtext.map((part) => typeof part.text === "string" ? { ...part, text: part.text.replace(/§[f7]/g, "§8").replace(/§e/g, "§6").replace(/§b/g, "§3").replace(/§a/g, "§2") } : part) } : bodyRaw;''', "      const bodyText = KIT.each(bodyRaw, this.mode === 'D' || this.mode === 'F' ? KIT.soft : KIT.ink);", 1),
-    (U, "${this.uiMarker}§l${this.crumb}`", "${this.uiMarker}${KIT.plain(this.crumb)}`", 1),
-    (U, '''        f.button(rt(marker, "§r§l", e.text), e.icon || undefined);''', '''        f.button(rt(marker, "§r", KIT.each(e.text ?? "", /^\\[(S|FA|FG)\\]/.test(marker) ? KIT.bare : marker.startsWith("[I]") && this.mode === "G" ? KIT.ink : KIT.soft)), e.icon || undefined);''', 1),
+    (U, '''      const bodyText = lightSurface ? { rawtext: bodyRaw.rawtext.map((part) => typeof part.text === "string" ? { ...part, text: part.text.replace(/§[f7]/g, "§8").replace(/§e/g, "§6").replace(/§b/g, "§3").replace(/§a/g, "§2") } : part) } : bodyRaw;''', "      const bodyText = KIT.each(KIT.once(bodyRaw, this.sel?.text), this.mode === 'D' || this.mode === 'F' ? KIT.soft : KIT.ink);", 1),
+    (U, "${this.uiMarker}§l${this.crumb}`", "${this.uiMarker}${KIT.stage(player.id, this.mode + KIT.plain(this.crumb))}${(this.mode === \"D\" ? this.items : this.actions).length > 4 ? \"[LONG]\" : \"\"}${KIT.plain(this.crumb)}`", 1),
+    (U, "      for (const c of this.chips) add(", "      for (const c of this.mode === \"F\" ? this.chips : KIT.chips(this.chips)) add(", 1),
+    (U, "      let res;\n", "      let res;\n      try {\n", 1), (U, "      if (!res || res.canceled || res.selection === closeIndex) {\n", "      } finally { KIT.leave(player.id); }\n      if (!res || res.canceled || res.selection === closeIndex) {\n", 1),
+    (M, "  scr.action(`정렬: ${SORTS[sort]}`, () => {", "  scr.tab(`${SORTS[sort]}순`, ICON(\"repeat\"), () => {", 1),
+    (U, '''        f.button(rt(marker, "§r§l", e.text), e.icon || undefined);''', '''        f.button(rt(marker, "§r", KIT.each(e.text ?? "", /^\\[(S|FA|FG)\\]/.test(marker) ? KIT.bare : marker.startsWith("[I]") && this.mode === "H" ? KIT.calm : marker.startsWith("[I]") && this.mode === "G" ? KIT.ink : KIT.soft)), e.icon || undefined);''', 1),
     (U, "      const nav = this.navButtons(player);\n      for (const n of nav) if (n.marker === \"[T]\") add(n.marker, n, n.fn);   // 탭 줄 맨 앞\n", '''      const nav = this.navButtons(player).filter((n) => n.marker !== "[BACK]" || this.navDone);
       // back and close stand in the window's corners, never in its lists (and the list starts with its first thing, so no cell of a grid is lost)
       let backBtn = nav.find((n) => n.marker === "[BACK]") ?? null, closeFn = null; const talk = this.mode === "D";
@@ -18,7 +21,7 @@ UI = [
 ''', 1),
     (U, "      for (const it of this.items) add(", "      for (const it of items) add(", 1), (U, "${it.mark ?? \"\"}`, it, it.fn);", "${it.mark ?? \"\"}`, it.on ? { ...it, text: KIT.each(it.text ?? \"\", KIT.bare) } : it, it.on && again ? again : it.fn);", 1),
     (U, "      for (const t of this.tabs) add(", "      for (const t of tabs) add(", 1), (U, "      for (const a of this.actions) add(\"[A]\", { text: a.text }, a.fn);", "      actions.forEach((a, k) => add(`[A]${marks[k]}`, { text: KIT.label(a.text) }, a.fn));", 1),
-    (U, "      for (const r of this.raws) add(r.marker, r, r.fn);", "      for (const r of raws) add(r.marker, r, r.fn);", 1),
+    (U, "      for (const r of this.raws) add(r.marker, r, r.fn);", "      for (const r of raws) add(r.marker === \"[FG]\" && /부족|없습니다|최대|불가/.test(KIT.plain(r.text)) ? \"[FG][NO]\" : r.marker, r, r.fn);", 1),
     (U, "if (n.marker !== \"[T]\" && n.marker !== \"[A]\") add(n.marker, n, n.fn);", "if (n.marker !== \"[T]\" && n.marker !== \"[A]\" && n.marker !== \"[BACK]\") add(n.marker, n, n.fn);", 1),
     (U, "      add(\"[CLOSE]\", { text: \"\" }, () => {});\n", "      add(\"[CLOSE]\", { text: \"\" }, () => {});\n      if (backBtn) add(\"[BACK]\", { text: \"\" }, backBtn.fn);\n", 1),
     (U, "res.selection === closeIndex) {\n", "res.selection === closeIndex) {\n        if (closeFn && res?.selection === closeIndex) await closeFn();\n", 1),
@@ -27,6 +30,7 @@ UI = [
     (R, '''this.t = `[RPG:${this.mode}]§l${String(t ?? "").replace(/^(§.)*/, (m) => m.replace(/§l/g, ""))}`;''', "this.t = `[RPG:${this.mode}]${KIT.plain(t ?? \"\")}`;", 1),
     (R, '''    return { text: this.backFn ? "§l◀ 뒤로" : "§l× 닫기", mark: this.mode === "D" ? "[I]" : "[T]", i: this.backFn ? -2 : -3 };''', '''    if (this.backFn) return { text: "◀ 뒤로", mark: "[BACK]", i: -2 };
     return this.mode === "D" ? { text: "이만 가 볼게요", mark: "[I]", i: -3 } : null;''', 1),
+    (R, "new ActionFormData().title(this.t)", "new ActionFormData().title(this.t.replace(/^(\\[RPG:.\\])/, (m) => m + KIT.stage(p.id, this.t) + (this.btns.filter((x) => x.mark === (this.mode === 'D' ? '[I]' : '[A]')).length > 4 ? '[LONG]' : '')))", 1), (R, "    const r = await f.show(p);\n", "    const r = await f.show(p); KIT.leave(p.id);\n", 1),
     (R, ".body(this.b);", ".body(KIT.each(this.b, this.mode === 'D' ? KIT.soft : KIT.ink));", 1),
     (R, "    if (nav && nav.mark === \"[T]\") list.push(nav);\n    list.push(...this.btns);\n", "    const own = this.mode === \"D\" ? this.btns : this.btns.filter((x) => !(x.i >= 0 && KIT.isClose(x.text)));      // (a line that only closes: the X does that)\n    const marks = KIT.ranks(own.filter((x) => x.mark === \"[A]\").map((x) => x.text)); let k = 0;\n    list.push(...own.map((x) => x.mark === \"[A]\" ? { ...x, mark: `[A]${marks[k++]}`, text: KIT.label(x.text) } : x));\n", 1),
     (R, "if (nav && nav.mark !== \"[T]\") list.push(nav);", "if (nav) list.push(nav);", 1),
