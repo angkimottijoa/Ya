@@ -713,7 +713,7 @@ def qi_particle_(pid, fw, fh, nf, bb, mat, spin=False):
         "minecraft:particle_lifetime_expression": {"max_lifetime": "variable.life"},
         "minecraft:particle_appearance_billboard": bb,
         "minecraft:particle_appearance_tinting": {"color": ["variable.color.r", "variable.color.g", "variable.color.b", 1]}},
-        tex=f"bw_{pid}", material="particles_add" if mat == "add" else "particles_blend")
+        tex=f"bw_{pid}", material="particles_add" if mat == "add" else "particles_alpha" if mat == "alpha" else "particles_blend")
 DIR_ = {"mode": "custom", "custom_direction": ["variable.dx", "variable.dy", "variable.dz"]}
 for n_, q_ in qiart.QI.items():
     if qiwarp.strip(n_):

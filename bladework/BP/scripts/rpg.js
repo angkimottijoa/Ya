@@ -53,13 +53,13 @@ export const RPG_WEAPONS = {
   "rpg:qiongqi_claws": { cls: "dagger", atk: 210 },
   "rpg:taowu_hammer": { cls: "mace", atk: 210 },
   "rpg:taotie_maw": { cls: "fist", atk: 210 },
-  "rpg:rex_trident": { cls: "rex_trident", atk: 190, el: "tide" },
-  "rpg:rex_ice_spear": { cls: "rex_ice", atk: 190, el: "frost" },
-  "rpg:rex_judgment_staff": { cls: "rex_staff", atk: 190, qi: "galaxy" },
-  "rpg:rex_judgment_hammer": { cls: "rex_hammer", atk: 190, qi: "qilin_hoof" },
-  "rpg:rex_nightmare": { cls: "rex_night", atk: 190, qi: "crimson" },
-  "rpg:rex_leviathan": { cls: "rex_levi", atk: 190, qi: "venom" },
-  "rpg:rex_balmung": { cls: "rex_balmung", atk: 190, qi: "blackdragon" },
+  "rpg:rex_trident": { cls: "rex_trident", atk: 190, qi: "rex_tide" },
+  "rpg:rex_ice_spear": { cls: "rex_ice", atk: 190, qi: "rex_ice" },
+  "rpg:rex_judgment_staff": { cls: "rex_staff", atk: 190, qi: "rex_star" },
+  "rpg:rex_judgment_hammer": { cls: "rex_hammer", atk: 190, qi: "rex_judge" },
+  "rpg:rex_nightmare": { cls: "rex_night", atk: 190, qi: "rex_night" },
+  "rpg:rex_leviathan": { cls: "rex_levi", atk: 190, qi: "rex_levi" },
+  "rpg:rex_balmung": { cls: "rex_balmung", atk: 190, qi: "rex_drake" },
 };
 
 let obj = null, objAt = -999;

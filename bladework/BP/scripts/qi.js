@@ -7,19 +7,24 @@
 import { MolangVariableMap } from "@minecraft/server";
 import { QI, SWINGS } from "./qi_data.js";
 import { qiShock, fling } from "./qi_shock.js";
-import { sign } from "./spectacle.js";
-import { alive, facing, rightOf, after, sfx, streak, embers, shake, carry } from "./util.js";
+import { sign, spawn3d, yawOf } from "./spectacle.js";
+import { motes, grand } from "./motes.js";
+import { CLASSES } from "./moves.js";
+import { alive, facing, rightOf, after, sfx, streak, embers, shake, carry, effect } from "./util.js";
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
 export const unit = v => { const l = Math.hypot(v.x, v.y, v.z) || 1; return { x: v.x / l, y: v.y / l, z: v.z / l }; };
 export const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k, z: a.z + b.z * k });
 const O = { x: 0, y: 0, z: 0 };
+// Rex's Masterworks (tools/qi_rex.py): the pieces each throws (rexmotes.py), and what stands up where its finishing blow lands: [the model, its size, how far off]
+const REX = { rex_tide: ["rt", "tide_crown", 0.75, 4.2], rex_ice: ["ri", "ice_bloom", 0.5, 3.6], rex_star: ["rs", "star_pillar", 0.55, 0], rex_judge: ["rj", "judge_bolt", 0.8, 3.2], rex_night: ["rn", "night_claw", 0.6, 3.4], rex_levi: ["rl", "levi_crown", 0.6, 3.2], rex_drake: ["rb", "drake_cleft", 0.6, 3.6] };
 
 // How each qi opens: `turn` the degrees it wheels through before it settles, `hold` how hard it brakes, `grow` how far in it starts
 // (0..1), `after` the after-images trailing it. A quick blade snaps round; a wave rolls out; a burst jumps; a beast lunges; a machine winds.
 const SWIFT = { turn: 70, hold: 11, grow: 0.25, after: 1 }, WAVE = { turn: 48, hold: 3.5, grow: 0.5, after: 1 }, BURST = { turn: 26, hold: 12, grow: 0.75, after: 0 },
   BEAST = { turn: 85, hold: 7, grow: 0.4, after: 2 }, WIND = { turn: 120, hold: 4.5, grow: 0.3, after: 0 };
 const OPENS = {
+  rex_tide: WAVE, rex_ice: SWIFT, rex_judge: BURST, rex_night: BEAST, rex_levi: BEAST, rex_drake: BEAST,
   whale: WAVE, aurora: WAVE, cloud: WAVE, sand: WAVE, smoke: WAVE, ink: WAVE, galaxy: WAVE, soul: WAVE, silk: WAVE, crane: WAVE, butterfly: WAVE,
   magma: BURST, lotus: BURST, lotus_bloom: BURST, glassrose: BURST, gravity: BURST, void: BURST, earth: BURST, radiant_cross: BURST, resonance: BURST, thorn: BURST, butterfly_wing: BURST, ink_seal: BURST,
   blackdragon: BEAST, qilin: BEAST, qilin_hoof: BEAST, ninetails: BEAST, crimson: BEAST, venom: BEAST, chain: BEAST, flame: BEAST,
@@ -167,7 +172,7 @@ function stage(player, cur, s, st, name, W, fwd) {
  */
 export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
   const q = QI[name]; if (!q || !alive(player)) return;
-  const b = q.beh, step = (cur.step ?? 0) + 1;
+  const rex = REX[name], chain = rex && CLASSES[cur.w.cls]?.combo, fin = !!rex && (cur.isSkill || cur.move === chain?.at(-1) || /\.air$/.test(cur.move?.anim ?? "")), b = fin && q.beh.fin ? q.beh.fin : q.beh, step = (cur.step ?? 0) + 1;
   const plain = b.every && !b.every.includes(step) && !cur.isSkill;       // (its behaviour only on those blows of the chain: the rest just lie along the cut)
   if (plain && depth > 0) return;                                          // (a paired qi with its own blows: on the others, none of it)
   const dim = player.dimension, f = facing(player), r = { ...rightOf(f), y: 0 }, l_ = player.location, C = carry(player), o = add(l_, C.lead);
@@ -237,7 +242,34 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
   if (!q.bent) {                                               // falling blades: no cut of their own
     if (plain) { picture(dim, name, v0, at, { x: 0, y: -1, z: 0 }, len); return; }
   }
+  if (rex) {                                                   // its own pieces off the edge, and on the finishing blow something of it standing where the blow lands
+    const set = rex[0], reach = W([0, 1.2, 1.9]); motes(dim, set, "spark", reach, { n: fin ? 9 : 5, sp: fin ? 9 : 6, size: 0.34, life: 0.6, lo: -0.1 }); motes(dim, set, "burst", reach, { n: fin ? 8 : 4, r: 2.6, size: 0.36, life: 0.8, up: -2 });
+    if (fin && b.b !== "cast" && s === (cur.move?.vfx?.at(-1) ?? cur.move?.hits?.at(-1) ?? s)) after(3, () => { if (!alive(player)) return; const g = W([0, 0.05, rex[3]]); spawn3d(dim, rex[1], g, rex[2], { yaw: yawOf(fwd) }); grand(dim, set, g, 4.5); shake(player, 0.5, 0.2); strikeNear(add(g, { x: 0, y: 1, z: 0 }), 2.6, 0.8); if (name === "rex_ice") for (const e of help.near(g, 3)) effect(e, "slowness", 50, 2); });
+  }
   switch (plain ? "stay" : b.b) {
+    case "cast": {                                               // the staff strikes nobody: a wheel of stars opens at its head, and what comes out of it flies at the one they face, bending after them
+      const n = b.count ?? 1, set = rex?.[0] ?? "rs", tip = W([0.3, 1.55, 1.25]), see = (() => { try { return player.getViewDirection().y || 0; } catch { return 0; } })(), range = b.range ?? 18;
+      const off = e => { const d = { x: e.location.x - o.x, z: e.location.z - o.z }, l = Math.hypot(d.x, d.z) || 1; return Math.acos(Math.max(-1, Math.min(1, (d.x * fwd.x + d.z * fwd.z) / l / (Math.hypot(fwd.x, fwd.z) || 1)))); };
+      const foes = help.near(add(o, fwd, range * 0.5), range * 0.6).filter(e => alive(e) && off(e) < 0.7).sort((a, c) => off(a) - off(c) || 0);
+      put(dim, `qa_${name}0_ring`, tip, fwd, n > 1 ? 1.9 : 1.15, { grow: 0.6, rot: rnd(0, 360), rate: 420, hold: 3, life: 0.55 + 0.06 * n }); if (n > 1) after(2, () => put(dim, `qa_${name}0_ring`, add(tip, fwd, 0.5), fwd, 1.15, { grow: 0.6, rot: rnd(0, 360), rate: -500, hold: 3, life: 0.6 }));
+      motes(dim, set, "vortex", tip, { n: 10, dur: 0.15, r: 1.4, h: 1.2, turn: 3, size: 0.24, life: 0.5 });
+      for (let i = 0; i < n; i++) after(1 + i * 2, () => {
+        if (!alive(player)) return; const foe = foes[i % Math.max(1, foes.length)], fan = n > 1 ? (i - (n - 1) / 2) : (cur.step ?? 0) % 2 ? 0.5 : -0.5, sp = (b.speed ?? 24) / 20;
+        let p = add(add(tip, r, fan * 0.55), { x: 0, y: n > 1 ? 0.35 * Math.cos(fan) : 0, z: 0 }), d = unit(add(add(fwd, r, fan * 0.42), { x: 0, y: 0.10 + see * (foe ? 0.4 : 1), z: 0 })), gone = 0, hit = false; sfx(player, "bw.el_zap", 0.5, 1.5 + 0.08 * i);
+        const step_ = () => {
+          if (hit || gone > range) { if (!hit) burst_(p, 0.6); return; }
+          if (foe && alive(foe)) { const t = { x: foe.location.x - p.x, y: foe.location.y + 1 - p.y, z: foe.location.z - p.z }, k = Math.min(0.5, 0.10 + gone * 0.035); d = unit(add(d, unit(t), k / (1 - k))); }
+          if (Math.round(gone / sp) % 2 === 0) { put(dim, `qa_${name}0_lance`, p, d, n > 1 ? 1.35 : 1.75, { grow: 0.1, move: d, speed: sp * 20, life: 0.24 }); motes(dim, set, "fall", p, { n: 2, dur: 0.1, r: 0.25, h: 0.2, v: 0.6, size: 0.24, life: 0.8 }); }
+          p = add(p, d, sp); gone += sp;
+          const got = help.near(p, 1.5).filter(alive); if (got.length) { hit = true; burst_(p, 1); for (const e of got) help.deal(e, dmg * (n > 1 ? 0.75 : 1.15)); return; }
+          let wall = false; try { const c = dim.getBlock({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }); wall = !!c && !c.isAir && !c.isLiquid; } catch { wall = true; } if (wall) { hit = true; burst_(p, 0.8); return; }
+          after(1, step_);
+        }, burst_ = (at, z) => { put(dim, `qa_${name}0_ring`, at, add(O, d, -1), 1.5 * z, { grow: 0.8, swell: 1.4, rot: rnd(0, 360), rate: 300, hold: 4, life: 0.45 }); motes(dim, set, "burst", at, { n: 12, r: 3.4 * z, size: 0.4, life: 0.8, up: -2 }); sfx(player, "bw.el_shatter", 0.5, 1.5); };
+        step_();
+      });
+      if (n > 1 && foes[0]) after(9, () => { if (alive(foes[0])) { const e = foes[0]; spawn3d(dim, "star_pillar", { ...e.location }, 0.55, { yaw: yawOf(fwd) }); grand(dim, set, { ...e.location }, 4); help.deal(e, dmg); } });
+      return;
+    }
     case "fly": case "boomerang": {
       const sp = b.speed ?? 12, range = b.range ?? 10, spin = (st.s ?? 0) > 300;
       draw({ k, up, swell: spin ? 2.4 : undefined, tint: 0.85, life: q.life * 0.7 });           // the cut stays where it was made ...

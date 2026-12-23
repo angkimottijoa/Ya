@@ -330,4 +330,6 @@ const REX = { rex_trident: ["tide", "spear", "tide.c4", 22], rex_ice: ["spear", 
   rex_night: ["saber", "saber", "saber.c3", 12], rex_levi: ["dagger", "dagger", "dagger.c4", 14], rex_balmung: ["greatsword", "greatsword", "greatsword.c2", 18] };
 for (const [k, [from, kind, anim, dur]] of Object.entries(REX)) CLASSES[k] = { ...CLASSES[from], kind, artKey: k + "_art", descent: "rex", rex: true,
   skill: m(anim, dur, [], { iframes: 10, heavy: true, rex: "skill" }), art: m("azure.loose", 18, [], { iframes: 14, heavy: true, rex: "art", rexAt: 5 }) };
+// the Staff of Judgment is no spear: what it is swung for are the stars it throws (the "cast" of its qi, qi.js); the wood itself hardly hurts
+for (const k of ["combo", "dash", "air"]) { const soft = v => v && { ...v, lunge: undefined, hits: v.hits.map(x => ({ ...x, mult: x.mult * 0.25 })) }, c = CLASSES.rex_staff[k]; if (c) CLASSES.rex_staff[k] = Array.isArray(c) ? c.map(soft) : soft(c); }
 CLASSES.rex_hammer.art = m("axe.skill", 24, [], { iframes: 22, heavy: true, rex: "art", rexAt: 2 });

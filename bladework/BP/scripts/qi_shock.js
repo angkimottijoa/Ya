@@ -12,6 +12,7 @@ const around = (f, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s =
 
 // qi: [the form of its shockwave, how many of them, its tempo in ticks, the second form its skill ends on]
 const FORMS = {
+  rex_tide: ["waves", 3, 2, "column"], rex_ice: ["spikes", 7, 1, "crown"], rex_star: ["crown", 5, 1, "wheels"], rex_judge: ["cracks", 6, 1, "waves"], rex_night: ["cross", 4, 2, "draw"], rex_levi: ["spikes", 6, 1, "waves"], rex_drake: ["cracks", 7, 1, "crown"],
   crane: ["crown", 4, 2, "column"], galaxy: ["draw", 3, 2, "wheels"], lotus: ["crown", 6, 1, "waves"], lotus_bloom: ["crown", 8, 1, "column"], qilin: ["cracks", 6, 1, "waves"], qilin_hoof: ["waves", 2, 2, "cracks"],
   ninetails: ["crown", 9, 1, "draw"], whale: ["waves", 3, 3, "column"], ink: ["splash", 2, 1, "cross"], ink_seal: ["splash", 3, 1, "cracks"], butterfly: ["column", 4, 3, "splash"], butterfly_wing: ["splash", 2, 2, "column"],
   aurora: ["crown", 6, 3, "waves"], glassrose: ["splash", 3, 2, "crown"], wind: ["column", 5, 1, "wheels"], chain: ["cross", 3, 2, "cracks"], earth: ["spikes", 8, 1, "cracks"], venom: ["splash", 2, 3, "spikes"],

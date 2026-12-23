@@ -112,13 +112,13 @@ def bent(name):
 
 def strip(name):
     """Whether the straight strip is still wanted in the game: for what is not a cut (falling blades) and for waves running along the ground."""
-    q = qiart.QI[name]; return q["face"] != "along" or q["beh"]["b"] == "ground"
+    q = qiart.QI[name]; return q["face"] != "along" or "ground" in (q["beh"]["b"], q["beh"].get("fin", {}).get("b")) or q["beh"].get("fin", {}).get("b") == "fall"
 
 
 def _job(a):
     name, folder = a
     from PIL import Image
-    fr = qiart.render(name); save = lambda f, n: Image.fromarray(qiart.sheet(f), "RGBA").save(os.path.join(folder, n))
+    fr = qiart.render(name); over = __import__("qi_rex").dots; save = lambda f, n: Image.fromarray(qiart.sheet([over(name, x) for x in f] if "_qp_" not in n else f), "RGBA").save(os.path.join(folder, n))
     if strip(name):
         for v, f in enumerate(fr): save(f, f"bw_qi_{name}{v}.png")
     for v in range(bent(name)):
@@ -134,7 +134,7 @@ def write(folder):
 
 
 def _prev(name):
-    fr = qiart.render(name); return name, bend(qiart.QI[name], fr[0])
+    fr = qiart.render(name); over = __import__("qi_rex").dots; return name, {k: [over(name, x) for x in f] for k, f in bend(qiart.QI[name], fr[0]).items()}
 
 
 if __name__ == "__main__":

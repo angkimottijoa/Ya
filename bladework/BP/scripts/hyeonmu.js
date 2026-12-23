@@ -112,7 +112,7 @@ function friends(player, r) { try { return player.dimension.getPlayers({ locatio
 const OPENS = 48, SHUTS = OPENS + 62, BREAKS = SHUTS + 32;           // (ticks: the eye opens; it shuts: colossus3d.py stone_eye; all it has looked at is broken)
 export const FALL_TICKS = BREAKS + 40;
 /**
- * It strikes at nobody: it looks. A serpent as long as a street comes up out of the ground, goes once round the field, and winds itself into a ring that stands in the air; in that ring an eye opens. Where it looks
+ * It strikes at nobody: it looks. A serpent comes up out of the ground, goes once round the field, and winds itself into a ring that stands in the air; in that ring an eye opens. Where it looks
  * is where the wielder looks. The ground it rests on starts up in six-sided flags, and whoever stands in it goes to stone from the feet, and stays so. Then the eye shuts; the serpent comes down on what it has
  * made, winds them in, rears over them, and strikes through the middle: and every one of them breaks, and the ground with them.
  */
@@ -120,14 +120,14 @@ export function tortoiseFall(player, st, h, base) {
   const dim = player.dimension, f = face3(player), r = { ...rightOf(f), y: 0 }, o = { ...player.location }, g = onGround(dim, o), live = () => alive(player) && player.dimension.id === dim.id;
   action(player, st, "azure.loose", h.t); st.busyUntil = Math.max(st.busyUntil, h.t + 24); st.iframeUntil = Math.max(st.iframeUntil ?? 0, h.t + 30);
   effect(player, "resistance", BREAKS, 2); plant(player, 20);
-  let room = 30; for (let k = 2; k <= 30; k++) if (solidAt(dim, { x: g.x + f.x * k, y: g.y + 2.5, z: g.z + f.z * k })) { room = Math.max(6, k - 1); break; }      // (indoors all of it is drawn in)
-  let roof = 24; for (let y = 4; y <= 24; y++) if (solidAt(dim, { x: g.x + f.x * room * 0.8, y: g.y + y, z: g.z + f.z * room * 0.8 })) { roof = y; break; }
-  const fit = Math.max(0.35, Math.min(1, room / 30, roof / 23)), at = (a, b = 0) => { const p = add(add(g, f, a * fit), r, b * fit); p.y = onGround(dim, p, 7).y; return p; }, mid = at(12), SZ = 5.2 * fit, Q = 9.6 * fit;
+  let room = 25; for (let k = 2; k <= 25; k++) if (solidAt(dim, { x: g.x + f.x * k, y: g.y + 2.5, z: g.z + f.z * k })) { room = Math.max(6, k - 1); break; }      // (indoors all of it is drawn in)
+  let roof = 18; for (let y = 4; y <= 18; y++) if (solidAt(dim, { x: g.x + f.x * room * 0.8, y: g.y + y, z: g.z + f.z * room * 0.8 })) { roof = y; break; }
+  const fit = Math.max(0.35, Math.min(1, room / 25, roof / 17)), at = (a, b = 0) => { const p = add(add(g, f, a * fit), r, b * fit); p.y = onGround(dim, p, 7).y; return p; }, mid = at(12), SZ = 2.6 * fit, Q = 6.3 * fit;
   const jade = (p, n, s) => { for (let i = 0; i < n; i++) embers(dim, { x: p.x + rnd(-s, s), y: p.y + rnd(0, s), z: p.z + rnd(-s, s) }, i % 3 ? JADE : i % 2 ? PALE : DEEP); }, stones = (p, n, sp) => motes(dim, "jt", "rubble", p, { n, sp, size: 0.45, life: 1.3, lo: 0.6 });
   // its way: up out of the ground at the far left, round the field, and into a ring standing in the air, turn on turn, for as long as the eye is open
-  const E = { ...at(27), y: g.y + 13.2 * fit }, R = 9 * fit, a0 = Math.atan2(f.z, f.x) + 0.9, pts = []; for (let i = 0; i < 2; i++) { const a = a0 - 0.5 + 0.3 * i; pts.push({ x: mid.x + Math.cos(a) * R, y: g.y - 6 + 4 * i, z: mid.z + Math.sin(a) * R }); }
+  const E = { ...at(21), y: g.y + 9.8 * fit }, R = 8 * fit, a0 = Math.atan2(f.z, f.x) + 0.9, pts = []; for (let i = 0; i < 2; i++) { const a = a0 - 0.5 + 0.3 * i; pts.push({ x: mid.x + Math.cos(a) * R, y: g.y - 6 + 4 * i, z: mid.z + Math.sin(a) * R }); }
   for (let i = 0; i <= 10; i++) { const a = a0 + 5.4 * i / 10; pts.push({ x: mid.x + Math.cos(a) * R, y: g.y + (0.6 + 1.6 * Math.sin(i / 10 * Math.PI)) * fit, z: mid.z + Math.sin(a) * R }); }
-  const hoop = (a, q) => ({ x: E.x + r.x * Math.sin(a) * Q + f.x * q, y: E.y - Math.cos(a) * Q, z: E.z + r.z * Math.sin(a) * Q + f.z * q }); { const l = pts.at(-1), side = (l.x - E.x) * r.x + (l.z - E.z) * r.z < 0 ? 1 : -1; for (let i = 0; i <= 44; i++) { const a = side * (-0.5 + i * 0.42); pts.push(hoop(a, (2.6 - 0.15 * Math.min(i, 20)) * fit)); } }
+  const hoop = (a, q) => ({ x: E.x + r.x * Math.sin(a) * Q + f.x * q, y: E.y - Math.cos(a) * Q, z: E.z + r.z * Math.sin(a) * Q + f.z * q }); { const l = pts.at(-1), side = (l.x - E.x) * r.x + (l.z - E.z) * r.z < 0 ? 1 : -1; for (let i = 0; i <= 44; i++) { const a = side * (-0.5 + i * 0.42); pts.push(hoop(a, (1.4 - 0.08 * Math.min(i, 20)) * fit)); } }
   const way = new Way(pts), ringAt = new Way(pts.slice(0, 13)).length + 1, closed = ringAt + TAU * Q * 1.15; let road = way;
   sfx(player, "bw.el_shatter", 1, 0.3); sfx(player, "bw.el_roar", 0.8, 0.5); shake(player, 0.6, 1.4); for (let k = 0; k < 5; k++) after(1 + k * 4, () => { if (live()) jade(at(5 + 3 * k, rnd(-4, 4)), 5, 3); });
   const D = new Stream(dim, "bw:black_serpent", way.at(0), { size: SZ, joints: 36, joint: 0.5, dragon: true }), stoned = new Map(), meter = new Map(); let k = 0, s = 0, eye = null, look = { ...mid }, heart = mid;
@@ -141,7 +141,7 @@ export function tortoiseFall(player, st, h, base) {
     let v = f; try { v = player.getViewDirection(); } catch { /* */ } const l = player.location, hz = Math.hypot(v.x, v.z) || 1, far = Math.max(4, Math.min(20 * fit, v.y < -0.07 ? 1.6 / -v.y * hz : 12)); let to = onGround(dim, { x: l.x + v.x / hz * far, y: l.y, z: l.z + v.z / hz * far }, 7);
     const off = e => { const q = sub(e.location, l), n = Math.hypot(q.x, q.z) || 1; return Math.acos(Math.max(-1, Math.min(1, (q.x * v.x + q.z * v.z) / n / hz))) + n * 0.02; };
     const pick = near(add({ ...l, y: g.y }, f, 11), 15).filter(e => !stoned.has(e.id) && off(e) < 1).sort((a, b) => off(a) - off(b))[0]; if (pick) to = { ...pick.location };      // (whoever stands nearest the way they look)
-    const st_ = sub(to, look), n = len(st_), go = Math.min(1, 1.5 / Math.max(0.01, n)); look = add(look, st_, go); const e0 = add(E, f, -6.4 * fit), d = sub({ ...look, y: look.y + 1 }, E), q = Math.hypot(d.x, d.z);
+    const st_ = sub(to, look), n = len(st_), go = Math.min(1, 1.5 / Math.max(0.01, n)); look = add(look, st_, go); const e0 = add(E, f, -4.6 * fit), d = sub({ ...look, y: look.y + 1 }, E), q = Math.hypot(d.x, d.z);
     if (eye) try { eye.setProperty("bw:yaw", ((yawOf(d) % 360) + 360) % 360); eye.setProperty("bw:pitch", Math.max(-90, Math.min(90, Math.atan2(-d.y, q) * 57.3))); } catch { /* gone */ }
     const w = nrm(d), tint = [1, 0.82, 0.3]; for (let i = 0; i < 4; i++) { const u = rnd(0.05, 0.8); streak(dim, add(add(e0, w, len(d) * u), r, rnd(-1.8, 1.8) * u), w, rnd(2.5, 4.5), i % 3 ? tint : JADE); }
     if (k % 6 === 0) { const p = onGround(dim, { ...look, y: look.y + 1 }, 7); spawn3d(dim, "stone_patch", { ...p, y: p.y - 0.1 }, 1.35, { yaw: 60 * Math.floor(rnd(0, 6)) }); stones(p, 6, 6); motes(dim, "jt", "smoke", p, { n: 2, r: 2.4, h: 1, size: 0.6, life: 1.2 }); sfx(player, "bw.el_shatter", 0.45, 0.7); }
@@ -149,7 +149,7 @@ export function tortoiseFall(player, st, h, base) {
   };
   const shatter = () => {
     const c = onGround(dim, { ...heart, y: heart.y + 1 }, 7); sfx(player, "bw.clash", 1, 0.25); sfx(player, "bw.el_shatter", 1, 0.3); try { dim.playSound("random.explode", c, { volume: 1, pitch: 0.45 }); } catch { /* */ } shake(player, 1.5, 0.9);
-    spawn3d(dim, "hex_field", c, 2.7 * fit, { yaw: yawOf(f) }); starburst(dim, { ...c, y: c.y + 1.5 }, 12 * fit, PALE); starburst(dim, { ...c, y: c.y + 1.5 }, 7 * fit, JADE); grand(dim, "jt", c, 11 * fit); after(4, () => grand(dim, "jt", c, 18 * fit)); jade(c, 16, 6);
+    spawn3d(dim, "hex_field", c, 2.0 * fit, { yaw: yawOf(f) }); starburst(dim, { ...c, y: c.y + 1.5 }, 12 * fit, PALE); starburst(dim, { ...c, y: c.y + 1.5 }, 7 * fit, JADE); grand(dim, "jt", c, 11 * fit); after(4, () => grand(dim, "jt", c, 18 * fit)); jade(c, 16, 6);
     try { player.camera.fade({ fadeColor: { red: 0.02, green: 0.07, blue: 0.05 }, fadeTime: { fadeInTime: 0, holdTime: 0.05, fadeOutTime: 0.3 } }); } catch { /* */ }
     const done = new Set(); let i = 0; for (const q of stoned.values()) after(Math.min(6, i++), () => {      // (one after another, all but at once)
       try { q.crust?.remove(); } catch { /* gone */ } const p = alive(q.e) ? { ...q.e.location } : q.at; spawn3d(dim, "crust_burst", p, q.z, { yaw: rnd(0, 360) }); stones(p, 14, 13); starburst(dim, { ...p, y: p.y + 1 }, 3.4, PALE); sfx(player, "bw.el_shatter", 1, rnd(0.55, 0.9));
@@ -160,18 +160,18 @@ export function tortoiseFall(player, st, h, base) {
   const step = () => {
     if (!live()) { D.remove(); for (const q of stoned.values()) try { q.crust?.remove(); } catch { /* */ } try { eye?.remove(); } catch { /* */ } return; } k++;
     for (const [id, q] of stoned) if (k < BREAKS) { if (alive(q.e)) { q.at = { ...q.e.location }; try { q.crust?.teleport(q.at); } catch { /* */ } } else { try { q.crust?.remove(); } catch { /* */ } spawn3d(dim, "crust_burst", q.at, q.z, { yaw: rnd(0, 360) }); stoned.delete(id); } }
-    if (k === OPENS - 6) { eye = spawn3d(dim, "stone_eye", E, 2.05 * fit, { yaw: yawOf({ x: -f.x, z: -f.z }) }); }
-    if (k === OPENS) { sfx(player, "bw.el_roar", 1, 0.3); sfx(player, "bw.el_zap", 0.8, 0.4); shake(player, 0.9, 0.8); { const b = onGround(dim, { ...E, y: g.y + 1 }, 7); spawn3d(dim, "hex_field", b, 1.7 * fit, { yaw: yawOf(f) }); stones(b, 26, 15); grand(dim, "jt", b, 12 * fit); } starburst(dim, add(E, f, -7 * fit), 18 * fit, [1, 0.85, 0.35]); motes(dim, "jt", "ring", mid, { n: 40, r0: 3, r1: 15 * fit, size: 0.5, life: 1, h: 0.8 }); }
+    if (k === OPENS - 6) { eye = spawn3d(dim, "stone_eye", E, 1.5 * fit, { yaw: yawOf({ x: -f.x, z: -f.z }) }); }
+    if (k === OPENS) { sfx(player, "bw.el_roar", 1, 0.3); sfx(player, "bw.el_zap", 0.8, 0.4); shake(player, 0.9, 0.8); { const b = onGround(dim, { ...E, y: g.y + 1 }, 7); spawn3d(dim, "hex_field", b, 1.3 * fit, { yaw: yawOf(f) }); stones(b, 26, 15); grand(dim, "jt", b, 12 * fit); } starburst(dim, add(E, f, -5 * fit), 14 * fit, [1, 0.85, 0.35]); motes(dim, "jt", "ring", mid, { n: 40, r0: 3, r1: 15 * fit, size: 0.5, life: 1, h: 0.8 }); }
     if (k > OPENS && k < SHUTS - 4) gaze();
     if (k === SHUTS) {                                       // down onto what it has made: about them, in, up over them, and through
       const L = [...stoned.values()].map(q => q.at); heart = L.length ? onGround(dim, { x: L.reduce((q, p) => q + p.x, 0) / L.length, y: L[0].y + 1, z: L.reduce((q, p) => q + p.z, 0) / L.length }, 7) : onGround(dim, { ...look, y: look.y + 1 }, 7);
       const H = D.head, a1 = Math.atan2(H.z - heart.z, H.x - heart.x), W = [H, add(H, D.way ?? f, 3)], c = heart; W.push({ x: (H.x + c.x) / 2 + Math.cos(a1 + 0.6) * 5, y: (H.y + c.y) / 2 + 2, z: (H.z + c.z) / 2 + Math.sin(a1 + 0.6) * 5 });
-      for (let i = 0; i <= 14; i++) { const u = i / 14, a = a1 + 1.2 + 11.5 * u, q = (9.0 - 3.6 * u) * Math.max(0.6, fit); W.push({ x: c.x + Math.cos(a) * q, y: c.y + 1 + 4.6 * u * u, z: c.z + Math.sin(a) * q }); }
-      W.push({ x: c.x + Math.cos(a1 + 13.2) * 3.6, y: c.y + 12 * fit, z: c.z + Math.sin(a1 + 13.2) * 3.6 }, { x: c.x, y: c.y + 15 * fit, z: c.z }, { x: c.x - Math.cos(a1 + 13.2) * 2.6, y: c.y + 11 * fit, z: c.z - Math.sin(a1 + 13.2) * 2.6 }, { ...c, y: c.y + 0.4 }); D.hit = new Way(W).length; for (let i = 1; i <= 9; i++) W.push({ x: c.x, y: c.y - 11 * i, z: c.z });
+      for (let i = 0; i <= 14; i++) { const u = i / 14, a = a1 + 1.2 + 11.5 * u, q = (6.0 - 2.8 * u) * Math.max(0.6, fit); W.push({ x: c.x + Math.cos(a) * q, y: c.y + 0.7 + 2.8 * u * u, z: c.z + Math.sin(a) * q }); }
+      W.push({ x: c.x + Math.cos(a1 + 13.2) * 2.2, y: c.y + 7.4 * fit, z: c.z + Math.sin(a1 + 13.2) * 2.2 }, { x: c.x, y: c.y + 9.4 * fit, z: c.z }, { x: c.x - Math.cos(a1 + 13.2) * 1.5, y: c.y + 7 * fit, z: c.z - Math.sin(a1 + 13.2) * 1.5 }, { ...c, y: c.y + 0.4 }); D.hit = new Way(W).length; for (let i = 1; i <= 6; i++) W.push({ x: c.x, y: c.y - 10 * i, z: c.z });
       road = new Way(W); s = 0; sfx(player, "bw.el_roar", 1, 0.8); shake(player, 0.7, 0.5);
     }
     if (k > SHUTS && k < BREAKS && k % 5 === 0) for (const e of near(heart, 8)) { const d = sub(heart, e.location), l = Math.hypot(d.x, d.z); stones(e.location, 3, 4); if (l > 2) after(1, () => { if (alive(e)) hurl(e, { x: d.x / l, z: d.z / l }, 0.5, 0.05); }); }      // (stone grinds on stone: they are wound in)
-    const to = k <= SHUTS - 1 ? (k <= 26 ? ringAt * (k / 26) ** 0.95 : k <= OPENS ? ringAt + (closed - ringAt) * ((k - 26) / (OPENS - 26)) : s + 0.42) : k <= BREAKS ? D.hit * (q => q * (1.25 - 0.25 * q))((k - SHUTS) / (BREAKS - SHUTS)) : s + 5.2;
+    const to = k <= SHUTS - 1 ? (k <= 26 ? ringAt * (k / 26) ** 0.95 : k <= OPENS ? ringAt + (closed - ringAt) * ((k - 26) / (OPENS - 26)) : s + 0.42) : k <= BREAKS ? D.hit * (q => q * (1.25 - 0.25 * q))((k - SHUTS) / (BREAKS - SHUTS)) : s + 3.8;
     s = Math.min(road.length, Math.max(s + 0.02, to)); D.gape = k > BREAKS - 9 && k <= BREAKS + 3 ? Math.min(1, D.gape + 0.16) : 0.15 + 0.12 * Math.sin(k * 0.2); D.go(road.at(s)); const p = D.head;
     if (k <= 26 && k % 3 === 0) { const q = { ...p, y: g.y + 0.1 }; stones(q, 6, 7); motes(dim, "jt", "smoke", q, { n: 2, r: 1.2, h: 1.6, size: 0.7, life: 1.1 }); if (k % 6 === 0) sfx(player, "bw.el_shatter", 0.5, 0.55); }      // (the earth thrown off its back)
     if (k === BREAKS) shatter(); if (k > BREAKS && k % 3 === 0 && s < road.length - 6) { stones(heart, 7, 10); jade(heart, 2, 2); }
