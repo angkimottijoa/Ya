@@ -1,6 +1,7 @@
 import { system, EquipmentSlot } from "@minecraft/server";
 import { CUSTOM_WEAPONS } from "./generated_weapons.js";
 import { rpgOn, RPG_WEAPONS, rpgPower } from "./rpg.js";
+import { balanceOf } from "./balance.js";
 
 // Only the Steel Blade uses the combat system for now; set true to include vanilla swords, axes and so on.
 const ALL_WEAPONS = false;
@@ -41,7 +42,7 @@ function classifyNow(player) {
   let base = CUSTOM_WEAPONS[item.typeId] ?? (ALL_WEAPONS ? vanilla(item.typeId) : null);
   if (!base && rpgOn()) {                       // an Arcania weapon: its damage per unit is the RPG attack power
     const r = RPG_WEAPONS[item.typeId];
-    if (r) return { cls: r.cls, dmg: rpgPower(player, item.typeId), fire: 0, item, shield: false, el: r.el, qi: r.qi, qiK: 0.35, rpg: true };
+    if (r) return { cls: r.cls, dmg: rpgPower(player, item.typeId) * balanceOf(r.cls).k, k: balanceOf(r.cls).k, fire: 0, item, shield: false, el: r.el, qi: r.qi, qiK: 0.35, rpg: true };
   }
   if (!base) return null;
   let dmg = base.dmg, fire = 0;

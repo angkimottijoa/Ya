@@ -5,6 +5,7 @@
 //   storm (Storm Blade)       - sparks jump to nearby foes; the art calls lightning down on everything in reach
 //   azure (Azure Dragon Spear) - the tide's water and the storm's lightning together; sneaking twice calls the Azure Dragon
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
+import { artPower } from "./balance.js";
 import { beastShock, spawn3d, crown } from "./spectacle.js";
 import { motes } from "./motes.js";
 import { MolangVariableMap } from "@minecraft/server";
@@ -503,7 +504,7 @@ function azureDragon(player, st, cur, h, th, base) {
  * last blow lands, and something that lingers or follows afterwards.
  */
 export function elementSkill(player, st, cur, h) {
-  const el = cur.w.el, th = ELEMENTS[el].palette[3], dim = player.dimension, base = cur.w.dmg;
+  const el = cur.w.el, th = ELEMENTS[el].palette[3], dim = player.dimension, base = artPower(cur.w, cur.artKind);
   if (cur.move.jujak) { vermilion(player, h, base, name => action(player, st, name, now())); return; }   // (the Ember Dagger's sneak-twice art: ten seconds of jump-blinks, jujak.js)
   if (cur.move.pursuit) { azurePursuit(player, st, h, base); return; }      // (청룡 연참: from foe to foe)
   if (cur.move.coil) { sfx(player, "bw.el_wave", 0.9, 0.8); sfx(player, "bw.el_swish", 1, 0.7); (CFG.COIL_STAGED ? azureCoil : azureFlow)(player, st, cur, h, base); return; }   // (the Azure Spear's art modifier + attack: water that goes where they go, flow.js)

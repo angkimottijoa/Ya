@@ -3,6 +3,7 @@
 // breaks up from one side to the other behind a white-hot edge, scattering flakes of ember, embers left hanging in the
 // air (tools/jujak.py) - and puts them a little way behind the nearest foe, facing its back, which is left dazed (with
 // none near, a dash ahead); and their blows come in a quick flurry while it burns.
+import { artPower } from "./balance.js";
 import { beastShock, spawn3d, emberFire, yawOf, colossus } from "./spectacle.js";
 import { motes, grand, blaze as blast_ } from "./motes.js";
 import { system, MolangVariableMap } from "@minecraft/server";
@@ -329,7 +330,7 @@ export function echo(player, cur, help) {
     const d = norm(V(c.x - at.x, 0, c.z - at.z));
     swing(dim, at, d, rnd(-0.6, 0.6));
     sfx(player, "bw.el_swish", 0.9, 1.3 + Math.random() * 0.3);
-    if (alive(foe)) strike(help, foe, at, Math.max(1, (cur.w?.dmg ?? 6) * 0.6));
+    if (alive(foe)) strike(help, foe, at, Math.max(1, (cur.w?.rpg ? artPower(cur.w, "art") : cur.w?.dmg ?? 6) * 0.6));
   }, hitT);
 }
 

@@ -4,6 +4,7 @@
 // settles - and every kind of blow is drawn its own way: a crescent for a cut, a spiral for a spin, a lance for a thrust.
 // Then each qi does what is its own: it stays, flies, comes back, bursts late, echoes, falls, runs along the ground.
 // What it strikes beyond the blade's own blow, it strikes here (help.deal: the same damage path as every element).
+import { artPower } from "./balance.js";
 import { MolangVariableMap } from "@minecraft/server";
 import { QI, SWINGS } from "./qi_data.js";
 import { qiShock, fling } from "./qi_shock.js";
@@ -194,7 +195,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
   const V = p => ({ x: r.x * p[0] + f.x * p[2], y: p[1], z: r.z * p[0] + f.z * p[2] });
   const st = strokeOf(s, cur), cut = cutOf(st), heavy = cur.isSkill || cur.move?.heavy, big = heavy ? 1.15 : 1;
   const len = q.len * Math.min(1.5, Math.max(0.75, cut.scale)) * big, at = W(cut.c);
-  const dmg = (cur.w.dmg ?? 7) * (cur.isSkill ? 1 : 0.6) * (cur.w.qiK ?? 1);
+  const dmg = (cur.isSkill ? artPower(cur.w, cur.artKind) || 7 : (cur.w.dmg ?? 7) * 0.6) * (cur.w.qiK ?? 1);
   const fwd = { x: f.x, y: 0, z: f.z };
   const strikeNear = (p, rad, k = 1, hit = null) => {
     for (const e of help.near(p, rad)) {

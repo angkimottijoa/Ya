@@ -96,6 +96,11 @@ PATCHES = [
      "  try { boss.addTag(\"b2_strike\"); } catch {}\n"
      "  try { p.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: boss }); } catch { try { p.applyDamage(amount); } catch {} }\n"
      "  try { boss.removeTag(\"b2_strike\"); } catch {}\n", 1),
+    # the old-table bosses' blows: a share of the player's health by the table's own weights, whatever the level (docs/balance.md)
+    ("scripts/bosses.js", "  const amount = Math.round(base * c.grade.dmg * lvMul * (c.st.enraged ? 1.2 : 1));\n",
+     "  const amount = globalThis.__boss2?.old?.(c, p, base) ?? Math.round(base * c.grade.dmg * lvMul * (c.st.enraged ? 1.2 : 1));\n", 1),
+    # a monster of another level than its kind's: its skill was raised for that three times over (base, grade, and once more when it lands)
+    ("scripts/mobs.js", "grade: { dmg: dmgXOf(e) } };", "grade: { dmg: mobDmg(m.lv) / mobDmg(lvOf(e)) } };", 1),
     # what a boss's blow finally costs: the table's "% of max HP" for v2 moves, and never more than 45% in one hit (80% over one ultimate)
     ("scripts/combat.js", "      const want = dodged ? 0 : damage * mul",
      "      let want = dodged ? 0 : damage * mul", 1),
@@ -294,38 +299,6 @@ def legacy(lv):
     return 100
 
 
-def boss_hp(lv):
-    """Dungeon boss health (docs 7.2.4): what a level-appropriate player deals per second x the fight's target length x 0.45 uptime."""
-    c = legacy(lv)
-    atk = 75 if lv < 32 else 115 if lv < 46 else 160
-    stat = 5 + 3.4 * (c - 1)
-    dps = atk * (1 + 3 * stat / (stat + 200)) * 1.8
-    secs = 60 if lv <= 10 else 75 if lv < 32 else 90 if lv < 40 else 150
-    return int(round(dps * secs * 0.45 / 10) * 10)
-
-
-def rescale_v2(bp):
-    """Bosses with a v2 definition fight on the new tempo, so their health follows the new formula (never below the original)."""
-    sdir = os.path.join(ADD, "bp", "scripts")
-    defs = "".join(open(os.path.join(sdir, f), encoding="utf-8").read() for f in sorted(os.listdir(sdir)) if f.startswith("boss2_defs"))
-    keys = re.findall(r'defineBoss2\("([a-z0-9_]+)"', defs)
-    table = open(os.path.join(bp, "scripts", "dboss_table.js"), encoding="utf-8").read()
-    rows = {r["key"]: r for r in json.loads(table[table.index("["):table.rindex("]") + 1])}
-    out = []
-    for key in keys:
-        r = rows.get(key)
-        if not r:
-            continue
-        path = os.path.join(bp, "entities", r["id"].split(":")[1] + ".json")
-        j = json.load(open(path, encoding="utf-8"))
-        h = j["minecraft:entity"]["components"]["minecraft:health"]
-        new = max(h["max"], boss_hp(r["lv"]))
-        out.append(f"{key} {h['max']}->{new}")
-        h["value"] = h["max"] = new
-        json.dump(j, open(path, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
-    return out
-
-
 def main():
     tmp = tempfile.mkdtemp(prefix="bw_arc_")
     try:
@@ -333,7 +306,7 @@ def main():
         unpack(os.path.join(ORIG, "Arcania_V12.319_bp.mcpack"), bp)
         unpack(os.path.join(ORIG, "Arcania_V12.319_rp.mcpack"), rp)
         patch_bp(bp)
-        hp = rescale_v2(bp)
+        import balance_mobs; hp = balance_mobs.apply(bp)      # (health and blows of monsters and bosses: tools/balance_mobs.py)
         bump(bp, "BP")
         merge_player(rp)
         merge_hud(rp)
@@ -355,7 +328,7 @@ def main():
             keep = os.path.join(ROOT, ".arcania_build")
             shutil.rmtree(keep, ignore_errors=True)
             shutil.copytree(tmp, keep)
-        print("v2 bosses:", ", ".join(hp))
+        print("balanced: %d monsters, %d bosses" % tuple(hp))
         print("joints:", jt)
         print(f"{len(PATCHES)} patches, {geos} weapon models re-parented, {len(rpg_weapon_ids())} Arcania weapons -> {out}")
     finally:

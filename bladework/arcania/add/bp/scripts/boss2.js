@@ -32,6 +32,20 @@ export function rawDamage(pct, lv) {
   const c = legacy(lv), hp = 100 + c * 50 + (3 + (c - 1)) * 40, def = Math.min(320, 100 + 2 * lv), dr = Math.min(0.75, def / (def + 740 + 2 * c));
   return Math.max(1, (pct / 100) * hp / (1 - dr) / 1.1);
 }
+/** A blow of a boss still on the old skill table: base (30 - 170 there) -> % of max health, the same at every level. Null for monsters. */
+const TABLE = [[10, 26, 7], [25, 48, 8], [37, 60, 9], [59, 70, 10], [85, 83, 11.5], [120, 112, 12.5]];      // level, what the dungeon table's blows average there, what such a blow should cost
+function old(c, p, base) {
+  if (!c?.boss || !c.def?.grade || String(c.def.key).startsWith("mob_") || !has(c.boss, "rpg_b2")) return null;
+  const lv = c.def.lv ?? 30; let pct = base * (isWorld(c.def) ? 0.21 : 0.18);
+  if (String(c.def.key).startsWith("db_")) {
+    let i = 1; while (i < TABLE.length - 1 && lv > TABLE[i][0]) i++;
+    const [a, r0, w0] = TABLE[i - 1], [b, r1, w1] = TABLE[i], u = Math.max(0, Math.min(1, (lv - a) / (b - a)));
+    pct = base / (r0 + (r1 - r0) * u) * (w0 + (w1 - w0) * u);
+  }
+  pct = Math.min(40, pct * (c.st?.enraged ? 1.15 : 1));
+  ST.get(c.boss.id)?.pct.set(p.id, { t: now(), pct });
+  return rawDamage(pct, lv);
+}
 const isWorld = (def) => ["divine", "calamity", "legendary"].includes(def.grade) && !String(def.key).startsWith("db_");
 
 function state(boss, def) {
@@ -382,5 +396,5 @@ function cap(boss, p, want, maxHp) {
 export function defineBoss2(key, spec) { SPEC.set(key, spec); }
 export const b2Specs = () => SPEC;
 export { hint, state as b2Init, strike, hitShape, inShape, flash, glide, face, posture, groggy, dirOf, angDiff, setAnim, lockBody, hpOf, tag, has, startMove, endMove };
-globalThis.__boss2 = { tick, hurt, cap, tell: tellOld, has: (key) => SPEC.has(key), state: (boss) => ST.get(boss.id) };
+globalThis.__boss2 = { tick, hurt, cap, old, tell: tellOld, has: (key) => SPEC.has(key), state: (boss) => ST.get(boss.id) };
 world.afterEvents.entityDie?.subscribe(({ deadEntity }) => { try { const b = ST.get(deadEntity.id); if (b) { const spec = SPEC.get(b.key); spec?.onDeath?.({ boss: deadEntity, def: b.def, spec, dim: deadEntity.dimension, b }, b); ST.delete(deadEntity.id); } } catch {} });

@@ -22,6 +22,7 @@ import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, ex
 import { stun } from "./status.js";
 import { mobHit, duelistsReact, duelistParry, isMobDodging } from "./mobs.js";
 import { artKey, spendKey } from "./defense.js";
+import { artPower } from "./balance.js";
 import { armAura, execCamera } from "./cinema.js";
 import { showLines } from "./overlay.js";
 import { rpgOn, markHit, rpgCrit, TITAN_UNIT } from "./rpg.js";
@@ -35,17 +36,44 @@ let dealing = false;
 const internal = new Map();
 export const isInternal = id => dealing || (internal.get(id) ?? -99) >= now() - 1;
 
+const lifeOf = e => { try { return e.isValid ? e.getComponent("minecraft:health")?.currentValue : undefined; } catch { return undefined; } };
+/**
+ * The game lets a foe be hurt only once in half a second (a second blow inside it is lost, or only its excess counts), so quick
+ * strings and arts of many cuts would do a fraction of what they show. What was lost is kept and dealt as one blow the moment
+ * the foe can be hurt again. Never against players; given up when it still does not land (a foe that cannot be hurt now).
+ */
+const OWED = new Map();                 // foe id -> { player, target, sum, level, tries }
+function owe(player, target, lost, amount, level, tries = 0) {
+  if (lost < amount * 0.05 || lost < 1 || !alive(target) || target.typeId === "minecraft:player") return;
+  const o = OWED.get(target.id);
+  if (o) { o.sum += lost; o.level = Math.max(o.level, level); o.player = player; return; }
+  if (OWED.size > 200) OWED.clear();
+  OWED.set(target.id, { player, target, sum: lost, level, tries });
+  after(10, () => {
+    const q = OWED.get(target.id); OWED.delete(target.id);
+    if (!q || q.tries > 1 || !alive(q.target) || !alive(q.player)) return;
+    const was = lifeOf(target); internal.set(target.id, now()); dealing = true; markHit(target, 1);
+    try { target.applyDamage(q.sum, { cause: EntityDamageCause.entityAttack, damagingEntity: q.player }); } catch { /* gone */ } finally { dealing = false; }
+    if (was !== undefined) owe(q.player, target, q.sum - Math.max(0, was - (lifeOf(target) ?? was)), q.sum, 1, q.tries + 1);
+  });
+}
 function scriptDamage(player, target, amount, from = null, parryCut = 1, level = 1) {
   if (internal.size > 256) internal.clear();
   internal.set(target.id, now());
   dealing = true; STRIKE.from = from; STRIKE.parryCut = parryCut;
   if (rpgOn()) {                                   // with the RPG pack: this hit is the whole damage (its listener skips tagged targets)
     markHit(target, level);
-    if (TITANS.has(target.typeId)) { const w = classify(player); if (w?.rpg && w.dmg > 0) amount *= TITAN_UNIT / w.dmg; }   // a giant is built for Bladework-sized blows
+    if (TITANS.has(target.typeId)) { const w = classify(player); if (w?.rpg && w.dmg > 0) amount *= TITAN_UNIT * (w.k ?? 1) / w.dmg; }   // a giant is built for Bladework-sized blows
     const c = rpgCrit();
     if (c > 1) { amount *= c; try { target.dimension.spawnParticle("minecraft:critical_hit_emitter", { ...target.location, y: target.location.y + 1 }); } catch { /* unloaded */ } }
   }
-  try { const hurt = target.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: player }); if (hurt) bloodDrink(player); return hurt; }
+  if (rpgOn() && target.typeId === "minecraft:player") amount = Math.min(amount, (target.getComponent("minecraft:health")?.effectiveMax ?? 1e9) * 0.35);      // (no duel is over in one blow)
+  try {
+    const was = rpgOn() ? lifeOf(target) : undefined, hurt = target.applyDamage(amount, { cause: EntityDamageCause.entityAttack, damagingEntity: player });
+    if (hurt) bloodDrink(player);
+    if (was !== undefined) owe(player, target, amount - Math.max(0, was - (lifeOf(target) ?? was)), amount, level);
+    return hurt;
+  }
   catch { return false; }
   finally { dealing = false; STRIKE.from = null; STRIKE.parryCut = 1; }
 }
@@ -300,7 +328,7 @@ function resolve(player, st, cur, hit, index) {
       if (lit) st.l3At = t; else tier = shownTier(st, tier, t);            // (an ignition is always shown for what it is)
       top = Math.max(top, tier);
     }
-    const dmg = cur.w.dmg * hit.mult * boost * trait * bonus, before = health(e)?.currentValue;
+    const dmg = (cur.isSkill ? artPower(cur.w, cur.artKind) : cur.w.dmg) * hit.mult * boost * trait * bonus, before = health(e)?.currentValue;
     scriptDamage(player, e, dmg, cur.from, cls.parryCut ?? 1, cur.exec ? 4 : Math.max(tier, cur.isSkill ? 3 : cur.move.heavy ? 2 : 1));
     if (lit) ignition(player, st, cur, alive(e) ? e : null, spot, dim0, lit, full, t);
     if (v5) struck ??= e;
@@ -515,12 +543,12 @@ function pickMove(player, st, w, t) {
   if (st.forceArt) {                                                     // sneaking twice with the Azure Dragon Spear: its art
     if (!st.free) st.gauge -= cls.cost; st.combo = 0;
     flash(st, "bw.skill." + (cls.artKey ?? w.el ?? w.cls), t, 40);
-    return { move: cls.art, isSkill: true };
+    return { move: cls.art, isSkill: true, artKind: "art" };
   }
   if (modifier && cls.skill && (st.free || st.gauge >= cls.cost)) {     // (free: the Codex option that lets every art be used without gauge)
     if (!st.free) st.gauge -= cls.cost; st.combo = 0;
     flash(st, "bw.skill." + (cls.rex ? w.cls : w.el ?? w.cls), t, 30);
-    return { move: cls.skill, isSkill: true };
+    return { move: cls.skill, isSkill: true, artKind: "skill" };
   }
   const v5 = !!cls.v5 && !blazing(player.id);
   if (v5 && cls.counter && st.dodgeAt > (st.counterAt ?? -999) && t - st.dodgeAt <= CFG.DODGE_LOCK + 6) {     // straight out of a dodge: the counter
@@ -569,10 +597,10 @@ export function startArt(player, st, w) {
 export function startDescent(player, st, w, t) {
   const cls = CLASSES[w.cls]; if (!cls?.descent || t < st.busyUntil || t < st.stunUntil || t < (st.descentUntil ?? 0) || (!st.free && st.gauge < cls.cost)) return false;
   if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;
-  if (cls.rex) { flash(st, `bw.skill.${w.cls}_fall`, t, 40); rexFall(player, st, w.cls, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true; }
-  if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 292; blackCollapse(player, st, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true; }
+  if (cls.rex) { flash(st, `bw.skill.${w.cls}_fall`, t, 40); rexFall(player, st, w.cls, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
+  if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 292; blackCollapse(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
   const tortoise = cls.descent === "tortoise"; flash(st, tortoise ? "bw.skill.tortoise_fall" : "bw.skill.azure_descent", t, 40);
-  (tortoise ? tortoiseFall : azureDescent)(player, st, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true;
+  (tortoise ? tortoiseFall : azureDescent)(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true;
 }
 
 /** Starts a move if the player is free to act. Returns the running move when one started this tick. */
@@ -631,12 +659,12 @@ export function startAttack(player, st, w) {
     if (alive(player) && st.cur === cur) tigerClaw(player, null, c.dist ?? 2.6, { ang: c.ang, size: c.size, y: c.y, quiet: i > 0 && move.claws[i - 1].t === c.t });
   }));
   if (move.shells) for (const c of move.shells) after(c.t, () => { if (alive(player) && st.cur === cur) shellBash(player, c); });      // (the Tortoise's Shield: plates of its shell thrown up by the blow)
-  if (cur.isSkill && move.rex) after(move.rexAt ?? 4, () => { if (alive(player)) rexArt(player, st, cur, elementHelp(player, cur, t), w.dmg); });      // (Rex's Masterworks, rex.js)
-  else if (cur.isSkill && move.hunt) after(6, () => { if (alive(player)) serpentHunt(player, st, cur, elementHelp(player, cur, t), w.dmg); });
-  else if (cur.isSkill && move.black) after(move.black === "hunt" ? 6 : 2, () => { if (alive(player)) (move.black === "hunt" ? blackHunt : blackSever)(player, st, cur, elementHelp(player, cur, t), w.dmg); });
-  else if (cur.isSkill && move.dome) after(12, () => { if (alive(player)) shellDome(player, st, cur, elementHelp(player, cur, t), w.dmg); });
-  else if (cur.isSkill && move.ambush) ambush(player, elementHelp(player, cur, t), w.dmg);
-  else if (cur.isSkill && move.apex) apex(player, elementHelp(player, cur, t), w.dmg);
+  if (cur.isSkill && move.rex) after(move.rexAt ?? 4, () => { if (alive(player)) rexArt(player, st, cur, elementHelp(player, cur, t), artPower(w, cur.artKind)); });      // (Rex's Masterworks, rex.js)
+  else if (cur.isSkill && move.hunt) after(6, () => { if (alive(player)) serpentHunt(player, st, cur, elementHelp(player, cur, t), artPower(w, cur.artKind)); });
+  else if (cur.isSkill && move.black) after(move.black === "hunt" ? 6 : 2, () => { if (alive(player)) (move.black === "hunt" ? blackHunt : blackSever)(player, st, cur, elementHelp(player, cur, t), artPower(w, cur.artKind)); });
+  else if (cur.isSkill && move.dome) after(12, () => { if (alive(player)) shellDome(player, st, cur, elementHelp(player, cur, t), artPower(w, cur.artKind)); });
+  else if (cur.isSkill && move.ambush) ambush(player, elementHelp(player, cur, t), artPower(w, cur.artKind));
+  else if (cur.isSkill && move.apex) apex(player, elementHelp(player, cur, t), artPower(w, cur.artKind));
   else if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));
   else if (blazing(player.id) && !cur.exec && !cur.frenzy) echo(player, cur, elementHelp(player, cur, t));   // (the Vermilion Bird: an echo strikes with them)
   else if (w.el === "tide" && !cur.exec) tideCurrent(player, t);          // every cut of the Tide Spear leaves a current behind
