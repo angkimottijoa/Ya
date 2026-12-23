@@ -11,7 +11,7 @@ from scipy.interpolate import PchipInterpolator
 from skimage.measure import points_in_poly
 from facade import ID, CROSS
 W,D=59,65; MX,MN,MS=3,3,12; NX,NY,NZ=W+2*MX,234,D+MN+MS
-GL=os.environ.get('GL','cyan_glass,cyan_glass,black_glass').split(','); BAND=os.environ.get('BAND','quartz'); SLOT=os.environ.get('SLOT','front')
+GL=os.environ.get('GL','cyan_glass,cyan_glass,blue_glass').split(','); BAND=os.environ.get('BAND','quartz'); SLOT=os.environ.get('SLOT','front')
 FL=[217.2,212.8,208.5,204.1,199.8,195.4,191.1,186.8,182.4,178.1,173.8,169.5,165.2,160.9,156.6,152.3,148.0,143.8,139.5,135.2,130.9,126.5,122.2,118,113.7,109.4,105.1,100.7,96.4,92]
 LOW=[84.8,77,71.5,66.2,61,55.8,50.8,45.7,40.6,35.6,30.6,25.6,20.5,16.5,12]
 FINS={  # (metres from the left edge seen from outside, first storey, last storey), storeys counted from the top
@@ -48,23 +48,31 @@ def er(m,n=1): return ndimage.binary_erosion(m,CROSS,iterations=n)
 def di(m,n=1): return ndimage.binary_dilation(m,CROSS,iterations=n)
 def curve(y,pts): p=np.array(sorted(pts)); return float(PchipInterpolator(p[:,0],p[:,1])(np.clip(y,p[0,0],p[-1,0])))     # one smooth curve
 # widths of the louvred corners along each front, (height, metres from the corner)
-NWn=[(91,7.4),(76,9.6),(61,13.4),(47,19.6),(34,28),(22,37)]
-NWw=[(91,10),(76,9.5),(61,6.8),(45,4),(22,1.6)]
-NEn=[(44,0),(42.5,3.2),(39,6.6),(33,10.2),(22,16)]; NEe=[(44,0),(42.5,2.6),(39,5),(33,8),(22,12)]
+NWn=[(91,5.6),(80,6.4),(70,7.8),(60,10.2),(50,14),(41,19.4),(33,26),(27,32.4),(22,39)]
+NWw=[(91,10),(80,9.8),(68,8.8),(55,6.6),(40,3.6),(22,1.6)]
+NEn=[(44,0),(43.6,3.4),(42.2,6.2),(39,8.6),(34,10.8),(28,13.6),(22,18)]; NEe=[(44,0),(43.6,2.8),(42.2,4.8),(39,6.6),(33,8.6),(22,12)]
+def quads(u,y,pts):
+    """quarters of the cell (u, y) that lie beyond the curve, i.e. in the front: lower near, lower far, upper near, upper far"""
+    a,b=curve(y+.25,pts),curve(y+.75,pts); return u+.25>=a,u+.75>=a,u+.25>=b,u+.75>=b
 def scramble():
     G=np.zeros((NX,NY,NZ),np.uint8); I=ID
     def lay(m,y,k): G[:,y][m]=I[k] if k else 0
     rows=sorted({int(round(v))-1 for v in FL+LOW}); LINE=set(rows)
     # ---- the plan of every storey: the box minus the two louvred corners, which come forward storey by storey towards the ground
     M={}; ZONE={}
+    STEP=[]                                                                    # stairs that halve the steps of the curves
     for y in range(0,222):
         c=np.zeros_like(BOX); zn=np.zeros(BOX.shape,np.uint8)
         if 22<=y<91:                                                         # both corners lie a little behind the fronts, so the curve is one clean shadow line
-            n,w=curve(y,NWn),curve(y,NWw); q=4 if y>=78 else 3 if y>=62 else 2 if y>=44 else 1
-            c|=(X+.5<n)&(Z<q)|(Z+.5<w)&(X<q); zn[(X+.5<n)&(Z<q+3)|(Z+.5<w)&(X<q+3)]=1
+            q=4 if y>=80 else 3 if y>=66 else 2 if y>=48 else 1
+            for u,v,p,d in ((X,Z,NWn,0),(Z,X,NWw,2)):
+                k=quads(u,y,p); t=sum(a.astype(int) for a in k); o=(u>=0)&(t<3); c|=o&(v<q); zn[o&(v<q+3)&(v>=0)]=1
+                STEP+=[(y,(t==3)&(v==0)&~k[0],f'arch_dark{d}'),(y,(t==3)&(v==0)&~k[2],f'qst_dark{d}')]
         if 22<=y<44:
-            n,e=curve(y,NEn),curve(y,NEe); xe=W-1-X
-            c|=(xe+.5<n)&(Z<1)|(Z+.5<e)&(xe<1); zn[(xe+.5<n)&(Z<4)|(Z+.5<e)&(xe<4)]=2
+            xe=W-1-X
+            for u,v,p,d in ((xe,Z,NEn,1),(Z,xe,NEe,2)):
+                k=quads(u,y,p); t=sum(a.astype(int) for a in k); o=(u>=0)&(t<3); c|=o&(v<1); zn[o&(v<4)&(v>=0)]=2
+                STEP+=[(y,(t==3)&(v==0)&~k[0],f'arch_dark{d}')]
         if 85<=y<90: c|=(X<4)|(X<17)&(Z>D-4)                                    # the open storey under the offices
         M[y]=BOX&~c; ZONE[y]=zn
     slot={}
@@ -77,20 +85,22 @@ def scramble():
     low={'N':{84:(0,40),76:(0,30),71:(0,24),65:(0,14)},'S':{84:(3,51),76:(3,46),71:(3,41),65:(3,36),60:(3,32),55:(12,27),50:(17,24)},
          'E':{84:(12,61),76:(20,61),71:(28,61),65:(43,61)},'W':{84:(10,62),76:(12,62),71:(11,62),65:(10,62),60:(8,62)}}
     for y in range(0,222):
-        m=M[y]; r0=m&~er(m); r1=er(m)&~er(m,2); r2=er(m,2)&~er(m,3); r3=er(m,3)&~er(m,4); z=ZONE[y]
+        m=M[y]; r0=m&~er(m); r1=er(m)&~er(m,2); r2=er(m,2)&~er(m,3); r3=er(m,3)&~er(m,4); r4=er(m,4)&~er(m,5); z=ZONE[y]
         lay(r0,y,GL[0]); lay(r1,y,GL[1]); lay(r2,y,GL[2])
         # behind the outer glass: a layer of iron trapdoors and chains as slim mullions, then two more layers of glass
         scr=(22<=y<=51)&((Z<4)|(X>W-5)&(Z<12)); det=(z==0)&(y>5)&(y<213)&~scr
-        lay(r1&det,y,None); lay(r2&det,y,GL[1]); lay(r3&(z==0)&(y>5)&(y<213),y,GL[2])
+        lay(r1&det,y,None); lay(r2&det,y,GL[1]); lay(r4&(z==0)&(y>5)&(y<213),y,GL[2])                       # r3 stays empty: the depth between the panes
         for s,(f,u) in side.items():
             q=r1&det&{'N':Z<=5,'S':Z>=D-6,'E':X>=W-6,'W':X<=5}[s]&(G[:,y]==0)
-            if y in LINE or y+2 in LINE: lay(q,y,'plate')                                          # two thin lines per storey, seen through the glass
+            if y in LINE: lay(q,y,'plate')                                                         # a thin bright line at every floor, a darker band under it
+            elif y+1 in LINE: lay(q,y,'gray_glass')
         for s,(f,u) in side.items():
             f=f&r0&(z==0); lim=ends[s] if y>90 else low[s].get(y)
             b1={'N':np.roll(f,1,1),'S':np.roll(f,-1,1),'E':np.roll(f,-1,0),'W':np.roll(f,1,0)}[s]&r1
+            if y in LINE and y<91 and lim: lay(b1&(u>=lim[0])&(u<=lim[1]),y,'white_glass')            # soft light bands of the shopping floors
             for x in slot.get((s,y),()):                                                            # the black slots: a mullion that turns black
                 t=x-(x-1)%3 if (x-1)%3<2 else x+1
-                o={'N':np.roll(f,-1,1),'S':np.roll(f,1,1),'E':np.roll(f,1,0),'W':np.roll(f,-1,0)}[s]; lay(o&(u==t),y,'black_pane')
+                o={'N':np.roll(f,-1,1),'S':np.roll(f,1,1),'E':np.roll(f,1,0),'W':np.roll(f,-1,0)}[s]; lay(o&(u==t),y,'black_pane'); lay(b1&(u==t),y,'black_glass')
         if y>=217: lay(r0,y,'cyan_glass'); lay(r1,y,'gray_glass'); lay(r2,y,'black_glass')
         # louvred corners: grey glass, a pale floor line, slim louvres that fan out along the curve
         s=z>0
@@ -98,9 +108,9 @@ def scramble():
         if y in LINE: lay(r1&s,y,'plate')
         out=BOX&~m; op=BOX&~M[max(y-1,0)]
         if 22<=y<91:
-            wl=r0&(z==0)&((Z==0)|(X==0)|(X==W-1)); lay(wl&di(out|op&(y>22))&~((y>=85)&(X<5)&(Z>7)),y,'gray_concrete')      # the curve itself: one unbroken dark line
+            wl=r0&(z==0)&((Z==0)|(X==0)|(X==W-1)); lay(wl&di(out|op&(y>22))&~((y>=85)&(X<5)&(Z>7)),y,'polished_deepslate')      # the curve itself: one unbroken dark line
             hz=m&s; fr=BOX&~m
-            lay(fr&np.roll(hz,-1,1)&(X%2==1),y,'light_gray_pane'); lay(fr&(np.roll(hz,-1,0)|np.roll(hz,1,0))&~np.roll(hz,-1,1)&(Z%2==1),y,'light_gray_pane')
+            hf=np.roll(hz,-1,1); lay(fr&hf&(X%2==1),y,'light_gray_pane'); lay(fr&(np.roll(hz,-1,0)|np.roll(hz,1,0))&~hf&(Z%2==1),y,'light_gray_pane')   # straight louvres, cut off by the curve
         # the screen on the north front, wrapped round the north-east corner
         if 22<=y<51:
             sc=r0&(z==0)&((Z==0)|(X==W-1)&(Z<9)); pl=sc&~di(out&(z>0))
@@ -110,13 +120,15 @@ def scramble():
     # ledges and soffits where the plan changes
     for y in range(22,221):
         up=M[y]&~M[y+1]; dn=M[y+1]&~M[y]
-        up&=~(ZONE[y]>0)&(G[:,y]!=I['gray_concrete'])
+        up&=~(ZONE[y]>0)&(G[:,y]!=I['polished_deepslate'])
         if up.any(): lay(up,y,'polished_deepslate')
         dn&=G[:,y+1]==0
         if dn.any() and y+1>=36: lay(dn&(G[:,y+1]==0),y+1,'gray_concrete')
     lay(M[21]&~M[22],21,'polished_andesite')
     for y in rows:                                                            # floor slabs behind the glass
-        if 6<y<212: k=er(M[y],4)&(G[:,y]==0)&((Z>22)|(y<21)|(y>52)); lay(k,y,'smooth_stone')
+        if 6<y<212: k=er(M[y],5)&(G[:,y]==0)&((Z>22)|(y<21)|(y>52)); lay(k,y,'smooth_stone')
+    for y,m,k in STEP:
+        if y<85: lay(m&M[y],y,k)
     # ---- the open storey: dark back wall, columns
     for y in range(85,90):
         m=M[y]; b=(m&~er(m))&((X==4)|(Z==D-5)&(X<17)); lay(b&(ZONE[y]==0),y,'gray_concrete')
@@ -162,13 +174,13 @@ def scramble():
         for y in range(lo,hi): lay(o&(X==u),y,'post_gray')
     for a,b,lo,hi in ((40,52,12,26),(12,16,12,22)):
         for y in range(lo,hi):
-            lay(f&(X>=a)&(X<=b),y,'light_blue_glass'); e=f&((X==a)|(X==b)|((X>=a)&(X<=b)&(y in(lo,hi-1)))); lay(e,y,'smooth_stone')
+            lay(f&(X>=a)&(X<=b),y,'cyan_glass'); e=f&((X==a)|(X==b)|((X>=a)&(X<=b)&(y in(lo,hi-1)))); lay(e,y,'smooth_stone')
             lay((Z==D-2)&(X>a)&(X<b),y,'light_gray_glass')
     for y in range(6,22):                                                       # the glass front behind the station: slim uprights
         pass
     # ---- street level: east lobby, canopy and the deck on the south side
     for y in range(0,6):
-        lay(BOX&~er(BOX)&(X>0),y,'light_blue_glass' if 0<y<5 else 'polished_deepslate' if y==0 else 'smooth_stone')
+        lay(BOX&~er(BOX)&(X>0),y,'cyan_glass' if 0<y<5 else 'polished_deepslate' if y==0 else 'smooth_stone')
         lay(BOX&(X==W-1)&(Z%8==4),y,'polished_andesite'); lay(BOX&(Z==0)&(X%8==3),y,'polished_andesite')
     lay(er(BOX),0,'smooth_stone'); lay(er(BOX,3),5,'smooth_stone')
     deck=(Z>=D)&(Z<D+9)&(X>=9)&(X<W+2)&~((X-(W-7))**2+(Z-(D))**2>81)|(Z>=D)&(Z<D+9)&(X>=9)&(X<=W-7)
@@ -178,11 +190,11 @@ def scramble():
     can=(Z>=D)&(Z<D+4)&(X>=12)&(X<W); lay(can,11,'quartz')
     for x0 in range(14,58,10):
         for y in range(6,11): lay((X==x0)&(Z==D+2),y,'post_gray')
-    for y in range(6,11): lay(f&(X>=12)&(X<W-1),y,'light_blue_glass'); lay(f&(X>=12)&((X-12)%6==0),y,'smooth_stone'); 
+    for y in range(6,11): lay(f&(X>=12)&(X<W-1),y,'cyan_glass'); lay(f&(X>=12)&((X-12)%6==0),y,'smooth_stone'); 
     for y in range(6,9): lay(f&np.isin(X,[33,34,35,45,46,47]),y,None)
     # ---- slim mullions in front of all glass, every third metre, from the station to the roof
     for y in range(6,222):
-        w0=np.isin(G[:,y],[I[GL[0]],I['light_gray_glass']])&BOX&(ZONE[y]==0)
+        w0=np.isin(G[:,y],[I[GL[0]],I['light_gray_glass'],I['polished_deepslate']])&BOX&(y>5)&(ZONE[y]==0)
         for f,d,ax,c in ((Z==0,-1,1,W-1-X),(Z==D-1,1,1,X),(X==W-1,1,0,D-1-Z),(X==0,-1,0,Z)):
             o=np.roll(w0&f,d,ax)&(c%3==1)&(G[:,y]==0)
             if y>=213: o&=~((X<27)&(Z<33))
