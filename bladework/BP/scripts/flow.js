@@ -91,7 +91,7 @@ export class Stream {
     let az = this.az ?? Math.atan2(w.z, w.x); const seen = Math.atan2(w.z, w.x); let t = seen - az; while (t > Math.PI) t -= TAU; while (t < -Math.PI) t += TAU;
     const far = Math.abs(t) > 1.7 && Math.abs(el) > 0.9;                                  // (gone over the top: it is upside down now, not turned about)
     if (this.az === undefined) az = seen; else if (!far) az += t * Math.min(1, Math.max(0, (h - 0.08) * 2.2));
-    this.bank = (this.bank ?? 0) + (Math.max(-38, Math.min(38, t * 57.3 * 2.6)) - (this.bank ?? 0)) * (this.leans ?? 0.13);
+    this.bank = (this.bank ?? 0) + (Math.max(-(this.banks ?? 38), Math.min(this.banks ?? 38, t * 57.3 * 2.6)) - (this.bank ?? 0)) * 0.13;
     this.az = az; this.el = el;
   }
   /** The bends (degrees a joint) at KEYS points down the body that lay it, as nearly as can be, along the way it has come. */
@@ -116,7 +116,7 @@ export class Stream {
     try { this.ent.teleport(this.head, { rotation: { x: 0, y: 0 } }); } catch { this.ent = null; return; }
     this.pitch = Math.max(-90, Math.min(90, -this.el * 57.3));
     this.set("bw:yaw", yaw); this.set("bw:pitch", this.pitch); this.set("bw:size", this.size); this.set("bw:emerge", Math.min(99, this.emerge));
-    if (this.dragon) this.set("bw:gape", this.gape); if (this.swim) this.set("bw:bank", this.bank);
+    if (this.dragon) this.set("bw:gape", this.gape); if (this.swim) { this.set("bw:bank", this.bank); this.rush = (this.rush ?? 0) + (Math.max(0, Math.min(1, (this.step - 1.1) / 1.5)) - (this.rush ?? 0)) * 0.25; this.set("bw:rush", this.rush); }      // (its legs trail, the harder it flies)
     if (this.hist.length > 1) this.bends().forEach(([k, q], j) => { this.set(`bw:k${j}`, k); this.set(`bw:q${j}`, q); });
   }
   remove() { try { if (alive(this.ent)) this.ent.remove(); } catch { /* gone */ } this.ent = null; }

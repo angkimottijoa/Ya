@@ -1191,6 +1191,7 @@ write(os.path.join(BP, "entities", "azure_dragon.json"), {"format_version": "1.2
                                    "bw:coil": {"type": "float", "range": [-20.0, 20.0], "default": 0.0, "client_sync": True},
                                    "bw:sway": {"type": "float", "range": [0.0, 3.0], "default": 1.0, "client_sync": True},
                                    "bw:gape": {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True},
+                                   "bw:rush": {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True},
                                    "bw:emerge": {"type": "float", "range": [0.0, 99.0], "default": 99.0, "client_sync": True},
                                    "bw:flat": {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True},
                                    **{f"bw:k{j}": {"type": "float", "range": [-30.0, 30.0], "default": 0.0, "client_sync": True} for j in range(7)},

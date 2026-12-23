@@ -505,7 +505,7 @@ def smooth(props, rate=15):
         v, q = f"variable.{p}", f"query.property('bw:{p}')"; was = f"({v} ?? {q})"
         out.append(f"{v} = {was} + math.min_angle({q} - {was}) * variable.ease;" if p in ("yaw", "roll") else f"{v} = {was} + ({q} - {was}) * variable.ease;")
     return out
-AZURE_SMOOTH = ["yaw", "pitch", "bank", "size", "gape", "emerge"] + [f"{c}{j}" for c in "kq" for j in range(7)]
+AZURE_SMOOTH = ["yaw", "pitch", "bank", "size", "gape", "emerge", "rush"] + [f"{c}{j}" for c in "kq" for j in range(7)]
 def animation():
     azure = NAME != "water_dragon"                              # (variable.*: the properties, eased frame by frame - SMOOTH below)
     bones = {"dragon": {"rotation": ["variable.pitch" if azure else "query.property('bw:pitch')", "variable.yaw - query.body_y_rotation" if azure else 0, 0], "scale": "variable.size" if azure else "query.property('bw:size')"},
@@ -548,8 +548,9 @@ def animation():
         for k in range(3): bones[f"whisker{n}{k}"] = {"rotation": [f"math.sin(query.life_time * 260 - {k * 70}) * 8", f"math.cos(query.life_time * 220 - {k * 65}) * {'-' if n == 'R' else ''}10", 0]}
         bones[f"ear{n}"] = {"rotation": [0, f"math.sin(query.life_time * 330) * {'-' if n == 'R' else ''}8", 0]}
         for leg in ("F", "H"):
-            bones[f"leg{leg}{n}"] = {"rotation": [f"math.sin(query.life_time * 190 - {60 if leg == 'H' else 0}) * 9", 0, 0]}
-            bones[f"shin{leg}{n}"] = {"rotation": [f"math.sin(query.life_time * 190 - {100 if leg == 'H' else 40}) * 7", 0, 0]}
+            trail = lambda a: f" * (1 - 0.7 * variable.rush) + {a} * variable.rush" if azure else ""      # (flying hard, its legs lie back along it)
+            bones[f"leg{leg}{n}"] = {"rotation": [f"math.sin(query.life_time * 190 - {60 if leg == 'H' else 0}) * 9{trail(44)}", 0, 0]}
+            bones[f"shin{leg}{n}"] = {"rotation": [f"math.sin(query.life_time * 190 - {100 if leg == 'H' else 40}) * 7{trail(24)}", 0, 0]}
     for layer, count in MANE:
         for k in range(count): bones[f"mane{layer}_{k}"] = {"rotation": [f"math.sin(query.life_time * 380 - {k * 47 + layer * 90}) * 5", f"math.cos(query.life_time * 340 - {k * 53}) * 5", 0]}
     for k in range(TAILS): bones[f"tail{k}"] = {"rotation": [f"math.sin(query.life_time * 300 - {k * 40}) * 8", f"math.cos(query.life_time * 260 - {k * 33}) * 6", 0]}
