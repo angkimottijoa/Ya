@@ -40,9 +40,9 @@ export function blackThunder(player, st, cur, h, base) {
     }
     if (k === 11) { st.busyUntil = Math.max(st.busyUntil, now() + 10); plant(player, 8); }
     if (k === STRUCK) {                                              // (all of it at once)
-      const l = player.location, far = [...passed.values()].filter(alive).slice(0, 7), at = far.length ? far.map(e => onGround(dim, e.location)) : [0.25, 0.6, 0.95].map(u => onGround(dim, add(from, sub(l, from), u)));
+      const l = player.location, far = [...passed.values()].filter(alive).slice(0, 7), at = far.map(e => onGround(dim, e.location)), hits = at.length; for (const u of [0.95, 0.65, 0.35, 0.08]) { const q = onGround(dim, add(add(from, sub(l, from), u), { x: -f.z, y: 0, z: f.x }, rnd(-1.8, 1.8))); if (at.length < 5 && at.every(o => len(sub(o, q)) > 2.2)) at.push(q); }      // (on every foe that was passed, and along the way between them)
       sfx(player, "bw.el_zap", 1, 0.45); sfx(player, "bw.clash", 1, 0.3); boom(dim, at[0], 0.5); shake(player, 1.0, 0.45);
-      at.forEach((p, i) => after(1 + i, () => { if (live()) bolt(player, dim, p, 0.75, 4); }));
+      at.forEach((p, i) => after(1 + i, () => { if (live()) bolt(player, dim, p, i < hits ? 1.0 : 0.8, i < hits ? 5 : 3.5); }));
       const done = new Set(); for (const p of at) for (const e of h.near({ ...p, y: p.y + 1 }, 3)) if (alive(e) && !done.has(e.id)) { done.add(e.id); h.deal(e, base * (passed.has(e.id) ? 2.6 : 1.4)); const o = away(e, p); after(1, () => { if (alive(e)) hurl(e, o, 0.35, 0.6); }); }
       return;
     }

@@ -113,7 +113,10 @@ SETS = {
   "rb": lambda k, f: [lambda: F.ink(F.draw(0, f, BLOOD), BLOOD[0], 70), lambda: F.ink(F.draw(1, f, BLOOD), BLOOD[0], 70), lambda: crystals(f, BLOOD, [(118, 0.60, 0.16, (-0.24, 0.0)), (64, 0.86, 0.22, (0.08, 0.02))], 21), lambda: _sea(BLOOD, M.scale, f), lambda: chip(f, BLOOD, 7, CHIP), lambda: F.ink(F.draw(5, f, BLOOD), BLOOD[0], 70), lambda: slash(f, BLOOD), lambda: F.draw(7, f, ASH)][k](),
 }
 BLACK = h_("08050f", "1a1230", "2e2152", "522684", "844eba", "d2b2ec", "f4eafb"); GLOOM = bank("6e52a0", "4d387e", "38285e", "281c46", "1a1230", "110b20", "08050f")
-SETS["jb"] = lambda k, f: [lambda: F.draw(0, f, BLACK), lambda: _sea(BLACK, M.scale, f), lambda: crystals(f, BLACK, [(118, 0.60, 0.16, (-0.24, 0.0)), (64, 0.86, 0.22, (0.08, 0.02))], 21), lambda: _sea(BLACK, M.scale, f), lambda: chip(f, BLACK[[0, 1, 1, 2, 3, 4, 5]], 7, CHIP), lambda: F.draw(5, f, BLACK), lambda: slash(f, BLACK), lambda: F.draw(7, f, GLOOM)][k]()      # (the Black Dragon's: heukryong.js)
+def lamella(f):
+    """One of its scales: the sea's, with no gold on it."""
+    a = _sea(BLACK, M.scale, f).copy(); c = a[..., :3].astype(int); g = (c[..., 0] > c[..., 2] + 20) & (a[..., 3] > 0); l = c.sum(-1); a[g, :3] = BLACK[np.digitize(l[g], (330, 480)) + 3]; return a
+SETS["jb"] = lambda k, f: [lambda: F.draw(0, f, BLACK), lambda: F.draw(1, f, BLACK), lambda: crystals(f, BLACK, [(118, 0.60, 0.16, (-0.24, 0.0)), (64, 0.86, 0.22, (0.08, 0.02))], 21), lambda: lamella(f), lambda: chip(f, BLACK[[0, 1, 1, 2, 3, 4, 5]], 7, CHIP), lambda: F.draw(5, f, BLACK), lambda: slash(f, BLACK), lambda: F.draw(7, f, GLOOM)][k]()      # (the Black Dragon's: heukryong.js)
 def sheet(n):
     o = np.zeros((C * KINDS, C * FR, 4), np.uint8)
     for k in range(KINDS):
