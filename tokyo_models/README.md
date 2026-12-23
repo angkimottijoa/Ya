@@ -61,3 +61,9 @@ Needs `bpy`, `lxml`, `numpy`, `scipy`, `scikit-image`, `pillow`, `pynbt`, `mapbo
 
 3D city model data: Project PLATEAU, Ministry of Land, Infrastructure, Transport and Tourism of Japan
 (https://www.mlit.go.jp/plateau/), used under the PLATEAU site policy (CC BY 4.0 compatible). Credit the source when you publish derived work.
+
+## Umeda Sky Building (Osaka), Blender
+
+`umeda/build.py <file.skp> <out>` refines a SketchUp model of the building: arcs drawn with a few straight edges become real curves, corners get
+a small round, and the low resolution pictures are redrawn as sharp glass, panel and truss materials. `umeda/skp.py` reads the .skp directly, no
+SketchUp needed. The source model is not part of this repository, and the Google Earth terrain and picture inside it are left out.
