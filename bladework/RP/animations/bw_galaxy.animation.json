@@ -316,7 +316,7 @@
      "scale": "1 + 0.08 * math.sin(query.life_time * 400)"
     },
     "root": {
-     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.000) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.300, 0, 1))) * (1 - math.clamp((query.life_time - 3.000) / 0.350, 0, 1) * math.clamp((query.life_time - 3.000) / 0.350, 0, 1)))"
+     "scale": "math.max(0.001, (1 - (1 - math.clamp((query.life_time - 0.000) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.300, 0, 1)) * (1 - math.clamp((query.life_time - 0.000) / 0.300, 0, 1))) * 1)"
     },
     "facing": {
      "rotation": [

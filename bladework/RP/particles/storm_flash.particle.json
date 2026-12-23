@@ -43,8 +43,8 @@
      ]
     },
     "size": [
-     "3.2 + variable.particle_random_1 * 2.6",
-     "3.2 + variable.particle_random_1 * 2.6"
+     "3.2+variable.particle_random_1*2.6",
+     "3.2+variable.particle_random_1*2.6"
     ]
    },
    "minecraft:particle_appearance_tinting": {

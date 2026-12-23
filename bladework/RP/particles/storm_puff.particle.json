@@ -52,8 +52,8 @@
      ]
     },
     "size": [
-     "(2.8 + variable.particle_random_1 * 3.4) * (0.6 + math.sin(variable.particle_age/variable.particle_lifetime * 90) * 0.5)",
-     "(2.8 + variable.particle_random_1 * 3.4) * (0.6 + math.sin(variable.particle_age/variable.particle_lifetime * 90) * 0.5)"
+     "(2.8+variable.particle_random_1*3.4)*(0.6+math.sin(variable.particle_age/variable.particle_lifetime*90)*0.5)",
+     "(2.8+variable.particle_random_1*3.4)*(0.6+math.sin(variable.particle_age/variable.particle_lifetime*90)*0.5)"
     ]
    },
    "minecraft:particle_appearance_tinting": {
