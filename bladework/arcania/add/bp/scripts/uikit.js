@@ -9,12 +9,11 @@ export const bare = (t) => turn({})(t).replace(/§./g, ""), soft = turn(SOFT), i
 /** string or RawMessage, every written part of it through f */
 export const each = (v, f) => typeof v === "string" ? f(v) : Array.isArray(v?.rawtext) ? { ...v, rawtext: v.rawtext.map((x) => each(x, f)) } : typeof v?.text === "string" ? { ...v, text: f(v.text) } : v;
 export const plain = (t) => String(typeof t === "string" ? t : (t?.rawtext ?? []).map((x) => x.text ?? "").join("")).replace(/§./g, "").replace(/^(?:\[[A-Z0-9_]+\])+/, "").trim();
-const wide = (s) => { let n = 0; for (const c of s) n += c > "ᄀ" ? 2 : 1; return n; };
 /** a button's words */
 export const label = (v) => {
   if (typeof v !== "string") return each(v, (t) => t.replace(/§./g, ""));
   let t = v.replace(/§./g, "").replace(/\s*\n\s*/g, " ").trim();
-  if (wide(t) > 20) { const s = t.replace(/\s*[(（][^()（）0-9]*[)）]\s*$/, ""); if (s) t = s; }
+  const s = t.replace(/\s*[(（](?![^()（）]*(?:없음|부족|불가|잠김|대기|전부|처음부터|초기화))[^()（）0-9]*[)）]\s*$/, ""); if (s) t = s;      // (a price, a number or what will be lost stays)
   return t;
 };
 export const isClose = (t) => /^[×✕✖]?\s*닫기$/.test(plain(t));
@@ -41,3 +40,13 @@ export const stage = (id, key) => { const l = LAST.get(id), now = Date.now(); co
 export const leave = (id) => { const l = LAST.get(id); if (l) l.end = Date.now(); if (LAST.size > 60) for (const [k, v] of LAST) if (v.end && Date.now() - v.end > 60000) LAST.delete(k); };
 /** the line of chips: on a narrow screen its end is lost, so what belongs to this window stands before what is always the same */
 export const chips = (list) => { const w = (c) => /\/star$/.test(c.icon ?? "") ? 3 : /\/nstar$/.test(c.icon ?? "") ? 2 : /\/(?:level|gold)$/.test(c.icon ?? "") ? 0 : 1; return list.length < 4 ? list : [...list].sort((a, b) => w(a) - w(b)); };
+/** only the first sentence */
+export const first = (t) => { const m = /^[^\n]*?[.!?。](?=\s|$)/.exec(String(t ?? "")); return (m ? m[0] : String(t ?? "")).replace(/\.$/, ""); };
+/** never more than one empty line, none at the end */
+export const tidy = (v) => {
+  if (typeof v === "string") return v.replace(/\n{3,}/g, "\n\n").trimEnd();
+  if (!Array.isArray(v?.rawtext)) return v;
+  let run = 9; const out = v.rawtext.map((x) => { if (typeof x?.text !== "string") { run = 0; return x; } let t = ""; const seen = x.text.split(/(§.)/); for (const s of seen) { if (/^§.$/.test(s)) { t += s; continue; } for (const c of s) { if (c === "\n") { if (++run <= 2) t += c; } else { if (c !== " ") run = 0; t += c; } } } return { ...x, text: t }; });
+  const l = out[out.length - 1]; if (typeof l?.text === "string") out[out.length - 1] = { ...l, text: l.text.trimEnd() };
+  return { ...v, rawtext: out };
+};
