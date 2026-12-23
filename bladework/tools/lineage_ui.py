@@ -1,0 +1,124 @@
+"""Line Age's windows, laid out anew (JSON UI). The scripts still send the same marked buttons ([I] item, [T] tab, [C] chip, [S] head, [A] action, [ON] chosen, [R1-5] rarity ...),
+so every menu of the add-on - the player's, the shops', the maker's tools - goes through ONE window here instead of the seven that were all built each time a form opened.
+  Always in the same place: X top right ([CLOSE]), back top left ([BACK]), tabs left, the list in the middle, what is chosen on the right with its buttons at the bottom."""
+import json, os, re, shutil
+import lineage_ui_art as art, lineage_ui_icons as icons
+T = "textures/ui/bwl/"; COLL = "form_buttons"
+RS = [f"[R{k}]" for k in range(1, 6)]; QS = ["[Q0]", "[Q1]", "[Q2]", "[Q3]", "[Q4]", "[QF]", "[QE]", "[QG]"]; HOMES = ["[HOME_" + k + "]" for k in ("HEAD", "CHEST", "LEGS", "FEET", "WEAPON", "ARTIFACT")]
+WITH = {"[T]": ["[ON]"], "[C]": ["[SM]"], "[I]": ["[ON]", *RS, *QS], "[S]": ["[P]"], "[A]": ["[PRI]", "[DNG]"], "[FL]": ["[ON]"], "[FR]": ["[ON]"], "[FT]": ["[OK]"], "gear": ["[I]", "[ON]", *RS, *HOMES]}      # the marks that can stand before a line's words (each one is a sum to do for every label: only those that can be there)
+FLAGS = [f"[RPG:{m}]" for m in "GHLQDJKF"] + ["[GEAR_INFO]", "[HOME]", "[BT]"]
+def minus(v, words):
+    for w in words: v = f"({v} - '{w}')"
+    return v
+IVORY, SOFT, DARK, OCHRE = [.95, .91, .82], [.70, .74, .74], [.15, .13, .13], [.90, .72, .44]
+def at(a, x=0, y=0): return {"anchor_from": a, "anchor_to": a, "offset": [x, y]}
+def pic(t, size, a="center", x=0, y=0, layer=1, **k): return {"type": "image", "texture": t if t.startswith(("$", "textures")) else T + t, "size": size, **at(a, x, y), "layer": layer, **k}
+def panel(size, kids, a="top_left", x=0, y=0, layer=1, **k): return {"type": "panel", "size": size, **at(a, x, y), "layer": layer, "controls": kids, **k}
+TXT = {"binding_name": "#form_button_text", "binding_type": "collection", "binding_collection_name": COLL}
+TITLE = {"binding_name": "#title_text"}
+def view(src, to="#visible"): return {"binding_type": "view", "source_property_name": src, "target_property_name": to}
+def has(m, v="#form_button_text"): return f"(not (({v} - '{m}') = {v}))"
+def hasnt(m, v="#form_button_text"): return f"(({v} - '{m}') = {v})"
+def when(m): return [TXT, view(has(m))]
+def unless(m): return [TXT, view(hasnt(m))]
+def title_is(*ms): return [TITLE, view("(" + " or ".join(has(m, "#title_text") for m in ms) + ")")]
+def label(size, scale=1.0, col=IVORY, al="left", a="left_middle", x=0, y=0, layer=6, shadow=False, **k):
+    return {"type": "label", "text": "#display", "localize": False, "shadow": shadow, "color": col, "size": size, "font_scale_factor": scale, "text_alignment": al, **at(a, x, y), "layer": layer,
+            "bindings": [TXT, "MARKS"], **k}
+def icon(sz, a="center", x=0, y=0, layer=5):
+    return {"type": "image", "size": [sz, sz], **at(a, x, y), "layer": layer, "bindings": [{"binding_name": "#form_button_texture", "binding_name_override": "#texture", "binding_type": "collection", "binding_collection_name": COLL},
+            {"binding_name": "#form_button_texture_file_system", "binding_name_override": "#texture_file_system", "binding_type": "collection", "binding_collection_name": COLL}, view("(not ((#texture = '') or (#texture = 'loading')))")]}
+def button(rest, hot, down=None, layer=2, **k):              # only its ground changes with the finger: the words and the picture stand once, beside it (three times over is what made windows slow to open)
+    blank = {"type": "panel", "size": ["100%", "100%"]}; g = lambda t: pic(t, ["100%", "100%"], layer=0) if t else dict(blank)
+    return {"$pressed_button_name": "button.form_button_click", "prevent_touch_input": True, "size": ["100%", "100%"], "focus_enabled": True, "sound_name": "random.click", "sound_volume": .5, "layer": layer,
+            "bindings": [{"binding_type": "collection_details", "binding_collection_name": COLL}], "controls": [{"default": g(rest)}, {"hover": g(hot)}, {"pressed": g(down or hot)}], **k}
+def entry(mark, size, kids, **k): return {"type": "panel", "size": size, "bindings": when(mark), "controls": kids, **k}
+def each(ref, size, orient="vertical", **k):
+    return {"type": "stack_panel", "orientation": orient, "size": size, "collection_name": COLL, "factory": {"name": "buttons", "control_ids": {"button": "@rpg_form." + ref}}, "bindings": [{"binding_name": "#form_button_contents", "binding_name_override": "#collection_length"}], **k}
+def scroll(content, size=("100%", "100%"), a="top_left", x=0, y=0, layer=2):
+    return {**at(a, x, y), "size": list(size), "$show_background": False, "$scrolling_content": "rpg_form." + content, "$scroll_size": [2, "100% - 4px"], "$scrolling_pane_size": ["100% - 5px", "100%"], "$scrolling_pane_offset": [0, 0], "$scroll_bar_right_padding_size": [0, 0], "clips_children": True, "layer": layer}
+ON = {"on": None}
+def settle(d):                                           # gives each label the sum for the marks its own kind of line can carry
+    def walk(n, mark):
+        if isinstance(n, dict):
+            for b in n.get("bindings", []) if isinstance(n.get("bindings"), list) else []:
+                for m in ("[T]", "[C]", "[I]", "[S]", "[A]", "[HOME_NICK]", "[CAREER_HERO]", "[FL]", "[FR]", "[FC]", "[FV]", "[FK]", "[FW]", "[FB]", "[FM]", "[FA]", "[FG]", "[FT]", "[FP]"):
+                    if isinstance(b, dict) and mark is None and f"(not ((#form_button_text - '{m}')" in b.get("source_property_name", ""): mark = m
+            if "MARKS" in n.get("bindings", []): k = [mark, *WITH.get(mark, [])] if mark and mark != "gear" else WITH["gear"] if mark else []; n["bindings"] = [view(minus("#form_button_text", k), "#display") if b == "MARKS" else b for b in n["bindings"]]
+            for v in list(n.values()): walk(v, mark)
+        elif isinstance(n, list): [walk(v, mark) for v in n]
+    for k, v in d.items(): walk(v, "gear" if k == "gear" else None)
+    return d
+def build_form():
+    d = {"namespace": "rpg_form"}
+    def grounds(rest, hot, on, kids, **k): return [{"btn@common.button": button(rest, hot)}, {"on": pic(on, ["100%", "100%"], layer=1, bindings=when("[ON]"))}] + kids
+    # -- what repeats
+    d["tab"] = entry("[T]", ["100%", 26], [{"in": panel(["100%", 25], [{"btn@common.button": button("", "tab_hot")}, {"on": pic("tab_on", ["100% + 6px", "100%"], "left_middle", -4, layer=1, bindings=when("[ON]"))}, {"icon": icon(16, "left_middle", 5)}, {"name": label(["100% - 26px", "default"], .95, x=25, shadow=True)}])}])
+    d["chip"] = entry("[C]", ["100%c + 5px", 14], [{"row": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%c", 14], **at("left_middle"), "controls": [{"icon": icon(12)}, {"gap": {"type": "panel", "size": [2, 12]}}, {"name": {**label(["default", 10], .8, y=3, shadow=True), "anchor_from": "top_left", "anchor_to": "top_left"}}]}}])
+    d["row"] = entry("[I]", ["100%", 32], [{"line": pic("rule", ["100% - 6px", 1], "bottom_middle")}, {"in": panel(["100%", 31], [{"btn@common.button": button("", "row_hot")}, {"on": pic("row_on", ["100% + 6px", "100% - 1px"], "left_middle", -3, layer=1, bindings=when("[ON]"))}, {"icon": icon(16, "left_middle", 9)}, {"name": label(["100% - 38px", "default"], .98, x=32, shadow=True)}])}])
+    cell = lambda pad, kids: {"type": "panel", "size": ["100%", "100%"], "controls": [{"in": {**panel([f"100% - {pad}px", f"100% - {pad}px"], kids, "center"), "bindings": [TXT, view(f"({has('[I]')} and {hasnt('[VOID]')})")]}}]}
+    fixed = lambda n, kids: {"type": "panel", "size": ["100%", "100%"], "controls": [{"in": {**panel([n, n], kids, "center"), "bindings": [TXT, view(f"({has('[I]')} and {hasnt('[VOID]')})")]}}]}
+    d["cell"] = fixed(40, [{"btn@common.button": button("cell", "cell")}] + [{f"r{r}": pic(f"cell_r{r}", [40, 40], bindings=when(f"[R{r}]"))} for r in range(1, 6)] + [{"icon": icon(24, "top_middle", 0, 3)}, {"count": label(["100% - 2px", 9], .9, DARK, "center", "bottom_middle", y=0)}, {"on": pic("cell_on", [44, 44], layer=7, bindings=when("[ON]"))}])
+    d["tile"] = cell(5, [{"btn@common.button": button("tile", "tile_on")}, {"on": pic("tile_on", ["100%", "100%"], bindings=when("[ON]"))}, {"icon": icon(32, "top_middle", 0, 7)}, {"name": label(["100% - 8px", "default"], .94, al="center", a="center", y=18, shadow=True)}])
+    d["gear"] = cell(0, [{"in": panel([44, 54], [{"sq": panel([40, 40], [{"btn@common.button": button("slot", "slot")}] + [{f"r{r}": pic(f"cell_r{r}", [40, 40], bindings=when(f"[R{r}]"))} for r in range(1, 6)] + [{"icon": icon(24)}, {"on": pic("cell_on", [44, 44], layer=7, bindings=when("[ON]"))}], "top_middle")}, {"name": label(["100% + 16px", 9], .85, SOFT, "center", "bottom_middle", shadow=True)}], "center")}])
+    face = lambda rest, hot, down, col: [{"b@common.button": button(rest, hot, down)}, {"t": label(["100% - 12px", "default"], 1.0, col, "center", "center", y=-1, shadow=col is IVORY)}]
+    d["act"] = entry("[A]", ["100%", 27], [{"in": panel(["100%", 24], [{"plain": panel(["100%", "100%"], face("btn", "btn_hot", "btn_down", DARK), layer=0, bindings=[TXT, view(f"({hasnt('[PRI]')} and {hasnt('[DNG]')})")])},
+        {"first": panel(["100%", "100%"], face("pri", "pri_hot", "pri_down", IVORY), layer=0, bindings=when("[PRI]"))}, {"danger": panel(["100%", "100%"], face("dng", "dng_hot", "dng", IVORY), layer=0, bindings=when("[DNG]"))}])}])
+    d["head"] = entry("[S]", ["100%", 50], [{"icon": {**icon(32, "left_middle", 4), "bindings": icon(1)["bindings"][:2] + [TXT, view(f"((not ((#texture = '') or (#texture = 'loading'))) and {hasnt('[P]')})")]}},
+        {"doll": panel([34, 46], [{"me": {"type": "custom", "renderer": "live_player_renderer", "property_bag": {"#look_at_cursor": True}, "size": [22, 38], "layer": 3, "offset": [0, -4]}}], "left_middle", 4, bindings=when("[P]"))}, {"name": label(["100% - 72px", "default"], 1.2, x=44, shadow=True)}])
+    sq = lambda ic: [{"b@common.button": button("sq", "sq_hot", size=[22, 22])}, ic]
+    d["close"] = entry("[CLOSE]", [28, 28], sq({"i": pic("i_x", [10, 10], layer=6)})); d["back"] = entry("[BACK]", [28, 28], sq({"i": pic("i_back", [8, 12], x=-1, layer=6)}))
+    d["set"] = entry("[HOME_SETTINGS]", [28, 28], sq({"i": icon(16, layer=6)}))
+    d["nick"] = entry("[HOME_NICK]", ["100%", 18], [{"t": label(["100%", 12], 1.35, al="center", a="center", shadow=True)}]); d["hero"] = entry("[CAREER_HERO]", ["100%", "100%c"], [{"t": label(["100%", "default"], 1, a="top_left")}])
+    # -- the parts of the window
+    ink = lambda scale=1.0: {"type": "label", "text": "#form_text", "localize": False, "shadow": False, "color": DARK, "size": ["100% - 4px", "default"], **at("top_left", 2, 2), "layer": 3, "font_scale_factor": scale}
+    d["tabs"] = each("tab", ["100%", "100%c"], **at("top_left")); d["rows"] = each("row", ["100%", "100%c"], **at("top_left"))
+    grid = lambda ref, c, r, h: {"type": "panel", "size": ["100%", r * h], "controls": [{"g": {"type": "grid", **at("top_left"), "size": ["100%", r * h], "grid_dimensions": [c, r], "grid_item_template": "rpg_form." + ref, "collection_name": COLL}}]}
+    d["cells"] = grid("cell", 4, 8, 45); d["tiles"] = grid("tile", 3, 5, 88)
+    d["words"] = {"type": "stack_panel", "orientation": "vertical", "size": ["100%", "100%c"], **at("top_left"), "controls": [{"p": {"type": "panel", "size": ["100%", "100%c + 6px"], "controls": [{"t": ink()}]}}, {"room": {"type": "panel", "size": ["100%", 120]}}]}      # (room: so that the last lines can be drawn up from behind the buttons)
+    seen = lambda src: {"bindings": [TITLE, view(src)]}; t = "#title_text"
+    title = lambda x, y: {"type": "label", "text": "#crumb", "localize": False, "shadow": True, "color": IVORY, "font_scale_factor": 1.3, "size": ["default", 13], **at("top_left", x, y), "layer": 3, "bindings": [TITLE, view(minus(t, FLAGS), "#crumb")]}
+    chips = lambda x, y, w: {**panel([w, 14], [{"c": each("chip", ["100%c", 14], "horizontal", **at("left_middle"))}], "top_left", x, y, 3), "clips_children": True}
+    middle = [{"grid": panel(["100%", "100%"], [{"s@common.scrolling_panel": scroll("cells")}], **seen(has("[RPG:G]", t)))}, {"tile": panel(["100%", "100%"], [{"s@common.scrolling_panel": scroll("tiles")}], **seen(f"({has('[RPG:H]', t)} or {has('[RPG:J]', t)})"))},
+              {"list": panel(["100%", "100%"], [{"s@common.scrolling_panel": scroll("rows")}], **seen(f"(({has('[RPG:L]', t)} or {has('[RPG:Q]', t)} or {has('[RPG:K]', t)}) and {hasnt('[HOME]', t)})"))},
+              {"home": panel(["100%", "100%"], [{"stand": pic("stand", [128, 32], "center", 0, 78)}, {"me": {"type": "custom", "renderer": "live_player_renderer", "property_bag": {"#look_at_cursor": True}, "size": [84, 148], **at("center", 0, -8), "layer": 4}},
+                  {"gear": {"type": "grid", **at("center", 0, -6), "size": ["100%", 204], "grid_dimensions": [2, 3], "grid_item_template": "rpg_form.gear", "collection_name": COLL, "layer": 3}}, {"nick": each("nick", ["100%", "100%c"], **at("bottom_middle", 0, -8))}], **seen(has("[HOME]", t)))}]
+    right = [{"bg": pic("sheet", ["100%", "100%"], layer=0)}, {"wash": pic("sheet_head", ["100% - 2px", 74], "top_right", layer=1)}, {"head": {**each("head", ["100% - 20px", 50], **at("top_left", 10, 6), layer=2), "clips_children": True}}, {"text@common.scrolling_panel": scroll("words", ("100% - 18px", "100% - 80px"), "top_left", 11, 76)},
+             {"foot": pic("foot", ["100% - 6px", "100%c + 14px"], "bottom_right", layer=8, controls=[{"acts": each("act", ["100% - 14px", "100%c"], **at("center", 0, 1))}])}]
+    ground = {"sky": pic("picture", ["100%", "100%"], layer=0)}; rail = "(100% - 0px)"
+    d["window"] = {"type": "panel", "size": ["100%", "100%"], "bindings": [TITLE, view(f"({has('[RPG:', t)} and {hasnt('[RPG:D]', t)} and {hasnt('[RPG:F]', t)})")], "controls": [ground, {"title": title(100, 11)}, {"chips": chips(100, 27, "62% - 106px")}, {"line": pic("rule", ["62% - 106px", 1], "top_left", 100, 44)},
+        {"tabs@common.scrolling_panel": scroll("tabs", (84, "100% - 44px"), "top_left", 10, 40)}, {"mid": panel(["62% - 112px", "100% - 54px"], middle, "top_left", 102, 49, 2)}, {"right": panel(["38%", "100%"], right, "top_right", 0, 0, 2)}]}
+    # -- a talk
+    d["say"] = entry("[I]", ["100%", 27], [{"in": panel(["100%", 24], [{"b@common.button": button("say", "say_hot")}, {"icon": icon(16, "left_middle", 6)}, {"name": label(["100% - 42px", "default"], 1, x=26, y=-1, shadow=True)}, {"go": pic("i_go", [6, 8], "right_middle", -8, -1, layer=5)}])}])
+    d["talk"] = {"type": "panel", "size": ["100%", "100%"], "bindings": title_is("[RPG:D]"), "controls": [{"wash": pic("wash", ["100%", "40%"], "bottom_middle", layer=0)}, {"box": panel(["78%", "100%c"], [{"c": {"type": "stack_panel", "orientation": "vertical", "size": ["100%", "100%c"], **at("top_left"), "controls": [
+        {"name": {"type": "label", "text": "#who", "localize": False, "shadow": True, "color": OCHRE, "font_scale_factor": 1.4, "size": ["100%", 18], "bindings": [TITLE, view(minus(t, FLAGS), "#who")]}},
+        {"text": {"type": "label", "text": "#form_text", "localize": False, "shadow": True, "color": IVORY, "font_scale_factor": 1.1, "size": ["100%", "default"]}}]}}], "top_middle", 0, "72%", 2)}, {"says": each("say", ["46%", "100%c"], **at("bottom_right", -14, "-36%"), layer=4, max_size=[280, "default"])}]}
+    # -- any other form of the add-on (its title has no [RPG:): one sheet
+    d["line"] = {"type": "panel", "size": ["100%", 34], "bindings": unless("[BACK]"), "controls": [{"in": panel(["100%", 32], [{"b@common.button": button("btn", "btn_hot", "btn_down")}, {"icon": icon(16, "left_middle", 7, -1)}, {"name": label(["100% - 34px", "default"], .92, DARK, x=28, y=-1)}])}]}
+    d["column"] = {"type": "stack_panel", "orientation": "vertical", "size": ["100%", "100%c"], **at("top_left"), "controls": [{"p": {"type": "panel", "size": ["100%", "100%c + 9px"], "controls": [{"t": ink()}]}}, {"all": each("line", ["100%", "100%c"])}]}
+    d["other"] = {"type": "panel", "size": ["100%", "100%"], "bindings": [TITLE, view(hasnt("[RPG:", t))], "controls": [{"dim": pic("dim", ["100%", "100%"], layer=0)}, {"win": {**pic("paper", ["72%", "100% - 24px"], layer=1), "max_size": [330, 330], "controls": [{"band": pic("pri_down", ["100% - 4px", 32], "top_middle", 0, 2)},
+        {"title": {"type": "label", "text": "#title_text", "localize": False, "shadow": True, "color": IVORY, "font_scale_factor": 1.25, "size": ["100% - 80px", 12], **at("top_left", 14, 12), "layer": 3, "bindings": [TITLE]}}, {"s@common.scrolling_panel": scroll("column", ("100% - 22px", "100% - 48px"), "top_left", 12, 40)},
+        {"back": {**each("back", [28, 28], **at("top_right", -32, 4), layer=6), "clips_children": True}}, {"x@rpg_form.exit": {**at("top_right", -4, 4), "layer": 6}}]}}]}
+    d["exit@common.button"] = {"$pressed_button_name": "button.menu_exit", "size": [28, 28], "controls": [{"default": pic("sq", [22, 22])}, {"hover": pic("sq_hot", [22, 22])}, {"pressed": pic("sq_hot", [22, 22])}, {"i": pic("i_x", [10, 10], layer=6)}]}
+    d["corners"] = {"type": "panel", "size": ["100%", "100%"], "layer": 40, "bindings": [TITLE, view(has("[RPG:", t))], "controls": [{"x0@rpg_form.exit": {**at("top_right", -7, 7), "layer": 0}}, {"x": {**each("close", [28, 28], **at("top_right", -7, 7)), "clips_children": True}}, {"back": {**each("back", [28, 28], **at("top_left", 9, 7)), "clips_children": True}}, {"set": {**each("set", [28, 28], **at("top_left", 40, 7)), "clips_children": True}}]}
+    d["router"] = {"type": "panel", "size": ["100%", "100%"], "controls": [{"other@rpg_form.other": {}}, {"window@rpg_form.window": {}}, {"talk@rpg_form.talk": {}}, {"forge@rpg_form.forge": {}}, {"corners@rpg_form.corners": {}}]}
+    # -- the forge
+    slot = lambda m: entry(m, ["100%", "100%"], [{"btn@common.button": button("tile", "tile_on")}, {"on": pic("tile_on", ["100%", "100%"], bindings=when("[ON]"))}, {"icon": icon(24, "left_middle", 7)}, {"name": label(["100% - 40px", "default"], .92, x=36, shadow=True)}])
+    d["f_l"], d["f_r"] = slot("[FL]"), slot("[FR]"); L = lambda *a, **k: label(*a, shadow=True, **k)
+    d["f_c"] = entry("[FC]", ["100%", 76], [{"icon": icon(48, "top_middle", 0, 4)}, {"name": L(["100%", 12], 1.15, al="center", a="bottom_middle", y=-4)}]); d["f_v"] = entry("[FV]", ["100%", 20], [{"t": L(["100%", 18], 1.9, al="center", a="center", y=2)}]); d["f_p"] = entry("[FP]", ["100%", 10], [{"i": {**icon(10), "size": [104, 9]}}])
+    d["f_k"] = entry("[FK]", ["100%", 16], [{"t": L(["100%", 10], 1, SOFT)}]); d["f_w"] = entry("[FW]", ["100%", 16], [{"t": L(["100%", 10], 1, al="right")}]); d["f_b"] = entry("[FB]", ["100%", 34], [{"k": {"type": "label", "text": "성공 확률", "localize": False, "shadow": True, "color": SOFT, "size": ["50%", 10], **at("top_left", 0, 5), "layer": 3}}, {"t": L(["50%", 14], 1.35, al="right", a="top_right", y=2)}, {"bar": {**icon(9, "bottom_middle", 0, -3), "size": ["100%", 9]}}])
+    d["f_m"] = entry("[FM]", ["100%c + 14px", 20], [{"row": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%c", 16], "controls": [{"icon": icon(16)}, {"g": {"type": "panel", "size": [3, 14]}}, {"name": {**L(["default", 10], .95, y=4), "anchor_from": "top_left", "anchor_to": "top_left"}}]}}])
+    d["f_go"] = entry("[FG]", ["100%", 28], face("dng", "dng_hot", "dng", IVORY)); d["f_a"] = entry("[FA]", ["100%", 28], face("btn", "btn_hot", "btn_down", DARK)); d["f_t"] = entry("[FT]", ["100%", 18], [{"t": L(["100%", 10], 1, OCHRE, al="center", a="center")}])
+    d["forge"] = {"type": "panel", "size": ["100%", "100%"], "bindings": title_is("[RPG:F]"), "controls": [ground, {"title": title(44, 14)}, {"chips": {**panel(["70%", 14], [{"c": each("chip", ["100%c", 14], "horizontal", **at("right_middle"))}], "top_right", -40, 15, 3), "clips_children": True}}, {"line": pic("rule", ["100% - 28px", 1], "top_middle", 0, 38)}, {"desk": panel(["100%", "100% - 44px"], [
+        {"both": panel(["100% - 36px", 146], [{"thing": panel(["42%", "100%"], [{"c": each("f_c", ["100%", 76], **at("top_middle"), layer=2)}, {"v": each("f_v", ["100%", 20], **at("top_middle", 0, 80), layer=3)}, {"p": each("f_p", ["100%", 10], **at("top_middle", 0, 104), layer=3)}, {"t": each("f_t", ["100%", 18], **at("top_middle", 0, 120), layer=3)}])},
+            {"facts": panel(["56%", "100%"], [{"l": {**each("f_l", ["50% - 3px", 38], **at("top_left")), "clips_children": True}}, {"r": {**each("f_r", ["50% - 3px", 38], **at("top_right")), "clips_children": True}}, {"k": each("f_k", ["50%", 48], **at("top_left", 0, 44))}, {"w": each("f_w", ["50%", 48], **at("top_right", 0, 44))}, {"b": each("f_b", ["100%", 34], **at("top_left", 0, 90))}, {"m": each("f_m", ["100%c", 20], "horizontal", **at("top_left", 0, 127))}], "top_right", layer=3)}], "center", 0, -18, 2)},
+        {"a": each("f_a", ["30%", 28], **at("bottom_left", 18, -9), layer=4)}, {"go": each("f_go", ["58%", 28], **at("bottom_right", -18, -9), layer=4)}], "bottom_left")}]}
+    return settle(d)
+def build(rp):                                              # rp: the unpacked resource pack of Line Age
+    out = os.path.join(rp, T); art.build(out); icons.build(rp); ui = os.path.join(rp, "textures/ui")      # the forms with fields stay the game's own, on the same paper with the same buttons
+    for a, b in (("dialog_background_opaque", "paper"), ("dialog_background_opaque_overlap_bottom", "paper"), ("button_borderless_light", "btn"), ("button_borderless_lighthover", "btn_hot"), ("button_borderless_lightpressed", "btn_down")): [shutil.copy(f"{out}/{b}.{e}", f"{ui}/{a}.{e}") for e in ("png", "json")]
+    art.hud(os.path.join(rp, "textures/ui"), icons)
+    json.dump(build_form(), open(os.path.join(rp, "ui/rpg_form.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    f = os.path.join(rp, "ui/_ui_defs.json"); d = json.load(open(f)); d["ui_defs"] = [u for u in d["ui_defs"] if u != "ui/rpg_forge.json"]; json.dump(d, open(f, "w")); g = os.path.join(rp, "ui/rpg_forge.json"); os.path.exists(g) and os.remove(g)
+if __name__ == "__main__":
+    import sys; build(sys.argv[1])
