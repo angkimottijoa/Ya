@@ -1,7 +1,6 @@
-"""What the Black Dragon's domain is made of (흑룡의 영역 「용린옥」): registered with the rest by tools/spectacle3d.py, set down by BP/scripts/heukryong.js.
+"""What the Black Dragon's domain is made of (흑룡: 공간붕괴, 묵참): registered with the rest by tools/spectacle3d.py, set down by BP/scripts/heukryong.js.
 
-  black_dome    a vault of the dragon's own scales: they come up out of the ground at the edge, course upon course, and close over; the ground within turns to the same black
-                scales, lapping outward; at CUT one line goes through all of it, the upper part slides off along that line, and every scale of it falls
+  black_tear    space torn from the sky to the ground: a line, then a gulf, then shut
   black_cut     one cut, already made: a sliver as thin as paper, black, a pale light at the heart of it; it stands a moment, then parts down its length
   black_rift    the air cut through from top to bottom, and what is behind it
   black_scales  the scales a blow breaks loose
@@ -16,7 +15,6 @@ from colossus3d import V_, ease
 BK = {"ink": rgb("08050f 0c0817 120c20 1a1230 261a44"), "jet": rgb("120c20 181029 1f1536 2e1f50 42306c"), "coal": rgb("1a1230 231940 2e2152 422f70 5c4496"), "steel": rgb("2e2152 3c2b66 4d387e 684e9e 8a6ec0"), "lip": rgb("5c4496 7459ae 8d74c4 ab95d8 cabce8"),
       "dye": rgb("2c0e52 38165f 421a70 54268a 5e2c96"), "floor": rgb("05030a 07050d 0a0712 0e0a19 140e24"), "sheen": rgb("0e0a19 140e24 1c1430 261c42 352858"), "violet": rgb("421a70 522684 5e2c96 744098 844eba"), "glow": rgb("844eba 9a68cc ba90de d2b2ec e6d2f6"), "white": rgb("d2b2ec e6d2f6 f4eafb ffffff ffffff")}
 LIT = ("violet", "glow", "white", "dye")
-R = 48.0; ROWS, COLS = 11, 22; CLOSED = 1.75; CUT = 6.0; N_ = D.unit(V_(0.15, 0.955, -0.26)); C_ = 31.0      # (N_, C_: the plane it is cut along: whatever lies beyond it is the upper part, and slides off forward, away from the wielder)
 
 def scale(b, c, o, d, w, l, big=1.0, hot=False, lip=(), faces=0):
     """One scale at `c`: `o` the way out of the vault, `d` the way its point lies. Seen from within as much as from without: each lies over the next, a cold light down its lip and a keel on it."""
@@ -29,36 +27,62 @@ def scale(b, c, o, d, w, l, big=1.0, hot=False, lip=(), faces=0):
         if faces >= 0: [box(b, q(e * w * 0.42, y * 0.7, -0.04 * l), (w * 0.05, 0.9, l * 0.42), lean, "coal") for e in (1, -1)]
     if hot: box(b, q(0, -0.3, -0.42 * l), (w * 1.04, 2.2, l * 0.09), lean, "dye"); box(b, q(0, -0.8, -0.42 * l), (w * 0.8, 2.0, l * 0.04), lean, "violet")
 
-@model("black_dome", 8.4, BK, lit=LIT)
-def black_dome():
-    mo = {}; r = np.random.default_rng(44); bone("root", None, (0, 0, 0)); us = bone("upper", "root", (0, 0, 0)); slope = D.unit(V_(N_[0], 0, N_[2]) * -1 + 0 * UP); down = D.unit(np.cross(np.cross(N_, UP), N_)) * -1; down = down if down[1] < 0 else -down
-    q = f"math.clamp(({T} - {CUT + 0.32:.2f}) / 1.5, 0, 1)"; mo[us] = {"position": [f"{down[0] * 46:.1f} * {q} * {q}", f"{down[1] * 46:.1f} * {q} * {q}", f"{down[2] * 46:.1f} * {q} * {q}"]}
-    dth = 90 / (ROWS - 0.5)
-    for j in range(ROWS):
-        lat = math.radians(min(89, dth * (j + 0.25))); n = max(5, int(round(COLS * math.cos(lat) ** 0.9))); w = 2 * math.pi * R * math.cos(lat) / n * 1.30 if j < ROWS - 1 else 13; l = R * math.radians(dth) * 1.75; t0 = 0.10 + (CLOSED - 0.55) * (j / ROWS) ** 0.9
-        for i in range(n):
-            a = 360 / n * (i + 0.5 * (j % 2)); u, t = about(a); u, t = np.array(u, float), np.array(t, float); o = u * math.cos(lat) + UP * math.sin(lat); d = D.unit(u * math.sin(lat) - UP * math.cos(lat)); c = o * (R + (1.5 if (i + j) % 2 else 0)); high = c @ N_ > C_; par = us if high else "root"
-            b = bone(f"s{j}_{i}", par, c); rr = r.uniform(-1, 1, 4); tilt = D.unit(d + o * r.uniform(0.06, 0.24) + np.cross(d, o) * r.uniform(-0.10, 0.10)); scale(b, c, D.unit(np.cross(np.cross(tilt, o), tilt)), tilt, w * r.uniform(0.94, 1.12), l * r.uniform(0.92, 1.16), 1.0, False, r.integers(0, 5, 1), 1)
-            ti = D.unit(d - o * r.uniform(0.13, 0.20)); scale(b, c - o * 4.6, D.unit(np.cross(np.cross(ti, o), ti)), ti, w * 1.02, l * 1.08, 1.0, False, r.integers(0, 5, 1), -1)
-            # it comes up out of the ground and lies down over the one below; then, once cut, it comes loose and falls, turning, through the ground
-            g = f"(1 - {up(t0 + 0.02 * (i % 3), t0 + 0.55 + 0.02 * (i % 3), 0.0)})"; far = 14 + (R * math.sin(lat) + 12) * (1 if j < 2 else 0.45); swing = D.unit(np.cross(o, UP) + 1e-6)
-            f0 = (CUT + 0.75 + 0.55 * r.random() + 0.25 * (1 - math.sin(lat))) if high else (CUT + 0.95 + 0.7 * r.random() + 0.35 * math.sin(lat)); z = f"math.max(0, {T} - {f0:.2f})"; v = u * r.uniform(34, 64) + UP * r.uniform(0, 22) + (V_(0, 0, -40) if high else 0); G = 105
-            mo[b] = {"position": [f"{v[k] - (0 if k != 1 else 0):.1f} * {z}" + (f" - {G} * {z} * {z} - {far:.0f} * {g}" if k == 1 else f" + {u[k] * 9:.1f} * {g}") for k in range(3)],
-                     "rotation": [f"{rr[0] * 210:.0f} * {z} + {swing[0] * 75:.0f} * {g}", f"{rr[1] * 150:.0f} * {z}", f"{rr[2] * 210:.0f} * {z} + {swing[2] * 75:.0f} * {g}"]}
-            mo[b]["scale"] = f"({T} > {t0:.2f} ? 1 : 0.001)"
-    # the line it is cut along: there at once, all the way round, a moment before anything moves
-    F = D.frame_of(np.cross(N_, D.unit(np.cross(N_, V_(0, 0, 1)))), N_); sx = D.unit(np.cross(N_, V_(0, 0, 1))); F = np.stack([sx, N_, np.cross(sx, N_)], 1); F = F if np.linalg.det(F) > 0 else F @ np.diag([-1, 1, 1]); rad = math.sqrt(R * R - C_ * C_)
-    for g in range(6):
-        b = bone(f"line{g}", "root", N_ * C_); hoop(b, N_ * C_, rad - 1.5, 5.0, 0.9, "white", 5, 60 * g, 60 * g + 60, F=F); hoop(b, N_ * C_, rad - 1.2, 4.0, 2.4, "glow", 5, 60 * g, 60 * g + 60, F=F); hoop(b, N_ * C_, rad - 0.6, 3.0, 4.6, "ink", 5, 60 * g, 60 * g + 60, F=F); t = CUT + 0.03 * min(g, 5 - g)
-        mo[b] = {"scale": f"({T} > {t:.2f} && {T} < {CUT + 0.62:.2f} ? 1 : 0.001)"}
-    # the ground: scales too, lapping outward from the middle, each a little askew, so that the light lies on it unevenly; violet in the seams
-    for j in range(8):
-        rad = 3.2 + 6.0 * j; n = 1 if j == 0 else int(round(2 * math.pi * rad / 7.4))
-        for i in range(n):
-            u, t = (np.array(v_, float) for v_ in about(360 / n * (i + 0.5 * (j % 2)))); u = u if j else V_(0, 0, 0); d = u if j else V_(0, 0, -1); s = V_(-d[2], 0, d[0]); w = 2 * math.pi * rad / n * 1.16 if j else 13; sec = f"g{j}_{i * 6 // n}"
-            if sec not in S.BONES: bone(sec, "root", u * rad); t0 = 0.05 + 0.13 * j; mo[sec] = {"position": [0, f"-7 * (1 - {up(t0, t0 + 0.4, 0.3)}) - 9 * {ease(CUT + 1.3 + 0.06 * (7 - j), CUT + 2.2)}", 0], "scale": f"({T} > {t0:.2f} ? 1 : 0.001)"}
-            c = u * rad + UP * 0.25; f = np.stack([s, UP, d], 1); f = f if np.linalg.det(f) > 0 else f @ np.diag([-1, 1, 1]); f = f @ pitch(r.uniform(1.0, 3.2)) @ roll(r.uniform(-2, 2)); m = ("floor", "floor", "ink")[int(r.integers(0, 3))]
-            box(sec, c - UP * 0.35, (w * 1.12, 0.5, 9.6 if j else 13), S.I3 if not j else np.stack([s, UP, d], 1) if np.linalg.det(np.stack([s, UP, d], 1)) > 0 else np.stack([-s, UP, d], 1), "floor"); box(sec, c, (w, 0.9, 6.6), f, m); box(sec, c + d * 3.4, (w * 0.56, 0.9, 2.2), f, m); box(sec, c + d * 1.0 + UP * 0.30, (w * 0.08, 0.5, 6.0), f, "sheen"); box(sec, c + d * 4.3 + UP * 0.12, (w * 0.5, 0.8, 0.4), f, "sheen" if (i + j) % 7 else "steel"); (i * 3 + j) % 4 == 0 and box(sec, c - d * 3.0 + UP * 0.05, (w * 1.0, 0.8, 0.8), f, "violet")
+SLASH, TORN, SHUT = 0.02, 5.75, 7.75                                            # (seconds: the sword parts it; the dragon goes through; it closes: heukryong.js)
+@model("black_tear", 9.4, BK, lit=LIT)
+def black_tear():
+    """A scar in space, from the sky to the ground, facing its viewer (heukryong.js: size 4; twenty-seven blocks of it). The sword comes down, and there it is: a black that has no end to it, its edges broken as a
+    pane breaks; and from every tooth of them cracks run out through the air, and go on running, further with every cut. When the dragon goes through it is burst wide, and what lies near is drawn in.
+    Then it shuts; and all the space about it, cracked through, falls out in splinters."""
+    mo = {}; r = np.random.default_rng(77); bone("root", None, (0, 0, 0)); H, n, y0 = 112.0, 28, 32.0; h = H / n
+    mid = lambda y: float(np.interp(y, (0, 17, 39, 58, 82, 112), (-3.0, 1.2, -1.6, 2.2, 0.2, 4.5)))      # (all but straight: it goes over a little, and back, as glass goes)
+    EDGE = {1: ((-1, 9, 15, 27, 33, 46, 53, 66, 71, 86, 91, 104, 113), (3, 10, 5, 19, 9, 17, 10, 21, 8, 13, 5, 7, 0)), -1: ((-1, 6, 19, 25, 39, 44, 60, 65, 78, 84, 97, 101, 113), (5, 4, 15, 7, 20, 11, 16, 6, 15, 7, 9, 3, 0))}      # (either side of it broken its own way: straight from tooth to tooth)
+    half = lambda y, sg: float(np.interp(y, *EDGE[sg])) + 0.4
+    opened = lambda d, y: f"((0.36 * {ease(SLASH + 0.10 + (H - y) * 0.0012, SLASH + 0.20 + (H - y) * 0.0012)} + 0.10 * {ease(0.8, TORN - 0.6)} + 0.42 * {ease(TORN + d, TORN + 0.12 + d)} + 0.18 * {ease(TORN + 0.35 + d, SHUT - 0.1)} + 0.02 * math.sin({T} * 520 + {y * 3:.0f})) * (1 - {ease(SHUT + d * 0.4, SHUT + 0.13 + d * 0.4)}))"
+    for k in range(n):
+        y = h * (k + 0.5); d = 0.0042 * abs(y - y0); x = mid(y); op = opened(d, y); on = SLASH + (H - y) * 0.0012; there = f"({T} > {on:.3f} && {T} < {SHUT + 0.13 + d * 0.4:.2f} ? 1 : 0.001)"
+        for sg in (1, -1):                                                                                              # nothing: as deep as it is wide; then its edge, white, and thin as a hair
+            W = half(y, sg); sl = half(y + h / 2, sg) - half(y - h / 2, sg); g = bone(f"v{k}{'a' if sg > 0 else 'b'}", "root", (x, y, 0)); mo[g] = {"scale": [f"{there} * {op}", there, there]}
+            box(g, (x + sg * W * 0.55, y, 15), (W * 1.12 + 2, h * 1.03, 1.2), S.I3, "floor"); box(g, (x + sg * (W + 0.7), y, 7.6), (1.4, h * 1.03, 14.6), S.I3, "floor"); box(g, (x + sg * (W + 0.2), y, 3.2), (1.2, h * 1.03, 1.0), S.I3, "dye")
+            e = bone(f"l{k}{'a' if sg > 0 else 'b'}", "root", (x, y, 0)); mo[e] = {"position": [f"{-sg * W:.2f} * {op}", 0, 0], "scale": there}; ln = math.hypot(sl, h) * 1.06; F = roll(math.degrees(math.atan2(sl, h)) * sg); F = F if (F @ UP)[0] * sl * sg >= 0 else F.T
+            box(e, (x, y, -0.6), (0.5, ln, 1.4), F, "white" if k % 3 else "glow"); box(e, V_(x, y, 0) + V_(sg * 0.9, 0, 0), (1.3, ln, 1.2), F, "violet")
+    AT = []                                                                                                             # the cracks: out of every tooth, black, a hair of violet on them, forking, each with its kin joined across as a pane's are
+    def crack(b, p, q, w0, w1):
+        d_ = q - p; l = float(np.hypot(*d_[:2])); a_ = math.atan2(d_[1], d_[0]); F = np.array([[math.cos(a_), -math.sin(a_), 0], [math.sin(a_), math.cos(a_), 0], [0, 0, 1]]); m_ = (p + q) / 2
+        for f_ in (0, 1): w = (w0 * (0.75 - 0.5 * f_) + w1 * (0.25 + 0.5 * f_)); c = p + d_ * (0.25 + 0.5 * f_); box(b, c, (l * 0.53, w, 1.2), F, "floor"); box(b, c + F @ V_(0, w * 0.5 + 0.18, -0.1), (l * 0.53, 0.42, 1.5), F, "violet" if w > 1.0 else "dye"); w > 1.3 and box(b, c - F @ V_(0, w * 0.5 + 0.10, -0.1), (l * 0.53, 0.28, 1.4), F, "glow")
+    for sg in (1, -1):
+        prev = None
+        for i, (y, a) in enumerate(zip(EDGE[sg][0][1:-1], (-52, -16, -40, 10, -24, 28, -10, 42, 16, 56, 70))):
+            d = 0.0042 * abs(y - y0); W = half(y, sg); big = 1.0 if i % 2 else 0.72; stages = []
+            for j in range(3):
+                g = bone(f"q{i}_{j}{'a' if sg > 0 else 'b'}", "root", (mid(y), y, 0)); t0 = (SLASH + 0.20 + (H - y) * 0.0012 + 0.05 * (i % 3), 1.9 + 0.27 * ((i * 5) % 11), TORN + d + 0.06)[j]; mo[g] = {"position": [f"{-sg * W:.2f} * {opened(d, y)}", 0, 0], "scale": f"({T} > {t0:.2f} && {T} < {SHUT + 0.20 + 0.2 * (1 - y / H):.2f} ? 1 : 0.001)"}; stages.append(g)
+            p = V_(mid(y), y, 0.4 + 0.5 * (i % 3)); A = math.radians(a + r.uniform(-8, 8)); w = 4.4 * big; joints = [p]
+            for j, l in enumerate((15, 17, 21)):
+                A2 = A + math.radians((1 if (i + j) % 2 else -1) * r.uniform(9, 24)); q = p + V_(sg * math.cos(A2), math.sin(A2), 0) * l * big * r.uniform(0.85, 1.2); q[1] = max(1.5, q[1]); w1 = w * 0.55; crack(stages[j], p, q, w, w1)
+                B = A2 + math.radians((-1 if (i + j) % 2 else 1) * r.uniform(34, 58)); f = p + (q - p) * r.uniform(0.35, 0.7); e = f + V_(sg * math.cos(B), math.sin(B), 0) * l * big * r.uniform(0.5, 0.8); e[1] = max(1.0, e[1]); crack(stages[j], f, e, w * 0.5, 0.35)      # (a fork)
+                p, w = q, w1; joints.append(p)
+            if prev is not None:                                                                                        # (across, from one to the next)
+                for j in (1, 2):
+                    if (i + j) % 5: m_ = (prev[j] + joints[j]) / 2 + V_(sg * r.uniform(-4, 1), 0, 0); crack(stages[j], prev[j], m_, 0.9, 0.7); crack(stages[j], m_, joints[j], 0.7, 0.9)
+            prev = joints
+    for k in range(46):                                                                                                 # and when it has shut there is nothing to hold them: splinters of space, great and small
+        y = r.uniform(6, 100); sg = 1 if k % 2 else -1; x = mid(y) + sg * r.uniform(1, 42) * (1 - 0.4 * abs(y / 56 - 1)); c = V_(x, y, 0); b = bone(f"p{k}", "root", c); l = r.uniform(7, 19) * (1.25 if k % 5 == 0 else 1); w = l * r.uniform(0.28, 0.5); F = roll(r.uniform(-180, 180)); t0 = SHUT + 0.18 + 0.2 * (1 - y / H); m = ("jet", "ink", "coal")[k % 3]; sk = r.uniform(-0.3, 0.3)
+        for f0, f1, ww in ((0, 0.26, 1.0), (0.24, 0.50, 0.72), (0.48, 0.76, 0.42), (0.74, 1.0, 0.16)): box(b, c + F @ V_(l * ((f0 + f1) / 2 - 0.45), sk * w * (f0 + f1), 0), (l * (f1 - f0), w * ww, 0.7), F, m)
+        q_ = math.atan2(-w * 0.46 + sk * w * 2, l); box(b, c + F @ V_(l * 0.05, sk * w + w * 0.27, 0), (l * 1.02, 0.45, 0.9), F @ np.array([[math.cos(q_), -math.sin(q_), 0], [math.sin(q_), math.cos(q_), 0], [0, 0, 1]]), "violet"); box(b, c + F @ V_(-l * 0.45, 0, 0), (0.45, w, 0.9), F, "lip" if k % 3 else "glow")
+        z = f"math.max(0, {T} - {t0:.2f})"; v = V_(-(x - mid(y)) * r.uniform(0.6, 1.9) + r.uniform(-14, 14), r.uniform(-14, 40), r.uniform(-60, 24)); w3 = r.uniform(-330, 330, 3); mo[b] = {"scale": f"({T} > {t0:.2f} ? 1 : 0.001)", "position": [f"{v[0]:.0f} * {z}", f"{v[1]:.0f} * {z} - 150 * {z} * {z}", f"{v[2]:.0f} * {z}"], "rotation": [f"{q:.0f} * {z}" for q in w3]}
+    for k in range(13):                                                                                                 # and within, far in, pieces of it hang in the dark, going down
+        y = r.uniform(14, 84); c = V_(mid(y) + r.uniform(-0.55, 0.55) * half(y, 1), y, r.uniform(5, 12)); b = bone(f"i{k}", "root", c); l = r.uniform(3, 9); F = roll(r.uniform(-60, 60)) @ yaw(r.uniform(-50, 50)); box(b, c, (l * 0.4, l, 0.6), F, "ink"); box(b, c + F @ V_(0, l * 0.6, 0), (l * 0.2, l * 0.4, 0.6), F, "ink"); box(b, c + F @ V_(l * 0.21, 0, 0), (0.4, l * 1.1, 0.8), F, "dye" if k % 3 else "violet")
+        mo[b] = {"scale": f"({T} > {TORN + 0.22:.2f} && {T} < {SHUT + 0.02:.2f} ? 1 : 0.001)", "position": [0, f"-{r.uniform(4, 9):.1f} * ({T} - {TORN})", 0], "rotation": [f"{r.uniform(-40, 40):.0f} * ({T} - {TORN})", 0, f"{r.uniform(-30, 30):.0f} * ({T} - {TORN})"]}
+    for k in range(n):                                                                                                  # the line: down out of nothing; it stands, and shivers; and, when all is shut, is there once more for a moment
+        y = h * (k + 0.5); x = mid(y); b = bone(f"n{k}", "root", (x, y, 0)); on = SLASH + (H - y) * 0.0012; lean = roll(-math.degrees(math.atan2(mid(y + h / 2) - mid(y - h / 2), h))); lean = lean if (lean @ UP)[0] * (mid(y + h / 2) - mid(y - h / 2)) >= 0 else lean.T
+        box(b, (x, y, 0), (0.7, h * 1.10, 1.2), lean, "white"); box(b, (x, y, 0.5), (1.9, h * 1.10, 0.9), lean, "violet"); box(b, (x, y, 1.1), (3.4, h * 1.06, 0.7), lean, "ink")
+        first, last = f"({T} > {on:.3f} && {T} < {on + 0.16:.3f})", f"({T} > {SHUT + 0.10:.2f} && {T} < {SHUT + 0.34:.2f})"; there = f"({first} ? 1 : ({last} ? 1 : 0.001))"; mo[b] = {"scale": [f"({first} ? 1.6 : ({last} ? 1.7 * (1 - {ease(SHUT + 0.2, SHUT + 0.34)}) : 0.001))", there, there]}
+    for k in range(34):                                                                                                 # what lies about, drawn in: up off the ground, faster and faster, and gone into it
+        a = r.uniform(-1.25, 1.25); R_ = r.uniform(30, 64); s_ = V_(math.sin(a) * R_, r.uniform(0, 6), -math.cos(a) * R_ * 0.8 - 6); y = r.uniform(12, 74); e = V_(mid(y) + r.uniform(-5, 5), y, 20); t0 = TORN + 0.05 + r.uniform(0, 1.15); t1 = t0 + r.uniform(0.55, 0.8); s_[2] = min(s_[2], -4); b = bone(f"d{k}", "root", s_); u = f"math.clamp(({T} - {t0:.2f}) / {t1 - t0:.2f}, 0, 1)"; l = r.uniform(2.5, 6.0); F = D.frame_of(D.unit(r.normal(size=3)), r.normal(size=3))
+        box(b, s_, (l * 0.55, l * 0.14, l), F, ("jet", "coal", "ink")[k % 3]); box(b, s_ + F @ V_(0, 0, l * 0.6), (l * 0.28, l * 0.12, l * 0.4), F, "jet"); k % 3 == 0 and box(b, s_ + F @ V_(l * 0.28, 0, 0), (0.4, l * 0.18, l * 0.9), F, "violet")
+        g_ = e - s_; w3 = r.uniform(-500, 500, 3); mo[b] = {"scale": f"({T} > {t0:.2f} && {T} < {min(t1, SHUT):.2f} ? 1 : 0.001)", "position": [f"{-g_[0]:.1f} * {u} * {u}", f"{g_[1]:.1f} * {u} * (1.5 - 0.5 * {u})", f"{g_[2]:.1f} * {u} * {u}"], "rotation": [f"{q:.0f} * {u}" for q in w3]}
+    for k in range(12):                                                                                                 # the ground at its foot, broken along the same line and forced up
+        sg = 1 if k % 2 else -1; a = r.uniform(2, 20); z = r.uniform(-12, 6); b = bone(f"g{k}", "root", (sg * a + mid(0), 0, z)); t0 = TORN + 0.02 + 0.006 * a; l = r.uniform(5, 9.5); F = yaw(r.uniform(-50, 50)) @ roll(-sg * r.uniform(24, 62)); c = V_(sg * a + mid(0), 1.0, z); box(b, c, (l, 1.7, l * 0.6), F, ("ink", "jet")[k % 3 == 0]); box(b, c + F @ V_(-sg * l * 0.62, 0, 0), (l * 0.34, 1.4, l * 0.32), F, "jet"); box(b, c + F @ V_(0, 0.9, -l * 0.29), (l * 0.96, 0.5, 0.5), F, "violet")
+        mo[b] = {"position": [0, f"-9 + 9 * {up(t0, t0 + 0.2, 0.35)} - 14 * {ease(SHUT + 0.7 + 0.02 * k, SHUT + 1.6)}", 0], "scale": f"({T} > {t0:.2f} ? 1 : 0.001)"}
     return mo
 
 @model("black_cut", 0.62, BK, lit=LIT)
@@ -97,6 +121,6 @@ def black_rift():
         box(b, c, (w, 0.8, l), F, "ink"); box(b, c + o * l * 0.58, (w * 0.5, 0.7, l * 0.34), F, "jet"); box(b, c + F @ V_(w * 0.5, 0, 0), (0.6, 1.0, l * 0.9), F, "violet"); t0 = (0.0, 0.07, 0.13)[k % 3] + 0.05; q = f"math.max(0, {T} - {t0:.2f})"; v = o * r.uniform(60, 150); v[1] += r.uniform(10, 50)
         mo[b] = {"scale": [f"({T} > {t0:.2f} ? 1 : 0.001)"] * 3, "position": [f"{v[0]:.0f} * {q}", f"{v[1]:.0f} * {q} - 170 * {q} * {q}", f"{v[2]:.0f} * {q}"], "rotation": [f"{x:.0f} * {q}" for x in r.uniform(-420, 420, 3)]}
     return mo
-COLOSSI = ("black_dome", "black_rift")
-NAMES = {"black_dome": ("Vault of Scales", "용린옥"), "black_cut": ("Black Cut", "흑룡의 참격"), "black_rift": ("Black Rift", "묵참"), "black_scales": ("Black Scales", "흑룡의 비늘")}
-VIEW = {"black_dome": (150, 14, 2.6, 26), "black_cut": (165, 8, 5.0, 0), "black_rift": (165, 5, 2.3, 66), "black_scales": (150, 10, 4.0, 16)}
+COLOSSI = ("black_tear", "black_rift")
+NAMES = {"black_tear": ("The Tear", "공간붕괴"), "black_cut": ("Black Cut", "흑룡의 참격"), "black_rift": ("Black Rift", "묵참"), "black_scales": ("Black Scales", "흑룡의 비늘")}
+VIEW = {"black_tear": (160, 4, 1.5, 56), "black_cut": (165, 8, 5.0, 0), "black_rift": (165, 5, 2.3, 66), "black_scales": (150, 10, 4.0, 16)}

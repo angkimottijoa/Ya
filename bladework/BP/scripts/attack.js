@@ -15,7 +15,7 @@ import { flowRelease } from "./flow.js";
 import { azureDescent } from "./descent.js";
 import { rexArt, rexFall, bloodDrink } from "./rex.js";
 import { shellBash, serpentHunt, shellDome, tortoiseFall } from "./hyeonmu.js";
-import { blackSever, blackHunt, blackVault } from "./heukryong.js";
+import { blackSever, blackHunt, blackCollapse } from "./heukryong.js";
 import { qiCut } from "./qi.js";
 import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, expose, exposeTicks, isExposed, seedsOf, addSeeds, takeSeeds, safeSpot, headroom,
   canL4, shownTier, freezeTicks, impact, safeKnock, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
@@ -569,7 +569,7 @@ export function startDescent(player, st, w, t) {
   const cls = CLASSES[w.cls]; if (!cls?.descent || t < st.busyUntil || t < st.stunUntil || t < (st.descentUntil ?? 0) || (!st.free && st.gauge < cls.cost)) return false;
   if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;
   if (cls.rex) { flash(st, `bw.skill.${w.cls}_fall`, t, 40); rexFall(player, st, w.cls, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true; }
-  if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 200; blackVault(player, st, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true; }
+  if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 200; blackCollapse(player, st, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true; }
   const tortoise = cls.descent === "tortoise"; flash(st, tortoise ? "bw.skill.tortoise_fall" : "bw.skill.azure_descent", t, 40);
   (tortoise ? tortoiseFall : azureDescent)(player, st, elementHelp(player, { from: { ...player.location } }, t), w.dmg); return true;
 }
