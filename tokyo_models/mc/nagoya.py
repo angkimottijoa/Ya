@@ -55,7 +55,7 @@ def tower(m,y0,y1,bay,style,base,H=4,crown=0):
                 # upright; under each window a ledge on stairs and a thin sill, over it a thin head; two shallow brackets in the band
                 k='quartz' if f or y>=y1-1 else 'plate' if p==1 and H==4 else None
             elif t=='slit': k='quartz' if f or y>=y1-1 else None                        # the ribs run on; narrow windows lie in the grooves between them
-            elif t=='blank': k='quartz' if y%8 or f else 'white_concrete'
+            elif t=='blank': k='quartz' if f or y>=y1-1 else 'plate' if (y-y0)%8==4 else None
             else: k={0:'arch@',H-1:None}.get(p,'quartz')
             G[x,y,z]=q(k,n) if k else 0
         for r,d in ((W.r1,1),(W.r2,2),(W.r3,3)):
@@ -95,7 +95,7 @@ def shop(kind,top=58):
         if y>=48 and t!='flat':
             return {0:rail,1:'post' if s%5==0 else 'plate_top' if r==4 else glass,2:'cyan_glass',3:'light_gray_pane' if s%5==0 else 'plate' if r==3 else '',4:'blue_glass',5:'black_glass'}.get(d)
         if t=='dark': return {0:rail,1:glass,2:'gray_concrete' if s%6==0 else 'gray_glass',3:'gray_concrete' if s%6==0 else 'light_gray_pane' if s%3==0 else '',4:'black_glass',5:'black_concrete'}.get(d)
-        return {0:'post_gray' if s%9==0 else 'plate' if r>2 else '',1:'gray_glass',2:'polished_andesite',3:'polished_andesite'}.get(d)
+        return {0:'post_gray' if s%9==0 else 'plate' if r>2 else '',1:'light_gray_glass',2:'smooth_stone' if s%3==0 else 'polished_andesite',3:'polished_andesite'}.get(d)
     return fn
 def ticks(n,a0,a1,p,rows,N,o=1):
     """thin dark joints on a wall: short chains against it, every N metres"""
@@ -110,13 +110,14 @@ def ledge(n,a0,a1,p,y):
     """white lip under a box: brackets every other metre below a stepped edge"""
     face(n,a0,a1,p,y,y+1,lambda s,y,d,L:'arch@' if d==0 else 'quartz' if d<4 else None); face(n,a0,a1,p,y-1,y,lambda s,y,d,L:('arch@' if d==1 else 'quartz' if d==2 else None) if s%2==0 or d==2 else None)
 def comb(s,y,d,L):
-    """glass lift tower, edge to edge: two metres of dark glass with a rung every other row, a white fin, a slimmer fin with a dark slot behind it;
-    fins and rungs run on above the roof as an open screen"""
-    c=(s-1)%4; e=s in(0,L-1); up=y>=88
-    if e or c==2: return ('quartz' if d<2 and (y<91 or e or s%8==3) else '' if up and d<2 else None)
-    if c==3: return ('post' if y<91 else '') if d==0 else ('' if d<2 else None) if up else {1:'gray_glass',2:'',3:'black_glass'}.get(d)
-    if up: return ('plate' if y%2==0 and y<92 else '') if d==0 else '' if d<2 else None
-    return {0:'plate' if y%2==0 else '',1:'cyan_glass',2:'black_glass',3:'',4:'black_concrete'}.get(d)
+    """glass lift tower: strips of near-black glass two metres wide with thin rungs, slim bars at their edges, a white fin after each strip and a black
+    slot beside every other fin; fins and rungs run on above the roof as an open screen, uneven at the top"""
+    c='EpggpFggpsFpggpFggpsFpggpFcE'[s] if L==28 else 'g'; up=y>=88
+    if c in 'EF': return ('quartz' if d<2 and y<(93 if c=='E' else 92+(s*3)%5) else '' if up and d<2 else None)
+    if up: return ('plate' if c in 'gc' and y%2==0 else 'white_pane' if c=='p' else '') if d==0 and y<92 else '' if d<2 else None
+    if c=='s': return {0:'',1:'',2:'black_glass',3:'black_concrete'}.get(d)
+    if c=='c': return {0:'plate' if y%4==0 else '',1:'light_gray_glass',2:'cyan_glass',3:'black_glass'}.get(d)
+    return {0:'white_pane' if c=='p' else 'plate' if y%3==0 else '',1:'black_glass',2:'cyan_glass',3:'black_glass',4:'black_concrete'}.get(d)
 def fins(N=2,per=4,low=0,glass='cyan_glass',line='plate',fin='post',major=0):
     """thin uprights every N metres in front of deep glass; every `per` rows above `low` a floor: thin lip, gray spandrel, slab behind the glass"""
     def fn(s,y,d,L):
@@ -188,7 +189,7 @@ def central():
     for u in range(-70,-58,2): box(u,u+1,5,6,83,86,'cyan_glass')
     rail=rect(-76,34,-40,6)&~rect(-75,34,-39,5); layer(rail&(G[:,88]==0),88,'light_gray_pane')
     # lift tower
-    box(-57,-30,8,21,91,92,None); face('f',-58,-30,21,8,93,comb); face('l',5,22,-58,8,93,lambda s,y,d,L:'quartz' if d==0 else None); face('r',8,22,-31,8,93,lambda s,y,d,L:'quartz' if d==0 else None)
+    box(-57,-30,8,21,91,97,None); face('f',-58,-30,21,8,97,comb); face('l',5,22,-58,8,93,lambda s,y,d,L:'quartz' if d==0 else None); face('r',8,22,-31,8,93,lambda s,y,d,L:'quartz' if d==0 else None)
     # back
     Zs=((-81,-63,'ribs'),(-63,-45,'in'),(-45,-20,'out'),(-20,6,'in'),(6,34,'out'),(34,50,'in'),(50,69,'ribs'))
     kind=lambda s,L:next(t for a,b,t in Zs if a<=s-81<b)
@@ -202,10 +203,10 @@ def central():
             return {0:'post' if s%4==0 else 'plate' if r==3 else '',1:'cyan_glass',2:'light_gray_pane' if s%4==2 else '',3:'black_glass'}.get(d)
         if t=='out':
             if r<2: return 'quartz' if d<3 else None
-            return {0:'post_gray' if s%9==0 else 'post' if first or last else 'plate' if r>2 else '',1:'',2:'gray_glass' if not(first or last) else 'quartz',3:'polished_andesite'}.get(d)
+            return {0:'post_gray' if s%9==0 else 'post' if first or last else 'plate' if r>2 else '',1:'',2:'light_gray_glass' if not(first or last) else 'quartz',3:'smooth_stone'}.get(d)
         if t=='in':
-            if r<2: return {0:'',1:'chain_y' if r==1 and s%4==1 else '',2:'quartz',3:'quartz'}.get(d)
-            return {0:'',1:'',2:'polished_diorite' if r!=3 else 'plate',3:'polished_diorite'}.get(d)
+            if r<2: return {0:'',1:'quartz' if r==1 else '',2:'quartz',3:'quartz'}.get(d)
+            return {0:'',1:'',2:'polished_diorite' if r!=3 else 'smooth_stone',3:'polished_diorite'}.get(d)
         if s%6==0 or first or last: return 'quartz' if d<3 else None
         if r<2: return {0:'',1:'quartz',2:'quartz'}.get(d)
         return {0:'',1:'plate' if s%6 in(1,2,3) else 'quartz',2:'smooth_stone'}.get(d)
@@ -238,11 +239,11 @@ def central():
                 t=np.hypot(a,b)
                 if t<R: put(u+a,v,y+b,'red_wool' if t>=R-1.1 or b==1 and abs(a)<2 or a==0 and b<2 else 'quartz')
     ring(-9,17,30); sign(-4,17,29,1,'red_wool')
-    ring(-54,-44,34)
-    for y,k,w in ((40,'brown_terracotta',6),(29,'red_wool',5),(25,'lime',6)):
+    ring(-54,-44,35)
+    for y,k,w in ((41,'orange',6),(29,'red_wool',5),(25,'teal',6)):
         for i in range(-w,w+1):
-            put(-54+i,-44,y,k)
-            if i%3==0 or i%5==1: put(-54+i,-44,y+1,k)
+            if i%4!=3: put(-54+i,-44,y,k)
+            if i%4==0 or i%8 in(2,5): put(-54+i,-44,y+1,k)
     # main entrance: glass between the shops, as wide as the concourse behind it
     face('f',-24,10,16,0,8,lambda s,y,d,L:('quartz' if y==7 else '') if d<3 else ('quartz' if s%11==0 else 'light_gray_pane') if d==3 else 'cyan_glass')
     # section drawing: roof 89.5 m, i.e. two rows up; the lawn between the towers lies on a block of its own at 94.8 m
@@ -259,7 +260,7 @@ def central():
         put(u,27,12,'arch3' if u%3 else 'quartz'); put(u,28,13,'qst3' if u%3 else 'arch3'); put(u,26,12,'post' if u%2 else 'arch2')
         put(u,27,11,'arch_gray3' if u%2 else 'smooth_stone'); put(u,28,12,'arch3') if u%2 else None
         if u%8==0 and not -58<=u<-30:
-            for i in range(5): put(u,17+i,18-i,'qst3'); put(u,17+i,17-i,'arch2')
+            for i in range(3): put(u,17+i,16-i,'qst3'); put(u,17+i,15-i,'arch2') if i<2 else None
         if u%6==0:
             for y in range(9,13): put(u,24,y,'post_gray')
     for v in range(-14,17):                                                                        # it turns the corner along the south side
@@ -274,7 +275,7 @@ def central():
         if y>=64: return {0:'post_gray' if s%9==0 else 'plate' if y%3==0 else '',1:'qst_gray@' if y%3 else 'polished_tuff',2:'gray_concrete'}.get(d)
         r=(y-8)%5
         if y<8: return 'quartz' if s%9==0 and d<2 else 'black_glass' if d==3 else None
-        return ('quartz' if d<2 else None) if r<2 else {0:'post_gray' if s%9==0 else 'plate' if r>2 else '',1:'gray_glass',2:'polished_andesite'}.get(d)
+        return ('quartz' if d<2 else None) if r<2 else {0:'post_gray' if s%9==0 else 'plate' if r>2 else '',1:'light_gray_glass',2:'polished_andesite'}.get(d)
     face('b',69,124,-46,0,76,park); face('r',-46,-2,123,0,76,park); face('f',69,124,-3,0,76,park)
     box(70,123,-45,-3,68,69,'gray_concrete')
     for u in (76,104):
@@ -288,7 +289,8 @@ def central():
     def hs(u,v,nu,nv):
         if v<-38 and u<-52: return 'win' if -82<u else 'blank'
         if u<-75: return 'blank'
-        return 'win'
+        a=np.degrees(np.arctan2(nu,nv))                                                            # rooms with wide windows look front and left; the rest is ribs with narrow slits
+        return 'win' if -80<a<8 else 'blank' if 8<=a<14 else 'slit'
     tower(slab|((r<21.3)&(UU<-52)),0,88,3,lambda *a:'blank',88)                                     # what shows of it beside the store
     low=(r<21.3)|slab; tower(low,86,191,3,hs,88,3); tower(r<21.3,189,214,3,hs,88,3)
     layer(slab&(r>=21.3)&(G[:,190]==0),190,'white_concrete')
@@ -297,7 +299,7 @@ def central():
         if s%4==2 and 0<s<L-1: return {0:'',1:'smooth_stone'}.get(d)
         return 'quartz' if d<2 else None
     face('l',-40,-28,-86,9,189,ribs)
-    face('f',-80,-73,-31,90,189,lambda s,y,d,L:{0:'',1:'cyan_glass',2:'black_glass'}.get(d) if (y-88)%3 and 1<=s<6 else None)
+    face('f',-80,-73,-31,90,189,lambda s,y,d,L:({0:'',1:'',2:'black_glass'}.get(d) if (y-88)%3 and 3<=s<5 else 'quartz' if d<2 else None))
     m=r<18.3; W=Wall(m,3)
     for y in range(213,222): layer(W.r1,y,'quartz'); [G.__setitem__((x,y,z),ID['quartz']) for x,z in W.fins]
     layer(m&~W.r0,221,'polished_andesite'); rp=np.hypot(UU+57,VV+25); [layer(rp<9+i,221+i,'polished_andesite') for i in range(3)]
@@ -310,7 +312,7 @@ def central():
         if u>66.5 and (v>4 or v<-37.5): return 'blank'
         if u>60 and v>5: return 'slit'
         return 'win'
-    tower(o,0,233,4,os_,88,4)
+    tower(o,0,233,3,os_,88,4,8)
     layer(o,231,'white_concrete')
     ph=rect(26,68,-38,-5)                                                                          # ribbed penthouse, dark plant deck at one end, landing field at the other
     e=ph&~ndimage.binary_erosion(ph); e2=ndimage.binary_erosion(ph)&~ndimage.binary_erosion(ph,iterations=2)
@@ -333,6 +335,14 @@ def central():
         put(u,27,9,'light_gray_pane'); put(u,28,8,'arch3' if u%2 else 'plate'); put(u,26,7,'arch3' if u%2 else 'quartz')
         if u%10==0:
             for y in range(8): put(u,26,y,'quartz')
+    for u in range(-86,72):                                                                        # dark shop fronts under the deck between light piers
+        p=u%6==0
+        for y in range(8):
+            put(u,23,y,'quartz' if p else 'polished_deepslate' if y==0 else 'smooth_stone' if y==7 else 'light_gray_pane' if u%6==3 else ''); put(u,22,y,'quartz' if p else 'gray_glass' if 0<y<7 else 'smooth_stone'); put(u,21,y,'black_concrete')
+        for v in range(24,31): put(u,v,0,'polished_andesite' if (u+v)%7==0 else 'smooth_stone')
+    for i in range(8):
+        box(36,52,28+i,29+i,0,7-i,'smooth_stone'); box(36,52,28+i,29+i,7-i,8-i,'qst3'); [box(u,u+1,28+i,29+i,8-i,9-i,'post') for u in (36,44,51)]
+    box(36,52,27,29,9,10,'')
     box(-90,126,-62,-47,8,9,'white_concrete')
     for u in range(-90,126,9):
         for y in range(8): put(u,-60,y,'smooth_stone'); put(u,-50,y,'smooth_stone')
@@ -345,10 +355,12 @@ def plaza():
     """the square in front of the store: steps with the red path, the long white wall, the fan-shaped hall, planted beds"""
     ang=lambda cu,cv:np.hypot(UU-cu,VV-cv)
     ground=(UU>-120)&(UU<-34)&(VV>30)&(VV<78)&(ang(-76,28)<49)|rect(-120,-86,-10,31); layer(ground&(G[:,0]==0),0,'white_concrete')
-    for i in range(9):                                                                             # steps from the deck down to the square
-        box(-82,-64,27+i,28+i,0,8-i,'smooth_stone'); box(-82,-64,27+i,28+i,8-i,9-i,'qst_gray3') if i else None
-        box(-74,-71,27+i,28+i,8-i if i else 8,9-i if i else 9,'red_wool')
-    box(-74,-71,36,46,0,1,'red_wool'); box(-84,-71,44,46,0,1,'red_wool'); box(-85,-80,42,48,0,1,'red_wool')
+    for v in range(27,40):                                                                         # steps from the deck down to the square, with a landing half way
+        i=v-27; h=8-i if i<5 else 4 if i<8 else 12-i
+        box(-89,-63,v,v+1,0,h,'smooth_stone')
+        if i: box(-89,-63,v,v+1,h,h+1,'smooth_stone' if 5<=i<8 else 'qst3')
+        box(-74,-71,v,v+1,h,h+1,'red_wool')
+    box(-74,-71,40,47,0,1,'red_wool'); box(-84,-71,45,47,0,1,'red_wool'); box(-85,-80,43,49,0,1,'red_wool')
     # long wall, slightly turned, and the fan behind it
     q=(VV-33)*.2; wall=(VV>30)&(VV<71)&(UU>-63.5-q+1)&(UU<-57-q+1)
     r=ang(-76,29); fan=(UU>-57-q+1)&(VV>30)&(r<45)&(UU<-35)
@@ -356,36 +368,38 @@ def plaza():
         e=fan&~ndimage.binary_erosion(fan); layer(fan&~e,y,None); layer(e,y,'quartz' if y in(0,6) else 'cyan_glass')
         e2=ndimage.binary_erosion(fan)&~ndimage.binary_erosion(fan,iterations=3); layer(e2&(y in(1,3,5)),y,'black_glass')
     a=np.degrees(np.arctan2(VV-29,UU+76))
-    layer(fan,6,'white_concrete'); layer(fan&(r>38)&(r<44),6,'cyan_glass'); layer(fan&(r>38)&(r<44)&((a%6)<1.4),6,'quartz'); layer(fan&(r>38)&(r<44)&((a%6)<1.4),7,'post')
-    layer(fan&(r>9)&(r<38)&((a%5)<2.5),7,'plate')
-    for y in range(0,9): layer(wall&((y<8)|(VV.astype(int)%2==0)),y,'polished_tuff' if y<7 else 'quartz')
+    layer(fan,6,'white_concrete'); layer(fan&(r>12)&(r<42)&(r.astype(int)%2==0)&((a%14)>1.6),7,'plate')                      # fan roof: ribs in rings
+    layer(fan&(np.abs(r-43.3)<.7)&(((r*a)%4)<1.6),7,'post')
+    for y in range(0,8): layer(wall,y,'polished_tuff' if y<6 else 'quartz' if y==6 else 'plate')                               # long wall under a white ribbed roof, with a tall end pier
+    layer(wall&(VV.astype(int)%3==0),7,'quartz'); [layer(wall&(VV>68),y,'quartz') for y in range(0,10)]
     # paving in three grays, yellow guide lines
     pave=ground&(G[:,0]==ID['white_concrete'])
     for x,z in np.argwhere(pave):
         t=rnd(x,z,3); G[x,0,z]=ID['polished_diorite' if t<.18 else 'smooth_stone' if t<.24 else 'white_concrete']
-    for u in range(-84,-62): put(u,37,0,'yellow_wool')
+    for u in range(-84,-62): put(u,41,0,'yellow_wool')
     q=ang(-76,28); west=(UU<-84)&(VV>18)&(UU>-116)
-    # three curved retaining walls, dark with light caps, stepping up to the west
-    nw=west&(VV<42)
-    for a,b,h in ((21,27,2),(27,33,4),(33,40,6)):
-        m=nw&(q>=a)&(q<b)
-        for y in range(h): layer(m,y,'polished_tuff')
-        layer(m,h-1,'polished_andesite'); w=nw&(q>=a)&(q<a+1.3)
-        for y in range(h+1): layer(w,y,'polished_tuff')
-        layer(w,h+1,'quartz'); layer(w&(VV.astype(int)%2==0),h+2,'post')
+    # sunken bowl: three curved dark walls, one behind the other, each with a white cap, thin posts and a strip of grass behind it
+    nw=west&(VV<43)&(UU<-89)
+    for a,h0,h1 in ((17,0,3),(23,3,6),(29,6,8)):
+        m=nw&(q>=a)
+        for y in range(h0,h1): layer(m,y,'gray_concrete')
+        layer(m,h1,'grass_block' if h1<8 else 'polished_diorite'); layer(m&(q<a+1.3),h1,'quartz'); layer(m&(q<a+1.1)&((UU.astype(int)+VV.astype(int))%2==0),h1+1,'post')
+    rim=nw&~ndimage.binary_erosion(nw)&(q>=29); layer(rim,8,'quartz'); layer(rim&((UU.astype(int)+VV.astype(int))%2==0),9,'post')
     # lawn
     bed=(UU>-117)&(UU<-84)&(VV>42)&(VV<74)&(q>37); layer(bed,0,'grass_block')
+    for i in range(1,4): layer(ndimage.binary_erosion(bed,iterations=3*i),i,'grass_block')                                     # the lawn rises in low steps
+    layer(bed&~ndimage.binary_erosion(bed),1,'smooth_stone')
     # pavement outside: speckled gray, yellow guide line, separate clipped cubes
     for u in range(-122,-36):
         for v in range(18,80):
             if not(u<-117 or v>=74): continue
             if v>=74 and u>-40: continue
             t=rnd(u,v,3); put(u,v,0,'yellow_wool' if (v==77 and u>-120) or (u==-120 and v<=77) else 'polished_diorite' if t<.3 else 'smooth_stone' if t<.5 else 'white_concrete')
-    arc=(q>30)&(q<37)&(UU<-84)&(VV>44)&(VV<62)                                                      # brown terraces round the paving
-    layer(arc,0,'packed_mud'); [layer(arc&(q>30+2*i),i,'spruce_planks' if i%2 else 'packed_mud') for i in range(1,4)]
     # small hall: white roof in steps
     sm=(UU>-97)&(UU<-83)&(VV>60)&(q<46)
-    for y in range(0,5): layer(sm,y,None); layer(sm&~ndimage.binary_erosion(sm),y,'cyan_glass'); layer(ndimage.binary_erosion(sm)&~ndimage.binary_erosion(sm,iterations=2),y,'black_glass')
+    e=sm&~ndimage.binary_erosion(sm)
+    for y in range(0,5): layer(sm,y,None); layer(ndimage.binary_erosion(sm,iterations=3),y,'gray_glass'); layer(ndimage.binary_erosion(sm,iterations=4),y,'black_glass'); layer(e&((UU.astype(int)+VV.astype(int))%4==0),y,'post')
+    layer(sm,0,'smooth_stone')
     layer(sm,5,'quartz'); layer(sm&(VV.astype(int)%2==0),6,'plate')
     for u,v,k in ((-30,36,1),(-26,44,1),(-30,52,1)): tree(u,v,k,3)
     for u in range(-112,-88):                                                                      # escalator up to the deck, its housing with the red sign
@@ -400,16 +414,16 @@ def gate():
         """curtain wall, one colour to a layer: white fins standing free, cyan glass, thin floor lines and mullions, blue glass, a gap, black glass"""
         f=y%5==1
         return {0:'post' if s%3==0 else 'plate' if f else '',1:'cyan_glass',2:'plate' if f else 'light_gray_pane' if s%3==0 else '',3:'blue_glass',4:'plate' if f else '',5:'black_glass'}.get(d)
-    def stripe(y): return ('snow' if y%3 else '') , ('snow' if y%3 else 'black_concrete')     # white bands two rows high with a dark groove between
+    def stripe(y): return ('snow' if y%2 else 'plate') , ('snow' if y%2 else 'gray_concrete')     # white bands two rows high with a dark groove between
     def slats(s,y,d,L): return {0:'post' if s%2==0 else '',1:'gray_glass',2:'plate' if y%5==1 else '',3:'black_glass'}.get(d)
     def lobby(s,y,d,L): return 'quartz' if y==16 and d<2 else {0:'post_gray' if s%6==0 else '',1:'cyan_glass' if y%6 else 'smooth_stone',2:'light_gray_pane' if s%6==0 else 'plate' if y%6==0 else '',3:'cyan_glass',4:'',5:'black_glass'}.get(d)
     def front(s,y,d,L):
         if d>s: return None                                                                        # mitred with the side
-        if 46<=s<50 and y<60: return {0:'',1:'',2:'plate' if y%5==1 else '',3:'gray_glass',4:'black_concrete'}.get(d)                # dark slot, and beside it a strip of glass between two white uprights, down to the ground
-        if 50<=s<56 and y<60: return ('quartz' if d<3 else None) if s in(50,55) else {0:'plate' if y%5==1 else '',1:'cyan_glass',2:'light_gray_pane' if s==52 else '',3:'blue_glass',4:'',5:'black_glass'}.get(d)
-        if s<79 and 17<=y<60: return dict(enumerate(stripe(y))).get(d)
+        if 46<=s<50 and y<57: return {0:'',1:'',2:'plate' if y%5==1 else '',3:'gray_glass',4:'black_concrete'}.get(d)                # dark slot, and beside it a strip of glass between two white uprights, down to the ground
+        if 50<=s<56 and y<57: return ('quartz' if d<3 else None) if s in(50,55) else {0:'plate' if y%5==1 else '',1:'cyan_glass',2:'light_gray_pane' if s==52 else '',3:'blue_glass',4:'',5:'black_glass'}.get(d)
+        if s<88 and 17<=y<60: return dict(enumerate(stripe(y))).get(d)
         if s<30 and y<17: return lobby(s,y,d,L)
-        if s<79 and y<17: return ('gray_concrete' if d<2 else None) if y<3 else {0:'post' if s%2 else '',1:'smooth_stone' if y!=16 else 'gray_concrete',2:'gray_concrete'}.get(d)
+        if s<88 and y<17: return ('gray_concrete' if d<2 else None) if y<3 else {0:'post' if s%2 else '',1:'smooth_stone' if y!=16 else 'gray_concrete',2:'gray_concrete'}.get(d)
         return wall(s,y,d,L)
     def south(s,y,d,L):                                                                            # s runs from the back to the square
         if d>L-1-s: return None
@@ -425,7 +439,7 @@ def gate():
         return {0:'hatch_@' if r==1 and s%6 else 'post' if s%6==0 and r==1 else '',1:'cyan_pane' if r==1 else '',2:'cyan_glass',3:'light_gray_pane' if s%6==3 else '',4:'blue_glass',5:'black_glass'}.get(d)
     face('b',73,169,1,0,76,lambda s,y,d,L:('gray_concrete' if y%5 else 'smooth_stone') if d==0 else None)
     face('r',1,62,168,0,76,wall,6); face('f',73,169,61,0,76,front,6); face('l',1,62,73,0,76,south,6)
-    for y in range(0,60):                                                                          # the two uprights stand one metre proud of the wall
+    for y in range(0,57):                                                                          # the two uprights stand one metre proud of the wall
         put(123,62,y,'quartz'); put(128,62,y,'quartz')
     # upper volume of blue glass, two metres proud, with white lines running along it and a dark soffit
     box(93,170,56,64,70,79,''); box(93,170,1,64,69,70,'polished_deepslate')
@@ -441,8 +455,8 @@ def gate():
     def louvre(s,y,d,L):
         if d>min(s,L-1-s)+1: return None
         if y<69: return {0:'hatch_@' if y==66 else 'post' if s%4==0 else '',1:'cyan_pane' if y==66 else '',2:'cyan_glass',3:'light_gray_pane' if s%4==2 else '',4:'black_glass'}.get(d)
-        return {0:'post' if s%8==0 or s==L-1 else 'plate',1:'light_gray_glass' if y%3 else 'smooth_stone',2:'plate' if y%3==0 else '',3:'cyan_glass',4:'black_glass'}.get(d)
-    face('l',5,43,70,66,82,louvre); face('f',70,92,42,66,82,louvre); box(71,92,6,42,65,66,'quartz'); box(71,92,6,42,81,82,'polished_andesite')
+        return {0:'quartz' if y%2 or s in(0,L-1) else 'plate',1:'polished_diorite'}.get(d)
+    face('l',5,43,70,66,82,louvre); face('f',70,92,42,66,82,louvre); box(70,92,5,43,64,66,'quartz'); box(71,92,6,42,81,82,'polished_andesite')
     ledge('l',4,44,69,65); ledge('f',69,92,43,65)
     # terrace with its tree behind the glass corner
     box(73,93,43,62,67,80,''); box(74,93,43,61,66,67,'white_concrete')
@@ -472,16 +486,11 @@ def gate():
     for u in range(54,107):
         for v in range(21,74):
             if u>=73 and v<62: continue
-            if u%6==0 or v in(21,73) or u in(54,106): put(u,v,15,'quartz'); put(u,v,16,'quartz'); put(u,v,17,'plate')
-            elif v%6==1: put(u,v,16,'quartz')
-            else:
-                put(u,v,16,'light_gray_glass')
-                if v%2==0: put(u,v,17,'plate'); put(u,v,15,'plate_top')
-            if v==73: put(u,v+1,16,'arch3'); put(u,v+1,17,'plate')
-    for u in (58,74,90,102):
-        for v in (28,48,69):
-            if u>=73 and v<62: continue
-            box(u,u+1,v,v+1,0,15,'quartz')
+            y=17; e=v in(21,73) or u in(54,106) or u==73 and v<62 or v==62 and u>72
+            put(u,v,y,'quartz' if e or v%3==0 else 'white_glass'); put(u,v,y-1,'quartz' if e else 'plate_top' if u%4==2 else '')
+            if v==73: put(u,74,y,'arch3')
+            if u==54: put(53,v,y,'arch1')
+    for u,v in ((58,26),(58,47),(58,69),(77,69),(96,69)): box(u,u+1,v,v+1,0,16,'quartz')
     # ---- tower
     top=212
     def up(s,y,d,L):
@@ -494,7 +503,9 @@ def gate():
     ns=lambda s,y,d,L:up(s,y,d,L)
     def rear(s,y,d,L):                                                                             # car park with white louvres below, then a dark glass storey
         if y>=95: return ew(s,y,d,L)
-        if y>=88: return {0:'post' if s%6==0 else '',1:'cyan_glass',2:'cyan_glass',4:'black_glass'}.get(d)
+        if y==88: return 'quartz' if d<2 else None
+        if y>88: return ew(s,y,d,L)
+        if y>=40: return {0:'post' if s%2==0 or s==L-1 else '',1:'polished_andesite' if y%4==0 else 'smooth_stone'}.get(d)
         q=y%5
         return ('quartz' if d<2 else None) if q<2 else {0:'post_gray' if s%9==0 else '',1:'qst_gray@' if s%9 else 'smooth_stone',2:'polished_tuff'}.get(d)
     face('l',-35,6,129,0,top,ns); face('r',-35,6,200,0,top,ns); face('f',129,201,5,0,top,ew); face('b',129,201,-35,0,top,rear)
