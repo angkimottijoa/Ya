@@ -4,7 +4,14 @@
 //   - close and back are never lines of the list: close = the X (always there), back = the arrow at the top left
 // (black windows: running words grey, what was coloured to be noticed is white, only what is bad keeps a colour)
 const SOFT = { f: "i", j: "i", h: "i", 7: "7", 8: "7", 0: "i", 1: "f", 9: "f", 3: "f", b: "f", s: "f", t: "f", 2: "f", a: "f", q: "f", 5: "f", d: "f", u: "f", 6: "f", e: "f", g: "f", p: "f", 4: "n", c: "n", m: "n", l: "" };
-const turn = (T) => (t) => t.replace(/[★☆]{2,}/g, "").replace(/[★☆✦]\s*(?=\D)/g, "").replace(/§8(?=[|▏▎▍▌▋▊▉█░▒▓■□]{2})/g, "§\u0001").replace(/§([0-9a-z])/g, (m, k) => (k in T ? (T[k] ? "§" + T[k] : "") : m)).replace(/§\u0001/g, "§8");
+const C = "(?:§.)*", COUNT = new RegExp(`(^|[가-힣A-Za-z」』)\\]])(${C}) *(?:· *)?(${C})(남은 *)?(${C})(\\d[\\d,]*) ?${C}/ ?${C}(\\d[\\d,]*)(곳|마리|번|쪽)?( *(?:모으기|처치|때리기))?(?![\\d/%.,:])`, "gm");
+const comma = (n) => n.includes(",") ? n : n.replace(/\B(?=(\d{3})+$)/g, ",");
+/** how far one is, everywhere written the same way: name (now/needed) */
+export const tally = (t) => !t.includes("/") ? t : t.replace(COUNT, (m, a, c1, c2, left, c3, x, y, u, verb, i) => {
+  const line = t.slice(t.lastIndexOf("\n", i) + 1, i + a.length).replace(/§./g, ""); if (!line.trim() || (line.match(/[(（\[]/g)?.length ?? 0) > (line.match(/[)）\]]/g)?.length ?? 0) || /(?:MP|HP|Lv)$/.test(line)) return m;
+  return `${a}${verb ? ` ${verb.trim()}` : ""} ${c1}${c2}${c3}(${comma(x)}/${comma(y)})`;
+});
+const turn = (T) => (v) => tally(v).replace(/\u0002/g, "").replace(/[★☆]{2,}/g, "").replace(/[★☆✦]\s*(?=\D)/g, "").replace(/§8(?=[|▏▎▍▌▋▊▉█░▒▓■□]{2})/g, "§\u0001").replace(/§([0-9a-z])/g, (m, k) => (k in T ? (T[k] ? "§" + T[k] : "") : m)).replace(/§\u0001/g, "§8");
 export const bare = (t) => turn({})(t).replace(/§./g, ""), soft = turn(SOFT), ink = soft, calm = (t) => soft(t).replace(/§n/g, "§f");
 /** string or RawMessage, every written part of it through f */
 export const each = (v, f) => typeof v === "string" ? f(v) : Array.isArray(v?.rawtext) ? { ...v, rawtext: v.rawtext.map((x) => each(x, f)) } : typeof v?.text === "string" ? { ...v, text: f(v.text) } : v;
@@ -14,7 +21,7 @@ export const label = (v) => {
   if (typeof v !== "string") return each(v, (t) => t.replace(/§./g, ""));
   let t = v.replace(/§./g, "").replace(/\s*\n\s*/g, " ").trim();
   const s = t.replace(/\s*[(（](?![^()（）]*(?:없음|부족|불가|잠김|대기|전부|처음부터|초기화))[^()（）0-9]*[)）]\s*$/, ""); if (s) t = s;      // (a price, a number or what will be lost stays)
-  return t;
+  return tally(t);
 };
 export const isClose = (t) => /^[×✕✖]?\s*닫기$/.test(plain(t));
 export const isBack = (t) => /^(?:◀.*|(?:[←‹<]\s*)?(?:뒤로|돌아가기|메뉴|메뉴로|목록으로)(?:\s*가기)?)$/.test(plain(t));
@@ -50,3 +57,36 @@ export const tidy = (v) => {
   const l = out[out.length - 1]; if (typeof l?.text === "string") out[out.length - 1] = { ...l, text: l.text.trimEnd() };
   return { ...v, rawtext: out };
 };
+/** \u0002 before a line: the one thing this window is about */
+export const KEY = "\u0002";
+const flat = (v) => typeof v === "string" ? [{ text: v }] : Array.isArray(v?.rawtext) ? v.rawtext.flatMap(flat) : v ? [v] : [];
+/** a window's words by weight, each a line of the form after its buttons: [W1] what counts (large), [W2] the name of a part (a line written bold), [W3] the rest. One label has one size, so they are labels one under the other */
+export const words = (v) => {
+  const lines = [[]]; let col = "", bold = false;
+  const now = () => lines[lines.length - 1];
+  for (const x of flat(v)) {
+    if (typeof x.text !== "string") { now().push({ x, bold }); continue; }
+    x.text.split("\n").forEach((t, k) => {
+      if (k) lines.push([]);
+      if (!t) return; const from = col; let b = null;
+      for (const q of t.split(/(§.)/)) { if (/^§.$/.test(q)) { if (q[1] === "r") { col = ""; bold = false; } else if (q[1] === "l") bold = true; else if (!/[ko]/.test(q[1])) col = q; } else if (q.trim()) b = (b ?? true) && bold; }
+      now().push({ x: { text: from + t }, bold: b });
+    });
+  }
+  const out = []; let gap = false, first = null;
+  for (const l of lines) {
+    const str = l.map((s) => s.x.text ?? "").join(""), said = l.filter((s) => s.bold !== null), empty = !said.length;
+    if (empty) { gap = true; continue; }
+    const key = !first && (str.includes(KEY) || /^(?:● *)?(?:공격력|방어력|가격)[ :]/.test(plain(str))), head = !key && said.every((s) => s.bold) && plain(str).length < 26, mark = key ? "[W1]" : head ? "[W2]" : "[W3]", last = out[out.length - 1];
+    const parts = l.map((s) => each(s.x, head ? bare : soft));
+    if (key) { if (typeof parts[0].text === "string") parts[0] = { text: parts[0].text.replace(/● */, "") }; first = { mark, parts }; continue; }      // (whatever stood before it comes after it)
+    if (mark === "[W3]" && last?.mark === mark) last.parts.push({ text: gap ? "\n\n" : "\n" }, ...parts); else out.push({ mark, parts });
+    gap = false;
+  }
+  if (first) out.unshift(first);
+  return out.map((o) => ({ mark: o.mark, text: o.parts.every((x) => typeof x.text === "string") ? o.parts.map((x) => x.text).join("") : { rawtext: o.parts } }));
+};
+/** the words put into a form: after all its buttons, so no button's number changes */
+export const say = (f, v) => { for (const w of words(v)) f.button(typeof w.text === "string" ? `${w.mark}§r${w.text}` : { rawtext: [{ text: `${w.mark}§r` }, ...w.text.rawtext] }); };
+/** a long name at the head of a sheet stands in smaller letters, so that it stays in its place on a narrow screen too */
+export const long = (t) => { const w = [...plain(t)].reduce((n, c) => n + (c > "\u1100" ? 2 : 1), 0); return w > 20 ? "[SM]" : ""; };
