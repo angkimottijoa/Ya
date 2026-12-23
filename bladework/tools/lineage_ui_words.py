@@ -93,7 +93,6 @@ WORDS += [
     ("scripts/ui.js", 'add(this.sel.doll ? "[S][P]" : "[S]", this.sel, null)', 'add((this.sel.doll ? "[S][P]" : "[S]") + KIT.long(this.sel.text), this.sel, null)', 1), ("scripts/rpgform.js", "text: KIT.label(x.text) } : x));", "text: KIT.label(x.text) } : x.mark === \"[S]\" ? { ...x, mark: `[S]${KIT.long(x.text)}` } : x));", 1),
     (Q, "`${col}${c.label}${tag}\\n§f${c.title}${prog}`", "`${col}${c.label}${prog.replace(\"§8\", \"\")}${tag}\\n§f${c.title}`", 1),
     # what an arrow or a bracket used to say
-    (M, ': ICON(gear.icon); }', ': ICON("slot_" + (gear.kind === "artifact" ? "relic" : gear.id)); }', 1), (M, '{ id: "vchest", name: "가상 상자", icon: "bag"', '{ id: "vchest", name: "가상 상자", icon: "misc"', 1),
     (R, '${i === t ? "▶ " : ""}', "", 1), (R, "`공적 ${fmtN(needOf(i))}`}${T.flag", "i === t ? \"지금 등급\" : `공적 ${fmtN(needOf(i))}`}${T.flag", 1), (R, "`${p.name} ${perk(p, \"title\")}`", "TIERS[t].name", 1),
     (R, '(x.id === eq ? "§d▶ " : "§f")', '"§f"', 1), (R, "」§r\\n§7${x.desc}`", "」§r\\n§7${x.id === eq ? \"쓰는 중 · \" : \"\"}${x.desc}`", 1), (R, "out.push(`§c던전§7: ", "out.push(`§7던전: ", 1),
     (M, '`${active ? "§d▶ " : ""}${marks}', "`${marks}", 1), (M, "\\n§7${x.sub ?? \"\"} · ${dist", "\\n§7${active ? \"안내 중 · \" : \"\"}${x.sub ?? \"\"} · ${dist", 1),
