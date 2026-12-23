@@ -62,4 +62,37 @@ WORDS = [
     ("scripts/story.js", "§7장을 끝내거나 잃어버린 기억을 되찾으면 여기에 한 장씩 쌓입니다.", "§7장을 끝내면 한 장씩 쌓입니다.", 1),
     ("scripts/vchest.js", "`§7어디서든 여는 나만의 창고 · 한 쪽 ${SLOTS}칸\\n§f열린 쪽:", "`§f열린 쪽:", 1), ("scripts/vchest.js", "\\n§7상자를 열면 눈앞에 나타납니다. 누르면 보통 상자처럼 넣고 뺄 수 있고, 몇 칸 멀어지면 자동으로 저장됩니다.`", "\\n§7몇 칸 멀어지면 자동 저장`", 1),
 ]
+# How far one is = name (now/needed), and what a window is about first, in large letters (KEY, see uikit.js)
+K = "\\u0002"
+WORDS += [
+    (R, "  const l1 = `${g.col}§l[${g.name}]§r  §f공적 §6${fmtN(g.merit)}${nx ? ` §7/ ${fmtN(nx.need)}  §e▶ 다음: ${TIERS[nx.tier].col}${nx.name}` : \"  §6최고 모험 등급\"}`;", "  const l1 = `" + K + "§f${nx ? `${nx.name} (${fmtN(g.merit)}/${fmtN(nx.need)})` : `${g.name} §7공적 ${fmtN(g.merit)}`}`;", 1),
+    (R, "`${T.col}[${T.name}]§r §f${fmtN(m)}${need !== null && Number.isFinite(need) ? `§7/${fmtN(need)}` : \"\"}`", "need !== null && Number.isFinite(need) ? `${TIERS[t + 1].col}${TIERS[t + 1].name}§r §f(${fmtN(m)}/${fmtN(need)})` : `${T.col}${T.name}§r §f${fmtN(m)}`", 1),
+    (R, "`${g.col}§l${g.name}§r §7(${g.tier}/${MAX_TIER})\\n§f공적 §6${fmtN(g.merit)}${nx ? ` §7/ ${fmtN(nx.need)}` : \"\"}\\n${bar(f)}`", "`" + K + "§f${nx ? `${nx.name} (${fmtN(g.merit)}/${fmtN(nx.need)})` : `${g.name} §7공적 ${fmtN(g.merit)}`}\\n${bar(f)}`", 1),
+    (R, "  if (nx) s += `\\n§7다음: ${TIERS[nx.tier].col}${nx.name}${nx.meritOk ? \"\" : ` §7(공적 ${fmtN(nx.left)} 더)`}`;\n", "", 1),
+    (R, "§l작위 혜택§r", "§l${g.name} 혜택§r", 1), (R, "`\\n§7다음 작위: 체력 +", "`\\n\\n§l${nx.name} 혜택§r\\n§7체력 +", 1),
+    (R, "${T.name}§r\\n§7공적 ${fmtN(needOf(i))}${T.flag", "${T.name}§r\\n§7${i === t + 1 ? `(${fmtN(get(p).merit)}/${fmtN(needOf(i))})` : `공적 ${fmtN(needOf(i))}`}${T.flag", 1), (R, "`${T.col}§l${T.name}§r\\n§7필요 공적", "`" + K + "§f${T.name}\\n§7필요 공적", 1),
+    (R, "${g.next.name}§r 작위까지`", "${g.next.name}§r`", 1),
+    (M, "경험치  §f${d.xp ?? 0} / ${xpNeed(d.lv)}§r", "§l§fLv.${d.lv + 1} (${(d.xp ?? 0).toLocaleString()}/${xpNeed(d.lv).toLocaleString()})§r", 1),
+    (M, "`§f${s.name} ${stat(p, sel)}§r  §7분배", "`" + K + "§f${s.name} ${stat(p, sel)}\\n§7분배", 1),
+    (M, "`§7${c.cur}/${c.need} · ${Math.floor((c.cur / Math.max(1, c.need)) * 100)}%`", "`§7${Math.floor((c.cur / Math.max(1, c.need)) * 100)}%`", 1), (M, "`\\n${bar(c.cur, c.need)} §f${c.cur}/${c.need}\\n\\n`", "`\\n${bar(c.cur, c.need)}\\n\\n`", 1),
+    (M, "§7목록 ${page + 1}/${pages} 쪽`", "§7목록 ${page + 1}/${pages}`", 1),
+    (M, "`§f${n.t.name} §7- ${n.ok ? \"§a가능\" : n.why}`", "`§f${n.t.name} §7(${n.ok ? \"가능\" : n.why.startsWith(\"Lv\") ? `Lv.${d.lv}/${n.t.lv}` : n.why})`", 1), (M, "§7Lv.${J.PATHS[L.awaken].lv} 각성: ${J.PATHS[L.awaken].name}`", "§f${J.PATHS[L.awaken].name} 각성 §7(Lv.${d.lv}/${J.PATHS[L.awaken].lv})`", 1),
+    (M, "`§f${L.ident}\\n§7${KIT.first(t.desc)}", "`" + K + "§f${L.ident}\\n§7${KIT.first(t.desc)}", 1), (M, "`§f${s.name} §7Lv.${s.lv}\\n§7${KIT.first(s.desc)}\\n\\n`", "`§l§f${s.name} §7Lv.${s.lv}§r\\n§7${KIT.first(s.desc)}\\n\\n`", 2),
+    (M, "lines.push(`\\n§7공격력\\n§l§f${atkLine(info.atk, it)}§r\\n`)", "lines.push(`" + K + "§7공격력 §f${atkLine(info.atk, it)}§r\\n`)", 1), (M, "lines.push(`\\n§7방어력\\n§l§f${defLine(info.def, it)}§r\\n`)", "lines.push(`" + K + "§7방어력 §f${defLine(info.def, it)}§r\\n`)", 1),
+    (M, "§6${e.price}G${e.n > 1", "§f${e.price}G${e.n > 1", 1),
+    (E, "`\\n§6§l강화 +${L}§r §7/ ${MAX_ENH}\\n", "`\\n§l강화 (${L}/${MAX_ENH})§r\\n", 1), (E, "`\\n§7다음 +${T}: §f${what} ${fmt(T)} §7· 확률 ${rateOf(T, getFail(it))}% · ${n.stone.name} ${n.count} · ${n.gold}G`", "`\\n\\n§l+${T} 강화§r\\n§7${what} §f${fmt(T)}  §7확률 §f${rateOf(T, getFail(it))}%\\n§7${n.stone.name} §f${n.count}개  ${n.gold}G`", 1),
+    (E, "`§7성공 확률 §f+${sc.bonus}%`", "`" + K + "§7성공 확률 §f+${sc.bonus}%`", 1), (E, "`§e강화석§r\\n", "`§l강화석§r\\n", 1),
+    (Q, "`${c.line ? `§f${c.line}\\n` : \"\"}`", "`${c.line ? `" + K + "§f${c.line}\\n` : \"\"}`", 1), (Q, "`§f${Q.stepLabel(p, id)}${dist}\\n\\n`", "`" + K + "§f${Q.stepLabel(p, id)}${dist}\\n\\n`", 1),
+    (Q, "const prog = c.m ? ` §8${c.n ?? 0}/${c.m}` : \"\";", "const prog = c.m ? ` §8(${Number(c.n ?? 0).toLocaleString()}/${Number(c.m).toLocaleString()})` : \"\";", 1), (Q, "`모험 일지 · 비석 ${nAtt}", "`모험 일지 / 비석 ${nAtt}", 1),
+    ("scripts/castle.js", "`§6다음: §f${g.text}`", "`§f${g.text}`", 1), ("scripts/castle.js", "§7${g.rank.title} — 공적 ${g.rank.have}/${g.rank.need}", "§7${g.rank.title} §f(${g.rank.have}/${g.rank.need})", 1),
+    ("scripts/qworld.js", " §7(공적 ${cur}/${need})", " §7(${cur}/${need})", 1), ("scripts/qworld.js", "`공적 ${g.have}/${g.need}${sug ? ` §7· 추천: ${sug}` : \"\"}`", "sug || \"메인 이야기 · 월드 임무 · 탐험\"", 1), ("scripts/qworld.js", "`조각 ${a.have}/${a.need} · 네더의 별 ${a.stars}개`", "`네더의 별 ${a.stars}개`", 1),
+    ("scripts/qengine.js", "§f§l${g.title}§r\\n§f${String(g.line).split(\"\\n\")[0].slice(0, 30)}${g.m ? ` §7${g.n ?? 0}/${g.m}` : \"\"}${dd", "§f§l${g.title}§r${g.m ? ` §f${g.n ?? 0}/${g.m}` : \"\"}\\n§f${String(g.line).split(\"\\n\")[0].slice(0, 30)}${dd", 1),
+    ("scripts/explore.js", "`${REGN[rk] ?? rk}\\n§8${Math.round((100 * r.got) / Math.max(1, r.tot))}% · ${r.got}/${r.tot}`", "`${REGN[rk] ?? rk} (${r.got}/${r.tot})`", 1),
+    (M, "    lines.push(\"\\n§e§l스킬§r\\n\");\n", "", 1), (M, "lines.push(`§f${KT[s.key]} §l${s.name.split(\"·\").pop().trim()}§r §7대기", "lines.push(`\\n§l§f${KT[s.key]} ${s.name.split(\"·\").pop().trim()}§r\\n§7대기", 1),
+    (M, "lines.push(`\\n§e§l${J.PATHS[path]?.name ?? \"\"} 스킬§r\\n`);", "", 1), (M, "lines.push(`§f${KT[s.key] ?? \"\"} §l${s.name}§r §7Lv.${s.lv} · 대기", "lines.push(`\\n§l§f${KT[s.key] ?? \"\"} ${s.name} §7Lv.${s.lv}§r\\n§7대기", 1),
+    ("scripts/ui.js", 'add(this.sel.doll ? "[S][P]" : "[S]", this.sel, null)', 'add((this.sel.doll ? "[S][P]" : "[S]") + KIT.long(this.sel.text), this.sel, null)', 1), ("scripts/rpgform.js", "text: KIT.label(x.text) } : x));", "text: KIT.label(x.text) } : x.mark === \"[S]\" ? { ...x, mark: `[S]${KIT.long(x.text)}` } : x));", 1),
+    (Q, "`${col}${c.label}${tag}\\n§f${c.title}${prog}`", "`${col}${c.label}${prog.replace(\"§8\", \"\")}${tag}\\n§f${c.title}`", 1),
+    # the words of the quest beside the game
+    ("scripts/hud.js", "return rt(\"quest:\", mark, wrapHud(txt) + QHINT);", "return rt(\"quest:\", mark, wrapHud(KIT.tally(txt)) + QHINT);", 1), ("scripts/hud.js", 'import { data, xpNeed,', 'import * as KIT from "./uikit.js";\nimport { data, xpNeed,', 1),
+]
 WORDS = [w for w in WORDS if w[3] and w[1] != w[2]]

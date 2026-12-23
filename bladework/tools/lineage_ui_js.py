@@ -5,8 +5,8 @@ UI = [
     (U, "    if (!hasClose && !(this.mode === \"D\" && texts.some(isNav))) out.push({ text: `§l${NAV_CLOSE}`, fn: () => {} });", "    if (!hasClose && this.mode === \"D\" && !texts.some(isNav)) out.push({ text: \"이만 가 볼게요\", fn: () => {} });      // (closing is the X's work, on every window; a talk may also be ended with words)", 1),
     (U, "    return out.map((x) => ({ ...x, marker }));", "    return out.map((x) => ({ ...x, marker: x.fn && x.text.includes(NAV_BACK) ? \"[BACK]\" : marker }));", 1),
     (U, "      const lightSurface = new Set([\"G\", \"H\", \"J\", \"L\"]).has(this.mode);\n", "", 1),
-    (U, '''      const bodyText = lightSurface ? { rawtext: bodyRaw.rawtext.map((part) => typeof part.text === "string" ? { ...part, text: part.text.replace(/§[f7]/g, "§8").replace(/§e/g, "§6").replace(/§b/g, "§3").replace(/§a/g, "§2") } : part) } : bodyRaw;''', "      const bodyText = KIT.each(KIT.tidy(KIT.once(bodyRaw, this.sel?.text)), this.mode === 'D' || this.mode === 'F' ? KIT.soft : KIT.ink);", 1),
-    (U, "${this.uiMarker}§l${this.crumb}`", "${this.uiMarker}${KIT.stage(player.id, this.mode + KIT.plain(this.crumb))}${(this.mode === \"D\" ? this.items : this.actions).length > 4 ? \"[LONG]\" : \"\"}${KIT.plain(this.crumb)}`", 1),
+    (U, '''      const bodyText = lightSurface ? { rawtext: bodyRaw.rawtext.map((part) => typeof part.text === "string" ? { ...part, text: part.text.replace(/§[f7]/g, "§8").replace(/§e/g, "§6").replace(/§b/g, "§3").replace(/§a/g, "§2") } : part) } : bodyRaw;''', "      const told = KIT.tidy(KIT.once(bodyRaw, this.sel?.text)), bodyText = this.mode === 'D' || this.mode === 'F' ? KIT.each(told, KIT.soft) : ``;", 1),
+    (U, "${this.uiMarker}§l${this.crumb}`", "${this.uiMarker}${KIT.stage(player.id, this.mode + KIT.plain(this.crumb))}${(this.mode === \"D\" ? this.items : this.actions).length > 4 ? \"[LONG]\" : \"\"}${KIT.tally(KIT.plain(this.crumb))}`", 1),
     (U, "      for (const c of this.chips) add(", "      for (const c of this.mode === \"F\" ? this.chips : KIT.chips(this.chips)) add(", 1),
     (U, "      let res;\n", "      let res;\n      try {\n", 1), (U, "      if (!res || res.canceled || res.selection === closeIndex) {\n", "      } finally { KIT.leave(player.id); }\n      if (!res || res.canceled || res.selection === closeIndex) {\n", 1),
     (M, "  scr.action(`정렬: ${SORTS[sort]}`, () => {", "  scr.tab(`${SORTS[sort]}순`, ICON(\"repeat\"), () => {", 1),
@@ -23,15 +23,15 @@ UI = [
     (U, "      for (const t of this.tabs) add(", "      for (const t of tabs) add(", 1), (U, "      for (const a of this.actions) add(\"[A]\", { text: a.text }, a.fn);", "      actions.forEach((a, k) => add(`[A]${marks[k]}`, { text: KIT.label(a.text) }, a.fn));", 1),
     (U, "      for (const r of this.raws) add(r.marker, r, r.fn);", "      for (const r of raws) add(r.marker === \"[FG]\" && /부족|없습니다|최대|불가/.test(KIT.plain(r.text)) ? \"[FG][NO]\" : r.marker, r, r.fn);", 1),
     (U, "if (n.marker !== \"[T]\" && n.marker !== \"[A]\") add(n.marker, n, n.fn);", "if (n.marker !== \"[T]\" && n.marker !== \"[A]\" && n.marker !== \"[BACK]\") add(n.marker, n, n.fn);", 1),
-    (U, "      add(\"[CLOSE]\", { text: \"\" }, () => {});\n", "      add(\"[CLOSE]\", { text: \"\" }, () => {});\n      if (backBtn) add(\"[BACK]\", { text: \"\" }, backBtn.fn);\n", 1),
+    (U, "      add(\"[CLOSE]\", { text: \"\" }, () => {});\n", "      add(\"[CLOSE]\", { text: \"\" }, () => {});\n      if (backBtn) add(\"[BACK]\", { text: \"\" }, backBtn.fn);\n      if (this.mode !== \"D\" && this.mode !== \"F\") KIT.say(f, told);\n", 1),
     (U, "res.selection === closeIndex) {\n", "res.selection === closeIndex) {\n        if (closeFn && res?.selection === closeIndex) await closeFn();\n", 1),
     # the talk and the quest windows
     (R, 'import { ActionFormData } from "@minecraft/server-ui";\n', 'import { ActionFormData } from "@minecraft/server-ui";\nimport * as KIT from "./uikit.js";\n', 1),
     (R, '''this.t = `[RPG:${this.mode}]§l${String(t ?? "").replace(/^(§.)*/, (m) => m.replace(/§l/g, ""))}`;''', "this.t = `[RPG:${this.mode}]${KIT.plain(t ?? \"\")}`;", 1),
     (R, '''    return { text: this.backFn ? "§l◀ 뒤로" : "§l× 닫기", mark: this.mode === "D" ? "[I]" : "[T]", i: this.backFn ? -2 : -3 };''', '''    if (this.backFn) return { text: "◀ 뒤로", mark: "[BACK]", i: -2 };
     return this.mode === "D" ? { text: "이만 가 볼게요", mark: "[I]", i: -3 } : null;''', 1),
-    (R, "new ActionFormData().title(this.t)", "new ActionFormData().title(this.t.replace(/^(\\[RPG:.\\])/, (m) => m + KIT.stage(p.id, this.t) + (this.btns.filter((x) => x.mark === (this.mode === 'D' ? '[I]' : '[A]')).length > 4 ? '[LONG]' : '')))", 1), (R, "    const r = await f.show(p);\n", "    const r = await f.show(p); KIT.leave(p.id);\n", 1),
-    (R, ".body(this.b);", ".body(KIT.each(KIT.tidy(this.b), this.mode === 'D' ? KIT.soft : KIT.ink));", 1),
+    (R, "new ActionFormData().title(this.t)", "new ActionFormData().title(this.t.replace(/^(\\[RPG:.\\])/, (m) => m + KIT.stage(p.id, this.t) + (this.btns.filter((x) => x.mark === (this.mode === 'D' ? '[I]' : '[A]')).length > 4 ? '[LONG]' : '')))", 1), (R, "    const r = await f.show(p);\n", "    if (this.mode !== 'D') KIT.say(f, KIT.tidy(this.b));\n    const r = await f.show(p); KIT.leave(p.id);\n", 1),
+    (R, ".body(this.b);", ".body(this.mode === 'D' ? KIT.each(KIT.tidy(this.b), KIT.soft) : \"\");", 1),
     (R, "    if (nav && nav.mark === \"[T]\") list.push(nav);\n    list.push(...this.btns);\n", "    const own = this.mode === \"D\" ? this.btns : this.btns.filter((x) => !(x.i >= 0 && KIT.isClose(x.text)));      // (a line that only closes: the X does that)\n    const marks = KIT.ranks(own.filter((x) => x.mark === \"[A]\").map((x) => x.text)); let k = 0;\n    list.push(...own.map((x) => x.mark === \"[A]\" ? { ...x, mark: `[A]${marks[k++]}`, text: KIT.label(x.text) } : x));\n", 1),
     (R, "if (nav && nav.mark !== \"[T]\") list.push(nav);", "if (nav) list.push(nav);", 1),
     (R, "f.button(`${x.mark}§r§l${x.text}`, x.icon || undefined);", "f.button(typeof x.text === \"string\" ? `${x.mark}§r${KIT.soft(x.text)}` : { rawtext: [{ text: `${x.mark}§r` }, KIT.each(x.text, KIT.soft)] }, x.icon || undefined);", 1),
@@ -47,9 +47,10 @@ UI = [
     const at = first ? 0 : this.btns.length;
     if (r.selection === at) return { canceled: true, cancelationReason: "UserClosed", selection: undefined };
     return first ? { canceled: false, selection: r.selection - 1 } : r;''', '''    // lines that only close are left out (the window's X does it), the first line that goes back becomes the arrow at the top left; what comes back is the number the caller gave
-    const at = []; let n = 0, back = false;
+    const at = []; let n = 0, back = false, told = null; const sheet = !rpg || !["[RPG:D]", "[RPG:F]"].includes(this.t.slice(0, 7));
     for (const [op, a] of this.ops) {
       try {
+        if (op === "body" && sheet) { told = a[0]; continue; }
         if (op !== "button") { f[op](...(rpg ? a : [op === "title" ? KIT.each(a[0], KIT.plain) : KIT.each(a[0], KIT.ink)])); continue; }
         const i = n++; let [text, ...rest] = a;
         if (!rpg) { if (KIT.isClose(text)) continue; if (!back && KIT.isBack(text)) { back = true; text = "[BACK]"; rest = []; } else text = KIT.each(text, KIT.ink); }
@@ -57,6 +58,7 @@ UI = [
       } catch {}
     }
     if (!at.length) { f.button("확인"); at.push(-1); }
+    if (told) KIT.say(f.body(""), KIT.tidy(told));
     const r = await f.show(player);
     if (!r || r.canceled) return r;
     return at[r.selection] === -1 ? { canceled: true, cancelationReason: "UserClosed", selection: undefined } : { canceled: false, selection: at[r.selection] };''', 1),
