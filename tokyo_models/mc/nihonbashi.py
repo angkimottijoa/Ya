@@ -98,8 +98,8 @@ def nihonbashi():
         t=TW.copy(); hid=di(u,1)&TW|di(core&~TW,1)&TW
         curtain(t,a,b,skip=(hid|u|core)&~(TW&~hid),mep=mep)
     curtain(TI2,T1,T2,mep=mep); curtain(TI3,T2,T3)
-    for y in (219,221,223,225):                                           # the four dark lines under the crown: slots one block deep
-        a,b_=rings(TI3,TI3,2)[:2]; w=((ys>N_-3)&(X>=7)&(X<68)|(X>W_-4)&(ys>19)&(ys<78)); lay(a&w,y,None); lay(b_&w,y,'black_glass')
+    for y in (219,221,223,225):                                           # the four dark lines under the crown: dark glass, no hole
+        a,b_=rings(TI3,TI3,2)[:2]; w=((ys>N_-3)&(X>=7)&(X<68)|(X>W_-4)&(ys>19)&(ys<78)); lay(a&w,y,'gray_glass'); lay(b_&w,y,'black_glass')
     # roofs
     def roof(m,y,k='smooth_stone',rim='polished_andesite',h=1):
         lay(m,y,k); [lay(m&~er(m),y+i,rim) for i in range(h)]
@@ -151,17 +151,18 @@ def nihonbashi():
     podium(G,I,lay,er,di,PO,MI,TW,CO,X,rings)
     for y,m in FLOORS:                                                       # the floor slabs, behind the glass
         k=er(m,3)&(G[:,y]==0); lay(k,y,'smooth_stone')
-    # ---- the two wedge-shaped openings on the west side, where the upper storeys step back: really hollow, the dark is shadow
-    for m,t,a,b,h0,h1 in ((TI2,T1,18,63,3,7),(TI3,T2,34,68,2,4)):
-        D=5; win=(ys>a)&(ys<b)&(X<45); rg=rings(m,m,D+3); hole=m&~er(m,D)&win; front=di(m)&~m&win; hh=np.rint(h0+(h1-h0)*(ys-a)/(b-a)).astype(int)
-        wide=di(m&~er(m,D+1)&win)&m&~hole
-        lay(hole,t,'smooth_stone')
+    # ---- west side, where the upper storeys step back: the glass at the foot of the upper part follows another line than the glass above it.
+    # At the south end both meet, towards the north it turns inwards and the gap between them opens; its upper edge is level, the dark is shadow
+    for m,t,a,b,h1,D in ((TI2,T1,14,64,5,6),(TI3,T2,30,69,4,5)):
+        w=(ys>a)&(ys<b)&(X<45); u=(ys-a)/(b-a); dt=np.where(w,np.ceil(D*u),0).astype(int); hh=np.where(w,h1,0); ri=np.full(m.shape,99)
+        for n,c in enumerate(rings(m,m,D+5)): ri[c]=n
+        end=di(w&(ri<D+3)&(ys>b-2))&~w&(ri<D+3); front=di(m)&~m&w; lay(w&(ri<dt),t,'smooth_stone')
         for i in range(1,h1+2):
-            y=t+i; o=i<=hh; lay(front&o,y,None)
-            lay(wide&~er(m,D)&o,y,'polished_andesite')                          # cheeks
-            for c,k in zip(rg[D:],('cyan_glass','gray_glass','black_glass')): lay(c&win&o,y,k)
-            lay(hole&o,y,None); lay(rg[0]&hole&o&(ks%4==0),y,'post')              # columns in the wall line
-            lay(hole&(i==hh+1),y,'polished_andesite'); lay(rg[0]&hole&(i==hh+1),y,'smooth_stone')   # soffit
+            y=t+i; o=w&(i<=hh); lay(front&o,y,None); lay(o&(ri<99),y,None)
+            for n,k in enumerate(GL): lay(o&(ri==dt+n),y,k)
+            lay(o&(ri==dt-1)&(ks%2==0),y,FIN)
+            if i<=h1: lay(end,y,'cyan_glass')
+            e=w&(i==hh+1); lay(e&(ri>0)&(ri<=dt),y,'polished_andesite'); lay(e&(ri==0),y,'plate')
     foot(G,I,lay,TW,PO,BASE,CO,CO2,X,mask,cell)
     return G
 
