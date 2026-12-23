@@ -50,7 +50,7 @@ def er(m,n=1): return ndimage.binary_erosion(m,CROSS,iterations=n)
 def di(m,n=1): return ndimage.binary_dilation(m,CROSS,iterations=n)
 def curve(y,pts): p=np.array(sorted(pts)); return float(PchipInterpolator(p[:,0],p[:,1])(np.clip(y,p[0,0],p[-1,0])))     # one smooth curve
 # widths of the louvred corners along each front, (height, metres from the corner)
-NWn=[(91,5),(72,5.8),(62,7.4),(54,9.6),(47,12.6),(41,16.4),(36,20.8),(32,25.4),(28,31.2),(25,36.4),(22,42.5)]      # drawn like a bow: upright above, lying down at the foot
+NWn=[(91,5),(74,5.4),(63,6.4),(55,8),(48,10.4),(42,13.6),(37,17.4),(33,21.6),(30,25.8),(27,31),(24.5,36.6),(22,44)]      # drawn like a bow: upright above, lying down at the foot
 NWw=[(91,10),(80,9.8),(68,8.8),(55,6.6),(40,3.6),(22,1.6)]
 NEn=[(44,0),(43.5,2.4),(42,4),(39,5),(35,6),(31,7.6),(28,9.6),(25,12.6),(22,17)]; NEe=[(44,0),(43.5,2),(42,3.2),(39,4),(34,4.9),(29,6.8),(25,9.4),(22,12.4)]
 def quads(u,y,pts):
@@ -122,7 +122,15 @@ def scramble():
         if 22<=y<91:
             wl=r0&(z==0)&((Z<2)|(X<2)|(X==W-1)); lay(wl&di(out|op&(y>22))&~((y>=85)&(X<5)&(Z>7)),y,'polished_deepslate')      # the curve itself: one unbroken dark line
             hz=m&s; fr=BOX&~m
-            hf=np.roll(hz,-1,1); lay(fr&hf&(X%2==1),y,'light_gray_pane'); lay(fr&(np.roll(hz,-1,0)|np.roll(hz,1,0))&~hf&(Z%2==1),y,'light_gray_pane')   # straight louvres, cut off by the curve
+            sk=r0&s&(G[:,y]!=I['polished_deepslate'])
+            def ribs(pts,L,u,w):                                                             # louvres that sweep down beside the curve, each one an unbroken line
+                n0,n1=curve(y,pts),curve(y+1,pts)
+                for q_,ytop in L:
+                    if y>=ytop: continue
+                    a,b=sorted((int(q_*n0),int(q_*n1))); lay(w&(u>=a)&(u<=b),y,'polished_andesite')
+            ribs(NWn,((.34,60),(.67,71)),X,sk&(z==1)&(Z==2)&(X>1))
+            ribs(NEn,((.5,39),),W-1-X,sk&(z==2)&(Z==1)&(X<W-1))
+            hf=np.roll(hz,-1,1); lay(fr&(np.roll(hz,-1,0)|np.roll(hz,1,0))&~hf&(Z%2==1),y,'light_gray_pane')
         # the screen on the north front, wrapped round the north-east corner
         if 22<=y<51:
             sc=r0&(z==0)&((Z==0)|(X==W-1)&(Z<9)); pl=sc&~di(out&(z>0))&(G[:,y]!=I['polished_deepslate'])
