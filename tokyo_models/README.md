@@ -47,8 +47,8 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
   knows the outline. Windows are black glass with cyan and green glass behind it, over real storeys. The tower's floor bands are gray
   concrete powder resting on iron trapdoors; it falls if you break the block below. Iron trapdoors behind the glass draw the thin
   horizontal lines; uprights are glass panes.
-- **Cocoon Tower** (`mc/modetower.py`): shape and storeys from a plain structure supplied by the user; a honeycomb of open iron trapdoors on the glass,
-  rims, floor bands and slim bars on the lens windows, and dark glass behind the outer glass are added by rule.
+- **Cocoon Tower** (`mc/modetower.py`): shape and storeys from a plain structure supplied by the user; a lattice of open iron trapdoors on the glass (panels two rows tall,
+  plus-shaped gaps), floor bands and slim bars on the lens windows, and dark glass behind the outer glass are added by rule.
 - **Scramble Square** (`mc/scramble.py`): storey lines, black slots, slanted corners, screen, sign and planted wall measured on the PLATEAU
   model. Slim light gray panes every third metre in front of cyan glass, iron trapdoors behind it as thin floor lines, cyan glass, an empty metre and blue glass, then floor slabs; the black slots are mullions that turn black. The slanted corners are bounded by one smooth curve, with stairs that halve its steps. White glass louvres sweep down beside it, three metres apart everywhere, on black and grey glass. Darker strips, chains and a second set of bars sit between the panes, and white stripes on the south-east corner thin out upwards. The curves are bowed clearly more than on the real building so that they still read as curves in blocks. Estimates: part of the slots on the east and
   west fronts and the depth of the louvred corners. The west wall below 51 m is the plain wall where the central building will be joined on.

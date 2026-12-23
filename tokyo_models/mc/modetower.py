@@ -2,15 +2,13 @@
 (three flat fronts, three bulging fronts with a tall lens window); this adds the lattice of open iron trapdoors, the bands of the windows
 and the depth of the glass.
 """
-import numpy as np, os
+import numpy as np
 from scipy import ndimage
 from facade import ID
-P=int(os.environ.get('CELL','6'))
 def honeycomb(u,y):
-    """the lattice: two rows upright, then one step sideways a row until the lines meet half a cell further"""
-    h=P//2; H=2*(h+1); v=y%H; r=v%(h+1); off=0 if v<h+1 else h
-    k=(u-off)%P; k=min(k,P-k)
-    return k==0 if r<2 else k==r-1
+    """panels two rows tall: every second column, then every fourth, then every second, then the fourths between; the gaps are plus signs"""
+    b=(y//2)%4
+    return u%2==1 if b%2==0 else u%4==(0 if b==1 else 2)
 def modetower(base):
     f=np.load(base); a=f['a']; nm=[n.split(':')[1] for n in f['names']]
     conv={'air':0,'smooth_stone':ID['smooth_stone'],'black_stained_glass':ID['black_glass'],'cyan_stained_glass':ID['cyan_glass']}
@@ -41,5 +39,5 @@ def modetower(base):
                 elif y%15==0: out[x+d[0],y,z+d[1]]=I['quartz']
                 elif u%3==0: out[x,y,z]=I['light_gray_pane']
                 continue
-            if rim[x+d[0],y,z+d[1]] or honeycomb(u,y): out[x,y,z]=I['hatch_'+n]
+            if (s%2 and y>150 and rim[x+d[0],y,z+d[1]]) or honeycomb(u,y): out[x,y,z]=I['hatch_'+n]
     return out
