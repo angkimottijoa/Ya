@@ -47,7 +47,7 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
   concrete powder resting on iron trapdoors; it falls if you break the block below. Iron trapdoors behind the glass draw the thin
   horizontal lines; uprights are glass panes.
 - **Scramble Square** (`mc/scramble.py`): storey lines, black slots, slanted corners, screen, sign and planted wall measured on the PLATEAU
-  model. Cyan glass in front, then a layer of iron trapdoors (a panel under every floor) and chains as mullions, then light blue and blue glass, then floor slabs; slim black panes for the slots. Estimates: part of the slots on the east and
+  model. Slim light gray panes every third metre in front of cyan glass, iron trapdoors behind it as thin floor lines, cyan and black glass, then floor slabs; the black slots are mullions that turn black. The slanted corners are bounded by one smooth curve. Estimates: part of the slots on the east and
   west fronts and the depth of the louvred corners. The west wall below 51 m is the plain wall where the central building will be joined on.
   The station, the Ginza line roof and the bridges are left out.
 - **Nihonbashi** (`mc/nihonbashi.py`): from the outlines in `nihonbashi/shape.py`, scaled from 284 m to 252 blocks. Cyan, light blue and gray
