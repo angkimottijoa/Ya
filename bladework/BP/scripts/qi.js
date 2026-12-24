@@ -5,12 +5,14 @@
 // Then each qi does what is its own: it stays, flies, comes back, bursts late, echoes, falls, runs along the ground.
 // What it strikes beyond the blade's own blow, it strikes here (help.deal: the same damage path as every element).
 import { artPower } from "./balance.js";
-import { MolangVariableMap } from "@minecraft/server";
+import { MolangVariableMap, system } from "@minecraft/server";
 import { QI, SWINGS } from "./qi_data.js";
 import { qiShock, fling } from "./qi_shock.js";
 import { sign, spawn3d, yawOf } from "./spectacle.js";
 import { motes, grand } from "./motes.js";
 import { CLASSES } from "./moves.js";
+import { CFG } from "./config.js";
+import { getState } from "./state.js";
 import { alive, facing, rightOf, after, sfx, streak, embers, shake, carry, effect } from "./util.js";
 
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -276,13 +278,15 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       after(wait, () => {
         if (!alive(player)) return; sfx(player, "bw.el_zap", great ? 0.8 : 0.5, great ? 0.9 : 1.5);
         const burst = (at, z) => { put(dim, wheel, at, add(O, D, -1), z, { grow: 0.8, swell: 0.8, rot: rnd(0, 360), rate: 300, hold: 4, life: 0.35 }); dust(at, great ? 11 : 7, great ? 4 : 3); };
-        if (!great) {                                              // a shot, gone in a moment to where it was meant
-          const speed = 26, t = far / speed; put(dim, `qa_${name}0_lance`, add(tip, D, 1.2), D, 1.7, { grow: 0.35, move: D, speed, life: Math.max(0.12, t) }); let gone = 0; const step_ = () => {
-            const was = gone; gone = Math.min(far, gone + speed / 20); for (let k = was; k <= gone; k += 0.8) { const at = add(tip, D, k), got = help.near(at, 1.1).filter(alive); if (got.length) { burst(at, 0.6); for (const e of got) help.deal(e, dmg * 1.15); return; } }
-            gone < far ? after(1, step_) : far < range && burst(add(tip, D, far), 0.5); }; step_(); return;
+        const fed = e => { help.deal(e, dmg * (great ? 3.8 : 4.9)); if (cur.fed || cur.isSkill) return; cur.fed = true; const g = getState(player); g.gauge = Math.min(CFG.GAUGE_MAX, g.gauge + (CLASSES[cur.w.cls]?.gain ?? 8)); g.lastCombat = system.currentTick; };      // (what it strikes fills the bar, as a blow would)
+        if (!great) {                                              // a slim beam, there at once, to the first thing on its line, and a bolt of light that runs down it
+          let end = far, got = []; for (let k = 0; k <= far && !got.length; k += 0.8) { got = help.near(add(tip, D, k), 1.1).filter(alive); if (got.length) end = Math.max(1.2, k); }
+          const l = 2.3, m = Math.max(1, Math.ceil(end / l)); for (let k = 0; k < m; k++) picture(dim, name, 0, add(tip, D, Math.min(end, l * (k + 0.5))), D, l * 1.06, { life: 0.34 });
+          put(dim, `qa_${name}0_lance`, add(tip, D, 1.2), D, 1.7, { grow: 0.35, move: D, speed: Math.max(12, end / 0.14), life: 0.14 }); put(dim, wheel, tip, D, 1.1, { grow: 0.5, swell: 0.7, rot: rnd(0, 360), rate: 420, hold: 3, life: 0.3 }); shake(player, 0.16, 0.12);
+          for (let k = 1; k < end; k += 1.5) dust(add(tip, D, k), 1, 0.9, 0.15); after(1, () => { if (got.length || far < range) { burst(add(tip, D, end), 0.75); dust(add(tip, D, end), 5, 5, 0.22); } for (const e of got) if (alive(e)) fed(e); }); return;
         }
         const n = Math.max(1, Math.ceil(far / L)); for (let k = 0; k < n; k++) after(Math.floor(k / 3), () => picture(dim, name, 0, add(tip, D, L * (k + 0.5)), D, L, { life }));      // (length after length of it, end to end)
-        const hit = () => { const done = new Set(); for (let k = 1; k <= far; k += 1.4) for (const e of help.near(add(tip, D, k), 1.3)) if (!done.has(e.id) && alive(e)) { done.add(e.id); help.deal(e, dmg * 1.1); burst({ ...e.location, y: e.location.y + 1 }, 0.7); } };
+        const hit = () => { const done = new Set(); for (let k = 1; k <= far; k += 1.4) for (const e of help.near(add(tip, D, k), 1.3)) if (!done.has(e.id) && alive(e)) { done.add(e.id); fed(e); burst({ ...e.location, y: e.location.y + 1 }, 0.7); } };
         for (const k of [1, 5, 9]) after(k, hit); shake(player, 0.25, 0.2); for (let k = 0.6; k < far; k += 0.9) after(3 + Math.floor(rnd(0, 9)), () => dust(add(tip, D, k), 2, 1.0, 0.17));      // (and dust of it drifting off all down the line)
         if (great && foe) after(9, () => { if (alive(foe)) { spawn3d(dim, "star_pillar", { ...foe.location }, 0.55, { yaw: yawOf(fwd) }); grand(dim, set, { ...foe.location }, 4); help.deal(foe, dmg); } });
       });

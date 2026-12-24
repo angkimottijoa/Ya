@@ -17,7 +17,7 @@ WHEN.update(REX); WHEN["tiger_art"] = (5.98, 6.74)      # (tools/tigermove.py GO
 WHEN.update({"basalt_pen": (5.05, 6.1), "red_sun": (2.4, 3.1), "ember_quill": (0.62, 1.2), "tiger_peak": (2.3, 3.2), "dragon_falls": (3.85, 4.7)})      # (tools/gods3d.py)
 WHEN.update({"azure_break": (0.55, 1.1), "tiger_rend": (0.55, 1.1), "ember_fan": (0.45, 1.05), "jade_bite": (0.58, 1.1), "black_shatter": (0.42, 1.0)})      # (tools/blow3d.py)
 WHEN.update({"great_wave": (2.5, 3.75), "tiger_ridge": (2.1, 3.0), "ember_sun": (1.82, 2.5)})      # (tools/colossus3d.py)
-WHEN.update({"tiger_talons": (1.32, 1.9), "tiger_gorge": (1.95, 2.75), "tiger_upheaval": (1.15, 2.05), "ember_wings": (2.5, 3.25)})      # (tools/leap3d.py)
+WHEN.update({"tiger_talons": (1.32, 1.9), "tiger_gorge": (1.95, 2.75), "tiger_upheaval": (1.15, 2.05), "ember_wings": (2.5, 3.25), "black_heaven": (1.24, 1.95), "ember_dawn": (2.35, 2.95), "ember_galaxy": (3.7, 5.1)})      # (tools/leap3d.py)
 BIRDS = ("phoenix", "phoenix_chick")
 CALLED = BIRDS + ("tide_shark", "ice_lance", "star_sphere", "judge_throw", "night_eye", "night_wraith", "drake_blade", "drake_wings")      # (these go when a script says so: bw:burn)
 HOT = ((0.02, (255, 252, 230)), (0.065, (255, 226, 120)), (0.12, (255, 150, 34)), (0.17, (206, 40, 14)), (0.24, (74, 12, 12)))
@@ -31,13 +31,14 @@ OWN = {"tide": edge("fffbee", "f8f4e2", "cdeee6", "6cccdc", "2a9cc8"), "ice": ed
 OWN.update({"black_hole": edge("ffffff", "d8c4ff", "9a6cf0", "4a24a0", "12062c"), "galaxy": OWN["star"], "whale": SPRAY, "lotus": OWN["ice"], "clock": OWN["judge"], "jade": OWN["black"], "shell": OWN["black"]})
 def expr(name): return "variable.burn = query.property('bw:burn');" if name in CALLED else "variable.burn = math.clamp((query.life_time - %.2f) / %.2f, 0, 1);" % (WHEN[name][0], WHEN[name][1] - WHEN[name][0])
 
-OWN.update({"azure": SPRAY, "dragon": SPRAY, "basalt": OWN["black"]})      # (whatever is of water goes as spray)
+OWN.update({"black_heaven": edge("f6f0fd", "d2b2ec", "9a68cc", "522684", "120c20"), "azure": SPRAY, "dragon": SPRAY, "basalt": OWN["black"]})      # (whatever is of water goes as spray)
 def order(name, V):
     """What burns first (0) and last (1), by where it stands."""
     lo, hi = V.min(0), V.max(0); mid = (lo + hi) / 2
     if name.split("_")[0] in ("ice", "star", "judge") and name not in WHEN: d = -np.linalg.norm(V - mid, axis=1)
     elif name in ("tide_shark", "night_wraith"): d = -V[:, 2]
     elif name in BIRDS: c = np.array([mid[0], lo[1] + (hi[1] - lo[1]) * 0.5, mid[2]]); d = -np.linalg.norm((V - c) * [1, 0.8, 0.8], axis=1)
+    elif name == "ember_galaxy": d = np.linalg.norm(V - np.median(V, 0), axis=1)      # (from the heart outward)
     elif name == "ember_seal": d = -np.hypot(V[:, 0], V[:, 2])
     else: d = -V[:, 1] - 0.35 * np.hypot(V[:, 0], V[:, 2])
     r = np.argsort(np.argsort(d)); return r / max(1, len(d) - 1)

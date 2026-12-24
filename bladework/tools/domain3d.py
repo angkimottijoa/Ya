@@ -38,7 +38,8 @@ def scar(SLASH, TORN, SHUT, tear=False, mend=False, way=False):
     mid = lambda y: float(np.interp(y, (0, 17, 39, 58, 82, 112), (-3.0, 1.2, -1.6, 2.2, 0.2, 4.5)))      # (all but straight: it goes over a little, and back, as glass goes)
     EDGE = {1: ((-1, 9, 15, 27, 33, 46, 53, 66, 71, 86, 91, 104, 113), (3, 10, 5, 19, 9, 17, 10, 21, 8, 13, 5, 7, 0)), -1: ((-1, 6, 19, 25, 39, 44, 60, 65, 78, 84, 97, 101, 113), (5, 4, 15, 7, 20, 11, 16, 6, 15, 7, 9, 3, 0))}      # (either side of it broken its own way: straight from tooth to tooth)
     half = lambda y, sg: float(np.interp(y, *EDGE[sg])) + 0.4
-    opened = lambda d, y: f"(({0.07 if way else 0.46} * {ease(SLASH + 0.10 + (H - y) * 0.0012, SLASH + 0.20 + (H - y) * 0.0012)} + {0.93 if way else 0.40} * {ease(TORN + d, TORN + (0.12 if way else 1.1) + d)} + {0 if way else 0.14} * {ease(TORN + 0.9 + d, TORN + 2.4)} + 0.02 * math.sin({T} * 520 + {y * 3:.0f})) * (1 - {ease(SHUT + d * 0.4, SHUT + 0.13 + d * 0.4)}))"
+    SNAPS = (0.20, 0.42, 0.56)      # (`tear`: the sword has gone by, and there is a line, no more. It cracks; and again, and again, further each time; nothing, for a breath; and then it gives)
+    opened = (lambda d, y: f"(0.045 * {ease(SLASH, SLASH + 0.1)}" + "".join(f" + {v} * {ease(q, q + 0.05)}" for q, v in zip(SNAPS, (0.03, 0.045, 0.06))) + f" + 0.62 * {ease(TORN + d * 0.4, TORN + 0.16 + d * 0.4)} + 0.20 * {ease(TORN + 0.2 + d, TORN + 1.9)} + 0.016 * math.sin({T} * 520 + {y * 3:.0f}))") if tear else lambda d, y: f"(({0.07 if way else 0.46} * {ease(SLASH + 0.10 + (H - y) * 0.0012, SLASH + 0.20 + (H - y) * 0.0012)} + {0.93 if way else 0.40} * {ease(TORN + d, TORN + (0.12 if way else 1.1) + d)} + {0 if way else 0.14} * {ease(TORN + 0.9 + d, TORN + 2.4)} + 0.02 * math.sin({T} * 520 + {y * 3:.0f})) * (1 - {ease(SHUT + d * 0.4, SHUT + 0.13 + d * 0.4)}))"
     for k in range(n):
         y = h * (k + 0.5); d = 0.0042 * abs(y - y0); x = mid(y); op = opened(d, y); on = SLASH + (H - y) * 0.0012; there = f"({T} > {on:.3f} && {T} < {SHUT + 0.13 + d * 0.4:.2f} ? 1 : 0.001)"
         for sg in (1, -1):                                                                                              # nothing: as deep as it is wide; then its edge, white, and thin as a hair
@@ -55,7 +56,7 @@ def scar(SLASH, TORN, SHUT, tear=False, mend=False, way=False):
         for i, (y, a) in enumerate(zip(EDGE[sg][0][1:-1], (-52, -16, -40, 10, -24, 28, -10, 42, 16, 56, 70))):
             d = 0.0042 * abs(y - y0); W = half(y, sg); big = 1.0 if i % 2 else 0.72; stages = []
             for j in range(3):
-                g = bone(f"q{i}_{j}{'a' if sg > 0 else 'b'}", "root", (mid(y), y, 0)); t0 = (SLASH + 0.20 + (H - y) * 0.0012 + 0.05 * (i % 3), (TORN - 1.6 + 0.12 * ((i * 5) % 11)) if way else TORN + 0.05 + 0.05 * ((i * 5) % 11), TORN + d + (0.06 if way else 0.8 + 0.06 * ((i * 7) % 11)))[j]; mo[g] = {"position": [f"{-sg * W:.2f} * {opened(d, y)}", 0, 0], "scale": f"({T} > {t0:.2f} && {T} < {SHUT + 0.20 + 0.2 * (1 - y / H):.2f} ? 1 : 0.001)"}; stages.append(g)
+                g = bone(f"q{i}_{j}{'a' if sg > 0 else 'b'}", "root", (mid(y), y, 0)); t0 = (SLASH + 0.20 + (H - y) * 0.0012 + 0.05 * (i % 3), (TORN - 1.6 + 0.12 * ((i * 5) % 11)) if way else TORN + 0.05 + 0.05 * ((i * 5) % 11), TORN + d + (0.06 if way else 0.8 + 0.06 * ((i * 7) % 11)))[j]; t0 = SNAPS[j] + 0.012 * ((i * 5) % 7) if tear else t0; mo[g] = {"position": [f"{-sg * W:.2f} * {opened(d, y)}", 0, 0], "scale": f"({T} > {t0:.2f} && {T} < {SHUT + 0.20 + 0.2 * (1 - y / H):.2f} ? 1 : 0.001)"}; stages.append(g)
             p = V_(mid(y), y, 0.4 + 0.5 * (i % 3)); A = math.radians(a + r.uniform(-8, 8)); w = 4.4 * big; joints = [p]
             for j, l in enumerate((15, 17, 21)):
                 A2 = A + math.radians((1 if (i + j) % 2 else -1) * r.uniform(9, 24)); q = p + V_(sg * math.cos(A2), math.sin(A2), 0) * l * big * r.uniform(0.85, 1.2); q[1] = max(1.5, q[1]); w1 = w * 0.55; crack(stages[j], p, q, w, w1)
@@ -65,6 +66,13 @@ def scar(SLASH, TORN, SHUT, tear=False, mend=False, way=False):
                 for j in (1, 2):
                     if (i + j) % 5: m_ = (prev[j] + joints[j]) / 2 + V_(sg * r.uniform(-4, 1), 0, 0); crack(stages[j], prev[j], m_, 0.9, 0.7); crack(stages[j], m_, joints[j], 0.7, 0.9)
             prev = joints
+    for k in range(26 if tear else 0):                                  # and along the ground, from where the sword was brought down (sixty units before it) to the foot of it: a rent that runs out ahead of itself, crooked, and throws branches as the air cracks
+        z0, z1 = -62 + 62 * k / 26, -62 + 62 * (k + 1) / 26; xs = [2.6 * math.sin(i_ * 2.4) * math.sin(i_ * 0.7 + 1) * min(1, i_ / 3, (26 - i_) / 3) for i_ in (k, k + 1)]; p, q = V_(xs[0], 0.6, z0), V_(xs[1], 0.6, z1); w = 0.9 + 1.5 * math.sin(math.pi * (k + 1) / 28); F = D.frame_of(D.unit(q - p), UP); l = float(np.linalg.norm(q - p)) * 1.15; on = 0.04 + 0.10 * k / 26
+        b = bone(f"e{k}", "root", (p + q) / 2); mo[b] = {"scale": [f"({T} > {on:.3f} ? 0.3" + "".join(f" + 0.2 * {ease(q_, q_ + 0.05)}" for q_ in SNAPS) + f" + 0.7 * {ease(TORN, TORN + 0.3)} : 0.001)", 1, 1]}
+        box(b, (p + q) / 2, (w, 1.2, l), F, "floor"); box(b, (p + q) / 2 + F[:, 0] * (w * 0.5 + 0.2), (0.5, 1.5, l), F, "violet"); box(b, (p + q) / 2 - F[:, 0] * (w * 0.5 + 0.2), (0.4, 1.4, l), F, "dye")
+        if k % 3 == 1 and k < 25:
+            j_ = (k // 2) % 3; sg = 1 if k % 2 else -1; g = bone(f"h{k}", "root", q); mo[g] = {"scale": f"({T} > {SNAPS[j_] + 0.01 * (k % 4):.2f} ? 1 : 0.001)"}; c0 = q; a_ = sg * r.uniform(0.35, 0.75)
+            for s_ in range(4): a_ += (0.45 if s_ % 2 else -0.4); L_ = r.uniform(4.5, 9); c1 = c0 + V_(math.sin(a_), 0, math.cos(a_)) * L_; F2 = D.frame_of(D.unit(c1 - c0), UP); w2 = 1.5 * (1 - s_ / 4.4); box(g, (c0 + c1) / 2, (w2, 1.0, L_ * 1.12), F2, "floor"); box(g, (c0 + c1) / 2 + F2[:, 0] * (w2 * 0.5 + 0.12), (0.35, 1.3, L_ * 1.12), F2, "violet"); c0 = c1
     for k in range(46 if mend else 0):                                                                                                 # and when it has shut there is nothing to hold them: splinters of space, great and small
         y = r.uniform(6, 100); sg = 1 if k % 2 else -1; x = mid(y) + sg * r.uniform(1, 42) * (1 - 0.4 * abs(y / 56 - 1)); c = V_(x, y, 0); b = bone(f"p{k}", "root", c); l = r.uniform(7, 19) * (1.25 if k % 5 == 0 else 1); w = l * r.uniform(0.28, 0.5); F = roll(r.uniform(-180, 180)); t0 = SHUT + 0.18 + 0.2 * (1 - y / H); m = ("jet", "ink", "coal")[k % 3]; sk = r.uniform(-0.3, 0.3)
         for f0, f1, ww in ((0, 0.26, 1.0), (0.24, 0.50, 0.72), (0.48, 0.76, 0.42), (0.74, 1.0, 0.16)): box(b, c + F @ V_(l * ((f0 + f1) / 2 - 0.45), sk * w * (f0 + f1), 0), (l * (f1 - f0), w * ww, 0.7), F, m)
@@ -87,7 +95,7 @@ def scar(SLASH, TORN, SHUT, tear=False, mend=False, way=False):
     return mo
 
 @model("black_tear", 32.0, BK, lit=LIT)
-def black_tear(): return scar(0.02, 0.35, 90, tear=True)
+def black_tear(): return scar(0.02, 0.80, 90, tear=True)
 @model("black_mend", 2.3, BK, lit=LIT)
 def black_mend(): return scar(-9, -8, 0.30, mend=True)
 @model("black_way", 26.0, BK, lit=LIT)

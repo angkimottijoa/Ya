@@ -541,7 +541,8 @@ export function vermilion(player, help, base = 6, play = null, live = () => aliv
 /**
  * 염익낙화 (Wings of Flame; the art modifier + jump, v6.29): the wielder springs into the air, and behind the foes the Vermilion Bird comes up out of the earth, looking at them, its wings wider than the field
  * (bw:ember_wings, tools/leap3d.py: one unbroken animation, this only keeps time with it). It beats its wings: a gale of fire, and its feathers come down like blades. It beats them again: the ground takes fire
- * under every foe, and throws them up. Then it rears, and shuts its wings on the field, and between them the wielder comes down head first; and all of it goes up as one flower of fire.
+ * under every foe, and throws them up. Then it rears, and shuts its wings on the field, and between them the wielder comes down head first; and all of it goes up. The sun that has come
+ * down out of the sky behind the Bird meanwhile (bw:ember_dawn) bursts with it, and its fire is flung out, wheeling, into a galaxy over the field (bw:ember_galaxy).
  */
 const WING = { up: 4, beat1: 21, beat2: 33, stoop: 43, land: 48 };          // (ticks: the Bird is called; and the rest as tools/leap3d.py has them, after that)
 export function wings(player, st, help, base) {
@@ -557,7 +558,8 @@ export function wings(player, st, help, base) {
   // it comes up
   after_(WING.up - 2, on(() => { fire(dim, "smoulder", behind, { n: 34, dur: 0.8, r: 9 * fit, size: 0.5, h: 3 }); shake(player, 0.6, 0.6); sfx(player, "bw.el_burning", 1, 0.5); }));
   after_(WING.up, on(() => {
-    spawn3d(dim, "ember_wings", behind, 1.6 * fit, { yaw: yaw + 180, keep: true }); sfx(player, "bw.el_roar", 1, 1.25); sfx(player, "bw.el_fireblast", 1, 0.45); grand(dim, "jf", behind, 16 * fit); fire(dim, "burst", add(behind, UP, 3), { n: 34, r: 14 * fit, size: 0.6, life: 1.1, lo: 0.4, up: 3 });
+    spawn3d(dim, "ember_wings", behind, 1.6 * fit, { yaw: yaw + 180, keep: true }); spawn3d(dim, "ember_dawn", behind, 5 * fit, { yaw: yaw + 180, keep: true });      // (and out of the sky, behind it, the sun)
+    sfx(player, "bw.el_roar", 1, 1.25); sfx(player, "bw.el_fireblast", 1, 0.45); grand(dim, "jf", behind, 16 * fit); fire(dim, "burst", add(behind, UP, 3), { n: 34, r: 14 * fit, size: 0.6, life: 1.1, lo: 0.4, up: 3 });
     for (let k = 0; k < 6; k++) after_(1 + k, () => { const q = (k % 2 ? 1 : -1) * (4 + 3 * (k >> 1)) * fit; spawn3d(dim, "ember_spire", ground(add(behind, side, q)), (2.6 - 0.25 * k) * fit, { yaw: k * 50, keep: true }); });      // (columns of fire to either side of it)
     for (const e of foes(12)) if (!UNSTOPPABLE.has(e.typeId)) effect(e, "slowness", 60, 3);
   }));
@@ -584,10 +586,11 @@ export function wings(player, st, help, base) {
     const mid = add(c, UP, 2.5 * fit); sfx(player, "bw.el_fireblast", 1, 0.42); sfx(player, "bw.el_shatter", 0.9, 0.45); try { dim.playSound("random.explode", c, { volume: 1, pitch: 0.6 }); } catch { /* */ } shake(player, 1.6, 0.9);
     try { player.camera.fade({ fadeColor: { red: 1, green: 0.8, blue: 0.45 }, fadeTime: { fadeInTime: 0, holdTime: 0.03, fadeOutTime: 0.3 } }); } catch { /* */ }
     for (const e of foes(R + 1)) { const q = sub(e.location, c), l = Math.hypot(q.x, q.z) || 1; strike(help, e, c, Math.max(1, base * (l < 5 ? 4.6 : 3.2))); if (!alive(e)) continue; try { e.setOnFire(6, true); } catch { /* */ } if (!UNSTOPPABLE.has(e.typeId)) after_(1, () => { if (alive(e)) hurl(e, V(q.x / l, 0, q.z / l), 0.8, 0.7); }); }
-    starburst(dim, mid, 16 * fit, [1, 0.8, 0.35]); blaze(dim, mid, 10 * fit); grand(dim, "jf", c, 16 * fit); after_(5, () => grand(dim, "jf", c, 22 * fit)); stand(dim, "ember_bloom", c, 1.15 * fit, { yaw, keep: true }, 1.45, 6, 9, 16); after_(4, on(() => stand(dim, "ember_crown", c, 3.6 * fit, { yaw: yaw + 20 }, 1.1, 6, 8, 8)));
+    starburst(dim, mid, 16 * fit, [1, 0.8, 0.35]); blaze(dim, mid, 10 * fit); grand(dim, "jf", c, 16 * fit); after_(5, () => grand(dim, "jf", c, 22 * fit)); spawn3d(dim, "ember_galaxy", behind, 5 * fit, { yaw: yaw + 180, keep: true }); stand(dim, "ember_bloom", c, 0.62 * fit, { yaw, keep: true }, 1.45, 6, 9, 16); after_(4, on(() => stand(dim, "ember_crown", c, 3.6 * fit, { yaw: yaw + 20 }, 1.1, 6, 8, 8)));
     for (let k = 0; k < 8; k++) after_(1 + (k >> 1), () => { const a = r + k * 0.785 + 0.39; spire(dim, ground(V(c.x + Math.cos(a) * 9.5 * fit, c.y, c.z + Math.sin(a) * 9.5 * fit)), (k % 2 ? 1.7 : 2.3) * fit, { yaw: k * 40 }); });
     fire(dim, "ring", c, { n: 28, r0: 1, r1: 14 * fit, size: 0.85, life: 0.85, h: 1.4 }); for (const q of [0, 5]) after_(1 + q, () => fire(dim, "burst", mid, { n: 34, r: (13 + q) * fit, size: 0.6, life: 1.3, lo: -0.3, up: 2 }));
     fire(dim, "fall", c, { n: 80, dur: 2.6, r: 14 * fit, h: 14 * fit, v: 2, size: 0.46, life: 3.2 });      // (its plumes come down like petals)
   }));
-  for (const k of [10, 20, 30]) after_(WING.land + k, on(() => { fire(dim, "smoulder", c, { n: 26, dur: 0.6, r: 8 * fit, size: 0.36, h: 2.4 }); for (const e of foes(8)) strike(help, e, c, Math.max(1, base * 0.4)); }));      // (and the ground burns on)
+  for (const k of [18, 36, 54, 72]) after_(WING.land + k, on(() => fire(dim, "fall", c, { n: 40, dur: 0.9, r: 13 * fit, h: 15 * fit, v: 2.2, size: 0.36, life: 2.8 })));      // (under the galaxy, embers go on falling)
+  for (const k of [12, 24, 36, 48, 60, 72]) after_(WING.land + k, on(() => { fire(dim, "smoulder", c, { n: 26, dur: 0.6, r: 8 * fit, size: 0.36, h: 2.4 }); for (const e of foes(8)) strike(help, e, c, Math.max(1, base * 0.2)); }));      // (and the ground burns on)
 }

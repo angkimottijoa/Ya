@@ -339,6 +339,8 @@ const REX = { rex_trident: ["tide", "spear", "tide.c4", 22], rex_ice: ["spear", 
   rex_night: ["saber", "saber", "saber.c3", 12], rex_levi: ["dagger", "dagger", "dagger.c4", 14], rex_balmung: ["greatsword", "greatsword", "greatsword.c2", 18] };
 for (const [k, [from, kind, anim, dur]] of Object.entries(REX)) CLASSES[k] = { ...CLASSES[from], kind, artKey: k + "_art", descent: "rex", rex: true,
   skill: m(anim, dur, [], { iframes: 10, heavy: true, rex: "skill" }), art: m("azure.loose", 18, [], { iframes: 14, heavy: true, rex: "art", rexAt: 5 }) };
-// the Staff of Judgment is no spear: what it is swung for are its beam (the "beam" of its qi, qi.js); the wood itself hardly hurts
-for (const k of ["combo", "dash", "air"]) { const soft = v => v && { ...v, lunge: undefined, hits: v.hits.map(x => ({ ...x, mult: x.mult * 0.25 })) }, c = CLASSES.rex_staff[k]; if (c) CLASSES.rex_staff[k] = Array.isArray(c) ? c.map(soft) : soft(c); }
+// the Staff of Judgment is no spear: it strikes nothing with the wood. Each blow of it points it, and looses its beam (the "beam" of its qi, qi.js): three slim ones, then the great one, that goes through everything
+const cast = (anim, dur, t, extra) => m(anim, dur, [h(t + 1, 0, 0, 1)], { fx: 0, vfx: [line(t, [0.25, 1.4, 0.8], [0.25, 1.4, 5.8])], ...extra });
+Object.assign(CLASSES.rex_staff, { chase: 0, sweet: undefined, combo: [cast("staff.c1", 12, 4), cast("staff.c2", 12, 4), cast("staff.c3", 14, 5), cast("staff.c4", 24, 7, { heavy: true, fx: 2 })],
+  dash: cast("staff.c3", 14, 5), air: cast("staff.air", 15, 3, { heavy: true, fx: 2 }) });
 CLASSES.rex_hammer.art = m("axe.skill", 24, [], { iframes: 22, heavy: true, rex: "art", rexAt: 2 });

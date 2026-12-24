@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 29, 0]
-LABEL = "v6.29"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 30, 0]
+LABEL = "v6.30"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -284,7 +284,7 @@ LANG.update({
  "bw.trait.tortoise": ("The Tortoise's shell - every blow throws up plates of it. Sneak twice for Shell of Heaven (a dome that goes with you and shelters your friends), or once and then jump for Tortoise Quake.", "현무의 등껍질 - 모든 공격이 등껍질을 솟구치게 한다. 두 번 웅크리면 천수진(나를 따라다니며 아군까지 지키는 돔), 웅크린 채 점프로 석화의 눈."),
  "bw.skilldesc.tortoise": ("The serpent winds about you as you move and fight, striking and poisoning whoever comes near, then bursts out of the ground beneath one of them.", "뱀이 움직이고 싸우는 나를 휘감고 돌며 다가오는 적을 물어 중독시키고, 마지막에 적의 발밑에서 솟구친다."),
  "bw.class.blackdragon": ("Black Dragon's Sword", "흑룡의 검"), "bw.skill.blackdragon": ("Silent Sever", "묵참"), "bw.skill.blackdragon_domain": ("The Dragon's Dominion", "흑룡의 영역"), "bw.skill.blackdragon_art": ("The Dragon's Hunt", "흑룡 포식"), "bw.skill.blackdragon_fall": ("Rending Void", "공간붕괴"),
- "bw.trait.blackdragon": ("The Black Dragon's violet dark runs along every cut. Sneak twice for The Dragon's Hunt, or once and then jump for the Rending Void: space torn from the sky to the ground, and everyone drawn through it into the Black Dragon's own.", "흑룡의 보랏빛 어둠이 모든 베기에 실린다. 두 번 웅크리면 흑룡 포식, 웅크린 채 점프로 공간붕괴 - 공간을 하늘에서 땅까지 세로로 찢어, 모두를 흑룡의 공간으로 끌고 들어간다."),
+ "bw.trait.blackdragon": ("The Black Dragon's violet dark runs along every cut. Sneak twice for The Dragon's Hunt, or once and then jump for the Rending Void: a sword of qi as tall as the sky comes down, space is torn from top to bottom, and everyone drawn through it into the Black Dragon's own.", "흑룡의 보랏빛 어둠이 모든 베기에 실린다. 두 번 웅크리면 흑룡 포식, 웅크린 채 점프로 공간붕괴 - 하늘에 닿는 거대한 검기를 내리쳐 공간을 세로로 찢고, 모두를 흑룡의 공간으로 끌고 들어간다."),
  "bw.skilldesc.blackdragon": ("A breath of silence, and then the air where you passed splits open, and everyone in it with it.", "소리 없이 꿰뚫고 지나간다. 한순간의 고요 뒤, 지나온 자리의 공간이 세로로 갈라진다."),
  "bw.ui.ember": ("Vermilion fire: %s", "주작 불꽃 모양: %s"), "bw.ui.ember0": ("Both, by turns", "번갈아"), "bw.ui.ember1": ("Wings (A)", "날개 (A)"), "bw.ui.ember2": ("Flames (B)", "불꽃 (B)"),
  "bw.trait.azure": ("Thunder Tide - soaks foes and sparks leap between them; sneak twice to rush from foe to foe.", "뇌수 - 적을 적시고 전기가 튀며, 두 번 웅크리면 적에서 적으로 돌진하며 벱니다."),
@@ -292,7 +292,7 @@ LANG.update({
  "bw.skill.azure": ("Azure Pursuit", "청룡 연참"), "bw.skill.azure_descent": ("The Dragon Gate", "등용문"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
  "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
- "bw.trait.ember": ("Seeds of fire - hits leave seeds on a foe (up to 5); the 4th hit sets them off. After the 3rd hit, press a little late to slip behind the foe; with all five, the leap is a finisher. Sneak twice for the Fall of the Sun: a red sun comes down, and every jump puts you behind a foe. Sneak once and then jump for Wings of Flame: the Vermilion Bird rises behind your foes, beats its wings over them, and you stoop between them.", "불씨 - 맞힐 때마다 적에게 불씨(최대 5). 4타가 불씨를 터뜨린다. 3타 뒤 살짝 늦게 누르면 적의 등 뒤로 스쳐 지나가고, 불씨 5개면 4타가 결정타. 두 번 웅크리면 낙일: 붉은 해가 떨어지고, 점프할 때마다 적의 등 뒤로 옮겨 간다. 웅크린 채 점프로 염익낙화: 적 뒤에서 주작이 솟아 두 번 날갯짓하고, 날개가 닫히는 순간 그 사이로 내리꽂힌다."),
+ "bw.trait.ember": ("Seeds of fire - hits leave seeds on a foe (up to 5); the 4th hit sets them off. After the 3rd hit, press a little late to slip behind the foe; with all five, the leap is a finisher. Sneak twice for the Fall of the Sun: a red sun comes down, and every jump puts you behind a foe. Sneak once and then jump for Wings of Flame: the Vermilion Bird rises behind your foes, and a sun comes down out of the sky; you stoop, and it bursts into a galaxy of fire.", "불씨 - 맞힐 때마다 적에게 불씨(최대 5). 4타가 불씨를 터뜨린다. 3타 뒤 살짝 늦게 누르면 적의 등 뒤로 스쳐 지나가고, 불씨 5개면 4타가 결정타. 두 번 웅크리면 낙일: 붉은 해가 떨어지고, 점프할 때마다 적의 등 뒤로 옮겨 간다. 웅크린 채 점프로 염익낙화: 주작이 솟아 날갯짓하는 동안 하늘에서 태양이 내려오고, 내리꽂히는 순간 태양이 터져 불의 은하가 된다."),
  "bw.trait.storm": ("Chain - sparks jump between foes; the art calls lightning.", "연쇄 - 전기가 적 사이를 튀고, 스킬로 벼락을 부름."),
  "bw.trait.frost": ("Freeze - every third hit freezes; the art freezes the ground.", "빙결 - 3타째마다 얼리고, 스킬로 대지를 얼림."),
  "bw.class.sword": ("Sword", "검"), "bw.class.axe": ("Axe", "도끼"), "bw.class.longsword": ("Longsword", "장검"),
@@ -381,7 +381,7 @@ import anims as A
 from rig import fk, point, geometry
 
 moves_src = open(os.path.join(BP, "scripts", "moves.js"), encoding="utf-8").read()
-DUR = {m.group(1): int(m.group(2)) for m in re.finditer(r'm\("([\w.]+)",\s*(\d+)', moves_src)}
+DUR = {m.group(1): int(m.group(2)) for m in re.finditer(r'\b(?:m|cast)\("([\w.]+)",\s*(\d+)', moves_src)}
 A.build_attacks(DUR)
 A.build_elemental(DUR)
 import trails                                                     # (Epic Fight-style sword trails: the trial on sword.c1, two ways)

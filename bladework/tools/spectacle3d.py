@@ -782,7 +782,7 @@ def sky_bolt():
 def build(name):
     m = MODELS[name]; gone.burns = name in burnaway.WHEN; gone.at = burnaway.WHEN[name][0] if name in burnaway.REX else -1.0
     with using(m):
-        BONES.clear(); bone("facing", None, (0, 0, 0)); bone("stage", "facing", (0, 0, 0)); mo = m["fn"](); [b.update(parent="stage") for n_, b in BONES.items() if b["parent"] is None and n_ != "facing"]; mo["facing"] = {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}; mo["stage"] = {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:roll')"]}; rest = D._rest(); bones = []; n = 0; tex = print3d.paint([(q, rest[nm]) for nm, b in BONES.items() for q in b["cubes"]], m["mats"], m["lit"], m["pale"], light=(lambda n: 0.6 + 0.24 * n[:, 1] - 0.08 * n[:, 0]) if m["mats"] is PH.MATS else None, calm=1.0 if name in ("phoenix_chick", "ember_wings") else 0.0)
+        BONES.clear(); bone("facing", None, (0, 0, 0)); bone("stage", "facing", (0, 0, 0)); mo = m["fn"](); [b.update(parent="stage") for n_, b in BONES.items() if b["parent"] is None and n_ != "facing"]; mo["facing"] = {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}; mo["stage"] = {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:roll')"]}; rest = D._rest(); bones = []; n = 0; tex = print3d.paint([(q, rest[nm]) for nm, b in BONES.items() for q in b["cubes"]], m["mats"], m["lit"], m["pale"], light=(lambda n: 0.6 + 0.24 * n[:, 1] - 0.08 * n[:, 0]) if m["mats"] is PH.MATS else None, calm=1.0 if name in ("phoenix_chick", "ember_wings", "ember_dawn", "ember_galaxy") else 0.0)
         for nm, b in BONES.items():
             d = {"name": nm, "pivot": [round(float(v), 3) for v in b["pivot"]]}
             if b["parent"]: d["parent"] = b["parent"]
@@ -802,12 +802,12 @@ def build(name):
     return Image.fromarray(tex, "RGBA"), geo, anim
 
 class _M:
-    sin = staticmethod(lambda a: math.sin(math.radians(a))); cos = staticmethod(lambda a: math.cos(math.radians(a))); floor = math.floor; min = min; max = max; abs = abs
+    sin = staticmethod(lambda a: math.sin(math.radians(a))); cos = staticmethod(lambda a: math.cos(math.radians(a))); floor = math.floor; exp = math.exp; sqrt = staticmethod(lambda v: math.sqrt(max(0.0, v))); min = min; max = max; abs = abs
     clamp = staticmethod(lambda v, a, b: max(a, min(b, v))); mod = staticmethod(lambda a, b: math.fmod(a, b))
 PROPS = {"emerge": 99}
 def _py(e):
     """Molang to Python: properties read as 0, && as and, `a ? b : c` within each bracket."""
-    e = re.sub(r"query\.property\('(bw:)?(\w+)'\)", lambda m: str(PROPS.get(m[2], 7 if m[2][0] == 'k' else 1.2 if m[2][0] == 'q' else 0)), e).replace("query.body_y_rotation", "0").replace("&&", " and ")
+    e = re.sub(r"query\.property\('(bw:)?(\w+)'\)", lambda m: str(PROPS.get(m[2], 7 if m[2][0] == 'k' else 1.2 if m[2][0] == 'q' else 0)), e).replace("query.body_y_rotation", "0").replace("&&", " and ").replace("||", " or ")
     def level(x):
         out, i, d, q, c, k = "", 0, 0, -1, -1, 0
         while i < len(x):                                                               # (the inner brackets first)
