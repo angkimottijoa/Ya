@@ -51,32 +51,36 @@ def water(seed=5):
 def breaker(seed, great=False):
     """A breaker unrolled: long bands running along it, broad and calm, closer toward the lip as it steepens (dark under the lip of a `great` one, where it is hollow); the lip all foam; and a few long broken lines of foam that have run back down the face. All of it joins on to itself."""
     w, h = W * K, BRK * K; P = Pic(w, h); r = random.Random(seed); f1 = TAU_ / (PX_ * K); per = PX_ * K; x = np.linspace(-60, w + 60, 260); cy = lambda x: 86 + 13 * np.sin(x * f1 * 2 + seed) + 8 * np.sin(x * f1 * 5 + seed * 2.3); P.over((P.yy > cy(P.xx) - 4).astype(float), A.NAVY); y, j = 0.0, 0; p1, p2 = r.uniform(0, 6.28), r.uniform(0, 6.28)
-    roll = lambda x, d: (4 + 12 * d) * np.sin(x * f1 * 2 + p1 + 1.6 * d) + (2 + 6 * d) * np.sin(x * f1 * 5 + p2 - 2.2 * d)      # (the bands follow one another: they swell and sink together, and only slowly part)
+    roll = lambda x, d: (4 + 12 * d) * np.sin(x * f1 * 2 + p1 + 1.6 * d) + (1 + 3 * d) * np.sin(x * f1 * 3 + p2 - 2.6 * d) + (1 + 2 * d) * np.sin(x * f1 * 7 + p1 * 3 + 4 * d)      # (the bands follow one another: they swell and sink together, and only slowly part)
     def piece(a, L, y0, d, th, col):
         for wr in (-1, 0, 1):
             X = np.linspace(a + wr * per, a + wr * per + L, 40)
             if X[-1] > -40 and X[0] < w + 40: P.draw(np.stack([X, cy(X) + y0 + roll(X, d)], 1), th * np.sin(np.pi * np.linspace(0, 1, 40)) ** 0.7 + 0.2, col)
     while y < h:                                                         # (from the lip down)
         d = y / (h - 86); st = 13 + 20 * min(1, d) + r.uniform(-2, 5); pal = (((A.NAVY, A.DEEP, A.NAVY), (A.DEEP, A.NAVY, A.ROYAL), (A.ROYAL, A.AZ, A.DEEP), (A.AZ, A.CY, A.ROYAL)) if great else ((A.DEEP, A.ROYAL, A.AZ), (A.AZ, A.CY, A.ROYAL), (A.CY, A.AZ, A.LCY), (A.ROYAL, A.AZ, A.ROYAL)))[min(3, int(d * 3.6))]
-        P.draw(np.stack([x, cy(x) + y + roll(x, d)], 1), st * (0.50 + 0.22 * np.sin(x * f1 * r.choice((1, 2)) + r.uniform(0, 6.28)) ** 2), pal[j % 3], 1.2 if j % 3 == 0 else 0); y += st * 0.86; j += 1
+        P.draw(np.stack([x, cy(x) + y + roll(x, d)], 1), st * (0.50 + 0.22 * np.sin(x * f1 * r.choice((1, 2)) + r.uniform(0, 6.28)) ** 2), pal[j % 3]); y += st * 0.86; j += 1
         for q in range(3): piece(r.uniform(0, per), r.uniform(260, 760), y - st * r.uniform(0.2, 0.7), d, r.uniform(1.6, 5.0), pal[(j + 1 + q) % 3])
         if j % 3 == 0: piece(r.uniform(0, per), r.uniform(220, 520), y - 6, d, 2.4, A.WHITE if r.random() < 0.6 else A.LCY)
     for dy, a, L, z in ((56, 0.10, 0.42, 1.0), (84, 0.66, 0.24, 0.8), (128, 0.40, 0.34, 0.95), (190, 0.86, 0.30, 0.75), (236, 0.18, 0.26, 0.8)):
         for wr in (-1, 0, 1):
             X = np.linspace((a + wr) * per, (a + L + wr) * per, 50); t = np.linspace(0, 1, 50)
-            if X[-1] > -40 and X[0] < w + 40: spume(P, np.stack([X, cy(X) + dy + roll(X, dy / (h - 86))], 1), 1.15 * z * np.sin(np.pi * t ** 1.3) ** 0.8 * (0.8 + 0.3 * np.sin(t * 11 + dy)) + 0.05, -1, seed + dy, 26, (X.mean(), h * 3))
+            if X[-1] > -40 and X[0] < w + 40: spume(P, np.stack([X, cy(X) + dy + roll(X, dy / (h - 86))], 1), 1.15 * z * np.sin(np.pi * t ** 1.3) ** 0.8 * (0.8 + 0.3 * np.sin(t * 11 + dy)) + 0.05, 1, seed + dy, 26, (X.mean(), -h * 3))
     for up, z0, sd in ((0, 0.72, 1), (h - 104, 0.55, 7)):                # (its lip; and its foot, where it breaks upon the water)
         for wr in (-1, 0, 1):
             X = np.linspace((wr) * per, (wr + 1) * per, 180)
-            if X[-1] > -40 and X[0] < w + 40: spume(P, np.stack([X, cy(X) + up], 1), np.maximum(0.12, z0 + (0.25 if sd == 1 else 0.50) * np.sin(X * f1 * 3 + seed) + 0.15 * np.sin(X * f1 * 7)), -1, seed + sd, 24, (X.mean(), h * 2))
+            if X[-1] > -40 and X[0] < w + 40: spume(P, np.stack([X, cy(X) + up], 1), np.maximum(0.12, z0 + (0.25 if sd == 1 else 0.50) * np.sin(X * f1 * 3 + seed) + 0.15 * np.sin(X * f1 * 7)), -1 if sd == 1 else 1, seed + sd, 24, (X.mean(), h * (2 if sd == 1 else -2)))
     P.grain(); c, a = P.small(W, BRK); o = np.zeros((BRK, W, 4), np.uint8); o[..., :3] = np.clip(c, 0, 255); o[..., 3] = np.where(a > 0.5, 255, 0); return o
 def claws(seed=9):
-    """What falls from the lip (it joins on to itself): heads of great claws, few and large, since they are seen from far; no two heads as broad or as high, each fine at both its ends, with the blue between."""
-    P = Pic(W * K, CLAW * K); h = CLAW * K; per = PX_ * K
-    for n, (a, b, z) in enumerate(((0.02, 0.36, 1.0), (0.38, 0.52, 0.66), (0.54, 0.83, 0.92), (0.85, 0.985, 0.6))):
-        X = np.linspace(m0_ + a * per, m0_ + b * per, 60); t = np.linspace(0, 1, 60); u = t ** 1.5 if n % 2 else 1 - (1 - t) ** 1.5; Z = z * np.sin(np.pi * u) ** 0.7; Y = h - 74 + 8 * np.sin(t * 9 + n)
-        for up, k, st in ((34, 2.7, 60), (0, 3.4, 62)): spume(P, np.stack([X, Y - up * Z], 1), k * Z + 0.05, -1, seed + n + st, st, (X.mean(), h * 4))
-        foot = np.interp(P.xx, X, Y + 12 * Z - 6 + 5 * np.sin(t * 31 + n)); on = (P.xx > X[0]) & (P.xx < X[-1]); P.a[on & (P.yy > foot)] = 0; P.draw(np.stack([X, Y + 5 * Z - 6 + 5 * np.sin(t * 31 + n)], 1)[4:-4], (8 * Z)[4:-4], A.WHITE)      # (nothing of it curls back up over the wave it falls from)
+    """What falls from the lip, all along it (it joins on to itself): one line of claws, nowhere broken, swelling to great heads where it is thickest and running out fine between them; no two heads alike."""
+    P = Pic(W * K, CLAW * K); w, h = W * K, CLAW * K; per = PX_ * K; f1 = TAU_ / per
+    fat = lambda x: 0.30 + 0.80 * sum(a * np.exp(-np.abs((((x - m0_) / per - c + 0.5) % 1 - 0.5) / b) ** 2.2) for c, b, a in ((0.20, 0.115, 1.0), (0.47, 0.055, 0.45), (0.70, 0.085, 0.78), (0.92, 0.05, 0.35)))
+    Y = lambda x: h - 44 + 9 * np.sin(x * f1 * 4 + 1) + 5 * np.sin(x * f1 * 9)
+    for up, k, st in ((38, 2.9, 58), (0, 2.5, 52)):
+        for wr in (-1, 0, 1):
+            X = np.linspace(m0_ + wr * per, m0_ + (wr + 1) * per + 30, 240); z = fat(X)
+            if X[-1] < -60 or X[0] > w + 60: continue
+            P.draw(np.stack([X, Y(X) - up * z - 8 * z], 1), 24 * z, A.WHITE); spume(P, np.stack([X, Y(X) - up * z], 1), k * z, -1, seed + st, st, (X.mean(), h * 4))
+    P.a[P.yy > Y(P.xx) + 10 * fat(P.xx) + 5 * np.abs(np.sin(P.xx * f1 * 31)) + 3 * np.abs(np.sin(P.xx * f1 * 47))] = 0      # (nothing of it stands up over the wave it falls from)
     P.grain(); c, a = P.small(W, CLAW); o = np.zeros((CLAW, W, 4), np.uint8); o[..., :3] = np.clip(c, 0, 255); o[..., 3] = np.where(a > 0.5, 255, 0); return o
 m0_ = 32 * K
 def _j(j): return j[0](*j[1:])

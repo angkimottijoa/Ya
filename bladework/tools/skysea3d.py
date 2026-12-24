@@ -55,29 +55,29 @@ def across(i, n=10):
 def profile(n, L, curl):
     """The way a breaker goes, from the crest it hangs on to its lip, `L` long: down, and over toward them (-z), and up again. (z, y) for n + 1 points."""
     s = np.linspace(0, 1, n + 1); a = np.radians(-22 + (112 + curl) * np.clip((s - 0.05) / 0.95, 0, 1) ** 1.35); d = L / n; mid = (a[1:] + a[:-1]) / 2; z = np.concatenate([[0], np.cumsum(-np.sin(mid) * d)]); y = np.concatenate([[0], np.cumsum(-np.cos(mid) * d)]); return np.stack([z, y], 1)
-def roller(M, T, name, art, ring, L, seed, beat, ph, foam_, n=5, to=88, step=2.75):
+def roller(M, T, name, art, ring, L, seed, beat, ph, foam_, curl=-22, n=5, to=88, step=2.75):
     """A whole crest that rears and curls over, from one side of the sky to the other: head beside head of it, broad and round (`beat` of them to a radian, or six of that; `ph`: where the greatest is, degrees), nowhere cut off; it runs in with its ring."""
-    r = random.Random(seed); P = profile(n, L, -22); A = M.A; h0 = float(height(ring, 0)); R_ = float(rad(ring, 0)); top = 512 + 200 * art; o = r.randrange(12); cols = int(round(2 * to / step)); an = np.linspace(-to, to, cols + 1); root = prev = M.bone(name, None, (0, h0, CZ))
+    r = random.Random(seed); P = profile(n, L, curl); A = M.A; h0 = float(height(ring, 0)); R_ = float(rad(ring, 0)); top = 512 + 200 * art; o = r.randrange(12); cols = int(round(2 * to / step)); an = np.linspace(-to, to, cols + 1); root = prev = M.bone(name, None, (0, h0, CZ))
     hd = []; q = -to - 6.0                                                # (its heads: no two as broad, as high, or as far apart)
     while q < to + 10: w_ = r.uniform(5, 15) * 9 / beat; hd.append((q, w_, r.uniform(0.30, 1.0), r.uniform(0.55, 1.6))); q += w_ * r.uniform(1.5, 2.9)
     hd.append((ph, 11 * 9 / beat, 1.0, 1.3))
     def how(q): return 0.34 + 0.66 * math.tanh(1.25 * sum(m * math.exp(-abs((q - c) / (w * (k if q > c else 1 / k))) ** 2.2) for c, w, m, k in hd)) + 0.025 * math.sin(math.radians(q) * 47 + seed)
-    def at(q, k): a = math.radians(q); t = how(q); d = R_ + P[k, 0] * (0.45 + 0.55 * t); return V(d * math.sin(a), h0 + 0.5 + P[k, 1] * t + (k == 0) * 0.6, CZ + d * math.cos(a))
+    def at(q, k): a = math.radians(q); t = how(q); d = R_ + P[k, 0] * (0.45 + 0.55 * t); return V(d * math.sin(a), h0 + 0.5 + P[k, 1] * t + (k == 0) * 0.6 + 0.35 * L / 27 * (k > 0) * math.sin(a * 9 + seed + k), CZ + d * math.cos(a))
     t0 = float(when(R_)) + 0.1; s = Q ** (-FLOW * T)
     for k in range(n):
         b = M.bone(f"{name}_{k}", prev, (0, h0 + 1.0 + P[k, 1] * 0.6, CZ)); prev = b; v0, v1 = (top + 199 - 181 * w / n for w in (k, k + 1))
         for i in range(cols): u0, u1 = across(i + o, 12); M.plate(b, [at(an[i], k), at(an[i + 1], k), at(an[i + 1], k + 1), at(an[i], k + 1)], (u0, v0, u1, v1), thick=0.08, lap=1.03)
         A[b] = {"position": np.stack([0 * T, 0.05 * L * np.sin(TAU * T / 2.4 + ph - 0.7 * k) * (k > 0) * U / n * 2, 0 * T], 1)}
-    # the foam falling from the lip, all along it, before the face: it is turned to them, and as high as it is broad on the picture, so it is never drawn out; great on the heads, and next to nothing between
-    m = 13; px = 960 / m / (R_ * math.radians(step)); big = lambda q: 0.50 + 0.50 * float(ss((how(q) - 0.45) / 0.5)); H = lambda q: 110 / px * big(q) * (0.60 if R_ < 130 else 0.27) * foam_
-    def hang(q, up): c = at(q, n); a = math.radians(q); h_ = H(q); dy = h_ * (0.42 if up else -0.58); back = -0.5 - 0.10 * h_ - (0.10 * h_ if up else 0); return c + V(back * math.sin(a), dy, back * math.cos(a))
-    for i in range(cols): u0, u1 = across(i + o, m); M.plate(f"{name}_{n - 1}", [hang(an[i], 1), hang(an[i + 1], 1), hang(an[i + 1], 0), hang(an[i], 0)], (u0, 1022, u1, 914), thick=0.06, lap=1.03)
+    # the foam falling from the lip, all along it, before the face: it is turned to them, and as high as it is broad on the picture, so it is never drawn out; great heads and little ones, as they are painted
+    m = 13; px = 960 / m / (R_ * math.radians(step)); H = 110 / px * (0.60 if R_ < 130 else 0.30) * foam_
+    def hang(q, up): c = sum(at(q + e, n) * w_ for e, w_ in ((-8, 0.2), (-4, 0.2), (0, 0.2), (4, 0.2), (8, 0.2))); a = math.radians(q); h_ = H; dy = h_ * (0.40 if up else -0.60); back = -0.5 - 0.10 * h_ - (0.10 * h_ if up else 0); return c + V(back * math.sin(a), dy, back * math.cos(a))
+    for i in range(cols): u0, u1 = across(i + o, m); M.plate(f"{name}_{n - 1}", [hang(an[i], 1), hang(an[i + 1], 1), hang(an[i + 1], 0), hang(an[i], 0)], (u0, 1022, u1, 914), thick=0.06, lap=1.0, wide=1.24)
     R = rad(ring, T); up, dn = coming(R, T, t0); grow = 0.12 + 0.88 * ss((T - t0) / 1.1); on = T >= t0 - 1e-6; A[root] = {"position": np.stack([0 * T, (height(ring, T) - h0 + up - dn) * U, 0 * T], 1), "scale": np.stack([s, grow, s], 1) * on[:, None]}
 ROLLERS = [  # picture, the ring it hangs on, how long, how close its heads are, and where: rank behind rank, each one's heads between those of the next
-    (1, 25, 10, 6, -20, .9), (0, 28, 12, 6, 26, .9), (1, 32, 17, 6, -8, 1.1), (0, 35, 14, 8, 15, .9), (0, 39, 11, 10, -21, .75), (0, 42, 9, 11, 14, .6)]
+    (0, 25, 8, 6, -20, .8), (0, 28, 7, 6, 26, .7), (1, 32, 27, 4.5, -9, 1.75, 8, 7), (0, 35, 13, 8, 17, 1.0), (0, 39, 13, 9, -21, 1.1), (0, 42, 9, 11, 14, .8)]      # (the third is the great one: it is before them all the while)
 def sky_sea():
     M = Mesh(); T = np.arange(0, LIFE + 1e-6, 1 / 30); sea(M, T)
-    for i, (art, ring, L, beat, ph, foam_) in enumerate(ROLLERS): roller(M, T, f"w{i}", art, ring, L, 11 * i + 3, beat, ph, foam_)
+    for i, (art, ring, L, beat, ph, *more) in enumerate(ROLLERS): roller(M, T, f"w{i}", art, ring, L, 11 * i + 3, beat, ph, *more)
     return M, T
 def pose(M, T, t):
     i = min(len(T) - 1, int(round(t / T[1]))); o = {}
