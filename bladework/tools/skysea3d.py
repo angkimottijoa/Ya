@@ -69,12 +69,12 @@ def roller(M, T, name, art, ring, L, seed, beat, ph, foam_, n=5, to=88, step=2.7
         for i in range(cols): u0, u1 = across(i + o, 12); M.plate(b, [at(an[i], k), at(an[i + 1], k), at(an[i + 1], k + 1), at(an[i], k + 1)], (u0, v0, u1, v1), thick=0.08, lap=1.03)
         A[b] = {"position": np.stack([0 * T, 0.05 * L * np.sin(TAU * T / 2.4 + ph - 0.7 * k) * (k > 0) * U / n * 2, 0 * T], 1)}
     # the foam falling from the lip, all along it, before the face: it is turned to them, and as high as it is broad on the picture, so it is never drawn out; great on the heads, and next to nothing between
-    m = 9 if R_ < 130 else 11; px = 960 / m / (R_ * math.radians(step)); big = lambda q: 0.50 + 0.50 * float(ss((how(q) - 0.45) / 0.5)); H = lambda q: 110 / px * big(q) * (1.0 if R_ < 130 else 0.52) * foam_
+    m = 13; px = 960 / m / (R_ * math.radians(step)); big = lambda q: 0.50 + 0.50 * float(ss((how(q) - 0.45) / 0.5)); H = lambda q: 110 / px * big(q) * (0.60 if R_ < 130 else 0.27) * foam_
     def hang(q, up): c = at(q, n); a = math.radians(q); h_ = H(q); dy = h_ * (0.42 if up else -0.58); back = -0.5 - 0.10 * h_ - (0.10 * h_ if up else 0); return c + V(back * math.sin(a), dy, back * math.cos(a))
     for i in range(cols): u0, u1 = across(i + o, m); M.plate(f"{name}_{n - 1}", [hang(an[i], 1), hang(an[i + 1], 1), hang(an[i + 1], 0), hang(an[i], 0)], (u0, 1022, u1, 914), thick=0.06, lap=1.03)
     R = rad(ring, T); up, dn = coming(R, T, t0); grow = 0.12 + 0.88 * ss((T - t0) / 1.1); on = T >= t0 - 1e-6; A[root] = {"position": np.stack([0 * T, (height(ring, T) - h0 + up - dn) * U, 0 * T], 1), "scale": np.stack([s, grow, s], 1) * on[:, None]}
 ROLLERS = [  # picture, the ring it hangs on, how long, how close its heads are, and where: rank behind rank, each one's heads between those of the next
-    (0, 25, 8, 6, -20, .8), (0, 28, 11, 6, 26, .8), (0, 32, 12, 8, -24, .85), (1, 35, 25, 5.5, 7, 1.25), (0, 39, 15, 9, -21, .8), (0, 42, 15, 9, 14, .7)]
+    (1, 25, 10, 6, -20, .9), (0, 28, 12, 6, 26, .9), (1, 32, 17, 6, -8, 1.1), (0, 35, 14, 8, 15, .9), (0, 39, 11, 10, -21, .75), (0, 42, 9, 11, 14, .6)]
 def sky_sea():
     M = Mesh(); T = np.arange(0, LIFE + 1e-6, 1 / 30); sea(M, T)
     for i, (art, ring, L, beat, ph, foam_) in enumerate(ROLLERS): roller(M, T, f"w{i}", art, ring, L, 11 * i + 3, beat, ph, foam_)
