@@ -10,6 +10,12 @@ from skimage import measure
 from facade import ID,rnd,CROSS
 from shibuya import G,H,K,L,X,Z,TOP,put,XX,ZZ
 import shibuya_city as C
+import shibuya_art as ART
+SMALL={k:np.array([[c=='#' for c in r] for r in v.split('/')]) for k,v in dict(                               # narrow letters for round walls
+ n109='.#..####..####/##..#..#..#..#/.#..#..#..#..#/.#..#..#..####/.#..#..#.....#/.#..#..#.....#/###.####..####',
+ SHOP='###.#.#.###.###/#...#.#.#.#.#.#/###.###.#.#.###/..#.#.#.#.#.#../###.#.#.###.#..',
+ BOOK='##..###.###.#.#/#.#.#.#.#.#.#.#/##..#.#.#.#.##./#.#.#.#.#.#.#.#/##..###.###.#.#',
+ CAFE='###.###.###.###/#...#.#.#...#../#...###.##..##./#...#.#.#...#../###.#.#.#...###').items()}
 SG={k:np.array([[c=='#' for c in r] for r in v]) for k,v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'shibuya_signs.json'),encoding='utf8')).items()}
 def word(t): return SG[t] if t in SG else SG[t+'@8'] if len(t)==1 and t not in C.FONT else C.text(t)
 def panel(w,h,bg): return np.full((h,w),bg,object)
@@ -25,24 +31,36 @@ class Arc:
         q=np.r_[c,c[:1]]; l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; s.len=l[-1]; t=np.arange(0,s.len,.1); p=np.stack([np.interp(t,l,q[:,i]) for i in (0,1)],1)
         cen=np.argwhere(m).mean(0)+.5; tg=np.roll(p,-1,0)-p; n=p-cen; 
         if np.mean(tg[:,0]*n[:,1]-tg[:,1]*n[:,0])<0: p=p[::-1]                                       # right = (n_z, -n_x)
-        i=np.argmin(((p-start)**2).sum(1)); p=np.roll(p,-i,0); s.p=p; s.t=cKDTree(p); s.ring=m&~ndimage.binary_erosion(m,CROSS); s.dist=ndimage.distance_transform_edt(~m); s.memo={}
+        i=np.argmin(((p-start)**2).sum(1)); p=np.roll(p,-i,0); s.p=p; s.t=cKDTree(p); s.ring=m&~ndimage.binary_erosion(m,CROSS); s.dist=ndimage.distance_transform_edt(~m); s.memo={}; s.row={}
         tg=ndimage.gaussian_filter1d(np.roll(p,-1,0)-p,15,axis=0,mode='wrap'); s.nrm=np.stack([-tg[:,1],tg[:,0]],1); s.nrm/=np.linalg.norm(s.nrm,axis=1)[:,None]
         if np.mean((s.nrm*(p-cen)).sum(1))<0: s.nrm=-s.nrm
     def at(s,x,z):
         if (x,z) not in s.memo: i=s.t.query((x+.5,z+.5))[1]; s.memo[x,z]=(i*.1,s.nrm[i])
         return s.memo[x,z]
     def pos(s,x,z): return s.at(x,z)[0]
-    def paint(s,s0,y0,im,out=0,back='smooth_stone'):
-        """picture on the wall; its left edge at arc s0, its bottom at y0; out: how far its face stands in front of the wall"""
-        R,W=im.shape
-        cells=np.argwhere(s.ring if out==0 else (s.dist>0)&(s.dist<out+.6))
-        for x,z in cells:
-            c=int(np.floor((s.pos(x,z)-s0)%s.len)); 
-            if c>=W: continue
-            face=out==0 or s.dist[x,z]>out-.8
+    def cells(s,o):
+        """one unbroken row of cells o blocks in front of the wall, with their position"""
+        if o not in s.row:
+            q=s.ring if o==0 else ndimage.binary_dilation(s.m,CROSS,iterations=o)&~(ndimage.binary_dilation(s.m,CROSS,iterations=o-1) if o>1 else s.m)
+            s.row[o]=sorted((s.pos(x,z),int(x),int(z)) for x,z in np.argwhere(q))
+        return s.row[o]
+    def paint(s,s0,y0,im,out=0,back='smooth_stone',relief=None):
+        """picture on the wall, centred at arc s0 + half its width, bottom at y0. One column of the picture for every cell of the wall, so that no column is
+        lost on slanting and round parts. relief: letters as blocks one step further out"""
+        R,W=im.shape; mid=(s0+W/2)%s.len
+        def columns(o):
+            c=s.cells(o); d=[(p-mid+s.len/2)%s.len-s.len/2 for p,_,_ in c]; k=sorted(range(len(c)),key=lambda i:d[i]); i0=min(range(len(k)),key=lambda i:abs(d[k[i]])); return [(i-i0+W//2,)+c[k[i]][1:] for i in range(max(i0-W//2,0),min(i0-W//2+W,len(k)))]
+        for o in range(1,out):
+            for c,x,z in columns(o):
+                for r in range(R):
+                    if back and im[r,c]: put(x,y0+R-1-r,z,back)
+        for c,x,z in columns(out):
             for r in range(R):
-                k=im[r,c] if face else back
-                if k: put(x,y0+R-1-r,z,k)
+                if im[r,c]: put(x,y0+R-1-r,z,im[r,c])
+        if relief is not None:
+            for c,x,z in columns(out+1):
+                for r in range(R):
+                    if relief[r,c]: put(x,y0+R-1-r,z,relief[r,c])
     def props(s,s0,w,y0,y1):
         """scaffolding behind a board on the roof"""
         inner=ndimage.binary_erosion(s.m,CROSS,iterations=2); e=inner&~ndimage.binary_erosion(inner,CROSS)
@@ -79,34 +97,33 @@ def front(k,x,z,r,d,Tr):
             if d==0: return 'quartz' if c%8==0 else 'light_gray_pane' if c%2==0 else None
             if d==1: return 'light_gray_glass'
             return ('lamp' if light(s,r,3,.5) else C.patch(c,r,5,('white_concrete','black_concrete','warped_planks','lime','spruce_planks'),3,3)) if d==3 else None
-        if r<=16:                                                                                      # steel louvres in front of lit floors
-            q=(r-6)%4
-            if d==0: return 'smooth_stone' if q==0 else 'light_gray_pane' if c%3==0 else 'plate_top' if q==2 else None
-            if d==1: return 'smooth_stone' if q==0 else 'light_gray_glass'
-            if d==2: return None if q else 'smooth_stone'
-            return 'lamp' if light(s,(r-6)//4,7,.5) else 'spruce_planks' if light(s,r//4,8,.4) else 'black_concrete'
-        if dark:
-            if d==0: return 'light_gray_pane' if c%3==0 else 'plate_top' if r%5==1 else None
-            return ('black_glass','gray_glass','black_concrete')[d-1]
-        if d==0: return 'light_gray_pane' if c%2==0 else 'smooth_stone' if r%6==4 else None
-        return 'clay' if d==1 else None
+        q,fl=(r-6)%4,(r-6)//4; seam=c%4==0                                                             # the whole drum: storeys and fine mullions in front of two layers of glass, lit rooms behind
+        if d==0: return 'light_gray_pane' if seam or q==0 else ('plate_top' if q==3 else 'light_gray_pane' if c%2==0 else None)
+        if d==1: return 'smooth_stone' if q==0 else ('gray_glass' if dark and r>17 else 'light_gray_glass')
+        if d==2: return 'light' if q==0 and c%6==1 else 'gray_glass' if q else 'polished_deepslate'
+        if r<=17: return 'lamp' if light(s,fl,7,.5) else C.patch(c,r,8,('acacia_planks','bamboo_planks','orange_terracotta','red_wool','warped_planks','black_concrete'),4,3)
+        return C.patch(c,r,9,('gray_wool','cyan_wool','warped_planks','polished_andesite','gray_wool','orange_terracotta','light_gray_wool'),5,4)
     if k==77:
         s,n=a.at(x,z); s=(s+30)%a.len-30; c=int(np.floor(s)); fl,q=(r-1)//4,(r-1)%4
         if Tr<=1: return 'white_concrete' if d<2 else None
         if n[0]>.92 and s<-9:                                                                          # towards the station: white with rows of square windows
             f=c%4==0 or q==0
             if r<=4: return ''
-            if d==0: return 'white_concrete' if f else 'plate' if q==1 else None
-            return 'white_concrete' if f and d==1 else ('gray_glass','lamp' if light(s,fl,2,.3) else 'black_glass','black_concrete')[d-1]
+            if d==0: return ('light_gray_wool' if c%4==0 else 'polished_andesite') if f else 'plate_copper' if q==1 else None
+            if f: return 'polished_andesite' if d==1 else None
+            if d==1: return 'copper' if q<3 and c%4==3 else 'light_gray_glass'
+            return 'lamp' if d==2 and light(s,fl,2,.35) else ('gray_glass','spruce_planks')[d-2]
         if s<12:                                                                                       # corner: glazed floors, yellow frames below, red bands above
-            low=r<=12; band='yellow_wool' if low else ('red_wool','brown_terracotta','red_wool','white_concrete','red_wool')[fl%5]
+            low=r<=12; band='yellow_wool' if low else ('warped_planks','red_wool','acacia_planks','warped_planks','red_wool','acacia_planks','white_concrete')[fl%7]
             if low and d==0 and (c%5==0 or q==0): return 'yellow_wool'
             if not low and q==0 and d<2: return band
-            if d==0: return 'plate' if not low and q==1 else 'gray_pane' if c%5==0 else None
+            if d==0: return 'white_pane' if c%5==0 else 'plate' if not low and q==1 and fl%2 else 'plate_copper' if low and q==1 else None
             if d==1: return 'yellow_glass' if low and q==3 else 'gray_glass' if not low else 'light_gray_glass'
-            if d==2: return 'lamp' if q==3 and c%2 else None
+            if d==2: return 'lamp' if (q==3 and c%2) or (not low and fl in(4,6) and q in(1,2) and c%7<5) else None
             return 'lamp' if light(s,fl,4,.35) else C.patch(c,r,6,('bamboo_planks','spruce_planks','black_concrete','red_wool','quartz'),3,2)
-        return C.STY['bands']((c,99,q,fl,d,77,r)) if r>4 else ''
+        if r<=4: return ''
+        if 12<=s<16: return ('white_concrete' if c%2==0 else 'quartz') if d<2 else None                                     # white ribs beside the corner, then coloured storeys
+        return C.STY['bands']((c,99,q,fl,d,77,r))
     if k==154:
         s,n=a.at(x,z); c=int(s); fl,q=(r-6)//4,(r-6)%4; cyl=np.hypot(x+.5-224.5,z+.5-101.5)<7.2 and x<230
         if cyl and r>13:                                                                               # white tiled cylinder with dark slits
@@ -146,29 +163,6 @@ def front(k,x,z,r,d,Tr):
         return ('smooth_stone' if q==0 else 'black_glass','lamp' if light(c,r//4,12,.2) else 'gray_glass','black_concrete')[d-1]
     return ''
 
-def singer(w,h,sky=('blue_wool','light_blue_wool'),hair='black_concrete',skin='sandstone',shirt='red_wool',seed=1):
-    """poster of a person: head and shoulders, long hair"""
-    im=np.empty((h,w),object); cx=(w-1)/2; hr=min(w*.24,h*.24); cy=h*.36
-    for r in range(h):
-        for c in range(w):
-            u,v=(c-cx)/hr,(r-cy)/hr; k=sky[(c+r)//4%2] if rnd((c+r)//4,seed)<.8 else sky[0]
-            if abs(u)<1.35 and -1.45<v<2.1 and (u*u/1.8+min(v,0)**2/2.1)<1.05: k=hair
-            if v>1.35 and abs(u)<.9+.75*(v-1.35)+.3 and v<9 and abs(u)<1.9: k=shirt
-            if abs(u)<.32 and .9<v<1.5: k=skin
-            if u*u+(v*.88)**2<1 and v>-.45+.25*abs(u): k=skin
-            im[r,c]=k
-    e=int(round(cy+.1*hr))
-    for sg in (-1,1): im[e,int(round(cx+sg*hr*.42))]='black_concrete'
-    if hr>3: im[int(round(cy+.62*hr)),int(round(cx-.5)):int(round(cx+.5))+1]='red_wool'
-    return im
-def beach(w,h):
-    im=panel(w,h,'light_blue_wool')
-    for r in range(h):
-        for c in range(w):
-            y=r/h; s=.62+.25*c/w
-            im[r,c]='white_concrete' if y<.35 and np.sin(c*.7+r*2)>.75 else 'light_blue_wool' if y<.42 else 'teal' if y<.5 else 'cyan_wool' if y<s else 'white_concrete' if y<s+.1 else 'sandstone'
-            if c>w*.72 and .3<y<.45+.1*np.sin(c): im[r,c]='green_wool'
-    return im
 def stack(im,t,fg,c,r=1,step=7):
     for i,ch in enumerate(t): ink(im,ch,fg,r+i*step,c)
     return im
@@ -183,35 +177,35 @@ def standing(x0,z,y0,im,scaf=True):
             for y in range(max(C.T[x0+c,z],H[x0+c,z])+1,y0): put(x0+c,y,z,'post_gray',False)
             for y in range(y0+1,y0+R,4): put(x0+c,y,z-1,'chain_z',False)
 def dress(HS):
-    # Q FRONT
-    a=A[171]; g=REG['g171']; im=panel(26,17,'black_concrete'); p=singer(24,15,('magenta_wool','rose'),'spruce_planks','sandstone','white_concrete',4); im[1:-1,1:-1]=p
-    sc=a.pos(181,98); a.paint(sc-13,g+20,im); cells=lambda t,fg,s_,y: a.paint(s_%a.len,y,ink(np.full((5,word(t).shape[1]),None,object),t,fg,0,0),1,None)
-    cells('QFRONT','white_concrete',sc-14,g+38)
-    for t,s_ in (('SHIBUYA',sc-22),): im=panel(word(t).shape[1]+2,7,'black_concrete'); ink(im,t,'white_concrete'); a.paint(s_%a.len,g+7,im)
+    # Q FRONT: a screen in the middle of the glass, a round-cornered board above it
+    a=A[171]; g=REG['g171']; sc=a.pos(181,98); frame=lambda p,k='black_concrete': np.pad(p,1,constant_values=k)
+    a.paint(sc-9,g+21,frame(ART.portrait(17,12,((226,190,110),(190,140,70),(250,226,160)),((230,110,180),(250,190,220)),(80,130,200),(245,245,250),seed=2)))
+    im=panel(18,8,'white_wool'); im[-1]=im[0]='light_gray_wool'; ink(im,SMALL['BOOK'],'red_wool'); a.paint(sc-9,g+36,im)
     # station-front building: board of 62 m round the corner, over the top
-    a=A[77]; g=REG['g77']; H_=15; L0=30; im=panel(62,H_,'white_concrete'); im[:,:30]=singer(30,H_,('red_wool','brown_terracotta'),'black_concrete','sandstone','black_concrete',2)
-    im[-1:]='white_concrete'; ink(im,'渋谷@12','red_wool',1,32); im[:,57:]='lime'
-    for r,c in np.argwhere(np.ones((H_,30),bool)):
-        if im[r,c]=='red_wool' and c<6: im[r,c]='brown_terracotta'
-    a.paint(-L0%a.len,g+32,im); a.props(-L0%a.len,62,g+31,g+46)
-    im=panel(7,25,'red_wool'); stack(im,'カラオケ','white_concrete',1); a.paint(12,g+5,im,1)                                                            # tall banner beside the corner
-    im=panel(8,22,'light_blue_wool'); im[:5]='white_concrete'; im[1:3,2:6]='red_wool'; stack(im,'寿司','white_concrete',0,8); a.paint((-18)%a.len,g+7,im,1)
-    im=panel(16,6,'red_wool'); ink(im,'GAME','yellow_wool',0); a.paint(-7%a.len,g+20,im,0)
+    a=A[77]; g=REG['g77']; H_=19; L0=30; im=panel(62,H_,'white_wool')
+    im[:,:29]=ART.portrait(29,H_); im[:,29]='gray_concrete'; im[:,48:]=ART.portrait(14,H_,((150,96,60),(104,62,40),(196,140,90)),((90,200,60),(60,150,60)),(200,140,40),(60,170,170),seed=3,k=.8)
+    rel=np.full(im.shape,None,object); ink(rel,'渋谷@8','black_concrete',4,31); im[14:16,31:47]='cyan_wool'; im[16,33:45]='warped_planks'
+    a.paint(-L0%a.len,g+32,im,0,relief=rel); a.props(-L0%a.len,62,g+31,g+50)
+    im=panel(8,24,'light_blue_wool'); im[:4]='white_wool'; im[1:3]='red_wool'; im[16:18]='white_wool'; im[20:22]='white_wool'; rel=np.full(im.shape,None,object); im[5:11]='white_wool'
+    for (i,j) in np.argwhere(np.ones((6,8))): im[5+i,j]='light_blue_wool' if 1.4<np.hypot(i-2.5,j-3.5)<2.9 else 'white_wool'
+    a.paint((-19)%a.len,g+7,im,1)
+    im=panel(18,3,'red_wool'); im[1,1:-1:2]='bamboo_planks'; im[0,3::4]='bamboo_planks'; im[2,2::5]='bamboo_planks'; a.paint(-7%a.len,g+23,im,0); a.paint(-7%a.len,g+15,im[:,::-1],0)
+    im=panel(6,25,'red_wool'); stack(im,'カラオケ','white_concrete',0,0,6); a.paint(17,g+5,im,1)
     # MAGNET
-    a=A[154]; g=REG['g154']; sc=a.pos(225,108); im=panel(18,11,'red_wool'); im[1:7,2:16]='black_concrete'; im[2:6,3:15]=beach(12,4)
+    a=A[154]; g=REG['g154']; sc=a.pos(225,108); im=panel(18,11,'red_wool'); im[1:7,2:16]='black_concrete'; im[2:6,3:15]=ART.lagoon(12,4)
     for i,k in enumerate(('red_wool','yellow_wool','lime')): im[8+i]=k
-    a.paint(sc-7,g+4,im,1); im=singer(9,18,('red_wool','black_concrete'),'black_concrete','sandstone','magenta_wool',7); a.paint(a.pos(219,99)-5,g+16,im,1)
-    e=a.pos(235,107); im=panel(10,24,'polished_andesite'); im[7:20,1:9]='black_concrete'; im[8:19,2:8]=beach(6,11)
+    a.paint(sc-7,g+4,im,1); im=ART.portrait(12,20,((40,36,44),(20,18,24),(90,60,70)),((200,40,50),(120,30,60)),(110,60,30),(200,60,140),seed=7,k=.66); a.paint(a.pos(219,99)-6,g+15,im,1)
+    e=a.pos(235,107); im=panel(10,24,'polished_andesite'); im[7:20,1:9]='black_concrete'; im[8:19,2:8]=ART.lagoon(6,11)
     a.paint(e-5,g+14,im,2,'polished_andesite')
     n=a.pos(241,104); pal=('red_wool','white_concrete','green_wool','blue_wool','white_concrete','red_wool','lime','white_concrete','blue_wool'); im=panel(7,36,'white_concrete')
     for i in range(9): im[i*4:i*4+3]=pal[i]; im[i*4+1,2:5]='white_concrete' if pal[i]!='white_concrete' else 'red_wool'
     a.paint(n-3,g+5,im,1)
     # corner of Center-gai
-    a=A[117]; g=REG['g117']; sc=a.pos(154,109); w=20; im=panel(w,12,'magenta_wool'); im[:3]='red_wool'; im[1,6:14]='white_concrete'; im[3:-1]=beach(w,8); im[-1]='red_wool'; a.paint(sc-10,g+19,im,1,'cyan_terracotta')
-    im=singer(13,9,('light_blue_wool','white_concrete'),'blue_wool','sandstone','black_concrete',9); a.paint(sc-6,g+10,im); im=panel(20,9,'white_concrete'); ink(im,'書店@8','blue_wool'); a.paint(sc-10,g+4,im[1:],0)
-    im=panel(21,16,'blue_wool'); im[8:]='lime'; ink(im,'ビル','white_concrete',2); ink(im,'シブヤ','white_concrete',10); a.paint(sc-11,g+33,im); a.props((sc-11)%a.len,21,g+31,g+49)
+    a=A[117]; g=REG['g117']; sc=a.pos(154,109); w=20; im=panel(w,12,'black_concrete'); im[0]='magenta_wool'; im[1:-1,1:-1]=ART.sunset(w-2,10); a.paint(sc-10,g+19,im,1,'cyan_terracotta')
+    im=ART.portrait(12,10,((40,40,90),(24,24,54),(90,90,170)),((60,170,230),(200,230,250)),(60,90,210),(30,30,40),seed=5,k=.95); a.paint(sc-6,g+9,im); im=panel(17,5,'blue_wool'); ink(im,SMALL['BOOK'],'white_concrete',0); a.paint(sc-8,g+4,im,0)
+    im=panel(19,16,'blue_wool'); im[8:]='lime_wool'; rel=np.full(im.shape,None,object); ink(rel,'シブヤ','white_concrete',2); ink(rel,'カフェ' if 'カフェ' in SG else 'ビル','white_concrete',10); a.paint(sc-10,g+33,im,0,relief=rel); a.props((sc-11)%a.len,21,g+31,g+49)
     im=panel(5,17,'red_wool'); stack(im,'クスリ','white_concrete',0,0,6); a.paint(a.pos(140,113)-2,g+6,im,0)
-    im=panel(16,12,'magenta_wool'); im[1:-1,1:-1]=singer(14,10,('rose','white_concrete'),'magenta_wool','sandstone','red_wool',12); a.paint(a.pos(131,116)-8,g+28,im); a.props((a.pos(131,116)-8)%a.len,16,g+28,g+40)
+    im=panel(16,12,'magenta_wool'); im[1:-1,1:-1]=ART.drink(14,10); a.paint(a.pos(131,116)-8,g+28,im); a.props((a.pos(131,116)-8)%a.len,16,g+28,g+40)
     im=panel(8,31,'white_concrete'); stack(im,'もんじゃ','black_concrete',0,0,8)
     # white tower with the round sign on every side
     t=REG['uc']; g=REG['g92']; b=ndimage.binary_dilation(t,np.ones((3,3)),iterations=2); y0=g+38
@@ -232,6 +226,6 @@ def dress(HS):
     for x0,k in ((107,'teal'),(134-2,'red_wool')): im=panel(25,13,k); ink(im,'渋谷@8','white_concrete',1,4); im[-3:-1,3:22]='white_concrete'; standing(x0,101,g+38,im)
 def number109(h):
     """SHIBUYA 109 at the head of the round tower"""
-    m=h.round; c=np.argwhere(m).mean(0)+.5; a=Arc(m,c+[7,-2]); g=h.g; w=word('109@12') if '109@12' in SG else C.text('109'); y=h.top-3
+    m=h.round; c=np.argwhere(m).mean(0)+.5; a=Arc(m,c+[7,-2]); g=h.g; w=SMALL['n109']; y=h.top-2
     im=np.full((w.shape[0],w.shape[1]),None,object); ink(im,w,'red_wool',0,0); a.paint((-w.shape[1]/2)%a.len,y-w.shape[0],im,1,None); a.paint((a.len/2-w.shape[1]/2)%a.len,y-w.shape[0],im,1,None)
-    a.paint(-5%a.len,g+10,singer(11,17,('teal','light_blue_wool'),'magenta_wool','sandstone','yellow_wool',3))
+    a.paint(-5%a.len,g+9,np.pad(ART.portrait(9,18,((240,130,170),(200,70,130),(250,190,210)),((60,190,190),(140,220,230)),(60,110,200),(250,200,60),seed=9,k=.55),1,constant_values='white_concrete'))

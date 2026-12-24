@@ -8,7 +8,7 @@ x runs along the streets from Dogenzaka to Miyamasuzaka (west to east), z to the
 """
 import os,numpy as np
 from scipy import ndimage
-from skimage.morphology import convex_hull_image
+from skimage.morphology import area_opening,convex_hull_image
 from facade import ID,KEYS,rnd
 F=np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),'shibuya_streets.npz')); K=F['kind']; X,Z=K.shape; TOP=262; LOW=3
 A=np.radians(12); N8=np.ones((3,3),bool)
@@ -97,13 +97,13 @@ MEIJI_N=[(169.5,12),(165.5,32),(164,45),(159,100),(157,130)]; MEIJI_S=[(173,-10)
 def paint():
     street(JINGU,28); street(DOGEN,41); street(EAST,27); street(SOUTH,13); street(INO,14); street(DOGEN2,16); street(BUNKA,12); street(MEIJI_N,16); street(MEIJI_S,12); street(MIYA,28)
     floor(ZM,'powder'); floor(ZW,'white_concrete')
-def details():
+def details(island=True):
     """red anti-skid paving in front of the crossings, planted island in the station road"""
     d=ndimage.distance_transform_edt(~ZM); k=ndimage.distance_transform_edt(wide); c=np.hypot(XX-200,ZZ-127)
     out=~convex_hull_image(ZM&(np.hypot(XX-200,ZZ-127)<45))
     floor(wide&(d>1.5)&(d<7)&(k<8)&out&(c<62)&(G[XI,H,ZI]!=ID['white_concrete']),'red_terracotta')
     for x,z,dx,dz,s in axis(SOUTH):
-        if 17<s<50:
+        if island and 17<s<50:
             for o in (-1,0,1):
                 i,j=int(x-dz*o),int(z+dx*o)
                 if wide[i,j]: G[i,H[i,j],j]=ID['stone']; G[i,H[i,j]+1,j]=ID['leaves' if o==0 and 18<s<49 else 'smooth_stone']
@@ -125,16 +125,18 @@ def traffic():
 def tactile():
     """yellow studs: a strip at every crossing and the guiding line along the pavements"""
     d=ndimage.distance_transform_edt(~ZM); dw=ndimage.distance_transform_edt(~wide)
-    floor(walk&(d>=1)&(d<2.9)&~kerb,'yellow_wool'); floor(walk&(dw>=6)&(dw<7.25)&(d<30)&~PLAZA,'yellow_wool')
+    floor(walk&(d>=1)&(d<2.9)&~kerb,'yellow_wool')
 
 def tree(x,z,h=5,r=3):
     x,z=int(x),int(z); y=gy(x,z); put(x,y,z,'grass_block')
     for i in range(1,h+1): put(x,y+i,z,'trunk')
-    for a in range(-r,r+1):
-        for b in range(-r,r+1):
-            for c in range(-2,r+2):
-                t=a*a+b*b+(c-.5)**2*1.1
-                if t<=r*r+.5 and (t<r*r-2 or rnd(x+a,z+b,y+c)<.75): put(x+a,y+h+c,z+b,'oak_leaves',False)
+    n=4 if r<4 else 7; B=[(0,h+r*.45,0,r*.8)]                                                                    # a crown of several tufts, with gaps between them
+    for i in range(n): t=2*np.pi*(i+rnd(x,z,i,3)*.7)/n; f=r*(.45+.25*rnd(x,z,i,4)); B.append((np.cos(t)*f,h+rnd(x,z,i,5)*r*.9-.5,np.sin(t)*f,r*(.42+.2*rnd(x,z,i,6))))
+    for a in range(-r-1,r+2):
+        for b in range(-r-1,r+2):
+            for c in range(h-r,h+2*r+1):
+                q=min(((a-u)**2+(b-w)**2+((c-v)*1.15)**2)/e/e for u,v,w,e in B)
+                if q<=1 and (q<.55 or rnd(x+a,z+b,y+c)<.72): put(x+a,y+c,z+b,'oak_leaves',False)
 def lamp(x,z,h,dx,dz):
     y=gy(x,z)
     for i in range(1,h+1): put(x,y+i,z,'post_dark' if i<3 else 'nether_fence')
@@ -152,7 +154,7 @@ def walker(x,z):
     if any((x-u)**2+(z-v)**2<40 for u,v in SEEN): return
     SEEN.append((x,z))
     for i in (1,2,3): put(x,y+i,z,'nether_fence')
-    put(x,y+4,z,'lime')
+    put(x,y+4,z,'post_dark'); put(x,y+5,z,'plate')
 def cells(pred,step):
     out=[]
     for c in map(tuple,np.argwhere(pred)):
@@ -259,7 +261,34 @@ def towers():
     s=np.load(f'{d}/scramble_blocks.npy'); h=np.load(f'{d}/hikarie_blocks.npy')[:,:,::-1].transpose(2,1,0)          # Hikarie as drawn: station front to the west
     tower(s,-33.9,(3,3),(333,204),int(np.median(H[L==191]))+0); tower(h,-31.4,(38,4),(421,124),int(H[418,128]))
 
+def masses():
+    """the buildings exactly as surveyed: hollow white boxes one block thick on their outlines, every lot closed for itself, light grey roofs, nothing on the fronts"""
+    lots=ndimage.find_objects(L); R=np.round(F['roof']-15.2).astype(int)+LOW+1
+    for k,q in enumerate(lots,1):
+        if q is None: continue
+        m=np.pad(L[q]==k,1); t=np.where(m,np.pad(R[q],1),0); b=np.pad(H[q],1,mode='edge'); g0=G[q[0],:,q[1]]; low=t.copy()
+        s=t-area_opening(t,6,connectivity=2)                                                                   # needles of fewer than six blocks across are slivers of the survey mesh, not building
+        if (s>25).any(): print('lot',k,'needles cut:',int((s>25).sum()),'cells',int(s.max()),'high',flush=True); t=np.where(s>25,t-s,t); low=t.copy()
+        for ax in (0,1):
+            for d in (-1,1): low=np.minimum(low,np.where(np.roll(m,d,ax),np.roll(t,d,ax),0))                 # lowest neighbour: the wall reaches down to it
+        bot=0
+        if k in (151,175,200): bot=int(np.median(R[q][L[q]==k]))-(10 if k==175 else 8)                       # passages over a street
+        for i,j in np.argwhere(m):
+            top=min(max(t[i,j],b[i,j]+1),TOP-1); lo=max(low[i,j]+1,b[i,j]+1,bot); col=g0[i-1,:,j-1]
+            col[max(b[i,j]+1,bot):top+1]=0; col[min(lo,top):top+1]=ID['white_concrete']
+            if low[i,j]>0: col[top]=ID['light_gray_concrete']
+            if bot: col[bot]=ID['white_concrete']
+def deck():
+    """railway viaduct as a plain slab with its two edges"""
+    m=ndimage.binary_closing(np.pad(F['bridge']==8,3),N8,iterations=3)[3:-3,3:-3]; e=m&~ndimage.binary_erosion(np.pad(m,1,mode='edge'))[1:-1,1:-1]; y=LOW+7
+    for x,z in np.argwhere(m):
+        G[x,y-1:y+4,z]=0; put(x,y-1,z,'smooth_stone'); put(x,y,z,'smooth_stone')
+        if e[x,z]: put(x,y+1,z,'smooth_stone'); [put(x,i,z,'smooth_stone') for i in range(H[x,z]+1,y-1) if K[x,z]==0]
 def shibuya():
-    import shibuya_city as C
-    ground(); paint(); details(); plaza(); tactile(); viaduct(); C.city(); furniture(); traffic(); towers()
+    """streets and bare building masses; with FULL=1 the version with fronts, signs, trees, traffic and the two detailed towers"""
+    ground(); paint(); details(bool(os.environ.get('FULL')))
+    if os.environ.get('FULL'):
+        import shibuya_city as C
+        plaza(); tactile(); viaduct(); C.city(); furniture(); traffic(); towers()
+    else: floor(PLAZA&~kerb,'polished_granite'); masses(); deck()
     return G[:,:int(np.where(G.any((0,2)))[0].max())+1]

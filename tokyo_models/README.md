@@ -21,13 +21,13 @@ One pack, `mc/tokyo_towers.mcpack`, holds all six buildings:
 |---|---|---|
 | Tokyo Midtown Hibiya | 120 x 189 x 111 | `/function build_hibiya` |
 | Tokyu Kabukicho Tower | 61 x 231 x 73 | `/function build_kabukicho` |
-| Shibuya Hikarie | 67 x 189 x 181 | `/function build_hikarie` |
+| Shibuya: streets of the scramble crossing and bare building masses, for finishing by hand | 550 x 233 x 290 | `/function build_shibuya` |
 | Umeda Sky Building (Osaka) | 124 x 173 x 64 | `/function build_umeda` |
 | Tokyo Midtown Nihonbashi | 148 x 252 x 99 | `/function build_nihonbashi` |
 | Shibuya Scramble Square (east tower) | 65 x 231 x 80 | `/function build_scramble` |
 | Mode Gakuen Cocoon Tower | 56 x 206 x 63 | `/function build_modetower` |
 | Nagoya Station: JR Central Towers, JR Gate Tower, JP Tower | 416 x 245 x 146 | `/function build_nagoya` |
-| Shibuya: scramble crossing, streets and buildings, with Hikarie and Scramble Square in place | 550 x 234 x 290 | `/function build_shibuya` |
+| Shibuya: scramble crossing, streets and buildings, with Hikarie and Scramble Square in place | 550 x 233 x 290 | `/function build_shibuya` |
 | all, side by side | 665 x 252 x 181 | `/function build_tokyo` (needs the whole area within loaded chunks) |
 
 1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs game version 1.26.70 or later (calcite walls).
@@ -50,7 +50,7 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
   concrete powder resting on iron trapdoors; it falls if you break the block below. Iron trapdoors behind the glass draw the thin
   horizontal lines; uprights are glass panes.
 - **Cocoon Tower** (`mc/modetower.py`): shape and storeys from a plain structure supplied by the user; a lattice of open iron trapdoors on the glass, dense with plus-shaped gaps
-- **Shibuya** (`mc/shibuya.py`, `shibuya_city.py`, `shibuya_land.py`): outlines and heights of streets, pavements, railway viaduct and buildings from PLATEAU Shibuya-ku 2025; crossings, trees, bus stops and Mark City's outline from OpenStreetMap (via Overture Maps). Hikarie and Scramble Square stand at their surveyed corners, turned as in reality. The buildings round the crossing were drawn from photographs, the other fronts and all posters are made up; widths of the crossings, lane lines and Mark City's heights are estimates. Data preparation: `tools/shibuya_load_*.py`, `shibuya_streets.py`. Sign lettering: Fusion Pixel font (SIL OFL), `tools/shibuya_signs.py`
+- **Shibuya** (`mc/shibuya.py`): the pack holds the streets with their markings and every building as a hollow white box with its surveyed outline and roof heights. `FULL=1` generates the version with fronts, signs (`shibuya_city.py`, `shibuya_land.py`, `shibuya_art.py`), trees and the detailed Hikarie and Scramble Square instead. Sources: outlines and heights of streets, pavements, railway viaduct and buildings from PLATEAU Shibuya-ku 2025; crossings, trees, bus stops and Mark City's outline from OpenStreetMap (via Overture Maps). Hikarie and Scramble Square stand at their surveyed corners, turned as in reality. The buildings round the crossing were drawn from photographs, the other fronts and all posters are made up; widths of the crossings, lane lines and Mark City's heights are estimates. Data preparation: `tools/shibuya_load_*.py`, `shibuya_streets.py`. Sign lettering: Fusion Pixel font (SIL OFL), `tools/shibuya_signs.py`
 - **Nagoya Station** (`mc/nagoya.py`): outlines from OpenStreetMap (via Overture Maps), heights and storey heights from published figures; the glass boxes of the 15th floor stand at an angle to the storeys below
   on the straight west front, and large hexagons laid out along the wall itself on the two slanted fronts; floor bands and slim bars on the lens windows, and dark glass behind the outer glass are added by rule.
 - **Scramble Square** (`mc/scramble.py`): storey lines, black slots, slanted corners, screen, sign and planted wall measured on the PLATEAU
