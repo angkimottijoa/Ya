@@ -43,7 +43,7 @@ def water(seed=5):
                 for wr in (-1, 0, 1):
                     X = np.linspace((a + wr) * PX_ * K, (a + wr) * PX_ * K + L, 34)
                     if X[-1] < -40 or X[0] > w + 40: continue
-                    t = np.linspace(0, 1, 34); spume(P, np.stack([X, m0 + (rep + (k + 0.5) / n) * per + wob(X) - gap * 0.42], 1), z * np.sin(np.pi * t) ** 0.6, -1, s2, 18, (X.mean(), h * 3))
+                    t = np.linspace(0, 1, 34); spume(P, np.stack([X, m0 + (rep + (k + 0.5) / n) * per + wob(X) - gap * 0.42], 1), 1.55 * z * np.sin(np.pi * (t ** 1.4 if s2 % 2 else 1 - (1 - t) ** 1.4)) ** 0.8 + 0.05, -1, s2, 30, (X.mean(), h * 3))
     P.grain(); c, a = P.small(W, SEA); o = np.zeros((SEA, W, 4), np.uint8); o[..., :3] = np.clip(c, 0, 255); o[..., 3] = 255; return o
 def breaker(seed, great=False):
     """A breaker unrolled: the same strands as the water's, running along it, closer and lighter toward the lip, as it steepens; the lip all foam, and more that has run back down the face."""
@@ -54,15 +54,15 @@ def breaker(seed, great=False):
         if j % 2 == 0: a, L = r.uniform(0, w), r.uniform(140, 420); k_ = (x > a) & (x < a + L); t = np.linspace(0, 1, max(1, k_.sum())); k_.sum() > 5 and P.draw(np.stack([x, cy(x) + y + wob - 6], 1)[k_], 2.6 * np.sin(np.pi * t) ** 0.7 + 0.2, A.WHITE if r.random() < 0.6 else A.LCY)
     spume(P, np.stack([x, h - 10 - 12 * (0.5 + 0.5 * np.sin(x * f1 * 4 + seed))], 1), np.maximum(0.12, 0.60 + 0.50 * np.sin(x * f1 * 4 + seed) + 0.2 * np.sin(x * f1 * 13)), -1, seed + 7, 20, (w / 2, h * 3))      # (the water breaks along its foot, too)
     for dy, z, st, c in ((150, 0.62, 19, 1.0), (92, 0.80, 20, 2.6), (44, 0.95, 22, 4.4)):      # (each line of it comes and goes along the wave)
-        g = np.clip(0.30 + 0.85 * np.sin(x * f1 * 3 + c * seed) * 0.6 + 0.5 * np.sin(x * f1 * 7 + c), 0, 1); spume(P, np.stack([x, cy(x) + dy + 13 * np.sin(x * f1 * 4 + c)], 1), z * g, -1, seed + dy, st, (w / 2, h * 2))
+        g = np.clip(0.30 + 0.85 * np.sin(x * f1 * 3 + c * seed) * 0.6 + 0.5 * np.sin(x * f1 * 7 + c), 0, 1); spume(P, np.stack([x, cy(x) + dy + 13 * np.sin(x * f1 * 4 + c)], 1), 1.4 * z * g, -1, seed + dy, st * 1.5, (w / 2, h * 2))
     spume(P, np.stack([x, cy(x)], 1), 0.70 + 0.25 * np.sin(x * f1 * 3 + seed), -1, seed + 1, 22, (w / 2, h * 2)); P.grain(); c, a = P.small(W, BRK); o = np.zeros((BRK, W, 4), np.uint8); o[..., :3] = np.clip(c, 0, 255); o[..., 3] = np.where(a > 0.5, 255, 0); return o
 def claws(seed=9):
-    """What falls from the lip, all along it (it joins on to itself): rank before rank of claws, great here, little there. Its foot goes off the sheet: there it is one with the lip."""
-    P = Pic(W * K, CLAW * K); w, h = W * K, CLAW * K; f1 = TAU_ / (PX_ * K); per = PX_ * K; z = lambda x: 0.84 + 0.18 * np.sin(x * f1 * 2 + seed) + 0.13 * np.sin(x * f1 * 5 + 2)
-    for up, k, st in ((66, 1.75, 40), (14, 1.9, 43)):
-        for wr in (-1, 0, 1):
-            X = np.linspace(m0_ + wr * per, m0_ + (wr + 1) * per, 200); Z = z(X)
-            if X[-1] > -60 and X[0] < w + 60: spume(P, np.stack([X, h - 2 - up * Z], 1), k * Z, -1, seed + up, st, (X.mean(), h * 4))
+    """What falls from the lip (it joins on to itself): heads of great claws, few and large, since they are seen from far; no two heads as broad or as high, each fine at both its ends, with the blue between."""
+    P = Pic(W * K, CLAW * K); h = CLAW * K; per = PX_ * K
+    for n, (a, b, z) in enumerate(((0.02, 0.36, 1.0), (0.38, 0.52, 0.66), (0.54, 0.83, 0.92), (0.85, 0.985, 0.6))):
+        X = np.linspace(m0_ + a * per, m0_ + b * per, 60); t = np.linspace(0, 1, 60); u = t ** 1.5 if n % 2 else 1 - (1 - t) ** 1.5; Z = z * np.sin(np.pi * u) ** 0.7; Y = h - 74 + 8 * np.sin(t * 9 + n)
+        P.draw(np.stack([X, Y - 6 * Z], 1), 15 * Z + 1, A.WHITE)
+        for up, k, st in ((34, 2.7, 60), (0, 3.4, 62)): spume(P, np.stack([X, Y - up * Z], 1), k * Z + 0.05, -1, seed + n + st, st, (X.mean(), h * 4))
     P.grain(); c, a = P.small(W, CLAW); o = np.zeros((CLAW, W, 4), np.uint8); o[..., :3] = np.clip(c, 0, 255); o[..., 3] = np.where(a > 0.5, 255, 0); return o
 m0_ = 32 * K
 def _j(j): return j[0](*j[1:])
