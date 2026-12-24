@@ -2,13 +2,14 @@
 brightness per face direction, smooth lighting with sky light that fades indoors, and see-through glass. No sun, no reflections.
 
 usage: preview.py blocks.npy out.png [angle_deg ...]      env: TEX (folder from fetch_textures.py) RES SAMPLES DIST CY ELEV
-       CAM=x,y,z LOOK=x,y,z FOV ASPECT: a player's view instead, in blocks from the north-west bottom corner
+       CAM=x,y,z LOOK=x,y,z FOV ASPECT: a player's view instead, in blocks from the north-west bottom corner; several views separated by ';' (also in LOOK and FOV) give out_0.png ...
+       BOX=x0,x1,z0,z1 draws only this part of a large grid, which saves memory
 """
 import bpy, sys, os, math, glob, numpy as np
 from mathutils import Vector
 from PIL import Image
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import facade as fc
-grid=np.load(sys.argv[1]); out=sys.argv[2]; angles=[float(a) for a in sys.argv[3:]] or [215.0]; env=os.environ.get; TEX=env('TEX','textures')
+grid=np.load(sys.argv[1]); BOX=[int(v) for v in os.environ.get('BOX','0,99999,0,99999').split(',')]; grid=grid[BOX[0]:BOX[1],:,BOX[2]:BOX[3]]; out=sys.argv[2]; angles=[float(a) for a in sys.argv[3:]] or [215.0]; env=os.environ.get; TEX=env('TEX','textures')
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 grid=np.pad(grid,((2,2),(0,3),(2,2))); X,Y,Z=grid.shape                          # room for light around the building
 EDGE=[k for k in fc.KEYS if fc.B[k][2]=='pane']; name=np.array(['air']+[fc.B[k][0] for k in fc.KEYS]+[fc.B[k][0]+'_edge' for k in EDGE]); edge_of=np.array([len(fc.KEYS)+EDGE.index(k) if k in EDGE else 0 for k in fc.KEYS]); GLOW=('light_block_15','sea_lantern','glowstone','lantern','ochre_froglight'); shape=np.array(['air']+[fc.B[k][2] for k in fc.KEYS]); S=shape[grid]
@@ -122,10 +123,13 @@ mc=nt.nodes.new('ShaderNodeMix'); mc.data_type='RGBA'; nt.links.new(cd.outputs['
 cam=bpy.data.objects.new('cam',bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera=cam; cam.data.clip_end=5000
 sc.render.engine='CYCLES'; sc.cycles.samples=int(env('SAMPLES',16)); sc.cycles.device='CPU'; sc.cycles.transparent_max_bounces=64; sc.cycles.min_transparent_bounces=64; sc.cycles.max_bounces=0; sc.cycles.use_denoising=False; sc.cycles.use_adaptive_sampling=False; sc.cycles.pixel_filter_type='BOX'
 sc.view_settings.view_transform='Raw'; sc.view_settings.look='None'; sc.view_settings.exposure=0; sc.view_settings.gamma=1
-R=int(env('RES',1100)); vec=lambda s: [float(v) for v in s.split(',')]; P3=lambda v: Vector((v[0]+2,-v[2]-2,v[1]))
+R=int(env('RES',1100)); vec=lambda s: [float(v) for v in s.split(',')]; P3=lambda v: Vector((v[0]-BOX[0]+2,-(v[2]-BOX[2])-2,v[1]))
 if env('CAM'):
-    sc.render.resolution_x=R; sc.render.resolution_y=int(R/float(env('ASPECT','1.432'))); cam.data.sensor_fit='VERTICAL'; cam.data.angle=math.radians(float(env('FOV',70)))
-    cam.location=P3(vec(env('CAM'))); cam.rotation_euler=(P3(vec(env('LOOK')))-cam.location).to_track_quat('-Z','Y').to_euler(); sc.render.filepath=out; bpy.ops.render.render(write_still=True); sys.exit()
+    sc.render.resolution_x=R; sc.render.resolution_y=int(R/float(env('ASPECT','1.432'))); cam.data.sensor_fit='VERTICAL'; cs,ls,fs=(env(k,d).split(';') for k,d in (('CAM',''),('LOOK',''),('FOV','70')))
+    for i,c in enumerate(cs):
+        cam.data.angle=math.radians(float(fs[i%len(fs)])); cam.location=P3(vec(c)); cam.rotation_euler=(P3(vec(ls[i]))-cam.location).to_track_quat('-Z','Y').to_euler()
+        sc.render.filepath=out if len(cs)==1 else out.replace('.png',f'_{i}.png'); bpy.ops.render.render(write_still=True)
+    sys.exit()
 sc.render.resolution_x=R; sc.render.resolution_y=int(R*1.3); cam.data.lens=45
 ctr=Vector((X/2,-Z/2,Y*float(env('CY',0.48)))); size=Vector((X,Z,Y)).length
 for i,a in enumerate(angles):

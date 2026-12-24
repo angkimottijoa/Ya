@@ -59,6 +59,7 @@ add('brown_terracotta',(77,51,35)); add('dark_fence',(66,43,21),'dark_oak_fence'
 add('black_pane',(25,25,25),'black_stained_glass_pane',None,'pane')                    # Shibuya Scramble Square
 for _i,_d in enumerate('ewsn'): add('hatch_'+_d,(205,204,203),'iron_trapdoor',{'direction':_i,'open_bit':True,'upside_down_bit':False},'hatch_'+_d)   # open trapdoor: an upright perforated panel
 add('lime',(94,169,24),'lime_concrete'); add('orange',(224,97,1),'orange_concrete')          # Nagoya Station: landing fields
+for k,c,b in (('bricks',(150,97,83),'brick_block'),('light_blue_wool',(58,175,217),None),('magenta_wool',(189,68,179),None),('copper',(192,107,79),'waxed_copper'),('green_wool',(84,109,27),None),('cyan_wool',(21,137,145),None),('red_terracotta',(143,61,46),None)): add(k,c,b)          # Shibuya
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -578,12 +579,12 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,8,1)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,9,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
     u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); v='.'.join(map(str,VERSION)); allb=[]; allc=[]; x0=0; at=lambda n:f'~{n or ""}'
-    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka) + Shibuya Scramble Square, 1 block = 1 m, + Tokyo Midtown Nihonbashi, 252 blocks high, + Mode Gakuen Cocoon Tower. Based on PLATEAU open data (MLIT Japan) and OpenStreetMap + Nagoya Station (JR Central Towers, JR Gate Tower, JP Tower)','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
+    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka) + Shibuya Scramble Square, 1 block = 1 m, + Tokyo Midtown Nihonbashi, 252 blocks high, + Mode Gakuen Cocoon Tower. Based on PLATEAU open data (MLIT Japan) and OpenStreetMap + Nagoya Station (JR Central Towers, JR Gate Tower, JP Tower) + Shibuya scramble crossing with its streets and buildings','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
          'modules':[{'type':'data','uuid':u('m'),'version':VERSION}]}
     icon=os.path.join(os.path.dirname(os.path.abspath(__file__)),'pack_icon.png')
     with zipfile.ZipFile(outp,'w',zipfile.ZIP_DEFLATED) as zf:
@@ -609,6 +610,8 @@ if __name__=='__main__':
             np.save(outp+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='nagoya':
             sys.modules['facade']=sys.modules['__main__']; from nagoya import nagoya; g=nagoya(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='shibuya':
+            sys.modules['facade']=sys.modules['__main__']; import shibuya; g=shibuya.shibuya(); np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='modetower':
             sys.modules['facade']=sys.modules['__main__']; from modetower import modetower; g=modetower(sys.argv[2]); np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='scramble':

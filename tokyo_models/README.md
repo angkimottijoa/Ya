@@ -27,11 +27,12 @@ One pack, `mc/tokyo_towers.mcpack`, holds all six buildings:
 | Shibuya Scramble Square (east tower) | 65 x 231 x 80 | `/function build_scramble` |
 | Mode Gakuen Cocoon Tower | 56 x 206 x 63 | `/function build_modetower` |
 | Nagoya Station: JR Central Towers, JR Gate Tower, JP Tower | 416 x 245 x 146 | `/function build_nagoya` |
+| Shibuya: scramble crossing, streets and buildings, with Hikarie and Scramble Square in place | 550 x 234 x 290 | `/function build_shibuya` |
 | all, side by side | 665 x 252 x 181 | `/function build_tokyo` (needs the whole area within loaded chunks) |
 
 1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs game version 1.26.70 or later (calcite walls).
 2. Stand where the north-west bottom corner should be, at y = 85 or lower (Nihonbashi: y = 68 or lower, the world ends at 320; `/function build_nihonbashi_y68` sets that height by itself), and run the command. The building grows towards +x / +z.
-3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda`, `clear_nihonbashi`, `clear_scramble`, `clear_modetower`, `clear_nagoya` or `clear_tokyo` first.
+3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda`, `clear_nihonbashi`, `clear_scramble`, `clear_modetower`, `clear_nagoya`, `clear_shibuya` or `clear_tokyo` first.
    It empties the whole box, terrain included.
 
 Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the game only replaces an installed pack by a higher one.
@@ -49,6 +50,7 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
   concrete powder resting on iron trapdoors; it falls if you break the block below. Iron trapdoors behind the glass draw the thin
   horizontal lines; uprights are glass panes.
 - **Cocoon Tower** (`mc/modetower.py`): shape and storeys from a plain structure supplied by the user; a lattice of open iron trapdoors on the glass, dense with plus-shaped gaps
+- **Shibuya** (`mc/shibuya.py`, `shibuya_city.py`, `shibuya_land.py`): outlines and heights of streets, pavements, railway viaduct and buildings from PLATEAU Shibuya-ku 2025; crossings, trees, bus stops and Mark City's outline from OpenStreetMap (via Overture Maps). Hikarie and Scramble Square stand at their surveyed corners, turned as in reality. The buildings round the crossing were drawn from photographs, the other fronts and all posters are made up; widths of the crossings, lane lines and Mark City's heights are estimates. Data preparation: `tools/shibuya_load_*.py`, `shibuya_streets.py`. Sign lettering: Fusion Pixel font (SIL OFL), `tools/shibuya_signs.py`
 - **Nagoya Station** (`mc/nagoya.py`): outlines from OpenStreetMap (via Overture Maps), heights and storey heights from published figures; the glass boxes of the 15th floor stand at an angle to the storeys below
   on the straight west front, and large hexagons laid out along the wall itself on the two slanted fronts; floor bands and slim bars on the lens windows, and dark glass behind the outer glass are added by rule.
 - **Scramble Square** (`mc/scramble.py`): storey lines, black slots, slanted corners, screen, sign and planted wall measured on the PLATEAU
@@ -72,12 +74,13 @@ python tools/extract.py <out_dir> <base_url_of_gml_folder> <lat> <lon> <radius_m
 python tools/build_scene.py <out_dir> scene.blend preview.png [context_dir] [--detail kabukicho]
 python mc/voxelize.py <out_dir> <prefix>                         # building volume -> <prefix>_grid.npy
 python mc/facade.py hibiya|kabukicho|hikarie <prefix>_grid.npy <out>     # -> <out>_blocks.npy
-python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy
+python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy shibuya=<out9>_blocks.npy
 python mc/facade.py umeda <out>/mesh.npz <out4>      # mesh.npz is written by umeda/build.py
 python mc/facade.py nihonbashi - <out5>
 python mc/facade.py scramble - <out6>
 python mc/facade.py modetower <base.npz> <out7>      # the plain base structure is not part of the repository
 python mc/facade.py nagoya - <out8>
+BLOCKS=<folder with scramble_blocks.npy and hikarie_blocks.npy> python mc/facade.py shibuya - <out9>
 python mc/fetch_textures.py <texture_dir>                       # vanilla textures from Mojang/bedrock-samples, not in this repository
 TEX=<texture_dir> python mc/preview.py <out>_blocks.npy preview.png 222
 ```
