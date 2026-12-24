@@ -106,7 +106,7 @@ export const words = (v) => {
 /** the words put into a form: after all its buttons, so no button's number changes */
 export const say = (f, v) => { for (const w of words(v)) if (w.mark === "[WB]") f.button("[WB]", `textures/ui/bwl/meter_${w.icon}`); else f.button(typeof w.text === "string" ? `${w.mark}§r${w.text}` : { rawtext: [{ text: `${w.mark}§r` }, ...w.text.rawtext] }); };
 /** a long name at the head of a sheet stands in smaller letters, so that it stays in its place on a narrow screen too */
-export const long = (t) => { const w = [...plain(t)].reduce((n, c) => n + (c > "\u1100" ? 2 : 1), 0); return w > 20 ? "[SM]" : ""; };
+export const long = (t) => { const w = [...plain(t)].reduce((n, c) => n + (c > "\u1100" ? 2 : 1), 0); return w > 20 || plain(t).split(" ").some((x) => [...x].reduce((n, c) => n + (c > "\u1100" ? 11.2 : 7.4), 0) > 76) ? "[SM]" : ""; };
 /** lines that were broken by hand to fit a small box, whole again (the window breaks them where it ends) */
 export const unwrap = (lines) => lines.reduce((o, l) => { const q = o[o.length - 1]; if (q && (/^§.  \S/.test(l) || (l.startsWith("§f") && q.startsWith("§f")))) o[o.length - 1] = `${q} ${l.replace(/^§. */, "")}`; else o.push(l); return o; }, []);
 /** the buttons of a window that has much to tell: short names, two side by side, what is used most first (null: a name is too long for that, or there are too many) */

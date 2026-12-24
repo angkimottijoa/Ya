@@ -247,7 +247,8 @@ class View:
         return o
     def draw(s, bg):
         root = s.make("root@rpg_form.router", {}, dict(s.p.glob), {}, None, "rpg_form"); out = []; root.w, root.h = s.W, s.H
-        s.place(root, 0, 0, s.W, s.H, 0, (0, 0, s.W, s.H), 1, out); z = s.z; C = bg.resize((s.W * z, s.H * z)).convert("RGBA"); s.boxes = []
+        ix, iy = map(float, os.environ.get("INSET", "10.5,2.2").split(","))      # (a tablet or a telephone sets the window in from its edges: measured on an iPad)
+        root.w, root.h = s.W - 2 * ix, s.H - 2 * iy; s.place(root, ix, iy, root.w, root.h, 0, (0, 0, s.W, s.H), 1, out); z = s.z; C = bg.resize((s.W * z, s.H * z)).convert("RGBA"); s.boxes = []
         for layer, _, n, clip, alpha in sorted(out, key=lambda o: (o[0], o[1])):
             im = None
             if n.w <= 0 or n.h <= 0 or clip[2] <= clip[0] or clip[3] <= clip[1]: continue
@@ -260,6 +261,8 @@ class View:
                     g = (Image.new("RGBA", (1, 1), (255, 255, 255, 255)), {})
                 uv = n.V("uv"); src = g[0]
                 if uv: us = n.V("uv_size"); src = src.crop((uv[0], uv[1], uv[0] + us[0], uv[1] + us[1]))
+                if not g[1].get("nineslice_size") and n.V("keep_ratio", True) and not n.V("fill") and src.height and src.width:      # (as the game does: a picture keeps its proportions unless told not to)
+                    k = min(n.w / src.width, n.h / src.height); w0, h0 = src.width * k, src.height * k; n.x += (n.w - w0) / 2; n.y += (n.h - h0) / 2; n.w, n.h = w0, h0
                 im = s.nine(src, g[1], n.w, n.h); c = n.V("color")
                 cr = n.V("clip_ratio")
                 if isinstance(c, list): r, gg, b, a = im.split(); im = Image.merge("RGBA", [q.point(lambda v, m=m: int(v * m)) for q, m in zip((r, gg, b), c)] + [a])
