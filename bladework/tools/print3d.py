@@ -52,9 +52,9 @@ def _pack(rects, side):
         at[i] = (x, y); x += w; h = max(h, k)
     return at
 
-def paint(cubes, mats, lit=(), pale=(), side=SIZE, seed=3, light=None, coat=None):
+def paint(cubes, mats, lit=(), pale=(), side=SIZE, seed=3, light=None, coat=None, calm=0.0):
     """`cubes`: (cube, the turn its bone rests at). Gives each cube its `faces` as D.faces does, and returns the picture they are cut from.
-    `light(n)`: how lit a surface turned to n is (0..1), for what has no up or down of its own; `coat(P, N, names)`: a second material laid over the first where it says so."""
+    `light(n)`: how lit a surface turned to n is (0..1), for what has no up or down of its own; `calm` (0..1): how much of the grain is left out, for a form that is busy enough of itself; `coat(P, N, names)`: a second material laid over the first where it says so."""
     C = np.array([q["c"] for q, _ in cubes], float); Sz = np.array([q["s"] for q, _ in cubes], float); F = np.array([q["F"] for q, _ in cubes], float); R = np.array([r for _, r in cubes], float); ext = np.einsum("nij,nj->ni", np.abs(F), Sz / 2)
     lo, hi = (C - ext).min(0) - 6, (C + ext).max(0) + 6; g = max(0.9, float((hi - lo).max()) / 170); dim = np.ceil((hi - lo) / g).astype(int) + 2; occ = np.zeros(dim, np.float32)
     for c, s, f in zip(C, Sz, F):                                                         # the form itself, as filled cells
@@ -83,14 +83,14 @@ def paint(cubes, mats, lit=(), pale=(), side=SIZE, seed=3, light=None, coat=None
     ax_ = np.argmax(Sz, axis=1); T = F[np.arange(len(F)), :, ax_][Id]; T = T * np.where(np.abs(T).max(1) == T.max(1), 1, -1)[:, None]; along = np.einsum("ni,ni->n", P, T); B = np.cross(N, T); lb = np.linalg.norm(B, axis=1, keepdims=True); B = np.where(lb > 0.2, B / np.maximum(lb, 1e-6), np.cross(N, [0.31, 0.9, 0.3])); across = np.einsum("ni,ni->n", P, B)
     unit = 1 / dens; w1 = _noise(along / (24 * max(1, unit)), across / (2.3 * max(1, unit)), seed); w2 = _noise(along / (15 * max(1, unit)) + 7, across / (1.15 * max(1, unit)), seed + 5); br = _noise(P[:, 0] / 17 + P[:, 2] / 23, P[:, 1] / 15, seed + 9)
     seen = ~buried; f0, f1, f2 = np.percentile(fold[seen], (10, 50, 90)) if seen.sum() > 50 else (0.2, 0.4, 0.6); fz = np.clip((fold - f1) / max(1e-3, f2 - f1), -2, 2)
-    val = (lam - 0.5) * 1.7 + 0.5 - 0.2 * np.clip(fz, -0.4, 1.4) + (w1 - 0.5) * 0.36 + (br - 0.5) * 0.22
+    val = (lam - 0.5) * 1.7 + 0.5 - 0.2 * np.clip(fz, -0.4, 1.4) + ((w1 - 0.5) * 0.36 + (br - 0.5) * 0.22) * (1 - calm)
     names = list(mats); pig = np.array([pigment(mats[m], m in lit, m in pale) for m in names]); mi = np.array([names.index(q["mat"]) for q, _ in cubes])[Id]; isl = np.isin(np.array(names)[mi], list(lit)); isp = np.isin(np.array(names)[mi], list(pale))
     if coat: on, m_ = coat(P, N, np.array(names)[mi]); mi = np.where(on, names.index(m_), mi)
     val = np.where(isl, 0.3 + val * 0.72, np.where(isp, 0.14 + val * 0.84, val)); tone = np.digitize(val, (0.2, 0.4, 0.64, 0.88))
-    tone = np.where((np.abs(w2 - 0.5) < 0.045) & (w1 > 0.35), np.maximum(0, tone - 1), tone); tone = np.where((w2 > 0.83) & (lam > 0.5), np.minimum(4, tone + 1), tone)          # carved lines, and the lines of light beside them
-    rim = (fold < f0 + (f1 - f0) * 0.34) & (lam > 0.46) & (w1 > 0.28); tone = np.where(rim, np.minimum(4, tone + 2), tone); col = pig[mi, tone]
+    tone = np.where((np.abs(w2 - 0.5) < 0.045 * (1 - calm)) & (w1 > 0.35), np.maximum(0, tone - 1), tone); tone = np.where((w2 > 0.83 + calm) & (lam > 0.5), np.minimum(4, tone + 1), tone)          # carved lines, and the lines of light beside them
+    rim = (fold < f0 + (f1 - f0) * 0.34) & (lam > 0.46) & (w1 > 0.28) & (calm < 0.5); tone = np.where(rim, np.minimum(4, tone + 2), tone); col = pig[mi, tone]
     glow = np.where((pig[:, 2, 0] > pig[:, 2, 2] + 24)[:, None], np.array([255.0, 214, 112]), np.array([112.0, 84, 164]) if "sheen" in names else PAPER)[mi]; rim = rim & (mi != names.index("floor")) if "floor" in names else rim; col = np.where((rim & (lam > 0.62) & (w1 > 0.42))[:, None], col * 0.45 + glow * 0.55, col)          # (paper left bare at the edges; of what is red or burning, gold)
-    ink = (fz > 1.05 + 0.5 * (w1 - 0.5)) & (near > 0.36); deep = pig[mi, 0] * 0.42 + SUMI * 0.58; deep = np.where(isl[:, None], pig[mi, 0] * 0.8 + SUMI * 0.2, deep); soft = (pig[:, 2] @ (0.3, 0.59, 0.11) > 122)[mi]; deep = np.where(soft[:, None], pig[mi, 1] * 0.55 + pig[mi, 2] * 0.45, deep); col = np.where(ink[:, None], deep, col)          # (in what is pale, a fold is only its own shade)
+    ink = (fz > 1.05 + 0.45 * calm + 0.5 * (1 - calm) * (w1 - 0.5)) & (near > 0.36); deep = pig[mi, 0] * 0.42 + SUMI * 0.58; deep = np.where(isl[:, None], pig[mi, 0] * 0.8 + SUMI * 0.2, deep); soft = (pig[:, 2] @ (0.3, 0.59, 0.11) > 122)[mi]; deep = np.where(soft[:, None], pig[mi, 1] * 0.55 + pig[mi, 2] * 0.45, deep); col = np.where(ink[:, None], deep, col)          # (in what is pale, a fold is only its own shade)
     atlas[UVy, UVx, :3] = np.clip(col, 0, 255).astype(np.uint8)
     for (i, j), (w, h), (x, y) in zip(faces, rects, at): cubes[i][0].setdefault("_f", {})[j] = (D.FACES[j][0], (x + 0.03, y + 0.03, round(w - 0.06, 2), round(h - 0.06, 2)), D.FACES[j][1])
     for q, _ in cubes: f = q.pop("_f"); q["faces"] = [f[j] for j in range(6)]

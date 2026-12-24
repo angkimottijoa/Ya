@@ -665,12 +665,12 @@ def phoenix_chick():
     PH.mass(B, ax * 1.0, (5.7, 6.0, 10.5), Fb, "amber"); PH.mass(B, ax * -4.6, (4.0, 4.0, 9), Fb, "amber")
     for row in range(5):
         for j in range(-3, 4):
-            a = j * 0.82 + (row % 2) * 0.4; out = D.unit(math.sin(a) * np.array([1.0, 0, 0]) - math.cos(a) * upv); PH.feather(B, ax * (4.6 - row * 2.6) + out * (2.6, 2.9, 2.6, 2.2, 1.7)[row], -ax * 0.92 + out * 0.34, np.cross(ax, out), float(rnd.uniform(5, 8)), 2.7, first=0.4 if abs(a) < 0.9 and row < 3 else 1.4 + 0.2 * row, last=4.4, n=4, curl=float(rnd.uniform(-5, 5)), bend=0, t=0.6)
-    for k in range(5): PH.feather(B, ax * (3 - k * 2.0) + upv * 2.4, upv * 0.7 - ax * 0.85, (1, 0, 0), float(rnd.uniform(5, 9)), 2.0, first=2.2, last=5.0, n=5, curl=float(rnd.uniform(-8, 8)), bend=-6, t=0.6)
+            a = j * 0.82 + (row % 2) * 0.4; out = D.unit(math.sin(a) * np.array([1.0, 0, 0]) - math.cos(a) * upv); PH.feather(B, ax * (4.6 - row * 2.6) + out * (2.6, 2.9, 2.6, 2.2, 1.7)[row], -ax * 0.92 + out * 0.34, np.cross(ax, out), 6.5, 2.7, first=0.4 if abs(a) < 0.9 and row < 3 else 1.4 + 0.2 * row, last=4.4, n=4, curl=float(rnd.uniform(-5, 5)), bend=0, t=0.6)
+    for k in range(5): PH.feather(B, ax * (3 - k * 2.0) + upv * 2.4, upv * 0.7 - ax * 0.85, (1, 0, 0), 7.0, 2.0, first=2.2, last=5.0, n=5, curl=0, bend=-6, t=0.6)
     N = bone("neck", B, ax * 4.4); nk = ax * 4.6 + upv * 1.2; hc = nk + np.array([0, 7.0, -5.0]); D.rod(N, [ax * 3.0, nk + [0, 1.6, -1.6], hc], 4, (5.0, 3.6), (5.0, 3.6), (1, 0, 0), "amber")
     for k in range(3):
         c = ax * 3.0 + (hc - ax * 3.0) * (0.25 + 0.25 * k); d = D.unit(ax * 3.0 - hc)
-        for a in (-2.4, -1.4, -0.5, 0.5, 1.4, 2.4): out = np.array([math.sin(a), 0.1, -math.cos(a)]); PH.feather(N, c + out * 2.4, d + out * 0.35, np.cross(d, out), float(rnd.uniform(4.5, 7.5)), 2.3, first=1.5, last=3.4, n=4, curl=float(rnd.uniform(-6, 6)), bend=0, t=0.6)
+        for a in (-2.4, -1.4, -0.5, 0.5, 1.4, 2.4): out = np.array([math.sin(a), 0.1, -math.cos(a)]); PH.feather(N, c + out * 2.4, d + out * 0.35, np.cross(d, out), 6.0, 2.3, first=1.5, last=3.4, n=4, curl=0, bend=0, t=0.6)
     H = bone("head", N, nk + [0, 3.0, -2.4]); PH.mass(H, hc, (5.4, 4.8, 6.6), I3, "amber"); box(H, hc + [0, 1.8, -0.4], (4.0, 1.4, 5.4), pitch(-5), "flame")
     box(H, hc + [0, 0.1, -4.6], (2.3, 2.1, 3.4), pitch(-8), "beak"); box(H, hc + [0, -0.5, -6.7], (1.8, 1.8, 2.2), pitch(-30), "beak"); box(H, hc + [0, -1.6, -7.5], (1.2, 1.5, 1.3), pitch(-66), "beak"); box(H, hc + [0, -1.4, -4.2], (1.4, 0.7, 2.2), pitch(3), "flame"); box(H, hc + [0, -1.0, -4.6], (2.05, 0.3, 2.6), pitch(-4), "ember")
     for sg in (1, -1):
@@ -781,7 +781,7 @@ def sky_bolt():
 def build(name):
     m = MODELS[name]; gone.burns = name in burnaway.WHEN; gone.at = burnaway.WHEN[name][0] if name in burnaway.REX else -1.0
     with using(m):
-        BONES.clear(); bone("facing", None, (0, 0, 0)); bone("stage", "facing", (0, 0, 0)); mo = m["fn"](); [b.update(parent="stage") for n_, b in BONES.items() if b["parent"] is None and n_ != "facing"]; mo["facing"] = {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}; mo["stage"] = {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:roll')"]}; rest = D._rest(); bones = []; n = 0; tex = print3d.paint([(q, rest[nm]) for nm, b in BONES.items() for q in b["cubes"]], m["mats"], m["lit"], m["pale"], light=(lambda n: 0.6 + 0.24 * n[:, 1] - 0.08 * n[:, 0]) if m["mats"] is PH.MATS else None)
+        BONES.clear(); bone("facing", None, (0, 0, 0)); bone("stage", "facing", (0, 0, 0)); mo = m["fn"](); [b.update(parent="stage") for n_, b in BONES.items() if b["parent"] is None and n_ != "facing"]; mo["facing"] = {"rotation": [0, "query.property('bw:yaw') - query.body_y_rotation", 0]}; mo["stage"] = {"rotation": ["query.property('bw:pitch')", 0, "query.property('bw:roll')"]}; rest = D._rest(); bones = []; n = 0; tex = print3d.paint([(q, rest[nm]) for nm, b in BONES.items() for q in b["cubes"]], m["mats"], m["lit"], m["pale"], light=(lambda n: 0.6 + 0.24 * n[:, 1] - 0.08 * n[:, 0]) if m["mats"] is PH.MATS else None, calm=1.0 if name == "phoenix_chick" else 0.0)
         for nm, b in BONES.items():
             d = {"name": nm, "pivot": [round(float(v), 3) for v in b["pivot"]]}
             if b["parent"]: d["parent"] = b["parent"]

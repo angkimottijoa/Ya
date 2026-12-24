@@ -7,13 +7,7 @@
     "default": "entity_alphatest"
    },
    "textures": {
-    "default": "textures/entity/bw_phoenix_chick",
-    "b1": "textures/entity/bw_phoenix_chick_b1",
-    "b2": "textures/entity/bw_phoenix_chick_b2",
-    "b3": "textures/entity/bw_phoenix_chick_b3",
-    "b4": "textures/entity/bw_phoenix_chick_b4",
-    "b5": "textures/entity/bw_phoenix_chick_b5",
-    "b6": "textures/entity/bw_phoenix_chick_b6"
+    "default": "textures/entity/bw_phoenix_chick"
    },
    "geometry": {
     "default": "geometry.bw.phoenix_chick"
@@ -26,8 +20,7 @@
      "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
      "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
      "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
-     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
-     "variable.burn = query.property('bw:burn');"
+     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;"
     ],
     "scale": "query.property('bw:size')",
     "animate": [
@@ -35,7 +28,7 @@
     ]
    },
    "render_controllers": [
-    "controller.render.bw.burning"
+    "controller.render.bw.effect3d_lit"
    ]
   }
  }

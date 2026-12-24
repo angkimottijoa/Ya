@@ -361,12 +361,12 @@ function fly(dim, ticks, way, grow, done = null, { name = "phoenix", yaw = null,
       const tip = Math.max(-80, Math.min(80, -Math.atan2(d.y, Math.max(h, 0.05)) * 50)) * w; roll += (Math.max(-46, Math.min(46, turn * 2.4)) - roll) * 0.35;
       e.teleport(seat(p, y, tip, z), { rotation: { x: 0, y: ((y + 180) % 360 + 360) % 360 - 180 } }); e.setProperty("bw:yaw", (y % 360 + 360) % 360); e.setProperty("bw:size", Math.min(6, z)); e.setProperty("bw:pitch", tip); e.setProperty("bw:roll", roll);
       const b = burn ? Math.max(0, Math.min(1, burn(u))) : 0; if (b > 0) { e.setProperty("bw:burn", b); if (k % 2) shed(dim, p, z, b); }                 // (it burns away: it does not dwindle)
-      if (name === "phoenix") {                                       // (the great one sheds plumes and cinders, and fire streams off it)
-        if (k % 2) flames(dim, add(p, V(-3 * z, -2 * z, -3 * z)), V(6 * z, 0, 0), V(0, 3 * z, 6 * z), 3, { kind: "plume", size: 0.2 + 0.1 * z, life: 1.5, v: V(-d.x * 2, -1.6, -d.z * 2), j: 1.6, rise: -0.6 });
-        else flames(dim, add(p, V(-2.5 * z, -2 * z, -2.5 * z)), V(5 * z, 0, 0), V(0, 3 * z, 5 * z), 4, { kind: "flake", size: 0.1 + 0.06 * z, life: 1.1, v: V(-d.x * 3, -0.6, -d.z * 3), j: 2, rise: 0.4 });
+      if (name === "phoenix") {                                       // (the great one sheds a few plumes and cinders: never so many that they hide it)
+        if (k % 6 === 0) flames(dim, add(p, V(-3 * z, -2 * z, -3 * z)), V(6 * z, 0, 0), V(0, 3 * z, 6 * z), 3, { kind: "plume", size: 0.2 + 0.1 * z, life: 1.5, v: V(-d.x * 2, -1.6, -d.z * 2), j: 1.6, rise: -0.6 });
+        else if (k % 6 === 3) flames(dim, add(p, V(-2.5 * z, -2 * z, -2.5 * z)), V(5 * z, 0, 0), V(0, 3 * z, 5 * z), 4, { kind: "flake", size: 0.1 + 0.06 * z, life: 1.1, v: V(-d.x * 3, -0.6, -d.z * 3), j: 2, rise: 0.4 });
         if (k % 4 === 0 && h + Math.abs(d.y) > 0.5) fire(dim, "spark", p, { n: 5, sp: 7, size: 0.4, life: 0.7 });
       }
-      if (name === "phoenix" || k % 2) flames(dim, add(p, V(-1.2 * z, -1.2 * z, -1.2 * z)), V(2.4 * z, 0, 0), V(0, 2 * z, 2.4 * z), 3, { size: 0.12 + 0.12 * Math.min(1.5, z), life: 0.6, v: V(-d.x * 3, -0.8, -d.z * 3), j: 0.8 });
+      if (k % (name === "phoenix" ? 3 : 2) === 1) flames(dim, add(p, V(-1.2 * z, -1.2 * z, -1.2 * z)), V(2.4 * z, 0, 0), V(0, 2 * z, 2.4 * z), 3, { size: 0.12 + 0.12 * Math.min(1.5, z), life: 0.6, v: V(-d.x * 3, -0.8, -d.z * 3), j: 0.8 });
       was = p; yaw0 = y; if (k === ticks) done?.();
     } catch { /* gone */ }
   }, k);
