@@ -33,7 +33,7 @@ export function azureTide(player, st, cur, h, base) {
   /** One stroke: whoever stands before them, or beside, within `R`, goes with the water. `s`: 1 to their right, -1 to their left. */
   const sweep = (model, s, size, R, dmg) => {
     if (!live()) return; const f = look(), r = rightOf(f), l = { ...player.location }, fit = Math.min(1, room(dim, l, f, 9) / 8, roof(dim, l, 8) / 6), g = { ...l, y: groundY(dim, { ...l, y: l.y + 1 }, 4) };
-    knock(player, f, 0.95, 0.02); spawn3d(dim, model, g, size * Math.max(0.5, fit), { yaw: yawOf(f), keep: true }); elementStroke(dim, "azure", { x: l.x, y: l.y + 1.3, z: l.z }, { x: r.x * 0.16 * s, y: 1, z: r.z * 0.16 * s }, R * 0.62, 0.42, -s * 420, 0, "great");
+    knock(player, f, 0.6, 0.02); spawn3d(dim, model, g, size * Math.max(0.5, fit), { yaw: yawOf(f), keep: true }); elementStroke(dim, "azure", { x: l.x, y: l.y + 1.3, z: l.z }, { x: r.x * 0.16 * s, y: 1, z: r.z * 0.16 * s }, R * 0.62, 0.42, -s * 420, 0, "great");
     sfx(player, "bw.el_wave", 1, s > 0 ? 0.75 : 0.65); sfx(player, "bw.swing_heavy", 1, 0.8); shake(player, 0.45, 0.3);
     for (const q of [0, 1, 2, 3, 4]) after(q, () => {                      // (the water reaches one side first and the other last)
       if (!live()) return; const a = Math.atan2(f.z, f.x) + s * (-1.35 + 0.62 * q), c = { x: l.x + Math.cos(a) * R * 0.62, y: l.y + 0.6, z: l.z + Math.sin(a) * R * 0.62 }; motes(dim, "jw", "burst", c, { n: 9, r: 3, size: 0.45, life: 0.7, lo: 0.2, up: -4 });
@@ -50,7 +50,7 @@ export function azureTide(player, st, cur, h, base) {
     for (let q = 4; q < TIDE.fall - TIDE.go; q += 3) after(q, () => { if (live()) for (const e of h.near({ ...c, y: c.y + 1 }, 9.5 * fit)) { const d = sub(c, e.location), n = Math.hypot(d.x, d.z); if (alive(e) && n > 1.4) hurl(e, { x: d.x / n, z: d.z / n }, Math.min(0.8, 0.14 + 0.09 * n), 0.03); effect(e, "slowness", 30, 2); } });      // (it drives them together)
     after(TIDE.fall - TIDE.go, () => {
       if (!live()) return; sfx(player, "bw.el_splash", 1, 0.35); sfx(player, "bw.el_geyser", 1, 0.55); play(dim, "ambient.weather.thunder", c, 1, 0.7); shake(player, 1.1, 0.6);
-      for (const e of h.near({ ...c, y: c.y + 1 }, 9 * fit)) { if (!alive(e)) continue; const d = sub(e.location, c), n = Math.hypot(d.x, d.z) || 1; h.deal(e, base * 3.2); effect(e, "slowness", 60, 2); after(1, () => { if (alive(e)) hurl(e, { x: d.x / n, z: d.z / n }, 0.35, 0.72); }); }
+      for (const e of h.near({ ...c, y: c.y + 1 }, 10 * fit)) { if (!alive(e)) continue; const d = sub(e.location, c), n = Math.hypot(d.x, d.z) || 1; h.deal(e, base * 3.2); effect(e, "slowness", 60, 2); after(1, () => { if (alive(e)) hurl(e, { x: d.x / n, z: d.z / n }, 0.35, 0.72); }); }
       seaBurst(dim, c, 5.5 * fit); grand(dim, "jw", c, 11 * fit); blaze(dim, "jw", { ...c, y: c.y + 1 }, 4 * fit); motes(dim, "jw", "burst", c, { n: 34, r: 8, size: 0.58, life: 1.3, lo: 0.6, up: -7 }); storm(dim, c, 1.1 * fit); motes(dim, "jw", "fall", c, { n: 34, dur: 1.2, r: 9 * fit, h: 8 * fit, v: 1.8, size: 0.36, life: 2.2 });
     });
   });

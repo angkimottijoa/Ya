@@ -1,12 +1,9 @@
-// The divine beasts' arts (v6.12): sneak + attack rushes the Azure wielder on with the water about them (flow.js), sneaking twice goes from foe
-// to foe (chain.js), sneak + jump calls the dragon down while they stand (descent.js); the Vermilion Bird (jujak.js) likewise. Offline: node p9_beast_arts.mjs
+// The divine beasts' arts: the Azure Dragon's three (azure.js: 해일참, 뇌창, 강룡), the Vermilion Bird's sneak-twice (jujak.js: 화조도), the White Tiger's. Offline: node p9_beast_arts.mjs
 import { world, system, Entity, Player, ItemStack, tick as tick_, log, dimension } from "@minecraft/server";
 globalThis.__items = ["rpg:training_sword", "rpg:cheongryong_sword", "rpg:jujak_bow", "rpg:baekho_axe"];
 const bad = []; const warn = console.warn; console.warn = (...a) => { bad.push(a.join(" ")); warn(...a); };
 await import("./scripts/main.js");
 const { getState } = await import("./scripts/state.js");
-const { flowing } = await import("./scripts/flow.js");
-const { pursuing } = await import("./scripts/chain.js");
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; };
 world.scoreboard.addObjective("bw_rpg_pow");
 let parts = {}, total = 0, peak = 0, recent = []; dimension.spawnParticle = id => { parts[id] = (parts[id] ?? 0) + 1; total++; recent.push(system.currentTick); };
@@ -24,31 +21,19 @@ const by = id => (dimension.spawns ?? []).filter(e => e.typeId === "bw:" + id), 
 const reset = () => { log.length = 0; dimension.spawns = []; st.busyUntil = 0; st.hitLockUntil = 0; st.iframeUntil = 0; st.gauge = 9999; st.descentUntil = 0; parts = {}; total = 0; peak = 0; pushes = 0; tps = 0; push = { x: 0, z: 0 }; };
 const sneak = on => { p.isSneaking = on; }, left = () => dimension.spawns.filter(e => e.isValid && e.typeId.startsWith("bw:")).map(e => e.typeId);
 const foes = [[2, 4], [-4, 6], [5, 9], [0, 11]].map(([x, z]) => new Entity("minecraft:zombie", x, z, 90000));
-// 쉬우
-reset(); sneak(true); tick(2); swing(); tick(2); sneak(false); const z0 = p.location.z; tick(44);
-ok(by("azure_arc").length > 5 && flowing(p), "sneak + attack: the water runs"); ok(p.location.z - z0 > 12 && tps === 0, "and carries them on, pushed, never moved: " + (p.location.z - z0).toFixed(1) + " blocks, " + tps + " teleports");
-tick(22); ok(by("azure_dragon").length === 1, "the dragon comes out of their pool"); const D = by("azure_dragon")[0]; let jerk = 0, was = null, dir = null;
-for (let k = 0; k < 80 && D.isValid; k++) { const l = { ...D.location }; if (was) { const d = { x: l.x - was.x, y: l.y - was.y, z: l.z - was.z }, n = Math.hypot(d.x, d.y, d.z); if (dir && n > 0.05) jerk = Math.max(jerk, Math.acos(Math.max(-1, Math.min(1, (d.x * dir.x + d.y * dir.y + d.z * dir.z) / n))) * 57.3); if (n > 0.05) dir = { x: d.x / n, y: d.y / n, z: d.z / n }; } was = l; tick(1); }
-ok(jerk < 40, "its head never turns more than " + jerk.toFixed(0) + " degrees in a tick"); tick(20); ok(!left().length, "nothing left: " + left()); console.log("     peak " + peak + " particles/s");
-// 쉬쉬: from foe to foe
-p.location = { x: 0, y: 0, z: 0 }; reset(); const hp = foes.map(e => e.hp); sneak(true); tick(2); sneak(false); tick(2); sneak(true); tick(1); sneak(false);
-let T = 0; const order = []; for (; T < 160; T++) { tick(1); foes.forEach((e, i) => { if (e.hp < hp[i] - 1 && !order.includes(i)) order.push(i); }); if (T > 8 && !pursuing(p)) break; }
-ok(order.length === 4, "sneaking twice: every foe is cut, one by one: " + order); ok(tps === 0 && pushes > 8, "pushed from one to the next (" + pushes + " pushes), never moved from place to place"); ok(T < 110, "all of it in " + T + " ticks");
-tick(60); ok(!left().length, "nothing left: " + left()); ok(!parts["bw:el_geyser"], "no painted columns"); ok((parts["bw:jw_burst"] ?? 0) > 4, "the water breaks out where they were cut: " + parts["bw:jw_burst"]); console.log("     peak " + peak + " particles/s", tops());
+const hit_ = (h0) => foes.every((e, i) => e.hp < h0[i]), rows = () => foes.map((e, i) => Math.round(1e5 - e.hp)).join(" ");
+// 해일참: to one side, to the other, and let go
+reset(); let h0 = foes.map(e => e.hp); sneak(true); tick(2); swing(); tick(2); sneak(false); tick(4); ok(by("azure_sweep").length === 1, "sneak + attack, 해일참: the sea is swept across"); tick(10); ok(by("azure_sweep_l").length === 1 && !by("azure_surge").length, "and back"); tick(12); ok(by("azure_surge").length === 1 && tps === 0, "and let go"); const h1 = foes.map(e => e.hp); tick(24); ok(foes.every((e, i) => e.hp < h1[i]), "it falls on all of them"); tick(60); ok(!left().length, "nothing left: " + left()); console.log("     peak " + peak + " particles/s", tops());
+// 뇌창: thrown; the sky answers
+p.location = { x: 0, y: 0, z: 0 }; push = { x: 0, z: 0 }; reset(); h0 = foes.map(e => e.hp); sneak(true); tick(2); sneak(false); tick(2); sneak(true); tick(1); sneak(false); tick(10); ok(by("azure_cast").length === 1 && perm[2] === false, "sneaking twice, 뇌창: the spear is thrown; they stand"); ok(!by("azure_thunder").length, "the sky waits"); tick(30); ok(by("azure_thunder").length === 1, "and answers"); tick(14); ok(perm[2] === true, "they are free"); ok(hit_(h0), "all are struck"); tick(60); ok(!left().length, "nothing left: " + left()); console.log("     peak " + peak + " particles/s", tops());
 function tops() { return Object.entries(parts).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e.join(" ")).join(", "); }
-// with no one there
-const all = foes.map(e => ({ ...e.location })); foes.forEach(e => { e.location = { x: 500, y: 0, z: 500 }; }); p.location = { x: 0, y: 0, z: 0 }; reset(); sneak(true); tick(2); sneak(false); tick(2); sneak(true); tick(1); sneak(false); tick(90);
-ok(!pursuing(p) && pushes > 5 && (parts["bw:sky_bolt0"] ?? 0) + (parts["bw:sky_bolt1"] ?? 0) + (parts["bw:sky_bolt2"] ?? 0) >= 3, "with no one there: three cuts ahead, and it ends"); tick(60);
-// 강림
-foes.forEach((e, i) => { e.location = { x: 2 * i - 3, y: 0, z: 11 + i }; }); p.location = { x: 0, y: 0, z: 0 }; reset(); const h2 = foes.map(e => e.hp); sneak(true); tick(1); world.afterEvents.playerButtonInput.fire({ player: p, button: "Jump", newButtonState: "Pressed" }); p.isJumping = true; tick(3); p.isJumping = false; sneak(false);
-tick(4); ok(by("dragon_falls").length === 1, "sneak + jump, 등용문: the falls come down"); ok(perm[2] === false && perm[6] === false, "the wielder stands: neither walks nor jumps");
-tick(30); const at = { ...p.location }; ok(Math.hypot(at.x, at.z) < 0.01, "and is not moved"); const R = by("azure_flight")[0]; ok(!!R, "the dragon comes out of their pool"); let gone_ = 0, was2 = { ...R.location }, n = 0, total2 = 0; for (; n < 260 && R.isValid; n++) { tick(1); if (!R.isValid) break; const q = Math.hypot(R.location.x - was2.x, R.location.z - was2.z); gone_ = Math.max(gone_, q); total2 += q; was2 = { ...R.location }; }
-ok(gone_ < 0.4 && total2 < 6.5, "its entity only drifts, at most " + gone_.toFixed(2) + " blocks a tick, " + total2.toFixed(1) + " in all; " + n + " ticks in the air"); ok(perm[2] === true && perm[6] === true, "the wielder is free again");
-ok(foes.every((e, i) => e.hp < h2[i]), "all are struck: " + foes.map((e, i) => Math.round(h2[i] - e.hp))); tick(60); ok(!left().length, "nothing left: " + left()); console.log("     peak " + peak + " particles/s", tops());
-// 주작
-reset(); p.held = new ItemStack("rpg:jujak_bow", 1); tick(3); sneak(true); tick(2); sneak(false); tick(2); sneak(true); tick(1); sneak(false); tick(20); ok(by("red_sun").length === 1 && by("ember_quill").length > 2, "주작 낙일: the sun comes up, and the feathers down"); ok(perm[2] === false, "and they stand while it is called"); tick(26);
-ok(by("phoenix").length === 1, "주작: the bird is born of it"); tick(50); ok(perm[2] === true && !by("phoenix")[0]?.isValid, "it is in them: they are free");
-tick(280); ok(by("phoenix").length === 2, "it goes up out of the last burst: " + by("phoenix").length); tick(80); ok(!left().filter(x => x.includes("phoenix")).length, "gone into the sky");
+// 강룡
+foes.forEach((e, i) => { e.location = { x: 2 * i - 3, y: 0, z: 9 + i }; }); p.location = { x: 0, y: 0, z: 0 }; push = { x: 0, z: 0 }; reset(); h0 = foes.map(e => e.hp); let up_ = 0, down_ = 0; const kb = p.applyKnockback; p.applyKnockback = (v, y) => { if (y > 0.6) up_ = system.currentTick; if (y < -1) down_ = system.currentTick; kb(v, y); }; const t0_ = system.currentTick;
+sneak(true); tick(1); world.afterEvents.playerButtonInput.fire({ player: p, button: "Jump", newButtonState: "Pressed" }); p.isJumping = true; tick(3); p.isJumping = false; sneak(false); tick(4); const R = by("azure_flight")[0]; ok(!!R && !by("dragon_falls").length, "sneak + jump, 강룡: the dragon is called, and no falls"); ok(perm[2] === false, "the wielder stands"); tick(120);
+ok(up_ > t0_ + 40 && down_ > up_ + 8 && down_ < t0_ + 77, "they go up with it, and down: " + (up_ - t0_) + ", " + (down_ - t0_)); ok(!R.isValid && perm[2] === true, "it is gone into the ground, they are free"); ok(hit_(h0), "all are struck: " + foes.map((e, i) => Math.round(h0[i] - e.hp))); tick(60); ok(!left().length, "nothing left: " + left()); console.log("     peak " + peak + " particles/s", tops()); p.applyKnockback = kb;
+// 화조도
+reset(); p.held = new ItemStack("rpg:jujak_bow", 1); foes.forEach((e, i) => { e.location = { x: p.location.x + 2 * i - 3, y: 0, z: p.location.z + 7 }; }); tick(3); h0 = foes.map(e => e.hp); sneak(true); tick(2); sneak(false); tick(2); sneak(true); tick(1); sneak(false); tick(20); ok(by("ember_brush").length === 1 && by("jujak_ghost").length >= 6 && !by("red_sun").length && !by("ember_quill").length, "주작 화조도: painted, their images cutting under it; no sun, no feathers"); ok(perm[2] === false, "and they stand while they paint"); tick(26);
+ok(by("ember_rebirth").length === 1 && perm[2] === true, "it is in them: they are free"); ok(hit_(h0), "all are struck"); tick(290); ok(by("ember_rebirth").length === 3 && !by("phoenix").length, "and out of them at the last: " + by("ember_rebirth").length); tick(80);
 // 백호
 reset(); p.held = new ItemStack("rpg:baekho_axe", 1); foes.forEach((e, i) => { e.location = { x: p.location.x + 2 * i - 3, y: 0, z: p.location.z + 5 }; }); tick(3); const h3 = foes.map(e => e.hp); sneak(true); tick(2); sneak(false); tick(2); sneak(true); tick(1); sneak(false); tick(20);
 const G = by("tiger_art")[0]; ok(!!G && perm[2] === false && by("tiger_peak").length === 1, "산군 강림: the mountain comes up, the Tiger on it; they stand"); tick(30); tick(45); ok(!by("tiger_peak").some(e => e.isValid), "the mountain is gone in pieces"); tick(20); ok(G.isValid && perm[2] === true, "it is still there, and they are free"); tick(30); ok(!G.isValid, "the wind has taken it"); ok(foes.every((e, i) => e.hp < h3[i]), "all are struck"); tick(60); ok(!left().length && perm[2] === true, "nothing left: " + left()); console.log("     peak " + peak + " particles/s", tops());

@@ -219,9 +219,10 @@ CLASSES.tide = {
 // to one side and the other, and then let go round the field), 뇌창 (the spear thrown as a bolt), 강룡 (down with the Dragon).
 CLASSES.azure = {
   descent: true,                                          // art modifier + jump: 강룡
+  artKey: "azure_art",
   ...CLASSES.tide, kind: "spear",
-  skill: m("azure.tide", 46, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 40, heavy: true, azure: "tide" }),
-  art: m("azure.cast", 52, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 50, heavy: true, azure: "spear" }),
+  skill: m("azure.tide", 42, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 40, heavy: true, azure: "tide" }),
+  art: m("azure.cast", 48, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 50, heavy: true, azure: "spear" }),
 };
 // Ember Dagger (docs/combat_redesign.md 2.1) - it sows seeds of fire on a foe and sets them off from behind its back.
 //   seed: seeds a hit leaves; tier: how hard it is shown (1 light, 2 heavy; opened backs and ignitions raise it);
@@ -238,6 +239,7 @@ const EMBER = {
     { lunge: { t: 1, f: 0.9 }, fx: 1, thrust: true, vfx: [line(2, [0.25, 1.2, 0.4], [0.25, 1.2, 2.7])] }),
 };
 CLASSES.ember = {
+  artKey: "ember_art",
   ...CLASSES.dagger, kind: "dagger", v5: true, descent: "ember",
   combo: [
     m("ember.c1", 8, [h(3, 0.9, 1.9, 60, 3, 0.15, 0, { seed: 1, tier: 1 })],                                  // a low stab, stepping in

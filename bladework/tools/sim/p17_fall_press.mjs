@@ -8,7 +8,7 @@ const warns = []; console.warn = (...a) => { warns.push(a.join(" ")); };
 world.scoreboard.addObjective("bw_rpg_pow");
 const p = new Player(0, 0); world.afterEvents.playerSpawn.fire({ player: p, initialSpawn: true }); tick(3); p.held = new ItemStack("rpg:cheongryong_sword", 1); tick(3);
 const st = getState(p); st.mode = st.mode || 1;
-const falls = () => (dimension.spawns ?? []).filter(e => e.typeId === "bw:dragon_falls").length;
+const falls = () => (dimension.spawns ?? []).filter(e => e.typeId === "bw:azure_flight").length;
 const btn = () => world.afterEvents.playerButtonInput.fire({ player: p, button: "Jump", newButtonState: "Pressed" });
 const hold = () => { p.isJumping = true; tick(2); p.isJumping = false; };
 const swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" });

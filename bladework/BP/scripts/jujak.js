@@ -394,7 +394,7 @@ function kindle(player, help, base) {
     const s = i % 2 ? -1 : 1, F = foes(); sfx(player, "bw.swing_heavy", 0.9, 0.95 + 0.08 * i); sfx(player, "bw.el_flame", 1, 0.7 + 0.1 * i); shake(player, 0.35 + 0.1 * i, 0.22);
     fire(dim, "burst", add(add(heart, side, 4 * s * fit), UP, 1.5 - i), { n: 14, r: 6 * fit, size: 0.5, life: 0.9, lo: -0.5, up: 2 });
     for (let k = 0; k < 2; k++) { const e = F.length ? F[(i * 2 + k) % F.length] : null, at = e ? { ...e.location } : add(add(c, side, (k ? 3 : -3) * s), f, (i - 1.5) * 2), from = add(add(at, side, (k ? 2 : -2) * s), f, k ? 1.2 : -1.2); from.y = groundY(dim, V(from.x, at.y + 1.5, from.z), 5); if (e && F.length === 1 && k) break;
-      if (!solidAt(dim, add(from, UP, 1))) { afterimage(dim, from, sub(at, from), sub(at, from), yawTo(from, at), i + k, { hold: 4, live: true }); stream(dim, from, add(at, sub(at, from), 0.8)); } }
+      if (!solidAt(dim, add(from, UP, 1))) { afterimage(dim, from, sub(at, from), sub(at, from), yawTo(from, at), i + k, { hold: 4, live: true }); fire(dim, "burst", add(at, UP, 1), { n: 8, r: 3, size: 0.42, life: 0.5, lo: -0.6, up: 1 }); } }
     for (const e of F) { strike(help, e, add(e.location, side, -s), Math.max(1, base * 0.7)); if (alive(e) && !UNSTOPPABLE.has(e.typeId)) try { stun(e, 12); } catch { /* gone */ } }
   })));
   // its eye is open: it draws itself together over them; and stoops
