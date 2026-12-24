@@ -594,7 +594,7 @@ export function startArt(player, st, w) {
   try { return startAttack(player, st, w); } finally { st.forceArt = false; }
 }
 
-/** The art modifier + jump: 청룡 강림 with an Azure Dragon weapon (descent.js), 현무붕지 with the Tortoise's Shield (hyeonmu.js). True when it began. */
+/** The art modifier + jump: 등용문 with an Azure Dragon weapon (descent.js), 석화의 눈 with the Tortoise's Shield (hyeonmu.js). True when it began. */
 export function startDescent(player, st, w, t) {
   const cls = CLASSES[w.cls]; if (!cls?.descent || t < st.busyUntil || t < st.stunUntil || t < (st.descentUntil ?? 0) || (!st.free && st.gauge < cls.cost)) return false;
   if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;

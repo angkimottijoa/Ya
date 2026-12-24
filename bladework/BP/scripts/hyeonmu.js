@@ -109,12 +109,12 @@ export function shellDome(player, st, cur, h, base) {
 /** The other players within `r` of this one. */
 function friends(player, r) { try { return player.dimension.getPlayers({ location: player.location, maxDistance: r }).filter(q => q.id !== player.id); } catch { return []; } }
 
-const OPENS = 60, SHUTS = OPENS + 62, BREAKS = SHUTS + 51;           // (ticks: the eye opens; it shuts: colossus3d.py stone_eye; all it has looked at is broken)
+const PENS = 2, OPENS = 18, SHUTS = OPENS + 40, FALLS = PENS + 87, BREAKS = 100;           // (ticks: the columns come up; the eye opens; it shuts: colossus3d.py stone_eye; the columns go over: gods3d.py basalt_pen; all is broken)
 export const FALL_TICKS = BREAKS + 40;
 /**
- * It strikes at nobody: it looks. A serpent comes up out of the ground, goes once round the field, and winds itself into a ring that stands in the air; in that ring an eye opens. Where it looks
- * is where the wielder looks. The ground it rests on starts up in six-sided flags, and whoever stands in it goes to stone from the feet, and stays so. Then the eye shuts; the serpent comes down on what it has
- * made, winds them in, rears over them, and strikes through the middle: and every one of them breaks, and the ground with them.
+ * It strikes at nobody: it shuts them in, and looks. Black six-sided columns, as basalt breaks, come up in stairs all about the field but for the side the wielder stands on (bw:basalt_pen), and what is among them
+ * is thrown together. A serpent goes round inside them, over the way out. Above the farthest columns an eye opens; it looks where the wielder looks, and whoever stands there goes to stone from the feet.
+ * Then it shuts; the serpent rears over them, and as it strikes through the middle all the columns go over, inward, upon them: and everything breaks. (Staged anew in v6.26: half as long as it was.)
  */
 export function tortoiseFall(player, st, h, base) {
   const dim = player.dimension, f = face3(player), r = { ...rightOf(f), y: 0 }, o = { ...player.location }, g = onGround(dim, o), live = () => alive(player) && player.dimension.id === dim.id;
@@ -124,9 +124,8 @@ export function tortoiseFall(player, st, h, base) {
   let roof = 18; for (let y = 4; y <= 18; y++) if (solidAt(dim, { x: g.x + f.x * room * 0.8, y: g.y + y, z: g.z + f.z * room * 0.8 })) { roof = y; break; }
   const fit = Math.max(0.35, Math.min(1, room / 25, roof / 17)), at = (a, b = 0) => { const p = add(add(g, f, a * fit), r, b * fit); p.y = onGround(dim, p, 7).y; return p; }, mid = at(12);
   const jade = (p, n, s) => { for (let i = 0; i < n; i++) embers(dim, { x: p.x + rnd(-s, s), y: p.y + rnd(0, s), z: p.z + rnd(-s, s) }, i % 3 ? JADE : i % 2 ? PALE : DEEP); }, stones = (p, n, sp) => motes(dim, "jt", "rubble", p, { n, sp, size: 0.45, life: 1.3, lo: 0.6 });
-  // Its way is one unbroken animation, worked out joint by joint (tools/flightmove.py serpent): up out of the ground, round the field, into a ring standing in the air for as long as the eye is open;
-  // down round what it has made, up, over, and straight through the middle. E: the middle of that ring.
-  const E = { ...at(21), y: g.y + 9.8 * fit };
+  // Its way is one unbroken animation, worked out joint by joint (tools/flightmove.py serpent): up out of the ground, round the field inside the columns, climbing; over, and straight through the middle. E: where the eye is.
+  const E = { ...at(19), y: g.y + 10.4 * fit };
   sfx(player, "bw.el_shatter", 1, 0.3); sfx(player, "bw.el_roar", 0.8, 0.5); shake(player, 0.6, 1.4); for (let k = 0; k < 5; k++) after(1 + k * 4, () => { if (live()) jade(at(5 + 3 * k, rnd(-4, 4)), 5, 3); });
   const D = new Flight(dim, "serpent", { x: o.x, y: g.y, z: o.z }, f, fit), stoned = new Map(), meter = new Map(); let k = 0, eye = null, look = { ...mid }, heart = mid;
   const near = (p, q) => h.near({ ...p, y: p.y + 1 }, q).filter(alive), tall = e => { try { return Math.max(0.6, Math.min(3, (e.getHeadLocation().y - e.location.y + 0.35) / 2)); } catch { return 1; } };
@@ -139,11 +138,11 @@ export function tortoiseFall(player, st, h, base) {
     let v = f; try { v = player.getViewDirection(); } catch { /* */ } const l = player.location, hz = Math.hypot(v.x, v.z) || 1, far = Math.max(4, Math.min(20 * fit, v.y < -0.07 ? 1.6 / -v.y * hz : 12)); let to = onGround(dim, { x: l.x + v.x / hz * far, y: l.y, z: l.z + v.z / hz * far }, 7);
     const off = e => { const q = sub(e.location, l), n = Math.hypot(q.x, q.z) || 1; return Math.acos(Math.max(-1, Math.min(1, (q.x * v.x + q.z * v.z) / n / hz))) + n * 0.02; };
     const pick = near(add({ ...l, y: g.y }, f, 11), 15).filter(e => !stoned.has(e.id) && off(e) < 1).sort((a, b) => off(a) - off(b))[0]; if (pick) to = { ...pick.location };      // (whoever stands nearest the way they look)
-    const st_ = sub(to, look), n = len(st_), go = Math.min(1, 1.5 / Math.max(0.01, n)); look = add(look, st_, go); const e0 = add(E, f, -4.6 * fit), d = sub({ ...look, y: look.y + 1 }, E), q = Math.hypot(d.x, d.z);
+    const st_ = sub(to, look), n = len(st_), go = Math.min(1, 2.2 / Math.max(0.01, n)); look = add(look, st_, go); const e0 = add(E, f, -4.6 * fit), d = sub({ ...look, y: look.y + 1 }, E), q = Math.hypot(d.x, d.z);
     if (eye) try { eye.setProperty("bw:yaw", ((yawOf(d) % 360) + 360) % 360); eye.setProperty("bw:pitch", Math.max(-90, Math.min(90, Math.atan2(-d.y, q) * 57.3))); } catch { /* gone */ }
     const w = nrm(d), tint = [1, 0.82, 0.3]; for (let i = 0; i < 4; i++) { const u = rnd(0.05, 0.8); streak(dim, add(add(e0, w, len(d) * u), r, rnd(-1.8, 1.8) * u), w, rnd(2.5, 4.5), i % 3 ? tint : JADE); }
-    if (k % 6 === 0) { const p = onGround(dim, { ...look, y: look.y + 1 }, 7); spawn3d(dim, "stone_patch", { ...p, y: p.y - 0.1 }, 1.35, { yaw: 60 * Math.floor(rnd(0, 6)) }); stones(p, 6, 6); motes(dim, "jt", "smoke", p, { n: 2, r: 2.4, h: 1, size: 0.6, life: 1.2 }); sfx(player, "bw.el_shatter", 0.45, 0.7); }
-    for (const e of near(look, 4.4)) if (!stoned.has(e.id)) { const m = (meter.get(e.id) ?? 0) + 1; meter.set(e.id, m); if (m === 1 || m % 4 === 0) { effect(e, "slowness", 30, Math.min(5, 1 + (m >> 2))); jade(e.location, 2, 0.6); motes(dim, "jt", "rubble", e.location, { n: 3, sp: 3, size: 0.25, life: 0.7, lo: 0.4 }); } if (m >= 11) petrify(e); }
+    if (k % 5 === 0) { const p = onGround(dim, { ...look, y: look.y + 1 }, 7); spawn3d(dim, "stone_patch", { ...p, y: p.y - 0.1 }, 1.35, { yaw: 60 * Math.floor(rnd(0, 6)) }); stones(p, 6, 6); motes(dim, "jt", "smoke", p, { n: 2, r: 2.4, h: 1, size: 0.6, life: 1.2 }); sfx(player, "bw.el_shatter", 0.45, 0.7); }
+    for (const e of near(look, 4.4)) if (!stoned.has(e.id)) { const m = (meter.get(e.id) ?? 0) + 1; meter.set(e.id, m); if (m === 1 || m % 4 === 0) { effect(e, "slowness", 30, Math.min(5, 1 + (m >> 2))); jade(e.location, 2, 0.6); motes(dim, "jt", "rubble", e.location, { n: 3, sp: 3, size: 0.25, life: 0.7, lo: 0.4 }); } if (m >= 6) petrify(e); }
   };
   const shatter = () => {
     const c = onGround(dim, { ...heart, y: heart.y + 1 }, 7); sfx(player, "bw.clash", 1, 0.25); sfx(player, "bw.el_shatter", 1, 0.3); try { dim.playSound("random.explode", c, { volume: 1, pitch: 0.45 }); } catch { /* */ } shake(player, 1.5, 0.9);
@@ -151,20 +150,24 @@ export function tortoiseFall(player, st, h, base) {
     try { player.camera.fade({ fadeColor: { red: 0.02, green: 0.07, blue: 0.05 }, fadeTime: { fadeInTime: 0, holdTime: 0.05, fadeOutTime: 0.3 } }); } catch { /* */ }
     const done = new Set(); let i = 0; for (const q of stoned.values()) after(Math.min(6, i++), () => {      // (one after another, all but at once)
       try { q.crust?.remove(); } catch { /* gone */ } const p = alive(q.e) ? { ...q.e.location } : q.at; spawn3d(dim, "crust_burst", p, q.z, { yaw: rnd(0, 360) }); stones(p, 14, 13); starburst(dim, { ...p, y: p.y + 1 }, 3.4, PALE); sfx(player, "bw.el_shatter", 1, rnd(0.55, 0.9));
-      if (alive(q.e)) { h.deal(q.e, base * 4.6); effect(q.e, "poison", 120, 1); const w = sub(q.e.location, c), l = Math.hypot(w.x, w.z) || 1; after(1, () => { if (alive(q.e)) hurl(q.e, { x: w.x / l, z: w.z / l }, 0.7, 0.7); }); } });
+      if (alive(q.e)) { h.deal(q.e, base * 5.6); effect(q.e, "poison", 120, 1); const w = sub(q.e.location, c), l = Math.hypot(w.x, w.z) || 1; after(1, () => { if (alive(q.e)) hurl(q.e, { x: w.x / l, z: w.z / l }, 0.7, 0.7); }); } });
     for (const e of near(c, 8 * fit)) if (!stoned.has(e.id) && !done.has(e.id)) { done.add(e.id); h.deal(e, base * 1.6); effect(e, "slowness", 60, 2); }
     for (let q = 0; q < 4; q++) after(12 + q * 8, () => { motes(dim, "jt", "fall", c, { n: 26, dur: 1.2, r: 9 * fit, h: 9, v: 1.6, size: 0.3, life: 3 }); jade(add(c, r, rnd(-6, 6)), 6, 5); motes(dim, "jt", "smoke", add(c, f, rnd(-5, 5)), { n: 5, r: 5, h: 3, size: 0.8, life: 2.2 }); if (q < 2) shake(player, 0.3, 0.4); });      // (stone dust, green sparks in it, the ground closing)
   };
   const step = () => {
     if (!live()) { D.remove(); for (const q of stoned.values()) try { q.crust?.remove(); } catch { /* */ } try { eye?.remove(); } catch { /* */ } return; } k++;
     for (const [id, q] of stoned) if (k < BREAKS) { if (alive(q.e)) { q.at = { ...q.e.location }; try { q.crust?.teleport(q.at); } catch { /* */ } } else { try { q.crust?.remove(); } catch { /* */ } spawn3d(dim, "crust_burst", q.at, q.z, { yaw: rnd(0, 360) }); stoned.delete(id); } }
-    if (k === 6 || k === SHUTS + 30) { const b = k === 6 ? at(9, 3) : onGround(dim, { ...heart, y: heart.y + 1 }, 7); spawn3d(dim, "hex_field", b, (k === 6 ? 1.0 : 1.5) * fit, { yaw: yawOf(f) + 30 }); stones(b, 18, 12); motes(dim, "jt", "smoke", b, { n: 6, r: 6 * fit, h: 2.4, size: 0.85, life: 1.8 }); shake(player, 0.7, 0.4); sfx(player, "bw.el_shatter", 0.9, 0.4); }      // (the ground breaks where it comes up, and again as it tightens)
-    if (k === OPENS - 6) { eye = spawn3d(dim, "stone_eye", E, 1.5 * fit, { yaw: yawOf({ x: -f.x, z: -f.z }) }); }
+    if (k === PENS) { spawn3d(dim, "basalt_pen", mid, 4 * fit, { yaw: yawOf(f) + 180, keep: true }); sfx(player, "bw.clash", 1, 0.3); shake(player, 1.1, 0.7); }
+    if (k > PENS + 2 && k < PENS + 13 && k % 2 === 0) { const q = (k - PENS) / 12 * 2; for (const u of [1, -1]) { const p = add(add(mid, f, -Math.cos(q + 1) * 10.5 * fit), r, u * Math.sin(q + 1) * 10.5 * fit); stones(p, 7, 10); motes(dim, "jt", "smoke", p, { n: 3, r: 2.4, h: 2, size: 0.8, life: 1.4 }); } sfx(player, "bw.el_shatter", 0.7, 0.35 + 0.03 * k); }
+    if (k === PENS + 8) { motes(dim, "jt", "ring", mid, { n: 30, r0: 11 * fit, r1: 2, size: 0.5, life: 0.7, h: 1 }); for (const e of near(mid, 13 * fit)) { h.deal(e, base * 0.9); if (!alive(e)) continue; effect(e, "slowness", BREAKS, 2); const d = sub(mid, e.location), l = Math.hypot(d.x, d.z); if (l > 2.5) after(1, () => { if (alive(e)) hurl(e, { x: d.x / l, z: d.z / l }, Math.min(1.1, l * 0.14), 0.3); }); } }      // (the ground heaves them in among it)
+    if (k === FALLS) { sfx(player, "bw.el_shatter", 1, 0.28); sfx(player, "bw.el_roar", 0.9, 0.5); shake(player, 0.9, 0.7); }
+    if (k === 6 || k === SHUTS + 20) { const b = k === 6 ? at(9, 3) : onGround(dim, { ...heart, y: heart.y + 1 }, 7); spawn3d(dim, "hex_field", b, (k === 6 ? 1.0 : 1.5) * fit, { yaw: yawOf(f) + 30 }); stones(b, 18, 12); motes(dim, "jt", "smoke", b, { n: 6, r: 6 * fit, h: 2.4, size: 0.85, life: 1.8 }); shake(player, 0.7, 0.4); sfx(player, "bw.el_shatter", 0.9, 0.4); }      // (the ground breaks where it comes up, and again as it tightens)
+    if (k === OPENS - 2) { eye = spawn3d(dim, "stone_eye", E, 1.5 * fit, { yaw: yawOf({ x: -f.x, z: -f.z }) }); }
     if (k === OPENS) { sfx(player, "bw.el_roar", 1, 0.3); sfx(player, "bw.el_zap", 0.8, 0.4); shake(player, 0.9, 0.8); { const b = onGround(dim, { ...E, y: g.y + 1 }, 7); spawn3d(dim, "hex_field", b, 1.3 * fit, { yaw: yawOf(f) }); stones(b, 26, 15); grand(dim, "jt", b, 12 * fit); } starburst(dim, add(E, f, -5 * fit), 14 * fit, [1, 0.85, 0.35]); motes(dim, "jt", "ring", mid, { n: 40, r0: 3, r1: 15 * fit, size: 0.5, life: 1, h: 0.8 }); }
-    if (k > OPENS && k < SHUTS - 4) gaze();
+    if (k > OPENS && k < SHUTS - 1) gaze();
     if (k === SHUTS) {                                       // down onto what it has made: about them, in, up over them, and through
       const L = [...stoned.values()].map(q => q.at); heart = L.length ? onGround(dim, { x: L.reduce((q, p) => q + p.x, 0) / L.length, y: L[0].y + 1, z: L.reduce((q, p) => q + p.z, 0) / L.length }, 7) : onGround(dim, { ...look, y: look.y + 1 }, 7);
-      const w = sub(heart, D.at(D.hit)), l = Math.hypot(w.x, w.z), q = l > 0.1 ? Math.min(1, 9 * fit / l) : 0; D.shift({ x: w.x * q, z: w.z * q }, 38);      // (all of it drifts over them as it winds, too gently to be seen)
+      const w = sub(heart, D.at(D.hit)), l = Math.hypot(w.x, w.z), q = l > 0.1 ? Math.min(1, 9 * fit / l) : 0; D.shift({ x: w.x * q, z: w.z * q }, 32);      // (all of it drifts over them as it winds, too gently to be seen)
       sfx(player, "bw.el_roar", 1, 0.8); shake(player, 0.7, 0.5);
     }
     if (k > SHUTS && k < BREAKS && k % 5 === 0) for (const e of near(heart, 8)) { const d = sub(heart, e.location), l = Math.hypot(d.x, d.z); stones(e.location, 3, 4); if (l > 2) after(1, () => { if (alive(e)) hurl(e, { x: d.x / l, z: d.z / l }, 0.5, 0.05); }); }      // (stone grinds on stone: they are wound in)

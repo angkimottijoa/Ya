@@ -1,4 +1,4 @@
-"""How the long beasts fly (용과 뱀의 움직임): the Azure Dragon's descent (청룡 강림, descent.js) and the Black Tortoise's serpent in the Eye of Stone (석화의 눈, hyeonmu.js),
+"""How the long beasts fly (용과 뱀의 움직임): the Azure Dragon's descent (등용문, descent.js) and the Black Tortoise's serpent in the Eye of Stone (석화의 눈, hyeonmu.js),
 each one unbroken flight, worked out here joint by joint and laid down as one animation (tools/beastmove.py).
 
 A beast like this swims: its head goes from side to side along its way, and every part of its body passes through the place the part before it was in - and the
@@ -31,14 +31,12 @@ def azure():
     P = [foot + V(-0.6, y, 0) for y in (-54, -42, -30, -19, -9)] + [foot, V(9.6, 5.5, 6.7), V(6.4, 10.2, 6.9), V(0.4, 12.6, 7.1), V(-6.0, 14.4, 7.2), V(-9.6, 18.6, 7.0), V(-8.0, 23.4, 6.6), V(-3.4, 26.4, 5.6), V(0.2, 26.8, 3.0), V(0.9, 24.4, 0.8), V(0.3, 19.0, 0.1), V(0, 11, 0)] + [V(0, y, 0) for y in (3, -6, -16, -28, -42, -58, -76, -92)]
     return dict(name="azure_flight", size=size, joints=40, seg=9.0, path=P, line=1.7, speed=lambda s, y, S: None, under=foot, ground=V(0, 0, 0), a=(1.2, 17.0), lash=1.25)
 def serpent():
-    """Middle: where the wielder stands, on the ground."""
-    size, R_, Q = 2.6, 8.0, 6.3; a0 = math.pi / 2 + 0.9; mid, E = V(0, 0, 12), V(0, 9.8, 21); on = lambda a, q, y, c=mid: c + V(-math.cos(a) * q, y, math.sin(a) * q); st = on(a0 - 0.5, R_, 0)
-    P = [st + V(0, y, 0) for y in (-56, -44, -32, -20, -10)] + [on(a0 - 0.35, R_, -2.5)] + [on(a0 + 4.75 * i / 10, R_, 1.1 + 1.4 * math.sin(i / 10 * math.pi)) for i in range(11)]; sd = 1
-    ring = lambda a, q: V(E[0] + math.sin(a) * Q, E[1] - math.cos(a) * Q, E[2] + q); P += [ring(sd * (0.12 + i * 0.42), 1.9 - 0.115 * min(i, 20)) for i in range(23)]; cut = len(P); H = P[-1]; c = mid; a1 = math.atan2(H[2] - c[2], -(H[0] - c[0]))
-    # out of the ring at its top, going the way it was going; wide round what it has made, climbing; then over in one arch and straight down through the middle
-    P += [on(a1 - 0.5, 8.6, 13.6), on(a1 - 1.0, 8.2, 9.6), on(a1 - 1.6, 7.8, 5.6)] + [on(a1 - (2.2 + 4.6 * u), 7.4 + 1.4 * u, 3.2 + 6.2 * u * u) for u in np.arange(8) / 7]; z = a1 - 6.8
-    P += [on(z - 0.36, 9.0, 12.2)] + [on(z - 0.52, 4.5 + 4.5 * math.cos(t), 14.8 + 4.6 * math.sin(t)) for t in np.linspace(0, math.pi, 7)] + [on(z, 0, y) for y in (11, 6, 2)] + [on(z, 0, -5 * i) for i in range(1, 15)]
-    return dict(name="serpent_flight", size=size, joints=36, seg=8.0, path=P, line=1.9, ground=c, under=st, a=(0.85, 11.0), lash=0.0, cut=cut)
+    """Middle: where the wielder stands, on the ground. Up out of the ground on the right, once and a half round the field inside the columns that shut it in (tools/gods3d.py basalt_pen), climbing; then over in one arch and straight
+    down through the middle."""
+    size, R_ = 2.6, 7.6; a0 = math.pi / 2 + 0.9; mid = V(0, 0, 12); on = lambda a, q, y, c=mid: c + V(-math.cos(a) * q, y, math.sin(a) * q); st = on(a0 - 0.5, R_, 0); z = a0 + 9.3
+    P = [st + V(0, y, 0) for y in (-56, -44, -32, -20, -10)] + [on(a0 - 0.35, R_, -2.5)] + [on(a0 + 9.0 * u, R_ + 0.7 * u, 1.1 + 1.0 * math.sin(u * 9) ** 2 + 8.6 * u ** 2.6) for u in np.arange(19) / 18]
+    P += [on(z, 8.8, 12.2)] + [on(z + 0.16, 4.5 + 4.5 * math.cos(t), 14.8 + 4.6 * math.sin(t)) for t in np.linspace(0, math.pi, 7)] + [on(z, 0, y) for y in (11, 6, 2)] + [on(z, 0, -5 * i) for i in range(1, 15)]
+    return dict(name="serpent_flight", size=size, joints=36, seg=8.0, path=P, line=1.9, ground=mid, under=st, a=(0.85, 11.0), lash=0.0)
 GATE = V(-15.6, 6.6, 16.2)                                            # (the crack it comes out of)
 def black():
     """Middle: where the wielder stands, (heukryong.js). Out of a crack in the wall of its space (heukryong.js sets it there), before them and to the left; across before their eyes, round to the right and in behind
@@ -55,7 +53,7 @@ def solve(which, fps=30):
     above = np.nonzero(base[:, 1] > 0)[0]; s_up, s_in = S[above[0]], S[above[-1]]; s_up = S[np.linalg.norm(base - F["gate"], axis=1).argmin()] if "gate" in F else s_up
     # it swims: its way swings from side to side and, slower, up and down; not where it stands on end, nor as it goes in
     tan = np.gradient(base, step, axis=0); tan /= np.linalg.norm(tan, axis=1)[:, None]; flat = np.clip(1.15 - 1.25 * np.abs(tan[:, 1]) ** 2, 0, 1); flat = np.convolve(np.pad(flat, 30, "edge"), np.ones(61) / 61, "valid") * ss((S - s_up) / 14) * (1 - ss((S - s_in + 34) / 14)); A, lam = F["a"]
-    if which == "serpent": near = np.linalg.norm(base - V(0, 9.8, 21), axis=1) < 8.6; flat = flat * (1 - np.convolve(np.pad(near.astype(float), 50, "edge"), np.ones(101) / 101, "valid")) * (1 - np.clip(base[:, 1] / 9, 0, 1))      # (on the ground it goes as a snake goes; in the air, as it is carried)
+    if which == "serpent": flat = flat * (1 - np.clip(base[:, 1] / 9, 0, 1))      # (on the ground it goes as a snake goes; in the air, as it is carried)
     if which != "serpent": flat = np.convolve(np.pad(np.clip(1.15 - 1.25 * np.abs(tan[:, 1]) ** 2, 0.5, 1), 60, "edge"), np.ones(121) / 121, "valid") * ss((S - s_up + 14) / 12) * (1 + 0.05 * ss((S - s_in + 40) / 26))      # (it swims all the way, up and down too, though less)
     hz = np.cross(tan, V(0, 1, 0)); side = carried(tan, hz, 0.05 * np.clip(1 - (np.abs(tan[:, 1]) / 0.85) ** 4, 0, 1), int(np.nonzero((np.abs(tan[:, 1]) < 0.5) & (S > s_up))[0][0])); nrm_ = np.cross(side, tan); sw = A * flat * np.sin(S * TAU / lam); rise = 0.5 * A * flat * np.sin(S * TAU / (lam * 0.83) + 1)
     if which == "azure": over = 1 - 0.45 * ss((S - s_in + 34) / 12); sw = sw * over; rise = rise * over      # (over the brink and down it goes as one thing)
@@ -69,14 +67,13 @@ def solve(which, fps=30):
     elif which == "black":                                           # (heukryong.js keeps the time: it begins at tick 8; it hangs behind them from 60 to 102, and is through the line at 120)
         tk = lambda k: (k - 8) / 20; back = np.nonzero((S > s_up + 40) & (way[:, 2] > -6.3) & (np.abs(way[:, 0]) < 2.5))[0]; h0 = S[back[0]]; wall = S[np.nonzero((S > h0) & (way[:, 2] > 14.6))[0][0]]
         s = curve([(0, s_up - 8), (0.42, s_up - 0.5), (0.90, s_up + (h0 - s_up) * 0.21), (1.30, s_up + (h0 - s_up) * 0.44), (1.75, s_up + (h0 - s_up) * 0.685), (2.20, s_up + (h0 - s_up) * 0.86), (tk(63), h0 - 0.4), (tk(76), h0 + 0.6), (tk(89), h0 + 0.9), (tk(99), h0 + 0.8), *[(tk(99 + 21.6 * a_), h0 + 0.8 + (wall - h0) * y_) for a_, y_ in ((0.2, 0.040), (0.4, 0.165), (0.6, 0.358), (0.8, 0.622), (1.0, 1.0))], (tk(121.8), wall + 2.4), (tk(125), wall + 5.0), (tk(129), wall + 10.2), (tk(135), wall + 15.8), (tk(143), max(s_in + 1, wall + 26)), (tk(150), s_in + 14), (tk(168), s_in + L + 5)], np.arange(0, tk(167), 1 / fps), 0.06); t0_ = np.arange(len(s)) / fps; s = s + 0.30 * np.sin(t0_ * TAU * 1.25) * ss(t0_ / 0.5) * (1 - ss((t0_ - 1.9) / 0.6)); T = np.arange(len(s)) / fps; LIFE = float(T[-1])
-    else:                                                            # (the eye keeps the time: hyeonmu.js OPENS 60, SHUTS 122, BREAKS 176 ticks; it begins at tick 3)
-        E_ = V(0, 9.8, 21); inring = np.nonzero(np.linalg.norm(way - E_, axis=1) < 6.9)[0]; r0 = S[inring[0]]; r1 = r0 + TAU * 6.3 * 1.20; r2 = r1 + 12.0; tk = lambda k: (k - 3) / 20
-        s = curve([(0, s_up - 1), (tk(34), r0), (tk(58), r1 - 0.8), (tk(68), r1), (tk(118), r2), (tk(130), r2 + 6.5), (tk(160), s_in - 19.8), (tk(168), s_in - 15.6), (tk(176), s_in + 0.5), (tk(182), s_in + 16), (tk(208), s_in + 68)], np.arange(0, tk(200), 1 / fps), 0.12); T = np.arange(len(s)) / fps; LIFE = float(T[-1])
+    else:                                                            # (hyeonmu.js keeps the time: it begins at tick 3 and is through the middle at BREAKS, 100)
+        tk = lambda k: (k - 3) / 20; way_ = s_in - 19.8 - s_up
+        s = curve([(0, s_up - 1), (tk(24), s_up + way_ * 0.27), (tk(46), s_up + way_ * 0.52), (tk(68), s_up + way_ * 0.77), (tk(84), s_in - 19.8), (tk(92), s_in - 15.6), (tk(100), s_in + 0.5), (tk(106), s_in + 16), (tk(132), s_in + 68)], np.arange(0, tk(124), 1 / fps), 0.12); T = np.arange(len(s)) / fps; LIFE = float(T[-1])
     # which way its back is: up, leaning into the turn; carried along unturned where it stands on end
     curv = np.gradient(tan, step, axis=0); vs = np.gradient(s, 1 / fps); vv = np.interp(S, s, vs); hw = 75 if which != "serpent" else 20; k_ = np.hanning(2 * hw + 3)[1:-1] if which != "serpent" else np.ones(41); k_ = k_ / k_.sum(); curv = np.stack([np.convolve(np.pad(curv[:, c], hw, "edge"), k_, "valid") for c in range(3)], 1)      # (it banks to the turn it is making, not to every stroke)
     lean = curv * (np.minimum(vv, 26) ** 2)[:, None] / 60.0 * (0.55 if which != "serpent" else 0.2); pref = V(0, 1, 0) + lean; ringed = np.zeros(n)
-    if which == "serpent":                                          # (wound into the ring it has its back to the wielder, its belly away from them)
-        ringed = (np.abs(np.linalg.norm(way - V(0, 9.8, 21), axis=1) - 6.2) < 1.6) & (np.abs(way[:, 2] - 21.7) < 2.4); ringed = np.convolve(np.pad(ringed.astype(float), 70, "edge"), np.ones(141) / 141, "valid"); pref = pref * (1 - ringed)[:, None] + V(0, 0, -1) * ringed[:, None]
+    if which == "serpent":
         o = way - V(0, 0, 12); o[:, 1] = 0; o /= np.maximum(np.linalg.norm(o, axis=1), 0.5)[:, None]; m_ = ((S > s_in - 48) & (tan[:, 1] > 0.1)).astype(float); m_ = np.convolve(np.pad(m_, 40, "edge"), np.ones(81) / 81, "valid"); pref = pref + o * (1.6 * m_)[:, None]; ringed = np.maximum(ringed, 0.7 * m_)      # (climbing, its back is outward: so it need not roll as it comes over)
     up = np.zeros((n, 3)); good = np.abs(tan[:, 1]) < 0.8
     start = int(np.nonzero(good & (S > s_up))[0][0]); proj = lambda v_, i: unit(v_ - tan[i] * (v_ @ tan[i]))

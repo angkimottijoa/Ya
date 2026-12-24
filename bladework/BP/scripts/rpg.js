@@ -45,7 +45,7 @@ export const RPG_WEAPONS = {
   "rpg:jt_abyss_knight": { cls: "greatsword", atk: 180 },
   "rpg:jt_spirit_shepherd": { cls: "fist", atk: 180 },
   "rpg:cheongryong_sword": { cls: "azure", atk: 240, el: "azure" },
-  "rpg:baekho_axe": { cls: "tiger", atk: 240 },   // the White Tiger kit: 3D claw marks for every blow, 습격 and 천붕 with the White Tiger itself (tiger.js)
+  "rpg:baekho_axe": { cls: "tiger", atk: 240 },   // the White Tiger kit: 3D claw marks for every blow, 습격 and 산군 강림 with the White Tiger itself (tiger.js)
   "rpg:jujak_bow": { cls: "ember", atk: 240, el: "ember" },   // the Vermilion Bird kit: fire seeds, jump-blink afterimages, the 3D ring of fire (jujak.js)
   "rpg:hyeonmu_shield": { cls: "tortoise", atk: 240 },   // the Black Tortoise kit: bashes that throw up its shell, the serpent, the dome, 현무붕지 (hyeonmu.js)
   "rpg:heukryong_sword": { cls: "blackdragon", atk: 260, qi: "blackdragon" },   // the Black Dragon kit: 묵뢰, 흑룡 포식, 용린옥 (heukryong.js)

@@ -126,9 +126,9 @@ def hex_field():
             t0 = 0.02 + 0.115 * R + r.uniform(0, 0.05); q = f"math.clamp(({T} - {t0:.3f}) / {1.55:.2f}, 0, 1)"; e = f"math.min(1, 1.35 * math.sin(180 * {q}))"; mo[b] = {"position": [0, f"-{h + 12:.0f} * (1 - {e})", 0], "rotation": [0, 0, f"{r.uniform(-5, 5):.1f} * math.sin({T} * 700 + {60 * R}) * {e}"]}
     return mo
 
-@model("stone_eye", 3.7, dict(HM, amber=rgb("7a4a08 a86c10 d89a1c f2c440 ffe88a"), basalt=rgb("0b0f12 12181c 1b2429 27343a 3a4b51")), lit=("amber", "eye", "jade", "pale", "gold"))
+@model("stone_eye", 2.7, dict(HM, amber=rgb("7a4a08 a86c10 d89a1c f2c440 ffe88a"), basalt=rgb("0b0f12 12181c 1b2429 27343a 3a4b51")), lit=("amber", "eye", "jade", "pale", "gold"))
 def stone_eye():
-    """The Serpent's eye, three blocks across the half: lids of lapped scale that draw back above and below; an iris of amber fibres; a pupil that is only a slit. It opens, narrows, blinks once, looks on, and shuts."""
+    """The Serpent's eye, three blocks across the half: lids of lapped scale that draw back above and below; an iris of amber fibres; a pupil that is only a slit. It opens, narrows, looks, and shuts."""
     mo = {}; r = np.random.default_rng(8); bone("root", None, (0, 0, 0)); R = 46.0; ball_ = bone("ball", "root", (0, 0, 0)); front = V_(0, 0, -1)
     def sph(a, b): return V_(math.sin(a) * math.cos(b), math.sin(b), -math.cos(a) * math.cos(b))
     for j in range(-4, 5):                                           # the ball: dark, veined with jade toward the rim
@@ -138,8 +138,8 @@ def stone_eye():
     for ring_, (rad, m, w) in enumerate(((36, "scute", 6), (31.5, "jade", 4), (26, "amber", 8), (18.5, "gold", 7), (11.5, "amber", 7))):      # the iris, ring within ring, standing out like a lens
         for i in range(24): a = 2 * math.pi * i / 24; u = V_(math.cos(a), math.sin(a), 0); z = -math.sqrt(R * R - rad * rad) - 1.2 - 0.8 * ring_; ln = w + (i % 3) * 1.6; box(ball_, u * rad + V_(0, 0, z), (ln, 2 * math.pi * rad / 24 * 1.1, 4), np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1.0]]), ("eye" if i % 2 else m) if m == "amber" else m)
     sl = bone("slit", ball_, (0, 0, -R)); [box(sl, (0, 7.4 * k, -R - 4.6 + 0.09 * k * k), (12.5 - 0.40 * k * k, 8.2, 5), np.eye(3), "ink") for k in range(-5, 6)]; [box(sl, (0, 6.6 * k, -R - 6.8 + 0.09 * k * k), (max(0.8, 3.2 - 0.22 * k * k), 7.4, 3), np.eye(3), "jade") for k in range(-3, 4)]; [box(ball_, V_(-14, 15, -R - 4) + V_(q * 4, -q * 3, 0), (6 - 2 * q, 5 - 1.5 * q, 3), np.eye(3), "pale") for q in range(2)]      # (a light in it)
-    open_ = f"({ease(0.10, 0.42)} * (1 - {ease(3.15, 3.42)}) * (1 - 0.92 * math.sin(math.clamp(({T} - 1.62) / 0.26, 0, 1) * 180)))"
-    mo[sl] = {"scale": [f"1.9 - 1.35 * {ease(0.35, 0.8)} + 0.7 * {ease(3.0, 3.3)} + 0.07 * math.sin({T} * 700)", 1, 1]}; mo[ball_] = {"rotation": [f"2 * math.sin({T} * 210)", f"3 * math.sin({T} * 160)", 0]}
+    open_ = f"({ease(0.08, 0.34)} * (1 - {ease(2.12, 2.4)}))"
+    mo[sl] = {"scale": [f"1.9 - 1.35 * {ease(0.35, 0.8)} + 0.7 * {ease(1.95, 2.25)} + 0.07 * math.sin({T} * 700)", 1, 1]}; mo[ball_] = {"rotation": [f"2 * math.sin({T} * 210)", f"3 * math.sin({T} * 160)", 0]}
     for sg, nm in ((1, "lidU"), (-1, "lidD")):                       # the lids: courses of scale from the lash to the brow, each lapped over the next, horned at the edge
         b_ = bone(nm, "root", (0, 0, 0)); mo[b_] = {"rotation": [f"{-sg * 80} * {open_}", 0, 0]}
         for j in range(6):

@@ -68,7 +68,7 @@ export function dodge(player, st, w, t) {
 
 /** A press of the jump button (from the button event, or from polling on engines without it). */
 export function onJumpPress(player, st, w, t) {
-  if (w && artKey(player, st, t) && startDescent(player, st, w, t)) { spendKey(st); return; }      // (sneak + jump: 청룡 강림)
+  if (w && artKey(player, st, t) && startDescent(player, st, w, t)) { spendKey(st); return; }      // (sneak + jump: 등용문)
   if (st.dodge !== 1) return;
   if (t - st.lastJump <= CFG.DOUBLE_TAP) { st.lastJump = -999; dodge(player, st, w, t); }
   else st.lastJump = t;

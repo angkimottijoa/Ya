@@ -42,8 +42,8 @@ system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", source
 tick(24);
 const by = id => dimension.spawns.filter(e => e.typeId === "bw:" + id);
 const tiger = by("tiger_art")[0];
-ok(n_("tiger_rend_open") === 1, "천붕 tears the air open (bw:tiger_rend_open)");
-ok(!!tiger && tiger.properties?.["bw:size"] > 3, "and the White Tiger leaps out of it: " + JSON.stringify(tiger?.properties));
+ok(by("tiger_peak").length === 1, "산군 강림: the mountain comes up");
+ok(!!tiger && tiger.properties?.["bw:size"] > 3, "and the White Tiger stands on it: " + JSON.stringify(tiger?.properties));
 const th = foes.map(f => f.hp), tl = { ...tiger.location }; tick(30); const t2 = foes.map(f => f.hp); tick(10); ok(foes.some((f, i) => f.hp < t2[i] - 100), "and strikes where it lands: " + foes.map((f, i) => Math.round(t2[i] - f.hp)));
 tick(80);
 ok(tiger.location.x === tl.x && tiger.location.z === tl.z && log.filter(l => l === `move #${tiger.id}`).length <= 1, "its entity never moves: the movement is all its own");

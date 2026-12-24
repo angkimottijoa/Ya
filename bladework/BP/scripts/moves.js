@@ -220,7 +220,7 @@ CLASSES.tide = {
 // through the air, its point wheeling round, and the water is left where the point has been - nothing at first, then one
 // great winding coil; it turns, lifts, draws in on itself and is driven into the ground.
 CLASSES.azure = {
-  descent: true,                                          // art modifier + jump: 청룡 강림 (descent.js)
+  descent: true,                                          // art modifier + jump: 등용문 (descent.js)
   ...CLASSES.tide, kind: "spear",
   skill: m("azure.flow", 86, [h(4, 0.9, 4.8, 360, 8, 0.4)], { iframes: 10, heavy: true, coil: true }),     // (flow.js carries the wielder: a rush the way they look, the water wheeling round them)
   art: m("tide.c1", 12, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 14, heavy: true, pursuit: true }),               // (chain.js: from foe to foe, one cut to each)
@@ -267,7 +267,7 @@ CLASSES.ember = {
 // ang: the way the claws travel as the player sees it (0 to the right, 90 up, -90 straight down, 180 to the left).
 //   combo: 할퀴기 - a rake from the upper right, one from the upper left (an X between them), then a pounce and one
 //   giant level rake. dash: 질풍조 - a rush of claws, left and right, ending in a giant X. air: a rake straight down.
-//   sneak + attack: ③ 습격 - leap, slam, then out behind each foe in turn. sneak twice: ④ 천붕 - the White Tiger itself.
+//   sneak + attack: ③ 습격 - leap, slam, then out behind each foe in turn. sneak twice: ④ 산군 강림 - the White Tiger itself.
 CLASSES.tiger = {
   ...CLASSES.axe, kind: "axe", artKey: "tiger_art",
   combo: [
@@ -283,7 +283,7 @@ CLASSES.tiger = {
   air: m("tiger.air", 15, [h(5, 1.9, 3.4, 100, 16, 0.5)], { heavy: true, claws: [{ t: 4, ang: -90, size: 1.4, dist: 2.2, y: 0.8 }] }),
   // ③ 습격: the axe's leap and slam, then the ambush (tiger.js) carries on from the landing
   skill: m("axe.skill", 28, [h(13, 2.4, 4.6, 360, 26, 0.8, 0.45, { quake: true })], { lunge: { t: 2, f: 0.6, up: 0.6 }, iframes: 40, heavy: true, ambush: true }),
-  // ④ 천붕: the White Tiger (tiger.js apex) - the move only holds the wielder while it plays out
+  // ④ 산군 강림: the White Tiger (tiger.js apex) - the move only holds the wielder while it plays out
   art: m("tiger.art", 52, [], { iframes: 60, heavy: true, apex: true }),
 };
 // The Tortoise's Shield (현무의 방패) - it guards like a wall and strikes like one: every blow throws up plates of the Tortoise's

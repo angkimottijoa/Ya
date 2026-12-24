@@ -148,6 +148,7 @@ PATCHES = [
 from lineage_light import LIGHT
 from lineage_tick import TICK
 from lineage_ui_js import UI
+from lineage_arts import tell
 PATCHES += LIGHT + TICK + UI      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
 
 
@@ -164,6 +165,7 @@ def patch_bp(bp):
         if n != times:
             sys.exit(f"patch failed: {rel} expected {times} match(es) of {old[:60]!r}, found {n}")
         open(path, "w", encoding="utf-8").write(s.replace(old, new))
+    tell(os.path.join(bp, "scripts"))
     for d, _, files in os.walk(os.path.join(ADD, "bp")):
         for f in files:
             src = os.path.join(d, f)

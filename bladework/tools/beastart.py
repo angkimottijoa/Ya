@@ -6,7 +6,7 @@ with one long unbroken animation, the way it goes included: the entity is set do
 import json, os, sys
 import numpy as np
 
-ACTS = {"tiger_art": ("White Tiger", "백호", 6.5), "azure_flight": ("Azure Dragon", "청룡", 9.6), "serpent_flight": ("Black Serpent", "현무의 뱀", 10.4), "black_flight": ("Black Dragon", "흑룡", 8.6)}      # (the longest it may stay)
+ACTS = {"tiger_art": ("White Tiger", "백호", 6.9), "azure_flight": ("Azure Dragon", "청룡", 9.6), "serpent_flight": ("Black Serpent", "현무의 뱀", 10.4), "black_flight": ("Black Dragon", "흑룡", 8.6)}      # (the longest it may stay)
 def put(rp, name, tex, geo, anim):
     d = geo["minecraft:geometry"][0]["description"]; d.update({"identifier": f"geometry.bw.{name}", "visible_bounds_width": 160, "visible_bounds_height": 120, "visible_bounds_offset": [0, 6, 0]})
     if tex is not None: tex.save(os.path.join(rp, "textures", "entity", f"bw_{name}.png"))

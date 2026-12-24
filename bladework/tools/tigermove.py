@@ -1,6 +1,6 @@
-"""The White Tiger's performance in Heaven's Fall (천붕, BP/scripts/tiger.js apex): one unbroken piece of acting, 6.4 seconds, worked out here joint by joint.
+"""The White Tiger's performance in the Lord of the Mountain (산군 강림, BP/scripts/tiger.js apex): one unbroken piece of acting, 6.8 seconds, worked out here joint by joint.
 
-  0.00  out of the wound: low, its paws on the lip of it, the haunches gathering
+  0.00  on the summit of the peak that has come up with it (tools/gods3d.py tiger_peak): low, the haunches gathering; it takes its time over that (LEAD)
   0.45  the leap: thrown by the hind legs, drawn out long, gathered at the top, the forepaws reaching down for the ground
   1.60  the landing: forepaws, then hind; the chest sinks between the shoulder blades, the back folds and lets the weight through to the haunches
   2.50  the blow: the weight goes back and to the left, the right paw is drawn up and out; the shoulders turn before the arm does; it rakes across and down
@@ -19,6 +19,10 @@ import baekho3d as BK, dragon3d as D
 from beastmove import curve, ss, R, angles, unit, Rig, bake, basis, turned, unwrap, least
 
 LIFE, LAND, HIT, ROAR, OFF = 6.45, 1.60, 2.55, 3.5, 5.10        # (s: BP/scripts/tiger.js TIGER has the same)
+SUMMIT, LEAD, RISE = 45.0, 0.36, 0.34                             # (units; s: how much longer it crouches there than the clock below says; how long the peak takes to come up)
+def clock(t):
+    """The seconds of the model's life -> those of the acting: slow at first, and from then on LEAD behind."""
+    t = np.asarray(t, float); a, b = 0.26, 0.26 + LEAD; u = np.clip(t / b, 0, 1); return np.where(t < b, a * (u + (1 - a / b) * 0 - (1 - b / a) * u * u * (u - 1)), t - LEAD)
 GONE = (5.62, 6.38)                                                # (the wind takes it)
 V = lambda *a: np.array(a, float)
 SIDE = {"L": -1, "R": 1}                                             # (as it is seen: its left is at -x)
@@ -28,11 +32,11 @@ def solve(dt=1 / 60):
     T = np.arange(0, LIFE + 1e-6, dt); n = len(T); G = Rig(D.BONES); P = G.P; c = lambda *k, soft=0.045: curve(list(k), T, soft)
     # ---- the whole of it: how high, how far along (+ behind the place it lands), its pitch (+ nose up), roll, and turn (+ to its right)
     # (a leap: `PUSH` seconds with the hind feet still on the ground, gaining on it all the while; then it falls as anything falls)
-    g, PUSH = 236.0, 0.21; y1, tf = 13.0, LAND - 0.45; v1 = (0.5 * g * tf ** 2 - y1) / (tf + PUSH / 2); v2 = 190.0
+    g, PUSH = 236.0, 0.21; y1, tf = SUMMIT, LAND - 0.45; v1 = (0.5 * g * tf ** 2 - y1) / (tf + PUSH / 2); v2 = 190.0
     def leap(t0, y0, v): q = T - t0; return np.where(q < -PUSH, y0, np.where(q < 0, y0 + 0.5 * v / PUSH * (q + PUSH) ** 2, y0 + 0.5 * v * PUSH + v * q - 0.5 * g * q * q))
     y = np.where(T < LAND, leap(0.45, y1, v1), np.where(T < OFF - PUSH, 0, leap(OFF, 0, v2))); y = np.where((T >= LAND) & (T < OFF - PUSH), 0, y); k = np.exp(-0.5 * (np.arange(-9, 10) * dt / 0.035) ** 2); k /= k.sum(); y = np.convolve(np.pad(y, 9, "edge"), k, "valid")
-    z = c((0, 66), (0.28, 61), (0.45, 53), (LAND, 3), (1.95, 0), (LIFE, 0), soft=0.07); q_ = np.clip(T - OFF + PUSH, 0, None); z = z + c((0, 0), (2.82, 0), (3.42, -6.5), (LIFE, -6.5), soft=0.09) - 92 * np.where(q_ < PUSH, q_ ** 2 / 2 / PUSH, q_ - PUSH / 2)
-    size = c((0, 0.30), (0.12, 0.42), (0.5, 1.0), (LIFE, 1.0), soft=0.05)
+    z = c((0, 57), (0.24, 58.5), (0.45, 52), (LAND, 3), (1.95, 0), (LIFE, 0), soft=0.07); q_ = np.clip(T - OFF + PUSH, 0, None); z = z + c((0, 0), (2.82, 0), (3.42, -6.5), (LIFE, -6.5), soft=0.09) - 92 * np.where(q_ < PUSH, q_ ** 2 / 2 / PUSH, q_ - PUSH / 2)
+    size = np.ones(n)
     dy = c((0, -7), (0.25, -10), (0.42, -2), (0.55, 0), (1.45, 0), (1.62, -1), (1.86, -10.5), (2.10, -7.0), (2.36, 1.5), (HIT + 0.09, -8.5), (2.85, -4.5), (3.2, -2.6), (3.42, -1.2), (3.64, -4.5), (3.95, -6.2), (4.3, -4.0), (4.5, -2.5), (4.86, -8.2), (OFF + 0.08, -1.0), (5.3, 0), (LIFE, 0))
     dy = dy - 1.5 * np.sin(2 * np.pi * (T - 3.47) / 0.52) * ss((T - 3.5) / 0.15) * (1 - ss((T - 4.1) / 0.4))      # (and the shoulders and elbows take it)
     dz = c((0, 0), (1.55, 0), (1.80, -5), (2.08, 1), (2.36, 6.5), (HIT + 0.06, -5.5), (2.9, -3), (3.4, -0.5), (3.68, -6), (4.15, -8.5), (4.45, -4), (4.86, 4.0), (OFF + 0.04, -2), (5.3, 0), (LIFE, 0))
@@ -115,7 +119,7 @@ def solve(dt=1 / 60):
 
 ORDER = ("FL", "FR", "HL", "HR")
 def animation():
-    T, rot, body, size, *_ = solve(1 / 60); k = slice(None, None, 2); bones = bake(T[k], {n: v[k] for n, v in rot.items()}, {"body": body[k]}, {"body": np.repeat(size[k][:, None], 3, 1)}); bones["tiger"] = {"rotation": [0, "variable.yaw - query.body_y_rotation", 0]}
+    Ti, rot, body, size, *_ = solve(1 / 60); T = np.arange(0, Ti[-1] + LEAD, 1 / 30); q = clock(T); at = lambda v: np.stack([np.interp(q, Ti, v[:, j]) for j in range(v.shape[1])], 1); rot = {n_: at(unwrap(v)) for n_, v in rot.items()}; body = at(body); u = np.clip(T / RISE, 0, 1); body[:, 1] -= (SUMMIT + 22) * (1 - u) ** 3; k = slice(None); bones = bake(T, rot, {"body": body}); bones["tiger"] = {"rotation": [0, "variable.yaw - query.body_y_rotation", 0]}
     for n, v in BK.extra.items(): bones.setdefault(n, v)
     return {"format_version": "1.8.0", "animations": {"animation.bw.tiger_art.live": {"animation_length": round(float(T[k][-1]), 3), "loop": "hold_on_last_frame", "bones": {n: v for n, v in bones.items() if n in D.BONES}}}}
 

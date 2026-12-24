@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 25, 0]
-LABEL = "v6.25"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 26, 0]
+LABEL = "v6.26"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -277,21 +277,21 @@ write(os.path.join(BP, "scripts", "generated_weapons.js"),
 LANG.update({
  "bw.class.tide": ("Tide Spear", "바다의 창"), "bw.class.ember": ("Vermilion Bird", "주작"),
  "bw.class.azure": ("Azure Dragon Spear", "청룡의 창"),
- "bw.class.tiger": ("White Tiger's Axe", "백호의 도끼"), "bw.skill.tiger": ("Ambush", "습격"), "bw.skill.tiger_art": ("Heaven's Fall", "천붕"),
- "bw.trait.tiger": ("White Tiger's claws - every blow tears three claw marks through the air; sneak twice for Heaven's Fall: the White Tiger itself comes down on them.", "백호의 발톱 - 모든 공격이 허공에 세 줄 발톱 자국을 남긴다. 두 번 웅크리면 천붕: 백호가 직접 덮친다."),
+ "bw.class.tiger": ("White Tiger's Axe", "백호의 도끼"), "bw.skill.tiger": ("Ambush", "습격"), "bw.skill.tiger_art": ("Lord of the Mountain", "산군 강림"),
+ "bw.trait.tiger": ("White Tiger's claws - every blow tears three claw marks through the air; sneak twice for the Lord of the Mountain: a peak rises, and the White Tiger leaps from it.", "백호의 발톱 - 모든 공격이 허공에 세 줄 발톱 자국을 남긴다. 두 번 웅크리면 산군 강림: 솟아오른 바위산 위에서 백호가 덮친다."),
  "bw.skilldesc.tiger": ("Leap and slam, then strike from behind each foe in turn; every one marked bursts at the end.", "뛰어올라 내려찍은 뒤 적들의 등 뒤로 차례로 나타나 할퀴고, 마지막에 표식이 모두 폭발한다."),
- "bw.class.tortoise": ("Tortoise's Shield", "현무의 방패"), "bw.skill.tortoise": ("Serpent's Den", "사신독굴"), "bw.skill.tortoise_art": ("Shell of Heaven", "천수진"), "bw.skill.tortoise_fall": ("Tortoise Quake", "현무붕지"),
- "bw.trait.tortoise": ("The Tortoise's shell - every blow throws up plates of it. Sneak twice for Shell of Heaven (a dome that goes with you and shelters your friends), or once and then jump for Tortoise Quake.", "현무의 등껍질 - 모든 공격이 등껍질을 솟구치게 한다. 두 번 웅크리면 천수진(나를 따라다니며 아군까지 지키는 돔), 웅크린 채 점프로 현무붕지."),
+ "bw.class.tortoise": ("Tortoise's Shield", "현무의 방패"), "bw.skill.tortoise": ("Serpent's Den", "사신독굴"), "bw.skill.tortoise_art": ("Shell of Heaven", "천수진"), "bw.skill.tortoise_fall": ("Eye of Stone", "석화의 눈"),
+ "bw.trait.tortoise": ("The Tortoise's shell - every blow throws up plates of it. Sneak twice for Shell of Heaven (a dome that goes with you and shelters your friends), or once and then jump for Tortoise Quake.", "현무의 등껍질 - 모든 공격이 등껍질을 솟구치게 한다. 두 번 웅크리면 천수진(나를 따라다니며 아군까지 지키는 돔), 웅크린 채 점프로 석화의 눈."),
  "bw.skilldesc.tortoise": ("The serpent winds about you as you move and fight, striking and poisoning whoever comes near, then bursts out of the ground beneath one of them.", "뱀이 움직이고 싸우는 나를 휘감고 돌며 다가오는 적을 물어 중독시키고, 마지막에 적의 발밑에서 솟구친다."),
  "bw.class.blackdragon": ("Black Dragon's Sword", "흑룡의 검"), "bw.skill.blackdragon": ("Silent Sever", "묵참"), "bw.skill.blackdragon_domain": ("The Dragon's Dominion", "흑룡의 영역"), "bw.skill.blackdragon_art": ("The Dragon's Hunt", "흑룡 포식"), "bw.skill.blackdragon_fall": ("Rending Void", "공간붕괴"),
  "bw.trait.blackdragon": ("The Black Dragon's violet dark runs along every cut. Sneak twice for The Dragon's Hunt, or once and then jump for the Rending Void: space torn from the sky to the ground, and everyone drawn through it into the Black Dragon's own.", "흑룡의 보랏빛 어둠이 모든 베기에 실린다. 두 번 웅크리면 흑룡 포식, 웅크린 채 점프로 공간붕괴 - 공간을 하늘에서 땅까지 세로로 찢어, 모두를 흑룡의 공간으로 끌고 들어간다."),
  "bw.skilldesc.blackdragon": ("A breath of silence, and then the air where you passed splits open, and everyone in it with it.", "소리 없이 꿰뚫고 지나간다. 한순간의 고요 뒤, 지나온 자리의 공간이 세로로 갈라진다."),
  "bw.ui.ember": ("Vermilion fire: %s", "주작 불꽃 모양: %s"), "bw.ui.ember0": ("Both, by turns", "번갈아"), "bw.ui.ember1": ("Wings (A)", "날개 (A)"), "bw.ui.ember2": ("Flames (B)", "불꽃 (B)"),
  "bw.trait.azure": ("Thunder Tide - soaks foes and sparks leap between them; sneak twice to rush from foe to foe.", "뇌수 - 적을 적시고 전기가 튀며, 두 번 웅크리면 적에서 적으로 돌진하며 벱니다."),
- "bw.skill.azure": ("Azure Pursuit", "청룡 연참"), "bw.skill.azure_descent": ("Azure Descent", "청룡 강림"),
+ "bw.skill.azure": ("Azure Pursuit", "청룡 연참"), "bw.skill.azure_descent": ("The Dragon Gate", "등용문"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
  "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
- "bw.trait.ember": ("Seeds of fire - hits leave seeds on a foe (up to 5); the 4th hit sets them off. After the 3rd hit, press a little late to slip behind the foe; with all five, the leap is a finisher.", "불씨 - 맞힐 때마다 적에게 불씨(최대 5). 4타가 불씨를 터뜨린다. 3타 뒤 살짝 늦게 누르면 적의 등 뒤로 스쳐 지나가고, 불씨 5개면 4타가 결정타."),
+ "bw.trait.ember": ("Seeds of fire - hits leave seeds on a foe (up to 5); the 4th hit sets them off. After the 3rd hit, press a little late to slip behind the foe; with all five, the leap is a finisher. Sneak twice for the Fall of the Sun: a red sun comes down, and every jump puts you behind a foe.", "불씨 - 맞힐 때마다 적에게 불씨(최대 5). 4타가 불씨를 터뜨린다. 3타 뒤 살짝 늦게 누르면 적의 등 뒤로 스쳐 지나가고, 불씨 5개면 4타가 결정타. 두 번 웅크리면 낙일: 붉은 해가 떨어지고, 점프할 때마다 적의 등 뒤로 옮겨 간다."),
  "bw.trait.storm": ("Chain - sparks jump between foes; the art calls lightning.", "연쇄 - 전기가 적 사이를 튀고, 스킬로 벼락을 부름."),
  "bw.trait.frost": ("Freeze - every third hit freezes; the art freezes the ground.", "빙결 - 3타째마다 얼리고, 스킬로 대지를 얼림."),
  "bw.class.sword": ("Sword", "검"), "bw.class.axe": ("Axe", "도끼"), "bw.class.longsword": ("Longsword", "장검"),
