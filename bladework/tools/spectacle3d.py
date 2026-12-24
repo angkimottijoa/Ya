@@ -795,7 +795,7 @@ def build(name):
             if cubes: d["cubes"] = cubes
             bones.append(d)
     geo = {"format_version": "1.12.0", "minecraft:geometry": [{"description": {"identifier": f"geometry.bw.{name}", "texture_width": D.TEX_W, "texture_height": D.TEX_H,
-           "visible_bounds_width": 160 if name in CO.COLOSSI else 18, "visible_bounds_height": 120 if name in CO.COLOSSI else 36, "visible_bounds_offset": [0, 6, 0]}, "bones": bones}]}
+           "visible_bounds_width": 420 if name == "great_wave" else 160 if name in CO.COLOSSI else 18, "visible_bounds_height": 120 if name in CO.COLOSSI else 36, "visible_bounds_offset": [0, 6, 0]}, "bones": bones}]}
     anim = {"format_version": "1.8.0", "animations": {f"animation.bw.{name}.live": {"loop": True, "bones": mo}}}
     build.cubes = n; build.motion = mo
     return Image.fromarray(tex, "RGBA"), geo, anim

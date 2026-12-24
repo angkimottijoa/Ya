@@ -18,12 +18,15 @@ HM = S.HM
 V_ = lambda *a: np.array(a, float)
 def ease(t0, t1): p = f"math.clamp(({T} - {t0:.3f}) / {t1 - t0:.3f}, 0, 1)"; return f"({p} * {p} * (3 - 2 * {p}))"
 
+# The great wave's way (seconds; units, 16 to a block at size 1): it comes from afar as a swell, grows as it runs, goes over with all its height, and runs out as white water. BP/scripts/descent.js RUN follows the same sums.
+WAVE_LIFE = 3.9; WAY = ((26, 0.0, 1.1), (110, 0.55, 2.75), (44, 2.2, 3.7))
+def way(t): return sum(a * (lambda p: p * p * (3 - 2 * p))(min(1, max(0, (t - q0) / (q1 - q0)))) for a, q0, q1 in WAY)
 def wave():
     """One sheet of water, thirteen columns to it, each jointed eight times from its foot to its lip: hollow in front, thick at the foot, thin where it goes over, the lip torn into
     claws that hang over the hollow. The lines on it run unbroken from the foot to the claws, as they are cut in the old prints. The curl goes up it and along it."""
     mo = {}; r = np.random.default_rng(31); bone("root", None, (0, 0, 0)); N = 13; w = 12.0; X = V_(1, 0, 0); J = 8
     LEAN = V_(-34, -26, -12, 8, 34, 66, 100, 134)                    # (degrees from upright, toward the front, -z: how it stands at its height)
-    mo["root"] = {"position": [0, f"-128 * (1 - {up(0.0, 1.0, 0.04)}) - 40 * {ease(2.3, 3.3)}", f"-46 * {ease(0.1, 2.7)}"]}
+    mo["root"] = {"position": [0, f"-74 * (1 - {ease(0.0, 0.55)}) - 54 * (1 - {ease(0.35, 1.45)}) - 34 * {ease(2.05, 2.6)} - 22 * {ease(2.6, 3.7)}", " - ".join(["0"] + [f"{a} * {ease(q0, q1)}" for a, q0, q1 in WAY])]}
     line = [("deep", "blue", "pale"), ("ink", "blue", "deep"), ("blue", "foam", "deep"), ("deep", "blue", "abyss"), ("pale", "deep", "blue")]
     for k in range(N):
         x = (k - 6) * w; f = (k - 4.6) / 4.6; big = 0.58 + 0.60 * math.exp(-1.1 * f * f) + 0.03 * math.sin(k * 2.4); par = "root"; p = V_(x, -10, 34 * big - 6 + 3 * math.sin(k * 0.8)); lag = 0.035 * abs(k - 4.6); st = line[k % 5]; us = [r.uniform(-0.42, -0.24), r.uniform(-0.08, 0.10), r.uniform(0.26, 0.42)]; ws = [r.uniform(0.16, 0.30) for _ in range(3)]
@@ -45,16 +48,16 @@ def wave():
                     chain(b, c0, dd, X, np.array([5.0, 4.8, 4.0, 2.9, 1.4]) * g, np.array([3.6, 3.4, 2.8, 2.0, 1.1]) * g, np.array([6.4, 6.4, 6, 5.2, 4.2]) * g, q * 14, 15, ("pale" if j < 7 and s % 2 else "foam", "foam", "foam", "foam", "foam"))
                     s % 2 == 0 and chain(b, c0 + D.unit(dd) * 9 * g, dd + X * (0.9 if q > 0 else -0.9), X, np.array([3.4, 2.8, 1.4]) * g, np.array([2.6, 2, 1.1]) * g, np.array([5, 4.6, 3.8]) * g, 0, 18, "foam")
             # it stands up straighter while it rises, hangs, and then goes over: the more, the nearer the lip
-            early = V_(0, 2, 5, 8, 12, 16, 18, 16)[j]; over = V_(3, 5, 7, 9, 10, 9, 7, 5)[j]; t0 = 1.35 + lag + 0.07 * j; mo[b] = {"rotation": [f"-{early:.1f} * (1 - {ease(0.3 + lag, 1.45 + lag)}) + {over:.1f} * {ease(t0, t0 + 1.0)} + {0.3 + 0.22 * j:.2f} * math.sin({T} * 170 + {24 * k + 38 * j})", 0, 0]}
+            early = V_(0, 2, 5, 8, 12, 16, 18, 16)[j]; over = V_(15, 15, 13, 9, 6, 4, 3, 2)[j]; t0 = 1.72 + 2.2 * lag + 0.025 * (7 - j); mo[b] = {"rotation": [f"-{early:.1f} * (1 - {ease(0.5 + lag, 1.7 + lag)}) + {over:.1f} * {ease(t0, t0 + 0.72)} + {0.3 + 0.22 * j:.2f} * math.sin({T} * 170 + {24 * k + 38 * j})", 0, 0]}
             p = p + d * L * 0.96
     for k in range(20):                                              # what boils along its foot: the chop of broken water, nothing in it long enough to look like a limb
         x = (k - 9.5) * 8.0; z = -9 + 5 * math.sin(k * 1.7); b = bone(f"boil{k}", "root", (x, 0, z)); q = r.uniform(0, 1, (16, 6))
         for s in range(16):                                          # (broken water: a low heap of small splinters lapping one another every way, dark beneath and white where it tops)
             h = 1 - abs(q[s, 1] * 2 - 1); hi = (1.0 + 9.5 * h * (0.45 + 0.55 * q[s, 2])) if s < 13 else 11 + 9 * q[s, 2]; F = yaw(q[s, 3] * 150 - 75) @ pitch(-50 * (q[s, 1] - 0.5) + 24 * q[s, 4] - 12) @ roll(56 * q[s, 5] - 28)
             box(b, V_(x + (q[s, 0] - 0.5) * 13, hi - 4, z + (q[s, 1] - 0.5) * 17), (2.6 + 3.0 * q[s, 4], 2.0, 2.0 + 2.0 * q[s, 3]) if s < 13 else (1.6, 1.5, 1.6), F, "foam" if hi > 6.0 else "pale" if hi > 4.2 else "blue" if hi > 2.6 else "deep")
-        mo[b] = {"position": [0, f"7 * math.sin({T} * 330 + {77 * k})", f"-5 * math.sin({T} * 260 + {51 * k})"], "rotation": [f"-14 * math.sin({T} * 300 + {63 * k})", 0, 0]}
+        far = r.uniform(26, 62); mo[b] = {"position": [0, f"7 * math.sin({T} * 330 + {77 * k}) + {r.uniform(16, 30):.1f} * math.sin(180 * {ease(2.15, 3.1)}) + 34 * {ease(2.1, 2.6)} + 20 * {ease(2.6, 3.7)}", f"-5 * math.sin({T} * 260 + {51 * k}) - {far:.1f} * {ease(2.15, 3.5)}"], "rotation": [f"-14 * math.sin({T} * 300 + {63 * k})", 0, 0], "scale": f"1 + {r.uniform(0.9, 1.9):.2f} * {ease(2.05, 2.9)}"}
     return mo
-model("great_wave", 3.5, SEA, lit=("foam", "bolt", "pale"))(wave)
+model("great_wave", WAVE_LIFE, SEA, lit=("foam", "bolt", "pale"))(wave)
 @model("tiger_ridge", 3.1, TIGER, lit=("glow", "white", "gold"))
 def tiger_ridge():
     """It runs away along -z: seven great claws, low at the near end, highest two thirds of the way, bowed back over the way they came; the rock they broke stands against them in long splinters."""

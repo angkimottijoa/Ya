@@ -1,5 +1,5 @@
 // (The staging, v6.16: the sea draws back from under the wielder's feet, and far off the skyline stands up: one wave, twenty blocks high. Its crest does not
-// break: it goes on up, and is the Dragon. Wave after wave rears along the way it takes round the field; the wielder's own cut opens the sea before it; and when it
+// break: it goes on up, and is the Dragon. Wave after wave runs in along the way it takes round the field, takes along what stands there and comes down on it; the wielder's own cut opens the sea before it; and when it
 // dives, three walls of water come down together on the place it goes in. What is left is foam, and it comes down slowly.)
 // 청룡 강림 (Azure Descent): the art modifier + jump with the Azure Dragon's weapons. The wielder plants the spear and stands. A
 // thunderhead rolls together high over the field; lightning runs through it and comes down in it; the Azure Dragon itself (the model,
@@ -45,6 +45,9 @@ export function skyBolt(dim, g, size = 1.5, near = null) {
   near?.();
 }
 
+// How far (blocks, at size 1) the front of the great wave has come at second t (tools/colossus3d.py WAY), and where it goes over.
+const RUN = t => { const e = (a, b) => { const p = Math.max(0, Math.min(1, (t - a) / (b - a))); return p * p * (3 - 2 * p); }; return (26 * e(0, 1.1) + 110 * e(0.55, 2.75) + 44 * e(2.2, 3.7) + 40) / 16; };
+const OVER_AT = RUN(2.45);
 const GATHER = 26, SPIRAL = 3.9, UP = 21;       // (ticks the cloud gathers before the dragon shows; how far round it winds going down, radians; the cloud's height)
 export const DESCENT_TICKS = 230;
 export function azureDescent(player, st, h, base) {
@@ -61,7 +64,7 @@ export function azureDescent(player, st, h, base) {
   const foot = { x: o.x, y: groundY(dim, { x: o.x, y: o.y + 0.5, z: o.z }, 6), z: o.z };
   after(5, () => { if (!live()) return; elementStroke(dim, "azure", { ...foot, y: foot.y + 0.1 }, { x: 0, y: 1, z: 0 }, 4.6, 1.1, 0, 0, "flood"); grand(dim, "jw", foot, 6.5); motes(dim, "jw", "burst", foot, { n: 34, r: 9, size: 0.5, life: 1.3, lo: 0.7, up: -9 }); motes(dim, "jw", "spark", foot, { n: 14, sp: 12, size: 0.6, life: 0.6 }); sfx(player, "bw.el_wave", 0.9, 0.55); sfx(player, "bw.el_zap", 0.8, 0.55); shake(player, 0.35, 0.5); });
   for (let q = 0; q < 4; q++) after(6 + q * 5, () => { if (live()) { motes(dim, "jw", "ring", { x: hub.x, y: c.y + 0.1, z: hub.z }, { n: 26, r0: 17 - 2 * q, r1: 3, size: 0.5, life: 1.1, h: 0.3 }); if (q % 2) sfx(player, "bw.el_wave", 0.8, 0.4); } });
-  after(12, () => { if (!live()) return; const a = rise0, R = round * 1.32; tide({ x: hub.x + Math.cos(a) * R, z: hub.z + Math.sin(a) * R }, { x: -Math.cos(a), z: -Math.sin(a) }, 3.0 * fit, 0); for (const [t, q, y] of [[13, 0, 15], [21, 0.35, 13], [27, -0.3, 11]]) after(t, () => { if (live()) storm({ x: hub.x + Math.cos(a + q) * R * 0.94, y: c.y + y * fit, z: hub.z + Math.sin(a + q) * R * 0.94 }, 2.3); }); shake(player, 0.6, 1.4); sfx(player, "bw.el_geyser", 1, 0.45); });      // (and the skyline stands up)
+  after(12, () => { if (!live()) return; const a = rise0, R = round * 1.32; tide({ x: hub.x + Math.cos(a) * R, z: hub.z + Math.sin(a) * R }, { x: -Math.cos(a), z: -Math.sin(a) }, 3.0 * fit, base * 0.6, 5.2); for (const [t, q, y] of [[13, 0, 15], [21, 0.35, 13], [27, -0.3, 11]]) after(t, () => { if (live()) storm({ x: hub.x + Math.cos(a + q) * R * 0.94, y: c.y + y * fit, z: hub.z + Math.sin(a + q) * R * 0.94 }, 2.3); }); shake(player, 0.6, 1.4); sfx(player, "bw.el_geyser", 1, 0.45); });      // (and the skyline stands up)
   stormCloud(dim, sky, wide, 9.4); play(dim, "ambient.weather.thunder", c, 1, 0.6);
   for (let k = 10; k < DESCENT_TICKS - 24; k += 9) after(k + Math.floor(rnd(0, 4)), () => { if (live()) cloudFlash(dim, sky, wide, k % 2 === 0); });
   const foes = () => h.near({ x: c.x, y: c.y + 1, z: c.z }, ring + 4).filter(alive);
@@ -86,13 +89,32 @@ export function azureDescent(player, st, h, base) {
     play(dim, "ambient.weather.lightning.impact", g, 1.3, rnd(0.7, 0.95)); play(dim, "bw.el_zap", g, 1.1, 0.6); after(5, () => play(dim, "ambient.weather.thunder", g, 1, rnd(0.6, 0.85))); shake(player, 0.5, 0.3);
     if (dmg) for (const e of h.near({ x: g.x, y: g.y + 1, z: g.z }, 2.6 * z)) h.deal(e, dmg);
   };
-  // a wall of water at `p`, going along `d`: never on top of the wielder, nor between them and the eye behind them; it comes down two seconds on, on whoever is under it
-  const tide = (p, d, z, dmg) => {
-    const l = player.location, q = Math.hypot(p.x - l.x, p.z - l.z), g = { x: p.x, y: groundY(dim, { x: p.x, y: c.y + 2, z: p.z }, 8), z: p.z }; if (dmg && q < 7 + 2.6 * z) return;
-    colossus(dim, "great_wave", g, z, d, 7.4); motes(dim, "jw", "burst", g, { n: 22, r: 4 + 2 * z, size: 0.55, life: 1.4, lo: 0.6, up: -8 }); sfx(player, "bw.el_wave", 0.9, 0.5);
-    after(16, () => motes(dim, "jw", "fall", { x: g.x + d.x * 3 * z, y: g.y, z: g.z + d.z * 3 * z }, { n: 34, dur: 1.4, r: 4 * z, h: 6 * z, v: 2.6, size: 0.4, life: 2.6 }));      // (spray torn off its crest)
-    if (dmg) after(26, () => { if (live()) storm({ x: g.x + d.x * 1.2 * z, y: g.y + 5.6 * z, z: g.z + d.z * 1.2 * z }, 0.95 * z); });      // (and lightning on its crest)
-    after(44, () => { if (!live()) return; const at = { x: g.x + d.x * 3.6 * z, y: g.y, z: g.z + d.z * 3.6 * z }; grand(dim, "jw", at, 4 * z); blaze(dim, "jw", { ...at, y: at.y + 1 }, 2.4 * z, 0.7); shake(player, 0.5, 0.4); sfx(player, "bw.el_splash", 0.9, 0.5); if (dmg) for (const e of h.near({ ...at, y: at.y + 1 }, 3 * z)) { h.deal(e, dmg); effect(e, "slowness", 40, 2); const v = e; after(1, () => { if (alive(v)) hurl(v, { x: d.x, z: d.z }, 0.7, 0.35); }); } });
+  // a wall of water that comes down on `p`, going along `d`: it stands up far behind that, runs, taking along whoever it reaches, and goes over there with all its height. Its way passes the wielder by, and
+  // the eye behind them (it is moved aside until it does).
+  const tide = (p, d, z, dmg, on = 3.6) => {                                             // (`on`: how far beyond p, at size 1)
+    const l = player.location, n = Math.hypot(d.x, d.z) || 1; d = { x: d.x / n, z: d.z / n }; p = { x: p.x + d.x * on * z, z: p.z + d.z * on * z }; const reach = OVER_AT * z, s = { x: -d.z, z: d.x };
+    let side = (l.x - p.x) * s.x + (l.z - p.z) * s.z; const along = (l.x - p.x) * d.x + (l.z - p.z) * d.z, clear = 5 * z + 3; let mv = 0;
+    if (along > -reach - 3 && along < 6 * z + 4 && Math.abs(side) < clear) mv = (side > 0 ? -1 : 1) * (clear - Math.abs(side));
+    const at = { x: p.x + s.x * mv, z: p.z + s.z * mv }, from = { x: at.x - d.x * reach, z: at.z - d.z * reach }; at.y = groundY(dim, { x: at.x, y: c.y + 2, z: at.z }, 8); from.y = at.y;
+    if (!colossus(dim, "great_wave", from, z, d, 7.4)) return; sfx(player, "bw.el_wave", 0.9, 0.42);
+    const front = t => { const q = RUN(t) * z; return { x: from.x + d.x * q, y: at.y, z: from.z + d.z * q }; }, struck = new Set();
+    for (let t = 8; t < 48; t += 4) after(t, () => {                                     // (as it runs: spray off its crest, and what stands in its way goes with it)
+      if (!live()) return; const g = front(t / 20);
+      motes(dim, "jw", t % 8 ? "burst" : "fall", t % 8 ? g : { ...g, y: g.y + 0.5 }, t % 8 ? { n: 14, r: 3.4 * z, size: 0.5, life: 0.9, lo: 0.3, up: -5 } : { n: 16, dur: 0.5, r: 3.6 * z, h: 5.5 * z, v: 2.6, size: 0.4, life: 1.6 });
+      if (t % 12 === 8) { sfx(player, "bw.el_wave", 0.7, 0.5 + t / 160); shake(player, 0.2 + t / 160, 0.3); }
+      for (const e of h.near({ ...g, y: g.y + 1 }, 5.2 * z)) {
+        const w = sub(e.location, g), u = w.x * d.x + w.z * d.z; if (u < -2.2 * z || u > 1.6 || Math.abs(w.x * s.x + w.z * s.z) > 4.8 * z) continue;
+        if (!struck.has(e.id)) { struck.add(e.id); if (dmg) h.deal(e, dmg * 0.3); effect(e, "slowness", 40, 2); }
+        after(1, () => { if (alive(e)) hurl(e, d, 1.15, 0.12); });
+      }
+    });
+    if (dmg) after(36, () => { if (live()) { const g = front(1.8); storm({ x: g.x, y: g.y + 5.6 * z, z: g.z }, 0.95 * z); } });      // (and lightning on its crest)
+    after(49, () => {                                                                     // (it goes over)
+      if (!live()) return; for (const q of [-0.7, 0, 0.7]) grand(dim, "jw", { x: at.x + s.x * q * 4 * z, y: at.y, z: at.z + s.z * q * 4 * z }, (q ? 2.8 : 4) * z); blaze(dim, "jw", { ...at, y: at.y + 1 }, 2.4 * z, 0.7);
+      motes(dim, "jw", "burst", at, { n: 34, r: 4.5 * z, size: 0.6, life: 1.5, lo: 0.8, up: -9 }); shake(player, 0.9, 0.6); sfx(player, "bw.el_splash", 1, 0.4); sfx(player, "bw.el_geyser", 0.9, 0.5);
+      for (const e of h.near({ ...at, y: at.y + 1 }, 3.4 * z)) { if (dmg) h.deal(e, dmg); effect(e, "slowness", 40, 2); after(1, () => { if (alive(e)) hurl(e, d, 0.55, 0.45); }); }
+    });
+    for (const t of [54, 60, 66]) after(t, () => { if (!live()) return; const g = front(t / 20); motes(dim, "jw", "burst", g, { n: 18, r: 4.4 * z, size: 0.5, life: 1.1, lo: 0.2, up: -3 }); if (t === 60) directed(dim, "bw:el_surge", { ...g, y: g.y + 1.2 }, { x: d.x, y: 0, z: d.z }, 3 * z, 0.9); });      // (and runs out)
   };
   let k = 0, aimed = null;
   const dive = () => {                                                                     // (chosen while it is still climbing: all of it drifts over, too gently to be seen, to come down where they are)
