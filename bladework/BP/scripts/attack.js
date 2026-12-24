@@ -404,9 +404,9 @@ function drawArc(player, st, cur, s, theme, o) {
     elementArc(dim, cur.w.el, centre, world(start), world(cross(axis, start)), s.r * big, s.s, big > 1, o.y, cur.step ?? 0);
     if (cur.w.el === "storm" || cur.w.el === "azure") crackle(dim, centre, s.r * big, big > 1 ? 14 : cur.w.el === "azure" ? 6 : 9, cur.w.el === "storm" ? player : null);          // and it keeps crackling there
   }
-  if (mode !== 1) {
+  if (mode !== 1 || cur.w.el) {                              // (an elemental blade's cut is its picture, whatever the setting)
     const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;
-    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, 0, strokeKind(st, cur, s, big), (st.wdraw ?? 0) % 2);
+    if (cur.w.el) elementStroke(dim, cur.w.el, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, 0, strokeKind(st, cur, s, big));
     if (cur.w.el === "ember" && (cur.step ?? 0) > 0) after(1, () => elementStroke(dim, "ember", centre, world(axis), s.r * (1.0 + 0.05 * Math.min(cur.step, 3)) * big, life * 1.6, s.s * 0.3 / life, -38, "echo"));   // (a run of cuts: a burning afterimage trails each one after the first)
     if (!cur.w.el) strokeArc(dim, centre, world(axis), s.r * 1.04 * big, life, s.s * 0.45 / life, theme);
   }
