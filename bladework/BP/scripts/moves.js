@@ -240,7 +240,7 @@ const EMBER = {
     { lunge: { t: 1, f: 0.9 }, fx: 1, thrust: true, vfx: [line(2, [0.25, 1.2, 0.4], [0.25, 1.2, 2.7])] }),
 };
 CLASSES.ember = {
-  ...CLASSES.dagger, kind: "dagger", v5: true,
+  ...CLASSES.dagger, kind: "dagger", v5: true, descent: "ember",
   combo: [
     m("ember.c1", 8, [h(3, 0.9, 1.9, 60, 3, 0.15, 0, { seed: 1, tier: 1 })],                                  // a low stab, stepping in
       { lunge: { t: 2, f: 0.5 }, fx: 0, thrust: true, back: "back", vfx: [line(2, [0.25, 1.0, 0.4], [0.25, 1.05, 2.3])] }),
@@ -269,7 +269,7 @@ CLASSES.ember = {
 //   giant level rake. dash: 질풍조 - a rush of claws, left and right, ending in a giant X. air: a rake straight down.
 //   sneak + attack: ③ 습격 - leap, slam, then out behind each foe in turn. sneak twice: ④ 산군 강림 - the White Tiger itself.
 CLASSES.tiger = {
-  ...CLASSES.axe, kind: "axe", artKey: "tiger_art",
+  ...CLASSES.axe, kind: "axe", artKey: "tiger_art", descent: "tiger",
   combo: [
     m("tiger.c1", 12, [h(3, 0.95, 3.4, 120, 6, 0.4, 0, { side: -1 })], { lunge: { t: 1, f: 0.6 }, claws: [{ t: 2, ang: -140, size: 1.1, dist: 2.6 }] }),
     m("tiger.c2", 12, [h(3, 1.0, 3.4, 120, 6, 0.4, 0, { side: 1 })], { lunge: { t: 1, f: 0.6 }, claws: [{ t: 2, ang: -40, size: 1.1, dist: 2.6 }] }),
@@ -282,6 +282,7 @@ CLASSES.tiger = {
       claws: [{ t: 2, ang: -140, size: 1.3 }, { t: 6, ang: -40, size: 1.3 }, { t: 10, ang: -140, size: 1.3 }, { t: 16, ang: -135, size: 1.8, dist: 3.2 }, { t: 16, ang: -45, size: 1.8, dist: 3.2 }] }),
   air: m("tiger.air", 15, [h(5, 1.9, 3.4, 100, 16, 0.5)], { heavy: true, claws: [{ t: 4, ang: -90, size: 1.4, dist: 2.2, y: 0.8 }] }),
   // ③ 습격: the axe's leap and slam, then the ambush (tiger.js) carries on from the landing
+  // sneak + jump: ⑤ 천조파산 - the talons of heaven (tiger.js talons)
   skill: m("axe.skill", 28, [h(13, 2.4, 4.6, 360, 26, 0.8, 0.45, { quake: true })], { lunge: { t: 2, f: 0.6, up: 0.6 }, iframes: 40, heavy: true, ambush: true }),
   // ④ 산군 강림: the White Tiger (tiger.js apex) - the move only holds the wielder while it plays out
   art: m("tiger.art", 52, [], { iframes: 60, heavy: true, apex: true }),

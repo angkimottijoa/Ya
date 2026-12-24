@@ -404,6 +404,9 @@ def build_attacks(DUR):
     aw = P(S, ra=HS(-10, 10), rf=-36, la=[-40, 0, -40], lf=-40, **torso(38, 4), ll=[-70, 0, -4], ls=92, rl=[-30, 8, 4], rs=84); ah = P(S, ra=HS(-112, 38), rf=-24, la=[-66, 0, -58], lf=-16, **torso(-34, -6), ll=[-52, 0, -8], ls=70, rl=[12, 8, 8], rs=62)
     af = P(S, ra=[-34, 0, 4], rf=-8, la=[24, 0, -46], lf=-40, **torso(-10, 42), **legs(1.0, 0.85))
     anim("tiger.art", [(0, S), (0.08, P(S, ra=HS(-134, 20), rf=-30, **torso(-40, 20), **legs(0.3, 0.9))), (0.24, aw), (0.7, P(aw, **torso(32, 0))), (1.0, ah), (1.5, P(ah, **torso(-38, -8))), (1.66, P(ah, ra=[-176, 0, 14], rf=-50, **torso(10, -18))), (1.78, af), (2.25, P(af, **torso(-10, 44))), (2.6, S)])
+    # the Talons (tiger.js talons): it springs up, hauls the first claws in from the right, the second from the left, raises the axe over its head, and comes straight down with it
+    hr = P(S, ra=HS(-128, 30), rf=-16, la=[-50, 0, -60], lf=-20, **torso(-38, -4), ll=[-52, 0, -8], ls=70, rl=[12, 8, 8], rs=62); hl = P(S, ra=HS(-20, 6), rf=-34, la=[30, 0, -50], lf=-30, **torso(38, 16), ll=[-64, 0, -6], ls=88, rl=[-22, 8, 6], rs=78); hu = P(ah, ra=[-190, 0, 14], rf=-46, la=[-172, 0, -10], lf=-46, **torso(0, -20))
+    anim("tiger.fall", [(0, S), (0.08, P(S, ra=HS(-134, 20), rf=-30, **torso(-40, 20), **legs(0.3, 0.9))), (0.3, hr), (0.66, P(hr, **torso(-44, -10))), (0.84, hl), (1.1, P(hl, **torso(42, 20))), (1.3, hr), (1.55, P(hr, **torso(-42, 6))), (1.74, hu), (1.92, P(hu, **torso(0, -24))), (2.08, af), (2.5, P(af, **torso(-10, 44))), (2.85, S)])
     rk_r = lambda pw: P(S, ra=HS(-128, 30), rf=-16, **torso(-44 * pw, 12), **legs(0.8, 0.25))
     rk_l = lambda pw: P(S, ra=HS(-6, 0), rf=-30, it=[0, 180, 0], **torso(44 * pw, 4), **legs(0.8, 0.25))
     anim("tiger.dash", [(0, S), (0.05, P(S, ra=HS(28, 40), rf=-78, **torso(40, -2), **legs(0.4, 0.2))),
@@ -615,6 +618,11 @@ def build_elemental(DUR):
     stab = P(S, ra=[-88, 0, 0], rf=-4, it=[90, 0, 0], la=[50, 0, -30], lf=-30, **torso(-46, 26), **legs(1.0, 0.5), rp=[0, 0, -5])
     anim("ember.counter", [(0, low), (0.08, P(low, **torso(56, 14))), (0.15, stab), (0.27, P(stab, ra=[-90, 0, 0], **torso(-48, 28))), (0.47, S)])
     chop("ember.air", S, 0.15, 0.52, air=True)
+    # the Vermilion's leap (jujak.js wings): up, and hung there with the arms spread; they beat as the Bird's wings do, twice; raised over the head; then down head first behind the blade, and up from the crouch
+    hang = dict(ll=[-34, 0, -6], ls=58, rl=[10, 8, 6], rs=40)
+    wide = P(S, ra=[-6, 0, 104], rf=-10, la=[-6, 0, -104], lf=-10, **torso(0, -8), **hang); beat = P(S, ra=[-48, 0, 26], rf=-14, la=[-48, 0, -26], lf=-14, **torso(0, 22), ll=[-52, 0, -6], ls=84, rl=[-20, 8, 6], rs=70); high = P(S, ra=[-10, 0, 152], rf=-16, la=[-10, 0, -152], lf=-16, **torso(0, -18), **hang)
+    dive = P(S, ra=[-172, 0, 6], rf=-4, it=[84, 0, 0], la=[34, 0, -30], lf=-10, **torso(-14, 64), ll=[26, 0, -4], ls=16, rl=[34, 0, 4], rs=22); down = P(S, ra=[-70, 0, 14], rf=-16, it=[70, 0, 0], la=[40, 0, -58], lf=-20, **torso(-22, 40), **legs(1.0, 0.95))
+    anim("ember.wings", [(0, S), (0.08, P(S, ra=[36, 0, 22], rf=-20, la=[36, 0, -22], lf=-20, **torso(0, 26), **legs(0.2, 0.9))), (0.3, P(wide, ra=[-30, 0, 60], la=[-30, 0, -60])), (0.6, wide), (0.9, P(wide, ra=[-4, 0, 118], la=[-4, 0, -118])), (1.06, beat), (1.36, wide), (1.5, P(wide, ra=[-4, 0, 124], la=[-4, 0, -124])), (1.66, beat), (2.0, high), (2.16, high), (2.26, dive), (2.4, dive), (2.46, down), (2.8, P(down, **torso(-24, 44))), (3.1, S)])
     # ---- Storm Blade: lunging thrust, rising cut, chop, two full turns, flashing dash
     S = STANCE["onehand"]
     thrust("storm.c1", S, 0.20, 0.60, power=1.15)

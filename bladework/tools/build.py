@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 28, 0]
-LABEL = "v6.28"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 29, 0]
+LABEL = "v6.29"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -277,8 +277,8 @@ write(os.path.join(BP, "scripts", "generated_weapons.js"),
 LANG.update({
  "bw.class.tide": ("Tide Spear", "바다의 창"), "bw.class.ember": ("Vermilion Bird", "주작"),
  "bw.class.azure": ("Azure Dragon Spear", "청룡의 창"),
- "bw.class.tiger": ("White Tiger's Axe", "백호의 도끼"), "bw.skill.tiger": ("Ambush", "습격"), "bw.skill.tiger_art": ("Lord of the Mountain", "산군 강림"),
- "bw.trait.tiger": ("White Tiger's claws - every blow tears three claw marks through the air; sneak twice for the Lord of the Mountain: a peak rises, and the White Tiger leaps from it.", "백호의 발톱 - 모든 공격이 허공에 세 줄 발톱 자국을 남긴다. 두 번 웅크리면 산군 강림: 솟아오른 바위산 위에서 백호가 덮친다."),
+ "bw.class.tiger": ("White Tiger's Axe", "백호의 도끼"), "bw.skill.tiger": ("Ambush", "습격"), "bw.skill.tiger_art": ("Lord of the Mountain", "산군 강림"), "bw.skill.tiger_fall": ("Talons of Heaven", "천조파산"), "bw.skill.ember_fall": ("Wings of Flame", "염익낙화"),
+ "bw.trait.tiger": ("White Tiger's claws - every blow tears three claw marks through the air; sneak twice for the Lord of the Mountain: a peak rises, and the White Tiger leaps from it. Sneak once and then jump for the Talons of Heaven: claws rake the field from the sky and drag everyone together, and you fall on them.", "백호의 발톱 - 모든 공격이 허공에 세 줄 발톱 자국을 남긴다. 두 번 웅크리면 산군 강림: 솟아오른 바위산 위에서 백호가 덮친다. 웅크린 채 점프로 천조파산: 하늘에서 거대한 발톱이 좌우로 땅을 긁어 적을 끌어모으고, 그 위로 수직 낙하한다."),
  "bw.skilldesc.tiger": ("Leap and slam, then strike from behind each foe in turn; every one marked bursts at the end.", "뛰어올라 내려찍은 뒤 적들의 등 뒤로 차례로 나타나 할퀴고, 마지막에 표식이 모두 폭발한다."),
  "bw.class.tortoise": ("Tortoise's Shield", "현무의 방패"), "bw.skill.tortoise": ("Serpent's Den", "사신독굴"), "bw.skill.tortoise_art": ("Shell of Heaven", "천수진"), "bw.skill.tortoise_fall": ("Eye of Stone", "석화의 눈"),
  "bw.trait.tortoise": ("The Tortoise's shell - every blow throws up plates of it. Sneak twice for Shell of Heaven (a dome that goes with you and shelters your friends), or once and then jump for Tortoise Quake.", "현무의 등껍질 - 모든 공격이 등껍질을 솟구치게 한다. 두 번 웅크리면 천수진(나를 따라다니며 아군까지 지키는 돔), 웅크린 채 점프로 석화의 눈."),
@@ -292,7 +292,7 @@ LANG.update({
  "bw.skill.azure": ("Azure Pursuit", "청룡 연참"), "bw.skill.azure_descent": ("The Dragon Gate", "등용문"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
  "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
- "bw.trait.ember": ("Seeds of fire - hits leave seeds on a foe (up to 5); the 4th hit sets them off. After the 3rd hit, press a little late to slip behind the foe; with all five, the leap is a finisher. Sneak twice for the Fall of the Sun: a red sun comes down, and every jump puts you behind a foe.", "불씨 - 맞힐 때마다 적에게 불씨(최대 5). 4타가 불씨를 터뜨린다. 3타 뒤 살짝 늦게 누르면 적의 등 뒤로 스쳐 지나가고, 불씨 5개면 4타가 결정타. 두 번 웅크리면 낙일: 붉은 해가 떨어지고, 점프할 때마다 적의 등 뒤로 옮겨 간다."),
+ "bw.trait.ember": ("Seeds of fire - hits leave seeds on a foe (up to 5); the 4th hit sets them off. After the 3rd hit, press a little late to slip behind the foe; with all five, the leap is a finisher. Sneak twice for the Fall of the Sun: a red sun comes down, and every jump puts you behind a foe. Sneak once and then jump for Wings of Flame: the Vermilion Bird rises behind your foes, beats its wings over them, and you stoop between them.", "불씨 - 맞힐 때마다 적에게 불씨(최대 5). 4타가 불씨를 터뜨린다. 3타 뒤 살짝 늦게 누르면 적의 등 뒤로 스쳐 지나가고, 불씨 5개면 4타가 결정타. 두 번 웅크리면 낙일: 붉은 해가 떨어지고, 점프할 때마다 적의 등 뒤로 옮겨 간다. 웅크린 채 점프로 염익낙화: 적 뒤에서 주작이 솟아 두 번 날갯짓하고, 날개가 닫히는 순간 그 사이로 내리꽂힌다."),
  "bw.trait.storm": ("Chain - sparks jump between foes; the art calls lightning.", "연쇄 - 전기가 적 사이를 튀고, 스킬로 벼락을 부름."),
  "bw.trait.frost": ("Freeze - every third hit freezes; the art freezes the ground.", "빙결 - 3타째마다 얼리고, 스킬로 대지를 얼림."),
  "bw.class.sword": ("Sword", "검"), "bw.class.axe": ("Axe", "도끼"), "bw.class.longsword": ("Longsword", "장검"),
