@@ -62,6 +62,7 @@ add('lime',(94,169,24),'lime_concrete'); add('orange',(224,97,1),'orange_concret
 for k,c,b in (('bricks',(150,97,83),'brick_block'),('light_blue_wool',(58,175,217),None),('magenta_wool',(189,68,179),None),('copper',(192,107,79),'waxed_copper'),('green_wool',(84,109,27),None),('cyan_wool',(21,137,145),None),('red_terracotta',(143,61,46),None)): add(k,c,b)          # Shibuya
 for k,c in dict(birch_planks=(192,175,121),oak_planks=(162,130,78),acacia_planks=(168,90,50),dark_oak_planks=(66,43,20),jungle_planks=(160,115,80),pink_wool=(237,141,172),orange_wool=(240,118,19),lime_wool=(112,185,25),purple_wool=(121,42,172),white_wool=(233,236,236),brown_wool=(114,71,40),gray_wool=(62,68,71),stone_bricks=(122,121,122),diamond_block=(98,237,228),emerald_block=(42,203,87),purpur_block=(169,125,169),pink_terracotta=(161,78,78),orange_terracotta=(161,83,37),yellow_terracotta=(186,133,35),blue_terracotta=(74,59,91),light_gray_terracotta=(135,106,97),cobbled_deepslate=(77,77,80),packed_ice=(141,180,250),iron_block=(220,220,220)).items(): add(k,c)
 add('plate_copper',(192,107,79),'waxed_copper_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':False},'plate')
+add('water',(50,75,140),'water',{'liquid_depth':0},'glass')
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -581,12 +582,12 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,13,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,14,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
     u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); v='.'.join(map(str,VERSION)); allb=[]; allc=[]; x0=0; at=lambda n:f'~{n or ""}'
-    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka) + Shibuya Scramble Square, 1 block = 1 m, + Tokyo Midtown Nihonbashi, 252 blocks high, + Mode Gakuen Cocoon Tower. Based on PLATEAU open data (MLIT Japan) and OpenStreetMap + Nagoya Station (JR Central Towers, JR Gate Tower, JP Tower) + Shibuya scramble crossing: streets and bare building masses + Shibuya Stream','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
+    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka) + Shibuya Scramble Square, 1 block = 1 m, + Tokyo Midtown Nihonbashi, 252 blocks high, + Mode Gakuen Cocoon Tower. Based on PLATEAU open data (MLIT Japan) and OpenStreetMap + Nagoya Station (JR Central Towers, JR Gate Tower, JP Tower) + Shibuya scramble crossing: streets and bare building masses with Hikarie, Scramble Square and Stream in place + Shibuya Stream','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
          'modules':[{'type':'data','uuid':u('m'),'version':VERSION}]}
     icon=os.path.join(os.path.dirname(os.path.abspath(__file__)),'pack_icon.png')
     with zipfile.ZipFile(outp,'w',zipfile.ZIP_DEFLATED) as zf:

@@ -2,15 +2,20 @@
 Input: d.pkl / ov.json, polygons in metres around the crossing (PLATEAU Shibuya-ku 2025: roads, street furniture, trees, bridges; OpenStreetMap through Overture Maps).
 The map is turned by 12 degrees, so that Jingu-dori runs along the blocks and the diagonal crossing at exactly 45 degrees.
 
-usage: shibuya_streets.py <folder with d.pkl, ov.json and b_*.pkl (roads, map objects, buildings)> <out.npz>"""
-import pickle,json,sys,numpy as np
+The urban motorway (LOD3 road surfaces high above the ground) is kept apart from the streets, so are the other footbridges and the Shibuya River.
+
+usage: shibuya_streets.py <folder with d.pkl, ov.json, b_*.pkl (roads, map objects, buildings), brid_*.gml, wtr_533935.gml> <out.npz> [<earlier npz whose building numbers are kept>]"""
+import pickle,json,sys,re,numpy as np
 from PIL import Image,ImageDraw
 from scipy import ndimage
 from scipy.interpolate import griddata
 F=sys.argv[1]+'/'; D=pickle.load(open(F+'d.pkl','rb')); O=json.load(open(F+'ov.json'))
-A=np.radians(12); U0,N1,X,Z=-200,125,550,290                                  # x = u-U0, z = N1-n
+A=np.radians(12); U0,N1,X,Z=-200,125,550,384                                  # x = u-U0, z = N1-n
 def T(r): r=np.asarray(r,float); return np.stack([r[:,0]*np.cos(A)-r[:,1]*np.sin(A)-U0,N1-(r[:,0]*np.sin(A)+r[:,1]*np.cos(A))],1)
 Q=4
+def aloft(r):
+    """motorway: more than 25 m above the sea where the ground lies at 12 to 22"""
+    t=T(r); return t[:,0].mean()>180 and t[:,1].mean()>200 and np.asarray(r)[:,2].mean()>25
 def cover(rings):
     im=Image.new('1',(X*Q,Z*Q)); d=ImageDraw.Draw(im)
     for r in rings:
@@ -24,9 +29,10 @@ for lv in (2,3):
     for t in D:
         if t[0]=='tran' and t[3]==lv:
             for p in t[4]:
+                if aloft(p[0]): continue
                 q=[tuple(v) for v in T(p[0])*Q]; d.polygon(q,fill=C.get(t[2],1)) if len(q)>2 else None
 a=np.asarray(im).reshape(Z,Q,X,Q).transpose(2,0,1,3).reshape(X,Z,-1); out['kind']=np.stack([(a==k).sum(-1) for k in range(5)],-1).argmax(-1).astype(np.uint8)
-P=np.concatenate([r for t in D if t[0]=='tran' and t[3]==3 for p in t[4] for r in p]); g=T(P); m=(g[:,0]>-60)&(g[:,0]<X+60)&(g[:,1]>-60)&(g[:,1]<Z+60)
+P=np.concatenate([r for t in D if t[0]=='tran' and t[3]==3 for p in t[4] for r in p if not aloft(r)]); g=T(P); m=(g[:,0]>-60)&(g[:,0]<X+60)&(g[:,1]>-60)&(g[:,1]<Z+60)
 k=np.round(np.c_[g[m]/2]).astype(int); _,i=np.unique(k,axis=0,return_index=True); pts,z=g[m][i],P[m][i,2]; xx,zz=np.meshgrid(np.arange(X)+.5,np.arange(Z)+.5,indexing='ij')
 h=griddata(pts,z,(xx,zz)); n=griddata(pts,z,(xx,zz),'nearest'); out['h']=ndimage.gaussian_filter(np.where(np.isnan(h),n,h),4).astype(np.float32)
 fr=lambda *c:[p[0] for t in D if t[0]=='frn' and t[2] in c for p in t[4]]
@@ -49,6 +55,33 @@ for i,t in enumerate([t for t in D if t[0]=='brid']):
             c=cover([r])>.4
             bid[c]=i+1
 out['bridge']=bid
+motor=np.zeros((X,Z),np.float32)
+for t in D:
+    if t[0]=='tran' and t[3]==3:
+        for p in t[4]:
+            if aloft(p[0]): c=cover([p[0]])>0; motor[c]=np.maximum(motor[c],p[0][:,2].mean())
+out['motor']=motor
+# every surface of the other bridges (footbridges, stairs, lifts) as cells x, height above the sea, z; the railway viaduct is drawn from `bridge`
+LA,LO=35.65950,139.70055; KX=111320*np.cos(np.radians(LA))*1.00335; KY=110948; cells=set()
+def ring(l): a=np.array(l.split(),float).reshape(-1,3); return np.stack([(a[:,1]-LO)*KX,(a[:,0]-LA)*KY,a[:,2]],1)
+for f in ('53393585','53393586','53393595','53393596'):
+    for i,b in enumerate(re.findall(r'<brid:Bridge .*?</brid:Bridge>',open(F+f'brid_{f}.gml',encoding='utf8').read(),re.S)):
+        if (f,i)==('53393596',7): continue
+        k=[n for n in (2,1) if f'lod{n}' in b][0]
+        for p in re.findall(r'<gml:Polygon.*?</gml:Polygon>',re.sub(r'<brid:lod1.*?</brid:lod1\w+>','',b,flags=re.S) if k==2 else b,re.S):
+            g=ring(re.search(r'<gml:posList[^>]*>([^<]*)',p)[1]); t=T(g)
+            if t[:,0].max()<0 or t[:,0].min()>X or t[:,1].max()<0 or t[:,1].min()>Z: continue
+            q=np.c_[t[:,0],g[:,2],t[:,1]]; n=np.cross(q[:-1]-q[0],q[1:]-q[0]).sum(0); a=int(np.argmax(abs(n))); 
+            if abs(n[a])<.5: continue
+            u,v=[c for c in range(3) if c!=a]; lo=np.floor(q.min(0)).astype(int); wu,wv=(np.ceil(q.max(0)).astype(int)-lo+1)[[u,v]]; I=Image.new('1',(int(wu)*4,int(wv)*4)); ImageDraw.Draw(I).polygon([((e[u]-lo[u])*4,(e[v]-lo[v])*4) for e in q],fill=1)
+            for j,i_ in np.argwhere(np.asarray(I,np.uint8).reshape(wv,4,wu,4).sum((1,3))>=(8 if a==1 else 4)):
+                e=np.zeros(3); e[u],e[v]=lo[u]+i_+.5,lo[v]+j+.5; e[a]=q[0,a]-(n[u]*(e[u]-q[0,u])+n[v]*(e[v]-q[0,v]))/n[a]; e[a]=np.clip(e[a],q[:,a].min(),q[:,a].max()); cells.add((int(np.floor(e[0])),int(np.floor(e[1]+(.5 if a==1 else 0))),int(np.floor(e[2]))))
+out['decks']=np.array(sorted(c for c in cells if 0<=c[0]<X and 0<=c[2]<Z),np.int16)
+river=np.zeros((X,Z),bool)
+for l in re.findall(r'<gml:posList[^>]*>([^<]*)',open(F+'wtr_533935.gml',encoding='utf8').read()):
+    g=ring(l); t=T(g)
+    if t[:,0].max()>0 and t[:,0].min()<X and t[:,1].max()>0 and t[:,1].min()<Z: river|=cover([g])>.5
+out['river']=river
 # buildings: id, height of the roof (m above sea level), outline as straight edges, name and height
 from skimage.measure import approximate_polygon
 import glob
@@ -75,5 +108,14 @@ for o in O:                                                                    #
     if n<40 or new.sum()<.6*n: continue
     k+=1; h=o['h'] or {'渋谷マークシティEAST':96,'渋谷マークシティWEST':88}.get((o['name'] or '').replace(' ',''),14); rid[new]=k; roof[new]=np.median(out['h'][new])+h; print(k,o['name'],o['h'],h,n,int(new.sum()),np.round(np.argwhere(c).mean(0)))
     p=approximate_polygon(T(o['g'][0]),1.0); info.append((k,h,n,0,*np.argwhere(new).mean(0))); q=p[:-1]; area=np.sum(q[:,0]*np.roll(q[:,1],-1)-np.roll(q[:,0],-1)*q[:,1]); E+=[(k,*(u if area>0 else v),*(v if area>0 else u)) for u,v in zip(p[:-1],p[1:])]
+if len(sys.argv)>3:                                                              # same number as before for every building that was there
+    old=np.load(sys.argv[3])['lots']; new=rid[:,:old.shape[1]]; m=(old>0)&(new>0); pair=np.unique(np.c_[new[m],old[m]],axis=0,return_counts=True); to={}; used=set()
+    for i in np.argsort(-pair[1]):
+        a,b=map(int,pair[0][i])
+        if a not in to and b not in used: to[a]=b; used.add(b)
+    top=int(old.max())
+    for a in range(1,k+1):
+        if a not in to: top+=1; to[a]=top
+    lut=np.zeros(k+1,np.int16); lut[list(to)]=list(to.values()); rid=lut[rid]; E=[(to[int(e[0])],*e[1:]) for e in E]; info=[(to[int(e[0])],*e[1:]) for e in info]; print('buildings',k,'kept numbers',len(used),'of',int((np.unique(old)>0).sum()))
 out.update(lots=rid,roof=roof,edges=np.array(E,np.float32),info=np.array(info,np.float32))
 np.savez_compressed(sys.argv[2],**out); print({k:v.shape for k,v in out.items()},out['h'].min(),out['h'].max())

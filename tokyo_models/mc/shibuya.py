@@ -2,7 +2,8 @@
 Surveyed (PLATEAU Shibuya-ku 2025, prepared by tools/shibuya_streets.py): outlines and heights of roads, pavements and railway viaduct, outline and
 roof heights of the buildings, lamps and signals on Meiji-dori. From OpenStreetMap: position of the crossings, trees, bus stops, Hachiko, Mark City.
 Drawn by rules: width of the crossings, lane lines, fences, lamps elsewhere. The house fronts are in shibuya_city.py.
-Hikarie and Scramble Square stand at their surveyed corners, turned as they are in reality.
+Hikarie, Scramble Square and Shibuya Stream stand at their surveyed corners, turned as they are in reality.
+The urban motorway, the footbridges over Route 246 and the river beside Stream are surveyed too; the river's depth and the trees beside it are not.
 
 x runs along the streets from Dogenzaka to Miyamasuzaka (west to east), z to the south; the crossing lies near x=200, z=128.
 """
@@ -10,7 +11,7 @@ import os,numpy as np
 from scipy import ndimage
 from skimage.morphology import area_opening,convex_hull_image
 from facade import ID,KEYS,rnd
-F=np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),'shibuya_streets.npz')); K=F['kind']; X,Z=K.shape; TOP=262; LOW=3
+F=np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),'shibuya_streets.npz')); K=F['kind']; X,Z=K.shape; TOP=272; LOW=7                      # LOW: rows below the crossing, enough for the river
 A=np.radians(12); N8=np.ones((3,3),bool)
 def P(x,y): return x*np.cos(A)-y*np.sin(A)+200,125-(x*np.sin(A)+y*np.cos(A))                    # metres east / north of the crossing -> x,z
 XX,ZZ=np.meshgrid(np.arange(X)+.5,np.arange(Z)+.5,indexing='ij'); XI,ZI=XX.astype(int),ZZ.astype(int)
@@ -80,6 +81,11 @@ def line(ax,off,dash=None,a=0,k='white_concrete',gap=None):
         if (c,int(s//40)) in seen or (c,int(s//40)-1) in seen: continue
         seen.add((c,int(s//40))); i,j=int(np.floor(i)),int(np.floor(j))
         if 0<=i<X and 0<=j<Z and wide[i,j] and not ZN[i,j]: G[i,H[i,j],j]=ID[k]
+def strip(pts,offs,solid=()):
+    """lane lines at given distances from an axis in map cells"""
+    c,q=np.cos(A),np.sin(A); ax=axis([((x-200)*c+(125-z)*q,-(x-200)*q+(125-z)*c) for x,z in pts])
+    for o in offs: line(ax,o,None if o in solid else 4,gap=5)
+R246=[(214,398),(235,384),(323,325),(411,262),(425,254),(455,238),(490,222),(520,212),(560,201)]
 def street(pts,a=0,stop=True,centre=True):
     ax=axis(pts); lo,hi=half(ax)
     if centre: line(ax,0,a=a)
@@ -96,6 +102,7 @@ SOUTH=[(-9,-14),(-12.5,-31),(-22,-66),(-23,-90),(-20,-120),(-12,-160)]; BUNKA=[(
 MEIJI_N=[(169.5,12),(165.5,32),(164,45),(159,100),(157,130)]; MEIJI_S=[(173,-10),(198,-74),(212,-110),(228,-150)]; MIYA=[(172,5),(196,10),(229,17),(270,32),(330,58)]
 def paint():
     street(JINGU,28); street(DOGEN,41); street(EAST,27); street(SOUTH,13); street(INO,14); street(DOGEN2,16); street(BUNKA,12); street(MEIJI_N,16); street(MEIJI_S,12); street(MIYA,28)
+    strip(R246,(-10.5,-7,-3.5,3.5,7,10.5)); strip([(466,250),(500,275),(560,316)],(-3.5,0,3.5),(0,)); strip([(423,328),(440,342),(470,357),(500,365),(528,372)],(0,))
     floor(ZM,'powder'); floor(ZW,'white_concrete')
 def details(island=True):
     """red anti-skid paving in front of the crossings, planted island in the station road"""
@@ -243,27 +250,51 @@ def turn(shape,deg,cx,cz):
     """cell (i,k) of a building -> cell of the map, for a turn by deg about its middle, which lands on cx,cz"""
     i,k=np.meshgrid(np.arange(shape[0]),np.arange(shape[2]),indexing='ij'); t=np.radians(deg); a,b=-np.tan(t/2),np.sin(t); mx,mz=(shape[0]-1)/2,(shape[2]-1)/2
     x=i-mx; z=k-mz; x=x+np.round(a*z); z=z+np.round(b*x); x=x+np.round(a*z); return np.floor(x+cx).astype(int),np.floor(z+cz).astype(int)
-def tower(g,deg,corner,at,base):
+def tower(g,deg,corner,at,base,own,body=None):
     """corner: cell of g that lies on the surveyed point `at`"""
     c=np.array([(g.shape[0]-1)/2,(g.shape[2]-1)/2])-corner; t=np.radians(deg); cx=at[0]+c[0]*np.cos(t)-c[1]*np.sin(t); cz=at[1]+c[0]*np.sin(t)+c[1]*np.cos(t)
-    xs,zs=turn(g.shape,deg,cx,cz); body=ndimage.binary_fill_holes(ndimage.binary_opening(g[:,2:12].any(1),iterations=2)); n=0
+    xs,zs=turn(g.shape,deg,cx,cz); n=0
+    if body is None: body=ndimage.binary_fill_holes(ndimage.binary_opening(g[:,2:12].any(1),iterations=2))
     for i in range(g.shape[0]):
         for k in range(g.shape[2]):
             x,z=xs[i,k],zs[i,k]
             if not(0<=x<X and 0<=z<Z): n+=int(g[i,:,k].any()); continue
             col=g[i,:,k]; d=G[x,base:base+len(col),z]
             if body[i,k]: d[:]=col[:len(d)]
-            elif K[x,z]==0 or col[:12].any()==0: d[:]=np.where(col[:len(d)]>0,col[:len(d)],d)
+            elif (K[x,z]==0 and L[x,z] in (0,own)) or col[:12].any()==0: d[:]=np.where(col[:len(d)]>0,col[:len(d)],d)
     print('columns outside the map',n); return xs,zs
 def towers():
     from scramble import scramble
     import facade; d=os.environ.get('BLOCKS')
     s=np.load(f'{d}/scramble_blocks.npy'); h=np.load(f'{d}/hikarie_blocks.npy')[:,:,::-1].transpose(2,1,0)          # Hikarie as drawn: station front to the west
-    tower(s,-33.9,(3,3),(333,204),int(np.median(H[L==191]))+0); tower(h,-31.4,(38,4),(421,124),int(H[418,128]))
+    tower(s,-33.9,(3,3),(333,204),int(np.median(H[L==191]))+0,191); tower(h,-30,(38,4),(417.3,118.4),int(H[418,128]),HIKARIE)
+    g=np.load(f'{d}/stream_blocks.npy'); b=ndimage.binary_fill_holes(g[:,14:].any(1)); g=g*b[:,None,:]; w=g[::-1,:,::-1].copy()        # its own strip of pavement stays behind
+    for p,q in (('hatch_s','hatch_n'),('hatch_e','hatch_w')): m,n=g[::-1,:,::-1]==ID[p],g[::-1,:,::-1]==ID[q]; w[m]=ID[q]; w[n]=ID[p]    # half a turn
+    tower(w,30.2,(g.shape[0]-62.5,g.shape[2]-33.5),(483.2,322.4),row(12),STREAM,b[::-1,::-1])
+def row(e): return int(round(e-15.2))+LOW+1
+def bridges():
+    """footbridges, stairs and piers as surveyed; the motorway with its carriageway"""
+    R=np.round(F['roof']-15.2).astype(int)+LOW+1
+    for x,e,z in F['decks']:
+        y=row(e)
+        if y>H[x,z] and not(L[x,z] and y<=R[x,z]): put(x,y,z,'smooth_stone')
+    m=F['motor']>0; y=row(30)
+    for x,z in np.argwhere(m): put(x,y,z,'powder'); put(x,y-1,z,'smooth_stone')                        # powder falls when nothing carries it
+    for x in range(X):
+        c=np.where(m[x])[0]
+        if len(c)<8: continue
+        a,b=c[0],c[-1]; [put(x,y+1,z,'smooth_stone') for z in (a,b,(a+b)//2)]
+        if a>0 and b<Z-1 and x%9<4: [put(x,y,int(a+(b-a)*t),'white_concrete') for t in (.25,.75)]
+def river():
+    m=F['river']
+    for x,z in np.argwhere(m): G[x,2:H[x,z]+1,z]=0; put(x,1,z,'water'); put(x,0,z,'stone')
+    near=ndimage.distance_transform_edt(~m); free=(K==0)&(L==0)&(near>2)&(near<4); free&=~ndimage.binary_dilation(L>0,N8,iterations=2)
+    for x,z in cells(free,9): tree(x,z,4,2)
 
+HIKARIE=int(L[490,100]); STREAM=int(L[484,325])
 def masses():
     """the buildings exactly as surveyed: hollow white boxes one block thick on their outlines, every lot closed for itself, light grey roofs, nothing on the fronts"""
-    lots=ndimage.find_objects(L); R=np.round(F['roof']-15.2).astype(int)+LOW+1
+    lots=ndimage.find_objects(L*~np.isin(L,(191,HIKARIE,STREAM)) if os.environ.get('BLOCKS') else L); R=np.round(F['roof']-15.2).astype(int)+LOW+1
     for k,q in enumerate(lots,1):
         if q is None: continue
         m=np.pad(L[q]==k,1); t=np.where(m,np.pad(R[q],1),0); b=np.pad(H[q],1,mode='edge'); g0=G[q[0],:,q[1]]; low=t.copy()
@@ -272,7 +303,8 @@ def masses():
         for ax in (0,1):
             for d in (-1,1): low=np.minimum(low,np.where(np.roll(m,d,ax),np.roll(t,d,ax),0))                 # lowest neighbour: the wall reaches down to it
         bot=0
-        if k in (151,175,200): bot=int(np.median(R[q][L[q]==k]))-(10 if k==175 else 8)                       # passages over a street
+        if k in (151,175,200): bot=int(np.median(R[q][L[q]==k]))-(10 if k==175 else 8)
+        if k in (13,14,23,148,184,247): bot=int(np.median(R[q][L[q]==k]))-4                       # passages over a street
         for i,j in np.argwhere(m):
             top=min(max(t[i,j],b[i,j]+1),TOP-1); lo=max(low[i,j]+1,b[i,j]+1,bot); col=g0[i-1,:,j-1]
             col[max(b[i,j]+1,bot):top+1]=0; col[min(lo,top):top+1]=ID['white_concrete']
@@ -285,10 +317,10 @@ def deck():
         G[x,y-1:y+4,z]=0; put(x,y-1,z,'smooth_stone'); put(x,y,z,'smooth_stone')
         if e[x,z]: put(x,y+1,z,'smooth_stone'); [put(x,i,z,'smooth_stone') for i in range(H[x,z]+1,y-1) if K[x,z]==0]
 def shibuya():
-    """streets and bare building masses; with FULL=1 the version with fronts, signs, trees, traffic and the two detailed towers"""
+    """streets, bare building masses and the finished towers (from the folder BLOCKS); with FULL=1 the version with fronts, signs, trees, traffic and the two detailed towers"""
     ground(); paint(); details(bool(os.environ.get('FULL')))
     if os.environ.get('FULL'):
         import shibuya_city as C
         plaza(); tactile(); viaduct(); C.city(); furniture(); traffic(); towers()
-    else: floor(PLAZA&~kerb,'polished_granite'); masses(); deck()
+    else: floor(PLAZA&~kerb,'polished_granite'); masses(); deck(); bridges(); river(); towers() if os.environ.get('BLOCKS') else None
     return G[:,:int(np.where(G.any((0,2)))[0].max())+1]

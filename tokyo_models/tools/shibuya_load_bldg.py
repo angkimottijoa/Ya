@@ -8,7 +8,7 @@ for b in s.split('<bldg:Building ')[1:]:
     m=re.search(r'lod0(?:RoofEdge|FootPrint)>.*?<gml:posList[^>]*>([^<]*)',b,re.S)
     if not m: continue
     f=ring(m[1]); c=f.mean(0)
-    if not(-190<c[0]<420 and -230<c[1]<190): continue
+    if not(-280<c[0]<430 and -370<c[1]<200): continue
     h=re.search(r'measuredHeight[^>]*>([\d.-]+)',b); n=re.search(r'<gml:name>([^<]*)',b); st=re.search(r'storeysAboveGround>(\d+)',b)
     P=[]; 
     for typ in('Roof','OuterFloor','Wall','Ground'):
