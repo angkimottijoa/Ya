@@ -594,9 +594,17 @@ export function startArt(player, st, w) {
   try { return startAttack(player, st, w); } finally { st.forceArt = false; }
 }
 
+/** What keeps the sneak + jump art from starting now: "wait" (used a moment ago), "gauge", "busy", or nothing. An ordinary blow does not: it is cut short. */
+export function fallBar(st, w, t) {
+  if (t < (st.descentUntil ?? 0)) return "wait";
+  if (!st.free && st.gauge < CLASSES[w.cls].cost) return "gauge";
+  const plain = st.cur && !st.cur.isSkill && !st.cur.exec && st.cur.start + st.cur.dur >= st.busyUntil;
+  return t < st.stunUntil || (t < st.busyUntil && !plain) ? "busy" : null;
+}
+
 /** The art modifier + jump: 등용문 with an Azure Dragon weapon (descent.js), 석화의 눈 with the Tortoise's Shield (hyeonmu.js). True when it began. */
 export function startDescent(player, st, w, t) {
-  const cls = CLASSES[w.cls]; if (!cls?.descent || t < st.busyUntil || t < st.stunUntil || t < (st.descentUntil ?? 0) || (!st.free && st.gauge < cls.cost)) return false;
+  const cls = CLASSES[w.cls]; if (!cls?.descent || fallBar(st, w, t)) return false;
   if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;
   if (cls.rex) { flash(st, `bw.skill.${w.cls}_fall`, t, 40); rexFall(player, st, w.cls, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
   if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 26 + COLLAPSE_TICKS; blackCollapse(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }

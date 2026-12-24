@@ -665,12 +665,12 @@ def phoenix_chick():
     PH.mass(B, ax * 1.0, (5.7, 6.0, 10.5), Fb, "amber"); PH.mass(B, ax * -4.6, (4.0, 4.0, 9), Fb, "amber")
     for row in range(5):
         for j in range(-3, 4):
-            a = j * 0.82 + (row % 2) * 0.4; out = D.unit(math.sin(a) * np.array([1.0, 0, 0]) - math.cos(a) * upv); PH.feather(B, ax * (4.6 - row * 2.6) + out * (2.6, 2.9, 2.6, 2.2, 1.7)[row], -ax * 0.92 + out * 0.34, np.cross(ax, out), 6.5, 2.7, first=0.4 if abs(a) < 0.9 and row < 3 else 1.4 + 0.2 * row, last=4.4, n=4, curl=float(rnd.uniform(-5, 5)), bend=0, t=0.6)
-    for k in range(5): PH.feather(B, ax * (3 - k * 2.0) + upv * 2.4, upv * 0.7 - ax * 0.85, (1, 0, 0), 7.0, 2.0, first=2.2, last=5.0, n=5, curl=0, bend=-6, t=0.6)
+            a = j * 0.82 + (row % 2) * 0.4; out = D.unit(math.sin(a) * np.array([1.0, 0, 0]) - math.cos(a) * upv); PH.feather(B, ax * (4.6 - row * 2.6) + out * (2.6, 2.9, 2.6, 2.2, 1.7)[row], -ax * 0.92 + out * 0.34, np.cross(ax, out), float(rnd.uniform(5, 8)), 2.7, first=0.4 if abs(a) < 0.9 and row < 3 else 1.4 + 0.2 * row, last=4.4, n=4, curl=float(rnd.uniform(-5, 5)), bend=0, t=0.6)
+    for k in range(5): PH.feather(B, ax * (3 - k * 2.0) + upv * 2.4, upv * 0.7 - ax * 0.85, (1, 0, 0), float(rnd.uniform(5, 9)), 2.0, first=2.2, last=5.0, n=5, curl=float(rnd.uniform(-8, 8)), bend=-6, t=0.6)
     N = bone("neck", B, ax * 4.4); nk = ax * 4.6 + upv * 1.2; hc = nk + np.array([0, 7.0, -5.0]); D.rod(N, [ax * 3.0, nk + [0, 1.6, -1.6], hc], 4, (5.0, 3.6), (5.0, 3.6), (1, 0, 0), "amber")
     for k in range(3):
         c = ax * 3.0 + (hc - ax * 3.0) * (0.25 + 0.25 * k); d = D.unit(ax * 3.0 - hc)
-        for a in (-2.4, -1.4, -0.5, 0.5, 1.4, 2.4): out = np.array([math.sin(a), 0.1, -math.cos(a)]); PH.feather(N, c + out * 2.4, d + out * 0.35, np.cross(d, out), 6.0, 2.3, first=1.5, last=3.4, n=4, curl=0, bend=0, t=0.6)
+        for a in (-2.4, -1.4, -0.5, 0.5, 1.4, 2.4): out = np.array([math.sin(a), 0.1, -math.cos(a)]); PH.feather(N, c + out * 2.4, d + out * 0.35, np.cross(d, out), float(rnd.uniform(4.5, 7.5)), 2.3, first=1.5, last=3.4, n=4, curl=float(rnd.uniform(-6, 6)), bend=0, t=0.6)
     H = bone("head", N, nk + [0, 3.0, -2.4]); PH.mass(H, hc, (5.4, 4.8, 6.6), I3, "amber"); box(H, hc + [0, 1.8, -0.4], (4.0, 1.4, 5.4), pitch(-5), "flame")
     box(H, hc + [0, 0.1, -4.6], (2.3, 2.1, 3.4), pitch(-8), "beak"); box(H, hc + [0, -0.5, -6.7], (1.8, 1.8, 2.2), pitch(-30), "beak"); box(H, hc + [0, -1.6, -7.5], (1.2, 1.5, 1.3), pitch(-66), "beak"); box(H, hc + [0, -1.4, -4.2], (1.4, 0.7, 2.2), pitch(3), "flame"); box(H, hc + [0, -1.0, -4.6], (2.05, 0.3, 2.6), pitch(-4), "ember")
     for sg in (1, -1):
@@ -695,6 +695,7 @@ def phoenix_chick():
         PH.ribbon(b, path, 9, 3.6 if sx == 0 else 2.7, ("amber", "amber", "flame", "flame", "flame", "crimson", "crimson", "ember", "ember"), t=(1.1, 0.6), w0=2.0, tw=(sx * 0.4, 0.7)); [_tongue(b, path[-1], D.unit(path[-1] - path[-2]) + np.array([q * 0.24, 0.0, 0]), (1, 0, 0), 6.5, 1.5, first=2.2, last=5, curl=q * 8, n=4, t=0.7, heart=False) for q in (-1, 1)]; PH.ribbon(b, path, 9, 1.2, ("gold", "gold", "amber", "amber", "amber", "flame", "flame", "crimson", "crimson"), t=(1.6, 0.9), w0=0.9, tw=(sx * 0.4, 0.7))
         mo[b] = {"rotation": [f"{ph(120 + i * 25)} * 9", f"math.sin({T} * 330 - {i * 70}) * 9", 0]}
     mo[B] = {"position": [0, f"0 - {ph(20)} * 1.6", 0], "rotation": [f"{ph(60)} * 4", 0, 0]}; mo[N] = {"rotation": [f"0 - {ph(80)} * 5", f"math.sin({T} * 140) * 10", 0]}; mo[H] = {"rotation": [f"4 + {ph(110)} * 4", f"math.sin({T} * 140 - 30) * 10", 0]}
+    PH.part(0.05)
     return mo
 
 @model("storm_cloud", 7.6, {

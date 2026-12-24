@@ -48,7 +48,7 @@ system.runInterval(() => {
       tickOverlay(player, st, t);
       if (!st.mode) { if (st.living || (st.animUntil && t >= (st.stunUntil ?? 0))) release(player, st); tickPlainCamera(player, st); tickDynamicCamera(player, st, null, t); return; }
       const w = classify(player);
-      tickDefense(player, st, w, t, !HAS_BUTTONS);
+      tickDefense(player, st, w, t, true);
       if (st.artAsked === t && w) startArt(player, st, w);
       tickLiving(player, st, w, t);
       tickPlainCamera(player, st);

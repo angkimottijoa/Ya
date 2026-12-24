@@ -45,7 +45,7 @@ def stages(name, tex, V, UV, Q):
     """The six pictures. V, UV, Q: every face of the model as it stands (spectacle3d.posed), its texture coordinates in dots."""
     T = np.asarray(tex.convert("RGBA")); H, W = T.shape[:2]; k = 2 if W > 512 or H > 512 else 1; Q = np.asarray(Q); U = UV[Q]; mid = V[Q].mean(1); o = order(name, mid); g = np.random.default_rng(len(Q)); thr = np.ones((H, W)); a = np.floor(U.min(1) + 0.02).astype(int); b = np.ceil(U.max(1) - 0.02).astype(int); own = g.random(len(Q))
     for (x0, y0), (x1, y1), oo, w in zip(a, b, o, own): thr[y0:y1, x0:x1] = 0.72 * oo + 0.10 * w                    # (each face its turn)
-    n = np.kron(g.random((H // 2 + 1, W // 2 + 1)), np.ones((2, 2)))[:H, :W]; thr = thr + 0.18 * n; out = []                                                                     # (and ragged within it)
+    n = np.kron(g.random((H // 2 + 1, W // 2 + 1)), np.ones((2, 2)))[:H, :W]; thr = thr + (0.05 if name in BIRDS else 0.18) * n; out = []                                                                     # (and ragged within it)
     for s in range(1, STAGES + 1):
         p = s / (STAGES + 0.35) * 1.04; d = thr - p; im = T.copy(); on = im[..., 3] > 0; was = 9
         for lim, col in reversed(OWN[name] if name in OWN else OWN[name.split("_")[0]] if name.split("_")[0] in OWN else GILT if name.startswith("tiger") else SPRAY if name.startswith(("sea", "great")) else HOT): im[(d < lim) & on, :3] = col

@@ -3,7 +3,7 @@ import { CFG, UNSTOPPABLE, PARRY_RATE } from "./config.js";
 import { CLASSES, kindOf } from "./moves.js";
 import { flash } from "./state.js";
 import { action, STYLE } from "./living.js";
-import { HAS_BEFORE, startDescent } from "./attack.js";
+import { HAS_BEFORE, startDescent, fallBar } from "./attack.js";
 import { HUMANOID, stuck, isUnblockable } from "./mobs.js";
 import { expose } from "./feel.js";
 import { rpgOn, rpgTell, isRpgBoss } from "./rpg.js";
@@ -66,9 +66,21 @@ export function dodge(player, st, w, t) {
   sfx(player, "bw.swing", 0.6, 1.4);
 }
 
-/** A press of the jump button (from the button event, or from polling on engines without it). */
+const FALL = { BEFORE: 7, AFTER: 5, KEEP: 24 };      // ticks: sneaking let go this long before the jump, or begun this long after it, still counts; a call that cannot start yet is kept this long
+const DOWN = p => { try { if (p.isSneaking) return true; } catch { /* */ } try { return String(p.inputInfo?.getButtonState("Sneak")).toLowerCase() === "pressed"; } catch { return false; } };
+/** The sneak + jump art is called: it starts now, or as soon as the wielder is free (tickDefense tries again). True when the press was its. */
+function callFall(player, st, w, t) {
+  if (!CLASSES[w?.cls]?.descent) return false;
+  const why = fallBar(st, w, t);
+  if (why === "wait" || why === "gauge") { st.fallAsked = undefined; if (t - (st.fallTold ?? -99) > 20) { st.fallTold = t; flash(st, "bw.hud.fall_" + why, t, 24); } return false; }
+  if (!why && startDescent(player, st, w, t)) { spendKey(st); st.fallAsked = undefined; st.sneakSeen = -999; st.lastJump = -999; return true; }
+  st.fallAsked ??= t; return true;
+}
+/** A press of the jump button. It is heard of twice, from the button event and from polling: whichever comes first is taken. */
 export function onJumpPress(player, st, w, t) {
-  if (w && artKey(player, st, t) && startDescent(player, st, w, t)) { spendKey(st); return; }      // (sneak + jump: 등용문)
+  if (t - (st.jumpAt ?? -999) <= 3) return;
+  st.jumpAt = t;
+  if (w && (artKey(player, st, t) || DOWN(player) || t - (st.sneakSeen ?? -999) <= FALL.BEFORE) && callFall(player, st, w, t)) return;      // (sneak + jump: 등용문)
   if (st.dodge !== 1) return;
   if (t - st.lastJump <= CFG.DOUBLE_TAP) { st.lastJump = -999; dodge(player, st, w, t); }
   else st.lastJump = t;
@@ -100,7 +112,10 @@ export function tickDefense(player, st, w, t, pollJump) {
     }
     else st.lastTap = t;
   }
-  st.sneaking = sneaking;
+  const was = st.sneaking; st.sneaking = sneaking;
+  if (DOWN(player)) st.sneakSeen = t;
+  if (sneaking && !was && w && t - (st.jumpAt ?? -999) <= FALL.AFTER && t >= (st.descentUntil ?? 0)) callFall(player, st, w, t);      // (jump first, sneaking a moment after: the same call)
+  else if (st.fallAsked !== undefined) { if (!w || t - st.fallAsked > FALL.KEEP) st.fallAsked = undefined; else callFall(player, st, w, t); }
   if (st.grazed) { st.grazed = false; evaded(player, st, t); }       // a blow only missed because of the dodge: that counts
   if (st.dodgeQueued !== undefined && t >= st.dodgeUntil) {          // the queued dodge goes off the moment it can
     const q = st.dodgeQueued; st.dodgeQueued = undefined;

@@ -352,3 +352,5 @@ entity.bw:tiger_peak.name=산군의 봉우리
 entity.bw:red_sun.name=붉은 해
 entity.bw:ember_quill.name=주작의 깃칼
 entity.bw:basalt_pen.name=현무의 주상절리
+bw.hud.fall_wait=아직 준비 중
+bw.hud.fall_gauge=기력 부족

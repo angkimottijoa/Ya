@@ -352,3 +352,5 @@ entity.bw:tiger_peak.name=The Lord's Peak
 entity.bw:red_sun.name=The Red Sun
 entity.bw:ember_quill.name=Vermilion Quill
 entity.bw:basalt_pen.name=The Black Columns
+bw.hud.fall_wait=Not ready yet
+bw.hud.fall_gauge=Not enough energy

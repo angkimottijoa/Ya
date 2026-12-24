@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 27, 0]
-LABEL = "v6.27"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 28, 0]
+LABEL = "v6.28"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -288,6 +288,7 @@ LANG.update({
  "bw.skilldesc.blackdragon": ("A breath of silence, and then the air where you passed splits open, and everyone in it with it.", "소리 없이 꿰뚫고 지나간다. 한순간의 고요 뒤, 지나온 자리의 공간이 세로로 갈라진다."),
  "bw.ui.ember": ("Vermilion fire: %s", "주작 불꽃 모양: %s"), "bw.ui.ember0": ("Both, by turns", "번갈아"), "bw.ui.ember1": ("Wings (A)", "날개 (A)"), "bw.ui.ember2": ("Flames (B)", "불꽃 (B)"),
  "bw.trait.azure": ("Thunder Tide - soaks foes and sparks leap between them; sneak twice to rush from foe to foe.", "뇌수 - 적을 적시고 전기가 튀며, 두 번 웅크리면 적에서 적으로 돌진하며 벱니다."),
+ "bw.hud.fall_wait": ("Not ready yet", "아직 준비 중"), "bw.hud.fall_gauge": ("Not enough energy", "기력 부족"),
  "bw.skill.azure": ("Azure Pursuit", "청룡 연참"), "bw.skill.azure_descent": ("The Dragon Gate", "등용문"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
  "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
