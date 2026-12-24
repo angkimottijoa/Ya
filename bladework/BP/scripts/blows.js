@@ -6,7 +6,7 @@ import { groundY } from "./flow.js";
 import { alive, facing, sfx, shake } from "./util.js";
 
 // class: the model, its size, how far on (blocks), the pieces that go with it, the sound and its pitch
-const BLOW = { azure: ["azure_break", 0.55, 2.2, "jw", "bw.el_splash", 0.9], tiger: ["tiger_rend", 0.62, 2.6, "jt", "bw.el_shatter", 0.8], ember: ["ember_fan", 0.48, 2.0, "jf", "bw.el_flame", 1.0], tortoise: ["jade_bite", 0.58, 1.4, "jt", "bw.clash", 0.7], blackdragon: ["black_shatter", 0.6, 2.6, "jb", "bw.el_shatter", 0.6] };
+const BLOW = { azure: ["azure_sweep", 1.35, 0.2, "jw", "bw.el_splash", 0.9], tiger: ["tiger_rend", 0.62, 2.6, "jt", "bw.el_shatter", 0.8], ember: ["ember_fan", 0.48, 2.0, "jf", "bw.el_flame", 1.0], tortoise: ["jade_bite", 0.58, 1.4, "jt", "bw.clash", 0.7], blackdragon: ["black_shatter", 0.6, 2.6, "jb", "bw.el_shatter", 0.6] };
 /** Whether `move` of class `cls` is one that ends something. */
 export const ends = (cls, name, move) => !!BLOW[name] && (move === cls.combo?.at(-1) || move === cls.air);
 export function finishing(player, name) {

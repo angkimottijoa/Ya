@@ -12,7 +12,7 @@ export const BALANCE = {
   fist: { k: 0.77, skill: 1.24 },
   dagger: { k: 0.62, skill: 1.24 },
   tiger: { k: 1.4, skill: 0.81, art: 2.69, fall: 1.6 },
-  azure: { k: 0.83, skill: 3, art: 2.1, fall: 1.25 },
+  azure: { k: 0.83, skill: 2.3, art: 1.95, fall: 1.4 },
   tortoise: { k: 1.13, skill: 0.9, art: 1.03, fall: 1.96 },
   ember: { k: 0.79, skill: 0.98, art: 0.5, fall: 1.05 },
   blackdragon: { k: 0.91, skill: 2.7, art: 2.96, fall: 2.58 },

@@ -215,15 +215,14 @@ CLASSES.tide = {
     { lunge: { t: 10, f: 2.2 }, iframes: 10, heavy: true, thrust: true,
       vfx: [arc(3, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 4.2, 400), arc(6, [0.1, -1, 0], [-1, 0, 0], [0, 1.45, 0], 4.5, 400), line(11, [0.25, 1.2, 0.8], [0.25, 1.2, 6.4])] }),
 };
-// Azure Dragon Spear - the Tide Spear's flowing cuts, charged with lightning. Sneaking twice is 청룡 연참
-// (chain.js): a rush from foe to foe, a cut to each. Sneak + attack is Coiling Tide (coil.js): the spear is driven
-// through the air, its point wheeling round, and the water is left where the point has been - nothing at first, then one
-// great winding coil; it turns, lifts, draws in on itself and is driven into the ground.
+// Azure Dragon Spear - the Tide Spear's flowing cuts, charged with lightning; its three arts are azure.js: 해일참 (the sea swept
+// to one side and the other, and then let go round the field), 뇌창 (the spear thrown as a bolt), 강룡 (down with the Dragon).
 CLASSES.azure = {
-  descent: true,                                          // art modifier + jump: 등용문 (descent.js)
+  descent: true,                                          // art modifier + jump: 강룡
+  artKey: "azure_art",
   ...CLASSES.tide, kind: "spear",
-  skill: m("azure.flow", 86, [h(4, 0.9, 4.8, 360, 8, 0.4)], { iframes: 10, heavy: true, coil: true }),     // (flow.js carries the wielder: a rush the way they look, the water wheeling round them)
-  art: m("tide.c1", 12, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 14, heavy: true, pursuit: true }),               // (chain.js: from foe to foe, one cut to each)
+  skill: m("azure.tide", 42, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 40, heavy: true, azure: "tide" }),
+  art: m("azure.cast", 48, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 50, heavy: true, azure: "spear" }),
 };
 // Ember Dagger (docs/combat_redesign.md 2.1) - it sows seeds of fire on a foe and sets them off from behind its back.
 //   seed: seeds a hit leaves; tier: how hard it is shown (1 light, 2 heavy; opened backs and ignitions raise it);
@@ -240,6 +239,7 @@ const EMBER = {
     { lunge: { t: 1, f: 0.9 }, fx: 1, thrust: true, vfx: [line(2, [0.25, 1.2, 0.4], [0.25, 1.2, 2.7])] }),
 };
 CLASSES.ember = {
+  artKey: "ember_art",
   ...CLASSES.dagger, kind: "dagger", v5: true, descent: "ember",
   combo: [
     m("ember.c1", 8, [h(3, 0.9, 1.9, 60, 3, 0.15, 0, { seed: 1, tier: 1 })],                                  // a low stab, stepping in
@@ -260,7 +260,7 @@ CLASSES.ember = {
   air: m("ember.air", 10, [h(3, 1.3, 1.9, 120, 8, 0.2, 0, { ignite: "air", tier: 2 })], { fx: 2, vfx: [arc(2, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.2, 0.5], 2.3, 150)] }),
   // Sneaking twice: the Vermilion Bird (jujak.js) - for ten seconds every jump leaves a burning Ghost Afterimage where
   // the wielder stood and puts them behind the nearest foe. The move is only the short cast that lights it.
-  art: m("ember.art", 12, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 10, jujak: true }),
+  art: m("ember.paint", 12, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 10, jujak: true }),
 };
 // White Tiger's Axe (백호의 도끼) - the axe's weight, raked like a tiger's paw. No sword-qi: every blow tears three 3D
 // claw marks through the air (tiger.js tigerClaw: one picture, tools/tigermark.py). claws: [{ t, ang, size, dist, y }] -

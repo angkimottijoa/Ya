@@ -11,8 +11,7 @@ import { blazing, echo, stream, wings } from "./jujak.js";
 import { beastShock, spawn3d } from "./spectacle.js";
 import { motes } from "./motes.js";
 import { tigerClaw, ambush, apex, talons } from "./tiger.js";
-import { flowRelease } from "./flow.js";
-import { azureDescent } from "./descent.js";
+import { azureDescent, DESCENT_TICKS } from "./azure.js";
 import { rexArt, rexFall, bloodDrink } from "./rex.js";
 import { shellBash, serpentHunt, shellDome, tortoiseFall } from "./hyeonmu.js";
 import { ends, finishing } from "./blows.js";
@@ -602,7 +601,7 @@ export function fallBar(st, w, t) {
   return t < st.stunUntil || (t < st.busyUntil && !plain) ? "busy" : null;
 }
 
-/** The art modifier + jump: 등용문 with an Azure Dragon weapon (descent.js), 석화의 눈 with the Tortoise's Shield (hyeonmu.js). True when it began. */
+/** The art modifier + jump: 강룡 with an Azure Dragon weapon (azure.js), 석화의 눈 with the Tortoise's Shield (hyeonmu.js). True when it began. */
 export function startDescent(player, st, w, t) {
   const cls = CLASSES[w.cls]; if (!cls?.descent || fallBar(st, w, t)) return false;
   if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;
@@ -611,7 +610,7 @@ export function startDescent(player, st, w, t) {
   if (cls.descent === "tiger" || cls.descent === "ember") {
     flash(st, `bw.skill.${cls.descent}_fall`, t, 40); (cls.descent === "tiger" ? talons : wings)(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true;
   }
-  const tortoise = cls.descent === "tortoise"; flash(st, tortoise ? "bw.skill.tortoise_fall" : "bw.skill.azure_descent", t, 40);
+  const tortoise = cls.descent === "tortoise"; flash(st, tortoise ? "bw.skill.tortoise_fall" : "bw.skill.azure_descent", t, 40); if (!tortoise) st.descentUntil = t + DESCENT_TICKS;
   (tortoise ? tortoiseFall : azureDescent)(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true;
 }
 
@@ -623,7 +622,6 @@ export function startAttack(player, st, w) {
   // just hit: no attacking either - except to keep hammering a pierced, stunned target, which nothing interrupts
   if (t < st.hitLockUntil && !(CLASSES[w.cls].flurry && stunnedTargetFor(player, true))) return null;
   if (t < st.busyUntil) {
-    if (flowRelease(player)) return null;                            // (the Azure Spear's water turning round them: attack lets the dragon go)
     const wait = st.busyUntil - t;
     if (wait <= CFG.INPUT_BUFFER && !st.buffered) {
       st.buffered = true;
