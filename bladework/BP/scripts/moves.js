@@ -295,10 +295,10 @@ CLASSES.tortoise = {
   combo: [
     m("axe.c1", 13, [h(5, 1.1, 3.0, 90, 10, 0.8)], { heavy: true, lunge: { t: 2, f: 0.5 }, shells: [{ t: 5, size: 0.3 }] }),
     m("axe.c2", 14, [h(6, 1.2, 3.2, 130, 12, 0.9)], { heavy: true, lunge: { t: 2, f: 0.5 }, shells: [{ t: 6, size: 0.36, dist: 2.1 }] }),
-    m("tiger.c3", 22, [h(8, 2.0, 4.4, 360, 20, 1.0, 0.45, { quake: true })], { heavy: true, lunge: { t: 3, f: 1.0, up: 0.3 }, shells: [{ t: 8, size: 0.95, dist: 1.6, y: 0.05, tilt: 0 }] }),
+    m("tiger.c3", 22, [h(8, 2.0, 4.4, 360, 20, 1.0, 0.45, { quake: true })], { heavy: true, lunge: { t: 3, f: 1.0, up: 0.3 } }),
   ],
   dash: m("axe.dash", 16, [h(7, 1.8, 3.6, 100, 18, 1.5)], { lunge: { t: 1, f: 1.6, up: 0.15 }, heavy: true, shells: [{ t: 4, size: 0.34 }, { t: 7, size: 0.5, dist: 2.4 }] }),
-  air: m("axe.air", 15, [h(5, 1.8, 3.6, 360, 18, 0.7, 0.3)], { heavy: true, shells: [{ t: 6, size: 0.8, dist: 0.8, y: -0.4, tilt: 0 }] }),
+  air: m("axe.air", 15, [h(5, 1.8, 3.6, 360, 18, 0.7, 0.3)], { heavy: true }),
   skill: m("azure.loose", 18, [], { iframes: 14, heavy: true, hunt: true }),
   art: m("axe.skill", 26, [h(13, 1.6, 4.6, 360, 24, 0.9, 0.4, { quake: true })], { lunge: { t: 2, f: 0.2, up: 0.5 }, iframes: 24, heavy: true, dome: true }),
 };

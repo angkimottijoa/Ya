@@ -9,6 +9,7 @@
 //
 // The models: tools/domain3d.py (black_tear, black_way, black_realm, black_mend, black_cut, black_rift, black_scales), tools/black3d.py (the dragon), tools/flightmove.py black (its way over them and in).
 import { world } from "@minecraft/server";
+import { flash } from "./state.js";
 import { spawn3d, yawOf, Flight } from "./spectacle.js";
 import { motes, blaze, grand } from "./motes.js";
 import { action } from "./living.js";
@@ -113,14 +114,15 @@ const loose = (() => {
 /** How fast (blocks a tick) it goes, `s` along that: it throws itself out, spends it climbing, hangs a moment over them, its head already on them; and falls. */
 const PACE = [[0, 2.5], [14, 2.35], [23, 1.5], [28, 0.95], [35, 0.95], [42, 2.2], [50, 3.2], [58, 3.2], [70, 3.0], [200, 3.0]];
 const loosePace = s => { let i = 1; while (i < PACE.length - 1 && PACE[i][0] < s) i++; const [a, p] = PACE[i - 1], [b, q] = PACE[i], u = Math.max(0, Math.min(1, (s - a) / (b - a))); return p + (q - p) * u * u * (3 - 2 * u); };
-export const COLLAPSE_TICKS = OVER;
+const REIGN = 340;                                                     // (ticks: once they are within, before the dragon ends it, the place is the wielder's: tools/domain3d.py REIGN)
+export const COLLAPSE_TICKS = OVER + REIGN;
 const hush = (p, on) => { try { p.runCommand(on ? "fog @s push bw:black_hush bw_hush" : "fog @s remove bw_hush"); } catch { /* */ } };      // (the light goes out of the day while it lasts)
 world.afterEvents.playerSpawn.subscribe(ev => hush(ev.player, false));
 const TOO_GREAT = e => TITANS.has(e.typeId) || e.typeId === "minecraft:ender_dragon" || e.typeId === "minecraft:player" || rooted(e);      // (they are not to be moved; the cuts find them where they are)
 const veil = (p, c, a, b, d) => { try { p.camera.fade({ fadeColor: c, fadeTime: { fadeInTime: a, holdTime: b, fadeOutTime: d } }); } catch { /* */ } }, BLACK = { red: 0.02, green: 0, blue: 0.05 }, LIGHT = { red: 0.93, green: 0.88, blue: 1 };
 export function blackCollapse(player, st, h, base) {
   const dim = player.dimension, f = face3(player), r = { ...rightOf(f), y: 0 }, o = { ...player.location }, g = onGround(dim, o), live = () => living(player) && player.dimension.id === dim.id;
-  action(player, st, "azure.loose", h.t); st.busyUntil = Math.max(st.busyUntil, h.t + HOME + 6); st.iframeUntil = Math.max(st.iframeUntil ?? 0, h.t + HOME + 30); effect(player, "resistance", SHUTS + 10, 3); plant(player, 22);
+  action(player, st, "azure.loose", h.t); st.busyUntil = Math.max(st.busyUntil, h.t + HOME + 6); st.iframeUntil = Math.max(st.iframeUntil ?? 0, h.t + REIGN + HOME + 30); effect(player, "resistance", REIGN + SHUTS + 10, 3); plant(player, 22);
   // (indoors the scar is drawn in: as far as the wall before them, and the roof, will let it; within, there is room)
   let room = 16; for (let k = 3; k <= room; k++) if (solidAt(dim, { x: g.x + f.x * k, y: g.y + 2.5, z: g.z + f.z * k })) { room = k; break; }
   let roof = 16; for (let y = 4; y <= 16; y++) if (solidAt(dim, { x: g.x, y: g.y + y, z: g.z })) { roof = y; break; }
@@ -129,17 +131,64 @@ export function blackCollapse(player, st, h, base) {
   // (straight down through the air, every one of them, as the great one is)
   const slit = (p, size) => { const d = sub(eye(), p); spawn3d(dim, "black_cut", p, size, { yaw: yawOf({ x: d.x, z: d.z }) + rnd(-20, 20), roll: 90 + rnd(-9, 9) }); };
   let tear = null, gate = null, L = null, run = 0, pace = 0, D = null, W = null, mid = null, way = null, inner = null, k = 0, n = 0, turn = 0, taken = [], stays = []; const drop = e => { try { if (e?.isValid) e.remove(); } catch { /* gone */ } };
-  let struck = false; const STRIKES = 52, loosed = s => { const [a, y, b] = loose(s); return { x: rent.x + (r.x * a - f.x * b) * fit, y: rent.y + y * fit, z: rent.z + (r.z * a - f.z * b) * fit }; };
+  let reign = 0, crackAt = null, blows = 0, prey = null, fly = null, sat = 0; let struck = false; const STRIKES = 52, loosed = s => { const [a, y, b] = loose(s); return { x: rent.x + (r.x * a - f.x * b) * fit, y: rent.y + y * fit, z: rent.z + (r.z * a - f.z * b) * fit }; };
   const foes = () => [...taken, ...stays].filter(alive), here = () => (mid ? foes() : about());
   const beats = []; for (let t = FIRST, gap = 12; t < STILL; t += Math.max(2, Math.round(gap)), gap *= 0.80) beats.push(t);      // (each sooner after the last)
-  const end = () => { W?.home(rent, null); D?.remove(); L?.remove(); drop(gate); drop(inner); drop(way); drop(tear); hush(player, false); };
+  const end = () => { st.domain = null; W?.home(rent, null); D?.remove(); L?.remove(); drop(gate); drop(inner); drop(way); drop(tear); hush(player, false); };
+  /** One of their blows, in there: it finds everything there is, however far; it carries them to whatever is out of reach; it mends them; and to every fourth the dragon answers. */
+  const blow = cur => {
+    if (!live() || cur.isSkill && cur.move.black) return; const F = foes(), l = player.location, late = Math.min(1, reign / REIGN), heavy = cur.move.heavy || cur.isSkill; blows++;
+    const near = [...F].sort((a, b) => Math.hypot(a.location.x - l.x, a.location.z - l.z) - Math.hypot(b.location.x - l.x, b.location.z - l.z)); const e0 = near[0];
+    if (e0 && !cur.isSkill) { const d = sub(e0.location, l), q = Math.hypot(d.x, d.z); if (q > 3.4) try { knock(player, { x: d.x / q, z: d.z / q }, Math.min(3.2, 0.36 * (q - 2)), 0.06); motes(dim, "jb", "smoke", { ...l, y: l.y + 0.9 }, { n: 3, r: 0.6, h: 1.4, size: 0.6, life: 0.6 }); } catch { /* */ } }
+    after(3, () => {
+      if (!live() || !reign) return; for (const e of F) if (alive(e)) h.deal(e, base * (heavy ? 0.2 : 0.11) * (1 + 0.6 * late));
+      const seen = near.filter(e => alive(e) && !stays.includes(e)).slice(0, heavy ? 5 : 3); for (const e of seen) { const p = chest(e); cut(dim, { x: p.x, y: p.y + 0.3, z: p.z }, eye(), (heavy ? 1.25 : 0.8) + 0.4 * late); motes(dim, "jb", "spark", p, { n: 6, sp: 10, size: 0.32, life: 0.5 }); }
+      if (heavy && seen[0]) { const g1 = { ...seen[0].location, y: mid.y }; rift(player, dim, g1, 0.75 + 0.3 * late, 4.5); sfx(player, "bw.el_shatter", 0.7, 0.55); shake(player, 0.45, 0.2); }
+      sfx(player, "bw.clash", 0.4, 0.35 + 0.2 * late);
+      try { const c = player.getComponent("minecraft:health"); c.setCurrentValue(Math.min(c.effectiveMax, c.currentValue + c.effectiveMax * 0.04)); } catch { /* */ }
+    });
+    if (blows % 4 === 0 && e0 && !prey) { prey = e0; sfx(player, "bw.el_roar", 0.7, 0.7); }
+  };
+  /** A tick of it. The dragon goes round over the field by itself: it has a way it is going and can only bend it so fast, so whatever it does is one curve. True when it is over. */
+  const rule = () => {
+    const F = foes(), left = REIGN - reign; reign++;
+    if (reign === 2) { st.domain = { blow }; st.gauge = Math.max(st.gauge, 100); st.busyUntil = now() + 10; effect(player, "speed", REIGN, 1); effect(player, "jump_boost", REIGN, 1); effect(player, "haste", REIGN, 2); flash(st, "bw.skill.blackdragon_domain", now(), 60); for (const e of F) { effect(e, "slowness", REIGN, 2); if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, 26); } catch { /* gone */ } } }
+    if (W && reign % 5 === 0) W.keep(); if (reign % 60 === 0) motes(dim, "jb", "fall", mid, { n: 26, dur: 3, r: 15, h: 12, v: 0.8, size: 0.26, life: 4 });
+    if (F.length || stays.length) sat = 0; else if (++sat > 24 && left > 44) reign = REIGN - 44;                          // (none left: it does not wait)
+    if (reign === 12) { const q = add(crackAt, nrm({ x: mid.x - crackAt.x, y: 0, z: mid.z - crackAt.z }), 0.5); L = new Stream(dim, "bw:black_dragon", { ...q, y: mid.y + 5 }, { size: 0.95, joints: 40, joint: 0.5625, dragon: true }); L.banks = 16; L.gape = 0.9; fly = { v: nrm({ x: mid.x - q.x, y: 0.5, z: mid.z - q.z }), s: 1.5, p: { ...q, y: mid.y + 5 } }; sfx(player, "bw.el_roar", 1, 0.42); shake(player, 0.9, 0.5); }
+    if (L && fly) {
+      const p = fly.p; let to, fast = 1.0, bend = 0.085;
+      if (left < 36) { to = { ...crackAt, y: mid.y + 5 }; const i_ = nrm({ x: crackAt.x - mid.x, y: 0, z: crackAt.z - mid.z }); if (Math.hypot(p.x - to.x, p.z - to.z) < 6) to = add(to, i_, 14); fast = 1.7; bend = 0.16; }      // (back into the crack it came out of)
+      else if (prey && alive(prey)) {
+        to = chest(prey); fast = 1.9; bend = 0.15; const d = Math.hypot(p.x - to.x, p.y - to.y, p.z - to.z);
+        if (d < 2.6) { const g1 = { ...prey.location, y: mid.y }; prey = null; sfx(player, "bw.el_roar", 0.8, 0.8); boom(dim, g1, 0.55, 0.8); shake(player, 0.9, 0.35); grand(dim, "jb", g1, 6); motes(dim, "jb", "rubble", g1, { n: 10, sp: 9, size: 0.38, life: 1.1 }); for (const e of F) if (alive(e) && Math.hypot(e.location.x - g1.x, e.location.z - g1.z) < 4.5) { h.deal(e, base * 0.75); if (!TOO_GREAT(e)) hurl(e, fly.v, 0.5, 0.45); } }
+        else if (d > 5) L.gape = 0.35; else L.gape = 0.95;
+      } else { prey = null; const a = Math.atan2(p.z - mid.z, p.x - mid.x) + 0.55; to = { x: mid.x + 14.5 * Math.cos(a), y: mid.y + 10.5 + 2.2 * Math.sin(reign * 0.045), z: mid.z + 14.5 * Math.sin(a) }; L.gape += (0.15 - L.gape) * 0.08; }
+      const want = nrm(sub(to, p)), dot = Math.max(-1, Math.min(1, want.x * fly.v.x + want.y * fly.v.y + want.z * fly.v.z)), ang = Math.acos(dot), u = ang < 1e-3 ? 1 : Math.min(1, bend / ang); fly.v = nrm({ x: fly.v.x + (want.x - fly.v.x) * u, y: fly.v.y + (want.y - fly.v.y) * u, z: fly.v.z + (want.z - fly.v.z) * u }); if (dot < -0.98) fly.v = nrm({ x: fly.v.x - fly.v.z * 0.1, y: fly.v.y + 0.05, z: fly.v.z + fly.v.x * 0.1 });
+      if (p.y < mid.y + 1.4 && fly.v.y < 0.12) fly.v = nrm({ ...fly.v, y: 0.16 }); fly.s += (fast - fly.s) * 0.12; fly.p = add(p, fly.v, fly.s); L.go(fly.p); if (reign % 3 === 0) motes(dim, "jb", "smoke", L.body(0.1), { n: 1, r: 0.8, h: 0.8, size: 0.7, life: 0.9 });
+    }
+    if (left === 60 || left === 40 || left === 24) { sfx(player, "bw.el_shatter", 0.8, 0.5); shake(player, 0.5, 0.4); motes(dim, "jb", "rubble", mid, { n: 10, sp: 7, size: 0.34, life: 1.1 }); }
+    if (left === 6) veil(player, BLACK, 0.25, 0.1, 0.4);
+    return left <= 0;
+  };
+  /** And then it ends it: they stand where they came in, those who are left before them, and nothing moves. */
+  const finish = () => {
+    st.domain = null; st.gauge = Math.min(st.gauge, 20); prey = null; L?.remove(); L = null; st.cur = null; st.busyUntil = now() + HOME - IN + 6; plant(player, OUT - IN); action(player, st, "azure.loose", now());
+    if (W) { try { player.teleport(mid, { keepVelocity: false, facingLocation: add({ ...mid, y: mid.y + 1.6 }, f, 10) }); } catch { /* */ } taken.filter(alive).forEach((e, i) => { const a = Math.atan2(f.z, f.x) + (i % 2 ? 1 : -1) * (0.18 + 0.33 * Math.floor(i / 2 % 4)), q = 9.6 + 2.2 * (i % 3) - 0.4 * Math.floor(i / 8); try { e.teleport({ x: mid.x + q * Math.cos(a), y: mid.y, z: mid.z + q * Math.sin(a) }, { keepVelocity: false }); } catch { /* gone */ } }); }
+    for (const e of taken) if (alive(e)) { if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, OUT - IN + 4); } catch { /* gone */ } else effect(e, "slowness", OUT - IN, 3); }
+    D = new Flight(dim, "black", mid, f, 1); sfx(player, "bw.clash", 1, 0.2);
+  };
   const step = () => {
-    if (!live()) { end(); return; } k++;
+    if (!live()) { end(); return; }
+    if (reign > 0) {                                                  // the place is theirs
+      if (rule()) { reign = 0; finish(); } after(1, step); return;
+    }
+    k++;
     if (k === LINE) {                                                 // one stroke, straight down: and there it is, from the sky to the ground
-      tear = spawn3d(dim, "black_tear", rent, 4 * fit, { yaw: yawOf({ x: -f.x, z: -f.z }), life: 14, keep: true }); slit({ ...add(g, f, 4.5 * fit), y: g.y + 2.6 * fit }, 1.5 * fit); after(1, () => { if (live()) slit({ ...add(g, f, 9.5 * fit), y: g.y + 5 * fit }, 2.3 * fit); });
+      tear = spawn3d(dim, "black_tear", rent, 4 * fit, { yaw: yawOf({ x: -f.x, z: -f.z }), life: 32, keep: true }); slit({ ...add(g, f, 4.5 * fit), y: g.y + 2.6 * fit }, 1.5 * fit); after(1, () => { if (live()) slit({ ...add(g, f, 9.5 * fit), y: g.y + 5 * fit }, 2.3 * fit); });
       sfx(player, "bw.swing_heavy", 1, 0.5); sfx(player, "bw.clash", 1, 0.22); sfx(player, "bw.el_shatter", 1, 0.45); shake(player, 1.1, 0.35); hush(player, true); veil(player, BLACK, 0, 0.04, 0.25);
       grand(dim, "jb", rent, 8 * fit); for (const q of [4, 8, 12]) motes(dim, "jb", "rubble", onGround(dim, add(g, f, q * fit), 7), { n: 7, sp: 8, size: 0.36, life: 1 });
-      for (const e of about()) { h.deal(e, base * 0.8); effect(e, "weakness", SHUTS, 2); }
+      for (const e of about()) { h.deal(e, base * 0.8); effect(e, "weakness", REIGN + SHUTS, 2); }
     }
     if (k > LINE + 5 && k < IN) {                                     // everything is drawn into it; and they after it
       const pull = Math.min(1, (k - LINE - 5) / 16); if (k % 2 === 0) for (const e of about()) { if (TOO_GREAT(e)) continue; const d = sub(heart, e.location), l = Math.hypot(d.x, d.z) || 1; try { hurl(e, { x: d.x / l, z: d.z / l }, l < 1.4 ? 0.02 : Math.min(1.7, (0.35 + l * 0.09) * pull), l < 5 ? Math.max(-0.1, Math.min(0.36, (d.y + 1) * 0.16)) : 0.09); } catch { /* gone */ } }
@@ -153,11 +202,10 @@ export function blackCollapse(player, st, h, base) {
       const foot = i => { const a = i * 2.4, q = 1.2 + 0.4 * (i % 5), p = onGround(dim, { x: rent.x - f.x * 2.5 * fit + q * Math.cos(a), y: rent.y + 0.5, z: rent.z - f.z * 2.5 * fit + q * Math.sin(a) }, 5); return solidAt(dim, { ...p, y: p.y + 0.5 }) || solidAt(dim, { ...p, y: p.y + 1.5 }) || !solidAt(dim, { ...p, y: p.y - 0.5 }) ? null : p; };
       let i = 0; for (const e of F) { if (W && !TOO_GREAT(e) && taken.length < 24 && W.take(e, spot(i), foot(i) ?? { ...e.location })) { taken.push(e); i++; } else if (W) stays.push(e); else taken.push(e); }
       if (W) W.take(player, mid, o, { facingLocation: add({ ...mid, y: mid.y + 1.6 }, f, 10) }); else if (Math.hypot(player.location.x - o.x, player.location.z - o.z) > 2) try { player.teleport(o, { keepVelocity: false }); } catch { /* */ }
-      inner = spawn3d(dim, "black_realm", mid, 9, { yaw: yawOf(f), life: 9, keep: true }); way = spawn3d(dim, "black_way", add(mid, f, 15.5), 4, { yaw: yawOf({ x: -f.x, z: -f.z }), life: 9, keep: true }); plant(player, 30); effect(player, "night_vision", OUT - IN + 230, 0);
-      for (const e of taken) if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, OUT - k + 4); } catch { /* gone */ } else effect(e, "slowness", OUT - k, 3);
-      const w = add(add({ ...mid }, r, GATE[0]), f, GATE[1]), i_ = nrm({ x: mid.x - w.x, y: 0, z: mid.z - w.z }); gate = spawn3d(dim, "black_tear", w, 2.7, { yaw: yawOf(i_), life: 7, keep: true });      // (its wall cracks from top to bottom, and it is there that the dragon comes from)
+      inner = spawn3d(dim, "black_realm", mid, 9, { yaw: yawOf(f), life: 26, keep: true }); way = spawn3d(dim, "black_way", add(mid, f, 15.5), 4, { yaw: yawOf({ x: -f.x, z: -f.z }), life: 26, keep: true }); plant(player, 12); effect(player, "night_vision", REIGN + OUT - IN + 230, 0);
+      const w = add(add({ ...mid }, r, GATE[0]), f, GATE[1]), i_ = nrm({ x: mid.x - w.x, y: 0, z: mid.z - w.z }); gate = spawn3d(dim, "black_tear", w, 2.7, { yaw: yawOf(i_), life: 24, keep: true });      // (its wall cracks from top to bottom, and it is there that the dragon comes from)
       after(10, () => { if (!mid || !live()) return; const q = add(w, i_, 2); grand(dim, "jb", { ...q, y: q.y + 5 }, 7); motes(dim, "jb", "rubble", q, { n: 14, sp: 9, size: 0.42, life: 1.2 }); spawn3d(dim, "black_scales", { ...q, y: q.y + 5 }, 1.5, { yaw: rnd(0, 360) }); sfx(player, "bw.el_shatter", 1, 0.35); shake(player, 0.9, 0.5); });
-      D = new Flight(dim, "black", mid, f, 1); motes(dim, "jb", "fall", mid, { n: 40, dur: 4, r: 14, h: 12, v: 0.8, size: 0.26, life: 4 });
+      motes(dim, "jb", "fall", mid, { n: 40, dur: 6, r: 14, h: 12, v: 0.8, size: 0.26, life: 4 }); crackAt = w; reign = 1; after(1, step); return;
     }
     if (W && k > IN && k < OUT + 8 && k % 5 === 0) W.keep();
     if (k === IN + 10) sfx(player, "bw.el_roar", 0.9, 0.3);

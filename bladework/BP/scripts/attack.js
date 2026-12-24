@@ -15,7 +15,8 @@ import { flowRelease } from "./flow.js";
 import { azureDescent } from "./descent.js";
 import { rexArt, rexFall, bloodDrink } from "./rex.js";
 import { shellBash, serpentHunt, shellDome, tortoiseFall } from "./hyeonmu.js";
-import { blackSever, blackHunt, blackCollapse } from "./heukryong.js";
+import { ends, finishing } from "./blows.js";
+import { COLLAPSE_TICKS, blackSever, blackHunt, blackCollapse } from "./heukryong.js";
 import { qiCut } from "./qi.js";
 import { FEEL, softTarget, retarget, aimFacing, isLate, lateCue, pullingBack, expose, exposeTicks, isExposed, seedsOf, addSeeds, takeSeeds, safeSpot, headroom,
   canL4, shownTier, freezeTicks, impact, safeKnock, finisherCamera, dropCamera, guardFinisher, rank } from "./feel.js";
@@ -598,7 +599,7 @@ export function startDescent(player, st, w, t) {
   const cls = CLASSES[w.cls]; if (!cls?.descent || t < st.busyUntil || t < st.stunUntil || t < (st.descentUntil ?? 0) || (!st.free && st.gauge < cls.cost)) return false;
   if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;
   if (cls.rex) { flash(st, `bw.skill.${w.cls}_fall`, t, 40); rexFall(player, st, w.cls, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
-  if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 292; blackCollapse(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
+  if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 26 + COLLAPSE_TICKS; blackCollapse(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
   const tortoise = cls.descent === "tortoise"; flash(st, tortoise ? "bw.skill.tortoise_fall" : "bw.skill.azure_descent", t, 40);
   (tortoise ? tortoiseFall : azureDescent)(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true;
 }
@@ -631,9 +632,9 @@ export function startAttack(player, st, w) {
   const frenzy = !!picked.frenzy;
   if (frenzy) st.flurryUntil = t + 12;
   const cur = { ...picked, w, start: t, isSkill: !!picked.isSkill, marked: new Map(), worn: false, frenzy, from: { ...player.location } };
-  st.cur = cur; st.attackTick = t; st.lastCombat = t;
+  st.cur = cur; st.attackTick = t; st.lastCombat = t; st.domain?.blow(cur);      // (in the Black Dragon's own space every blow reaches everything: heukryong.js)
   // the Vermilion Bird burning on them (jujak.js): every blow comes quick as a flurry
-  const dur = frenzy ? CFG.FRENZY_TICKS : (blazing(player.id) && !cur.isSkill) ? Math.max(3, Math.ceil(move.dur * 0.4)) : move.dur;
+  const dur = frenzy ? CFG.FRENZY_TICKS : (blazing(player.id) && !cur.isSkill) ? Math.max(3, Math.ceil(move.dur * 0.4)) : (st.domain && !cur.isSkill) ? Math.max(4, Math.ceil(move.dur * 0.6)) : move.dur;
   const quick = !frenzy && dur < move.dur;
   cur.dur = dur;
   st.busyUntil = t + dur;
@@ -650,11 +651,12 @@ export function startAttack(player, st, w) {
   if (w.qi && !move.vfx?.length) move.hits.forEach(hit => after(Math.max(1, hit.t - 1), () => {     // (a qi sword's move with no stroke of its own: a cut from the blow)
     if (alive(player) && st.cur === cur) qiCut(player, cur, hit, elementHelp(player, cur, t));
   }));
-  if ((w.el === "azure" || w.el === "ember") && !cur.exec && !cur.isSkill && (move.heavy || /\.air$/.test(move.anim)) && move.hits.length) after(move.hits.at(-1).t, () => {   // (a divine beast's heavy blow breaks over the ground)
+  if ((w.el === "azure" || w.el === "ember") && !cur.exec && !cur.isSkill && !ends(CLASSES[w.cls], w.cls, move) && (move.heavy || /\.air$/.test(move.anim)) && move.hits.length) after(move.hits.at(-1).t, () => {   // (a divine beast's heavy blow breaks over the ground)
     if (!alive(player) || st.cur !== cur) return;
     const o = player.location, f = facing(player); let y = o.y; try { for (let k = 0; k < 4 && dimAir(player.dimension, o.x + f.x * 2, y - 0.1, o.z + f.z * 2); k++) y--; } catch { /* unloaded */ }
     beastShock(player.dimension, w.el, { x: o.x + f.x * 2, y: Math.floor(y + 0.01) , z: o.z + f.z * 2 }, 3, player.id, player);
   });
+  if (ends(CLASSES[w.cls], w.cls, move) && move.hits.length && !cur.isSkill && !cur.exec && !frenzy && !blazing(player.id)) after(Math.max(1, move.hits.at(-1).t - (quick ? 2 : 0)), () => { if (alive(player) && st.cur === cur) finishing(player, w.cls); });      // (what the last blow of a chain throws up: blows.js)
   if (move.claws) move.claws.forEach((c, i) => after(c.t, () => {          // (the White Tiger's Axe: 3D claw marks, not sword-qi)
     if (alive(player) && st.cur === cur) tigerClaw(player, null, c.dist ?? 2.6, { ang: c.ang, size: c.size, y: c.y, quiet: i > 0 && move.claws[i - 1].t === c.t });
   }));

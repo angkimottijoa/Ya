@@ -86,15 +86,16 @@ def scar(SLASH, TORN, SHUT, tear=False, mend=False, way=False):
         mo[b] = {"position": [0, f"-9 + 9 * {up(t0, t0 + 0.2, 0.35)} - 14 * {ease(SHUT + 0.7 + 0.02 * k, SHUT + 1.6)}", 0], "scale": f"({T} > {t0:.2f} ? 1 : 0.001)"}
     return mo
 
-@model("black_tear", 14.0, BK, lit=LIT)
+@model("black_tear", 32.0, BK, lit=LIT)
 def black_tear(): return scar(0.02, 0.35, 90, tear=True)
 @model("black_mend", 2.3, BK, lit=LIT)
 def black_mend(): return scar(-9, -8, 0.30, mend=True)
-@model("black_way", 9.0, BK, lit=LIT)
-def black_way(): return scar(0.02, 5.55, 90, way=True)
+@model("black_way", 26.0, BK, lit=LIT)
+def black_way(): return scar(0.02, 22.55, 90, way=True)
 
-R = 48.0; BREAKS = 5.55
-@model("black_realm", 9.0, BK, lit=LIT)
+REIGN = 17.0                                                            # (seconds the wielder has it to themselves: heukryong.js REIGN)
+R = 48.0; BREAKS = 5.55 + REIGN
+@model("black_realm", 9.0 + REIGN, BK, lit=LIT)
 def black_realm():
     """Where the scar leads: the Black Dragon's own space (heukryong.js: size 9; twenty-seven blocks to the wall of it). Its scales stand over it on every side, course upon course, and the ground is the same black, lapping
     outward; broken stones lean about the edge; splinters hang in the air and turn. There is no light but what the cracks let in, and at BREAKS they run through all of it."""
