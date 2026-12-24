@@ -210,15 +210,19 @@ def ember_galaxy():
     mo[disc] = {"rotation": [seq((0.0, 6), (0.95, 50), (5.2, 56)), 0, seq((0.0, 0), (1.0, -13), (5.2, -9))], "position": [0, seq((0.0, -34), (0.9, 0), (5.2, 5)), 0]}
     edges = (0, 9, 19, 30, 42, 80); spin = (74, 58, 47, 39, 33)
     for k in range(5):                                               # (flung out, the outer part of it last and farthest; and it never quite stops opening)
-        b = bone(f"w{k}", "disc", O); t0 = 0.0 + 0.05 * k; g = f"{seq((t0, 0.04), (t0 + 0.34, 0.96), (t0 + 0.6, 0.92), (5.2, 1.04))}"; mo[b] = {"rotation": [0, f"-{spin[k]} * {T} - 150 * (1 - math.exp(-3 * {T}))", 0], "scale": [g, seq((t0, 0.3), (t0 + 0.3, 2.2), (t0 + 0.9, 1.0)), g]}
+        b = bone(f"w{k}", "disc", O); t0 = 0.0 + 0.05 * k; g = f"{seq((t0, 0.04), (t0 + 0.34, 0.96), (t0 + 0.6, 0.92), (5.2, 1.04))}"; mo[b] = {"rotation": [0, f"-{spin[k]} * {T} - 150 * (1 - math.exp(-3 * {T}))", 0], "scale": [g, seq((t0, 0.3), (t0 + 0.3, 1.5), (t0 + 0.9, 1.0)), g]}
     ring = lambda q: f"w{next(k for k in range(5) if q < edges[k + 1])}"
     shade = lambda q: "white" if q < 11 else "gold" if q < 29 else "orange" if q < 47 else "red" if q < 61 else "deep"
     dim_ = {"white": "gold", "gold": "orange", "orange": "red", "red": "deep", "deep": "deep"}; bright = {"white": "white", "gold": "white", "orange": "gold", "red": "orange", "deep": "red"}
     pos = lambda q, a, y=0.0: O + V_(math.sin(a) * q, y, math.cos(a) * q); turn = lambda q: 1.62 * math.log(max(q, 5) / 5)
-    # its heart: a flattened ball of white heat
-    for i in range(7):
-        v = -math.pi / 2 + math.pi * (i + 0.5) / 7; n = max(4, round(13 * math.cos(v)))
-        for j in range(n): a = 2 * math.pi * (j + 0.5 * (i % 2)) / n; o = V_(math.cos(v) * math.sin(a), math.sin(v), math.cos(v) * math.cos(a)); box("w0", O + o * 8.2 * A(1, 0.62, 1), (4.8, 3.6, 4.8), yaw(math.degrees(a)), "white" if abs(o[1]) > 0.3 else "gold")
+    # its heart: strokes of white heat, wound close about one another and drawn out into the arms, with no edge to it anywhere; and thin flames that stand off it above and below
+    for k in range(120):
+        v = math.asin(max(-0.97, min(0.97, -1 + 2 * (k + 0.5) / 120))); a = k * 2.39996; o = V_(math.cos(v) * math.sin(a), math.sin(v), math.cos(v) * math.cos(a)); t = V_(math.cos(a), 0, -math.sin(a)); h = r.uniform(0.72, 1.0)
+        for i in range(4):                                           # (round it, and a little outward and down to the level of the arms as it goes)
+            u = i / 4; a1, a2 = a + 0.95 * u, a + 0.95 * (u + 0.27); v1, v2 = v * (1 - 0.35 * u), v * (1 - 0.35 * (u + 0.27)); g1, g2 = h * (1 + 0.42 * u * u), h * (1 + 0.42 * (u + 0.27) ** 2); at_ = lambda a, v, g: O + V_(math.cos(v) * math.sin(a), math.sin(v) * 0.58, math.cos(v) * math.cos(a)) * 8.6 * g
+            p, q_ = at_(a1, v1, g1), at_(a2, v2, g2); d = q_ - p; box("w0", (p + q_) / 2, ((2.6, 2.4, 1.7, 0.7)[i] * (0.7 + 0.5 * h), 1.1, float(np.linalg.norm(d)) * 1.1), D.frame_of(D.unit(d), o), ("white", "white", "gold", "orange")[i] if k % 4 else ("gold", "white", "white", "gold")[i])
+    for k in range(26):
+        a = k * 2.4; sg = 1 if k % 2 else -1; o = V_(math.sin(a), 0, math.cos(a)); lick("w0", O + o * 4.5 + UP * sg * 2.5, o * 0.75 + V_(o[2], 0, -o[0]) * 0.8 + UP * sg * r.uniform(0.35, 0.8), V_(o[2], 0, -o[0]), r.uniform(9, 17), r.uniform(1.4, 2.4), ("white", "gold", "orange", "red"), r, n=6, curl=34, wave=10, core=("white", "white", "gold"), wisps=0, k=1)
     # its arms: each of many strands, that run side by side, part and close again, bright to the inner side of the bend
     for arm, (a0, wide, last, N_) in enumerate(((0.0, 1.0, 64, 11), (math.pi, 1.0, 64, 11), (math.pi / 2 + 0.25, 0.55, 50, 6), (3 * math.pi / 2 + 0.1, 0.55, 54, 6))):
         for k in range(N_):
