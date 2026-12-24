@@ -14,6 +14,7 @@ REX = {"tide_crest": (1.85, 2.5), "tide_trident": (1.75, 2.42), "ice_prison": (3
        "abyss_maw": (2.35, 3.0), "drake_sigil": (1.85, 2.6), "drake_cleft": (1.6, 2.5), "tide_crown": (1.0, 1.85), "levi_crown": (1.0, 1.85)}
 REX.update({"black_hole": (2.02, 2.58), "galaxy": (2.7, 3.38), "whale": (1.7, 2.38), "lotus": (1.95, 2.78), "clock": (1.75, 2.58), "jade_spires": (1.3, 1.88), "shell_dome": (4.8, 5.58), "shell_shock": (0.62, 1.38)})      # (the qi swords' own, and the Black Tortoise's)
 WHEN.update(REX); WHEN["tiger_art"] = (5.62, 6.38)      # (tools/tigermove.py GONE)
+WHEN.update({"dragon_falls": (3.85, 4.7)})      # (tools/gods3d.py)
 WHEN.update({"azure_break": (0.55, 1.1), "tiger_rend": (0.55, 1.1), "ember_fan": (0.45, 1.05), "jade_bite": (0.58, 1.1), "black_shatter": (0.42, 1.0)})      # (tools/blow3d.py)
 WHEN.update({"great_wave": (2.5, 3.75), "tiger_ridge": (2.1, 3.0), "ember_sun": (1.82, 2.5)})      # (tools/colossus3d.py)
 BIRDS = ("phoenix", "phoenix_chick")
@@ -29,6 +30,7 @@ OWN = {"tide": edge("fffbee", "f8f4e2", "cdeee6", "6cccdc", "2a9cc8"), "ice": ed
 OWN.update({"black_hole": edge("ffffff", "d8c4ff", "9a6cf0", "4a24a0", "12062c"), "galaxy": OWN["star"], "whale": SPRAY, "lotus": OWN["ice"], "clock": OWN["judge"], "jade": OWN["black"], "shell": OWN["black"]})
 def expr(name): return "variable.burn = query.property('bw:burn');" if name in CALLED else "variable.burn = math.clamp((query.life_time - %.2f) / %.2f, 0, 1);" % (WHEN[name][0], WHEN[name][1] - WHEN[name][0])
 
+OWN.update({"azure": SPRAY, "dragon": SPRAY})      # (whatever is of water goes as spray)
 def order(name, V):
     """What burns first (0) and last (1), by where it stands."""
     lo, hi = V.min(0), V.max(0); mid = (lo + hi) / 2

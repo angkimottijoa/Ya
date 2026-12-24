@@ -26,14 +26,10 @@ def soft(o, w, step=0.1):
 
 # ---------------------------------------------------------------- the two flights. Blocks; x to the wielder's right, y up, z the way they face
 def azure():
-    """Middle: the middle of the ring it flies, 2.5 beyond the field's (descent.js hub), on the ground."""
-    size, rnd, top, bulk = 1.35, 12.1, 21.0, 2.16; by = 2.1 * bulk + 0.4; near0 = -math.pi / 2; SP, CL = 3.9, 3.5; a0 = near0 - SP * 0.72; rise = a0 - 0.45; sm = lambda x: (lambda q: q * q * (3 - 2 * q))(max(0, min(1, x)))
-    on = lambda a, q, y: V(-math.cos(a) * q, y, math.sin(a) * q); foot = on(rise - 0.12, rnd * 1.34, 0)
-    P = [foot + V(0, y, 0) for y in (-52, -40, -28, -18, -9)] + [foot, on(rise, rnd * 1.24, top * 0.5), on(a0 - 0.42, rnd * 1.1, top * 0.88)]; out = len(P) - 3
-    n = 13; P += [on(a0 + SP * u, rnd, top - 1 + (by - top + 1) * sm(u * 1.28) + (6 * (u - 0.8) if u > 0.8 else 0)) for u in np.arange(n + 1) / n]; m = 6; P += [on(a0 + SP + CL * u, rnd, by + 1.2 + (top + 3 - by) * sm(u * 1.02)) for u in np.arange(1, m + 1) / m]
-    last = P[-1]; g = V(0, 0, -2.5); d = unit((g - last) * [1, 0, 1]); T = top + 3; rr = 4.6 * bulk; at = lambda b, y: V(g[0] - d[0] * b, y, g[2] - d[2] * b); a1 = a0 + SP + CL
-    P += [on(a1 + 0.42, rnd * 0.98, top + 5.0), on(a1 + 0.86, rnd * 0.80, top + 6.4)]; e = P[-1]; d = unit((g - e) * [1, 0, 1]); w = V(-d[2], 0, d[0]); P += [at(3.4, T + 4.4), at(0.6, T - 2), at(0, T - 10), at(0, 4), at(0, -8), at(0, -22), at(0, -38), at(0, -54), at(0, -74), at(0, -90)]
-    return dict(name="azure_flight", size=size, joints=40, seg=9.0, path=P, line=2.2, speed=lambda s, y, S: None, under=foot, ground=g, a=(1.7, 19.0), lash=1.7)
+    """Middle: where the foes are drawn together (descent.js c), on the ground; the falls stand 12 beyond it. Up out of their pool to the right, across them and back, climbing; over the brink, and head first down through the middle."""
+    size = 1.35; foot = V(9.0, 0, 6.6)
+    P = [foot + V(-0.6, y, 0) for y in (-54, -42, -30, -19, -9)] + [foot, V(9.6, 5.5, 6.7), V(6.4, 10.2, 6.9), V(0.4, 12.6, 7.1), V(-6.0, 14.4, 7.2), V(-9.6, 18.6, 7.0), V(-8.0, 23.4, 6.6), V(-3.4, 26.4, 5.6), V(0.2, 26.8, 3.0), V(0.9, 24.4, 0.8), V(0.3, 19.0, 0.1), V(0, 11, 0)] + [V(0, y, 0) for y in (3, -6, -16, -28, -42, -58, -76, -92)]
+    return dict(name="azure_flight", size=size, joints=40, seg=9.0, path=P, line=1.7, speed=lambda s, y, S: None, under=foot, ground=V(0, 0, 0), a=(1.2, 17.0), lash=1.25)
 def serpent():
     """Middle: where the wielder stands, on the ground."""
     size, R_, Q = 2.6, 8.0, 6.3; a0 = math.pi / 2 + 0.9; mid, E = V(0, 0, 12), V(0, 9.8, 21); on = lambda a, q, y, c=mid: c + V(-math.cos(a) * q, y, math.sin(a) * q); st = on(a0 - 0.5, R_, 0)
@@ -62,7 +58,7 @@ def solve(which, fps=30):
     if which == "serpent": near = np.linalg.norm(base - V(0, 9.8, 21), axis=1) < 8.6; flat = flat * (1 - np.convolve(np.pad(near.astype(float), 50, "edge"), np.ones(101) / 101, "valid")) * (1 - np.clip(base[:, 1] / 9, 0, 1))      # (on the ground it goes as a snake goes; in the air, as it is carried)
     if which != "serpent": flat = np.convolve(np.pad(np.clip(1.15 - 1.25 * np.abs(tan[:, 1]) ** 2, 0.5, 1), 60, "edge"), np.ones(121) / 121, "valid") * ss((S - s_up + 14) / 12) * (1 + 0.05 * ss((S - s_in + 40) / 26))      # (it swims all the way, up and down too, though less)
     hz = np.cross(tan, V(0, 1, 0)); side = carried(tan, hz, 0.05 * np.clip(1 - (np.abs(tan[:, 1]) / 0.85) ** 4, 0, 1), int(np.nonzero((np.abs(tan[:, 1]) < 0.5) & (S > s_up))[0][0])); nrm_ = np.cross(side, tan); sw = A * flat * np.sin(S * TAU / lam); rise = 0.5 * A * flat * np.sin(S * TAU / (lam * 0.83) + 1)
-    if which == "azure": k_ = (S > s_up + 25) & (S < s_in - 50); low = S[k_][base[k_, 1].argmin()]; sw = sw * (1 - 0.32 * np.exp(-((S - low) / 11) ** 2)); rise = rise * (1 - 0.9 * np.exp(-((S - low - 9) / 15) ** 4))      # (low and fast it holds itself steadier, and the climb out is one sweep)
+    if which == "azure": over = 1 - 0.45 * ss((S - s_in + 34) / 12); sw = sw * over; rise = rise * over      # (over the brink and down it goes as one thing)
     if which == "black": sw = sw * (1 - 0.88 * np.exp(-(np.linalg.norm(base - V(0.1, 8.9, -6.5), axis=1) / 7.5) ** 4) * (S > s_up + 30))      # (drawn back, it goes straight back, not aside)
     way = soft(base + side * sw[:, None] + nrm_ * rise[:, None], 0.8, step); m = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))]); q = np.arange(0, m[-1], step); way = np.stack([np.interp(q, m, way[:, k]) for k in range(3)], 1); n = len(way); S = np.arange(n) * step
     above = np.nonzero(way[:, 1] > 0)[0]; s_up, s_in = S[above[0]], S[above[-1]]; s_up = S[np.linalg.norm(way - F["gate"], axis=1).argmin()] if "gate" in F else s_up; tan = np.gradient(way, step, axis=0); tan /= np.linalg.norm(tan, axis=1)[:, None]; at = lambda s: np.array([np.interp(s, S, way[:, k]) for k in range(3)])
