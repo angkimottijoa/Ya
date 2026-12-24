@@ -427,6 +427,8 @@ def emit(jointed):
                 else:
                     root["rotation"] = [0, "query.target_y_rotation", 0]
             bones["root"] = root
+        if a.get("empty"):   # (what they hold is out of their hand for a while)
+            t0, t1 = a["empty"]; bones["rightItem"]["scale"] = {"0.0": [1, 1, 1], tkey(t0): [1, 1, 1], tkey(t0 + 0.02): [0, 0, 0], tkey(t1 - 0.02): [0, 0, 0], tkey(t1): [1, 1, 1], tkey(a["length"]): [1, 1, 1]}
         out_all[f"animation.bw.{name}"] = out
     out_all["animation.bw.none"] = {"loop": True, "animation_length": 1, "bones": {"rightItem": {"rotation": [0, 0, 0]}}}
     return {"format_version": "1.8.0", "animations": out_all}

@@ -26,10 +26,11 @@ def soft(o, w, step=0.1):
 
 # ---------------------------------------------------------------- the two flights. Blocks; x to the wielder's right, y up, z the way they face
 def azure():
-    """Middle: where the foes are drawn together (descent.js c), on the ground; the falls stand 12 beyond it. Up out of their pool to the right, across them and back, climbing; over the brink, and head first down through the middle."""
-    size = 1.35; foot = V(9.0, 0, 6.6)
-    P = [foot + V(-0.6, y, 0) for y in (-54, -42, -30, -19, -9)] + [foot, V(9.6, 5.5, 6.7), V(6.4, 10.2, 6.9), V(0.4, 12.6, 7.1), V(-6.0, 14.4, 7.2), V(-9.6, 18.6, 7.0), V(-8.0, 23.4, 6.6), V(-3.4, 26.4, 5.6), V(0.2, 26.8, 3.0), V(0.9, 24.4, 0.8), V(0.3, 19.0, 0.1), V(0, 11, 0)] + [V(0, y, 0) for y in (3, -6, -16, -28, -42, -58, -76, -92)]
-    return dict(name="azure_flight", size=size, joints=40, seg=9.0, path=P, line=1.7, speed=lambda s, y, S: None, under=foot, ground=V(0, 0, 0), a=(1.2, 17.0), lash=1.25)
+    """Middle: where the foes are, on the ground (azure.js); the wielder is some nine blocks short of it, in the air. Out of the cloud, high up beyond the field to the left; down across it in one sweep, low over their heads, to the right;
+    round behind the wielder, climbing; over the top of its arch, above the field: and head first down through the middle, the wielder with it."""
+    size = 1.35; st = V(-19.0, 33.0, 21.0); o_ = unit(V(-0.42, 0.80, 0.42))
+    P = [st + o_ * d for d in (62, 50, 39, 28, 18, 8)] + [st, V(-12.0, 22.6, 17.0), V(-2.8, 14.0, 13.8), V(6.6, 9.6, 8.4), V(12.0, 8.8, 0.6), V(11.4, 11.4, -7.2), V(6.0, 16.4, -10.6), V(-0.4, 21.6, -9.2), V(-3.2, 25.4, -4.6), V(-1.4, 26.4, -0.2), V(0.4, 22.6, 1.2), V(0.2, 15.0, 0.1), V(0, 8, 0)] + [V(0, y, 0) for y in (1, -7, -16, -28, -42, -58, -76)]
+    return dict(name="azure_flight", size=size, joints=40, seg=9.0, path=P, line=1.7, gate=st, under=V(-19, 0, 21), ground=V(0, 0, 0), a=(1.1, 17.0), lash=1.2)
 def serpent():
     """Middle: where the wielder stands, on the ground. Up out of the ground on the right, once and a half round the field inside the columns that shut it in (tools/gods3d.py basalt_pen), climbing; then over in one arch and straight
     down through the middle."""
@@ -62,7 +63,7 @@ def solve(which, fps=30):
     above = np.nonzero(way[:, 1] > 0)[0]; s_up, s_in = S[above[0]], S[above[-1]]; s_up = S[np.linalg.norm(way - F["gate"], axis=1).argmin()] if "gate" in F else s_up; tan = np.gradient(way, step, axis=0); tan /= np.linalg.norm(tan, axis=1)[:, None]; at = lambda s: np.array([np.interp(s, S, way[:, k]) for k in range(3)])
     # how fast (blocks a second), told along the way; then the clock
     if which == "azure":
-        y_ = np.convolve(np.pad(way[:, 1], 50, "edge"), np.ones(101) / 101, "valid"); v = np.sqrt(np.clip(740 - 24 * (np.maximum(y_, 0) - 4), 185, 760)) * (1 + 0.62 * ss((S - s_in + 30) / 30)) + 1.2 * np.sin(S * 2 * TAU / lam)      # (what it gains going down it spends going up: a heavy thing; a stroke to either side, and a surge with each; and it throws itself into the dive)
+        y_ = np.convolve(np.pad(way[:, 1], 50, "edge"), np.ones(101) / 101, "valid"); v = np.sqrt(np.clip(1080 - 24 * (np.maximum(y_, 0) - 4), 430, 1080)) * (1 + 0.62 * ss((S - s_in + 30) / 30)) + 1.2 * np.sin(S * 2 * TAU / lam)      # (what it gains going down it spends going up: a heavy thing; a stroke to either side, and a surge with each; and it throws itself into the dive)
         v = np.convolve(np.pad(v, 60, "edge"), np.ones(121) / 121, "valid"); t_ = np.concatenate([[0], np.cumsum(step / ((v[1:] + v[:-1]) / 2))]); s0 = s_up - 1.0; t_ -= np.interp(s0, S, t_); LIFE = float(np.interp(s_in + L + 3, S, t_)); T = np.arange(0, LIFE + 1e-6, 1 / fps); s = np.interp(T, t_, S)
     elif which == "black":                                           # (heukryong.js keeps the time: it begins at tick 8; it hangs behind them from 60 to 102, and is through the line at 120)
         tk = lambda k: (k - 8) / 20; back = np.nonzero((S > s_up + 40) & (way[:, 2] > -6.3) & (np.abs(way[:, 0]) < 2.5))[0]; h0 = S[back[0]]; wall = S[np.nonzero((S > h0) & (way[:, 2] > 14.6))[0][0]]

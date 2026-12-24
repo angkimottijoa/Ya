@@ -544,8 +544,7 @@ def build_elemental(DUR):
     # the whole body turning and tumbling with it; then the point swept down as the coil is driven into the ground.
     import coilpose
     anim("azure.coil", coilpose.keys(P, to_rig, STANCE["spear"]))
-    # the same art as it is now (flow.js): the wielder is free to run, so the clip is their upper body alone (FREE_LEGS) - the
-    # spear wheeling in figures of eight, right over left, overhead and round, for as long as the water turns
+    # (the spear wheeling in figures of eight)
     fl_r = P(S, ra=HS(-128, 34), rf=-22, la=[-30, 0, -46], lf=-30, **torso(-42, 6)); fl_l = P(S, ra=HS(-10, -8), rf=-42, la=[24, 0, -40], lf=-30, **torso(42, 2)); fl_u = P(S, ra=[-172, 0, 24], rf=-26, it=[40, 0, 0], la=[-60, 0, -70], lf=-24, **torso(6, -10)); fl_d = P(S, ra=HS(-58, 60), rf=-14, la=[10, 0, -54], lf=-20, **torso(-14, 12))
     k = [(0, S)]
     for i in range(5): k += [(0.14 + 1.2 * i, fl_u), (0.36 + 1.2 * i, fl_r), (0.62 + 1.2 * i, fl_d), (0.86 + 1.2 * i, fl_l), (1.12 + 1.2 * i, P(fl_u, **torso(-8, -8)))]
@@ -553,6 +552,22 @@ def build_elemental(DUR):
     # letting the dragon go (and calling it down): the spear drawn back and up, then thrown out at arm's length and held there
     go = P(S, ra=[-86, 0, 0], rf=-6, it=[90, 0, 0], la=[-44, 0, -30], lf=-20, **torso(-34, 12))
     anim("azure.loose", [(0, fl_u), (0.12, P(S, ra=[-150, 0, 26], rf=-60, it=[60, 0, 0], la=[-70, 0, -24], lf=-20, **torso(36, -10))), (0.24, go), (0.62, P(go, **torso(-36, 13))), (0.9, S)])
+    # 해일참 (azure.js): wound up low to the left, and the sea swept across to the right with the whole body behind it; round on into the wind-up of the next, and back, wider; the spear goes up over the head with
+    # both arms, the weight on the back foot - and down and out: they lean after it, and keep it out there while the breaker runs
+    G2 = dict(grip=True); low = lambda st, c, **k: P(S, **k, **legs(st, c), **G2)
+    tl = low(0.5, 0.7, ra=HS(-130, 30), rf=-24, it=[0, 180, 0], **torso(-58, 14)); t1 = low(0.8, 0.8, ra=HS(-78, 6), rf=-6, it=[0, 180, 0], **torso(16, 14)); t2 = low(0.95, 0.75, ra=HS(-6, 0), rf=-28, it=[0, 180, 0], **torso(56, 6)); tr = low(0.3, 0.85, ra=HS(30, 10), rf=-70, it=[0, 0, 0], **torso(62, 2))
+    t3 = low(0.9, 0.9, ra=HS(-92, 6), rf=-8, it=[0, 0, 0], **torso(-16, 18)); t4 = low(1.1, 0.85, ra=HS(-130, 24), rf=-16, it=[0, 0, 0], **torso(-62, 16)); up_ = P(S, ra=[-196, 0, 12], rf=-34, it=[30, 0, 0], **torso(16, -20), **legs(-0.1, 0.35), rp=[0, 0, 2.5], **G2); lt = P(S, ra=[-84, 0, 4], rf=-6, it=[72, 0, 0], **torso(-26, 26), **legs(1.15, 0.7), rp=[0, 0, -3], **G2)
+    anim("azure.tide", [(0, S), (0.12, tl), (0.23, t1), (0.32, t2), (0.44, P(t2, **torso(60, 4))), (0.58, tr), (0.72, t3), (0.82, t4), (0.94, P(t4, **torso(-66, 16))), (1.16, up_), (1.22, P(up_, **torso(18, -23))), (1.32, lt), (1.42, P(lt, **torso(-32, 30))), (1.8, P(lt, **torso(-32, 28))), (2.05, P(S, **torso(10, 14), **legs(0.6, 0.4))), (2.3, S)])
+    # 뇌창: drawn back over the shoulder like a javelin, the other arm out at the foes, and thrown with a long step; the arm stays out after it. Then the empty hand is raised to the sky, and brought down; and held out, and the spear is in it
+    jv = P(S, ra=[-150, 0, 40], rf=-70, it=[74, 0, 0], la=[-88, 8, 0], lf=-6, **torso(52, -12), **legs(0.2, 0.7), rp=[0, 0, 3.5]); jt = P(S, ra=[-96, 0, 0], rf=-4, it=[90, 0, 0], la=[30, 0, -34], lf=-30, **torso(-42, 26), **legs(1.15, 0.75), rp=[0, 0, -4])
+    st_ = P(S, ra=[-30, 0, 24], rf=-24, it=[60, 0, 0], la=[-20, 0, -24], lf=-26, **torso(-8, 4), **legs(0.4, 0.3)); sky = P(st_, ra=[-176, 0, 14], rf=-8, **torso(6, -12), **legs(0.45, 0.35)); dn_ = P(st_, ra=[-66, 0, 10], rf=-6, **torso(-24, 24), **legs(0.8, 0.7)); ct = P(st_, ra=[-92, 0, 22], rf=-30, it=[20, 0, 0], **torso(12, -2))
+    anim("azure.cast", [(0, S), (0.16, jv), (0.32, P(jv, **torso(58, -16))), (0.42, jt), (0.54, P(jt, **torso(-48, 32))), (0.95, P(jt, **torso(-46, 28))), (1.3, st_), (1.6, sky), (1.78, P(sky, **torso(8, -15))), (1.9, dn_), (2.05, P(dn_, **torso(-26, 27))), (2.28, ct), (2.36, P(ct, **torso(24, -5))), (2.6, S)])
+    ANIMS["azure.cast"]["empty"] = (0.43, 2.27)      # (the spear is out of the hand)
+    # 강룡: the spear to the sky, and they look up at what comes; they turn after it as it goes round behind them; down on their heels - and up, hanging there under it; over, head first, the spear before them; and up from it
+    hk = P(S, ra=[-174, 0, 10], rf=-10, it=[86, 0, 0], la=[-26, 0, -44], lf=-24, **torso(6, -14), **legs(0.35, 0.3)); fl_ = dict(ll=[-34, 0, -6], ls=58, rl=[10, 8, 6], rs=40)
+    hv = P(S, ra=[-190, 0, 24], rf=-34, it=[60, 0, 0], la=[-150, 0, -40], lf=-30, **torso(10, -22), **fl_); dv = P(S, ra=[-172, 0, 6], rf=-4, it=[88, 0, 0], la=[-160, 0, -10], lf=-16, **torso(-8, 66), ll=[26, 0, -4], ls=16, rl=[34, 0, 4], rs=22); im_ = P(S, ra=[-62, 0, 10], rf=-12, it=[24, 0, 0], la=[-40, 0, -50], lf=-24, **torso(-16, 40), **legs(1.05, 1.0))
+    anim("azure.descent", [(0, S), (0.18, P(S, ra=[-20, 0, 20], rf=-60, la=[-30, 0, -30], lf=-50, **torso(20, 16), **legs(0.4, 0.7))), (0.4, hk), (1.1, P(hk, **torso(-10, -17))), (1.7, P(hk, ra=[-168, 0, 22], **torso(-34, -10))), (2.15, P(hk, ra=[-160, 0, 26], **torso(20, -6)))]
+         + [(2.42, P(S, ra=[30, 0, 22], rf=-30, la=[34, 0, -26], lf=-30, **torso(6, 30), **legs(0.2, 1.05))), (2.62, hv), (3.0, P(hv, **torso(14, -26))), (3.28, P(hv, **torso(16, -28))), (3.42, dv), (3.72, dv), (3.82, im_), (4.05, P(im_, **torso(-18, 44))), (4.35, S)])
     # the Black Dragon's: the sword raised in both hands to the sky, and it is heavy; leaned back under it, out to the left; and brought over and down with the whole of them, and they stay over it
     sk = P(S, ra=[-150, 0, 8], rf=-20, it=[80, 0, 0], la=[-168, 0, -16], lf=-22, **torso(4, -8), **legs(0.55, 0.95)); bk = P(sk, ra=[-160, 0, 2], rf=-40, it=[112, 0, 0], la=[-184, 0, -22], lf=-40, **torso(20, -20)); dn = P(S, ra=[-62, 0, 4], rf=-4, it=[36, 0, 0], la=[-60, 0, -34], lf=-16, **torso(-8, 34), **legs(1.0, 0.8))
     anim("black.heaven", [(0, S), (0.10, P(S, ra=[-30, 0, 20], rf=-60, la=[-34, 0, -40], lf=-60, **torso(14, 14), **legs(0.8, 0.8))), (0.34, sk), (0.62, bk), (0.86, P(bk, **torso(24, -23))), (1.08, dn), (1.16, P(dn, **torso(-10, 40))), (1.7, P(dn, **torso(-10, 37))), (2.1, S)])
@@ -630,6 +645,12 @@ def build_elemental(DUR):
     stab = P(S, ra=[-88, 0, 0], rf=-4, it=[90, 0, 0], la=[50, 0, -30], lf=-30, **torso(-46, 26), **legs(1.0, 0.5), rp=[0, 0, -5])
     anim("ember.counter", [(0, low), (0.08, P(low, **torso(56, 14))), (0.15, stab), (0.27, P(stab, ra=[-90, 0, 0], **torso(-48, 28))), (0.47, S)])
     chop("ember.air", S, 0.15, 0.52, air=True)
+    # 화조도 (jujak.js kindle): the blade is a brush. A long stroke up from the low left; one across from the right, leaning after it; one down, from over the head, onto the front knee; and the last, a flick - the eye. Then they stand back from it, and
+    # open their arms to it; it comes into them, and bends them back; and they are up, blazing
+    BR = lambda ra, rf, it, y, l, s_, c_, la=(-20, 0, -40): P(S, ra=ra, rf=rf, it=it, la=list(la), lf=-30, **torso(y, l), **legs(s_, c_))
+    anim("ember.paint", [(0, S), (0.1, BR([-20, 0, -30], -40, [30, 0, 0], -56, 24, 0.5, 0.95)), (0.27, BR([-128, 0, 60], -8, [70, 0, 0], 40, -10, 0.7, 0.3, (24, 0, -40))), (0.36, BR([-104, 0, 96], -30, [80, 0, 0], 56, -4, 0.4, 0.5, (24, 0, -30))), (0.54, BR([-86, 0, -26], -8, [78, 0, 0], -48, 14, 1.0, 0.6, (10, 0, -70)))]
+         + [(0.62, BR([-186, 0, 0], -30, [60, 0, 0], -14, -14, 0.5, 0.2)), (0.8, BR([-34, 0, 6], -8, [70, 0, 0], 10, 38, 1.0, 1.0, (30, 0, -44))), (0.9, BR([-80, 0, 40], -70, [40, 0, 0], 34, 8, 0.8, 0.6)), (1.0, BR([-96, 0, 0], -4, [86, 0, 0], -30, 14, 1.05, 0.5, (30, 0, -36))), (1.12, BR([-96, 0, 2], -6, [84, 0, 0], -32, 15, 1.0, 0.5, (30, 0, -36)))]
+         + [(1.4, P(S, ra=[-60, 0, 70], rf=-16, la=[-60, 0, -70], lf=-16, **torso(0, -4), **legs(0.3, 0.25))), (1.72, P(S, ra=[-50, 0, 92], rf=-10, la=[-50, 0, -92], lf=-10, **torso(0, -12), **legs(0.35, 0.35))), (1.9, P(S, ra=[20, 0, 70], rf=-20, la=[20, 0, -70], lf=-20, **torso(0, -28), **legs(-0.1, 0.6), rp=[0, 0, 3])), (2.0, P(S, ra=[-16, 0, 60], rf=-24, la=[-16, 0, -60], lf=-24, **torso(0, 20), **legs(0.5, 0.8))), (2.3, S)])
     # the Vermilion's leap (jujak.js wings): up, and hung there with the arms spread; they beat as the Bird's wings do, twice; raised over the head; then down head first behind the blade, and up from the crouch
     hang = dict(ll=[-34, 0, -6], ls=58, rl=[10, 8, 6], rs=40)
     wide = P(S, ra=[-6, 0, 104], rf=-10, la=[-6, 0, -104], lf=-10, **torso(0, -8), **hang); beat = P(S, ra=[-48, 0, 26], rf=-14, la=[-48, 0, -26], lf=-14, **torso(0, 22), ll=[-52, 0, -6], ls=84, rl=[-20, 8, 6], rs=70); high = P(S, ra=[-10, 0, 152], rf=-16, la=[-10, 0, -152], lf=-16, **torso(0, -18), **hang)

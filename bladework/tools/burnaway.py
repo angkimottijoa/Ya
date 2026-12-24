@@ -18,6 +18,7 @@ WHEN.update({"basalt_pen": (5.05, 6.1), "red_sun": (2.4, 3.1), "ember_quill": (0
 WHEN.update({"azure_break": (0.55, 1.1), "tiger_rend": (0.55, 1.1), "ember_fan": (0.45, 1.05), "jade_bite": (0.58, 1.1), "black_shatter": (0.42, 1.0)})      # (tools/blow3d.py)
 WHEN.update({"great_wave": (2.5, 3.75), "tiger_ridge": (2.1, 3.0), "ember_sun": (1.82, 2.5)})      # (tools/colossus3d.py)
 WHEN.update({"tiger_talons": (1.32, 1.9), "tiger_gorge": (1.95, 2.75), "tiger_upheaval": (1.15, 2.05), "ember_wings": (2.5, 3.25), "black_heaven": (1.24, 1.95), "ember_dawn": (2.35, 2.95), "ember_galaxy": (3.7, 5.1)})      # (tools/leap3d.py)
+WHEN.update({"azure_sweep": (0.62, 1.2), "azure_sweep_l": (0.62, 1.2), "azure_surge": (1.1, 1.75), "azure_cast": (1.5, 1.7), "azure_thunder": (1.05, 1.7), "azure_upwell": (1.5, 2.6), "ember_brush": (1.62, 1.92), "ember_rebirth": (0.7, 1.7)})      # (tools/anew3d.py)
 BIRDS = ("phoenix", "phoenix_chick")
 CALLED = BIRDS + ("tide_shark", "ice_lance", "star_sphere", "judge_throw", "night_eye", "night_wraith", "drake_blade", "drake_wings")      # (these go when a script says so: bw:burn)
 HOT = ((0.02, (255, 252, 230)), (0.065, (255, 226, 120)), (0.12, (255, 150, 34)), (0.17, (206, 40, 14)), (0.24, (74, 12, 12)))
