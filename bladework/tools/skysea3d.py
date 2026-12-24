@@ -69,13 +69,13 @@ def roller(M, T, name, art, ring, L, seed, beat, ph, foam_, curl=-22, n=5, to=88
         for i in range(cols): u0, u1 = across(i + o, 16); M.plate(b, [at(an[i], k), at(an[i + 1], k), at(an[i + 1], k + 1), at(an[i], k + 1)], (u0, v0, u1, v1), thick=0.08, lap=1.03)
         A[b] = {"position": np.stack([0 * T, 0.05 * L * np.sin(TAU * T / 2.4 + ph - 0.7 * k) * (k > 0) * U / n * 2, 0 * T], 1)}
     # the foam that breaks along the lip, before the face: it is turned to them, and as high as it is broad on the picture (a third as much again as broad, far off), so it is never drawn out; and it surges, wave by wave in its own time
-    px = (82, 78, 46)[art] / foam_; m = max(4, min(32, round(960 / px * (1 if art < 2 else 1.5) / (R_ * math.radians(step))))); H = tall_ / px
-    def hang(q, up): c = sum(at(q + e, n) for e in (-8, -4, 0, 4, 8)) / 5; a = math.radians(q); dy = H * (0.44 if up else -0.56); back = -0.6 - 0.05 * H; return c + V(back * math.sin(a), dy, back * math.cos(a))
+    px = (92, 88, 44)[art] / foam_; m = max(4, min(32, round(960 / px * (1 if art < 2 else 1.5) / (R_ * math.radians(step))))); H = tall_ / px
+    def hang(q, up): c = sum(at(q + e, n) for e in (-15, -10, -5, 0, 5, 10, 15)) / 7; a = math.radians(q); dy = H * (0.30 if up else -0.70); back = -0.6 - 0.05 * H; return c + V(back * math.sin(a), dy, back * math.cos(a))
     b = M.bone(f"{name}_foam", prev, (0, h0 + 0.5 + 0.8 * P[n, 1], CZ)); A[b] = {"scale": np.stack([0 * T + 1, 1 + 0.13 * np.sin(TAU * T / 1.7 + 2 * ph), 0 * T + 1], 1)}
     for i in range(cols): u0, u1 = across(i + o, m); M.plate(b, [hang(an[i], 1), hang(an[i + 1], 1), hang(an[i + 1], 0), hang(an[i], 0)], (u0, top + 1, u1, top + tall_ - 1), thick=0.06, lap=1.0, wide=1 + 0.017 * m)
     R = rad(ring, T); up, dn = coming(R, T, t0); grow = 0.12 + 0.88 * ss((T - t0) / 1.1); on = T >= t0 - 1e-6; A[root] = {"position": np.stack([0 * T, (height(ring, T) - h0 + up - dn) * U, 0 * T], 1), "scale": np.stack([s, grow, s], 1) * on[:, None]}
 ROLLERS = [  # which foam, the ring it hangs on, how long, how close its heads are, and where, how high the foam: rank behind rank, each one's heads between those of the next
-    (1, 25, 8, 6, -20, 3.5), (1, 28, 9, 6, 26, 4), (0, 32, 26, 4.0, -9, 10, 8, 7), (1, 35, 17, 7, 19, 7), (2, 39, 15, 9, -21, 5), (2, 42, 11, 11, 14, 4)]      # (the third is the great one: it is before them all the while)
+    (1, 25, 8, 6, -20, 3.5), (1, 28, 9, 6, 26, 4), (0, 32, 25, 4.0, -9, 9, 8, 7), (1, 35, 17, 7, 19, 7), (2, 39, 15, 9, -21, 5), (2, 42, 11, 11, 14, 4)]      # (the third is the great one: it is before them all the while)
 def sky_sea():
     M = Mesh(); T = np.arange(0, LIFE + 1e-6, 1 / 30); sea(M, T)
     for i, (art, ring, L, beat, ph, *more) in enumerate(ROLLERS): roller(M, T, f"w{i}", art, ring, L, 11 * i + 3, beat, ph, *more)
