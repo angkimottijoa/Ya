@@ -7,7 +7,7 @@
     "default": "entity_alphatest"
    },
    "textures": {
-    "default": "textures/entity/bw_azure_dragon"
+    "default": "textures/entity/bw_azure_flight"
    },
    "geometry": {
     "default": "geometry.bw.azure_flight"
@@ -28,7 +28,7 @@
     ]
    },
    "render_controllers": [
-    "controller.render.bw.effect3d"
+    "controller.render.bw.effect3d_lit"
    ]
   }
  }

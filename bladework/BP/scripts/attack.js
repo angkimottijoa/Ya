@@ -601,7 +601,7 @@ export function fallBar(st, w, t) {
   return t < st.stunUntil || (t < st.busyUntil && !plain) ? "busy" : null;
 }
 
-/** The art modifier + jump: 강룡 with an Azure Dragon weapon (azure.js), 석화의 눈 with the Tortoise's Shield (hyeonmu.js). True when it began. */
+/** The art modifier + jump: 천해 with an Azure Dragon weapon (azure.js), 석화의 눈 with the Tortoise's Shield (hyeonmu.js). True when it began. */
 export function startDescent(player, st, w, t) {
   const cls = CLASSES[w.cls]; if (!cls?.descent || fallBar(st, w, t)) return false;
   if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;

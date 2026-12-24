@@ -26,11 +26,11 @@ def soft(o, w, step=0.1):
 
 # ---------------------------------------------------------------- the two flights. Blocks; x to the wielder's right, y up, z the way they face
 def azure():
-    """Middle: where the foes are, on the ground (azure.js); the wielder is some nine blocks short of it, in the air. Out of the cloud, high up beyond the field to the left; down across it in one sweep, low over their heads, to the right;
-    round behind the wielder, climbing; over the top of its arch, above the field: and head first down through the middle, the wielder with it."""
-    size = 1.35; st = V(-19.0, 33.0, 21.0); o_ = unit(V(-0.42, 0.80, 0.42))
-    P = [st + o_ * d for d in (62, 50, 39, 28, 18, 8)] + [st, V(-12.0, 22.6, 17.0), V(-2.8, 14.0, 13.8), V(6.6, 9.6, 8.4), V(12.0, 8.8, 0.6), V(11.4, 11.4, -7.2), V(6.0, 16.4, -10.6), V(-0.4, 21.6, -9.2), V(-3.2, 25.4, -4.6), V(-1.4, 26.4, -0.2), V(0.4, 22.6, 1.2), V(0.2, 15.0, 0.1), V(0, 8, 0)] + [V(0, y, 0) for y in (1, -7, -16, -28, -42, -58, -76)]
-    return dict(name="azure_flight", size=size, joints=40, seg=9.0, path=P, line=1.7, gate=st, under=V(-19, 0, 21), ground=V(0, 0, 0), a=(1.1, 17.0), lash=1.2)
+    """Middle: where the foes are, on the ground (azure.js); the wielder is some nine blocks short of it. Over it all lies the sea in the sky (tools/skysea3d.py), its face some thirty blocks up. Out of that, far off to the left; down
+    under it and toward them in one long sweep to the right, low, and up again into the sea; there it goes about, over their heads and out of sight; and it breaks through, straight down, the wielder with it, and into the ground."""
+    size = 2.0; st = V(-34.0, 30.0, 33.0); o_ = unit(V(-0.62, 0.62, 0.42))
+    P = [st + o_ * d for d in (66, 54, 42, 30, 18, 8)] + [st, V(-25.0, 20.6, 29.6), V(-14.5, 13.6, 25.2), V(-3.0, 11.4, 20.4), V(8.4, 13.0, 15.4), V(17.0, 18.4, 9.8), V(20.6, 26.6, 4.0), V(18.6, 34.6, -1.2), V(12.6, 40.4, -4.6), V(5.6, 42.8, -5.0), V(0.4, 40.4, -2.6), V(-0.8, 33.0, 0.0), V(0.2, 24.0, 0.2), V(0.1, 15.0, 0), V(0, 8, 0)] + [V(0, y, 0) for y in (1, -7, -16, -28, -42, -58, -76, -94)]
+    return dict(name="azure_flight", size=size, joints=40, seg=9.0, path=P, line=1.7, gate=st, under=V(-34, 0, 33), ground=V(0, 0, 0), a=(1.3, 21.0), lash=1.2)
 def serpent():
     """Middle: where the wielder stands, on the ground. Up out of the ground on the right, once and a half round the field inside the columns that shut it in (tools/gods3d.py basalt_pen), climbing; then over in one arch and straight
     down through the middle."""
@@ -63,7 +63,7 @@ def solve(which, fps=30):
     above = np.nonzero(way[:, 1] > 0)[0]; s_up, s_in = S[above[0]], S[above[-1]]; s_up = S[np.linalg.norm(way - F["gate"], axis=1).argmin()] if "gate" in F else s_up; tan = np.gradient(way, step, axis=0); tan /= np.linalg.norm(tan, axis=1)[:, None]; at = lambda s: np.array([np.interp(s, S, way[:, k]) for k in range(3)])
     # how fast (blocks a second), told along the way; then the clock
     if which == "azure":
-        y_ = np.convolve(np.pad(way[:, 1], 50, "edge"), np.ones(101) / 101, "valid"); v = np.sqrt(np.clip(1080 - 24 * (np.maximum(y_, 0) - 4), 430, 1080)) * (1 + 0.62 * ss((S - s_in + 30) / 30)) + 1.2 * np.sin(S * 2 * TAU / lam)      # (what it gains going down it spends going up: a heavy thing; a stroke to either side, and a surge with each; and it throws itself into the dive)
+        y_ = np.convolve(np.pad(way[:, 1], 50, "edge"), np.ones(101) / 101, "valid"); v = np.sqrt(np.clip(1800 - 38 * (np.maximum(y_, 0) - 11), 620, 1800)) * (1 + 0.72 * ss((S - s_in + 38) / 30)) + 1.2 * np.sin(S * 2 * TAU / lam)      # (what it gains going down it spends going up: a heavy thing; a stroke to either side, and a surge with each; and it throws itself into the dive)
         v = np.convolve(np.pad(v, 60, "edge"), np.ones(121) / 121, "valid"); t_ = np.concatenate([[0], np.cumsum(step / ((v[1:] + v[:-1]) / 2))]); s0 = s_up - 1.0; t_ -= np.interp(s0, S, t_); LIFE = float(np.interp(s_in + L + 3, S, t_)); T = np.arange(0, LIFE + 1e-6, 1 / fps); s = np.interp(T, t_, S)
     elif which == "black":                                           # (heukryong.js keeps the time: it begins at tick 8; it hangs behind them from 60 to 102, and is through the line at 120)
         tk = lambda k: (k - 8) / 20; back = np.nonzero((S > s_up + 40) & (way[:, 2] > -6.3) & (np.abs(way[:, 0]) < 2.5))[0]; h0 = S[back[0]]; wall = S[np.nonzero((S > h0) & (way[:, 2] > 14.6))[0][0]]
@@ -167,7 +167,7 @@ def tracks(G, which):
 def jaws(G, which):
     T = G["T"]; t = lambda s: float(np.interp(s, G["s"], T)); up, inn = t(G["s_up"]), t(G["s_in"])
     if which == "black": return curve([(0, 24), (0.8, 12), (2.3, 6), (3.3, 13), (4.0, 7), (4.55, 10), (4.85, 40), (5.7, 43), (6.4, 16), (G["LIFE"], 10)], T, 0.08)
-    if which != "serpent": return curve([(0, 26), (up + 0.5, 34), (up + 1.6, 12), (inn * 0.52, 9), (inn * 0.56, 30), (inn * 0.66, 11), (inn - 1.5, 14), (inn - 0.9, 40), (inn, 42), (G["LIFE"], 20)], T, 0.12)
+    if which != "serpent": return curve([(0, 26), (up + 0.5, 34), (up + 1.4, 12), (up + 1.85, 9), (inn - 1.4, 10), (inn - 0.95, 16), (inn - 0.6, 40), (inn, 42), (G["LIFE"], 20)], T, 0.12)
     return curve([(0, 24), (1.0, 10), (2.0, 7), (5.0, 8), (6.3, 14), (8.1, 34), (8.6, 40), (G["LIFE"], 30)], T, 0.08)
 
 def animation(which):

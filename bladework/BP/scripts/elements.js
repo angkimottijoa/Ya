@@ -9,7 +9,7 @@ import { artPower } from "./balance.js";
 import { beastShock, spawn3d, crown } from "./spectacle.js";
 import { motes } from "./motes.js";
 import { MolangVariableMap } from "@minecraft/server";
-import { azureTide, azureSpear } from "./azure.js";
+import { azureTide, azureSpear, rainArc } from "./azure.js";
 import { vermilion } from "./jujak.js";
 import { action } from "./living.js";
 import { now, alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke, waterBit, seaLeap } from "./util.js";
@@ -38,7 +38,7 @@ export const SWING = { azure: "bw.el_swish", tide: "bw.el_swish", ember: "bw.el_
 export function elementHit(player, cur, target, dmg, h) {
   if (cur.w.el === "azure") {                                     // water and lightning: it soaks, and a spark jumps on to the next foe
     cur.asTide ??= { ...cur, w: { ...cur.w, el: "tide" } }; cur.asStorm ??= { ...cur, w: { ...cur.w, el: "storm" } };
-    elementHit(player, cur.asTide, target, dmg, h); elementHit(player, cur.asStorm, target, dmg * 0.8, h);
+    elementHit(player, cur.asTide, target, dmg, h); elementHit(player, cur.asStorm, target, dmg * 0.8, h); rainArc(player, cur, target, dmg, h);
     return;
   }
   const el = cur.w.el, th = ELEMENTS[el].palette[2], dim = target.dimension, l = target.location, t = h.t;

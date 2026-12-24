@@ -22,6 +22,9 @@ def flight(rp, bp, which):
     else: import spectacle3d as SP; tex, geo, _ = SP.build("black_serpent"); F.bones.tex = tex
     anim, G = F.animation(which); name = G["F"]["name"]; put(rp, name, None if which != "serpent" else tex, F.geometry(geo, which), anim)
     skin = os.path.join(rp, "textures", "entity", f"bw_{name}.png")
-    if which != "serpent" and os.path.exists(skin): os.remove(skin)      # (it wears the Dragon's own skin)
+    if which == "azure":                                             # (its own skin, as the lightning lights it: or it would be lost before the sea it swims in)
+        from PIL import Image
+        a = np.asarray(tex.convert("RGBA")).astype(float); a = np.concatenate([np.clip(255 * (a[..., :3] / 255) ** 0.70 * [1.03, 1.03, 1.0] + [4, 6, 3], 0, 255), a[..., 3:]], 2); Image.fromarray(a.astype(np.uint8), "RGBA").save(skin)
+    elif which == "black" and os.path.exists(skin): os.remove(skin)      # (it wears the Dragon's own skin)
 if __name__ == "__main__":
     rp, bp, who = sys.argv[2:5]; tiger(rp, bp) if who == "tiger" else flight(rp, bp, who)

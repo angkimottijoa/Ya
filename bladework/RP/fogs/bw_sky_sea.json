@@ -1,0 +1,22 @@
+{
+ "format_version": "1.16.100",
+ "minecraft:fog_settings": {
+  "description": {
+   "identifier": "bw:sky_sea"
+  },
+  "distance": {
+   "air": {
+    "fog_start": 50.0,
+    "fog_end": 190.0,
+    "fog_color": "#426A98",
+    "render_distance_type": "fixed"
+   },
+   "weather": {
+    "fog_start": 50.0,
+    "fog_end": 190.0,
+    "fog_color": "#426A98",
+    "render_distance_type": "fixed"
+   }
+  }
+ }
+}

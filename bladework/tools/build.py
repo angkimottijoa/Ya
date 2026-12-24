@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 31, 0]
-LABEL = "v6.31"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 32, 0]
+LABEL = "v6.32"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -287,9 +287,9 @@ LANG.update({
  "bw.trait.blackdragon": ("The Black Dragon's violet dark runs along every cut. Sneak twice for The Dragon's Hunt, or once and then jump for the Rending Void: a sword of qi as tall as the sky comes down, space is torn from top to bottom, and everyone drawn through it into the Black Dragon's own.", "흑룡의 보랏빛 어둠이 모든 베기에 실린다. 두 번 웅크리면 흑룡 포식, 웅크린 채 점프로 공간붕괴 - 하늘에 닿는 거대한 검기를 내리쳐 공간을 세로로 찢고, 모두를 흑룡의 공간으로 끌고 들어간다."),
  "bw.skilldesc.blackdragon": ("A breath of silence, and then the air where you passed splits open, and everyone in it with it.", "소리 없이 꿰뚫고 지나간다. 한순간의 고요 뒤, 지나온 자리의 공간이 세로로 갈라진다."),
  "bw.ui.ember": ("Vermilion fire: %s", "주작 불꽃 모양: %s"), "bw.ui.ember0": ("Both, by turns", "번갈아"), "bw.ui.ember1": ("Wings (A)", "날개 (A)"), "bw.ui.ember2": ("Flames (B)", "불꽃 (B)"),
- "bw.trait.azure": ("Wave and lightning - soaks foes and sparks leap between them. Sneak and attack for Tidebreaker, sneak twice for the Thunder Spear, sneak and jump for the Dragon's Descent.", "파도와 번개 - 적을 적시고 전기가 튄다. 웅크리고 공격하면 해일참, 두 번 웅크리면 뇌창, 웅크린 채 점프로 강룡."),
+ "bw.trait.azure": ("Wave and lightning - soaks foes and sparks leap between them. Sneak and attack for Tidebreaker, sneak twice for the Thunder Spear, sneak and jump for the Sea in the Sky.", "파도와 번개 - 적을 적시고 전기가 튄다. 웅크리고 공격하면 해일참, 두 번 웅크리면 뇌창, 웅크린 채 점프로 천해."),
  "bw.hud.fall_wait": ("Not ready yet", "아직 준비 중"), "bw.hud.fall_gauge": ("Not enough energy", "기력 부족"),
- "bw.skill.azure": ("Tidebreaker", "해일참"), "bw.skill.ember_art": ("The Painted Bird", "화조도"), "bw.skill.azure_art": ("The Thunder Spear", "뇌창"), "bw.skill.azure_descent": ("The Dragon's Descent", "강룡"),
+ "bw.skill.azure": ("Tidebreaker", "해일참"), "bw.skill.ember_art": ("The Painted Bird", "화조도"), "bw.skill.azure_art": ("The Thunder Spear", "뇌창"), "bw.skill.azure_descent": ("The Sea in the Sky", "천해"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
  "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
  "bw.trait.ember": ("Seeds of fire - hits leave seeds on a foe (up to 5); the 4th hit sets them off. After the 3rd hit, press a little late to slip behind the foe; with all five, the leap is a finisher. Sneak twice for the Painted Bird: you paint it on the air in fire, it comes alive, stoops through your foes and into you, and every jump then puts you behind a foe. Sneak once and then jump for Wings of Flame: the Vermilion Bird rises behind your foes, and a sun comes down out of the sky; you stoop, and it bursts into a galaxy of fire.", "불씨 - 맞힐 때마다 적에게 불씨(최대 5). 4타가 불씨를 터뜨린다. 3타 뒤 살짝 늦게 누르면 적의 등 뒤로 스쳐 지나가고, 불씨 5개면 4타가 결정타. 두 번 웅크리면 화조도: 불로 그린 주작이 살아나 적을 꿰뚫고 몸에 깃들며, 점프할 때마다 적의 등 뒤로 옮겨 간다. 웅크린 채 점프로 염익낙화: 주작이 솟아 날갯짓하는 동안 하늘에서 태양이 내려오고, 내리꽂히는 순간 태양이 터져 불의 은하가 된다."),
@@ -370,6 +370,7 @@ LANG.update({
 })
 # What is left of the light while space is torn (BP/scripts/heukryong.js hush): violet, and close
 write(os.path.join(RP, "fogs", "bw_black_hush.json"), {"format_version": "1.16.100", "minecraft:fog_settings": {"description": {"identifier": "bw:black_hush"}, "distance": {k_: {"fog_start": 14.0, "fog_end": 72.0, "fog_color": "#140C24", "render_distance_type": "fixed"} for k_ in ("air", "weather")}}})
+write(os.path.join(RP, "fogs", "bw_sky_sea.json"), {"format_version": "1.16.100", "minecraft:fog_settings": {"description": {"identifier": "bw:sky_sea"}, "distance": {k_: {"fog_start": 50.0, "fog_end": 190.0, "fog_color": "#426A98", "render_distance_type": "fixed"} for k_ in ("air", "weather")}}})
 # (the language files are written at the end of this script, once every name is known)
 for pack in (BP, RP):
     write(os.path.join(pack, "texts", "languages.json"), ["en_US", "ko_KR"])
@@ -1297,7 +1298,7 @@ for n_, ps_ in [(n_, EASED) for n_ in NAMES3D] + [("black_serpent", JOINTED), ("
     for p_ in ps_: t_ = t_.replace(f"query.property('bw:{p_}')", f"variable.{p_}")
     open(f_, "w", encoding="utf-8").write(t_)
 LANG["entity.bw:black_serpent.name"] = ("Black Serpent", "현무의 뱀"); LANG["entity.bw:leviathan.name"] = ("Leviathan", "레비아탄")            # (the one with joints: it bends as flow.js tells it)
-SHADED = ("whale", "tide_shark", "leviathan", "black_tortoise", "black_serpent", "azure_flight", "serpent_flight")                                    # (lit by the world; the rest shine of themselves)
+SHADED = ("whale", "tide_shark", "leviathan", "black_tortoise", "black_serpent", "serpent_flight")                                    # (lit by the world; the rest shine of themselves)
 for glow_ in (False, True):
     rc_ = "controller.render.bw.effect3d" + ("_lit" if glow_ else "")
     write(os.path.join(RP, "render_controllers", f"bw_effect3d{'_lit' if glow_ else ''}.render_controllers.json"), {"format_version": "1.8.0", "render_controllers": {
@@ -1308,7 +1309,7 @@ for n_, nm_ in NAMES3D.items():
     burns_ = n_ in burnaway.WHEN or n_ in burnaway.CALLED
     LANG[f"entity.bw:{n_}.name"] = nm_; life_ = 14.0 if n_ == "phoenix" else beastart.ACTS[n_][2] + 1 if n_ in beastart.ACTS else spectacle3d.MODELS[n_]["life"]; fl = lambda a, b, d: {"type": "float", "range": [float(a), float(b)], "default": float(d), "client_sync": True}
     write(os.path.join(RP, "entity", f"bw_{n_}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
-        "identifier": f"bw:{n_}", "materials": {"default": "entity_alphatest"}, "textures": {"default": {"azure_flight": "textures/entity/bw_azure_dragon", "black_flight": "textures/entity/bw_black_dragon"}[n_] if n_ in ("azure_flight", "black_flight") else f"textures/entity/bw_{n_}", **({f"b{i_}": f"textures/entity/bw_{n_}_b{i_}" for i_ in range(1, burnaway.STAGES + 1)} if burns_ else {})}, "geometry": {"default": f"geometry.bw.{n_}"},
+        "identifier": f"bw:{n_}", "materials": {"default": "entity_alphatest"}, "textures": {"default": "textures/entity/bw_black_dragon" if n_ == "black_flight" else f"textures/entity/bw_{n_}", **({f"b{i_}": f"textures/entity/bw_{n_}_b{i_}" for i_ in range(1, burnaway.STAGES + 1)} if burns_ else {})}, "geometry": {"default": f"geometry.bw.{n_}"},
         "animations": {"live": "animation.bw.phoenix.fly" if n_ == "phoenix" else f"animation.bw.{n_}.live"}, "scripts": {"pre_animation": dragon3d.smooth(EASED) + ([burnaway.expr(n_)] if burns_ else []), "scale": "query.property('bw:size')", "animate": ["live"]},
         "render_controllers": ["controller.render.bw.burning" if burns_ else "controller.render.bw.effect3d" + ("" if n_ in SHADED else "_lit")]}}})
     write(os.path.join(BP, "entities", f"{n_}.json"), {"format_version": "1.21.0", "minecraft:entity": {
@@ -1321,6 +1322,7 @@ for n_, nm_ in NAMES3D.items():
                        "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False}, "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
                        "minecraft:timer": {"time": life_, "looping": False, "time_down_event": {"event": "bw:despawn"}}}}})      # (a safety net: the scripts take it away)
 
+assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "skysea3d.py"), RP, BP]), "skysea3d"; LANG["entity.bw:sky_sea.name"] = ("The Sea in the Sky", "천해")      # (the sea in the sky: tools/skysea3d.py)
 for n_ in ("black_serpent", "leviathan"):                              # (the ones with joints: they bend as flow.js tells them)
     e_ = json.load(open(os.path.join(BP, "entities", "azure_dragon.json"))); d_ = e_["minecraft:entity"]["description"]; d_["identifier"] = f"bw:{n_}"; d_["properties"]["bw:size"]["range"] = [0.01, 6.0]
     d_["properties"]["bw:yaw"] = {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True}; d_["properties"]["bw:roll"] = {"type": "float", "range": [-180.0, 180.0], "default": 0.0, "client_sync": True}

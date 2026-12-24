@@ -4,7 +4,7 @@
   azure_surge     its third stroke: a breaker that runs out round the whole of the field, taller and taller, and falls in on what stands there
   azure_cast      뇌창: the spear thrown as lightning, the way it went still burning in the air, and it standing where it struck
   azure_thunder   the sky's answer, down on the spear: struck three times, never twice alike, and out over the ground
-  azure_upwell    강룡: the dragon is gone into the ground with the wielder: the sea it goes into, thrown up, and running out from there on every side
+  azure_upwell    천해: the dragon is gone into the ground with the wielder: the sea it goes into, thrown up, and running out from there on every side
   ember_brush     화조도: a bird painted in fire upon the air, in four strokes of a great brush; and it is alive, and stoops into the wielder
   ember_rebirth   and out from them on every side goes a wall of flame
 

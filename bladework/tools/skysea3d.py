@@ -15,9 +15,9 @@ class Mesh:
     def bone(s, n, parent, pivot): s.B[n] = dict(parent=parent, pivot=np.asarray(pivot, float) * F_ * U, rot=(0, 0, 0), cubes=[]); return n
     def plate(s, b, q, uv, thick=0.10, lap=1.04, wide=None):
         """q: corners (u0 v0), (u1 v0), (u1 v1), (u0 v1); uv: u0, v0, u1, v1 (pixels)."""
-        q = [np.asarray(p, float) * F_ * U for p in q]; c = sum(q) / 4; X = (q[1] + q[2] - q[0] - q[3]) / 2; Z = (q[3] + q[2] - q[0] - q[1]) / 2; w = np.linalg.norm(X); X = X / w; Z = Z - X * (Z @ X); h = np.linalg.norm(Z); Z = Z / h; Y = np.cross(Z, X)
+        q = [np.asarray(p, float) * F_ * U for p in q]; c = sum(q) / 4; X = (q[1] + q[2] - q[0] - q[3]) / 2; Z = (q[3] + q[2] - q[0] - q[1]) / 2; w = np.linalg.norm(X); X = X / w; Z = Z - X * (Z @ X); h = np.linalg.norm(Z); Z = Z / h; Y = np.cross(Z, X); F = np.stack([X, Y, Z], 1); F = D.yaw(0.12) @ F if abs(F[2, 0]) > 0.999999 else F
         u0, v0, u1, v1 = uv; mu, mv = (u1 - u0) * ((wide or lap) - 1) / 2, (v1 - v0) * (lap - 1) / 2; u0, u1, v0, v1 = u0 - mu, u1 + mu, v0 - mv, v1 + mv      # (where plates lap over one another they show the same piece of the picture)
-        s.B[b]["cubes"].append(dict(c=c, s=V(w * (wide or lap), thick, h * lap), F=np.stack([X, Y, Z], 1), faces=[("down", (u0, v0, u1 - u0, v1 - v0), None), ("up", (u0, v1, u1 - u0, v0 - v1), None)]))
+        s.B[b]["cubes"].append(dict(c=c, s=V(w * (wide or lap), thick, h * lap), F=F, faces=[("down", (u0, v0, u1 - u0, v1 - v0), None), ("up", (u0, v1, u1 - u0, v0 - v1), None)]))
     def cubes(s): return sum(len(b["cubes"]) for b in s.B.values())
     def geo(s, name, bounds=(420, 160)):
         o = []; r3 = lambda a: [round(float(v), 3) for v in a]
@@ -103,3 +103,37 @@ def verts(M, p):
         for q in b["cubes"]:
             nm, (u, v, w, h), _ = q["faces"][0]; loc = np.array(D.CORN[nm], float) * q["s"] / 2; r = (q["c"] + loc @ q["F"].T) * [-1, 1, 1]; i = 4 * len(VV); VV.append((W[n][:3, :3] @ r.T).T + W[n][:3, 3]); e = 0.02; UV.append([[u + e, v - e * np.sign(-h)], [u + w - e * np.sign(w), v - e * np.sign(-h)], [u + w - e * np.sign(w), v + h - e * np.sign(h)], [u + e, v + h - e * np.sign(h)]]); Q.append([i, i + 1, i + 2, i + 3])
     return np.concatenate(VV) / U, np.concatenate(UV), np.array(Q)
+
+# ---------------------------------------------------------------- into the packs
+def thin(T, X, tol):
+    """Of a track, only the keys it needs to be drawn with straight lines, nowhere further than `tol` from what it is."""
+    keep = {0, len(T) - 1}; todo = [(0, len(T) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2: continue
+        w = ((T[a + 1:b] - T[a]) / (T[b] - T[a]))[:, None]; e = np.abs(X[a + 1:b] - (X[a] * (1 - w) + X[b] * w)).max(1); k = int(e.argmax())
+        if e[k] > tol: keep.add(a + 1 + k); todo += [(a, a + 1 + k), (a + 1 + k, b)]
+    return sorted(keep)
+def animation(M, T, name="sky_sea"):
+    """The bones' tracks, and the whole of it turned the way the wielder faces."""
+    B = {}; f = lambda v: float(f"{v:.5g}")
+    for b, c in M.A.items():
+        o = {}
+        for what, tol in (("position", 0.06), ("scale", 0.0006)):
+            if what not in c: continue
+            X = np.asarray(c[what], float); X = np.maximum(X, 0.0001) if what == "scale" else X; K = thin(T, X, tol); o[what] = {f"{T[k]:.3f}": [f(v) for v in X[k]] for k in K} if len(K) > 2 or np.abs(np.ptp(X, 0)).max() > tol else [f(v) for v in X[0]]
+        if o: B[b] = o
+    B["facing"] = {"rotation": [0, "variable.yaw - query.body_y_rotation", 0]}; return {"format_version": "1.8.0", "animations": {f"animation.bw.{name}.live": {"animation_length": round(float(T[-1]), 3), "loop": "hold_on_last_frame", "bones": B}}}
+def write(rp, bp, name="sky_sea"):
+    import skysea_art; M, T = sky_sea(); M.B = {"facing": dict(parent=None, pivot=V(0, 0, 0), rot=(0, 0, 0), cubes=[]), **M.B}
+    for n, b in M.B.items():
+        if b["parent"] is None and n != "facing": b["parent"] = "facing"
+    load = lambda *p: open(os.path.join(*p), encoding="utf-8").read(); save = lambda o, *p, **k: json.dump(o, open(os.path.join(*p), "w", encoding="utf-8"), ensure_ascii=False, **k); tight = dict(separators=(",", ":"))
+    save(M.geo(name), rp, "models", "entity", f"bw_{name}.geo.json", **tight); save(animation(M, T, name), rp, "animations", f"bw_{name}.animation.json", **tight); skysea_art.picture().save(os.path.join(rp, "textures", "entity", f"bw_{name}.png"), optimize=True)
+    e = json.loads(load(rp, "entity", "bw_azure_flight.entity.json").replace("azure_flight", name)); d = e["minecraft:client_entity"]["description"]; d["textures"] = {"default": f"textures/entity/bw_{name}"}; d["render_controllers"] = ["controller.render.bw.effect3d_lit"]; save(e, rp, "entity", f"bw_{name}.entity.json", indent=1)
+    b = json.loads(load(bp, "entities", "great_wave.json").replace("great_wave", name)); b["minecraft:entity"]["components"]["minecraft:timer"]["time"] = LIFE + 0.1; save(b, bp, "entities", f"{name}.json", indent=1)
+    for l, w in (("en_US", "The Sea in the Sky"), ("ko_KR", "천해")):
+        t = load(rp, "texts", l + ".lang")
+        if f"entity.bw:{name}.name=" not in t: open(os.path.join(rp, "texts", l + ".lang"), "w", encoding="utf-8").write(t.rstrip("\n") + f"\nentity.bw:{name}.name={w}\n")
+    return M
+if __name__ == "__main__": M = write(*sys.argv[1:3]); print(M.cubes(), "plates,", len(M.B), "bones")
