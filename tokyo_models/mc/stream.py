@@ -14,7 +14,7 @@ for _r in FR.values():                                                          
     for _i,_s in enumerate(ndimage.find_objects(_l),1):
         if _s[0].stop-_s[0].start<6 and _s[0].start>12:
             for _y,_c in np.argwhere(_l==_i): _r[_y,_c]='B' if (_r[_y]=='B').sum()>5 else 'W'
-G=np.zeros((X,Y,Z),np.uint8); GL=os.environ.get('GL','cyan_glass,gray_glass,blue_glass').split(','); BD=os.environ.get('BD','light_gray_glass,quartz,quartz').split(',')
+G=np.zeros((X,Y,Z),np.uint8); GL=os.environ.get('GL','cyan_glass,gray_glass,black_glass').split(','); BD=os.environ.get('BD','hatch'); BDEPTH=int(os.environ.get('BDEPTH','3')); LIT=float(os.environ.get('LIT','0')); HATCH=('hatch_s','hatch_n','hatch_w','hatch_e')
 def put(x,y,z,k,over=True):
     if 0<=x<X and 0<=y<Y and 0<=z<Z and (over or G[x,y,z]==0): G[x,y,z]=ID[k] if k else 0
 def box(a,b,y0,y1,c,d,k):
@@ -61,15 +61,14 @@ def wall(x,y,z,d,f,N,tower,St):
     if d==0:                                                                                         # corners belong to two fronts
         e=[i for i in range(4) if N[i]==0]
         if len(e)>1:
-            ks=[get(i,col(i,x,z)) for i in e]; return 'white_concrete' if 'P' in ks else 'gray_glass' if y<171 else 'light_gray_pane'
+            ks=[get(i,col(i,x,z)) for i in e]; return 'white_concrete' if 'P' in ks else 'white_pane'
     if k=='P':
         if d==0: return 'white_concrete'
         k='W' if up or not 54<=y<171 else 'B'
-        if d==1: return 'light_gray_concrete'
     if k=='G' and d==0: return ('moss_block' if rnd(c,y,f)<.35 else 'oak_leaves')
     if k=='L': return 'clay' if d==1 else 'light_gray_pane' if d==0 and c%3==0 else None
     if tower and y>=171:                                                                             # open screen round the roof: steel rails and slim uprights
-        if d==0: return 'plate_top' if y in(174,178) else 'white_concrete' if y==181 else 'light_gray_pane' if c%2==0 else None
+        if d==0: return 'plate_top' if y in(174,178) else 'white_concrete' if y==181 else 'white_pane' if c%3==0 else None
         if d==1: return 'light_gray_glass' if y<181 else 'plate'
         return None
     if tower and y<54:                                                                               # two storeys of planted terraces: deep openings, dark glass far behind
@@ -78,13 +77,12 @@ def wall(x,y,z,d,f,N,tower,St):
         if up==0: return 'smooth_stone'
         if d==0 and f0==1: return 'light_gray_pane'
         return None
-    if d==0:
-        dense=tower and y<76
-        return ('white_pane' if dense else 'light_gray_pane') if c%2==0 else None
-    if k=='B': return BD[d-1]
-    if d==1: return GL[0]
-    if d==2: return 'light' if up==1 and c%4==1 and s%2 and not tower else GL[1]
-    return ('lamp' if lamp_at(c,s,f) and up in(1,2) else GL[2]) if y>=23 else ('lamp' if lamp_at(c,s,f+7) else ('black_concrete','spruce_planks','quartz','black_concrete')[int(rnd(c//3,s,f,9)*4)])
+    if d==0: return 'white_pane' if c%3==0 else None                                                  # slim uprights, unbroken from the terraces to the roof
+    if d==1: return GL[0]                                                                             # one plane of dark glass across windows and floors
+    if k=='B': return (HATCH[f] if BD=='hatch' else BD) if d==BDEPTH else 'cyan_glass' if d==2 else 'polished_deepslate'               # upright iron trapdoors shimmer through it at every floor
+    if d==2: return GL[1]
+    if y<5: return 'lamp' if lamp_at(c,s,f+7) else ('black_concrete','spruce_planks','quartz','black_concrete')[int(rnd(c//3,s,f,9)*4)]
+    return 'lamp' if rnd(c//4,s,f,11)<LIT and up==1 else GL[2]
 def level(S,y,tower,St):
     for x,z,d,f,N in cells(S,y,tower): put(x,y+1,z,wall(x,y,z,d,f,N,tower,St))
 def er(m,n): return ndimage.binary_erosion(m,CROSS,iterations=n)
@@ -92,7 +90,7 @@ def base():
     G[:,0]=0; g=(xs>-61)&(xs<56)&(zs>-29)&(zs<27); G[:,0][g]=ID['polished_andesite']; e=g&~er(g,1); G[:,0][e]=ID['smooth_stone']
     for y in range(0,41):
         S=HP>y; level(S,y,False,LOW); c=er(S,4)&~er(S,5); G[:,y+1][c]=ID['black_concrete']
-        if y+1 in LOW: G[:,y+1][er(S,2)]=ID['smooth_stone']
+        if y+1 in LOW: G[:,y+1][er(S,4)]=ID['polished_deepslate']
     top=np.where(HP>0)                                                                               # flat roofs with a thin edge
     for h in np.unique(HP[HP>0]):
         m=(HP==h); G[:,h][m&er(HP>=h,1)]=ID['light_gray_concrete']; e=m&~er(HP>=h,1); G[:,h][e]=ID['smooth_stone']; 
@@ -109,7 +107,7 @@ def body():
     for y in range(41,182):
         level(TOWER,y,True,ST)
         if 54<=y<167: c=er(TOWER,4)&~er(TOWER,5); G[:,y+1][c]=ID['black_concrete']
-        if y in ST[2:-3]: G[:,y+1][er(TOWER,2)&~er(TOWER,5)]=ID['smooth_stone']
+        if y+1 in ST[2:-3]: G[:,y+1][er(TOWER,4)&~er(TOWER,5)]=ID['polished_deepslate']
 def court():
     """ball court on the southern base under a high net"""
     m=HP==23; m&=xs<-38; e=m&~er(m,1); G[:,23][er(m,1)]=ID['green_wool']; G[:,24][m]=0; G[:,23][e]=ID['smooth_stone']
