@@ -127,13 +127,13 @@ def picture_and_model():
     return tex, m
 
 # ---------------------------------------------------------------- how it goes
-POINT = V(0.85, 0.24, -1.95); C = V(0, 0, 15.0)                            # (the point of the spear, drawn back; the middle of where the foes are)
+POINT = V(0.85, 0.24, -1.95); C = V(0, 0, 17.5)                            # (the point of the spear, drawn back; the middle of where the foes are)
 def way(P, step=0.02):
     import flightmove as F; o = F.soft(F.spline(P, step), 0.22, step); o = F.even(o, step); t = np.gradient(o, step, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; n = np.zeros_like(o); u = V(0, 1, 0)
     for i in range(len(o)): w = unit(V(0, 1, 0) - t[i] * t[i][1]) if abs(t[i][1]) < 0.94 else u; u = unit(u - t[i] * (u @ t[i])); u = unit(u + 0.03 * (w - u)); u = unit(u - t[i] * (u @ t[i])); n[i] = u
     return o, t, n, np.arange(len(o)) * step
 def whole():
-    P = [POINT, V(1.35, 0.42, -3.2), V(2.2, 1.1, -3.7), V(2.6, 2.4, -3.2), V(2.2, 3.4, -2.1), V(1.3, 3.75, -0.9), V(0.3, 3.4, 0.1), V(-0.5, 2.65, 0.9), V(-0.85, 2.05, 1.9), V(-0.65, 1.7, 4.2), V(-0.35, 1.65, 8.0), V(0, 1.6, 12.0), V(0.1, 1.7, 16.0), V(0.1, 2.3, 20.0), V(0.5, 3.8, 23.2), V(0.9, 6.4, 23.8), V(0.8, 8.4, 22.0), V(0.3, 9.0, 19.4), V(0, 8.2, 17.2), V(0, 6.4, 15.8), V(0, 4.2, 15.1), V(0, 2.8, 15.0)]
+    P = [POINT, V(1.35, 0.42, -3.2), V(2.2, 1.1, -3.7), V(2.6, 2.4, -3.2), V(2.2, 3.4, -2.1), V(1.3, 3.75, -0.9), V(0.3, 3.4, 0.1), V(-0.5, 2.65, 0.9), V(-0.85, 2.05, 1.9), V(-0.1, 2.1, 4.2), V(0.6, 1.95, 8.0), V(0.7, 1.85, 12.0), V(0.7, 1.8, 16.0), V(0.5, 2.1, 20.5), V(0.4, 3.8, 25.0), V(0.9, 6.4, 26.0), V(0.8, 8.4, 24.4), V(0.3, 9.0, 21.8), V(0, 8.2, 19.6), V(0, 6.4, 18.3), V(0, 4.2, 17.6), V(0, 2.8, 17.5)]
     return P
 def at_(S, A_, s): return np.stack([np.interp(s, S, A_[:, k]) for k in range(3)], -1)
 def solve(T, P, keys, length, grow, sway=0.10):
@@ -156,11 +156,11 @@ def winding(z0, z1, turns, c, whirl, start):
     """-> its way, and which way its crest looks: from `start` it winds about their charge (z0 to z1), each bend wider than the last; then round the foes at `c`, and up."""
     q = np.linspace(0, 1, 34); a = np.radians(80) + TAU * turns * q; w = 2.5 + 1.0 * q; P = [np.array(p, float) for p in start]; f = [V(0.6, 0.8, 0) for _ in start]
     for k in range(34): o = V(math.sin(a[k]), math.cos(a[k]), 0); P.append(V(o[0] * w[k], 2.25 + o[1] * 1.55, z0 + (z1 - z0) * q[k])); f.append(o * V(1, 1, 0) + V(0, 0.25, -0.45))
-    p = P[-1]; b0 = math.atan2(p[0] - c[0], p[2] - c[2]); sd = -1; r0 = math.hypot(p[0] - c[0], p[2] - c[2])      # (on from where it is, out past them, and round)
+    p = P[-1]; b0 = math.atan2(p[0] - c[0], p[2] - c[2]); sd = 1 if turns < 0 else -1; r0 = math.hypot(p[0] - c[0], p[2] - c[2])      # (on from where it is, out past them, and round)
     for t in np.linspace(0, 1, 44)[2:]: b = b0 + sd * TAU * whirl * t; r_ = r0 + (3.3 - r0) * min(1, t * 2.2); o = V(math.sin(b), 0, math.cos(b)); P.append(c + o * r_ + V(0, p[1] + (6.2 - p[1]) * t ** 1.3, 0)); f.append(o * 0.75 + V(0, 0.66, 0))
     P, f = np.array(P), np.array(f); g = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); S = np.arange(0, g[-1], 0.05); w = np.exp(-0.5 * (np.arange(-24, 25) / 9) ** 2); w /= w.sum(); sm = lambda A_: np.stack([np.convolve(np.pad(np.interp(S, g, A_[:, i]), 24, mode="edge"), w, "valid") for i in range(3)], 1); return sm(P), sm(f), S
-RIVERS = {"flow_river": (lambda: winding(1.0, 11.5, 1.42, C, 1.75, [(0.85, 0.24, -1.95), (1.9, 0.6, -2.2), (2.7, 1.6, -0.8)]), [(0, "b", 0.3), (0.52, "b", 0.4), (0.62, "b", 1.4), (0.84, "z", 9.5), (1.05, "z", 11.4), (1.62, 0.62), (2.06, 0.93), (2.4, 1.0), (2.9, 1.0)], [(0, 0.3), (0.52, 0.4), (0.62, 1.3), (0.86, 14.0), (1.1, 19.0), (1.7, 21.0), (2.9, 20.0)], 2.6, 2.30, 2.85),
-          "flow_river2": (lambda: winding(0.6, 7.8, 0.95, V(0, 0, 11.0), 1.6, [(0.8, 0.4, -2.0), (2.0, 0.9, -1.2)]), [(0, "b", 0.6), (0.08, "b", 1.6), (0.34, "z", 7.0), (0.50, "z", 7.7), (0.86, 0.72), (1.10, 0.95), (1.3, 1.0), (1.75, 1.0)], [(0, 0.5), (0.08, 1.5), (0.36, 11.0), (0.6, 17.0), (1.75, 19.0)], 2.8, 1.28, 1.70)}      # (its way; how far along it its front is: blocks, as far as that z, or a part of the whole; how much of it is out; how broad; it begins to come apart; it is gone)
+RIVERS = {"flow_river": (lambda: winding(1.0, 14.0, -1.2, C, 1.75, [(0.85, 0.24, -1.95), (1.9, 0.6, -2.2), (2.7, 1.6, -0.8)]), [(0, "b", 0.3), (0.52, "b", 0.4), (0.62, "b", 1.4), (0.92, "z", 6.0), (1.18, "z", 11.2), (1.32, "z", 13.9), (1.72, 0.62), (2.06, 0.93), (2.4, 1.0), (2.9, 1.0)], [(0, 0.3), (0.52, 0.4), (0.62, 1.3), (0.86, 14.0), (1.1, 19.0), (1.7, 21.0), (2.9, 20.0)], 2.6, 2.30, 2.85),
+          "flow_river2": (lambda: winding(0.6, 9.6, 0.95, V(0, 0, 13.0), 1.6, [(0.8, 0.4, -2.0), (2.0, 0.9, -1.2)]), [(0, "b", 0.6), (0.08, "b", 1.6), (0.38, "z", 7.8), (0.54, "z", 9.5), (0.86, 0.72), (1.10, 0.95), (1.3, 1.0), (1.75, 1.0)], [(0, 0.5), (0.08, 1.5), (0.36, 11.0), (0.6, 17.0), (1.75, 19.0)], 2.8, 1.28, 1.70)}      # (its way; how far along it its front is: blocks, as far as that z, or a part of the whole; how much of it is out; how broad; it begins to come apart; it is gone)
 def drawn(name):
     fn, keys, length, broad, tear, gone = RIVERS[name]; P, f, S = fn(); T = np.arange(0, gone + 0.05, 1 / 30); ks = []
     for t, *v in keys: ks.append((t, v[1] if v[0] == "b" else float(S[np.argmax(P[:, 2] >= v[1])]) if v[0] == "z" else v[0] * (S[-1] - 0.1)))
@@ -178,14 +178,14 @@ def river_skins():
     return o
 def flow():
     """(ticks: 0 they go down, and it runs out of the spear; 12 the charge; 17 it is on them, and through; 24 up; 36 over; 42 the lightning in it; 46 down on them, and it comes apart)"""
-    T = np.arange(0, 2.9, 1 / 30); o, t, n, S = way(whole()); near = lambda p, lo=0, hi=1e9: float(S[np.argmin(np.linalg.norm(o - p, axis=1) + 99 * ((S < lo) | (S > hi)))]); st = near(V(-0.8, 2.12, 1.7)); a, b, c, d = (near(V(*p)) for p in ((0, 1.6, 12.0), (0.1, 2.3, 20.0), (0.8, 8.4, 22.0), (0, 8.2, 17.2))); end = near(V(0, 4.2, 15.1))
-    keys = [(0, 0.05), (0.06, 0.3), (0.40, st * 0.93), (0.52, st), (0.60, st - 0.30), (0.64, st + 0.1), (0.84, a), (1.12, b), (1.52, c), (1.86, d), (2.10, d + 1.6), (2.30, end), (2.9, end + 0.5)]
+    T = np.arange(0, 2.9, 1 / 30); o, t, n, S = way(whole()); near = lambda p, lo=0, hi=1e9: float(S[np.argmin(np.linalg.norm(o - p, axis=1) + 99 * ((S < lo) | (S > hi)))]); st = near(V(-0.8, 2.12, 1.7)); a, b, c, d = (near(V(*p)) for p in ((0.7, 1.85, 12.0), (0.7, 1.8, 16.0), (0.8, 8.4, 24.4), (0, 8.2, 19.6))); end = near(V(0, 4.2, 17.6))
+    keys = [(0, 0.05), (0.06, 0.3), (0.40, st * 0.93), (0.52, st), (0.60, st - 0.30), (0.64, st + 0.5), (0.94, a - 0.6), (1.18, b + 1.0), (1.56, c), (1.86, d), (2.10, d + 1.6), (2.30, end), (2.9, end + 0.5)]
     grow = 1 + 0.42 * ss((T - 0.62) / 0.3); G = solve(T, whole(), keys, [(0, 0.1), (0.5, st), (0.62, st + 0.2), (0.84, 16.5), (1.2, 19.5), (1.6, 19.0), (2.1, 18.0), (2.9, 17.0)], grow); look = ss((T - 0.40) / 0.14) * (1 - ss((T - 0.62) / 0.08)); jaw = curve([(0, 10), (0.4, 8), (0.56, 16), (0.66, 40), (1.05, 38), (1.4, 16), (1.8, 14), (2.08, 26), (2.22, 44), (2.9, 40)], T, 0.04); jaw = jaw[:, 0] if np.ndim(jaw) > 1 else jaw; return headed(G, look, jaw, grow)
 def again():
     """Its second rush (ticks: 2 away; 8 through them, up and over; 21 the lightning; 26 it comes apart)"""
-    T = np.arange(0, 1.75, 1 / 30); P = [V(0.8, 0.5, -3.4), V(1.3, 1.3, -2.6), V(0.7, 2.1, -1.0), V(-0.3, 1.9, 1.2), V(-0.4, 1.6, 4.5), V(-0.1, 1.6, 9.0), V(0.1, 2.1, 13.6), V(0.5, 3.9, 16.6), V(0.9, 6.4, 17.2), V(0.7, 8.3, 15.6), V(0.2, 8.7, 13.4), V(0, 7.2, 11.8), V(0, 4.8, 11.1), V(0, 3.2, 11.0)]
-    o, t, n, S = way(P); near = lambda p: float(S[np.argmin(np.linalg.norm(o - p, axis=1))]); a, b, e, d = (near(V(*p)) for p in ((-0.3, 1.9, 1.2), (-0.1, 1.6, 9.0), (0.9, 6.4, 17.2), (0.2, 8.7, 13.4))); end = near(V(0, 4.8, 11.1))
-    grow = np.full(len(T), 1.5); G = solve(T, P, [(0, 1.6), (0.10, a), (0.34, b), (0.68, e), (0.94, d), (1.10, d + 1.8), (1.28, end), (1.75, end + 0.5)], [(0, 1.5), (0.1, a - 0.1), (0.4, 13.5), (0.7, 18.0), (1.1, 18.0), (1.75, 17.0)], grow); jaw = curve([(0, 36), (0.4, 38), (0.6, 18), (0.95, 18), (1.18, 44), (1.75, 40)], T, 0.04); return headed(G, 0 * T, jaw[:, 0] if np.ndim(jaw) > 1 else jaw, grow)
+    T = np.arange(0, 1.75, 1 / 30); P = [V(0.8, 0.5, -3.4), V(1.3, 1.3, -2.6), V(0.7, 2.1, -1.0), V(-0.6, 2.0, 1.2), V(-0.8, 1.9, 4.5), V(-0.7, 1.8, 9.0), V(-0.3, 2.1, 14.6), V(0.4, 3.9, 18.4), V(0.9, 6.4, 19.2), V(0.7, 8.3, 17.6), V(0.2, 8.7, 15.4), V(0, 7.2, 13.8), V(0, 4.8, 13.1), V(0, 3.2, 13.0)]
+    o, t, n, S = way(P); near = lambda p: float(S[np.argmin(np.linalg.norm(o - p, axis=1))]); a, b, e, d = (near(V(*p)) for p in ((-0.6, 2.0, 1.2), (-0.7, 1.8, 9.0), (0.9, 6.4, 19.2), (0.2, 8.7, 15.4))); end = near(V(0, 4.8, 13.1))
+    grow = np.full(len(T), 1.5); G = solve(T, P, [(0, 1.6), (0.10, a), (0.37, b), (0.50, b + 3.6), (0.76, e), (0.98, d), (1.10, d + 1.8), (1.28, end), (1.75, end + 0.5)], [(0, 1.5), (0.1, a - 0.1), (0.4, 13.5), (0.7, 18.0), (1.1, 18.0), (1.75, 17.0)], grow); jaw = curve([(0, 36), (0.4, 38), (0.6, 18), (0.95, 18), (1.18, 44), (1.75, 40)], T, 0.04); return headed(G, 0 * T, jaw[:, 0] if np.ndim(jaw) > 1 else jaw, grow)
 def pose(G, t):
     i = min(len(G["T"]) - 1, int(round(t / G["T"][1]))); p = {n: tuple(v[i]) for n, v in G["rot"].items()}
     for n, v in G["pos"].items(): p[("position", n)] = v[i]

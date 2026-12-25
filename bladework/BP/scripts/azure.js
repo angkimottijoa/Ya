@@ -1,6 +1,6 @@
 // The Azure Dragon's three arts (v6.31), made anew from nothing; what they call up: tools/anew3d.py, and the Dragon's own flight (tools/flightmove.py).
 //   해일참 (azureTide; sneak + attack)     the sea, on the point of the spear: swept across to the right, back to the left, and then let go: it runs out round the whole field and falls in on it
-//   유룡   (azureFlow; sneak twice)        the flowing dragon: they go down low, and out of the point of the spear water runs, round behind them and over their head, and is a dragon. It goes with them: one charge, straight on and through them, and a river winds about its way, bend after bend, and closes on
+//   유룡   (azureFlow; sneak twice)        the flowing dragon: they go down low, and out of the point of the spear water runs, round behind them and over their head, and is a dragon. It goes with them: one charge, they at its jaw all the way, straight on and through them, and a river winds about its way, bend after bend, and closes on
 //                                          them in a whirl; it goes up, over, and comes down on them from above, and lightning runs the length of it. Sneaking again meanwhile: away once more, where they look, and it greater (tools/waterdragon3d.py)
 //   천해   (azureDescent; sneak + jump)     the sea in the sky: the spear is thrown up, a bolt of lightning, and where it goes in the sky is sea. The dragon swims in it: out of it and across the field, lightning before it, and up into it again;
 //                                          not a sound; and it breaks through over them and comes straight down, they with it, into the midst, and all the sea after it. Then it rains, and their spear's lightning leaps from one to the next
@@ -100,18 +100,18 @@ export function azureFlow(player, st, cur, h, base) {
 
   // down low; and it runs out of the spear
   steady(st, player, RUSH.free); plant(player, RUSH.free - 2); dusk(player, true); sfx(player, "bw.draw", 1, 0.6); sfx(player, "bw.el_wave", 0.8, 0.9); sfx(player, "bw.el_bubble", 0.9, 0.6);
-  const A = act("flow_dragon", "flow_river", o, f, 15), base_ = (q, x) => step(q, x); look(player, st, dim, A.at(-6.2, 1.2, 1.0), A.at(0, 0.2, 1.9), A.at(-5.6, 1.6, 0.9), A.at(0, 0.5, 1.9), RUSH.away, "Linear");
+  const A = act("flow_dragon", "flow_river", o, f, 17.5), base_ = (q, x) => step(q, x); look(player, st, dim, A.at(-6.2, 1.2, 1.0), A.at(0, 0.2, 1.9), A.at(-5.6, 1.6, 0.9), A.at(0, 0.5, 1.9), RUSH.away, "Linear", { p: A.at(-7.4, 13.0, 1.7), l: A.at(0, 14.4, 1.4), ticks: RUSH.there - RUSH.away });      // (and it runs beside them, to the end of the charge)
   for (let q = 1; q < RUSH.away; q += 2) base_(q, () => spray(A.head(q), null, 0.5)); step(8, () => sfx(player, "bw.el_roar", 0.7, 0.7));
-  A.t0 = RUSH.away; rush(A, RUSH.away, RUSH.there, 2.5); keep(A, RUSH.away + 2, RUSH.bolt); goes(A, RUSH.away, 34, [[RUSH.away, 0, 0], [RUSH.away + 2, 1.7, 3.4], [RUSH.away + 6, 1.6, 8.6], [RUSH.there, 0.8, 9.6], [34, 0, 9.0]]);
-  RUSH.bends.forEach((q, i) => step(q, () => { const s = i % 2 ? -1 : 1, p = i < 2 ? A.at(0, [10.3, 13][i], 1.4) : A.c;      // (where it bends then)
-    sfx(player, "bw.el_swish", 1, 0.9 + 0.12 * i); sfx(player, "bw.swing", 1, 0.9); sfx(player, "bw.el_splash", 0.8, 1.05); shake(player, 0.3, 0.15); take(p, 5.4 * A.fit + 0.6, 1.25, new Set()); for (let k = 0; k < 4; k++) spray(A.head(q + k), { x: A.f.x * 0.3 + s * 0.6 * A.f.z, y: 0.1, z: A.f.z * 0.3 - s * 0.6 * A.f.x }, 0.8); }));
+  A.t0 = RUSH.away; rush(A, RUSH.away, RUSH.there, 2.5); keep(A, RUSH.away + 2, RUSH.bolt); goes(A, RUSH.away, 34, [[RUSH.away, 0, 0], [RUSH.away + 2, -1.0, 3.6], [RUSH.away + 6, -1.6, 8.6], [RUSH.there, -1.5, 13.6], [28, -0.9, 13.4], [34, 0, 12.6]]);
+  RUSH.bends.forEach((q, i) => step(q, () => { const s = i % 2 ? -1 : 1, p = i < 2 ? A.at(0, [10, 15][i], 1.4) : A.c;      // (where it bends then)
+    sfx(player, "bw.el_swish", 1, 0.9 + 0.12 * i); sfx(player, "bw.swing", 1, 0.9); sfx(player, "bw.el_splash", 0.8, 1.05); shake(player, 0.3, 0.15); take(p, 5.9 * A.fit + 0.6, 1.25, new Set()); for (let k = 0; k < 4; k++) spray(A.head(q + k), { x: A.f.x * 0.3 + s * 0.6 * A.f.z, y: 0.1, z: A.f.z * 0.3 - s * 0.6 * A.f.x }, 0.8); }));
   // sneaking again, let go and pressed anew: away once more
   let was = true; for (let q = RUSH.ask; q < RUSH.up - 1; q++) step(q, () => { const on = !!player.isSneaking; if (on && !was) more = true; was = on; });
   step(RUSH.up - 1, () => {
     if (!more) { end(A, { up: 1, bolt: RUSH.bolt - RUSH.up + 1, tear: RUSH.tear - RUSH.up + 1, free: RUSH.free - RUSH.up + 1 }, { bite: 1.9, bolt: 4.35 }); return; }
     for (const e of [A.e, A.w]) try { e?.setProperty("bw:burn", 0.9); after(5, () => { try { if (e?.isValid) e.remove(); } catch { /* gone */ } }); } catch { /* gone */ } for (const p of [0, 3, 6, 9]) spray(A.head(RUSH.up - p), null, 1.2);
-    const l = { ...player.location }, g = level(facing(player)); l.y = groundY(dim, { ...l, y: l.y + 1 }, 4); steady(st, player, AGAIN.free); plant(player, AGAIN.free - 2); action(player, st, "azure.flow_again", now()); const B = act("flow_again", "flow_river2", l, g, 11);
-    rush(B, AGAIN.away, AGAIN.there, 1.6); keep(B, AGAIN.away + 2, AGAIN.bolt); goes(B, AGAIN.away, AGAIN.there + 4, [[AGAIN.away, 0, 0], [AGAIN.away + 2, 1.9, 2.1], [AGAIN.there, 1.6, 6.8], [AGAIN.there + 4, 1.0, 6.6]]); end(B, AGAIN, { bite: 1.9, bolt: 2.75 });
+    const l = { ...player.location }, g = level(facing(player)); l.y = groundY(dim, { ...l, y: l.y + 1 }, 4); steady(st, player, AGAIN.free); plant(player, AGAIN.free - 2); action(player, st, "azure.flow_again", now()); const B = act("flow_again", "flow_river2", l, g, 13);
+    rush(B, AGAIN.away, AGAIN.there, 1.6); keep(B, AGAIN.away + 2, AGAIN.bolt); goes(B, AGAIN.away, AGAIN.there + 7, [[AGAIN.away, 0, 0], [AGAIN.away + 2, 1.3, 2.8], [AGAIN.there, 1.4, 7.6], [AGAIN.there + 3, 1.3, 9.4], [AGAIN.there + 7, 0.6, 8.8]]); end(B, AGAIN, { bite: 1.9, bolt: 2.75 });
   });
 }
 
@@ -128,11 +128,11 @@ export function rainArc(player, cur, target, dmg, h) {
   for (const e of h.near(target.location, 9)) { if (e.id === target.id || !alive(e)) continue; const to = add(e.location, UP, 1.1), d = sub(to, from), l = Math.hypot(d.x, d.y, d.z) || 1, u = { x: d.x / l, y: d.y / l, z: d.z / l }; for (let q = 0; q < 2; q++) wire(dim, add(from, u, l * (q + 0.5) / 2), u, l / 1.9, 0.3); starburst(dim, to, 1.8, [0.85, 0.95, 1]); h.deal(e, dmg * 0.35); effect(e, "slowness", 30, 1); from = to; if (++n >= 4) break; }
   if (n) play(dim, "bw.el_zap", from, 0.7, rnd(1.1, 1.35));
 }
-/** One look of the camera: from `a` to `b`, at `la` and then `lb`. Only where the cameras are on, and nothing stands in the way. */
-function look(player, st, dim, a, la, b, lb, ticks, ease) {
+/** One look of the camera: from `a` to `b`, at `la` and then `lb`; and on from there, at an even pace, to `on` { p, l, ticks }, if it can. Only where the cameras are on, and nothing stands in the way. */
+function look(player, st, dim, a, la, b, lb, ticks, ease, on) {
   if ((st.cam ?? 0) === 0 || (st.cine ?? 0) > 1 || now() < (st.cineUntil ?? 0) || solidAt(dim, a) || solidAt(dim, b)) return;
   const shot = (e, l, o) => { try { player.camera.setCamera("minecraft:free", { location: e, facingLocation: l, ...o }); return true; } catch { return false; } };
-  if (!shot(a, la, { easeOptions: { easeTime: 0.15, easeType: "OutQuad" } })) return; st.camOn = true; st.camAt = now(); st.cineUntil = now() + ticks; after(3, () => { if (alive(player)) shot(b, lb, { easeOptions: { easeTime: (ticks - 3) / 20, easeType: ease } }); }); after(ticks, () => { st.cineUntil = 0; homeView(player, st); });
+  if (!shot(a, la, { easeOptions: { easeTime: 0.15, easeType: "OutQuad" } })) return; st.camOn = true; st.camAt = now(); if (on && [0.25, 0.5, 0.75, 1].some(k => solidAt(dim, add(b, sub(on.p, b), k)))) on = null; const all = ticks + (on?.ticks ?? 0); st.cineUntil = now() + all; after(3, () => { if (alive(player)) shot(b, lb, { easeOptions: { easeTime: (ticks - 3) / 20, easeType: ease } }); }); if (on) after(ticks, () => { if (alive(player)) shot(on.p, on.l, { easeOptions: { easeTime: on.ticks / 20, easeType: "Linear" } }); }); after(all, () => { st.cineUntil = 0; homeView(player, st); });
 }
 export function azureDescent(player, st, h, base) {
   const dim = player.dimension, f = level(facing(player)), r = { ...rightOf(f), y: 0 }, o = { ...player.location }, live = () => alive(player) && player.dimension.id === dim.id;

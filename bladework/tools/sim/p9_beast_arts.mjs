@@ -28,7 +28,7 @@ reset(); let h0 = foes.map(e => e.hp); sneak(true); tick(2); swing(); tick(2); s
 const twice = () => { sneak(true); tick(2); sneak(false); tick(2); sneak(true); tick(1); sneak(false); }, crowd_ = () => foes.forEach((e, i) => { e.location = { x: 2 * i - 3, y: 0, z: 7 + i }; });
 for (const more of [false, true]) {
   p.location = { x: 0, y: 0, z: 0 }; push = { x: 0, z: 0 }; crowd_(); reset(); h0 = foes.map(e => e.hp); twice(); tick(8); ok(by("flow_dragon").length === 1 && perm[2] === false && Math.hypot(p.location.x, p.location.z) < 1, "sneaking twice, 유룡: they go down, and it runs from the spear"); ok(foes.every((e, i) => e.hp === h0[i]), "nothing is struck yet");
-  tick(9); ok(p.location.z > 7, "away: " + p.location.z.toFixed(1)); if (more) { tick(3); sneak(true); tick(3); sneak(false); tick(9); ok(by("flow_again").length === 1, "and away once more"); tick(34); } else { tick(18); ok(!by("flow_again").length && by("flow_dragon")[0].isValid, "up round them"); tick(22); }
+  tick(9); ok(p.location.z > 7, "away, with it: " + p.location.z.toFixed(1)); if (more) { tick(3); sneak(true); tick(3); sneak(false); tick(9); ok(by("flow_again").length === 1, "and away once more"); tick(34); } else { tick(18); ok(!by("flow_again").length && by("flow_dragon")[0].isValid, "up round them"); tick(22); }
   ok(perm[2] === true && tps === 0, "they are free"); ok(hit_(h0), "all are struck: " + foes.map((e, i) => Math.round(h0[i] - e.hp))); tick(40); ok(!left().length, "nothing left: " + left()); console.log("     peak " + peak + " particles/s", tops()); st.gauge = 9999; tick(30);
 }
 function tops() { return Object.entries(parts).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e.join(" ")).join(", "); }
