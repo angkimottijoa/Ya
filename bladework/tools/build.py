@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 34, 0]
-LABEL = "v6.34"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 35, 0]
+LABEL = "v6.35"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -1323,7 +1323,7 @@ for n_, nm_ in NAMES3D.items():
                        "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False}, "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
                        "minecraft:timer": {"time": life_, "looping": False, "time_down_event": {"event": "bw:despawn"}}}}})      # (a safety net: the scripts take it away)
 
-assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "skysea3d.py"), RP, BP]), "skysea3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "waterdragon3d.py"), RP, BP]), "waterdragon3d"; LANG["entity.bw:sky_sea.name"] = ("The Sea in the Sky", "천해"); LANG["entity.bw:flow_dragon.name"] = LANG["entity.bw:flow_again.name"] = ("The Flowing Dragon", "유룡")      # (the sea in the sky: tools/skysea3d.py)
+assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "skysea3d.py"), RP, BP]), "skysea3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "waterdragon3d.py"), RP, BP]), "waterdragon3d"; LANG["entity.bw:sky_sea.name"] = ("The Sea in the Sky", "천해"); LANG["entity.bw:flow_dragon.name"] = LANG["entity.bw:flow_again.name"] = ("The Flowing Dragon", "유룡"); LANG.update({f"entity.bw:{n}.name": ("The Wave Cut", "파도 베기") for n in ("flow_rush", "flow_cut_r", "flow_cut_l", "flow_rise")})      # (the sea in the sky: tools/skysea3d.py)
 for n_ in ("black_serpent", "leviathan"):                              # (the ones with joints: they bend as flow.js tells them)
     e_ = json.load(open(os.path.join(BP, "entities", "azure_dragon.json"))); d_ = e_["minecraft:entity"]["description"]; d_["identifier"] = f"bw:{n_}"; d_["properties"]["bw:size"]["range"] = [0.01, 6.0]
     d_["properties"]["bw:yaw"] = {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True}; d_["properties"]["bw:roll"] = {"type": "float", "range": [-180.0, 180.0], "default": 0.0, "client_sync": True}

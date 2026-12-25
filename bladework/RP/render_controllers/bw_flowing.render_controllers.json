@@ -29,6 +29,30 @@
     "Array.flow[variable.skin]"
    ],
    "ignore_lighting": true
+  },
+  "controller.render.bw.flow_cut": {
+   "arrays": {
+    "textures": {
+     "Array.cut": [
+      "Texture.default",
+      "Texture.t1",
+      "Texture.t2",
+      "Texture.t3",
+      "Texture.t4",
+      "Texture.t5"
+     ]
+    }
+   },
+   "geometry": "Geometry.default",
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": [
+    "Array.cut[variable.skin]"
+   ],
+   "ignore_lighting": true
   }
  }
 }
