@@ -1,6 +1,6 @@
 """The flowing dragon (유룡; azure.js azureFlow), in the round: the water that runs from the point of the spear, and is a dragon. bw:flow_dragon, the whole of the art; bw:flow_again, its second rush.
-The cuts of the spear are waves too (bw:flow_rush, flow_cut_r, flow_cut_l, flow_rise): each one stroke of the brush, along the very way the point goes, thin where it begins and where it ends.
-Its body is a rope of brush strokes laid along one way through the air, from its tail to its head: out of the spear's point, round behind them and over their head; then the rush, the three cuts, and up round whoever is there.
+Round it goes a river (bw:flow_river, flow_river2): out of the point of the spear, winding about the way they charge, bend after bend, and closing at last in a whirl about the foes, up which it runs.
+Its body is a rope of brush strokes laid along one way through the air, from its tail to its head: out of the spear's point, round behind them and over their head; then the charge, straight on and through them; up, over, and down on them from above.
 It is drawn out as it goes faster, never cut and never set down; and at the last it comes apart into strokes. Its face is the Azure Dragon's own (tools/dragon3d.py), made of water.
 Space here: blocks, x to the wielder's right, y up, z ahead.
     BW_DRAGON_SEGS=40 python3 tools/waterdragon3d.py RP BP"""
@@ -15,7 +15,7 @@ V = lambda *a: np.array(a, float); ss = K.ss; TAU = 2 * math.pi; SIZE = 2.0; K.U
 TW, TH = 512, 1024; PER, ROUND, M = 256, 128, 8; LICK = 60                   # (the picture of its body: along it, round it, the margin; how high the licks of its foam)
 INK, NAVY, DEEP, ROYAL, AZ, CY, LCY, WHITE = A.INK, A.NAVY, A.DEEP, A.ROYAL, A.AZ, A.CY, A.LCY, A.WHITE      # (the inks of the Dragon's sea: tools/azureart.py)
 PAL = np.array([c for c in A.INKS if tuple(c) != A.SH2], float)
-CW, CH = 512, 256; WIDE = 128                                          # (the picture of the cuts: two of them, one above the other)
+CW, CH = 1024, 160                                                     # (the picture of the river)
 
 # ---------------------------------------------------------------- the picture
 def layers(P, x, f1, per, rows, r, k):
@@ -56,20 +56,19 @@ def licks(seed, k=3):
     each(lambda q, e: P.draw(q, e + 1.1 * k, INK)); each(lambda q, e: (P.draw(q, e, ROYAL), P.draw(q + [0, 0], e * 0.72, AZ), P.draw(q - np.stack([0 * e, e * 0.34], 1), e * 0.52, CY), P.draw(q - np.stack([0 * e, e * 0.52], 1), e * 0.34 + 0.4, WHITE)))
     for x0, hi, run, th in L: surf(P, (x0 / per + 0.30) % 1, run * 0.48 * k, lambda x, x0=x0, hi=hi, run=run: h - 8 * k - (hi * h - 8 * k) * np.sin(np.clip(((x - x0 + per / 2) % per - per / 2) / (run * k) * 1.2, 0.0, 1) * np.pi / 2) ** 1.2, 0.60 * k, seed + int(x0), 17 * k, per)
     P.draw(np.stack([x, 0 * x + h], 1), h - rise(x) + 1.1 * k, INK); P.draw(np.stack([x, 0 * x + h], 1), h - rise(x), CY); P.draw(np.stack([x, 0 * x + h], 1), (h - rise(x)) * 0.6, ROYAL); surf(P, 0, per, lambda x: rise(x) + 5 * k, 0.40 * k, seed + 7, 15 * k, per); c, a = P.small(PER + 2 * M, LICK); return c, a > 0.45
-def slash(seed, k=3):
-    """One stroke: a wave cut out of the water. (The point of it to the left.) Its outer edge, above, is the cut: one clean line of foam, breaking into claws behind its front; under that long strokes, pale to dark, which run out one before another towards its tail, and it is the bare air between them."""
-    w, h = CW * k, WIDE * k; P = SA.Pic(w, h); r = random.Random(seed); u = np.linspace(0, 1, 150); x = (6 + 498 * u) * k
-    body = u ** 0.85 * (1 - u) ** 1.45; body = body / body.max(); edge = (0.36 - 0.10 * np.sin(np.pi * u ** 0.8)) * h; thick = 0.52 * h * body      # (how broad; its outer edge; inward from it)
-    n = 9; tone = (WHITE, CY, AZ, CY, AZ, ROYAL, DEEP, ROYAL, NAVY); ends = (1.0, 0.97, 0.90, 0.99, 0.80, 0.93, 0.70, 0.84, 0.60)
-    def way_(g, a, b): o = (u >= a) & (u <= b); t = (u[o] - a) / (b - a); return o, t, np.stack([x[o], edge[o] + thick[o] * g + 0.010 * h * np.sin(u[o] * 9 + 7 * g)], 1)
-    for i in reversed(range(n)):
-        g = (i + 0.3) / n; o, t, q = way_(g, 0.012 * i, ends[i]); e = (thick[o] / n * 0.86 + 0.5 * k) * np.clip((1 - t) / 0.34, 0, 1) ** 0.75 * np.clip(t / 0.05, 0.1, 1) + 0.25; P.draw(q, e + 1.0 * k, INK)
-    for i in reversed(range(n)):
-        g = (i + 0.3) / n; o, t, q = way_(g, 0.012 * i, ends[i]); e = (thick[o] / n * 0.86 + 0.5 * k) * np.clip((1 - t) / 0.34, 0, 1) ** 0.75 * np.clip(t / 0.05, 0.1, 1) + 0.25; P.draw(q, e, tone[i])
-    for j in range(7): g, a = r.uniform(0.12, 0.92), r.uniform(0.08, 0.40); o, t, q = way_(g, a, a + r.uniform(0.22, 0.42)); P.draw(q, r.uniform(0.7, 1.3) * k * np.sin(np.pi * t) ** 0.8 + 0.1, (LCY, WHITE, ROYAL, CY, NAVY)[j % 5])
-    for q, z, st in ((0.0, 0.62, 19), (0.03, 0.98, 27)):               # (its foam: one crest, rising behind its front and running out)
-        o = (u > 0.07) & (u < (0.74 if q == 0 else 0.46)); t = (u[o] - u[o][0]) / (u[o][-1] - u[o][0]); SA.spume(P, np.stack([x[o], edge[o] + q * h], 1), z * k * np.sin(np.pi * t ** 0.7) ** 0.8 + 0.02, -1, seed + int(q * 100), st * k, (w / 2, h * 4))
-    P.grain(); c, a = P.small(CW, WIDE); a = a > 0.45; a[0] = a[-1] = False; return c, a
+def river(seed=11, k=3):
+    """The river, spread out (its front to the left): broad strokes, light to dark, which swell and draw in together; a crest of foam along its outer edge wherever it bends; the front of it a breaking tongue, and its tail runs out in strands, one before another."""
+    w, h = CW * k, CH * k; P = SA.Pic(w, h); r = random.Random(seed); u = np.linspace(0, 1, 260); x = (8 + 1008 * u) * k
+    body = np.clip(u / 0.13, 0, 1) ** 0.62 * (0.86 + 0.14 * np.sin(u * 21 + 0.6)) * (1 - ss((u - 0.45) / 0.56) * 0.93); edge = (0.33 + 0.030 * np.sin(u * 17 + 1) + 0.12 * (1 - np.clip(u / 0.13, 0, 1)) ** 2) * h; thick = 0.56 * h * body
+    n = 9; tone = (WHITE, CY, AZ, LCY, AZ, ROYAL, DEEP, ROYAL, NAVY); ends = (1.0, 0.95, 0.90, 0.98, 0.84, 0.94, 0.74, 0.88, 0.66)
+    for add in (1.0, 0):
+        for i in reversed(range(n)):
+            g = (i + 0.35) / n; a, b = 0.010 * i, ends[i]; o = (u >= a) & (u <= b); t = (u[o] - a) / (b - a); q = np.stack([x[o], edge[o] + thick[o] * (g + 0.030 * np.sin(u[o] * 31 + 2.3 * i))], 1); e = (thick[o] / n * (0.84 + 0.22 * np.sin(u[o] * 24 + 1.7 * i)) + 0.5 * k) * np.clip((1 - t) / 0.22, 0, 1) ** 0.75 * np.clip(t / 0.03, 0.1, 1) + 0.25; P.draw(q, e + add * k, INK if add else tone[i])
+    for j in range(20):
+        g, a = r.uniform(0.10, 0.92), r.uniform(0.04, 0.62); b = a + r.uniform(0.10, 0.24); o = (u >= a) & (u <= b); t = (u[o] - a) / (b - a); P.draw(np.stack([x[o], edge[o] + thick[o] * (g + 0.030 * np.sin(u[o] * 31 + 2.3 * g * 9))], 1), r.uniform(0.7, 1.4) * k * np.sin(np.pi * t) ** 0.8 + 0.1, (LCY, WHITE, ROYAL, CY, NAVY)[j % 5])
+    for a, b, z, st in ((0.015, 0.20, 1.10, 27), (0.17, 0.40, 0.62, 19), (0.36, 0.56, 0.92, 25), (0.58, 0.78, 0.50, 17)):
+        o = (u > a) & (u < b); t = (u[o] - a) / (b - a); SA.spume(P, np.stack([x[o], edge[o] + 0.02 * h], 1), z * k * np.sin(np.pi * t ** 0.8) ** 0.8 + 0.02, -1, seed + int(a * 100), st * k, (x[o].mean(), h * 4))
+    P.grain(); c, a = P.small(CW, CH); a = a > 0.45; a[0] = a[-1] = False; return c, a
 def inked(c): return PAL[((c[..., None, :] - PAL) ** 2 * V(0.8, 1.2, 1.0)).sum(-1).argmin(-1)]
 def wet(c, nm='', n=0):
     """A patch of the Dragon's own skin -> the same in water: its gold is foam, its red the deep of it; and what is foam is drawn in strokes along itself."""
@@ -96,13 +95,12 @@ def model():
             a += 0.30 * math.sin(i * 0.20 + 1.9 * k); h = (0.12 + 1.02 * min(r0, 0.5) / 0.5) * hi * (1.0 + 0.28 * math.sin(i * 0.27 + 2 * k)); top = ROUND + 2 * M + 4 + (k % 3) * (LICK + 4); d = lambda q, z: V(q * math.sin(a), q * math.cos(a), -z); e0, e1 = r0 * 0.80, r1 * 0.80
             m.plate(b, [d(e0 + h, 0), d(e1 + h, L0 + 0.02), d(e1, L0 + 0.02), d(e0, 0)], (u0, top, u1, top + LICK), thick=0.03, lap=1.0, wide=1.72)
     return m
-CUT, ROOT = 28, "cut"                                                  # (joints of a stroke)
-def stroke():
-    m = K.Mesh(); m.bone(ROOT, None, (0, 0, 0)); E = [(0.0, 0.40, 0.20), (0.25, 0.16, 0.05), (0.5, -0.10, -0.03), (0.75, -0.36, -0.02), (1.0, -0.60, 0.06)]      # (down the picture; across, blocks to one of breadth; how far it stands off)
-    for v in range(2):
-        for i in range(CUT):
-            b = m.bone(f"c{v}_{i}", ROOT, (0, 0, 0)); u0, u1 = 6 + 498 * i / CUT, 6 + 498 * (i + 1) / CUT; p = lambda e, z: V(e[1], e[2], -z)
-            for a, c in zip(E, E[1:]): m.plate(b, [p(a, 0), p(a, L0), p(c, L0), p(c, 0)], (u0, (v + a[0]) * WIDE, u1, (v + c[0]) * WIDE), thick=0.03, lap=1.02, wide=1.22)
+RIV = 64                                                               # (joints of the river)
+def stream():
+    m = K.Mesh(); m.bone("river", None, (0, 0, 0)); E = [(0.0, 0.52, 0.24), (0.25, 0.22, 0.05), (0.5, -0.08, -0.04), (0.75, -0.36, -0.02), (1.0, -0.62, 0.10)]      # (down the picture; across, blocks to one of breadth; how far it stands off: hollow, as a wave is)
+    for i in range(RIV):
+        b = m.bone(f"r{i}", "river", (0, 0, 0)); u0, u1 = 8 + 1008 * i / RIV, 8 + 1008 * (i + 1) / RIV; p = lambda e, z: V(e[1], e[2], -z)
+        for a, c in zip(E, E[1:]): m.plate(b, [p(a, 0), p(a, L0), p(c, L0), p(c, 0)], (u0, a[0] * CH, u1, c[0] * CH), thick=0.03, lap=1.02, wide=1.30)
     return m
 def dragon_head(m, tex, top):
     """Its head and all that hangs from it, taken as it is, and dyed. -> how far down the picture it reaches."""
@@ -129,14 +127,13 @@ def picture_and_model():
     return tex, m
 
 # ---------------------------------------------------------------- how it goes
-POINT = V(0.85, 0.24, -1.95); C = V(0, 0, 12.5)                            # (the point of the spear, drawn back; the middle of where the foes are)
+POINT = V(0.85, 0.24, -1.95); C = V(0, 0, 15.0)                            # (the point of the spear, drawn back; the middle of where the foes are)
 def way(P, step=0.02):
     import flightmove as F; o = F.soft(F.spline(P, step), 0.22, step); o = F.even(o, step); t = np.gradient(o, step, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; n = np.zeros_like(o); u = V(0, 1, 0)
     for i in range(len(o)): w = unit(V(0, 1, 0) - t[i] * t[i][1]) if abs(t[i][1]) < 0.94 else u; u = unit(u - t[i] * (u @ t[i])); u = unit(u + 0.03 * (w - u)); u = unit(u - t[i] * (u @ t[i])); n[i] = u
     return o, t, n, np.arange(len(o)) * step
 def whole():
-    coil = [C + V(math.sin(a) * r, y, math.cos(a) * r) for a, r, y in [(-2.3 - 1.35 * TAU * q, 3.0 - 0.6 * q, 2.9 + 5.9 * q) for q in np.linspace(0, 1, 13)]]
-    P = [POINT, V(1.35, 0.42, -3.2), V(2.2, 1.1, -3.7), V(2.6, 2.4, -3.2), V(2.2, 3.4, -2.1), V(1.3, 3.75, -0.9), V(0.3, 3.4, 0.1), V(-0.5, 2.65, 0.9), V(-0.85, 2.05, 1.9), V(-0.55, 1.7, 4.2), V(0.2, 1.6, 7.5), V(0.6, 1.5, 11.5), V(2.6, 2.6, 14.8), V(0.4, 3.6, 17.0), V(-2.9, 4.0, 16.0), V(-3.8, 3.7, 13.6), V(-1.2, 3.7, 12.0), V(2.4, 4.0, 12.2), V(4.2, 4.4, 14.0), V(2.2, 4.2, 16.4), V(-1.2, 3.8, 16.4), V(-3.4, 3.2, 14.0)] + coil + [C + V(0.2, 9.0, 1.4), C + V(0.1, 8.3, -0.6), C + V(0, 7.0, -1.0)]
+    P = [POINT, V(1.35, 0.42, -3.2), V(2.2, 1.1, -3.7), V(2.6, 2.4, -3.2), V(2.2, 3.4, -2.1), V(1.3, 3.75, -0.9), V(0.3, 3.4, 0.1), V(-0.5, 2.65, 0.9), V(-0.85, 2.05, 1.9), V(-0.65, 1.7, 4.2), V(-0.35, 1.65, 8.0), V(0, 1.6, 12.0), V(0.1, 1.7, 16.0), V(0.1, 2.3, 20.0), V(0.5, 3.8, 23.2), V(0.9, 6.4, 23.8), V(0.8, 8.4, 22.0), V(0.3, 9.0, 19.4), V(0, 8.2, 17.2), V(0, 6.4, 15.8), V(0, 4.2, 15.1), V(0, 2.8, 15.0)]
     return P
 def at_(S, A_, s): return np.stack([np.interp(s, S, A_[:, k]) for k in range(3)], -1)
 def solve(T, P, keys, length, grow, sway=0.10):
@@ -155,42 +152,40 @@ def headed(G, look, nod, grow):
     for i in range(n):
         d = unit(G["d"][i] * (1 - look[i]) + V(0.10 * math.sin(1.7 * T[i]), -0.16 + 0.05 * math.sin(2.6 * T[i]), 1) * look[i]); u = V(0, 1, 0) if abs(d[1]) < 0.9 else G["n"][min(len(G["n"]) - 1, int(G["s"][i] / 0.02))]; z = -d * SEE; y = unit((u - d * (u @ d))) * SEE; R[i] = angles(np.stack([np.cross(y, z), y, z], 1)); k[i] = float(ss((G["s"][i] - 0.3) / 2.2))
     G["pos"]["hd"] = G["c"] * SEE * U; G["rot"]["hd"] = R; G["sc"]["hd"] = np.stack([np.maximum(k, 0.02) * grow] * 3, 1); G["rot"]["h_jaw"] = np.stack([nod, 0 * T, 0 * T], 1); return G
-def arc(a0, a1, r0, tilt, up=(0.9, 0.9), lift=50):
-    """A swing about them (blocks; angles from straight ahead, to the right; `tilt`: how high its two ends are). -> the way, and which way its foam looks."""
-    q = np.linspace(0, 1, 60); a = np.radians(a0 + (a1 - a0) * q); o = np.stack([np.sin(a), 0 * a, np.cos(a)], 1); y = tilt[0] + (tilt[1] - tilt[0]) * q; r_ = r0 * (0.90 + 0.10 * np.sin(np.pi * q)); P = o * r_[:, None]; P[:, 1] = y; c, s_ = math.cos(math.radians(lift)), math.sin(math.radians(lift)); return P, o * c + V(0, 1, 0) * s_
-def rising_():
-    """From low before them on the right, up over them to the left."""
-    q = np.linspace(0, 1, 60); a = np.radians(-24 + 176 * q); o = np.stack([np.cos(a), np.sin(a), 0.30 * np.sin(a)], 1); P = V(-0.2, 1.5, 2.2) + o * V(3.9, 3.7, 3.7); return P, unit_(o + V(0, 0, 0.45))
-def rushing():
-    """Beside them, the way they go."""
-    q = np.linspace(0, 1, 60); P = np.stack([0.9 + 1.9 * ss(q / 0.35) + 0.25 * np.sin(q * 6), 0.55 + 0.55 * q + 0.22 * np.sin(q * 7), -1.4 + 13.4 * q], 1); return P, np.tile(unit(V(0.75, 0.66, 0)), (60, 1))
-def unit_(a): return a / np.linalg.norm(a, axis=1)[:, None]
-CUTS = {"flow_rush": (rushing, 0, 1.0, 0.32, 0.34, 0.70), "flow_cut_r": (lambda: arc(-118, 104, 4.5, (0.5, 2.8)), 0, 2.15, 0.17, 0.24, 0.62), "flow_cut_l": (lambda: arc(112, -112, 4.7, (3.0, 0.5)), 1, 2.15, 0.20, 0.27, 0.66), "flow_rise": (rising_, 0, 2.2, 0.17, 0.26, 0.66)}      # (its way; which picture; how broad; it is drawn; it begins to come apart; it is gone: seconds)
+def winding(z0, z1, turns, c, whirl, start):
+    """-> its way, and which way its crest looks: from `start` it winds about their charge (z0 to z1), each bend wider than the last; then round the foes at `c`, and up."""
+    q = np.linspace(0, 1, 34); a = np.radians(80) + TAU * turns * q; w = 2.5 + 1.0 * q; P = [np.array(p, float) for p in start]; f = [V(0.6, 0.8, 0) for _ in start]
+    for k in range(34): o = V(math.sin(a[k]), math.cos(a[k]), 0); P.append(V(o[0] * w[k], 2.25 + o[1] * 1.55, z0 + (z1 - z0) * q[k])); f.append(o * V(1, 1, 0) + V(0, 0.25, -0.45))
+    p = P[-1]; b0 = math.atan2(p[0] - c[0], p[2] - c[2]); sd = -1; r0 = math.hypot(p[0] - c[0], p[2] - c[2])      # (on from where it is, out past them, and round)
+    for t in np.linspace(0, 1, 44)[2:]: b = b0 + sd * TAU * whirl * t; r_ = r0 + (3.3 - r0) * min(1, t * 2.2); o = V(math.sin(b), 0, math.cos(b)); P.append(c + o * r_ + V(0, p[1] + (6.2 - p[1]) * t ** 1.3, 0)); f.append(o * 0.75 + V(0, 0.66, 0))
+    P, f = np.array(P), np.array(f); g = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); S = np.arange(0, g[-1], 0.05); w = np.exp(-0.5 * (np.arange(-24, 25) / 9) ** 2); w /= w.sum(); sm = lambda A_: np.stack([np.convolve(np.pad(np.interp(S, g, A_[:, i]), 24, mode="edge"), w, "valid") for i in range(3)], 1); return sm(P), sm(f), S
+RIVERS = {"flow_river": (lambda: winding(1.0, 11.5, 1.42, C, 1.75, [(0.85, 0.24, -1.95), (1.9, 0.6, -2.2), (2.7, 1.6, -0.8)]), [(0, "b", 0.3), (0.52, "b", 0.4), (0.62, "b", 1.4), (0.84, "z", 9.5), (1.05, "z", 11.4), (1.62, 0.62), (2.06, 0.93), (2.4, 1.0), (2.9, 1.0)], [(0, 0.3), (0.52, 0.4), (0.62, 1.3), (0.86, 14.0), (1.1, 19.0), (1.7, 21.0), (2.9, 20.0)], 2.6, 2.30, 2.85),
+          "flow_river2": (lambda: winding(0.6, 7.8, 0.95, V(0, 0, 11.0), 1.6, [(0.8, 0.4, -2.0), (2.0, 0.9, -1.2)]), [(0, "b", 0.6), (0.08, "b", 1.6), (0.34, "z", 7.0), (0.50, "z", 7.7), (0.86, 0.72), (1.10, 0.95), (1.3, 1.0), (1.75, 1.0)], [(0, 0.5), (0.08, 1.5), (0.36, 11.0), (0.6, 17.0), (1.75, 19.0)], 2.8, 1.28, 1.70)}      # (its way; how far along it its front is: blocks, as far as that z, or a part of the whole; how much of it is out; how broad; it begins to come apart; it is gone)
 def drawn(name):
-    """The stroke as it is drawn: its front goes the whole way at once, its tail lets go and comes after a little; and all of it goes on outward, slower and slower."""
-    fn, v, broad, took, tear, gone = CUTS[name]; P, f = fn(); S = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); T = np.arange(0, gone + 0.05, 1 / 40); e = np.clip(T / took, 0, 1); head = S[-1] * (0.06 + 0.94 * (1 - (1 - e) ** 1.7)); tail = S[-1] * 0.16 * ss((T - took * 0.5) / 0.4); G = dict(T=T, pos={}, rot={}, sc={}); q = np.linspace(0, 1, CUT + 1)
-    X = np.zeros((len(T), CUT + 1, 3)); F = np.zeros((len(T), CUT + 1, 3))
-    for i in range(len(T)): a = head[i] - (head[i] - tail[i]) * q; X[i] = at_(S, P, a); F[i] = at_(S, f, a)
-    for w in range(2):
-        for j in range(CUT):
-            d = X[:, j] - X[:, j + 1]; l = np.linalg.norm(d, axis=1); d = d / l[:, None]; g = F[:, j] - d * (F[:, j] * d).sum(1)[:, None]; g = unit_(g); z = -d * SEE; x = g * SEE; y = np.cross(z, x); n = f"c{w}_{j}"; on = float(w == v); G["rot"][n] = np.array([angles(R_) for R_ in np.stack([x, y, z], 2)]) * on; G["pos"][n] = X[:, j] * SEE * U * on; G["sc"][n] = np.stack([broad * (0.7 + 0.3 * e), broad * (0.7 + 0.3 * e), l / L0 * 1.02], 1) * on
-    go = 1 + 0.20 * (1 - np.exp(-3.5 * np.maximum(0, T - took * 0.6))) * (name != "flow_rush"); G["sc"][ROOT] = np.stack([go, 1 + (go - 1) * 0.3, go], 1); return G
-def cut_skins():
-    tex = np.zeros((CH, CW, 4), np.uint8)
-    for v, sd in enumerate((11, 29)): c, a = slash(sd); tex[v * WIDE:(v + 1) * WIDE, :, :3] = inked(c); tex[v * WIDE:(v + 1) * WIDE, :, 3] = a * 255
-    o = {"default": tex}; yy, xx = np.mgrid[0:CH, 0:CW].astype(float); n = fbm(xx * 0.016, yy * 0.34, 17, 3); n = np.argsort(np.argsort(n.ravel())).reshape(n.shape) / n.size; n = 0.62 * n + 0.38 * (1 - xx / CW) - 0.10 * (yy % WIDE < 40); n = np.argsort(np.argsort(n.ravel())).reshape(n.shape) / n.size      # (as a brush runs dry: from its tail, along itself)
+    fn, keys, length, broad, tear, gone = RIVERS[name]; P, f, S = fn(); T = np.arange(0, gone + 0.05, 1 / 30); ks = []
+    for t, *v in keys: ks.append((t, v[1] if v[0] == "b" else float(S[np.argmax(P[:, 2] >= v[1])]) if v[0] == "z" else v[0] * (S[-1] - 0.1)))
+    one = lambda A_: A_[:, 0] if np.ndim(A_) > 1 else A_; head = np.clip(one(curve(ks, T, 0.05)), 0.1, S[-1] - 0.05); L = np.minimum(one(curve(length, T, 0.05)), head - 0.05); q = np.linspace(0, 1, RIV + 1) ; G = dict(T=T, pos={}, rot={}, sc={}); X = np.zeros((len(T), RIV + 1, 3)); F = np.zeros((len(T), RIV + 1, 3))
+    for i in range(len(T)):
+        a = head[i] - L[i] * q; X[i] = at_(S, P, a); F[i] = unit_(at_(S, f, a)); k = 0.22 * np.minimum(1, L[i] / 6) * np.minimum(1, q * 8); X[i] += F[i] * (k * np.sin(a * 1.1 - 6.0 * T[i]))[:, None]; X[i][:, 1] = np.maximum(X[i][:, 1], 0.45)      # (and it moves as it lies)
+    for j in range(RIV):
+        d = X[:, j] - X[:, j + 1]; l = np.linalg.norm(d, axis=1); d = d / np.maximum(l, 1e-6)[:, None]; g = unit_(F[:, j] - d * (F[:, j] * d).sum(1)[:, None]); z = -d * SEE; x = g * SEE; y = np.cross(z, x); n = f"r{j}"; b = broad * np.clip(L / 7, 0.10, 1); G["rot"][n] = np.array([angles(R_) for R_ in np.stack([x, y, z], 2)]); G["pos"][n] = X[:, j] * SEE * U; G["sc"][n] = np.stack([b, b, l / L0 * 1.03], 1)
+    return G
+def unit_(a): return a / np.linalg.norm(a, axis=1)[:, None]
+def river_skins():
+    c, a = river(); tex = np.zeros((CH, CW, 4), np.uint8); tex[..., :3] = inked(c); tex[..., 3] = a * 255
+    o = {"default": tex}; yy, xx = np.mgrid[0:CH, 0:CW].astype(float); n = fbm(xx * 0.016, yy * 0.34, 17, 3); n = np.argsort(np.argsort(n.ravel())).reshape(n.shape) / n.size; n = 0.62 * n + 0.30 * (1 - xx / CW) - 0.10 * (yy < 50); n = np.argsort(np.argsort(n.ravel())).reshape(n.shape) / n.size      # (as a brush runs dry: from its tail, along itself)
     for i in range(1, 6): t = tex.copy(); t[n < i / 5.7, 3] = 0; o[f"t{i}"] = t
     return o
 def flow():
-    """(ticks: 0 they go down, and it runs out of the spear; 12 the rush; 18 the cuts; 32 up round them; 42 the lightning; 47 it comes apart)"""
-    T = np.arange(0, 2.9, 1 / 30); o, t, n, S = way(whole()); near = lambda p, lo=0, hi=1e9: float(S[np.argmin(np.linalg.norm(o - p, axis=1) + 99 * ((S < lo) | (S > hi)))]); st = near(V(-0.8, 2.12, 1.7)); r = near(V(0.6, 1.5, 11.5), st); w1 = near(V(-3.8, 3.7, 13.6), r); w2 = near(V(2.2, 4.2, 16.4), w1 + 4); up = near(V(-3.4, 3.2, 14.0), w2); end = S[-1] - 0.5
-    keys = [(0, 0.05), (0.06, 0.3), (0.40, st * 0.93), (0.52, st), (0.60, st - 0.30), (0.64, st + 0.1), (0.86, r), (1.06, r + (w1 - r) * 0.62), (1.22, w1 + 2.5), (1.42, w2), (1.60, up + 1), (1.84, up + (end - up) * 0.52), (2.08, end - 1.6), (2.30, end - 0.4), (2.9, end)]
-    grow = 1 + 0.42 * ss((T - 0.62) / 0.3); G = solve(T, whole(), keys, [(0, 0.1), (0.5, st), (0.62, st + 0.2), (0.9, 17.5), (1.3, 16.0), (1.6, 17.5), (2.1, 21.0), (2.9, 21.4)], grow); look = ss((T - 0.40) / 0.14) * (1 - ss((T - 0.62) / 0.08)); jaw = curve([(0, 10), (0.4, 8), (0.56, 16), (0.66, 40), (0.95, 30), (1.3, 14), (1.6, 34), (2.0, 20), (2.12, 42), (2.9, 40)], T, 0.04); jaw = jaw[:, 0] if np.ndim(jaw) > 1 else jaw; return headed(G, look, jaw, grow)
+    """(ticks: 0 they go down, and it runs out of the spear; 12 the charge; 17 it is on them, and through; 24 up; 36 over; 42 the lightning in it; 46 down on them, and it comes apart)"""
+    T = np.arange(0, 2.9, 1 / 30); o, t, n, S = way(whole()); near = lambda p, lo=0, hi=1e9: float(S[np.argmin(np.linalg.norm(o - p, axis=1) + 99 * ((S < lo) | (S > hi)))]); st = near(V(-0.8, 2.12, 1.7)); a, b, c, d = (near(V(*p)) for p in ((0, 1.6, 12.0), (0.1, 2.3, 20.0), (0.8, 8.4, 22.0), (0, 8.2, 17.2))); end = near(V(0, 4.2, 15.1))
+    keys = [(0, 0.05), (0.06, 0.3), (0.40, st * 0.93), (0.52, st), (0.60, st - 0.30), (0.64, st + 0.1), (0.84, a), (1.12, b), (1.52, c), (1.86, d), (2.10, d + 1.6), (2.30, end), (2.9, end + 0.5)]
+    grow = 1 + 0.42 * ss((T - 0.62) / 0.3); G = solve(T, whole(), keys, [(0, 0.1), (0.5, st), (0.62, st + 0.2), (0.84, 16.5), (1.2, 19.5), (1.6, 19.0), (2.1, 18.0), (2.9, 17.0)], grow); look = ss((T - 0.40) / 0.14) * (1 - ss((T - 0.62) / 0.08)); jaw = curve([(0, 10), (0.4, 8), (0.56, 16), (0.66, 40), (1.05, 38), (1.4, 16), (1.8, 14), (2.08, 26), (2.22, 44), (2.9, 40)], T, 0.04); jaw = jaw[:, 0] if np.ndim(jaw) > 1 else jaw; return headed(G, look, jaw, grow)
 def again():
-    """Its second rush (ticks: 2 away; 8 there, and at once up round them; 21 the lightning; 26 it comes apart)"""
-    c = V(0, 0, 9.0); T = np.arange(0, 1.75, 1 / 30); P = [V(0.8, 0.5, -3.4), V(1.3, 1.3, -2.6), V(0.7, 2.1, -1.0), V(0.1, 1.9, 1.2), V(0.1, 1.5, 4.5), V(0.7, 1.4, 8.0), V(2.4, 1.4, 11.2), V(0.6, 1.5, 12.9), V(-2.4, 1.6, 11.6)] + [c + V(math.sin(a) * r, y, math.cos(a) * r) for a, r, y in [(-1.35 - 1.5 * TAU * q, 3.5 - 1.0 * q, 1.7 + 7.0 * q ** 1.15) for q in np.linspace(0, 1, 14)]] + [c + V(0.2, 9.1, 1.4), c + V(0.1, 8.4, -0.6), c + V(0, 7.1, -1.0)]
-    o, t, n, S = way(P); near = lambda p: float(S[np.argmin(np.linalg.norm(o - p, axis=1))]); a = near(V(0.1, 1.9, 1.2)); b = near(V(0.7, 1.4, 8.0)); e = near(V(-2.4, 1.6, 11.6)); end = S[-1] - 0.5
-    grow = np.full(len(T), 1.5); G = solve(T, P, [(0, 1.6), (0.10, a), (0.36, b), (0.52, e), (0.80, e + (end - e) * 0.55), (1.06, end - 1.4), (1.25, end - 0.4), (1.75, end)], [(0, 1.5), (0.1, a - 0.1), (0.4, 14.0), (0.7, 18.0), (1.1, 23.0), (1.75, 23.4)], grow); jaw = curve([(0, 36), (0.4, 38), (0.6, 16), (0.95, 22), (1.08, 42), (1.75, 40)], T, 0.04); return headed(G, 0 * T, jaw[:, 0] if np.ndim(jaw) > 1 else jaw, grow)
+    """Its second rush (ticks: 2 away; 8 through them, up and over; 21 the lightning; 26 it comes apart)"""
+    T = np.arange(0, 1.75, 1 / 30); P = [V(0.8, 0.5, -3.4), V(1.3, 1.3, -2.6), V(0.7, 2.1, -1.0), V(-0.3, 1.9, 1.2), V(-0.4, 1.6, 4.5), V(-0.1, 1.6, 9.0), V(0.1, 2.1, 13.6), V(0.5, 3.9, 16.6), V(0.9, 6.4, 17.2), V(0.7, 8.3, 15.6), V(0.2, 8.7, 13.4), V(0, 7.2, 11.8), V(0, 4.8, 11.1), V(0, 3.2, 11.0)]
+    o, t, n, S = way(P); near = lambda p: float(S[np.argmin(np.linalg.norm(o - p, axis=1))]); a, b, e, d = (near(V(*p)) for p in ((-0.3, 1.9, 1.2), (-0.1, 1.6, 9.0), (0.9, 6.4, 17.2), (0.2, 8.7, 13.4))); end = near(V(0, 4.8, 11.1))
+    grow = np.full(len(T), 1.5); G = solve(T, P, [(0, 1.6), (0.10, a), (0.34, b), (0.68, e), (0.94, d), (1.10, d + 1.8), (1.28, end), (1.75, end + 0.5)], [(0, 1.5), (0.1, a - 0.1), (0.4, 13.5), (0.7, 18.0), (1.1, 18.0), (1.75, 17.0)], grow); jaw = curve([(0, 36), (0.4, 38), (0.6, 18), (0.95, 18), (1.18, 44), (1.75, 40)], T, 0.04); return headed(G, 0 * T, jaw[:, 0] if np.ndim(jaw) > 1 else jaw, grow)
 def pose(G, t):
     i = min(len(G["T"]) - 1, int(round(t / G["T"][1]))); p = {n: tuple(v[i]) for n, v in G["rot"].items()}
     for n, v in G["pos"].items(): p[("position", n)] = v[i]
@@ -220,7 +215,7 @@ def skins(tex):
     return o
 def controller():
     A_ = ["Texture.default"] + [f"Texture.f{i}" for i in range(1, FRAMES)] + ["Texture.hot"] + [f"Texture.t{i}" for i in range(1, TEARS + 1)]
-    return {"format_version": "1.8.0", "render_controllers": {"controller.render.bw.flowing": {"arrays": {"textures": {"Array.flow": A_}}, "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Array.flow[variable.skin]"], "ignore_lighting": True}, "controller.render.bw.flow_cut": {"arrays": {"textures": {"Array.cut": ["Texture.default"] + [f"Texture.t{i}" for i in range(1, 6)]}}, "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Array.cut[variable.skin]"], "ignore_lighting": True}}}
+    return {"format_version": "1.8.0", "render_controllers": {"controller.render.bw.flowing": {"arrays": {"textures": {"Array.flow": A_}}, "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Array.flow[variable.skin]"], "ignore_lighting": True}, "controller.render.bw.flow_river": {"arrays": {"textures": {"Array.river": ["Texture.default"] + [f"Texture.t{i}" for i in range(1, 6)]}}, "geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Array.river[variable.skin]"], "ignore_lighting": True}}}
 def track(G, bolt):
     """For the script: where its head is at every tick, and where its body lies when the lightning runs through it (from its tail)."""
     t = np.arange(0, G["T"][-1], 0.05); H = np.stack([np.interp(t, G["T"], G["c"][:, k]) for k in range(3)], 1); i = int(bolt * 30); return {"head": [round(float(v), 2) for v in H.ravel()], "body": [round(float(v), 2) for v in G["X"][i][::-6].ravel()]}
@@ -242,17 +237,16 @@ def write(rp, bp):
         for l, w in (("en_US", "The Flowing Dragon"), ("ko_KR", "유룡")):
             t = load(rp, "texts", l + ".lang")
             if f"entity.bw:{name}.name=" not in t: open(os.path.join(rp, "texts", l + ".lang"), "w", encoding="utf-8").write(t.rstrip("\n") + f"\nentity.bw:{name}.name={w}\n")
-    cs = stroke(); cs.B = {"facing": dict(parent=None, pivot=V(0, 0, 0), rot=(0, 0, 0), cubes=[]), **cs.B}; cs.B[ROOT]["parent"] = "facing"; K.TW, K.TH = CW, CH; save(cs.geo("flow_cut", (24, 14)), rp, "models", "entity", "bw_flow_cut.geo.json", **tight); ck = cut_skins()
-    for n, t in ck.items(): Image.fromarray(t, "RGBA").save(os.path.join(rp, "textures", "entity", "bw_flow_cut" + ("" if n == "default" else "_" + n) + ".png"), optimize=True)
-    for name, (_, v, _, _, tear, gone) in CUTS.items():
-        G = drawn(name); on = lambda n: n == ROOT or n.startswith(f"c{v}"); B = bake(G["T"], {n: a for n, a in G["rot"].items() if on(n)}, tol=1.0)
-        for n, a in G["pos"].items(): on(n) and B[n].update(position=keyed(G["T"], a * [-1, 1, 1], 0.10))
-        for n, a in G["sc"].items(): B.setdefault(n, {})["scale"] = keyed(G["T"], a, 0.02, 3) if on(n) else 0
+    cs = stream(); cs.B = {"facing": dict(parent=None, pivot=V(0, 0, 0), rot=(0, 0, 0), cubes=[]), **cs.B}; cs.B["river"]["parent"] = "facing"; K.TW, K.TH = CW, CH; save(cs.geo("flow_river", (60, 24)), rp, "models", "entity", "bw_flow_river.geo.json", **tight); ck = river_skins()
+    for n, t in ck.items(): Image.fromarray(t, "RGBA").save(os.path.join(rp, "textures", "entity", "bw_flow_river" + ("" if n == "default" else "_" + n) + ".png"), optimize=True)
+    for name, (*_, tear, gone) in RIVERS.items():
+        G = drawn(name); B = bake(G["T"], G["rot"], tol=1.0)
+        for n, a in G["pos"].items(): B[n].update(position=keyed(G["T"], a * [-1, 1, 1], 0.14), scale=keyed(G["T"], G["sc"][n], 0.02, 3))
         B["facing"] = {"rotation": [0, "variable.yaw - query.body_y_rotation", 0]}; save({"format_version": "1.8.0", "animations": {f"animation.bw.{name}.live": {"animation_length": round(float(G["T"][-1]), 3), "loop": "hold_on_last_frame", "bones": B}}}, rp, "animations", f"bw_{name}.animation.json", **tight)
-        e = json.loads(load(rp, "entity", "bw_sky_sea.entity.json").replace("sky_sea", name)); d = e["minecraft:client_entity"]["description"]; d["geometry"] = {"default": "geometry.bw.flow_cut"}; d["textures"] = {n: "textures/entity/bw_flow_cut" + ("" if n == "default" else "_" + n) for n in ck}; d["render_controllers"] = ["controller.render.bw.flow_cut"]
-        d["scripts"]["pre_animation"] = [x for x in d["scripts"]["pre_animation"] if "variable.skin" not in x and "variable.tear" not in x] + [f"variable.skin = math.clamp(math.ceil((query.life_time - {tear}) / {(gone - tear) / 5:.3f}), 0, 5);"]; save(e, rp, "entity", f"bw_{name}.entity.json", indent=1)
-        b = json.loads(load(bp, "entities", "sky_sea.json").replace("sky_sea", name)); b["minecraft:entity"]["components"]["minecraft:timer"]["time"] = gone + 0.2; save(b, bp, "entities", f"{name}.json", indent=1)
-        for l, w in (("en_US", "The Wave Cut"), ("ko_KR", "파도 베기")):
+        e = json.loads(load(rp, "entity", "bw_sky_sea.entity.json").replace("sky_sea", name)); d = e["minecraft:client_entity"]["description"]; d["geometry"] = {"default": "geometry.bw.flow_river"}; d["textures"] = {n: "textures/entity/bw_flow_river" + ("" if n == "default" else "_" + n) for n in ck}; d["render_controllers"] = ["controller.render.bw.flow_river"]
+        d["scripts"]["pre_animation"] = [x for x in d["scripts"]["pre_animation"] if "variable.skin" not in x and "variable.tear" not in x] + [f"variable.skin = math.clamp(math.ceil(math.max(query.property('bw:burn') * 5, (query.life_time - {tear}) / {(gone - tear) / 5:.3f})), 0, 5);"]; save(e, rp, "entity", f"bw_{name}.entity.json", indent=1)
+        b = json.loads(load(bp, "entities", "sky_sea.json").replace("sky_sea", name)); b["minecraft:entity"]["description"]["properties"]["bw:burn"] = {"type": "float", "range": [0.0, 1.0], "default": 0.0, "client_sync": True}; b["minecraft:entity"]["components"]["minecraft:timer"]["time"] = gone + 0.3; save(b, bp, "entities", f"{name}.json", indent=1)
+        for l, w in (("en_US", "The Winding River"), ("ko_KR", "굽이치는 강")):
             t = load(rp, "texts", l + ".lang")
             if f"entity.bw:{name}.name=" not in t: open(os.path.join(rp, "texts", l + ".lang"), "w", encoding="utf-8").write(t.rstrip("\n") + f"\nentity.bw:{name}.name={w}\n")
     open(os.path.join(bp, "scripts", "flowpath.js"), "w").write("// Generated by tools/waterdragon3d.py: 유룡 - where its head is at every tick (x to the wielder's right, y up, z ahead; blocks, at full size), and where its body lies as the lightning runs through it, from the tail.\nexport const FLOW = " + json.dumps(js, **tight) + ";\n"); return m

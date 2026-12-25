@@ -2,7 +2,7 @@
  "format_version": "1.21.0",
  "minecraft:entity": {
   "description": {
-   "identifier": "bw:flow_cut_l",
+   "identifier": "bw:flow_river2",
    "is_spawnable": false,
    "is_summonable": true,
    "is_experimental": false,
@@ -39,6 +39,15 @@
      "range": [
       -720.0,
       720.0
+     ],
+     "default": 0.0,
+     "client_sync": true
+    },
+    "bw:burn": {
+     "type": "float",
+     "range": [
+      0.0,
+      1.0
      ],
      "default": 0.0,
      "client_sync": true
@@ -103,7 +112,7 @@
    },
    "minecraft:fire_immune": {},
    "minecraft:timer": {
-    "time": 0.8600000000000001,
+    "time": 2.0,
     "looping": false,
     "time_down_event": {
      "event": "bw:despawn"

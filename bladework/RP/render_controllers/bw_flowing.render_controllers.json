@@ -30,10 +30,10 @@
    ],
    "ignore_lighting": true
   },
-  "controller.render.bw.flow_cut": {
+  "controller.render.bw.flow_river": {
    "arrays": {
     "textures": {
-     "Array.cut": [
+     "Array.river": [
       "Texture.default",
       "Texture.t1",
       "Texture.t2",
@@ -50,7 +50,7 @@
     }
    ],
    "textures": [
-    "Array.cut[variable.skin]"
+    "Array.river[variable.skin]"
    ],
    "ignore_lighting": true
   }

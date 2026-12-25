@@ -2,23 +2,23 @@
  "format_version": "1.10.0",
  "minecraft:client_entity": {
   "description": {
-   "identifier": "bw:flow_rise",
+   "identifier": "bw:flow_river2",
    "materials": {
     "default": "entity_alphatest"
    },
    "textures": {
-    "default": "textures/entity/bw_flow_cut",
-    "t1": "textures/entity/bw_flow_cut_t1",
-    "t2": "textures/entity/bw_flow_cut_t2",
-    "t3": "textures/entity/bw_flow_cut_t3",
-    "t4": "textures/entity/bw_flow_cut_t4",
-    "t5": "textures/entity/bw_flow_cut_t5"
+    "default": "textures/entity/bw_flow_river",
+    "t1": "textures/entity/bw_flow_river_t1",
+    "t2": "textures/entity/bw_flow_river_t2",
+    "t3": "textures/entity/bw_flow_river_t3",
+    "t4": "textures/entity/bw_flow_river_t4",
+    "t5": "textures/entity/bw_flow_river_t5"
    },
    "geometry": {
-    "default": "geometry.bw.flow_cut"
+    "default": "geometry.bw.flow_river"
    },
    "animations": {
-    "live": "animation.bw.flow_rise.live"
+    "live": "animation.bw.flow_river2.live"
    },
    "scripts": {
     "pre_animation": [
@@ -26,7 +26,7 @@
      "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
      "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
      "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
-     "variable.skin = math.clamp(math.ceil((query.life_time - 0.26) / 0.080), 0, 5);"
+     "variable.skin = math.clamp(math.ceil(math.max(query.property('bw:burn') * 5, (query.life_time - 1.28) / 0.084)), 0, 5);"
     ],
     "scale": "query.property('bw:size')",
     "animate": [
@@ -34,7 +34,7 @@
     ]
    },
    "render_controllers": [
-    "controller.render.bw.flow_cut"
+    "controller.render.bw.flow_river"
    ]
   }
  }
