@@ -9,7 +9,7 @@ import { artPower } from "./balance.js";
 import { beastShock, spawn3d, crown } from "./spectacle.js";
 import { motes } from "./motes.js";
 import { MolangVariableMap } from "@minecraft/server";
-import { azureTide, azureSpear, rainArc } from "./azure.js";
+import { azureTide, azureFlow, rainArc } from "./azure.js";
 import { vermilion } from "./jujak.js";
 import { action } from "./living.js";
 import { now, alive, facing, rightOf, hurl, knock, sfx, effect, shake, after, starburst, streak, ring, embers, sprite, wire, lick, directed, ribbon, elementStroke, waterBit, seaLeap } from "./util.js";
@@ -504,7 +504,7 @@ function azureDragon(player, st, cur, h, th, base) {
 export function elementSkill(player, st, cur, h) {
   const el = cur.w.el, th = ELEMENTS[el].palette[3], dim = player.dimension, base = artPower(cur.w, cur.artKind);
   if (cur.move.jujak) { vermilion(player, h, base, name => action(player, st, name, now())); return; }   // (the Ember Dagger's sneak-twice art: ten seconds of jump-blinks, jujak.js)
-  if (cur.move.azure) { (cur.move.azure === "tide" ? azureTide : azureSpear)(player, st, cur, h, base); return; }      // (the Azure Dragon's: 해일참, 뇌창 - azure.js)
+  if (cur.move.azure) { (cur.move.azure === "tide" ? azureTide : azureFlow)(player, st, cur, h, base); return; }      // (the Azure Dragon's: 해일참, 유룡 - azure.js)
   const live = () => alive(player) && st.cur === cur;
   const climax = { tide: 6, azure: 6, ember: 16, storm: 15, frost: 22 }[el];          // (the tide's dragon takes shape as its currents have gathered)
   const mote = { azure: "bw:el_static", tide: "bw:el_bubble", ember: "bw:el_ash", storm: "bw:el_static", frost: "bw:el_snow" }[el];

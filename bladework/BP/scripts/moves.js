@@ -216,13 +216,13 @@ CLASSES.tide = {
       vfx: [arc(3, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 4.2, 400), arc(6, [0.1, -1, 0], [-1, 0, 0], [0, 1.45, 0], 4.5, 400), line(11, [0.25, 1.2, 0.8], [0.25, 1.2, 6.4])] }),
 };
 // Azure Dragon Spear - the Tide Spear's flowing cuts, charged with lightning; its three arts are azure.js: 해일참 (the sea swept
-// to one side and the other, and then let go round the field), 뇌창 (the spear thrown as a bolt), 천해 (the sea in the sky, and down out of it with the Dragon).
+// to one side and the other, and then let go round the field), 유룡 (the water that runs from the spear, and is a dragon), 천해 (the sea in the sky, and down out of it with the Dragon).
 CLASSES.azure = {
   descent: true,                                          // art modifier + jump: 천해
   artKey: "azure_art",
   ...CLASSES.tide, kind: "spear",
   skill: m("azure.tide", 42, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 40, heavy: true, azure: "tide" }),
-  art: m("azure.cast", 48, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 50, heavy: true, azure: "spear" }),
+  art: m("azure.flow", 52, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 50, heavy: true, azure: "flow" }),
 };
 // Ember Dagger (docs/combat_redesign.md 2.1) - it sows seeds of fire on a foe and sets them off from behind its back.
 //   seed: seeds a hit leaves; tier: how hard it is shown (1 light, 2 heavy; opened backs and ignitions raise it);

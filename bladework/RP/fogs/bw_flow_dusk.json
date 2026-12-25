@@ -1,0 +1,22 @@
+{
+ "format_version": "1.16.100",
+ "minecraft:fog_settings": {
+  "description": {
+   "identifier": "bw:flow_dusk"
+  },
+  "distance": {
+   "air": {
+    "fog_start": 7.0,
+    "fog_end": 58.0,
+    "fog_color": "#22395E",
+    "render_distance_type": "fixed"
+   },
+   "weather": {
+    "fog_start": 7.0,
+    "fog_end": 58.0,
+    "fog_color": "#22395E",
+    "render_distance_type": "fixed"
+   }
+  }
+ }
+}

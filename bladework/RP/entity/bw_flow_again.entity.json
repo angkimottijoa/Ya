@@ -1,0 +1,47 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:flow_again",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_flow_dragon",
+    "f1": "textures/entity/bw_flow_dragon_f1",
+    "f2": "textures/entity/bw_flow_dragon_f2",
+    "f3": "textures/entity/bw_flow_dragon_f3",
+    "f4": "textures/entity/bw_flow_dragon_f4",
+    "f5": "textures/entity/bw_flow_dragon_f5",
+    "hot": "textures/entity/bw_flow_dragon_hot",
+    "t1": "textures/entity/bw_flow_dragon_t1",
+    "t2": "textures/entity/bw_flow_dragon_t2",
+    "t3": "textures/entity/bw_flow_dragon_t3",
+    "t4": "textures/entity/bw_flow_dragon_t4"
+   },
+   "geometry": {
+    "default": "geometry.bw.flow_dragon"
+   },
+   "animations": {
+    "live": "animation.bw.flow_again.live"
+   },
+   "scripts": {
+    "pre_animation": [
+     "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
+     "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
+     "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
+     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
+     "variable.tear = math.max(query.property('bw:burn'), math.clamp((query.life_time - 1.3) / 0.40, 0, 1));",
+     "variable.skin = variable.tear > 0.01 ? 7 + math.min(3, math.floor(variable.tear * 4)) : (query.life_time > 1.08 && query.life_time < 1.28 && math.mod(math.floor(query.life_time * 20), 2) < 1 ? 6 : math.mod(math.floor(query.life_time * 12), 6));"
+    ],
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.flowing"
+   ]
+  }
+ }
+}
