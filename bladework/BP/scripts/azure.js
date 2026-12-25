@@ -102,7 +102,7 @@ export function azureFlow(player, st, cur, h, base) {
   steady(st, player, RUSH.free); plant(player, RUSH.free - 2); dusk(player, true); sfx(player, "bw.draw", 1, 0.6); sfx(player, "bw.el_wave", 0.8, 0.9); sfx(player, "bw.el_bubble", 0.9, 0.6);
   const A = act("flow_dragon", o, f, 0, 12.5), base_ = (q, x) => step(q, x); look(player, st, dim, A.at(-6.2, 1.2, 1.0), A.at(0, 0.2, 1.9), A.at(-5.6, 1.6, 0.9), A.at(0, 0.5, 1.9), RUSH.away, "Linear");
   for (let q = 1; q < RUSH.away; q += 2) base_(q, () => spray(A.head(q), null, 0.5)); step(8, () => sfx(player, "bw.el_roar", 0.7, 0.7));
-  A.t0 = RUSH.away; rush(A, RUSH.away, RUSH.there, 2.5); keep(A, RUSH.away + 2, RUSH.bolt); goes(A, RUSH.away, 34, [[RUSH.away, 0, 0], [RUSH.away + 2, 1.7, 3.4], [RUSH.there, 1.7, 10.2], [23, 2.6, 12.0], [27, -2.4, 13.2], [31, -0.6, 9.8], [34, 0, 9.4]]);
+  A.t0 = RUSH.away; rush(A, RUSH.away, RUSH.there, 2.5); keep(A, RUSH.away + 2, RUSH.bolt); goes(A, RUSH.away, 34, [[RUSH.away, 0, 0], [RUSH.away + 2, 1.7, 3.4], [RUSH.there, 1.7, 9.4], [23, 1.4, 9.9], [27, -1.2, 10.1], [31, -0.4, 9.2], [34, 0, 8.6]]);
   RUSH.cuts.forEach((q, i) => step(q, () => { const s = i % 2 ? -1 : 1, p = A.at(0, 12.5, 1.4); sfx(player, "bw.el_swish", 1, 0.9 + 0.12 * i); sfx(player, "bw.swing", 1, 0.9); sfx(player, "bw.el_splash", 0.8, 1.05); shake(player, 0.3, 0.15); take(p, 5.4 * A.fit + 0.6, 1.25, new Set()); for (let k = 0; k < 4; k++) spray(A.head(q + k), { x: A.f.x * 0.3 + s * 0.6 * A.f.z, y: 0.1, z: A.f.z * 0.3 - s * 0.6 * A.f.x }, 0.8); }));
   // sneaking again, let go and pressed anew: away once more
   let was = true; for (let q = RUSH.ask; q < RUSH.up - 1; q++) step(q, () => { const on = !!player.isSneaking; if (on && !was) more = true; was = on; });
