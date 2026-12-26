@@ -13,12 +13,18 @@ import numpy as np
 import tigermove as TM, dragon3d as D
 from beastmove import curve, ss, R, Rig
 from qiart import fbm, noise
-V = TM.V; SIZE = 3.6; LAND, LIFE = 1.90, 4.45
+V = TM.V; SIZE = 5.94; LAND, LIFE = 2.30, 4.85
 HIND = 58.0                                                             # (units behind the place it strikes, that its hind feet stand)
 def rig(): D.build() if not D.BONES else None; return Rig(D.BONES)
 def feet(P): return {"FL": V(-8.2, 2.2, -13), "FR": V(8.2, 2.2, -10), "HL": V(-8.0, 2.2, 22), "HR": V(8.0, 2.2, 26)}
+SLOW = 0.40                                                             # (so much of it that it does not hurry: up to where nothing moves, all of it takes this much longer)
+LAND_, LIFE_ = 1.90, 4.45
 def blow(dt=1 / 60):
-    G = rig(); T = np.arange(0, LIFE + 1e-6, dt); n = len(T); c = lambda *k, soft=0.045: curve(list(k), T, soft); home = feet(G.P); E = LIFE; Pb = G.P["body"]; still = 0 * T; L = LAND
+    """As `acted`, at the pace of a thing that size."""
+    T, rot, body, size, foot, plant, short = acted(dt); from beastmove import unwrap; t = np.arange(0, LIFE + 1e-6, dt); q = np.where(t < 1.6 + SLOW, t * 1.6 / (1.6 + SLOW), t - SLOW); at = lambda v: np.stack([np.interp(q, T, np.asarray(v, float)[:, j]) for j in range(np.asarray(v).shape[1])], 1)
+    return t, {n: at(unwrap(v)) for n, v in rot.items()}, at(body), np.interp(q, T, size) if np.ndim(size) == 1 else at(size), {k: at(v) for k, v in foot.items()}, {k: np.interp(q, T, v) for k, v in plant.items()}, at(short)
+def acted(dt=1 / 60):
+    G = rig(); T = np.arange(0, LIFE_ + 1e-6, dt); n = len(T); c = lambda *k, soft=0.045: curve(list(k), T, soft); home = feet(G.P); E = LIFE_; Pb = G.P["body"]; still = 0 * T; L = LAND_
     pitch = c((0, 2), (0.12, 4), (0.55, 42), (0.95, 58), (1.20, 58), (1.50, 60), (L - 0.16, 62), (L - 0.09, 44), (L - 0.02, 14), (L + 0.08, 3), (L + 0.30, 7), (2.75, 8), (3.05, 9), (3.3, 5), (E, 4), soft=0.035)
     # where the hips are, and the rest of it is hung from that
     hy = c((0, 19), (0.12, 18), (0.55, 25), (0.95, 28), (1.50, 30), (L - 0.16, 29), (L - 0.05, 31), (L + 0.10, 25), (2.75, 25.5), (3.05, 28), (E, 28.5), soft=0.04); hz = HIND + c((0, 5), (0.5, 6), (0.95, 6), (1.50, 9), (L - 0.16, 10), (L - 0.02, -6), (L + 0.10, -9), (2.75, -8), (3.05, -5), (E, -5), soft=0.04)
@@ -52,7 +58,7 @@ def skins(tex=None):
         if v: hid[y0:y1, x0:x1] = False
     dry = np.clip(0.5 + (fbm(xx * 0.16, yy * 1.3, 31, 3) - 0.5) * 2.4, 0, 1) > 0.80                                     # (a little of the white, as a dry brush leaves it)
     def cut(fur, ink_): o_ = tex.copy(); o_[~keep & (thr > fur) & ~(dry & (ink_ > 1)), 3] = 0; o_[keep & (thr > ink_) & (~gold | (ink_ < 0.3)), 3] = 0; o_[hid, 3] = 0; return o_
-    whole = tex.copy(); return {"full": whole, "f1": cut(0.62, 9), "f2": cut(0.36, 9), "bare": cut(-1, 9), "g1": cut(-1, 0.66), "g2": cut(-1, 0.48), "g3": cut(-1, 0.30)}
+    whole = tex.copy(); return {"full": whole, "f1": cut(0.62, 9), "f2": cut(0.36, 9), "bare": cut(-1, 9), "g1": cut(0.70, 0.74), "g2": cut(0.52, 0.55), "g3": cut(0.34, 0.36), "g4": cut(0.18, 0.19)}
 def seen(VV, Q, n=14, res=420):
     """Which faces of the resting model can be seen at all, from any side."""
     ok = np.zeros(len(Q), bool); mid = VV.mean(0); P = (VV - mid) / np.abs(VV - mid).max(); g = (1 + 5 ** 0.5) / 2; tri = np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]); idx = np.tile(np.arange(len(Q)), 2)
@@ -65,13 +71,12 @@ def seen(VV, Q, n=14, res=420):
             l0 = ((B[1] - C[1]) * (gx - C[0]) + (C[0] - B[0]) * (gy - C[1])) / den; l1 = ((C[1] - A[1]) * (gx - C[0]) + (A[0] - C[0]) * (gy - C[1])) / den; z = l0 * A[2] + l1 * B[2] + (1 - l0 - l1) * C[2]; m = (l0 >= 0) & (l1 >= 0) & (l0 + l1 <= 1) & (z > zb[ya:yb + 1, xa:xb + 1]); zb[ya:yb + 1, xa:xb + 1][m] = z[m]; ib[ya:yb + 1, xa:xb + 1][m] = f
         ids, cnt = np.unique(ib[ib >= 0], return_counts=True); ok[ids[cnt > 1]] = True
     return ok
-ORDER = ("bare", "f2", "f1", "full", "g1", "g2", "g3")
-FILL, EMPTY, BLOWN = (0.25, 0.80), (3.75, 4.12), (4.12, 4.45)              # (s: from stripes to the whole of it; and out of it again)
+ORDER = ("bare", "f2", "f1", "full", "g1", "g2", "g3", "g4")
+FILL, EMPTY = (0.32, 1.00), (4.15, 4.85)              # (s: from stripes to the whole of it; and out of it again)
 def skin_at(t):
     if t < FILL[0]: return 0
     if t < EMPTY[0]: return min(3, 1 + int((t - FILL[0]) / (FILL[1] - FILL[0]) * 2.999))
-    if t < EMPTY[1]: return max(0, 2 - int((t - EMPTY[0]) / (EMPTY[1] - EMPTY[0]) * 2.999))
-    return min(6, 4 + int((t - BLOWN[0]) / (BLOWN[1] - BLOWN[0]) * 2.999))
+    return min(7, 4 + int((t - EMPTY[0]) / (LIFE - EMPTY[0]) * 3.999))
 def mesh(S, tex, t, size=SIZE):
     """For a picture: as it stands at `t`, in blocks (right, up, and away -z)."""
     T, rot, body = S[:3]; i = min(len(T) - 1, int(round(t / T[1]))); VV, U, Q = D.posed({n: tuple(v[i]) for n, v in rot.items()}); return (VV + body[i]) * size / 16, U, Q, tex
@@ -82,6 +87,6 @@ def write(rp, bp):
     t, geo, _ = D.build(); S = skins(); T, rot, body, *_ = blow(1 / 60); k = slice(None, None, 2); bones = bake(T[k], {n: unwrap(v)[k] for n, v in rot.items()}, {"body": body[k]}, tol=0.15); bones["tiger"] = {"rotation": [0, "variable.yaw - query.body_y_rotation", 0]}
     for n, v in TM.BK.extra.items(): bones.setdefault(n, v)
     geo["minecraft:geometry"][0]["description"].update({"identifier": "geometry.bw.tiger_blow", "visible_bounds_width": 160, "visible_bounds_height": 120, "visible_bounds_offset": [0, 6, 0]}); q = "query.life_time"
-    skin = f"{q} < {FILL[0]} ? 0 : ({q} < {LAND - 0.02:.2f} ? math.min(3, 1 + math.floor(({q} - {FILL[0]}) / {(FILL[1] - FILL[0]) / 2.999:.4f})) : ({q} < {LAND + B.FLASH:.2f} ? 7 : ({q} < {EMPTY[0]} ? 3 : ({q} < {EMPTY[1]} ? math.max(0, 2 - math.floor(({q} - {EMPTY[0]}) / {(EMPTY[1] - EMPTY[0]) / 2.999:.4f})) : math.min(6, 4 + math.floor(({q} - {BLOWN[0]}) / {(BLOWN[1] - BLOWN[0]) / 2.999:.4f}))))))"
+    skin = f"{q} < {FILL[0]} ? 0 : ({q} < {LAND - 0.02:.2f} ? math.min(3, 1 + math.floor(({q} - {FILL[0]}) / {(FILL[1] - FILL[0]) / 2.999:.4f})) : ({q} < {LAND + B.FLASH:.2f} ? 8 : ({q} < {EMPTY[0]} ? 3 : math.min(7, 4 + math.floor(({q} - {EMPTY[0]}) / {(LIFE - EMPTY[0]) / 3.999:.4f})))))"
     B.store(rp, bp, "tiger_blow", [S[n] for n in ORDER] + [neg(S["full"])], geo, {n: v for n, v in bones.items() if n in D.BONES}, T[-1], LIFE, skin, ("White Tiger", "백호")); print("tiger_blow", sum(len(v) if isinstance(v, dict) else 1 for b in bones.values() for v in b.values()), "keys")
 if __name__ == "__main__": write(*sys.argv[1:3])

@@ -35,7 +35,7 @@
      "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
      "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
      "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
-     "variable.skin = query.life_time < 3.050 ? (query.life_time < 2.850 ? (query.life_time < 2.720 ? (query.life_time < 2.580 ? (0) : (1)) : (query.life_time < 2.800 ? (0) : (2))) : (query.life_time < 2.950 ? (query.life_time < 2.900 ? (3) : (4)) : (query.life_time < 3.000 ? (5) : (6)))) : (query.life_time < 3.560 ? (query.life_time < 3.270 ? (query.life_time < 3.170 ? (7) : (8)) : (query.life_time < 3.440 ? (9) : (10))) : (query.life_time < 4.880 ? (query.life_time < 4.720 ? (11) : (12)) : (query.life_time < 5.040 ? (13) : (14))));"
+     "variable.skin = query.life_time < 3.450 ? (query.life_time < 3.250 ? (query.life_time < 3.120 ? (query.life_time < 2.980 ? (0) : (1)) : (query.life_time < 3.200 ? (0) : (2))) : (query.life_time < 3.350 ? (query.life_time < 3.300 ? (3) : (4)) : (query.life_time < 3.400 ? (5) : (6)))) : (query.life_time < 3.960 ? (query.life_time < 3.670 ? (query.life_time < 3.570 ? (7) : (8)) : (query.life_time < 3.840 ? (9) : (10))) : (query.life_time < 5.340 ? (query.life_time < 5.160 ? (11) : (12)) : (query.life_time < 5.520 ? (13) : (14))));"
     ],
     "scale": "query.property('bw:size')",
     "animate": [

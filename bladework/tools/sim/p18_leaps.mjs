@@ -16,7 +16,7 @@ const cast = (id, block) => {
 };
 for (const [where, block] of [["open field", open], ["low hall", hall]]) {
   const a = cast("rpg:baekho_axe", block); console.log(where, JSON.stringify(a));
-  ok(a.n["bw:tiger_blow"] === 1 && a.n["bw:blow_night"] === 1 && a.n["bw:blow_ground"] === 1, `${where}: the Tiger, the night, the ground`); ok(a.hurt === 5, `${where}: all five struck (${a.hurt})`); ok(a.at.length >= 1 && Math.min(...a.at) >= 48 && Math.max(...a.at) <= 62, `${where}: one blow (${a.at})`); ok(a.up <= 96, `${where}: free at ${a.up}`);
+  ok(a.n["bw:tiger_blow"] === 1 && a.n["bw:blow_night"] === 1 && a.n["bw:blow_ground"] === 1 && a.n["bw:blow_moon"] === 1, `${where}: the Tiger, the night, the ground`); ok(a.hurt === 5, `${where}: all five struck (${a.hurt})`); ok(a.at.length >= 1 && Math.min(...a.at) >= 56 && Math.max(...a.at) <= 70, `${where}: one blow (${a.at})`); ok(a.up <= 106, `${where}: free at ${a.up}`);
   const b = cast("rpg:jujak_bow", block); console.log(where, JSON.stringify(b));
   ok(b.n["bw:ember_wings"] === 1 && b.n["bw:ember_quill"] >= 10 && b.n["bw:ember_bloom"] === 1, `${where}: the Bird, its feathers, the flower`); ok(b.hurt === 5, `${where}: all five struck (${b.hurt})`); ok(b.at.length >= 5 && Math.max(...b.at) >= 60, `${where}: burns on`); ok(b.up <= 60, `${where}: free at ${b.up}`);
 }

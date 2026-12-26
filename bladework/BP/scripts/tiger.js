@@ -258,47 +258,51 @@ export function apex(player, help, base) {
 }
 
 /**
- * ⑤ 일격 (The One Blow; the art modifier + jump, v6.41): everything on one stroke. Night closes over the field like two lids (bw:blow_night); behind the wielder the White Tiger stands up on its hind legs, twenty
- * blocks of it (bw:tiger_blow, tools/tigerblow3d.py); it raises its paw as they raise the axe; not a sound; and axe and paw come down as one. The ground goes in under it, the rock comes up and splits, one after
- * another (bw:blow_ground, tools/oneblow3d.py); four claws tear the night open, the cracks run out from them, and with the roar the whole of the sky breaks and falls. One blow, one number, and none greater.
+ * ⑤ 일격 (The One Blow; the art modifier + jump, v6.41, greater in v6.42): everything on one stroke. Night closes over the field like two lids (bw:blow_night); behind the wielder the White Tiger stands up on its hind legs, thirty-three
+ * blocks of it (bw:tiger_blow, tools/tigerblow3d.py); the moon rises beyond the foes and hangs before it, high (bw:blow_moon). It raises its paw as they raise the axe; not a sound; and axe and paw come down as one, across the moon: four claws deep,
+ * and there in the sky it goes to pieces, and they come down on the field. The ground goes in under it, the rock comes up and splits, one after
+ * another (bw:blow_ground, tools/oneblow3d.py); the cracks run on into the night, and with the roar the whole of the sky breaks and falls. One blow, one number, and none greater.
  */
-const BLOW = { tiger: 14, hush: 40, side: 48, hit: 52, front: 55, claws: [56, 58, 60, 62], cracks: [64, 66, 69, 72], roar: 74, burst: 76, free: 68, home: 98 };      // (ticks; the paw lands at `hit`: tigerblow3d.py LAND, oneblow3d.py HIT, STAGE, NIGHT)
-const SPLITS = [3, 5, 6, 8, 9, 12, 13, 14, 16, 18];                      // (ticks after the blow that the rocks go: oneblow3d.py ROCKS)
+const BLOW = { tiger: 14, hush: 46, side: 56, hit: 60, front: 63, cleft: [62, 64, 67, 69], crush: 70, fall: [90, 93, 96, 98, 101, 105], cracks: [72, 74, 77, 80], roar: 82, burst: 84, free: 76, home: 112 };      // (ticks; the paw lands at `hit`: tigerblow3d.py LAND, oneblow3d.py HIT, STAGE, NIGHT)
+const SPLITS = [3, 5, 6, 8, 9, 12, 14, 16, 18, 20, 22, 24, 26];                      // (ticks after the blow that the rocks go: oneblow3d.py ROCKS)
 export function oneBlow(player, st, help, base) {
   const dim = player.dimension, f = { ...facing(player), y: 0 }, r = { ...rightOf(f), y: 0 }, o = { ...player.location }, t0 = system.currentTick, on = fn => () => { if (alive(player) && player.dimension.id === dim.id) fn(); };
-  let room_ = 11; for (let k = 2; k <= 11; k++) if (solidAt(dim, { x: o.x + f.x * k, y: o.y + 2.5, z: o.z + f.z * k })) { room_ = Math.max(4, k - 1); break; }
-  let roof = 24; for (let y = 3; y <= 24; y++) if (solidAt(dim, { x: o.x, y: o.y + y, z: o.z })) { roof = y; break; }
-  const fit = Math.max(0.35, Math.min(1, room_ / 9, roof / 22)), c = { x: o.x + f.x * 7.4 * fit, y: o.y, z: o.z + f.z * 7.4 * fit }; c.y = groundY(dim, { ...c, y: o.y + 1 }, 6);      // (where it comes down; under a roof all of it is less)
-  const at = (x, y, z) => ({ x: c.x + (r.x * x + f.x * z) * fit, y: c.y + y * fit, z: c.z + (r.z * x + f.z * z) * fit }), yaw = yawOf(f), say = (id, v, p) => { try { dim.playSound(id, c, { volume: v, pitch: p }); } catch { /* */ } };
-  // whoever looks on: low before them, the Tiger going up over it all; across, for the blow; and from before them, for the sky. A cut, and a slow going on
-  const film = (st.cam ?? 0) !== 0 && (st.cine ?? 0) <= 1 && t0 >= (st.cineUntil ?? 0) && ![[9.5, 1, 6.5], [17.5, 3.4, 0.5], [14.5, 3.6, 14.5]].some(q => solidAt(dim, at(...q))), busy = film ? BLOW.home - 4 : BLOW.free;
-  const shot = (e, l, s, how = "Linear") => { try { player.camera.setCamera("minecraft:free", { location: at(...e), facingLocation: at(...l), ...(s ? { easeOptions: { easeTime: s, easeType: how } } : {}) }); } catch { /* no such camera */ } };
+  let room_ = 16; for (let k = 2; k <= 16; k++) if (solidAt(dim, { x: o.x + f.x * k, y: o.y + 2.5, z: o.z + f.z * k })) { room_ = Math.max(4, k - 1); break; }
+  let roof = 40; for (let y = 3; y <= 40; y++) if (solidAt(dim, { x: o.x, y: o.y + y, z: o.z })) { roof = y; break; }
+  const fit = 1.65 * Math.max(0.3, Math.min(1, room_ / 14, roof / 40)), c = { x: o.x + f.x * 7.4 * fit, y: o.y, z: o.z + f.z * 7.4 * fit }; c.y = groundY(dim, { ...c, y: o.y + 1 }, 6);      // (where it comes down; under a roof all of it is less)
+  const at = (x, y, z) => ({ x: c.x + (r.x * x + f.x * z) * fit, y: c.y + y * fit, z: c.z + (r.z * x + f.z * z) * fit }), yaw = yawOf(f), clear = ([x, y, z]) => { let k = 0; while (k < 9 && (solidAt(dim, at(x, y + k, z)) || solidAt(dim, at(x, y + k + 0.6, z)))) k += 0.5; return k; }, say = (id, v, p) => { try { dim.playSound(id, c, { volume: v, pitch: p }); } catch { /* */ } };
+  // whoever looks on: from the side of them and low, all of it in one: the Tiger and the moon over against each other, and they beneath. Slowly nearer; and back a little as it breaks
+  const film = (st.cam ?? 0) !== 0 && (st.cine ?? 0) <= 1 && t0 >= (st.cineUntil ?? 0) && [[23.4, 1, 10.6], [21, 1, 9.2], [23, 1.2, 11]].every(q => clear(q) < 9), busy = film ? BLOW.home - 4 : BLOW.free;
+  const eye = e => { const y = clear(e); return at(e[0], e[1] + (y < 9 ? y : 0), e[2]); };
+  const shot = (e, l, s, how = "Linear") => { try { player.camera.setCamera("minecraft:free", { location: eye(e), facingLocation: at(...l), ...(s ? { easeOptions: { easeTime: s, easeType: how } } : {}) }); } catch { /* no such camera */ } };
   if (film) {
     st.cineUntil = t0 + BLOW.home;
-    after(5, on(() => { st.camOn = true; st.camAt = system.currentTick; shot([10.4, 1.5, 8], [0.5, 5, -8], 0.5, "InOutSine"); })); after(16, on(() => shot([9.5, 0.9, 6.5], [0.9, 10, -9.1], 0.7, "OutSine"))); after(31, on(() => shot([8.9, 0.8, 5.9], [0.7, 10.6, -9.1], 0.8)));
-    after(BLOW.side, on(() => shot([17.5, 3.4, 0.5], [-2.2, 5.5, -1.9]))); after(BLOW.front, on(() => { shot([14.5, 3.6, 14.5], [1.3, 6.9, -0.2]); after(1, on(() => shot([15.6, 4.6, 15.6], [1.4, 8.2, 0], (BLOW.home - BLOW.front - 3) / 20))); }));
+    after(5, on(() => { st.camOn = true; st.camAt = system.currentTick; shot([23.4, 1, 10.6], [0, 10, 0.2], 0.5, "InOutSine"); })); after(17, on(() => shot([21, 1, 9.2], [0, 10.6, 0.1], (BLOW.side - 18) / 20, "InOutSine")));
+    after(BLOW.front, on(() => shot([23, 1.2, 11], [0, 9.6, 0.4], (BLOW.home - BLOW.front - 4) / 20, "OutSine")));
     after(BLOW.home, () => { st.cineUntil = 0; if (alive(player)) homeView(player, st); });
   }
   plant(player, busy); lift(player, false); action(player, st, "tiger.fall", t0); st.busyUntil = Math.max(st.busyUntil, t0 + busy); st.iframeUntil = Math.max(st.iframeUntil ?? 0, t0 + busy + 6); effect(player, "resistance", busy + 20, 3);
-  spawn3d(dim, "blow_night", c, 2 * fit, { yaw, keep: true }); sfx(player, "bw.draw", 1, 0.45); sfx(player, "bw.thud", 0.8, 0.5);
-  const field = () => help.near({ ...c, y: c.y + 1 }, 12).filter(alive);
+  spawn3d(dim, "blow_night", c, 1.52 * fit, { yaw, keep: true }); spawn3d(dim, "blow_moon", c, 1.52 * fit, { yaw, keep: true }); say("conduit.ambient", 1, 0.5); sfx(player, "bw.draw", 1, 0.45); sfx(player, "bw.thud", 0.8, 0.5);
+  const field = () => help.near({ ...c, y: c.y + 1 }, 17).filter(alive);
   after(BLOW.tiger, on(() => { spawn3d(dim, "tiger_blow", c, SIZE_ * fit, { yaw, keep: true }); say("bw.el_roar", 0.7, 0.36); shake(player, 0.25, 0.8); for (const e of field()) { effect(e, "slowness", BLOW.hit - BLOW.tiger + 4, 5); effect(e, "weakness", 60, 1); } }));
-  after(BLOW.tiger + 12, on(() => { say("bw.thud", 1, 0.42); shake(player, 0.35, 0.25); motes(dim, "jt", "smoke", at(0, 0, -21), { n: 8, r: 6 * fit, h: 2, size: 0.8, life: 1.4 }); }));
+  after(BLOW.tiger + 12, on(() => { say("bw.thud", 1.3, 0.32); shake(player, 0.6, 0.35); motes(dim, "jt", "smoke", at(0, 0, -21), { n: 8, r: 6 * fit, h: 2, size: 0.8, life: 1.4 }); }));
   // not a sound, and nobody moves
-  after(BLOW.hush, on(() => { try { for (const id of ["bw.el_roar", "bw.thud", "bw.draw"]) player.runCommand(`stopsound @s ${id}`); } catch { /* */ } for (const e of field()) if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, BLOW.hit - BLOW.hush + 2); } catch { /* gone */ } }));
+  after(BLOW.hush, on(() => { try { for (const id of ["bw.el_roar", "bw.thud", "bw.draw", "conduit.ambient"]) player.runCommand(`stopsound @s ${id}`); } catch { /* */ } for (const e of field()) if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, BLOW.hit - BLOW.hush + 2); } catch { /* gone */ } }));
   after(BLOW.side + 1, on(() => sfx(player, "bw.swing_heavy", 1, 0.32)));
   after(BLOW.hit, on(() => {
-    spawn3d(dim, "blow_ground", c, 2 * fit, { yaw, keep: true }); say("bw.clash", 1.4, 0.26); say("bw.el_shatter", 1.4, 0.26); say("random.explode", 1.4, 0.42); shake(player, 2, 0.7);
+    spawn3d(dim, "blow_ground", c, 2 * fit, { yaw, keep: true }); say("bw.clash", 1.4, 0.26); say("bw.el_shatter", 1.4, 0.26); say("random.explode", 1.4, 0.42); shake(player, 2.6, 1);
     const hit = new Set(), strike = (e, k) => { if (hit.has(e.id) || !alive(e)) return; hit.add(e.id); help.deal(e, base * k * (spent(e) ? 2.5 : 1)); after(1, () => { if (alive(e)) hurl(e, away(c, e.location) ?? f, 0.45, 0.85); }); effect(e, "slowness", 60, 3); };      // (one number)
-    for (const e of field()) strike(e, Math.hypot(e.location.x - c.x, e.location.z - c.z) < 7.5 ? 8.6 : 6.4);
-    for (let q = 0; q < 8; q++) after(1 + q, on(() => { const p = at(0.5, 0, 6 + 4 * q); for (const e of help.near({ ...p, y: p.y + 1 }, 3.6)) strike(e, 6.4); if (q % 2 === 0) { motes(dim, "jt", "rubble", p, { n: 7, sp: 10, size: 0.42, life: 1.1, lo: 0.7 }); say("bw.el_shatter", 0.9, 0.5 + 0.05 * q); } }));      // (as the crack runs)
-    motes(dim, "jt", "rubble", c, { n: 30, sp: 19, size: 0.55, life: 1.6, lo: 0.6 }); motes(dim, "jt", "smoke", c, { n: 12, r: 10 * fit, h: 3, size: 0.9, life: 1.8 });
+    for (const e of field()) strike(e, Math.hypot(e.location.x - c.x, e.location.z - c.z) < 12.8 ? 8.6 : 6.4);
+    for (let q = 0; q < 8; q++) after(1 + q, on(() => { const p = at(0.5, 0, 6 + 4 * q); for (const e of help.near({ ...p, y: p.y + 1 }, 5)) strike(e, 6.4); if (q % 2 === 0) { motes(dim, "jt", "rubble", p, { n: 7, sp: 10, size: 0.42, life: 1.1, lo: 0.7 }); say("bw.el_shatter", 0.9, 0.5 + 0.05 * q); } }));      // (as the crack runs)
+    motes(dim, "jt", "rubble", c, { n: 34, sp: 25, size: 0.7, life: 1.6, lo: 0.6 }); motes(dim, "jt", "smoke", c, { n: 12, r: 10 * fit, h: 3, size: 0.9, life: 1.8 });
   }));
   SPLITS.forEach((q, i) => after(BLOW.hit + q, on(() => { say(i % 2 ? "dig.stone" : "bw.el_shatter", i % 2 ? 1.5 : 0.8, 0.45 + 0.07 * (i % 5)); if (i % 3 === 0) { say("random.anvil_land", 0.35, 0.4 + 0.03 * i); shake(player, 0.5, 0.15); } })));
-  // four claws across the sky; the cracks out from them, a jerk at a time; the roar, and it falls
-  BLOW.claws.forEach((q, i) => after(q, on(() => { say("bw.clash", 1, 0.62 - 0.07 * i); say("random.glass", 1.2, 0.5 + 0.06 * i); shake(player, 0.7, 0.12); })));
+  // the moon cracks, a jerk at a time, and is in pieces; the cracks run on into the sky; the roar, and that falls too
+  BLOW.cleft.forEach((q, i) => after(q, on(() => { say("bw.clash", 1.1, 0.6 - 0.08 * i); say("dig.stone", 1.6, 0.4 + 0.05 * i); shake(player, 0.8, 0.12); })));
+  after(BLOW.crush, on(() => { const m = at(0, 16.3, 6.5); say("random.explode", 1.5, 0.5); say("bw.el_shatter", 1.4, 0.34); say("random.anvil_land", 0.7, 0.35); shake(player, 1.8, 0.7); motes(dim, "jt", "rubble", m, { n: 30, sp: 24, size: 0.7, life: 1.6, lo: 0.5 }); motes(dim, "jt", "burst", m, { n: 26, r: 14 * fit, size: 0.6, life: 1.1, lo: 0.1, up: 1 }); }));
+  BLOW.fall.forEach((q, i) => after(q, on(() => { const m = at([0, 4, -4, 2, -3, 5][i], 0, [6, 9, 7, 2, 11, 5][i]); say(i % 2 ? "random.anvil_land" : "bw.thud", i % 2 ? 0.45 : 1.3, 0.36 + 0.04 * i); shake(player, 0.9 - 0.1 * i, 0.15); motes(dim, "jt", "smoke", m, { n: 4, r: 3 * fit, h: 1.5, size: 0.7, life: 1 }); })));      // (and comes down, a piece and a piece)
   BLOW.cracks.forEach((q, i) => after(q, on(() => { say("random.glass", 1.2, 0.62 + 0.1 * i); say("bw.el_ice", 1, 0.6 + 0.08 * i); shake(player, 0.45 + 0.1 * i, 0.12); })));
-  after(BLOW.roar, on(() => { say("bw.el_roar", 1.5, 0.62); shake(player, 1, 1); for (const e of help.near({ ...c, y: c.y + 1 }, 14)) if (alive(e)) effect(e, "slowness", 50, 2); }));
+  after(BLOW.roar, on(() => { say("bw.el_roar", 1.5, 0.62); shake(player, 1, 1); for (const e of help.near({ ...c, y: c.y + 1 }, 20)) if (alive(e)) effect(e, "slowness", 50, 2); }));
   for (const [q, p] of [[0, 0.5], [2, 0.7], [5, 0.42], [9, 0.85]]) after(BLOW.burst + q, on(() => say("random.glass", 1.5, p)));
 }
 const SIZE_ = 3.6;                                                      // (tools/tigerblow3d.py SIZE)

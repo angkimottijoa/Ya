@@ -1,0 +1,46 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:blow_moon",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_blow_moon",
+    "t1": "textures/entity/bw_blow_moon_t1",
+    "t2": "textures/entity/bw_blow_moon_t2",
+    "t3": "textures/entity/bw_blow_moon_t3",
+    "t4": "textures/entity/bw_blow_moon_t4",
+    "t5": "textures/entity/bw_blow_moon_t5",
+    "t6": "textures/entity/bw_blow_moon_t6",
+    "t7": "textures/entity/bw_blow_moon_t7",
+    "t8": "textures/entity/bw_blow_moon_t8",
+    "t9": "textures/entity/bw_blow_moon_t9",
+    "t10": "textures/entity/bw_blow_moon_t10"
+   },
+   "geometry": {
+    "default": "geometry.bw.blow_moon"
+   },
+   "animations": {
+    "live": "animation.bw.blow_moon.live"
+   },
+   "scripts": {
+    "pre_animation": [
+     "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
+     "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
+     "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
+     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
+     "variable.skin = query.life_time < 3.290 ? (query.life_time < 2.980 ? (query.life_time < 2.920 ? (0) : (2)) : (query.life_time < 3.120 ? (1) : (query.life_time < 3.200 ? (3) : (5)))) : (query.life_time < 5.550 ? (query.life_time < 3.370 ? (6) : (7)) : (query.life_time < 5.750 ? (8) : (query.life_time < 5.950 ? (9) : (10))));"
+    ],
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.blow_moon"
+   ]
+  }
+ }
+}
