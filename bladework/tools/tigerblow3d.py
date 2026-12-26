@@ -32,7 +32,7 @@ def blow(dt=1 / 60):
     # the off paw hangs at its chest, then takes the weight; the other goes up over the head, and comes down with everything behind it
     air = {"FL": c((0, V(0, 2, 0)), (0.45, V(0, 13, -9)), (0.95, V(-3, 3, -1)), (1.45, V(-7, -4, 3)), (L - 0.12, V(-7, -5, 3)), (L, V(0, 2, -8)), (E, V(0, 0, -6)), soft=0.04), "FR": np.zeros((n, 3)), "HL": np.zeros((n, 3)), "HR": np.zeros((n, 3))}
     up = own(c((0, V(8.4, 4, -10)), (0.45, V(9, 15, -21)), (0.95, V(9.5, 17, -24)), (1.12, V(19, 22, -34)), (1.32, V(20, 38, -38)), (1.50, V(20, 45, -34)), (L - 0.16, V(20, 47, -32)), (L - 0.09, V(19, 44, -34)), (L, V(9, 30, -38)), (E, V(9, 20, -36)), soft=0.03)); e = ss((T - L + 0.10) / 0.10)[:, None]; arm = up * (1 - e) + V(5.0, 2.2, 0) * e
-    down = {"HL": [(-1, E + 1, -12.5, HIND + 2)], "HR": [(-1, E + 1, 12.5, HIND + 9)], "FL": [(-1, 0.16, -8.6, HIND - 34), (L + 0.05, E + 1, -10.5, 7)], "FR": [(-1, 0.05, 8.6, HIND - 31), (L, E + 1, 5.0, 0)]}
+    down = {"HL": [(-1, E + 1, -12.5, HIND + 2)], "HR": [(-1, L - 0.10, 12.5, HIND + 9), (L + 0.10, E + 1, 11.5, HIND - 3)], "FL": [(-1, 0.16, -8.6, HIND - 34), (L + 0.05, E + 1, -10.5, 7)], "FR": [(-1, 0.05, 8.6, HIND - 31), (L, E + 1, 5.0, 0)]}
     m = SimpleNamespace(T=T, n=n, G=G, c=c, size=np.ones(n), dx=b[:, 0], dy=b[:, 1], dz=b[:, 2], y=still, z=still, pitch=pitch, roll=roll, turn=turn, bow=bow, twist=twist, lean=lean, breath=breath, heave=still, hp=hp, ht=ht, hr=hr, jaw=jaw, ear=ear, home=home, down=down, air=air, bend={"F": c((0, 0), (0.45, 50), (0.95, 50), (L - 0.12, 42), (L, 0), (E, 0)), "H": still},
         arm=arm, armb=c((0, 0), (0.45, 55), (0.95, 60), (1.32, 40), (1.5, 48), (L - 0.14, 44), (L - 0.05, -30), (L, 0), (E, 0), soft=0.03), want_x=c((0, 10), (0.9, -14), (1.5, 12), (L, -10), (2.8, 12), (E, -4)), want_y=c((0, 4), (0.5, 30), (0.95, 48), (1.5, 58), (L - 0.1, 55), (L, 40), (L + 0.35, 12), (3.0, 20), (E, 8)), floor=(L - 0.06, E + 1), reach=(0.06, L), held=(1.1, L), hook=([0, 0.5, 1.2, 1.5, L - 0.12, L], [0, 14, 18, 16, 10, 0]), step=(4, 4), eased=-9, armed=0)
     return TM.act(m)
@@ -75,3 +75,13 @@ def skin_at(t):
 def mesh(S, tex, t, size=SIZE):
     """For a picture: as it stands at `t`, in blocks (right, up, and away -z)."""
     T, rot, body = S[:3]; i = min(len(T) - 1, int(round(t / T[1]))); VV, U, Q = D.posed({n: tuple(v[i]) for n, v in rot.items()}); return (VV + body[i]) * size / 16, U, Q, tex
+
+def neg(tex): import blow3d as B; return B.turned_about(tex)
+def write(rp, bp):
+    import blow3d as B; from beastmove import bake, unwrap
+    t, geo, _ = D.build(); S = skins(); T, rot, body, *_ = blow(1 / 60); k = slice(None, None, 2); bones = bake(T[k], {n: unwrap(v)[k] for n, v in rot.items()}, {"body": body[k]}, tol=0.15); bones["tiger"] = {"rotation": [0, "variable.yaw - query.body_y_rotation", 0]}
+    for n, v in TM.BK.extra.items(): bones.setdefault(n, v)
+    geo["minecraft:geometry"][0]["description"].update({"identifier": "geometry.bw.tiger_blow", "visible_bounds_width": 160, "visible_bounds_height": 120, "visible_bounds_offset": [0, 6, 0]}); q = "query.life_time"
+    skin = f"{q} < {FILL[0]} ? 0 : ({q} < {LAND - 0.02:.2f} ? math.min(3, 1 + math.floor(({q} - {FILL[0]}) / {(FILL[1] - FILL[0]) / 2.999:.4f})) : ({q} < {LAND + B.FLASH:.2f} ? 7 : ({q} < {EMPTY[0]} ? 3 : ({q} < {EMPTY[1]} ? math.max(0, 2 - math.floor(({q} - {EMPTY[0]}) / {(EMPTY[1] - EMPTY[0]) / 2.999:.4f})) : math.min(6, 4 + math.floor(({q} - {BLOWN[0]}) / {(BLOWN[1] - BLOWN[0]) / 2.999:.4f}))))))"
+    B.store(rp, bp, "tiger_blow", [S[n] for n in ORDER] + [neg(S["full"])], geo, {n: v for n, v in bones.items() if n in D.BONES}, T[-1], LIFE, skin, ("White Tiger", "백호")); print("tiger_blow", sum(len(v) if isinstance(v, dict) else 1 for b in bones.values() for v in b.values()), "keys")
+if __name__ == "__main__": write(*sys.argv[1:3])
