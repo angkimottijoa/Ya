@@ -76,9 +76,9 @@ def mesh(S, tex, t, size=SIZE):
     """For a picture: as it stands at `t`, in blocks (right, up, and away -z)."""
     T, rot, body = S[:3]; i = min(len(T) - 1, int(round(t / T[1]))); VV, U, Q = D.posed({n: tuple(v[i]) for n, v in rot.items()}); return (VV + body[i]) * size / 16, U, Q, tex
 
-def neg(tex): import blow3d as B; return B.turned_about(tex)
+def neg(tex): import oneblow3d as B; return B.turned_about(tex)
 def write(rp, bp):
-    import blow3d as B; from beastmove import bake, unwrap
+    import oneblow3d as B; from beastmove import bake, unwrap
     t, geo, _ = D.build(); S = skins(); T, rot, body, *_ = blow(1 / 60); k = slice(None, None, 2); bones = bake(T[k], {n: unwrap(v)[k] for n, v in rot.items()}, {"body": body[k]}, tol=0.15); bones["tiger"] = {"rotation": [0, "variable.yaw - query.body_y_rotation", 0]}
     for n, v in TM.BK.extra.items(): bones.setdefault(n, v)
     geo["minecraft:geometry"][0]["description"].update({"identifier": "geometry.bw.tiger_blow", "visible_bounds_width": 160, "visible_bounds_height": 120, "visible_bounds_offset": [0, 6, 0]}); q = "query.life_time"
