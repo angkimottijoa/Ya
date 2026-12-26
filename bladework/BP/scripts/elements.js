@@ -6,7 +6,7 @@
 //   azure (Azure Dragon Spear) - the tide's water and the storm's lightning together; sneaking twice calls the Azure Dragon
 //   frost (Frost Greatsword)  - chills, and every third hit freezes solid; the art freezes a wide ring of ground
 import { artPower } from "./balance.js";
-import { beastShock, spawn3d, crown } from "./spectacle.js";
+import { beastShock, spawn3d, crown, yawOf } from "./spectacle.js";
 import { motes } from "./motes.js";
 import { MolangVariableMap } from "@minecraft/server";
 import { azureTide, azureFlow, rainArc } from "./azure.js";

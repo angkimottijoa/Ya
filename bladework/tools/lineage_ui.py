@@ -163,11 +163,18 @@ def build_form():
 LEFT, RIGHT = "62%", "38% - 4px"
 BAGH = "100% - 93px"                                      # (what stands over the bag's four rows)
 def build(rp):                                              # rp: the unpacked resource pack of Line Age
+    shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "arcania/add/rp/textures/bwb"), os.path.join(rp, "textures/bwb"), dirs_exist_ok=True)      # (the blocks, standing: tools/blockicons.py)
     out = os.path.join(rp, T); os.path.isdir(out) and shutil.rmtree(out); art.build(out); icons.build(rp); art.vanilla(os.path.join(rp, "textures/ui"), icons)
     g = os.path.join(rp, "ui/_global_variables.json"); v = json.load(open(g)); v.update({"$title_text_color": INK}); json.dump(v, open(g, "w"), indent=1)      # (the names over the game's own bag and chests: brown ink on the paper)
     f = os.path.join(rp, "ui/server_form.json"); w = open(f, encoding="utf-8").read()
     if "rpg_form.modal" not in w: assert w.count('"@server_form.custom_form"') == 1; open(f, "w", encoding="utf-8").write(w.replace('"@server_form.custom_form"', '"@rpg_form.modal"'))
-    h = os.path.join(rp, "ui/rpg_hud.json"); w = open(h, encoding="utf-8").read(); w2 = re.sub(r'("bag_button@common\.button"\s*:\s*\{.*?"offset"\s*:\s*\[)\s*10\s*,', r"\1 -14,", w, count=1, flags=re.S); assert w != w2; open(h, "w", encoding="utf-8").write(w2)      # (the bag stood half in the round corner of a telephone)
+    # on the screen while playing: the map's corner first, the bag's button at its foot on the left, the quest straight under it - on a telephone it ends above the jump button, on a tablet above the rows of buttons
+    h = os.path.join(rp, "ui/rpg_hud.json"); w = open(h, encoding="utf-8").read(); d = json.loads(re.sub(r"(?m)^\s*//.*$", "", w))
+    b = d["bag_button@common.button"]; assert b["size"] == [58, 58]; b.update({**at("top_right", -117, 44), "size": [46, 46]})
+    q = next(c[k] for c in d["root"]["controls"] for k in c if k.startswith("rpg_quest_panel")); assert q["offset"] == [-44, 97]
+    q.update({"offset": [-42, 84], "$rpg_qp_max|default": [170, "100% - 172px"], "variables": [{"requires": "$pocket_edition", "$rpg_qp_max": [150, "90% - 149px"], "$rpg_qp_w": "33%"}], "min_size": [80, 20]})
+    c = d["quest_popup"]["controls"][0]["content"]; c["offset"] = [0, 2]; c["controls"][0]["header"]["size"] = ["100%", 11]; c["controls"][1]["pad"]["size"] = ["100%", 1]; c["controls"][0]["header"]["controls"][0]["icon"]["size"] = [9, 9]; c["controls"][0]["header"]["controls"][1]["label"].update({"font_scale_factor": .9, "offset": [14, 0]})
+    json.dump(d, open(h, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     art.hud(os.path.join(rp, "textures/ui"), icons)
     json.dump(build_form(), open(os.path.join(rp, "ui/rpg_form.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     f = os.path.join(rp, "ui/_ui_defs.json"); d = json.load(open(f)); d["ui_defs"] = [u for u in d["ui_defs"] if u != "ui/rpg_forge.json"]; json.dump(d, open(f, "w")); g = os.path.join(rp, "ui/rpg_forge.json"); os.path.exists(g) and os.remove(g)

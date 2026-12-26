@@ -89,6 +89,9 @@ UI = [
     (M, '  { id: "vchest", name: "가상 상자", icon: "bag", open: (p) => globalThis.__rpgVChest?.open?.(p, () => openHome(p)) }, // V12.335\n', '', 1),
     (M, '  { id: "profile", name: "내 정보"', '  { id: "vchest", name: "가상 상자", icon: "bag", open: (p) => openStore(p) },\n  { id: "pouch", name: "재료 주머니", icon: "material", open: (p) => globalThis.__rpgPouch?.open?.(p, () => openHome(p)) },\n  { id: "profile", name: "내 정보"', 1),
     (M, '"배낭 / 자세히 보기"', '"인벤토리 / 자세히 보기"', 1), (M, '배낭 > 재료 > 「가장 가까운 판매처 길찾기」', '인벤토리에서 재료를 누르면 파는 곳을 찾아 줍니다', 1),
+    # blocks stand in the windows as they do in the game's own bag (tools/blockicons.py)
+    ("scripts/itemdb.js", 'import { ITEM_TEX, BLOCK_TEX, NAME_KEY } from "./texmap.js";', 'import { ITEM_TEX, BLOCK_TEX, NAME_KEY } from "./texmap.js";\nimport { blockIcon } from "./blockicons.js";', 1),
+    ("scripts/itemdb.js", '  path = path ?? BLOCK_TEX[s];', '  path = path ?? blockIcon(s) ?? BLOCK_TEX[s];', 1),
     ("scripts/pouch.js", '"배낭 / 재료 주머니"', '"재료 주머니"', 1), ("scripts/main.js", "§b배낭 §f버튼", "§b인벤토리 §f버튼", 1),
     ("scripts/vchest.js", 'export function openPage(who, page, target = null) {', 'export function openPage(who, page, target = null, quiet = false) {', 1),
     ("scripts/vchest.js", '  notify(who, `§d가상 상자 ${page}쪽 §f—', '  if (!quiet) notify(who, `§d가상 상자 ${page}쪽 §f—', 1),
