@@ -26,6 +26,7 @@ One pack, `mc/tokyo_towers.mcpack`, holds all six buildings:
 | Takanawa Gateway City: THE LINKPILLAR 1 North and South, Gateway Park | 382 x 162 x 130 | `/function build_takanawa` |
 | MoN Takanawa: The Museum of Narratives | 160 x 53 x 118 | `/function build_mon` |
 | The Hive, NTU Singapore (1.5 blocks = 1 m) | 106 x 55 x 100 | `/function build_hive` |
+| LASALLE College of the Arts, Singapore (2 blocks = 1 m) | 216 x 76 x 216 | `/function build_lasalle` |
 | Umeda Sky Building (Osaka) | 124 x 173 x 64 | `/function build_umeda` |
 | Tokyo Midtown Nihonbashi | 148 x 252 x 99 | `/function build_nihonbashi` |
 | Shibuya Scramble Square (east tower) | 65 x 231 x 80 | `/function build_scramble` |
@@ -36,7 +37,7 @@ One pack, `mc/tokyo_towers.mcpack`, holds all six buildings:
 
 1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs game version 1.26.70 or later (calcite walls).
 2. Stand where the north-west bottom corner should be, at y = 85 or lower (Nihonbashi: y = 68 or lower, the world ends at 320; `/function build_nihonbashi_y68` sets that height by itself), and run the command. The building grows towards +x / +z.
-3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda`, `clear_nihonbashi`, `clear_scramble`, `clear_modetower`, `clear_nagoya`, `clear_shibuya`, `clear_stream`, `clear_takanawa`, `clear_mon`, `clear_hive` or `clear_tokyo` first.
+3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda`, `clear_nihonbashi`, `clear_scramble`, `clear_modetower`, `clear_nagoya`, `clear_shibuya`, `clear_stream`, `clear_takanawa`, `clear_mon`, `clear_hive`, `clear_lasalle` or `clear_tokyo` first.
    It empties the whole box, terrain included.
 
 Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the game only replaces an installed pack by a higher one.
@@ -59,6 +60,7 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
 - **Takanawa Gateway City** (`mc/takanawa.py`): THE LINKPILLAR 1 North (161 m) and South (159 m) with podium and Gateway Park; the station is left out. Outlines and storey heights were measured on the published city planning drawings (site plan 1:5000 and long section, 2018 and 2021), which are not part of this repository. The open survey (PLATEAU Minato-ku 2025, MLIT Japan, CC BY 4.0) shows the towers half built and was only used to check the position. Glass, sloping sheets, terraces and park follow planning perspectives and photographs; the rear, the roof plant and the interiors are estimated.
 - **MoN Takanawa** (`mc/mon.py`): height 45 m. The boards are half blocks that climb in half steps, mixed with full planks, stairs and trapdoors. Length, heights and tilt of the board belts were read off a frontal photograph from the railway side; depth, plan curves, the western side and the interior are estimated. The photographs are not part of this repository.
 - **The Hive** (`mc/hive.py`): 1.5 blocks = 1 m, unlike the others. Outlines of the 12 towers, their growth from floor to floor, stair cores, atrium edge and columns were measured on the three published floor plans; storey height, roof and planting on photographs, so the model is 36.7 m high against a published 38.3 m. Curves are cut finer than a block with walls and upright trapdoors. The real site slopes, this one is level.
+- **LASALLE** (`mc/lasalle.py`): 2 blocks = 1 m, so that the black lines of the glass stay slender. Site outline, lengths of the six black walls and widths of the openings: Overture Maps / OpenStreetMap footprint (© OpenStreetMap contributors, ODbL). Height (38 m), facets of the glass, bridges, membrane and rooms are estimated from photographs. The black lines are fence posts (4/16), chains (3/16) and half slabs in front of cyan panes with a green layer behind; invisible light blocks brighten the rooms.
 - **Nagoya Station** (`mc/nagoya.py`): outlines from OpenStreetMap (via Overture Maps), heights and storey heights from published figures; the glass boxes of the 15th floor stand at an angle to the storeys below
   on the straight west front, and large hexagons laid out along the wall itself on the two slanted fronts; floor bands and slim bars on the lens windows, and dark glass behind the outer glass are added by rule.
 - **Scramble Square** (`mc/scramble.py`): storey lines, black slots, slanted corners, screen, sign and planted wall measured on the PLATEAU
@@ -82,7 +84,7 @@ python tools/extract.py <out_dir> <base_url_of_gml_folder> <lat> <lon> <radius_m
 python tools/build_scene.py <out_dir> scene.blend preview.png [context_dir] [--detail kabukicho]
 python mc/voxelize.py <out_dir> <prefix>                         # building volume -> <prefix>_grid.npy
 python mc/facade.py hibiya|kabukicho|hikarie <prefix>_grid.npy <out>     # -> <out>_blocks.npy
-python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy shibuya=<out9>_blocks.npy stream=<out10>_blocks.npy takanawa=<out11>_blocks.npy mon=<out12>_blocks.npy hive=<out13>_blocks.npy
+python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy shibuya=<out9>_blocks.npy stream=<out10>_blocks.npy takanawa=<out11>_blocks.npy mon=<out12>_blocks.npy hive=<out13>_blocks.npy lasalle=<out14>_blocks.npy
 python mc/facade.py umeda <out>/mesh.npz <out4>      # mesh.npz is written by umeda/build.py
 python mc/facade.py nihonbashi - <out5>
 python mc/facade.py scramble - <out6>
@@ -93,6 +95,7 @@ python mc/facade.py stream - <out10>
 python mc/facade.py takanawa - <out11>
 python mc/facade.py mon - <out12>
 python mc/facade.py hive - <out13>
+python mc/facade.py lasalle - <out14>
 python mc/fetch_textures.py <texture_dir>                       # vanilla textures from Mojang/bedrock-samples, not in this repository
 TEX=<texture_dir> python mc/preview.py <out>_blocks.npy preview.png 222
 ```
