@@ -1,0 +1,50 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:blow_night",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_blow_night",
+    "t1": "textures/entity/bw_blow_night_t1",
+    "t2": "textures/entity/bw_blow_night_t2",
+    "t3": "textures/entity/bw_blow_night_t3",
+    "t4": "textures/entity/bw_blow_night_t4",
+    "t5": "textures/entity/bw_blow_night_t5",
+    "t6": "textures/entity/bw_blow_night_t6",
+    "t7": "textures/entity/bw_blow_night_t7",
+    "t8": "textures/entity/bw_blow_night_t8",
+    "t9": "textures/entity/bw_blow_night_t9",
+    "t10": "textures/entity/bw_blow_night_t10",
+    "t11": "textures/entity/bw_blow_night_t11",
+    "t12": "textures/entity/bw_blow_night_t12",
+    "t13": "textures/entity/bw_blow_night_t13",
+    "t14": "textures/entity/bw_blow_night_t14"
+   },
+   "geometry": {
+    "default": "geometry.bw.blow_night"
+   },
+   "animations": {
+    "live": "animation.bw.blow_night.live"
+   },
+   "scripts": {
+    "pre_animation": [
+     "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
+     "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
+     "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
+     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
+     "variable.skin = query.life_time < 3.050 ? (query.life_time < 2.850 ? (query.life_time < 2.720 ? (query.life_time < 2.580 ? (0) : (1)) : (query.life_time < 2.800 ? (0) : (2))) : (query.life_time < 2.950 ? (query.life_time < 2.900 ? (3) : (4)) : (query.life_time < 3.000 ? (5) : (6)))) : (query.life_time < 3.560 ? (query.life_time < 3.270 ? (query.life_time < 3.170 ? (7) : (8)) : (query.life_time < 3.440 ? (9) : (10))) : (query.life_time < 4.880 ? (query.life_time < 4.720 ? (11) : (12)) : (query.life_time < 5.040 ? (13) : (14))));"
+    ],
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.blow_night"
+   ]
+  }
+ }
+}
