@@ -178,5 +178,6 @@ def build(rp):                                              # rp: the unpacked r
     art.hud(os.path.join(rp, "textures/ui"), icons)
     json.dump(build_form(), open(os.path.join(rp, "ui/rpg_form.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     f = os.path.join(rp, "ui/_ui_defs.json"); d = json.load(open(f)); d["ui_defs"] = [u for u in d["ui_defs"] if u != "ui/rpg_forge.json"]; json.dump(d, open(f, "w")); g = os.path.join(rp, "ui/rpg_forge.json"); os.path.exists(g) and os.remove(g)
+    import lineage_inv; lineage_inv.write(rp)      # (the game's own inventory)
 if __name__ == "__main__":
     import sys; build(sys.argv[1])

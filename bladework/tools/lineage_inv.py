@@ -1,0 +1,79 @@
+"""The game's OWN inventory (what the player opens with its key or the ... button), laid out as the add-on's windows are: on the left who one is and what one can do, on the right the figure, the armour,
+the 2 x 2 to craft in, the bag and the slots at hand. Every cell is the game's own (common.container_item on the game's own collections), so dragging, splitting and stacking are untouched.
+  The numbers: a screen of the game can not ask a script anything, but it can read what is written on a thing in the bag. arcania/add/bp/scripts/invsheet.js writes them on the tool that is fixed in the ninth slot,
+    one to a line with an empty line between; here each is read (#hover_text) and shown through a small window that lets one line be seen. LINES is the order, the same as there.
+  In creative the game's own screen stands instead (it holds the list of all things), and in survival a button at the lower left calls it up for the recipe book."""
+import json, os
+from lineage_ui import pic, panel, at, view, CREAM, INK, SOFT, OCHRE
+LINES = ["name", "level", "", "class", "", "bar", "", "xp", "", "hp", "", "atk", "", "def", "", "row", "row", "row", "row", "row"]      # (name: the game's own line on top)
+W, H, L, R, BODY = 318, 198, 124, 176, 162; FULL = ["100%", "100%"]; ICO = "textures/ui/rpg/icons/"
+def text(words, scale=1.0, col=INK, a="left_middle", x=0, y=0, layer=4, **k): return {"type": "label", "text": words, "localize": False, "shadow": False, "color": col, "font_scale_factor": scale, "size": ["default", 10], **at(a, x, y), "layer": layer, **k}
+def line(what, w, scale, col, al, x, y, n=1):          # one line (or n) of what is written on the tool
+    h = 10 * scale; side = {"left": "top_left", "right": "top_right", "center": "top_middle"}[al]
+    return panel([w, h * n + (0 if n > 1 else 2)], [{"t": {"type": "label", "text": "#said", "localize": False, "shadow": False, "color": col, "font_scale_factor": scale, "text_alignment": al, "size": [240, "default"], **at(side, 0, -h * LINES.index(what) + (0 if n > 1 else 1)), "layer": 1,
+        "bindings": [{"binding_type": "collection_details", "binding_collection_name": "hotbar_items"}, {"binding_name": "#hover_text", "binding_name_override": "#said", "binding_type": "collection", "binding_collection_name": "hotbar_items", "binding_condition": "always_when_visible"}]}}], "top_left", x, y, 6, clips_children=True)
+ribbon = lambda words, w, x, y: pic("ribbon", [w, 13], "top_left", x, y, layer=3, controls=[{"t": text(words, .9, CREAM, x=6, layer=2)}])
+def build():
+    d = {"namespace": "bwinv"}
+    # what one can do
+    card = lambda tex, ic, name, x: pic(tex, [40, 44], "top_left", x, 45, layer=2, controls=[{"i": pic(ICO + ic, [12, 12], "top_middle", 0, 6, layer=2)}, {"n": text(name, .85, SOFT, "top_middle", 0, 19)}])
+    rows = ["마나", "근접 피해", "원거리 피해", "마법 피해", "치명타"]; TOP, STEP = 96, 13
+    d["sheet"] = panel([L, BODY], [
+        {"head": pic("frame", [L, 42], "top_left", 0, 0, layer=2, controls=[{"lv": pic("level", [33, 33], "left_middle", 5, 0, layer=2)}, {"track": pic("chip", [78, 9], "top_left", 42, 16, layer=2)}, {"e": text("EXP", .75, OCHRE, "top_left", 43, 27)}])},
+        {"level": line("level", 34, 1, CREAM, "center", 4.5, 15)}, {"class": line("class", 76, .9, CREAM, "left", 43, 5)}, {"bar": line("bar", 76, .72, CREAM, "left", 44, 16)}, {"xp": line("xp", 58, .75, CREAM, "right", 60, 27)},
+        {"c1": card("card_a", "hp", "체력", 0)}, {"c2": card("card_b", "class", "공격력", 42)}, {"c3": card("card_c", "armor", "방어력", 84)},
+        {"hp": line("hp", 40, .95, INK, "center", 0, 75)}, {"atk": line("atk", 40, .95, INK, "center", 42, 75)}, {"def": line("def", 40, .95, INK, "center", 84, 75)},
+        *[{f"g{i}": pic("row", [L, STEP - 1], "top_left", 0, TOP - 3 + i * STEP, layer=2, controls=[{"n": text(n, .9, SOFT, x=6)}])} for i, n in enumerate(rows)],
+        *[{f"v{i}": line_at(15 + i, 62, .9, INK, L - 68, TOP - 2 + i * STEP)} for i in range(len(rows))]], layer=2)
+    # the bag
+    cell = {"$button_ref": "crafting.inventory_container_slot_button", "$background_images": "crafting.container_cell_images"}
+    grid = lambda size, dims, coll, tmpl, x, y, **k: {"type": "grid", "size": size, **at("top_left", x, y), "grid_dimensions": dims, "grid_item_template": tmpl, "collection_name": coll, "layer": 4, **cell, **k}
+    worn = lambda n, over, px: {f"{n}@common.container_item": {"grid_position": px, "$cell_overlay_ref": over, "$button_ref": "crafting.no_coalesce_container_slot_button"}}
+    one = lambda i, **k: {f"a{i}@common.grid_item_for_hotbar": {"collection_index": i, **at("top_left", 18 * i, 0), **cell, **k}}
+    d["plain_mark"] = pic("textures/ui/highlight_slot", ["100% - 2px", "100% - 2px"], alpha=.8)
+    d["bag"] = panel([R, BODY], [
+        {"figure": pic("frame", [54, 74], "top_left", 0, 0, layer=2, controls=[{"stand": pic("stand", [44, 11], "bottom_middle", 0, -6, layer=1)}, {"at": panel([30, 30], [{"me": {"type": "custom", "renderer": "live_player_renderer", "property_bag": {"#look_at_cursor": True}, "layer": 8, **at("center")}}], "center", 0, -12, 2)},
+            {"hide@crafting.hide_armor_control": {**at("bottom_left", 5, -5)}}])},
+        {"r1": ribbon("갑옷", 44, 57, 0)}, {"wear": pic("frame", [44, 44], "top_left", 57, 11, layer=2)},
+        # (the four pieces two by two: the game's collection runs 0 to 3 in the order read)
+        {"armour": {"type": "grid", "size": [36, 36], **at("top_left", 61, 15), "layer": 4, "grid_dimensions": [2, 2], "$item_collection_name": "armor_items", "collection_name": "armor_items", "controls": [worn("head", "crafting.armor_overlay_helmet", [0, 0]), worn("chest", "crafting.armor_overlay_chest", [1, 0]), worn("legs", "crafting.armor_overlay_legs", [0, 1]), worn("feet", "crafting.armor_image_feet", [1, 1])]}},
+        {"off": {"type": "grid", "size": [18, 18], **at("top_left", 70, 56), "layer": 4, "grid_dimensions": [1, 1], "$item_collection_name": "offhand_items", "collection_name": "offhand_items", "controls": [worn("offhand", "crafting.armor_overlay_shield", [0, 0])]}},
+        {"r2": ribbon("제작", 44, 104, 0)}, {"bench": pic("tile", [72, 63], "top_left", 104, 11, layer=2, controls=[{"go": pic("i_go", [8, 9], "center", 9.5, 0, layer=2)}])},
+        {"craft": {"type": "grid", "size": [36, 36], **at("top_left", 108, 24.5), "layer": 4, "grid_dimensions": [2, 2], "collection_name": "crafting_input_items", "controls": [{f"c{x}{y}@crafting.crafting_input_grid_item": {"grid_position": [x, y]}} for y in (0, 1) for x in (0, 1)]}},
+        {"made@crafting.output_grid_2x2": {**at("top_left", 154, 33.5), "layer": 4}},
+        {"things": grid([162, 54], [9, 3], "inventory_items", "common.grid_item_for_inventory", 7, 78)},
+        {"belt": pic("frame", [R, 26], "top_left", 0, 136, layer=2)},
+        {"hand": {"type": "stack_panel", "orientation": "horizontal", "size": [162, 18], **at("top_left", 7, 140), "layer": 4, "collection_name": "hotbar_items", "controls": [one(i) for i in range(7)] + [
+            {"a7": panel([18, 18], [])}, one(8, **{"$highlight_control": "bwinv.plain_mark"})]}}], layer=2)
+    for o in d["bag"]["controls"][-1]["hand"]["controls"]: [v.update(offset=[0, 0]) for v in o.values()]
+    # the window
+    d["ours@common.root_panel"] = {"size": [W, H], "layer": 6, "controls": [{"ground": pic("board", FULL, layer=0)}, {"specks": panel(["100% - 4px", "100% - 4px"], [{"g": pic("grain", [480, 360], "top_left", layer=0)}], "center", clips_children=True, layer=1)},
+        {"bar": pic("bar", ["100%", 26], "top_left", layer=2, controls=[{"lit": pic("bar_lit", ["46%", 23], "top_left", 1, 1, layer=1)}, {"i": pic(ICO + "bag", [16, 16], "left_middle", 8, -1, layer=2)}, {"t": text("인벤토리", 1.2, CREAM, x=30, y=-1)}])},
+        {"shut@common.close_button": {**at("top_right"), "offset": [-3, 2], "layer": 12}},
+        {"read": {"type": "stack_panel", "orientation": "horizontal", "size": [L, BODY], **at("top_left", 6, 30), "layer": 3, "collection_name": "hotbar_items", "controls": [{"tool@bwinv.sheet": {"collection_index": 8}}]}},
+        {"bag@bwinv.bag": {"offset": [136, 30], "layer": 3}}]}
+    # the recipe book: a button that stays where it is, whichever of the two is up
+    side = lambda tex, words: pic(tex, FULL, layer=1, controls=[{"t": text(words, .85, CREAM, "center", 0, -1)}])
+    for n, tex, words in (("off", "btn", "제작책"), ("off_hot", "btn_hot", "제작책"), ("on", "pri", "인벤토리"), ("on_hot", "pri_hot", "인벤토리")): d["book_" + n] = side(tex, words)
+    book = {"bw_book@common.toggle": {"size": ["100%", "100%"], "$toggle_name": "bw_book", "$toggle_binding_type": "none", "$toggle_default_state": False, "$toggle_property_bag": {"#toggle_state": False},
+        **{f"${a}{b}_control": f"bwinv.book_{'off' if a == 'unchecked' else 'on'}{'_hot' if 'hover' in b else ''}" for a in ("checked", "unchecked") for b in ("", "_hover", "_locked", "_locked_hover")}}}
+    creative = {"binding_name": "#is_creative_mode"}; open_ = {"binding_type": "view", "source_control_name": "bw_book", "source_property_name": "#toggle_state", "target_property_name": "#book"}
+    def screen(theirs, extra):
+        return {"type": "panel", "size": FULL, "controls": [
+            {"theirs": {"type": "panel", "size": FULL, "layer": 1, "bindings": [creative, open_, view("(#is_creative_mode or #book)")], "controls": [{f"own@{theirs}": {}}]}},
+            {"new": {"type": "panel", "size": FULL, "layer": 1, "bindings": [creative, open_, view("((not #is_creative_mode) and (not #book))")], "controls": [{"ours@bwinv.ours": {}}, *extra,
+                {"take@common.inventory_take_progress_icon_button": {}}, {"held@common.inventory_selected_icon_button": {}}, {"hold@common.inventory_take_progress_icon_button": {}}, {"named@common.selected_item_details_factory": {}}, {"locked@common.item_lock_notification_factory": {}}, {"flying@common.flying_item_renderer": {"layer": 40}}]}},
+            {"book": {**panel([46, 22], [book], "bottom_left", 6, -8, 30), "bindings": [creative, view("(not #is_creative_mode)")]}}]}
+    d["classic"] = screen("crafting.recipe_inventory_screen_content", []); d["pocket"] = screen("crafting_pocket.recipe_inventory_screen_content_pocket", [{"cursor@common.gamepad_cursor_button": {}}])
+    return d
+def line_at(k, w, scale, col, x, y):                  # the k-th line, by its number
+    p = line("row", w, scale, col, "right", x, y); p["controls"][0]["t"]["offset"] = [0, -10 * scale * k + 1]; return p
+def write(rp):
+    dump = lambda f, o: json.dump(o, open(os.path.join(rp, "ui", f), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    dump("bw_inv.json", build())
+    same = {"send_telemetry": False, "$screen_bg_content": "common.screen_background", "$screen_background_alpha": .4}
+    dump("inventory_screen.json", {"namespace": "crafting", "inventory_screen@crafting.inventory_screen_base": {**same, "$screen_content": "bwinv.classic", "$top_half_variant": "crafting.survival_panel_top_half"}})
+    dump("inventory_screen_pocket.json", {"namespace": "crafting_pocket", "inventory_screen_pocket@crafting_pocket.inventory_screen_pocket_base": {**same, "$screen_content": "bwinv.pocket", "$top_half_variant": "crafting_pocket.survival_panel_pocket"}})
+    f = os.path.join(rp, "ui/_ui_defs.json"); d = json.load(open(f)); d["ui_defs"] = [u for u in d["ui_defs"] if u != "ui/bw_inv.json"] + ["ui/bw_inv.json"]; json.dump(d, open(f, "w"))
+if __name__ == "__main__":
+    import sys; write(sys.argv[1])

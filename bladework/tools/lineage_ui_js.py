@@ -96,6 +96,9 @@ UI = [
     ("scripts/vchest.js", 'export function openPage(who, page, target = null) {', 'export function openPage(who, page, target = null, quiet = false) {', 1),
     ("scripts/vchest.js", '  notify(who, `§d가상 상자 ${page}쪽 §f—', '  if (!quiet) notify(who, `§d가상 상자 ${page}쪽 §f—', 1),
     ("scripts/vchest.js", 'export async function open(p, back) {\n', "export const canStore = (it) => !NO_STORE.has(it?.typeId);\nexport async function open(p, back) {\n  if (globalThis.__rpgStore && cfg().on) return globalThis.__rpgStore(p);      // (the storage stands in the bag's own window: menu.js openStore)\n", 1),
+    # the tool in the ninth slot carries the numbers the game's own inventory shows (invsheet.js, tools/lineage_inv.py): its lines are not rewritten as a thing's are
+    ("scripts/lorefmt.js", "/^rpg:(skill(_\\w+)?|", "/^rpg:(menu|skill(_\\w+)?|", 1),
+    ("scripts/main.js", 'import "./itemlore.js";', 'import "./itemlore.js"; import "./invsheet.js";', 1),
     ("scripts/vchest.js", 'async function buyPage(p, back) {', 'export async function buyPage(p, back) {', 1),
     ("scripts/vchest.js", 'globalThis.__rpgVChest = { open,', 'globalThis.__rpgVChest = { canStore, buyPage, open,', 1),
 ] + UI

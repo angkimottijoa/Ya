@@ -72,7 +72,7 @@ def hud(ui, icons):                                       # on the screen while 
 def vanilla(ui, icons):                                   # the game's own bag, chests, furnaces: only their pictures change, never a line of how they work - so nothing of them can be lost
     s = lambda n, o, ns=None: write(ui, n, o, ns)
     for n in ("dialog_background_opaque", "dialog_background_opaque_overlap_bottom", "recipe_back_panel", "background_panel"): s(n, _board(), 4)
-    c = cell(5); s("cell_image", c, 1); s("cell_image_normal", c, 1); s("cell_image_invert", cell(5, RED), 1); s("highlight_slot", fill(none(1, 1), (255, 236, 176), a=.55), 1)
+    c = cell(12); s("cell_image", c, 2); s("cell_image_normal", c, 2); s("cell_image_invert", cell(12, RED), 2); s("highlight_slot", fill(none(1, 1), (255, 236, 176), a=.55), 1)
     s("button_borderless_light", box(12, 12, PALE, LINE, None, SAND, 2), [3, 3, 3, 4]); s("button_borderless_lighthover", press(WOOD, 1), [3, 3, 3, 4])
     for n in ("button_borderless_lightpressed", "button_borderless_lightpressednohover"): s(n, press(RED, 0), [3, 3, 3, 4])
     for n, c in (("button_borderless_dark", WOOD), ("button_borderless_darkhover", shade(WOOD, 1.22)), ("button_borderless_darkpressed", RED)): s(n, press(c, 1), [3, 3, 3, 4])

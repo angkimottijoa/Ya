@@ -156,7 +156,8 @@ class View:
             n.type = "panel"; n.scroll = True; add("pane", pane)
         elif t == "grid":
             c, r = V("grid_dimensions", [1, 1]); n.dim = (c, r)
-            for i in range(c * r): n.kids.append(s.make("cell@" + V("grid_item_template"), {}, vars_, env, i, ns))
+            if V("grid_item_template"):
+              for i in range(c * r): n.kids.append(s.make("cell@" + V("grid_item_template"), {}, vars_, env, i, ns))
         elif d.get("factory"):
             fc = d["factory"]; ref = (fc.get("control_ids") or {}).get("button") or fc.get("control_name")
             for i in range(len(s.f["buttons"])): n.kids.append(s.make("b" + ref, {}, vars_, env, i, ns))
@@ -165,6 +166,7 @@ class View:
                 nm = k.split("@")[0]
                 if t == "button" and nm in ("hover", "pressed", "locked"): 
                     if s.f.get("state") != nm: continue
+                if t == "grid" and "grid_position" in sp: add(k, sp, sp["grid_position"][1] * n.dim[0] + sp["grid_position"][0]); n.kids[-1].at = n.kids[-1].idx; continue
                 add(k, sp)
         n.kids = [k for k in n.kids if k is not None]; n.kids.sort(key=lambda k: 0)
         return n
@@ -228,6 +230,7 @@ class View:
         if n.type == "grid":
             cw, ch = w / n.dim[0], h / n.dim[1]
             for i, k in enumerate(n.kids):
+                i = getattr(k, "at", i)
                 if k.vis:
                     kw, kh = s.measure(k, cw, ch); s.place(k, x + (i % n.dim[0]) * cw + (cw - kw) / 2, y + (i // n.dim[0]) * ch + (ch - kh) / 2, kw, kh, layer, clip, alpha, out)
             return

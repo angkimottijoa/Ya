@@ -1,0 +1,26 @@
+"""Draws the game's own inventory as tools/lineage_inv.py lays it out, with the game's cells stood in for. python3 invview.py <rp> <out.png> <WxH>  (VANILLA as for uiview.py)"""
+import sys, os
+from uiview import Pack, View, scene
+rp, out, size = sys.argv[1:4]; W, H = map(int, size.split("x")); p = Pack(rp)
+SAID = "모험가의 도구\n§r37\n§r \n§r모험가\n§r \n§r§a" + "|" * 19 + "§8" + "|" * 21 + "\n§r \n§r8,120/1.7만\n§r \n§r1,240\n§r \n§r2,480\n§r \n§r315\n§r \n§r460\n§r+10%\n§r+7%\n§r+10%\n§r5% x1.5"
+im = lambda t, n=16, **k: {"type": "image", "size": [n, n], "texture": t, "keep_ratio": False, **k}
+bwb = lambda n: "textures/bwb/" + n
+THINGS = {("inventory_items", i): t for i, t in enumerate([f for f in ("log", "chest", "crafting_table", "grass", "dirt", "oak_stairs") ])}
+C = p.ns["common"]; X = p.ns.setdefault("crafting", {})
+cell = lambda coll: (None, {"type": "panel", "size": [18, 18], "controls": [{"bg": im("textures/ui/cell_image", 18, layer=1)}, {"it": im("#pic", 16, layer=7, bindings=[{"binding_name": "#pic", "binding_type": "mock", "coll": coll}])}, {"over@$cell_overlay_ref": {"layer": 3}}]})
+C.update({"container_item": cell("worn"), "grid_item_for_inventory": cell("inventory_items"), "grid_item_for_hotbar": cell("hotbar_items"), "root_panel": (None, {"type": "panel"}), "close_button": (None, im("textures/ui/close_button_default", 15)),
+    "toggle": (None, {"type": "panel", "controls": [{"u@bwinv.book_off": {}}]}), **{k: (None, {"type": "panel", "size": [0, 0]}) for k in ("inventory_take_progress_icon_button", "inventory_selected_icon_button", "selected_item_details_factory", "item_lock_notification_factory", "flying_item_renderer", "gamepad_cursor_button")}})
+for k, t in (("helmet", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("shield", "shield")): X["armor_overlay_" + k] = (None, im("textures/ui/empty_armor_slot_" + t))
+X["armor_image_feet"] = (None, im("textures/ui/empty_armor_slot_boots")); X["hide_armor_control"] = (None, {"type": "panel", "size": [0, 0]}); X["crafting_input_grid_item"] = cell("craft"); X["output_grid_2x2"] = (None, {"type": "panel", "size": [18, 18], "controls": [{"c@common.container_item": {}}]})
+X["recipe_inventory_screen_content"] = (None, {"type": "panel", "size": [0, 0]})
+class Inv(View):
+    def make(s, key, spec, vars_, env, idx, ns):
+        if key == "root@rpg_form.router": key = "root@bwinv.classic"
+        idx = spec.get("collection_index", idx); env = {**env, "#is_creative_mode": False, "#book": False, "#toggle_state": False, "#said": SAID}
+        n = super().make(key, spec, vars_, env, idx, ns)
+        if n and n.type == "label" and n.d.get("text") == "#said": n.env["#said"] = SAID
+        if n and n.name == "it": n.env["#texture"] = bwb(THINGS_AT.get(idx, "")) if n.d["bindings"][0]["coll"] == "inventory_items" and idx in THINGS_AT else ITEMS.get((n.d["bindings"][0]["coll"], idx), "")
+        return n
+names = os.listdir(os.path.join(rp, "textures/bwb")); THINGS_AT = {i: next((n[:-4] for n in names if n[:-4] == t or n[:-4].startswith(t)), "") for (_, i), t in THINGS.items()}
+ITEMS = {("hotbar_items", 0): "textures/items/rpg/cheongryong_sword", ("hotbar_items", 8): "textures/items/rpg/menu", ("hotbar_items", 1): "textures/items/rpg/enh_stone_1"}
+v = Inv(p, {"title": "", "body": "", "buttons": [["", ""]] * 40}, (W, H)); v.draw(scene(W, H)).convert("RGB").save(out); print(*dict.fromkeys(v.warn), sep="\n")
