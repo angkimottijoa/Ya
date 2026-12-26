@@ -1,5 +1,5 @@
 // The Tortoise's Shield (hyeonmu.js): the serpent hunts beside a wielder who walks and fights on, the dome goes with them and throws
-// foes out, 현무붕지 runs its spires ahead; and the Vermilion Bird's fledglings. Run like p0_bridge.mjs: node p10_hyeonmu.mjs
+// foes out, 현무붕지 runs its spires ahead; and the Vermilion Bird's wings. Run like p0_bridge.mjs: node p10_hyeonmu.mjs
 import { world, system, Entity, Player, ItemStack, tick, log, dimension } from "@minecraft/server";
 globalThis.__items = ["rpg:training_sword", "rpg:hyeonmu_shield", "rpg:jujak_bow"];
 await import("./scripts/main.js");
@@ -27,9 +27,9 @@ tick(100); ok(by("jade_spires").length === 5 && !dome.isValid, "flung open into 
 const jump = () => { if (world.afterEvents.playerButtonInput?.fire) world.afterEvents.playerButtonInput.fire({ player: p, button: "Jump", newButtonState: "Pressed" }); else { p.isJumping = true; tick(2); p.isJumping = false; } };
 reset(); foes[0].location = { x: p.location.x, y: 0, z: p.location.z + 12 }; const h0 = foes[0].hp; key(); tick(1); jump(); tick(12); ok(by("basalt_pen").length === 1, "석화의 눈: the columns shut them in"); ok(by("serpent_flight").length === 1, "석화의 눈: the serpent comes up"); tick(12); ok(by("stone_eye").length === 1, "the eye opens over them"); tick(36); ok(by("stone_crust").length >= 1 && by("stone_patch").length > 4, "what it looks on goes to stone"); const h1_ = foes[0].hp; tick(48); ok(foes[0].hp < h1_ - 50, "and is broken: struck for " + (h0 - foes[0].hp)); ok(by("crust_burst").length >= 1 && by("hex_field").length >= 2, "in pieces"); tick(200);
 ok(dimension.spawns.every(e => !e.isValid || !e.typeId.startsWith("bw:")), "nothing left behind: " + dimension.spawns.filter(e => e.isValid).map(e => e.typeId));
-reset(); p.held = new ItemStack("rpg:jujak_bow", 1); tick(3); foes[1].location = { x: p.location.x + 3, y: 0, z: p.location.z }; const h1 = foes[1].hp; key(); tick(5); key(); tick(125);
-const ch = by("phoenix_chick"); ok(ch.length === 3, "three fledglings fly with them"); let near = 99; for (let k = 0; k < 80; k++) { walk(1); for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) near = Math.min(near, Math.hypot(ch[i].location.x - ch[j].location.x, ch[i].location.y - ch[j].location.y, ch[i].location.z - ch[j].location.z)); }
-console.log("     the closest two of them came: " + near.toFixed(2) + " blocks"); ok(near > 0.9, "never in each other's feathers"); ok(foes[1].hp < h1, "they strike"); tick(120); ok(ch.every(e => !e.isValid), "gone at the end");
+reset(); p.held = new ItemStack("rpg:jujak_bow", 1); tick(3); foes[1].location = { x: p.location.x + 3, y: 0, z: p.location.z }; const h1 = foes[1].hp; key(); tick(5); key(); tick(20);
+const ch = by("fire_wings"); ok(ch.length === 1, "one pair of wings, theirs"); let off = 0; for (let k = 0; k < 80; k++) { walk(1); off = Math.max(off, Math.hypot(ch[0].location.x - p.location.x, ch[0].location.z - p.location.z)); }
+ok(off < 2.2, "wherever they walk the wings are on them: at most " + off.toFixed(2) + " blocks off"); tick(140); ok(ch.every(e => !e.isValid), "gone at the end, though they never struck");
 st.ember = 1; ok(emberFire("plumes", p) === "ember_plumes", "menu: wings"); st.ember = 2; ok(emberFire("vortex", p) === "flame_vortex", "menu: flames"); st.ember = 0; ok(emberFire("plumes", p) !== emberFire("plumes", p), "or by turns");
 ok(!warns.length, "no errors: " + warns.slice(0, 3).join(" | ").slice(0, 400));
 console.log(fails ? fails + " failed" : "all passed"); process.exit(fails ? 1 : 0);
