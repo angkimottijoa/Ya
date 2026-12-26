@@ -3,6 +3,7 @@
 //   - buttons: one plain colour, one line, what is in brackets only if it is a price or a number
 //   - close and back are never lines of the list: close = the X (always there), back = the arrow at the top left
 // (on paper: brown-black ink, a softer grey, and red ink for what is bad)
+import { ActionFormData as Sheet } from "@minecraft/server-ui";
 const SOFT = { ...Object.fromEntries([..."fjhi019 3bst2aq5du6egp".replace(" ", "")].map((k) => [k, "j"])), 7: "8", 8: "8", 4: "m", c: "m", m: "m", n: "m", l: "" };
 const C = "(?:§.)*", COUNT = new RegExp(`(^|[가-힣A-Za-z」』)\\]])(${C}) *(?:· *)?(${C})(남은 *)?(${C})(\\d[\\d,]*) ?${C}/ ?${C}(\\d[\\d,]*)(곳|마리|번|쪽)?( *(?:모으기|처치|때리기))?(?![\\d/%.,:])`, "gm");
 const comma = (n) => n.includes(",") ? n : n.replace(/\B(?=(\d{3})+$)/g, ",");
@@ -134,3 +135,46 @@ export const row = (t) => {
   while (wide(plain(sub)) > free && sub.includes(dot)) sub = sub.slice(0, sub.lastIndexOf(dot));
   return `${a}§r\n${sub}`;
 };
+
+// ───────── the places ─────────
+// A form is sent with every line in a place that is always the same (PLACE; tools/lineage_ui.py reads this very table), and the window draws each place once, as the one thing that can stand there.
+// (before, each list of the window went through all lines and built all of them, seen or not: some thirty thousand things for the bag, and a touch was answered after seconds)
+export const PLACE = { "[CLOSE]": [0, 1], "[BACK]": [1, 1], "[HOME_SETTINGS]": [2, 1], "[S]": [3, 1], "[C]": [4, 3], "[T]": [7, 16], "[AW]": [23, 20], "[AL]": [43, 5], "[AR]": [48, 5], "[W]": [53, 20], "[I]": [73, 72],
+  "[HG1]": [109, 3], "[HG2]": [112, 3], "[HJ]": [115, 1], "[HN]": [116, 1], "[HL]": [117, 1], "[HX]": [118, 1], "[HS1]": [119, 1], "[HS2]": [120, 1], "[HS3]": [121, 1], "[HK]": [122, 8], "[HW]": [130, 8],
+  "[RAW]": [1, 59], "[RAWW]": [60, 20],
+  "[FL]": [73, 1], "[FR]": [74, 1], "[FC]": [75, 1], "[FV]": [76, 1], "[FP]": [77, 1], "[FK]": [78, 4], "[FW]": [82, 4], "[FB]": [86, 1], "[FM]": [87, 4], "[FA]": [91, 1], "[FG]": [92, 1], "[FT]": [93, 1] };
+export const PLACES = 145, PAGE = { G: 40, L: 40, Q: 40, K: 40, H: 15, J: 15, D: 12 };
+const mark = (t) => /^(?:\[[A-Z_]+\d?\])+/.exec(typeof t === "string" ? t : t?.rawtext?.[0]?.text ?? "")?.[0] ?? "";
+/** lines -> { at: place -> number of the line (or -1, -2: the page before, after), out: [text, picture] by place } */
+export function lay(title, lines, page = null) {
+  const own = title.includes("[RPG:"), out = Array.from({ length: own ? PLACES : 80 }, () => ["[-]"]), at = new Map(), used = {}, mode = /\[RPG:(\w)\]/.exec(title)?.[1] ?? "L", things = [], said = [];
+  const put = (k, line, i) => { out[k] = line; at.set(k, i); };
+  lines.forEach((l, i) => {
+    const m = mark(l[0]); if (m.startsWith("[W")) { said.push(l); return; } if (own ? m.startsWith("[I]") : !m) { things.push([l, i, m]); return; }
+    const key = m.startsWith("[A]") ? "[AW]" : /^\[[A-Z_]+\d?\]/.exec(m)?.[0], p = !own && key === "[BACK]" ? [0, 1] : PLACE[key]; if (!p) return;
+    const n = used[key] ?? 0; if (n >= p[1]) { console.warn(`[Arcania] window: no place for ${key} ${plain(l[0])}`); return; } used[key] = n + 1; put(p[0] + n, l, i);
+  });
+  const [w0, wn] = PLACE[own ? "[W]" : "[RAWW]"]; said.forEach((l, k) => { if (k < wn) out[w0 + k] = [...l]; else if (!mark(l[0]).startsWith("[WB]")) { const last = out[w0 + wn - 1], t = (v) => typeof v === "string" ? [{ text: v }] : v.rawtext, more = t(l[0]).map((x, j) => (j ? x : { text: String(x.text).replace(/^\[W\d\]/, "") })); last[0] = { rawtext: [...t(/^\[WB\]/.test(mark(last[0])) ? "[W3]" : last[0]), { text: "\n" }, ...more] }; last.length = 1; } });
+  // more things than places: page by page (the page with what is chosen first)
+  const i0 = PLACE[own ? "[I]" : "[RAW]"][0], pre = own ? "[I]§r" : "", cap = !own ? PLACE["[RAW]"][1] : title.includes("[HOME]") ? PLACE["[I]"][1] : PAGE[mode] ?? 40; let pages = 1, now = 0;
+  if (things.length <= cap) things.forEach(([l, i], k) => put(i0 + k, l, i));
+  else {
+    const n = cap - 2, on = things.findIndex((x) => x[2].includes("[ON]")); pages = Math.ceil(things.length / n); now = Math.max(0, Math.min(pages - 1, page ?? Math.floor(Math.max(0, on) / n)));
+    const part = things.slice(now * n, now * n + n); let k = i0; if (now) put(k++, [`${pre}이전 (${now}/${pages})`, "textures/ui/rpg/icons/back"], -1); for (const [l, i] of part) put(k++, l, i); if (now < pages - 1) put(k, [`${pre}다음 (${now + 2}/${pages})`, "textures/ui/rpg/icons/nav"], -2);
+  }
+  return { out, at, page: now };
+}
+/** a form of the add-on's own windows: used as the game's ActionFormData is, the answer is the number of the line as it was given */
+export class Laid {
+  constructor() { this.t = ""; this.b = ""; this.l = []; }
+  title(t) { this.t = t; return this; } body(b) { this.b = b ?? ""; return this; } header() { return this; } label() { return this; } divider() { return this; }
+  button(text, icon) { this.l.push(icon ? [text, icon] : [text]); return this; }
+  async show(player) {
+    for (let page = null, t = this.t; ;) {
+      const q = lay(t, this.l, page), f = new Sheet().title(t).body(this.b); for (const l of q.out) f.button(...l);
+      const r = await f.show(player); if (!r || r.canceled) return r;
+      const i = q.at.get(r.selection); if (i === -1 || i === -2) { page = q.page + (i === -1 ? -1 : 1); t = t.replace("[NEW]", ""); continue; }
+      return i === undefined ? { canceled: true, cancelationReason: "UserClosed", selection: undefined } : { canceled: false, selection: i };
+    }
+  }
+}

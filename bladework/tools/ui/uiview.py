@@ -166,6 +166,7 @@ class View:
                 nm = k.split("@")[0]
                 if t == "button" and nm in ("hover", "pressed", "locked"): 
                     if s.f.get("state") != nm: continue
+                if "collection_index" in sp: add(k, sp, sp["collection_index"]); continue
                 if t == "grid" and "grid_position" in sp: add(k, sp, sp["grid_position"][1] * n.dim[0] + sp["grid_position"][0]); n.kids[-1].at = n.kids[-1].idx; continue
                 add(k, sp)
         n.kids = [k for k in n.kids if k is not None]; n.kids.sort(key=lambda k: 0)

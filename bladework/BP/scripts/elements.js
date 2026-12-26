@@ -929,7 +929,7 @@ export function elementDash(player, el, dir, f) {
 export function elementLine(dim, el, from, n, len, big) {
   if (el === "azure") {                                             // a wave driven forward, in the round: two walls of water that part from the line of the thrust and curl over outward (tools/wavethrust3d.py); and where it ends, it breaks
     const k = Math.max(0.55, Math.min(1.35, len / 4.8)) * (big ? 1.15 : 1), at = m => ({ x: from.x + n.x * m, y: from.y + n.y * m, z: from.z + n.z * m });
-    spawn3d(dim, "wave_thrust", { ...at(-0.4), y: from.y - 0.1 }, 2 * k, { yaw: yawOf(n), pitch: Math.asin(Math.max(-1, Math.min(1, -n.y))) * 180 / Math.PI, life: 0.7 });
+    spawn3d(dim, "wave_thrust", { ...at(0.6), y: from.y - 0.3 }, 2.1 * k, { yaw: yawOf(n), pitch: Math.asin(Math.max(-1, Math.min(1, -n.y))) * 180 / Math.PI, life: 0.7 });
     motes(dim, "jw", "burst", at(1.2), { n: 5, r: 0.8, size: 0.3, life: 0.45, up: 0 }); after(5, () => motes(dim, "jw", "burst", at(7 * k), { n: 12, r: 1.6 * k, size: 0.42, life: 0.7, lo: 0.2, up: -4 }));
     return true;
   }

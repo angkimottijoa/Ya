@@ -17,6 +17,7 @@ def stuffed(f):                                           # the same window, as 
         elif "[HW]" in m: b[0] = m + "§r999.9만"
         elif "[HJ]" in m: b[0] = m + "§r현상금 사냥꾼"
         elif "[S]" in m: b[0] = m.replace("[SM]", "") + "[SM]§r전설의 고대 용의 심장이 담긴 대검 +15"
+        elif "[HUB]" in f["title"] and "[I]" in m: pass
         elif "[I]" in m and "[RPG:G]" in f["title"]: b[0] = m + "§r9999G"
         elif "[I]" in m and "[RPG:J]" in f["title"]: b[0] = m + "§r현상금 사냥꾼"
         elif "[I]" in m and "[RPG:D]" not in f["title"]: b[0] = m + "§r왕도 남서 골목에 숨은 오래된 비밀 통로" + ("\n아직 받지 않음 · 레벨 100부터 · 왕도 초원".split(" · ")[0] if "\n" in body else ""); n += 1
@@ -61,7 +62,7 @@ def look(a):
             if ox > 1.5 and oy > 2.0: bad.append(f"over each other: {say(n) if n.type == 'label' else 'pic'!r} / {say(m) if m.type == 'label' else 'pic'!r} by {ox:.0f}x{oy:.0f}")
     for i, (t, p) in enumerate(f["buttons"]):
         words = re.sub(r"\[[A-Z]+\d?\]|§.", "", t).strip()
-        if (words or p) and i not in seen: bad.append(f"not on the screen: {t[:40]!r}")
+        if not str(t).startswith("[-]") and (words or p) and i not in seen: bad.append(f"not on the screen: {t[:40]!r}")
     return f["name"], size, bad + [w for w in v.warn if "no texture" not in w]
 if __name__ == "__main__":
     PACK = Pack(sys.argv[1]); F = json.load(open(sys.argv[2])); F += [stuffed(f) for f in F]; sizes = sys.argv[3:] or SIZES; R = {}
