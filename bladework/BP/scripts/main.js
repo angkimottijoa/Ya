@@ -194,7 +194,7 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
     tigerClaw(player, clawHelp(player), 3, { ang: Number.isFinite(ang) ? ang : -45, size: Number.isFinite(size) && size > 0 ? size : 1 });
   }
   else if (ev.id === "bw:qikit") giveQiKit(player, parseInt(ev.message) || 1);                    // the qi test swords, a page at a time
-  else if (ev.id === "bw:jujak") vermilion(player, clawHelp(player), 7, name => action(player, getState(player), name, now()));   // the Vermilion Bird's art, on its own (a test)
+  else if (ev.id === "bw:jujak") vermilion(player, clawHelp(player), 7, name => action(player, getState(player), name, now()), getState(player));   // the Vermilion Bird's art, on its own (a test)
   else if (ev.id === "bw:ntf") { const st = getState(player); st.notice = ev.message; st.noticeUntil = now() + 50; }   // an Arcania action-bar notice, shown inside the HUD
   else if (ev.id === "bw:veil") { const st = getState(player); setStunVeil(st, true); system.runTimeout(() => setStunVeil(st, false), 60); }
 }));

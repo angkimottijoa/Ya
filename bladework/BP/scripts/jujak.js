@@ -1,24 +1,15 @@
-// The Vermilion Bird (주작), the Ember Dagger's sneak-twice art: for ten seconds the wielder is a blur of fire. Every
-// jump leaves a Ghost Afterimage where they stood - the body frozen in a blow, burning, that holds a moment and then
-// breaks up from one side to the other behind a white-hot edge, scattering flakes of ember, embers left hanging in the
-// air (tools/jujak.py) - and puts them a little way behind the nearest foe, facing its back, which is left dazed (with
-// none near, a dash ahead); and their blows come in a quick flurry while it burns.
-import { artPower } from "./balance.js";
-import { beastShock, spawn3d, emberFire, yawOf, colossus } from "./spectacle.js";
+// The Vermilion Bird (주작), the Ember Dagger's two arts: 염익난무 (sneaking twice), wings of fire that are the wielder's own, and strike when they do; and 염익낙화 (sneak + jump), the Bird itself, and the sun.
+
+import { spawn3d, emberFire } from "./spectacle.js";
 import { motes, grand, blaze as blast_ } from "./motes.js";
 import { system, MolangVariableMap } from "@minecraft/server";
-import { alive, sfx, effect, starburst, streak, hurl, elementStroke, sprite, shake, plant, lift, knock } from "./util.js";
-import { stun, isStunned } from "./status.js";
+import { alive, sfx, effect, starburst, streak, hurl, shake, plant, lift, knock } from "./util.js";
+import { stun } from "./status.js";
 import { action } from "./living.js";
 import { UNSTOPPABLE } from "./config.js";
 import { groundY, solidAt } from "./flow.js";
-import { seedsOf, takeSeeds } from "./feel.js";
-import { RING_Y, X_TICK, GONE, EVENTS } from "./jujak_ring_data.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
-// the blow each afterimage is frozen in, and the wielder's own
-const BLOW = ["ember.c1", "ember.c3", "ember.graze", "ember.c2", "dagger.f1", "dagger.f2", "dagger.f3", "ember.counter", "dagger.air"];
-const AIR = 8;                                          // (the leaping cut, from above)
 
 const V = (x, y, z) => ({ x, y, z });
 const add = (a, b, k = 1) => V(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k);
@@ -44,12 +35,6 @@ function spire(dim, p, size, o) {
   try { for (const w of dim.getPlayers({ location: p, maxDistance: 2.5 + 3 * size })) if (w) { motes(dim, "jf", "burst", p, { n: 10, r: 5 * size, size: 0.5, life: 0.9, lo: 0.75, up: 3 }); return; } } catch { /* unloaded */ }
   spawn3d(dim, "ember_spire", p, size, o);
 }
-/** A bird burning away at `p`, `z` its size, `q` how far (0..1): it goes to plumes and cinders from the wing tips in. */
-function shed(dim, p, z, q) {
-  const w = z * (3.6 - 2.4 * q);
-  flames(dim, add(p, V(-w, -1.2 * z, -w)), V(2 * w, 0, 0), V(0, 2.4 * z, 2 * w), 5, { kind: "plume", size: 0.16 + 0.12 * z, life: 1.4, v: V(0, -0.5, 0), j: 2.2 + z, rise: -0.8 });
-  flames(dim, add(p, V(-w, -1.2 * z, -w)), V(2 * w, 0, 0), V(0, 2.4 * z, 2 * w), 4, { kind: "flake", size: 0.1 + 0.08 * z, life: 1, v: V(0, 1.2, 0), j: 2.5 + z, rise: 0.8 });
-}
 
 /**
  * Flames over the segment o..o+a (or the quad o, a, b): n of them, about `size` blocks across, living `life` s once
@@ -67,49 +52,6 @@ export function flames(dim, o, a, b, n, { size = 0.12, life = 0.25, v = ZERO, j 
     m.setFloat("variable.j", j); m.setFloat("variable.rise", rise);
     dim.spawnParticle(PIECE[kind] ?? PIECE.flame, o, m);
   } catch { /* unloaded, or an older pack */ }
-}
-
-// the Ghost Afterimage (tools/jujak.py): the body frozen in the blow, burning, solid; it holds HOLD ticks, then
-// dissolves from one side to the other a frame a tick (FRAMES - 1 of them), and the script removes it
-const POSES = 9, FRAMES = 11, HOLD = 2;
-
-/** A Ghost Afterimage where `at` stood facing `face` (yaw `yaw`, the blow `pose`), dissolving from the side it went
- *  (`motion`) to the other, shedding flakes of ember in step with the front. Returns the flame calls made. */
-export function afterimage(dim, at, face, motion, yaw = null, pose = 0, { hold = HOLD, live = false, rise = 0 } = {}) {
-  const HOLD = hold, foot = at;
-  at = add(at, UP, rise);                                   // (a leap: it springs up from `foot` to here over the hold)
-  const f = norm(V(face.x, 0, face.z)), r = V(f.z, 0, -f.x), m = norm(V(motion.x, 0, motion.z));
-  const dir = (m.x * r.x + m.z * r.z) >= 0 ? 0 : 1, side = dir === 0 ? 1 : -1;     // (r is the body's +x: dir 0 goes from there)
-  yaw ??= Math.atan2(-f.x, f.z) * 180 / Math.PI;
-  try {
-    const g = dim.spawnEntity("bw:jujak_ghost", foot);
-    g.teleport(foot, { rotation: { x: 0, y: yaw } });
-    const UPT = Math.min(HOLD, 3);                          // (up in three ticks, then hanging there as it cuts)
-    if (rise > 0) for (let k = 1; k <= UPT; k++) {
-      const q = k / UPT, h = rise * (1 - (1 - q) * (1 - q));
-      system.runTimeout(() => { try { g.teleport(add(foot, UP, h), { rotation: { x: 0, y: yaw } }); } catch { /* gone */ } }, k);
-    }
-    g.setProperty("bw:pose", pose % POSES); if (live) g.setProperty("bw:live", true); g.setProperty("bw:yaw", yaw); g.setProperty("bw:f", dir * FRAMES);
-    for (let k = 1; k < FRAMES; k++) system.runTimeout(() => { try { g.setProperty("bw:f", dir * FRAMES + k); } catch { /* gone */ } }, HOLD + k - 1);
-    system.runTimeout(() => { try { g.remove(); } catch { /* gone */ } }, HOLD + FRAMES);
-  } catch { /* an older pack */ }
-  // as the front passes it breaks up: pieces of the burning body and flakes of ember fly off, scattering, in step with it
-  const v = add(add(ZERO, m, -0.9), UP, 0.45);
-  const when = p => HOLD / 20 + ((FRAMES - 1) / 20) * Math.min(1, Math.max(0, 0.5 - side * ((p.x - at.x) * r.x + (p.z - at.z) * r.z)));
-  let calls = 0;
-  for (const [y0, y1, half] of [[1.5, 2.0, 0.25], [0.75, 1.5, 0.3], [0.0, 0.75, 0.25]]) {      // head, torso and arms, legs
-    const o = add(add(at, r, -half), UP, y0), a = add(ZERO, r, 2 * half), b = V(0, y1 - y0, 0);
-    const d0 = when(o), da = when(add(o, a)) - d0, T = { d0, da, db: 0 };
-    flames(dim, o, a, b, 2, { ...T, kind: "flake", size: 0.09, life: 0.6, v: add(v, ZERO, 1.6), j: 1.1, rise: 0.2 });
-    flames(dim, o, a, b, 2, { ...T, size: 0.07, life: 0.45, v, j: 0.7, rise: 0.8 });
-    flames(dim, o, a, b, 2, { size: 0.08, life: 0.4, v: V(0, 1.4, 0), j: 0.3, rise: 1.5 });     // flames licking up off it at once
-    calls += 3;
-  }
-  // and what it leaves: embers hanging in the air where it stood, drifting, slow to die; a little fire on the ground
-  const lo = add(add(at, r, -0.7), add(ZERO, m, -0.4), 1);
-  flames(dim, add(lo, UP, 0.1), add(ZERO, r, 1.4), V(0, 2.0, 0), 3, { kind: "plume", size: 0.06, life: 1.2, d0: HOLD / 20, v: add(UP, m, -0.3), j: 0.25, rise: 0.15 });
-  flames(dim, add(add(at, r, -0.45), UP, 0.05), add(ZERO, r, 0.9), add(ZERO, m, -0.6), 4, { size: 0.07, life: 0.8, d0: 0.25, v: ZERO, j: 0.05, rise: 0.3 });
-  return calls + 2;
 }
 
 /**
@@ -138,144 +80,6 @@ function strike(help, e, from, amount) {
   streak(dim, at, V(-d.z, rnd(-0.8, 0.8), d.x), 4.5, [1, 0.45, 0.1]); blaze(dim, at, 1.6, 0.4);
   flames(dim, add(at, V(-0.3, -0.3, -0.3)), V(0.6, 0, 0), V(0, 0.6, 0.6), 3, { size: 0.14, life: 0.35, v: add(d, UP, 0.8), j: 1.4, rise: 1 });
   sfx(e, "bw.hit", 1, 0.9 + Math.random() * 0.3); sfx(e, "bw.el_flame", 0.7, 1.4);
-}
-
-/** The Ember Dagger's own painted cut of fire, swung by an afterimage at `at` towards `d`, at a slant `tilt` (rad). */
-function swing(dim, at, d, tilt = 0, size = 2.0) {
-  const r = V(-d.z, 0, d.x), n = norm(add(V(0, Math.cos(tilt), 0), r, Math.sin(tilt)));
-  const life = 0.3;
-  elementStroke(dim, "ember", add(add(at, UP, 1.05), d, 0.7), n, size, life, 220 * 0.45 / life, Math.atan2(-d.x, d.z) * 180 / Math.PI + rnd(-30, 30), "cut");
-}
-
-/** A long cut of fire through `c` along `d` (half `len` blocks each way), `width` across. */
-function cut(dim, c, d, len, width = 0.35, life = 0.4) {
-  const from = add(c, d, -len); flames(dim, from, V(d.x * len * 2, d.y * len * 2, d.z * len * 2), V(0, width, 0), Math.round(4 + len * 2), { kind: "flake", size: 0.12 + width * 0.35, life, da: 0.06, v: ZERO, j: 0.7, rise: 0.8 });
-}
-
-const RING = 8;                                         // (the afterimages round the foe at the finale)
-const SLASH = [1, 2, 3, 4, 5, 6];                       // (the blows they are cast in: cuts, not thrusts)
-
-/**
- * When the ten seconds are up, afterimages ring the foe a little way off and cut through it, every one twice in quick
- * succession at its own uneven time: each comes, turns on the foe, flings a great cut of fire through it and past,
- * and breaks up; and comes again.
- */
-export function finale(player, help, base = 6) {
-  const dim = player.dimension, me = player.location; plant(player, 40);                  // (they stand while the last blows fall)
-  let foe = null, best = 99;
-  for (const e of help?.near({ x: me.x, y: me.y + 1, z: me.z }, 14) ?? []) {
-    const d = Math.hypot(e.location.x - me.x, e.location.z - me.z); if (d < best) { best = d; foe = e; }
-  }
-  const r0 = player.getRotation().y * Math.PI / 180, ahead = add(me, V(-Math.sin(r0), 0, Math.cos(r0)), 3);
-  const centre = () => foe && alive(foe) ? foe.location : ahead;
-  sfx(player, "bw.el_fireblast", 1, 1.1);
-  const spin = Math.random() * 2 * Math.PI; stand(dim, "ember_seal", add(centre(), UP, 0.06), 1.4, { yaw: spin * 57.3 }, 2.55, 7, 0.6, 18);        // (the wheel opens again, greater, under the foe)
-  let n = 0;
-  for (let i = 0; i < RING; i++) {
-    const A = spin + i * 2 * Math.PI / RING + rnd(-0.25, 0.25), R = rnd(2.4, 3.0);
-    const first = 2 + Math.floor(rnd(0, 14)), second = first + 3 + Math.floor(rnd(0, 6));      // (each its own uneven time)
-    for (const [w, when] of [[0, first], [1, second]]) {
-      n++;
-      system.runTimeout(() => {
-        const c = centre(), at = V(c.x + Math.cos(A) * R, c.y, c.z + Math.sin(A) * R);
-        const leap = (i + w) % 3 === 1, lift = leap ? rnd(1.3, 2.1) : 0;          // (some come leaping, to cut down from above)
-        const d = norm(V(c.x - at.x, 0, c.z - at.z)), yaw = yawTo(at, c), pose = leap ? AIR : SLASH[(i * 2 + w) % SLASH.length];
-        afterimage(dim, at, d, V(-d.z, 0, d.x), yaw, pose, { hold: 7, live: true, rise: lift });
-        flames(dim, add(at, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 6, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });
-        system.runTimeout(() => {                    // its blade comes round (the blow's own moment): the cut, and the blow
-          const tilt = leap ? rnd(1.1, 1.4) * (Math.random() < 0.5 ? -1 : 1) : rnd(-0.7, 0.7);
-          const top = add(at, UP, lift);
-          swing(dim, top, d, tilt, 2.3);
-          // and the cut flung on from it: through the foe and three blocks past, at the same slant (from above: down through it)
-          const far = R + 3, dy = leap ? -lift / R : Math.sin(tilt) * 0.6;
-          const mid = add(add(top, d, far / 2), V(0, 1.1 + dy * far / 2, 0));
-          cut(dim, mid, norm(V(d.x, dy, d.z)), far / 2 + 0.5, 0.45, 0.45);
-          flames(dim, add(at, UP, 1.1), add(ZERO, d, far), V(0, 0.3, 0), 6, { size: 0.12, life: 0.35, v: add(UP, d, 0.6), j: 0.5, rise: 1, da: 0.1 });
-          for (const e of help?.near(mid, far / 2 + 1.5) ?? []) {               // whatever stands on the line is cut
-            const q = sub(e.location, at), along = q.x * d.x + q.z * d.z, off = Math.abs(q.x * d.z - q.z * d.x);
-            if (along > -0.5 && along < far + 0.5 && off < 1.3) strike(help, e, at, Math.max(1, base * 0.45));
-          }
-          sfx(player, "bw.el_swish", 1, 1.1 + Math.random() * 0.4); if (w === 0 && i % 2 === 0) sfx(player, "bw.el_flame", 0.8, 1.3);
-        }, 3);
-      }, when);
-    }
-  }
-  system.runTimeout(() => ring(player, help, () => (foe && alive(foe) ? foe.location : null), centre(), base), 1);   // (and round the foe, the ring of fire)
-  return n;
-}
-
-// the ring's choreography (tools/jujakring.py): every particle it lets fly, by the tick
-const BY_TICK = new Map(), LAST_TICK = Math.max(GONE, ...EVENTS.map(e => e[0]));
-for (const e of EVENTS) { if (!BY_TICK.has(e[0])) BY_TICK.set(e[0], []); BY_TICK.get(e[0]).push(e); }
-
-/**
- * The Vermilion ring (bw:jujak_ring, tools/jujakring.py), called up round the foe as the afterimages close in: the band
- * of fire whips round it three times, winds itself into a ball about a white heart, holds, comes loose, and bursts.
- * The model moves itself (Molang, from its age); this keeps it on the foe, lets fly its particles tick by tick, and
- * at the burst deals the blow.
- */
-export function ring(player, help, follow, at, base = 6) {
-  const dim = player.dimension;
-  let c = at, ent = null, t = 0;
-  try { ent = dim.spawnEntity("bw:jujak_ring", V(c.x, c.y + RING_Y, c.z)); } catch { /* unloaded */ }
-  const step = () => {
-    if (t <= X_TICK) {                                     // (it follows the foe till it bursts)
-      const f = follow(); if (f) c = f;
-      if (ent) try { ent.teleport(V(c.x, c.y + RING_Y, c.z)); } catch { ent = null; }
-    }
-    for (const [, id, o, vars] of BY_TICK.get(t) ?? []) {
-      if (/shock|scorch|lick|puff|halo/.test(id)) continue;                                   // (the flat ones: left out)
-      try {
-        const m = new MolangVariableMap();
-        for (const k in vars) m.setFloat("variable." + k, vars[k]);
-        dim.spawnParticle(id, V(c.x + o[0], c.y + o[1], c.z + o[2]), m);
-      } catch { /* unloaded, or an older pack */ }
-    }
-    if (t === X_TICK) burst(player, help, c, base);
-    if (t === GONE) { try { ent?.remove(); } catch { /* gone */ } ent = null; }
-    if (t++ < LAST_TICK) system.runTimeout(step, 1);
-  };
-  step();
-}
-
-/** The ring bursts at `c`: a flash for the wielder, the crack of it, and whatever stands in it hurt, thrown and set alight. */
-function burst(player, help, c, base) {
-  if (alive(player)) {
-    try { player.camera.fade({ fadeColor: { red: 1, green: 0.957, blue: 0.816 }, fadeTime: { fadeInTime: 0, holdTime: 0.05, fadeOutTime: 0.15 } }); } catch { /* camera API unavailable */ }
-    shake(player, 1.3, 0.6);
-  }
-  const mid = V(c.x, c.y + RING_Y, c.z);
-  const l0 = alive(player) ? player.location : c, off = Math.hypot(c.x - l0.x, c.z - l0.z); ascend(player.dimension, V(c.x, c.y, c.z), off > 0.6 ? yawTo(l0, c) : alive(player) ? player.getRotation().y : 0, player);           // (what stands behind it stands beyond it from where they are, never at their back)
-  try { player.dimension.playSound("bw.el_fireblast", mid, { volume: 1.4, pitch: 0.75 }); player.dimension.playSound("bw.el_flame", mid, { volume: 1.2, pitch: 0.6 }); } catch { /* */ }
-  try { player.dimension.playSound("random.explode", mid, { volume: 1, pitch: 0.9 }); } catch { /* */ }
-  for (const e of help?.near(mid, 6.5) ?? []) {
-    strike(help, e, V(c.x, c.y, c.z), Math.max(1, base * 1.6 * (1 + 0.1 * Math.min(10, seedsOf(e)))));      // (each seed of fire on it feeds the burst)
-    takeSeeds(e);
-    if (!alive(e)) continue;
-    try { e.setOnFire(5, true); } catch { /* */ }
-    const d = norm(V(e.location.x - c.x || 0.01, 0, e.location.z - c.z));
-    if (!UNSTOPPABLE.has(e.typeId)) system.runTimeout(() => { if (alive(e)) hurl(e, d, 1.6, 0.55); }, 2);
-  }
-}
-
-const BURST = 14;                                       // (the old burst's tick: kept for blast(), no longer called)
-/** A burst of fire at `c`: flames thrown out every way, a pillar, embers; what stands in it is hurt, set alight. */
-function blast(player, help, c, base) {
-  if (!alive(player)) return;
-  const dim = player.dimension, mid = V(c.x, c.y + 1, c.z);
-  sfx(player, "bw.el_fireblast", 1, 0.9); sfx(player, "bw.el_flame", 1, 0.7); shake(player, 0.6, 0.3);
-  starburst(dim, mid, 5, [1, 0.8, 0.4]); starburst(dim, mid, 3.5, [1, 0.35, 0.05]);
-  spire(dim, c, 0.85, { yaw: rnd(0, 360) });
-  for (let k = 0; k < 10; k++) {                                // flames thrown out all round, and up
-    const a = k * 2 * Math.PI / 10 + rnd(-0.2, 0.2), d = V(Math.cos(a), 0, Math.sin(a));
-    flames(dim, add(mid, V(-0.4, -0.6, -0.4)), V(0.8, 0, 0), V(0, 1.0, 0.8), 6, { size: 0.16, life: 0.5, v: add(add(ZERO, d, 5.5), UP, 1.5), j: 1.2, rise: 2 });
-  }
-  flames(dim, add(mid, V(-0.6, -0.8, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 16, { size: 0.2, life: 0.6, v: V(0, 4, 0), j: 2.5, rise: 3 });
-  flames(dim, add(mid, V(-1, -0.5, -1)), V(2, 0, 0), V(0, 1, 2), 24, { kind: "flake", size: 0.08, life: 1.1, v: V(0, 2, 0), j: 4, rise: 0.3 });
-  for (let i = 0; i < 2; i++) system.runTimeout(() => {          // and the ground round it catching
-    for (let j = 0; j < 6; j++) { const a = Math.random() * 2 * Math.PI, r = rnd(0.8, 3); flames(dim, V(c.x + Math.cos(a) * r, c.y + 0.1, c.z + Math.sin(a) * r), V(0.3, 0, 0), V(0, 0, 0.3), 3, { size: 0.12, life: 0.6, v: ZERO, j: 0.2, rise: 1.5 }); }
-  }, 2 + i * 4);
-  for (const e of help?.near(mid, 3.2) ?? []) { strike(help, e, V(c.x, c.y, c.z), Math.max(1, base * 0.9)); try { e.setOnFire(4, true); } catch { /* */ } }
 }
 
 /**
@@ -310,211 +114,78 @@ export function stream(dim, a, b) {
   return made;
 }
 
+// ---------------------------------------------------------------- 염익난무 (the Dance of Burning Wings, v6.43): sneaking twice
 /**
- * While the Vermilion Bird burns, every blow has an echo: a Ghost Afterimage a quarter of the way round the foe (the wielder
- * at six o'clock, it at nine), facing it, that swings the same blow with them, lands it, and then breaks up.
+ * The wielder grows wings of fire (bw:fire_wings, tools/firewing3d.py), eleven blocks each, and for eight seconds every attack is a blow of them (moves.js CLASSES.ember.wings): the left, the right, both down from over the head, both shut on
+ * what is ahead. No scene is made of it: they are free from the first moment to the last. Every blow that lands makes the wings hotter - red, gold, white - and with that quicker, greater, and harder; left idle they cool. At the end, or
+ * when they sneak twice again, the wings go back as a falcon's, and they go through everything ahead of them; and there the wings are thrown open, and burn away.
  */
-export function echo(player, cur, help) {
-  if (!active.has(player.id) || !alive(player)) return;
-  const me = player.location, dim = player.dimension;
-  let foe = null, best = 99;
-  for (const e of help?.near({ x: me.x, y: me.y + 1, z: me.z }, 6) ?? []) {
-    const d = Math.hypot(e.location.x - me.x, e.location.z - me.z); if (d < best) { best = d; foe = e; }
-  }
-  if (!foe) return;
-  const c = foe.location, v = norm(V(me.x - c.x, 0, me.z - c.z)), A = Math.PI / 2;
-  const w = V(v.x * Math.cos(A) - v.z * Math.sin(A), 0, v.x * Math.sin(A) + v.z * Math.cos(A));      // (six o'clock to nine)
-  const at = add(V(c.x, me.y, c.z), w, Math.min(2.6, Math.max(1.6, best)));
-  const pose = Math.max(0, BLOW.indexOf(cur.move.anim)), hitT = cur.move.hits?.[0]?.t ?? 3;
-  afterimage(dim, at, sub(c, at), V(-w.z, 0, w.x), yawTo(at, c), pose, { hold: hitT + 5, live: true });
-  flames(dim, add(at, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 8, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });
-  system.runTimeout(() => {
-    const d = norm(V(c.x - at.x, 0, c.z - at.z));
-    swing(dim, at, d, rnd(-0.6, 0.6));
-    sfx(player, "bw.el_swish", 0.9, 1.3 + Math.random() * 0.3);
-    if (alive(foe)) strike(help, foe, at, Math.max(1, (cur.w?.rpg ? artPower(cur.w, "art") : cur.w?.dmg ?? 6) * 0.6));
-  }, hitT);
-}
-
-const yawTo = (from, to) => Math.atan2(-(to.x - from.x), to.z - from.z) * 180 / Math.PI;
-
-const LAST = 250, COOL = 6;                            // (ticks: how long it lasts; between two blinks)
-const active = new Map();                               // (player id -> { left: ticks still to go })
-const DAZE = 30;                                        // (ticks: the foe it lands behind is stunned this long)
-/** Is the Vermilion Bird burning on this player? While it does their blows come in a quick flurry (attack.js). */
+const DANCE = { last: 170, gold: 4, white: 10, cool: 40, dive: { go: 7, end: 17, gone: 36 } };      // (ticks; how many blows make them gold, and white)
+const active = new Map();                               // (player id -> run)
+/** Do the wings burn on this player? */
 export const blazing = id => active.has(id);
-
-const smooth = x => { const q = Math.max(0, Math.min(1, x)); return q * q * (3 - 2 * q); };
-const HEART = { phoenix: 8.8, phoenix_chick: 0 };        // (blocks, at size 1: how high over its feet - what it is placed and turned by - each one's body is)
-/**
- * The Vermilion Bird itself (bw:phoenix, tools/phoenix3d.py), or a small one. `way`(u) gives where its body is, u 0..1 over
- * `ticks`; `grow`(u) its size; o.yaw the way it faces till it moves, o.lean(u) how far it leans into its climb and its stoop
- * (0: upright, wings spread, as it stands in pictures). It banks into its turns, and sheds fire.
- */
-function fly(dim, ticks, way, grow, done = null, { name = "phoenix", yaw = null, lean = () => 1, burn = null } = {}) {
-  const up = HEART[name], seat = (c, y, tip, z) => { const a = tip * Math.PI / 180, r = y * Math.PI / 180, h = up * z; return V(c.x + Math.sin(r) * Math.sin(a) * h, c.y - Math.cos(a) * h, c.z - Math.cos(r) * Math.sin(a) * h); };
-  let e, was = way(0), yaw0 = yaw, roll = 0; try { e = dim.spawnEntity(`bw:${name}`, seat(was, yaw ?? 0, 0, grow(0))); e.setProperty("bw:size", Math.max(0.02, grow(0))); if (yaw !== null) { e.setProperty("bw:yaw", ((yaw % 360) + 360) % 360); } } catch { done?.(); return null; }
-  for (let k = 1; k <= ticks; k++) system.runTimeout(() => {
-    try {
-      if (!e.isValid) return;
-      const u = k / ticks, p = way(u), d = sub(p, was), h = Math.hypot(d.x, d.z), z = Math.max(0.02, grow(u)), w = lean(u); let y = h > 0.12 && w > 0.3 ? yawOf(d) : yaw0 ?? 0, turn = y - (yaw0 ?? y); while (turn > 180) turn -= 360; while (turn < -180) turn += 360;
-      if (yaw0 !== null) { turn = Math.max(-24, Math.min(24, turn)); y = yaw0 + turn; }                                  // (it never snaps about)
-      const tip = Math.max(-80, Math.min(80, -Math.atan2(d.y, Math.max(h, 0.05)) * 50)) * w; roll += (Math.max(-46, Math.min(46, turn * 2.4)) - roll) * 0.35;
-      e.teleport(seat(p, y, tip, z), { rotation: { x: 0, y: ((y + 180) % 360 + 360) % 360 - 180 } }); e.setProperty("bw:yaw", (y % 360 + 360) % 360); e.setProperty("bw:size", Math.min(6, z)); e.setProperty("bw:pitch", tip); e.setProperty("bw:roll", roll);
-      const b = burn ? Math.max(0, Math.min(1, burn(u))) : 0; if (b > 0) { e.setProperty("bw:burn", b); if (k % 2) shed(dim, p, z, b); }                 // (it burns away: it does not dwindle)
-      if (name === "phoenix") {                                       // (the great one sheds a few plumes and cinders: never so many that they hide it)
-        if (k % 6 === 0) flames(dim, add(p, V(-3 * z, -2 * z, -3 * z)), V(6 * z, 0, 0), V(0, 3 * z, 6 * z), 3, { kind: "plume", size: 0.2 + 0.1 * z, life: 1.5, v: V(-d.x * 2, -1.6, -d.z * 2), j: 1.6, rise: -0.6 });
-        else if (k % 6 === 3) flames(dim, add(p, V(-2.5 * z, -2 * z, -2.5 * z)), V(5 * z, 0, 0), V(0, 3 * z, 5 * z), 4, { kind: "flake", size: 0.1 + 0.06 * z, life: 1.1, v: V(-d.x * 3, -0.6, -d.z * 3), j: 2, rise: 0.4 });
-        if (k % 4 === 0 && h + Math.abs(d.y) > 0.5) fire(dim, "spark", p, { n: 5, sp: 7, size: 0.4, life: 0.7 });
-      }
-      if (k % (name === "phoenix" ? 3 : 2) === 1) flames(dim, add(p, V(-1.2 * z, -1.2 * z, -1.2 * z)), V(2.4 * z, 0, 0), V(0, 2 * z, 2.4 * z), 3, { size: 0.12 + 0.12 * Math.min(1.5, z), life: 0.6, v: V(-d.x * 3, -0.8, -d.z * 3), j: 0.8 });
-      was = p; yaw0 = y; if (k === ticks) done?.();
-    } catch { /* gone */ }
-  }, k);
-  system.runTimeout(() => { try { if (e.isValid) e.remove(); } catch { /* gone */ } }, ticks + 1);
-  return e;
+const hot = r => r.heat >= DANCE.white ? 2 : r.heat >= DANCE.gold ? 1 : 0;
+/** The next beat of the wings, and what it is worth now: { k (0..3), rate, power }; null when they have no wings, or are in the dive already. */
+export function beatOf(id) { const r = active.get(id); return r && !r.dive ? { k: r.n % 4, rate: [1, 1.25, 1.55][hot(r)], power: [1, 1.15, 1.3][hot(r)] } : null; }
+/** A beat is begun (`rate`: how quick): the model strikes with them. */
+export function beatWings(player, rate = 1) {
+  const r = active.get(player.id); if (!r || r.dive) return; const k = r.n++ % 4; r.idle = 0; ask(r, "beat", k + 1);
+  sfx(player, "bw.swing_heavy", 1, [0.8, 0.86, 0.6, 0.68][k] + 0.08 * hot(r)); sfx(player, "bw.el_flame", 0.8, 0.8 + 0.12 * hot(r));
+  after_(Math.max(1, Math.round(4 / rate)), () => {
+    if (!alive(player) || active.get(player.id) !== r) return; const dim = player.dimension, y = player.getRotation().y * Math.PI / 180, f = V(-Math.sin(y), 0, Math.cos(y)), side = V(-f.z, 0, f.x), l = player.location, z = r.fit * (1 + 0.15 * hot(r)), n = 4 + 2 * hot(r);
+    if (k < 2) { const s = k ? -1 : 1; for (const [q, u] of [[1.6, 4], [-1.6, 6]]) fire(dim, "burst", add(add(add(l, f, u * z), side, q * s * z), UP, 1.6), { n, r: 3.6 * z, size: 0.45, life: 0.6, lo: -0.3, up: 1.4 }); }
+    else if (k === 2) { const c = add(l, f, 5.5 * z); c.y = groundY(dim, V(c.x, l.y + 2, c.z), 5); fire(dim, "ring", c, { n: 9, r0: 1, r1: 6 * z, size: 0.55, life: 0.55, h: 0.6 }); fire(dim, "burst", c, { n: n + 4, r: 5 * z, size: 0.55, life: 0.9, lo: 0.4, up: 3 }); shake(player, 0.7, 0.2); try { dim.playSound("bw.el_fireblast", c, { volume: 0.9, pitch: 0.7 }); } catch { /* */ } }
+    else { const c = add(add(l, f, 6 * z), UP, 1.6); fire(dim, "burst", c, { n: n + 6, r: 6 * z, size: 0.55, life: 0.8, lo: -0.2, up: 2 }); starburst(dim, c, 4 + 2 * hot(r), [1, 0.8, 0.35]); shake(player, 0.9, 0.25); sfx(player, "bw.el_fireblast", 1, 0.85 + 0.1 * hot(r)); }
+  });
 }
-
-// ---- the staging: everything in it is as great as the Bird (the models: tools/spectacle3d.py, ember_seal, ember_bloom, ember_vortex; the fire in pieces: tools/firemotes.py)
-const T0 = 2, STROKE = [3, 8, 13, 17], STOOP = T0 + 28, IN = T0 + 36;       // (ticks: it is begun; each stroke is on the air, after that; it comes alive and stoops; it is in them. tools/anew3d.py ember_brush: STROKES, STOOP, IN)
-export const CALL = IN + 3, BIRD = IN;                     // (they stand planted till then)
-/**
- * 화조도, the Bird painted in fire. The wielder paints, and with every stroke their own burning images are among the foes, cutting; and the strokes stand in the air over them, one after another, twenty blocks across, until it is a bird
- * (bw:ember_brush, tools/anew3d.py). Then it opens its eye. It stoops, through all of them, into the one who painted it; the fire stands up round them like a wall (bw:ember_rebirth) - and from then on they are fire, and go from back to back (vermilion).
- */
-function kindle(player, help, base) {
-  const dim = player.dimension, o = { ...player.location }, yaw = player.getRotation().y, r = yaw * Math.PI / 180, f = V(-Math.sin(r), 0, Math.cos(r)), side = V(-f.z, 0, f.x), on = fn => () => { if (alive(player) && player.dimension.id === dim.id) fn(); };
-  let room = 16; for (let k = 3; k <= 16; k++) if (solidAt(dim, { x: o.x + f.x * k, y: o.y + 3.5, z: o.z + f.z * k })) { room = Math.max(5, k - 1); break; }      // (indoors all of it is drawn in)
-  let roof = 16; for (let y = 4; y <= 16; y++) if (solidAt(dim, { x: o.x + f.x * Math.min(8, room / 2), y: o.y + y, z: o.z + f.z * Math.min(8, room / 2) })) { roof = y; break; }
-  const fit = Math.max(0.4, Math.min(1, room / 15, roof / 13)), g = V(o.x, groundY(dim, V(o.x, o.y + 1, o.z), 5), o.z), far = 9.5 * fit, c = add(g, f, far), heart = add(c, UP, 6 * fit), foes = (p = add(c, UP, 1), q = 8.5) => (help?.near(p, q) ?? []).filter(alive);
-  sfx(player, "bw.el_burning", 1, 0.7); sfx(player, "bw.draw", 0.8, 0.9);
-  after_(T0, on(() => { spawn3d(dim, "ember_brush", g, 4.4 * fit, { yaw, keep: true }); fire(dim, "smoulder", c, { n: 30, dur: 1.5, r: 9 * fit, size: 0.36, h: 2.4 }); }));
-  // a stroke: it is laid on the air; and one of them is there under it, cutting as it goes, from foe to foe
-  STROKE.forEach((q, i) => after_(T0 + q - 2, on(() => {
-    const s = i % 2 ? -1 : 1, F = foes(); sfx(player, "bw.swing_heavy", 0.9, 0.95 + 0.08 * i); sfx(player, "bw.el_flame", 1, 0.7 + 0.1 * i); shake(player, 0.35 + 0.1 * i, 0.22);
-    fire(dim, "burst", add(add(heart, side, 4 * s * fit), UP, 1.5 - i), { n: 14, r: 6 * fit, size: 0.5, life: 0.9, lo: -0.5, up: 2 });
-    for (let k = 0; k < 2; k++) { const e = F.length ? F[(i * 2 + k) % F.length] : null, at = e ? { ...e.location } : add(add(c, side, (k ? 3 : -3) * s), f, (i - 1.5) * 2), from = add(add(at, side, (k ? 2 : -2) * s), f, k ? 1.2 : -1.2); from.y = groundY(dim, V(from.x, at.y + 1.5, from.z), 5); if (e && F.length === 1 && k) break;
-      if (!solidAt(dim, add(from, UP, 1))) { afterimage(dim, from, sub(at, from), sub(at, from), yawTo(from, at), i + k, { hold: 4, live: true }); fire(dim, "burst", add(at, UP, 1), { n: 8, r: 3, size: 0.42, life: 0.5, lo: -0.6, up: 1 }); } }
-    for (const e of F) { strike(help, e, add(e.location, side, -s), Math.max(1, base * 0.7)); if (alive(e) && !UNSTOPPABLE.has(e.typeId)) try { stun(e, 12); } catch { /* gone */ } }
-  })));
-  // its eye is open: it draws itself together over them; and stoops
-  after_(STOOP - 6, on(() => { sfx(player, "bw.el_roar", 1, 1.35); starburst(dim, heart, 8 * fit, [1, 0.8, 0.35]); fire(dim, "spark", heart, { n: 26, sp: 14, size: 0.5, life: 0.8, lo: -0.4 }); shake(player, 0.6, 0.5); }));
-  after_(STOOP, on(() => { sfx(player, "bw.swing_heavy", 1, 0.45); sfx(player, "bw.el_fireblast", 1, 0.75); }));
-  const hit = new Set(); for (let k = 1; k <= 6; k++) after_(STOOP + k, on(() => {
-    const p = add(g, f, far * (1 - k / 7)); fire(dim, "burst", add(p, UP, 1), { n: 12, r: 5 * fit, size: 0.6, life: 0.8, lo: 0.1, up: 3 }); fire(dim, "ring", p, { n: 9, r0: 0.6, r1: 5 * fit, size: 0.5, life: 0.5, h: 0.6 });
-    for (const e of foes(add(p, UP, 1), 6)) if (!hit.has(e.id)) { hit.add(e.id); strike(help, e, add(e.location, f), Math.max(1, base * 2)); if (alive(e)) { try { e.setOnFire(5, true); } catch { /* */ } if (!UNSTOPPABLE.has(e.typeId)) after_(1, () => { if (alive(e)) hurl(e, V(-f.x, 0, -f.z), 0.7, 0.35); }); } }      // (it takes them along, to the wielder)
+/** A blow of the wings has landed: hotter. */
+export function stoke(player) {
+  const r = active.get(player.id); if (!r || r.dive) return; const was = hot(r); r.heat++; r.idle = 0; if (hot(r) === was) return;
+  ask(r, "heat", hot(r)); sfx(player, "bw.el_fireblast", 1, 1 + 0.2 * hot(r)); sfx(player, "bw.el_roar", 0.6, 1.3 + 0.15 * hot(r)); const c = add(player.location, UP, 1.4); starburst(player.dimension, c, 5 + 2 * hot(r), hot(r) > 1 ? [1, 0.95, 0.75] : [1, 0.75, 0.3]); fire(player.dimension, "burst", c, { n: 20, r: 6, size: 0.5, life: 0.8, lo: 0, up: 3 }); shake(player, 0.5, 0.25);
+}
+const ask = (r, what, v) => { try { r.e?.setProperty("bw:" + what, v); } catch { /* gone */ } };
+/** The wings go back, and the wielder through whatever is ahead: struck once each as they pass; at the end the wings are thrown open, and burn away. */
+export function diveWings(player) {
+  const r = active.get(player.id); if (!r || r.dive || r.age < 14) return false; const D = DANCE.dive, st = r.st, t0 = system.currentTick, y = player.getRotation().y * Math.PI / 180, f = V(-Math.sin(y), 0, Math.cos(y)), dim = player.dimension, on = fn => () => { if (alive(player) && player.dimension.id === dim.id) fn(); }, hit = new Set(), k = 1 + 0.12 * Math.min(12, r.heat);
+  r.dive = true; r.left = D.gone; r.dir = player.getRotation().y; ask(r, "beat", 5); r.play?.("ember.stoop"); if (st) { st.cur = null; st.busyUntil = Math.max(st.busyUntil, t0 + D.end + 5); st.iframeUntil = Math.max(st.iframeUntil ?? 0, t0 + D.end + 8); }
+  sfx(player, "bw.el_roar", 1, 1.35); sfx(player, "bw.el_burning", 1, 0.8);
+  for (const q of [D.go, D.go + 3, D.go + 6]) after_(q, on(() => { knock(player, f, 2.3, 0.08); if (q === D.go) { sfx(player, "bw.swing_heavy", 1, 0.5); sfx(player, "bw.el_fireblast", 1, 0.7); shake(player, 0.7, 0.4); } }));
+  for (let q = D.go; q <= D.end; q++) after_(q, on(() => {
+    const l = player.location, c = add(l, UP, 1); flames(dim, add(c, V(-0.8, -0.8, -0.8)), V(1.6, 0, 0), V(0, 1.6, 1.6), 5, { size: 0.24, life: 0.6, v: V(-f.x * 3, 0.6, -f.z * 3), j: 1.2, rise: 1 }); if (q % 3 === 0) fire(dim, "burst", c, { n: 8, r: 4, size: 0.5, life: 0.7, lo: 0, up: 1.5 });
+    for (const e of r.help.near(add(c, f, 1.5), 4.6).filter(alive).slice(0, 10)) if (!hit.has(e.id)) { hit.add(e.id); strike(r.help, e, l, Math.max(1, r.base * 2 * k)); }
   }));
-  after_(IN, on(() => {
-    const l = { ...player.location }, mid = add(l, UP, 1.2); l.y = groundY(dim, add(l, UP, 1), 5); spawn3d(dim, "ember_rebirth", l, 4.6 * fit, { yaw, keep: true });
-    sfx(player, "bw.el_fireblast", 1, 0.5); sfx(player, "bw.el_shatter", 0.8, 0.55); sfx(player, "bw.el_roar", 1, 1.5); shake(player, 1.3, 0.7); try { player.camera.fade({ fadeColor: { red: 1, green: 0.8, blue: 0.45 }, fadeTime: { fadeInTime: 0, holdTime: 0.03, fadeOutTime: 0.3 } }); } catch { /* */ }
-    for (const e of foes(add(l, UP, 1), 9 * Math.max(0.6, fit))) { strike(help, e, l, Math.max(1, base * 2.4)); if (!alive(e)) continue; try { e.setOnFire(5, true); } catch { /* */ } if (!UNSTOPPABLE.has(e.typeId)) { const q = sub(e.location, l), n = Math.hypot(q.x, q.z) || 1; after_(1, () => { if (alive(e)) hurl(e, V(q.x / n, 0, q.z / n), 0.45, 0.6); }); } }
-    starburst(dim, mid, 10, [1, 0.8, 0.35]); blaze(dim, mid, 7 * fit); grand(dim, "jf", l, 14 * fit); after_(5, () => grand(dim, "jf", l, 18 * fit)); fire(dim, "ring", l, { n: 26, r0: 1, r1: 12 * fit, size: 0.75, life: 0.8, h: 1.3 }); fire(dim, "burst", mid, { n: 34, r: 12 * fit, size: 0.56, life: 1.2, lo: 0, up: 3 }); fire(dim, "fall", l, { n: 50, dur: 1.6, r: 11 * fit, h: 11 * fit, v: 2.4, size: 0.4, life: 2.6 });
+  after_(D.end + 1, on(() => {
+    const l = { ...player.location }, c = add(l, UP, 1.6), z = r.fit; ask(r, "beat", 6); shake(player, 1.4, 0.6); sfx(player, "bw.el_fireblast", 1, 0.45); sfx(player, "bw.el_roar", 0.8, 1.1); try { dim.playSound("random.explode", l, { volume: 0.9, pitch: 0.8 }); } catch { /* */ }
+    for (const e of r.help.near(add(l, UP, 1), 8.5).filter(alive)) { strike(r.help, e, l, Math.max(1, r.base * 3 * k)); if (alive(e)) { try { e.setOnFire(4, true); } catch { /* */ } const q = sub(e.location, l), n = Math.hypot(q.x, q.z) || 1; if (!UNSTOPPABLE.has(e.typeId)) after_(1, () => { if (alive(e)) hurl(e, V(q.x / n, 0, q.z / n), 0.7, 0.5); }); } }
+    starburst(dim, c, 12 * z, [1, 0.8, 0.35]); blaze(dim, c, 7 * z); grand(dim, "jf", l, 13 * z); fire(dim, "ring", l, { n: 24, r0: 1, r1: 12 * z, size: 0.7, life: 0.8, h: 1.2 }); fire(dim, "burst", c, { n: 34, r: 12 * z, size: 0.56, life: 1.2, lo: -0.1, up: 3 }); fire(dim, "fall", l, { n: 40, dur: 1.4, r: 10, h: 9, v: 2, size: 0.36, life: 2.4 });
   }));
+  return true;
 }
-function pass(dim, from, to, foe) {
-  const d = norm(V(to.x - from.x || 0.01, 0, to.z - from.z)), via = foe ? add(foe, UP, 1.1) : add(add(from, sub(to, from), 0.6), UP, 1.2), a = add(add(from, d, -2.2), UP, 1.4), end = add(add(via, d, 9), UP, 7.5);
-  fly(dim, 17, u => { const q = u * u * (1.6 - 0.6 * u), k0 = (1 - q) * (1 - q), k1 = 2 * q * (1 - q), k2 = q * q, m = add(add(via, a, 0), sub(via, add(add(ZERO, a, 0.5), end, 0.5)), 1); return V(a.x * k0 + m.x * k1 + end.x * k2, a.y * k0 + m.y * k1 + end.y * k2, a.z * k0 + m.z * k1 + end.z * k2); },
-    u => u < 0.2 ? 0.5 + 3 * u : 1.1, () => { starburst(dim, end, 2.6, [1, 0.6, 0.2]); blaze(dim, end, 2, 0.7); }, { name: "phoenix_chick", yaw: yawOf(d), burn: u => (u - 0.55) / 0.45 }); motes(dim, "jf", "burst", end, { n: 22, r: 3, size: 0.55, life: 0.5, lo: -0.9, up: 0 });
-}
-/** At the end: what has been in them goes out of them. The wall of fire stands up again, and a greater one outside it; what was thrown up comes down as embers, and it burns low where it lies. */
-function ascend(dim, c, yaw, who = null) {
-  spawn3d(dim, "ember_rebirth", c, 4.2, { yaw }); blaze(dim, add(c, UP, 2), 7, 0.8); grand(dim, "jf", c, 15); fire(dim, "burst", add(c, UP, 1), { n: 34, r: 11, size: 0.62, life: 1.2, lo: 0.2, up: 4 }); fire(dim, "ring", c, { n: 22, r0: 1, r1: 9, size: 0.8, life: 0.7, h: 1.2 });
-  after_(8, () => { spawn3d(dim, "ember_rebirth", c, 6, { yaw: yaw + 140 }); grand(dim, "jf", c, 21); fire(dim, "ring", c, { n: 30, r0: 5, r1: 16, size: 0.85, life: 0.9, h: 1.5 }); fire(dim, "spark", add(c, UP, 3), { n: 34, sp: 20, size: 0.6, life: 1.1, lo: 0.2 }); if (who && alive(who)) { sfx(who, "bw.el_fireblast", 1, 0.5); sfx(who, "bw.el_roar", 0.9, 1.4); shake(who, 1.2, 0.6); } });
-  after_(12, () => { fire(dim, "fall", c, { n: 70, dur: 2.4, r: 14, h: 13, v: 1.9, size: 0.44, life: 3.2 }); fire(dim, "smoulder", c, { n: 40, dur: 2.6, r: 11, size: 0.4, h: 2.6, life: 1 }); });
-  after_(40, () => { fire(dim, "smoke", c, { n: 12, r: 10, h: 6, size: 0.8, life: 2.4 }); fire(dim, "smoulder", c, { n: 30, dur: 1.6, r: 9, size: 0.28, h: 2, life: 1.4 }); });
-}
-
 /**
- * Three small ones of its kind (bw:phoenix_chick) that fly with the wielder while the art lasts, each on its own ring round them, high
- * and wide enough never to meet; by turns they stoop on a foe, burst into flame on it, and come back round. At the end they go up together.
+ * The art begins. `help` is { deal(entity, amount), near(location, radius) } (attack.js); `play` (name) plays the wielder's body animation; `st`: their state. Returns how long it lasts (ticks).
  */
-function fledglings(player, help, base, on) {
-  const dim = player.dimension, N = 3, A0 = Math.random() * 6.283, flock = [];
-  for (let i = 0; i < N; i++) system.runTimeout(() => {
-    if (!alive(player) || !on()) return;
-    const R = i ? 6.0 + 1.5 * i : 9, H = i ? 2.6 + 1.7 * i : 7.5, SZ = i ? 0.95 : 2.4;          // (one leads, more than twice as great as the two that follow it)
-    let e, k = 0, ang = A0 + i * 6.283 / N, at = add(player.location, UP, 1.2), way = V(Math.cos(ang), 0.4, Math.sin(ang)), prey = null, dive = 0, next = 30 + i * 22, yaw = 0, roll = 0, out = 0, sp = 0.3;
-    try { e = dim.spawnEntity("bw:phoenix_chick", at); e.setProperty("bw:size", SZ * 0.55); e.setProperty("bw:burn", 1); } catch { return; }
-    const step = () => {
-      if (!e.isValid) { flock[i] = null; return; } k++;
-      if (!alive(player) || player.dimension.id !== dim.id || out > 22) { try { e.remove(); } catch { /* gone */ } return; }
-      if (!on()) out++;
-      const c = player.location; ang += 0.08; let to = V(c.x + Math.cos(ang) * R, c.y + H + 0.3 * Math.sin(k * 0.11 + i * 2), c.z + Math.sin(ang) * R), want = 0.42 + 0.09 * i;
-      if (out) { to = add(at, V(-Math.sin(ang), 1.6, Math.cos(ang)), 2); want = 0.8; if (out === 22) { starburst(dim, at, 3.2, [1, 0.6, 0.2]); blaze(dim, at, i ? 2 : 4); flames(dim, add(at, V(-0.5, -0.5, -0.5)), V(1, 0, 0), V(0, 1, 1), 10, { size: 0.18, life: 0.6, v: V(0, 1.5, 0), j: 3, rise: 1 }); } }          // (they go up, and out in a burst of fire: they do not dwindle)
-      else if (!prey && k >= next) { const near = (help?.near(add(c, UP, 1), 9) ?? []).filter(alive); prey = near.length ? near[(i + k) % near.length] : null; dive = 0; next = k + (prey ? 66 : 12); if (prey) sfx(player, "bw.el_swish", 0.5, 1.8); }
-      if (prey && !out) {
-        if (!alive(prey) || ++dive > 24) prey = null;
-        else { const l = prey.location; to = V(l.x, l.y + 1.0, l.z); want = 0.95;
-          const d = sub(to, at); if (Math.hypot(d.x, d.y, d.z) < (i ? 1.6 : 2.4)) { strike(help, prey, at, Math.max(1, base * 0.35)); starburst(dim, to, 3, [1, 0.55, 0.15]); motes(dim, "jf", "burst", to, { n: 22, r: (i ? 3 : 6), size: 0.55, life: 0.5, lo: -0.9, up: 0 }); if (!i) { grand(dim, "jf", prey.location, 5.5); blaze(dim, to, 3.2, 0.5); fire(dim, "ring", prey.location, { n: 16, r0: 0.5, r1: 4.5 }); } flames(dim, add(to, V(-0.6, -0.6, -0.6)), V(1.2, 0, 0), V(0, 1.2, 1.2), 12, { size: 0.2, life: 0.5, v: add(ZERO, norm(d), 2), j: 3.4, rise: 2 }); prey = null; } }
-      }
-      const d = sub(to, at), l = Math.hypot(d.x, d.y, d.z) || 1; sp += (Math.min(want, Math.max(0.16, l)) - sp) * 0.25; way = norm(add(way, sub(norm(d), way), prey ? 0.4 : 0.28));
-      for (const [j, q] of flock.entries()) if (q && j !== i) { const o = sub(at, q), w = Math.hypot(o.x, o.y, o.z); if (w < 6.5) way = norm(add(way, w > 0.05 ? V(o.x / w, o.y / w + (i > j ? 0.4 : -0.1), o.z / w) : UP, 0.35 * (6.5 - w))); }      // (they keep out of each other's way)
-      at = add(at, way, sp); if (at.y < c.y + 0.5 && !prey) at = V(at.x, c.y + 0.5, at.z); flock[i] = at;
-      const y = yawOf(way); let t = y - yaw; while (t > 180) t -= 360; while (t < -180) t += 360; if (k === 1) t = 0; yaw = y; roll += (Math.max(-48, Math.min(48, t * 3)) - roll) * 0.3;
-      try { e.teleport(at, { rotation: { x: 0, y } }); e.setProperty("bw:yaw", y); e.setProperty("bw:pitch", Math.max(-75, Math.min(75, -Math.asin(Math.max(-1, Math.min(1, way.y))) * 55))); e.setProperty("bw:roll", roll); if (k <= 14) { e.setProperty("bw:size", SZ * (0.55 + 0.45 * k / 14)); e.setProperty("bw:burn", 1 - k / 14); } else if (out > 8) { e.setProperty("bw:burn", Math.min(1, (out - 8) / 13)); if (out % 2) shed(dim, at, SZ, (out - 8) / 13); } } catch { return; }
-      if (!i && k > 14 && k % 4 === 0) flames(dim, add(at, V(-2.2, -0.8, -2.2)), V(4.4, 0, 0), V(0, 0.8, 4.4), 2, { kind: k % 8 ? "plume" : "flake", size: 0.24, life: 1.6, v: V(-way.x, -1.1, -way.z), j: 0.8, rise: -0.4 });      // (the leader's plumes come down over them)
-      if (k % 3 === i) flames(dim, add(at, way, -1.6), V(0.5, 0, 0), V(0, 0.3, 0.5), 2, { size: 0.16, life: 0.7, v: V(-way.x, -0.3, -way.z), j: 0.2 });
-      system.runTimeout(step, 1);
-    };
-    step();
-  }, BIRD + i * 9);                                          // (once the great one is gone into them)
-}
-
-/**
- * The art: ten seconds of blinks. `help` is { deal(entity, amount), near(location, radius) } (attack.js) - for finding
- * the foe to get behind; `play` (name) plays the wielder's body animation. Casting again while it lasts renews it.
- * Returns the number of ticks it lasts.
- */
-export function vermilion(player, help, base = 6, play = null, live = () => alive(player)) {
-  const id = player.id;
-  sfx(player, "bw.el_flame", 1, 0.7); sfx(player, "bw.el_burning", 0.8, 1.2);
-  flames(player.dimension, add(player.location, V(-0.6, 0.1, -0.6)), V(1.2, 0, 0), V(0, 0, 1.2), 18, { size: 0.12, life: 0.35, v: V(0, 1.5, 0), j: 0.6, rise: 2 });
-  effect(player, "speed", LAST, 0);
-  if (active.has(id)) { active.get(id).left = LAST; return LAST; }           // (already burning: renewed)
-  const run = { left: LAST }; active.set(id, run); plant(player, CALL); kindle(player, help, base); fledglings(player, help, base, () => active.get(id) === run && run.left > 0);
-  let tick = 0, was = false, ready = 0, k = 0, bird = 0;
-  const free = (dim, p) => { try { const a = dim.getBlock(p), b = dim.getBlock({ x: p.x, y: p.y + 1, z: p.z }); return (!a || a.isAir || a.isLiquid) && (!b || b.isAir || b.isLiquid); } catch { return true; } };
-  const step = () => { try { beat(); } catch (err) { active.delete(id); console.warn(`[bladework] vermilion: ${err}`); } };      // (an error never leaves it burning for good)
+export function vermilion(player, help, base = 6, play = null, st = null) {
+  const id = player.id, dim = player.dimension, held = () => { try { return player.getComponent("minecraft:equippable")?.getEquipment("Mainhand")?.typeId; } catch { return undefined; } };
+  if (active.has(id)) return 0;
+  let roof = 14; for (let y = 3; y <= 14; y++) if (solidAt(dim, add(player.location, UP, y))) { roof = y; break; }
+  const r = { left: DANCE.last, age: 0, n: 0, heat: 0, idle: 0, beat: 0, help, base, play, st, e: null, fit: Math.max(0.5, Math.min(1, roof / 11)), lead: V(0, 0, 0), size: 0, item: held() }; active.set(id, r);
+  const at = () => { const l = player.location; let v = ZERO; try { v = player.getVelocity(); } catch { /* */ } r.lead = V(r.lead.x + (v.x * 2.5 - r.lead.x) * 0.5, 0, r.lead.z + (v.z * 2.5 - r.lead.z) * 0.5); const n = Math.hypot(r.lead.x, r.lead.z), q = n > 1.6 ? 1.6 / n : 1; return V(l.x + r.lead.x * q, l.y, l.z + r.lead.z * q); };      // (others see it a moment late: it is put a little ahead of them)
+  r.e = spawn3d(dim, "fire_wings", player.location, r.fit, { yaw: player.getRotation().y, keep: true, life: 15 }); effect(player, "speed", DANCE.last, 0);
+  sfx(player, "bw.el_fireblast", 1, 0.75); sfx(player, "bw.el_roar", 0.9, 1.4); sfx(player, "bw.el_swish", 1, 0.6); shake(player, 0.8, 0.4);
+  after_(4, () => { if (!alive(player)) return; const l = player.location, c = add(l, UP, 1.6); starburst(dim, c, 7, [1, 0.6, 0.2]); fire(dim, "burst", c, { n: 30, r: 9 * r.fit, size: 0.5, life: 0.9, lo: -0.1, up: 2 }); fire(dim, "ring", l, { n: 18, r0: 0.6, r1: 7, size: 0.55, life: 0.6, h: 0.6 }); for (const e of help.near(add(l, UP, 1), 6).filter(alive)) strike(help, e, l, Math.max(1, base * 0.6)); });
+  const end = () => { active.delete(id); try { if (r.e?.isValid) r.e.remove(); } catch { /* gone */ } };
+  const step = () => { try { if (beat() === false) { end(); return; } } catch (err) { end(); console.warn(`[bladework] vermilion: ${err}`); return; } system.runTimeout(step, 1); };      // (an error never leaves it burning for good)
   const beat = () => {
-    if (run.left-- <= 0 || !live()) { active.delete(id); if (alive(player)) { sfx(player, "bw.el_burning", 0.6, 0.8); finale(player, help, base); } return; }
-    const dim = player.dimension, at = { ...player.location };
-    if (tick % 8 === 0) flames(dim, add(at, V(-0.25, 0.1, -0.25)), V(0.5, 0, 0), V(0, 0.2, 0.5), 2, { size: 0.08, life: 0.35, v: V(0, 1, 0), j: 0.2 });   // (it burns on them while it lasts)
-    if (tick >= CALL + 4 && (tick - CALL - 4) % 60 === 0 && run.left > 30) stand(dim, "ember_seal", add(at, UP, 0.06), 0.9, { yaw: tick * 7 }, 2.55, 5, 0.5, 9);       // (the wheel goes on burning under them, wherever they have got to)
-    if (tick >= CALL && run.left > 12 && (tick - CALL) % 24 === 0) { fire(dim, "vortex", at, { n: 14, dur: 1.2, r: 2.2, h: 3.4, w: 240, size: 0.24, life: 1, taper: 0.1 }); if ((tick - CALL) % 48 === 0) { fire(dim, "fall", at, { n: 16, dur: 2.2, r: 8, h: 6.5, size: 0.28 }); fire(dim, "smoulder", at, { n: 18, dur: 2.2, r: 6 }); } }      // (fire circles them, plumes drift down, the ground smoulders)
-    let jumping = false;
-    try { jumping = !!player.isJumping; } catch { /* */ }
-    if (tick < CALL) jumping = false;                                // (it is not in them yet)
-    if (jumping && !was && tick >= ready) {
-      ready = tick + COOL;
-      // where to: behind the nearest foe (its far side from here), facing it; with none near, a dash ahead
-      let foe = null, best = 99;
-      for (const e of help?.near({ x: at.x, y: at.y + 1, z: at.z }, 9) ?? []) {
-        const d = Math.hypot(e.location.x - at.x, e.location.z - at.z); if (d < best) { best = d; foe = e; }
-      }
-      let to, yaw;
-      if (foe) {
-        const c = foe.location, d = norm(V(c.x - at.x, 0, c.z - at.z));
-        to = add(V(c.x, c.y, c.z), d, 2.3);                    // (a little way off its back)
-        if (!free(dim, to)) to = add(V(c.x, c.y, c.z), d, 1.4);
-        yaw = yawTo(to, c);
-      } else {
-        const r = player.getRotation().y * Math.PI / 180, d = V(-Math.sin(r), 0, Math.cos(r));
-        to = add(at, d, 4.5); for (let q = 4.5; q > 1 && !free(dim, to); q -= 0.5) to = add(at, d, q - 0.5);
-        yaw = player.getRotation().y;
-      }
-      afterimage(dim, at, V(to.x - at.x || 0.01, 0, to.z - at.z), sub(to, at), player.getRotation().y, k);
-      stream(dim, at, to); blaze(dim, add(at, UP, 1), 1.8, 0.8); flames(dim, add(at, UP, 0.5), sub(to, at), V(0, 1.6, 0), 9, { kind: "plume", size: 0.17, life: 1.1, da: 0.15, v: V(0, -0.5, 0), j: 1.1, rise: -0.5 }); fire(dim, "ring", to, { n: 12, r0: 0.4, r1: 2.8, size: 0.4, life: 0.45, h: 0.2 }); if (tick >= bird) { bird = tick + 14; pass(dim, at, to, foe ? { ...foe.location } : null); if (foe) beastShock(dim, "ember", foe.location, 3.4, id, player); }
-      try { player.teleport(to, { keepVelocity: false, rotation: { x: 20, y: yaw } }); } catch { /* blocked */ }      // (looking a little down at it)
-      play?.(BLOW[k % BLOW.length]); k++;
-      if (foe && !UNSTOPPABLE.has(foe.typeId) && !isStunned(foe.id)) { try { stun(foe, DAZE); } catch { /* gone */ } }   // (dazed: it never saw them go)
-      flames(dim, add(to, V(-0.3, 0.1, -0.3)), V(0.6, 0, 0), V(0, 1.6, 0.6), 8, { size: 0.09, life: 0.3, v: V(0, 0.6, 0), j: 1.2, rise: 1 });
-      sfx(player, "bw.el_swish", 0.9, 1.3 + Math.random() * 0.3); sfx(player, "bw.el_flame", 0.6, 1.5);
-    }
-    was = jumping; tick++;
-    system.runTimeout(step, 1);
+    r.age++; if (!alive(player) || player.dimension.id !== dim.id) return false;
+    if (--r.left <= 0) { if (r.dive) return false; if (st && system.currentTick < st.stunUntil) r.left = 1; else if (!diveWings(player)) return false; }
+    if (r.dive) { const g = DANCE.dive.gone - r.left - DANCE.dive.end - 5; if (g > 0) try { r.e?.setProperty("bw:burn", Math.min(1, 0.02 + g / (DANCE.dive.gone - DANCE.dive.end - 6))); } catch { /* gone */ } }
+    else { if (r.age % 10 === 0 && held() !== r.item) return false; if (++r.idle > DANCE.cool && r.heat > 0 && r.idle % 6 === 0) { const w = hot(r); r.heat--; if (hot(r) !== w) ask(r, "heat", hot(r)); } }
+    const want = r.fit * (1 + 0.15 * hot(r)), p = at(), y = r.dive ? r.dir : player.getRotation().y;
+    try { if (r.e?.isValid) { r.e.teleport(p, { rotation: { x: 0, y } }); r.e.setProperty("bw:yaw", ((y % 360) + 360) % 360); if (Math.abs(want - r.size) > 0.01) { r.size += (want - r.size) * (r.size ? 0.3 : 1); r.e.setProperty("bw:size", r.size); } } } catch { /* unloaded */ }
+    if (r.age % 6 === 0) flames(dim, add(player.location, V(-0.25, 0.1, -0.25)), V(0.5, 0, 0), V(0, 0.2, 0.5), 2, { size: 0.1, life: 0.4, v: V(0, 1, 0), j: 0.3 });
+    if (r.age % 12 === 0 && !r.dive) fire(dim, "fall", player.location, { n: 5 + 3 * hot(r), dur: 0.6, r: 6, h: 5, size: 0.26 });
   };
-  system.runTimeout(step, 1);
-  return LAST;
+  system.runTimeout(step, 1); return DANCE.last;
 }
 
 /**

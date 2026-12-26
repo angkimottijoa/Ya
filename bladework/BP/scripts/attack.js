@@ -7,7 +7,7 @@ import { classify } from "./weapons.js";
 import { getState, flash, artReady, spendArt } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
-import { blazing, echo, stream, wings } from "./jujak.js";
+import { blazing, beatOf, beatWings, diveWings, stoke, stream, wings } from "./jujak.js";
 import { beastShock, spawn3d } from "./spectacle.js";
 import { motes } from "./motes.js";
 import { tigerClaw, ambush, apex, oneBlow } from "./tiger.js";
@@ -279,7 +279,7 @@ function ignition(player, st, cur, e, spot, dim, n, full, t) {
 function resolve(player, st, cur, hit, index) {
   if (!alive(player) || st.cur !== cur) return;
   const cls = CLASSES[cur.w.cls], t = now();
-  const v5 = !!cls.v5 && !cur.exec && !cur.frenzy && !cur.bash && !cur.isSkill, burning = v5 && blazing(player.id);
+  const winged = !!cur.winged, v5 = !!cls.v5 && !cur.exec && !cur.frenzy && !cur.bash && !cur.isSkill, burning = v5 && blazing(player.id);
   const aim = v5 ? aimFacing(player, st) : null;
   let targets, top = 0;
   if (cur.exec) {                                     // the chest thrust only ever hits the stunned target
@@ -294,13 +294,15 @@ function resolve(player, st, cur, hit, index) {
     if (hit.mark) {
       targets = targets.filter(e => !cur.marked.has(e.id));
       for (const e of targets) cur.marked.set(e.id, e);
-    } else if (!cur.isSkill && hit.arc < 360) targets = targets.slice(0, cls.strikes ?? 2);   // weapons cleave a limited number of foes
+    } else if (winged) targets = targets.slice(0, 8);                                              // (a wing strikes all that is before it)
+    else if (!cur.isSkill && hit.arc < 360) targets = targets.slice(0, cls.strikes ?? 2);   // weapons cleave a limited number of foes
   }
   const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
   let sweet = false, parried = false, struck = null;
+  if (winged && targets.length) stoke(player);
   for (const e of targets) {
     if (!cur.exec && !cur.frenzy && (isMobDodging(e) || REACH.dodging?.(e) || REACH.parry?.(e, player, st) || duelistParry(e, player, st))) { parried = true; continue; }    // a duelist slipped or turned the blow
-    let trait = 1;
+    let trait = winged ? cur.winged.power : 1;
     if (!cur.exec && !cur.bash) {
       const gap = Math.hypot(e.location.x - player.location.x, e.location.z - player.location.z);
       if (cls.sweet && gap >= cls.sweet.from) { trait *= cls.sweet.mult; sweet = true; }           // spear: struck with the tip
@@ -341,7 +343,7 @@ function resolve(player, st, cur, hit, index) {
     struck ??= e;
     if (cur.w.el && !cur.exec) elementHit(player, cur, e, dmg, elementHelp(player, cur, t));
     if (cur.exec) { pierce(e); execImpact(player, e); } else noteDamage(e, lost, hit.stagger);
-    if (trait > 1) { const l = e.location; starburst(e.dimension, { x: l.x, y: l.y + 1.3, z: l.z }, 2.6, [1, 0.85, 0.3]); }   // a golden flash marks a trait hit
+    if (trait > 1 && !winged) { const l = e.location; starburst(e.dimension, { x: l.x, y: l.y + 1.3, z: l.z }, 2.6, [1, 0.85, 0.3]); }   // a golden flash marks a trait hit
     if (e.typeId !== "minecraft:player") mobHit(e, cur.move.heavy || cur.isSkill, cls.lock, player);
     else if (cls.lock && lost > 0) { const es = getState(e); es.hitLockUntil = Math.max(es.hitLockUntil, t + cls.lock); }      // a spear holds its victim up longer
   }
@@ -548,6 +550,8 @@ function pickMove(player, st, w, t) {
     flash(st, "bw.skill." + (cls.rex ? w.cls : w.el ?? w.cls), t, 30);
     return { move: cls.skill, isSkill: true, artKind: "skill" };
   }
+  const wing = cls.wings && beatOf(player.id);           // (염익난무: every attack is a blow of the wings)
+  if (wing) { st.combo = 0; return { move: cls.wings[wing.k], winged: wing }; }
   const v5 = !!cls.v5 && !blazing(player.id);
   if (v5 && cls.counter && st.dodgeAt > (st.counterAt ?? -999) && t - st.dodgeAt <= CFG.DODGE_LOCK + 6) {     // straight out of a dodge: the counter
     st.counterAt = t; st.combo = 0;
@@ -586,6 +590,7 @@ function swingSound(player, cur) {
 /** Sneaking twice with a weapon that has a sneak-twice art (the Azure Dragon Spear): starts it, if it is not too soon. */
 export function startArt(player, st, w) {
   const cls = CLASSES[w.cls];
+  if (cls?.wings && blazing(player.id)) { diveWings(player); return null; }      // (sneaking twice again: the wings go back, and through them)
   if (!cls?.art || !artReady(st, now())) return null;
   st.forceArt = true;
   try { return startAttack(player, st, w); } finally { st.forceArt = false; }
@@ -639,8 +644,8 @@ export function startAttack(player, st, w) {
   if (frenzy) st.flurryUntil = t + 12;
   const cur = { ...picked, w, start: t, isSkill: !!picked.isSkill, marked: new Map(), worn: false, frenzy, from: { ...player.location } };
   st.cur = cur; st.attackTick = t; st.lastCombat = t; st.domain?.blow(cur);      // (in the Black Dragon's own space every blow reaches everything: heukryong.js)
-  // the Vermilion Bird burning on them (jujak.js): every blow comes quick as a flurry
-  const dur = frenzy ? CFG.FRENZY_TICKS : (blazing(player.id) && !cur.isSkill) ? Math.max(3, Math.ceil(move.dur * 0.4)) : (st.domain && !cur.isSkill) ? Math.max(4, Math.ceil(move.dur * 0.6)) : move.dur;
+  // the wings of fire (jujak.js): the hotter, the quicker
+  const dur = frenzy ? CFG.FRENZY_TICKS : cur.winged ? Math.round(move.dur / cur.winged.rate) : (st.domain && !cur.isSkill) ? Math.max(4, Math.ceil(move.dur * 0.6)) : move.dur;
   const quick = !frenzy && dur < move.dur;
   cur.dur = dur;
   st.busyUntil = t + dur;
@@ -674,7 +679,7 @@ export function startAttack(player, st, w) {
   else if (cur.isSkill && move.ambush) ambush(player, elementHelp(player, cur, t), artPower(w, cur.artKind));
   else if (cur.isSkill && move.apex) apex(player, elementHelp(player, cur, t), artPower(w, cur.artKind));
   else if (cur.isSkill && w.el) elementSkill(player, st, cur, elementHelp(player, cur, t));
-  else if (blazing(player.id) && !cur.exec && !cur.frenzy) echo(player, cur, elementHelp(player, cur, t));   // (the Vermilion Bird: an echo strikes with them)
+  else if (cur.winged) beatWings(player, cur.winged.rate);
   else if (w.el === "tide" && !cur.exec) tideCurrent(player, t);          // every cut of the Tide Spear leaves a current behind
   if (cur.exec) {                                        // the showpiece: shoulder camera, power gathering on the sword arm
     const hitAt = move.hits[0].t;
@@ -705,7 +710,7 @@ export function startAttack(player, st, w) {
     });
   }
   // (a shortened move - ablaze - still lands every blow: they are drawn in to fit)
-  move.hits.forEach((hit, i) => after(frenzy ? Math.min(hit.t, 1 + i) : quick ? Math.max(1, Math.min(hit.t, dur - (move.hits.length - i))) : hit.t, () => resolve(player, st, cur, hit, i)));
+  move.hits.forEach((hit, i) => after(frenzy ? Math.min(hit.t, 1 + i) : cur.winged ? Math.max(2, Math.round(hit.t / cur.winged.rate)) : quick ? Math.max(1, Math.min(hit.t, dur - (move.hits.length - i))) : hit.t, () => resolve(player, st, cur, hit, i)));
   return cur;
 }
 

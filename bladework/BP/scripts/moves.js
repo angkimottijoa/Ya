@@ -258,9 +258,14 @@ CLASSES.ember = {
     { pass: { t: 3, beyond: 1.0, open: 8, reach: 4.5 }, fx: 1, vfx: [arc(3, LEFT_TO_RIGHT, [-0.85, 0.1, -0.5], [0, 1.0, 0.3], 2.4)] }),
   // falling: the dagger driven down; three seeds or more go off (never the full blaze)
   air: m("ember.air", 10, [h(3, 1.3, 1.9, 120, 8, 0.2, 0, { ignite: "air", tier: 2 })], { fx: 2, vfx: [arc(2, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.2, 0.5], 2.3, 150)] }),
-  // Sneaking twice: the Vermilion Bird (jujak.js) - for ten seconds every jump leaves a burning Ghost Afterimage where
-  // the wielder stood and puts them behind the nearest foe. The move is only the short cast that lights it.
-  art: m("ember.paint", 12, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 10, jujak: true }),
+  // Sneaking twice, 염익난무 (jujak.js): wings of fire; while they burn every attack is a blow of them (the ticks here are of the red wings; gold and white are quicker)
+  art: m("ember.unfurl", 9, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 10, jujak: true }),
+  wings: [
+    m("ember.w1", 11, [h(4, 1.25, 8.5, 150, 4, 0.35, 0.05, { tier: 2 })], { lunge: { t: 2, f: 0.7 }, fx: 1 }),      // the left, over and across
+    m("ember.w2", 11, [h(4, 1.25, 8.5, 150, 4, 0.35, 0.05, { tier: 2 })], { lunge: { t: 2, f: 0.7 }, fx: 1 }),      // the right
+    m("ember.w3", 13, [h(5, 1.7, 10, 90, 8, 0.2, 0.25, { tier: 2 })], { lunge: { t: 2, f: 0.5 }, heavy: true, fx: 2 }),      // both, down from over the head
+    m("ember.w4", 14, [h(5, 2.05, 9.5, 130, 8, 0.6, 0.15, { tier: 3 })], { lunge: { t: 3, f: 0.9 }, heavy: true, fx: 2 }),      // both, shut on what is ahead
+  ],
 };
 // White Tiger's Axe (백호의 도끼) - the axe's weight, raked like a tiger's paw. No sword-qi: every blow tears three 3D
 // claw marks through the air (tiger.js tigerClaw: one picture, tools/tigermark.py). claws: [{ t, ang, size, dist, y }] -

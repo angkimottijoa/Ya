@@ -646,12 +646,22 @@ def build_elemental(DUR):
     stab = P(S, ra=[-88, 0, 0], rf=-4, it=[90, 0, 0], la=[50, 0, -30], lf=-30, **torso(-46, 26), **legs(1.0, 0.5), rp=[0, 0, -5])
     anim("ember.counter", [(0, low), (0.08, P(low, **torso(56, 14))), (0.15, stab), (0.27, P(stab, ra=[-90, 0, 0], **torso(-48, 28))), (0.47, S)])
     chop("ember.air", S, 0.15, 0.52, air=True)
-    # 화조도 (jujak.js kindle): the blade is a brush. A long stroke up from the low left; one across from the right, leaning after it; one down, from over the head, onto the front knee; and the last, a flick - the eye. Then they stand back from it, and
-    # open their arms to it; it comes into them, and bends them back; and they are up, blazing
-    BR = lambda ra, rf, it, y, l, s_, c_, la=(-20, 0, -40): P(S, ra=ra, rf=rf, it=it, la=list(la), lf=-30, **torso(y, l), **legs(s_, c_))
-    anim("ember.paint", [(0, S), (0.1, BR([-20, 0, -30], -40, [30, 0, 0], -56, 24, 0.5, 0.95)), (0.27, BR([-128, 0, 60], -8, [70, 0, 0], 40, -10, 0.7, 0.3, (24, 0, -40))), (0.36, BR([-104, 0, 96], -30, [80, 0, 0], 56, -4, 0.4, 0.5, (24, 0, -30))), (0.54, BR([-86, 0, -26], -8, [78, 0, 0], -48, 14, 1.0, 0.6, (10, 0, -70)))]
-         + [(0.62, BR([-186, 0, 0], -30, [60, 0, 0], -14, -14, 0.5, 0.2)), (0.8, BR([-34, 0, 6], -8, [70, 0, 0], 10, 38, 1.0, 1.0, (30, 0, -44))), (0.9, BR([-80, 0, 40], -70, [40, 0, 0], 34, 8, 0.8, 0.6)), (1.0, BR([-96, 0, 0], -4, [86, 0, 0], -30, 14, 1.05, 0.5, (30, 0, -36))), (1.12, BR([-96, 0, 2], -6, [84, 0, 0], -32, 15, 1.0, 0.5, (30, 0, -36)))]
-         + [(1.4, P(S, ra=[-60, 0, 70], rf=-16, la=[-60, 0, -70], lf=-16, **torso(0, -4), **legs(0.3, 0.25))), (1.72, P(S, ra=[-50, 0, 92], rf=-10, la=[-50, 0, -92], lf=-10, **torso(0, -12), **legs(0.35, 0.35))), (1.9, P(S, ra=[20, 0, 70], rf=-20, la=[20, 0, -70], lf=-20, **torso(0, -28), **legs(-0.1, 0.6), rp=[0, 0, 3])), (2.0, P(S, ra=[-16, 0, 60], rf=-24, la=[-16, 0, -60], lf=-24, **torso(0, 20), **legs(0.5, 0.8))), (2.3, S)])
+    # 염익난무 (jujak.js): the arms are the wings. Unfurled: gathered in, and flung wide. Then the left thrown over and across, the whole of the body after it, on the front knee; the right; both up over the head and down; both from far behind, shut ahead
+    coil = P(S, ra=[-60, 0, -46], rf=-96, la=[-60, 0, 46], lf=-96, **torso(0, 30), **legs(0.3, 0.95), rp=[0, -1, 0]); flung = P(S, ra=[14, 0, 98], rf=-8, la=[14, 0, -98], lf=-8, **torso(0, -20), **legs(0.45, 0.35))
+    anim("ember.unfurl", [(0, S), (0.1, coil), (0.24, flung), (0.34, P(flung, ra=[6, 0, 104], la=[6, 0, -104], **torso(0, -14))), (0.56, S)])
+    def wing_blow(name, q):
+        far = (lambda **k: dict(ra=k["la"], la=k["ra"])) if q > 0 else (lambda **k: k); M_ = lambda v: [v[0], -v[1], -v[2]]
+        A_ = lambda strike, other: dict(la=strike, ra=M_(other)) if q < 0 else dict(ra=M_(strike), la=other)
+        back = P(S, **A_([26, 0, -104], [-30, 0, -34]), rf=-22, lf=-22, **torso(q * 52, -6), **legs(-0.25, 0.7)); over = P(S, **A_([-96, 0, -34], [34, 0, -50]), rf=-10, lf=-10, **torso(-q * 20, 16), **legs(0.8, 0.6)); past = P(S, **A_([-72, 0, 52], [44, 0, -58]), rf=-26, lf=-26, **torso(-q * 60, 24), **legs(1.0, 0.85), rp=[0, 0, -3])
+        anim(name, [(0, S), (0.08, back), (0.17, over), (0.24, past), (0.36, P(past, **torso(-q * 64, 26))), (0.58, S)])
+    wing_blow("ember.w1", -1); wing_blow("ember.w2", 1)
+    lofty = P(S, ra=[-172, 0, 16], rf=-14, la=[-172, 0, -16], lf=-14, **torso(0, -26), **legs(0.2, 0.1), rp=[0, 2, 1]); smote = P(S, ra=[-44, 0, 20], rf=-6, la=[-44, 0, -20], lf=-6, **torso(0, 50), **legs(0.9, 1.1), rp=[0, -1, -4])
+    anim("ember.w3", [(0, S), (0.12, lofty), (0.18, P(lofty, **torso(0, -30))), (0.26, smote), (0.42, P(smote, **torso(0, 54))), (0.68, S)])
+    drawn = P(S, ra=[34, 0, 96], rf=-16, la=[34, 0, -96], lf=-16, **torso(0, -24), **legs(-0.2, 0.6)); shut = P(S, ra=[-92, 0, -22], rf=-6, la=[-92, 0, 22], lf=-6, **torso(0, 26), **legs(1.05, 0.7), rp=[0, 0, -4])
+    anim("ember.w4", [(0, S), (0.13, drawn), (0.18, P(drawn, **torso(0, -28))), (0.28, shut), (0.46, P(shut, **torso(0, 28))), (0.72, S)])
+    # and the last: reared, and then stretched out along the ground like a falcon, arms back; and up out of it with them flung open
+    fly_ = P(S, ra=[58, 0, 22], rf=-4, la=[58, 0, -22], lf=-4, **torso(0, 74), ll=[34, 0, -4], ls=14, rl=[42, 0, 4], rs=20, rp=[0, 2, -4])
+    anim("ember.stoop", [(0, S), (0.12, P(flung, ra=[-40, 0, 116], la=[-40, 0, -116], **torso(0, -24))), (0.26, P(S, ra=[20, 0, 60], la=[20, 0, -60], **torso(0, 40), **legs(0.5, 0.95))), (0.36, fly_), (0.86, fly_), (0.98, P(coil, rp=[0, -2, 0])), (1.12, flung), (1.5, P(flung, **torso(0, -10))), (1.8, S)])
     # the Vermilion's leap (jujak.js wings): up, and hung there with the arms spread; they beat as the Bird's wings do, twice; raised over the head; then down head first behind the blade, and up from the crouch
     hang = dict(ll=[-34, 0, -6], ls=58, rl=[10, 8, 6], rs=40)
     wide = P(S, ra=[-6, 0, 104], rf=-10, la=[-6, 0, -104], lf=-10, **torso(0, -8), **hang); beat = P(S, ra=[-48, 0, 26], rf=-14, la=[-48, 0, -26], lf=-14, **torso(0, 22), ll=[-52, 0, -6], ls=84, rl=[-20, 8, 6], rs=70); high = P(S, ra=[-10, 0, 152], rf=-16, la=[-10, 0, -152], lf=-16, **torso(0, -18), **hang)

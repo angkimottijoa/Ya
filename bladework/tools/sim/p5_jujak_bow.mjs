@@ -1,6 +1,6 @@
 // The Jujak Bow (rpg:jujak_bow) carries the Bladework Vermilion Bird kit (v6.5). Offline test, run like p0_bridge.mjs:
 // node p5_jujak_bow.mjs   (folder with ./scripts = BP/scripts and the stand-in @minecraft/server)
-import { world, system, Entity, Player, ItemStack, tick, log } from "@minecraft/server";
+import { world, system, Entity, Player, ItemStack, tick, log, dimension } from "@minecraft/server";
 const near = (a, b) => Math.abs(a - b) < .02;      // (the weapon's own share, k, is in BP/scripts/balance.js)
 globalThis.__items = ["rpg:training_sword", "rpg:jujak_bow"];
 await import("./scripts/main.js");
@@ -21,14 +21,11 @@ const st = getState(p); st.mode = st.mode || 1; st.artAt = 0; st.hitLockUntil = 
 system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(5); system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(1);
 tick(62);
 ok(blazing(p.id), "sneaking twice sets the Vermilion Bird burning");
-log.length = 0;
-// jump-blinks while it burns leave the 3D ghost afterimages
-for (let k = 0; k < 3; k++) { p.isJumping = true; p.isOnGround = false; tick(2); p.isJumping = false; p.isOnGround = true; tick(14); }
-const ghosts = log.filter(l => l === "summon bw:jujak_ghost").length;
-ok(ghosts > 0, "jump-blinks leave burning 3D afterimages (bw:jujak_ghost): " + ghosts);
-tick(260);
-const rings = log.filter(l => l === "summon bw:jujak_ring").length;
-ok(rings === 1, "the finale calls up the 3D ring of fire (bw:jujak_ring): " + rings);
+// every attack is a blow of the wings, and they grow hot; at the end they go back, and through
+foe.location = { x: p.location.x, y: 0, z: p.location.z + 4 }; const W = dimension.spawns?.find(e => e.typeId === "bw:fire_wings"), beats = new Set(); let hp = foe.hp; ok(!!W, "wings open on them (bw:fire_wings)");
+for (let k = 0; k < 95; k++) { foe.location = { x: p.location.x, y: 0, z: p.location.z + 4 }; foe.hp = Math.max(foe.hp, 1e6); world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" }); tick(1); beats.add(W?.getProperty("bw:beat")); }
+ok([1, 2, 3, 4].every(k => beats.has(k)), "attacks strike with them: left, right, down, both: " + [...beats]); ok(W?.getProperty("bw:heat") >= 1, "and make them hot: " + W?.getProperty("bw:heat")); ok(blazing(p.id), "still burning");
+tick(140);
 ok(!blazing(p.id), "and the art ends");
 console.log(fails ? fails + " failed" : "all passed");
 process.exit(fails ? 1 : 0);

@@ -1,0 +1,337 @@
+{
+ "format_version": "1.19.0",
+ "animation_controllers": {
+  "controller.animation.bw.fire_wings": {
+   "initial_state": "open",
+   "states": {
+    "open": {
+     "animations": [
+      "open"
+     ],
+     "transitions": [
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      },
+      {
+       "open_rest": "query.all_animations_finished"
+      }
+     ],
+     "blend_transition": 0.06
+    },
+    "open_rest": {
+     "animations": [
+      "rest"
+     ],
+     "transitions": [
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      }
+     ],
+     "blend_transition": 0.1
+    },
+    "left": {
+     "animations": [
+      "left"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      },
+      {
+       "left_rest": "query.all_animations_finished"
+      }
+     ],
+     "blend_transition": 0.06
+    },
+    "left_rest": {
+     "animations": [
+      "rest"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      }
+     ],
+     "blend_transition": 0.1
+    },
+    "right": {
+     "animations": [
+      "right"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      },
+      {
+       "right_rest": "query.all_animations_finished"
+      }
+     ],
+     "blend_transition": 0.06
+    },
+    "right_rest": {
+     "animations": [
+      "rest"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      }
+     ],
+     "blend_transition": 0.1
+    },
+    "down": {
+     "animations": [
+      "down"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      },
+      {
+       "down_rest": "query.all_animations_finished"
+      }
+     ],
+     "blend_transition": 0.06
+    },
+    "down_rest": {
+     "animations": [
+      "rest"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      }
+     ],
+     "blend_transition": 0.1
+    },
+    "both": {
+     "animations": [
+      "both"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      },
+      {
+       "both_rest": "query.all_animations_finished"
+      }
+     ],
+     "blend_transition": 0.06
+    },
+    "both_rest": {
+     "animations": [
+      "rest"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      }
+     ],
+     "blend_transition": 0.1
+    },
+    "dive": {
+     "animations": [
+      "dive"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "burst": "query.property('bw:beat') == 6"
+      }
+     ],
+     "blend_transition": 0.06
+    },
+    "burst": {
+     "animations": [
+      "burst"
+     ],
+     "transitions": [
+      {
+       "open": "query.property('bw:beat') == 0"
+      },
+      {
+       "left": "query.property('bw:beat') == 1"
+      },
+      {
+       "right": "query.property('bw:beat') == 2"
+      },
+      {
+       "down": "query.property('bw:beat') == 3"
+      },
+      {
+       "both": "query.property('bw:beat') == 4"
+      },
+      {
+       "dive": "query.property('bw:beat') == 5"
+      }
+     ],
+     "blend_transition": 0.06
+    }
+   }
+  }
+ }
+}

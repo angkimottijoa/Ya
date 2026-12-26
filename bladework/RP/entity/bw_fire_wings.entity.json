@@ -1,0 +1,58 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:fire_wings",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_fire_wings",
+    "t1": "textures/entity/bw_fire_wings_t1",
+    "t2": "textures/entity/bw_fire_wings_t2",
+    "t3": "textures/entity/bw_fire_wings_t3",
+    "t4": "textures/entity/bw_fire_wings_t4",
+    "t5": "textures/entity/bw_fire_wings_t5",
+    "t6": "textures/entity/bw_fire_wings_t6",
+    "t7": "textures/entity/bw_fire_wings_t7",
+    "t8": "textures/entity/bw_fire_wings_t8",
+    "t9": "textures/entity/bw_fire_wings_t9",
+    "t10": "textures/entity/bw_fire_wings_t10",
+    "t11": "textures/entity/bw_fire_wings_t11",
+    "t12": "textures/entity/bw_fire_wings_t12"
+   },
+   "geometry": {
+    "default": "geometry.bw.fire_wings"
+   },
+   "animations": {
+    "live": "animation.bw.fire_wings.live",
+    "open": "animation.bw.fire_wings.open",
+    "rest": "animation.bw.fire_wings.rest",
+    "left": "animation.bw.fire_wings.left",
+    "right": "animation.bw.fire_wings.right",
+    "down": "animation.bw.fire_wings.down",
+    "both": "animation.bw.fire_wings.both",
+    "dive": "animation.bw.fire_wings.dive",
+    "burst": "animation.bw.fire_wings.burst",
+    "beats": "controller.animation.bw.fire_wings"
+   },
+   "scripts": {
+    "pre_animation": [
+     "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
+     "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
+     "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
+     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
+     "variable.skin = query.property('bw:burn') > 0.01 ? 9 + math.min(3, math.floor(query.property('bw:burn') * 4)) : query.property('bw:heat') * 3 + math.floor(math.mod(query.life_time * 11, 3));"
+    ],
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live",
+     "beats"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.fire_wings"
+   ]
+  }
+ }
+}
