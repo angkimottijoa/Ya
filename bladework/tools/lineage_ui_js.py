@@ -98,6 +98,8 @@ UI = [
     ("scripts/vchest.js", 'export async function open(p, back) {\n', "export const canStore = (it) => !NO_STORE.has(it?.typeId);\nexport async function open(p, back) {\n  if (globalThis.__rpgStore && cfg().on) return globalThis.__rpgStore(p);      // (the storage stands in the bag's own window: menu.js openStore)\n", 1),
     # the tool in the ninth slot carries the numbers the game's own inventory shows (invsheet.js, tools/lineage_inv.py): its lines are not rewritten as a thing's are
     ("scripts/lorefmt.js", "/^rpg:(skill(_\\w+)?|", "/^rpg:(menu|skill(_\\w+)?|", 1),
+    # in creative the tool can be thrown out of its slot (the lock is not kept there): with a full bag it still comes back, what lay there falls at their feet; in survival nothing of theirs is moved out
+    ("scripts/main.js", "    if (target < 0) return false; // 가득 찬", "    if (target < 0 && /creative/i.test(String(p.getGameMode?.()))) { try { p.dimension.spawnItem(displaced, p.location); } catch { return false; } }\n    else if (target < 0) return false; // 가득 찬", 1),
     ("scripts/main.js", 'import "./itemlore.js";', 'import "./itemlore.js"; import "./invsheet.js";', 1),
     ("scripts/vchest.js", 'async function buyPage(p, back) {', 'export async function buyPage(p, back) {', 1),
     ("scripts/vchest.js", 'globalThis.__rpgVChest = { open,', 'globalThis.__rpgVChest = { canStore, buyPage, open,', 1),

@@ -68,7 +68,7 @@ def hud(ui, icons):                                       # on the screen while 
     o = ring(ring(none(28, 28), GOLD, 1), (255, 236, 176), 2)
     for n in ("rpg/hud/diamond_slot_selected", "selected_hotbar_slot"): write(ui, n, o)
     for n, c, up in (("idle", WOOD, 1), ("hover", shade(WOOD, 1.22), 1), ("pressed", RED, 0)): write(ui, "rpg/hud/diamond_button_" + n, on(42, box(34, 34, c, LINE, shade(c, 1.26), shade(c, .66), 2)))
-    write(ui, "rpg/hud/bag_glyph", on(22, np.asarray(icons.dots(icons.SET["bag"]().im), float) / 255))
+    for n, k in (("bag", "bag"), ("menu", "settings")): write(ui, f"rpg/hud/{n}_glyph", np.asarray(icons.dots(icons.SET[k]().im), float) / 255)
 def vanilla(ui, icons):                                   # the game's own bag, chests, furnaces: only their pictures change, never a line of how they work - so nothing of them can be lost
     s = lambda n, o, ns=None: write(ui, n, o, ns)
     for n in ("dialog_background_opaque", "dialog_background_opaque_overlap_bottom", "recipe_back_panel", "background_panel"): s(n, _board(), 4)
@@ -91,6 +91,9 @@ def vanilla(ui, icons):                                   # the game's own bag, 
     f = box(16, 16, (56, 38, 31), LINE, cut=0); ring(f, GOLD, 1); s("player_preview_border", f, 3)
     for n, c in (("recipe_book_dark_button", WOOD), ("recipe_book_dark_button_pressed", RED), ("recipe_book_light_button", PALE), ("recipe_book_red_button", RED)): s(n, box(3, 3, c, LINE, cut=0), 1)
     s("recipe_book_item_bg", cell(5), 1)
+    s("toolbar_background", box(10, 9, BAR, LINE, shade(WOOD, 1.1), None), 4); s("edit_box_indent", box(6, 6, (112, 84, 68), LINE, cut=0), 2); s("edit_box_indent_hover", box(6, 6, (128, 98, 80), GOLD, cut=0), 2)
+    for n, c in (("", PALE), ("hover", (253, 236, 184)), ("pressed", GOLD), ("pressednohover", GOLD)): s("recipe_book_button_borderless_light" + n, box(4, 4, c, LINE, cut=0), 1)
+    s("ScrollGutterWithBG", box(3, 3, TAN, SAND, cut=0), 1)
     for a, b in (("helmet", "e_head"), ("chestplate", "e_chest"), ("leggings", "e_legs"), ("boots", "e_feet"), ("shield", "e_off")): s("empty_armor_slot_" + a, icons.ghost(b))
 if __name__ == "__main__":
     import sys; build(sys.argv[1])

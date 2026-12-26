@@ -8,4 +8,9 @@ const a = get(); ok(a?.typeId === "rpg:menu" && a.lockMode === "slot", "the tool
 ok(S.length === 19 && S.every(l => l.length <= 50 && l.length), "19 lines, none too long, none empty"); ok(S.slice(1, 14).filter((_, i) => i % 2 === 0).every(l => l === "§r "), "an empty line between");
 ok(m.write(p) === false, "not written again"); it.applyLore?.(a); ok(a.getLore().join() === S.join(), "not rewritten as other things are");
 pl.data(p).xp = Math.floor(pl.xpNeed(pl.data(p).lv) / 2); p.selectedSlotIndex = 8; ok(m.write(p) === false, "left alone while in the hand"); p.selectedSlotIndex = 0; ok(m.write(p) && get().getLore()[4].startsWith("§r§a" + "|".repeat(20) + "§8"), "half way: half the bar");
+// a full bag with other things where the tool belongs: the menu still opens; in survival nothing is moved out, in creative the tool comes back and what lay there falls at their feet
+const UI = await import("@minecraft/server-ui"); let shown = 0; const show = UI.ActionFormData.prototype.show; UI.ActionFormData.prototype.show = function (...q) { shown++; return Promise.resolve({ canceled: true, cancelationReason: "UserClosed" }); };
+const fallen = []; d.spawnItem = (v) => { fallen.push(v); return { applyImpulse() {} }; }; for (let i = 0; i < c.size; i++) c.setItem(i, new ItemStack("minecraft:zombie_spawn_egg", 1));
+p.getGameMode = () => "Survival"; await tick(45); ok(get().typeId === "minecraft:zombie_spawn_egg" && !fallen.length, "survival, full: nothing of theirs is moved out"); p.selectedSlotIndex = 8; await tick(8); ok(shown > 0 && p.selectedSlotIndex !== 8, "and the menu opens all the same");
+p.getGameMode = () => "Creative"; await tick(45); ok(get().typeId === "rpg:menu" && fallen.length === 1, "creative, full: the tool is back, one thing at their feet"); await tick(110); ok(get().getLore().length === 19, "with its numbers");
 L(bad ? bad + " failed" : "all passed"); process.exit(bad ? 1 : 0);

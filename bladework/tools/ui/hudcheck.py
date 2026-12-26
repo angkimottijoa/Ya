@@ -17,8 +17,8 @@ for kind, sizes in SIZES.items():
         h = min(need, dim(mh, Hh)); box = put("top_right", q["offset"], w, h, W, Hh); b = H["bag_button@common.button"]; bag = put(b["anchor_from"], b["offset"], *b["size"], W, Hh); bag = [bag[0] + 6, bag[1] + 6, bag[2] - 6, bag[3] - 6]
         t = R["rpg_target_bar"]; P = {"map": [W - 119, 4, W - 42, 80], "bag": bag, "quest": box, "target": put("top_middle", t["offset"], *t["size"], W, Hh), "bars": [W / 2 - 115 + 0, Hh - 72, W / 2 + 115, Hh - 43], "slots": [W / 2 - 90, Hh - 56 + 12, W / 2 + 90, Hh - 31]}
         if touch: low = 86 if kind == "phone" else 103; P["jump"] = [W - 70, Hh - low, W - 32, Hh - low + 35]
-        said = []
-        for a in ("bag", "quest"):
+        P["menu"] = [W - 193, 50, W - 159, 84]; said = []
+        for a in ("bag", "quest", "menu"):
             r = P[a]
             if r[0] < 0 or r[1] < 0 or r[2] > W or r[3] > Hh: said.append(f"{a} leaves the screen")
             for c in P:
