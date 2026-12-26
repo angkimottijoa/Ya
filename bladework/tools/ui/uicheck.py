@@ -9,6 +9,7 @@ def stuffed(f):                                           # the same window, as 
         m = re.match(r"((?:\[[A-Z]+\d?\])+)", b[0]); m = m[1] if m else ""; body = b[0][len(m):]
         if "[C]" in m: b[0] = m + "§r" + ("9,999만" if re.search("gold|nstar", b[1] or "") else "999" if "enh_" in (b[1] or "") or "[RPG:F]" in f["title"] else "9999/9999" if "/" in body else "9999")
         elif "[HI]" in m: b[0] = m + "§r99"; b[1] = b[1] or "textures/items/diamond"
+        elif "[VOID]" in m or "[VP]" in m: pass
         elif "[HN]" in m: b[0] = m + "§rAdventurer12345"
         elif "[HL]" in m: b[0] = m + "§r100"
         elif "[HX]" in m: b[0] = m + "§r99.9만/568만"
