@@ -12,11 +12,11 @@ C.update({"container_item": cell("worn"), "grid_item_for_inventory": cell("inven
     "toggle": (None, {"type": "panel", "controls": [{"u@bwinv.book_off": {}}]}), **{k: (None, {"type": "panel", "size": [0, 0]}) for k in ("inventory_take_progress_icon_button", "inventory_selected_icon_button", "selected_item_details_factory", "item_lock_notification_factory", "flying_item_renderer", "gamepad_cursor_button")}})
 for k, t in (("helmet", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("shield", "shield")): X["armor_overlay_" + k] = (None, im("textures/ui/empty_armor_slot_" + t))
 X["armor_image_feet"] = (None, im("textures/ui/empty_armor_slot_boots")); X["hide_armor_control"] = (None, {"type": "panel", "size": [0, 0]}); X["crafting_input_grid_item"] = cell("craft"); X["output_grid_2x2"] = (None, {"type": "panel", "size": [18, 18], "controls": [{"c@common.container_item": {}}]})
-X["recipe_inventory_screen_content"] = (None, {"type": "panel", "size": [0, 0]})
+X["creative_layout_toggle"] = (None, im("textures/ui/recipe_book_button_borderless_light", 18, size=[25, 18])); X["recipe_inventory_screen_content"] = (None, {"type": "panel", "size": [0, 0]})
 class Inv(View):
     def make(s, key, spec, vars_, env, idx, ns):
         if key == "root@rpg_form.router": key = "root@bwinv.classic"
-        idx = spec.get("collection_index", idx); env = {**env, "#is_creative_mode": False, "#book": False, "#toggle_state": False, "#said": SAID}
+        idx = spec.get("collection_index", idx); env = {**env, "#is_creative_mode": len(sys.argv) > 4, "#book": False, "#is_creative_layout": False, "#visible": True, "#toggle_state": False, "#said": SAID}
         n = super().make(key, spec, vars_, env, idx, ns)
         if n and n.type == "label" and n.d.get("text") == "#said": n.env["#said"] = SAID
         if n and n.name == "it": n.env["#texture"] = bwb(THINGS_AT.get(idx, "")) if n.d["bindings"][0]["coll"] == "inventory_items" and idx in THINGS_AT else ITEMS.get((n.d["bindings"][0]["coll"], idx), "")

@@ -171,6 +171,13 @@ def build(rp):                                              # rp: the unpacked r
     # on the screen while playing: the map's corner first, the bag's button at its foot on the left, the quest straight under it - on a telephone it ends above the jump button, on a tablet above the rows of buttons
     h = os.path.join(rp, "ui/rpg_hud.json"); w = open(h, encoding="utf-8").read(); d = json.loads(re.sub(r"(?m)^\s*//.*$", "", w))
     b = d["bag_button@common.button"]; assert b["size"] == [58, 58]; b.update({**at("top_right", -117, 44), "size": [46, 46]})
+    word = lambda t: {"name": {"type": "label", "text": t, "localize": False, "shadow": True, "color": CREAM, "font_scale_factor": .7, "size": ["default", 8], **at("bottom_middle", 0, -7), "layer": 3}}
+    face = b["controls"][0]["background"]; face["controls"][0]["icon"].update({"size": [18, 18], "offset": [0, -4]}); face["controls"].append(word("가방"))
+    # the menu's button stood under the game's jump button on a telephone: beside the bag's, with a face of its own, so that it is there whatever lies in the ninth slot (it chooses that slot, and that opens the menu)
+    hs = os.path.join(rp, "ui/hud_screen.json"); m = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(hs, encoding="utf-8").read())); m["rpg_menu_slot_panel"].update({**at("top_right", -155, 46), "size": [42, 42]}); m["rpg_menu_slot_collection"]["size"] = [42, 42]
+    g = m["rpg_menu_style_hotbar_item"]["controls"][0]["hotbar_item_wrapper"]["controls"][0]["gui_hotbar_grid_item"]; tap = next(c for c in g["controls"] if any(k.startswith("hotbar_slot_button@") for k in c)); next(iter(tap.values()))["size"] = [38, 40]
+    g["controls"] = [tap, {"face": {**json.loads(json.dumps(face)), "layer": 1}}]; f2 = g["controls"][1]["face"]["controls"]; f2[0]["icon"]["texture"] = "textures/ui/rpg/hud/menu_glyph"; f2[1] = word("메뉴")
+    json.dump(m, open(hs, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     q = next(c[k] for c in d["root"]["controls"] for k in c if k.startswith("rpg_quest_panel")); assert q["offset"] == [-44, 97]
     q.update({"offset": [-42, 84], "$rpg_qp_max|default": [170, "100% - 172px"], "variables": [{"requires": "$pocket_edition", "$rpg_qp_max": [150, "90% - 149px"], "$rpg_qp_w": "33%"}], "min_size": [80, 20]})
     c = d["quest_popup"]["controls"][0]["content"]; c["offset"] = [0, 2]; c["controls"][0]["header"]["size"] = ["100%", 11]; c["controls"][1]["pad"]["size"] = ["100%", 1]; c["controls"][0]["header"]["controls"][0]["icon"]["size"] = [9, 9]; c["controls"][0]["header"]["controls"][1]["label"].update({"font_scale_factor": .9, "offset": [14, 0]})

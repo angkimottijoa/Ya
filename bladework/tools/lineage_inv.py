@@ -43,8 +43,7 @@ def build():
         {"made@crafting.output_grid_2x2": {**at("top_left", 154, 33.5), "layer": 4}},
         {"things": grid([162, 54], [9, 3], "inventory_items", "common.grid_item_for_inventory", 7, 78)},
         {"belt": pic("frame", [R, 26], "top_left", 0, 136, layer=2)},
-        {"hand": {"type": "stack_panel", "orientation": "horizontal", "size": [162, 18], **at("top_left", 7, 140), "layer": 4, "collection_name": "hotbar_items", "controls": [one(i) for i in range(7)] + [
-            {"a7": panel([18, 18], [])}, one(8, **{"$highlight_control": "bwinv.plain_mark"})]}}], layer=2)
+        {"hand": {"type": "stack_panel", "orientation": "horizontal", "size": [162, 18], **at("top_left", 7, 140), "layer": 4, "collection_name": "hotbar_items", "controls": [one(i) for i in range(8)] + [one(8, **{"$highlight_control": "bwinv.plain_mark"})]}}], layer=2)
     for o in d["bag"]["controls"][-1]["hand"]["controls"]: [v.update(offset=[0, 0]) for v in o.values()]
     # the window
     d["ours@common.root_panel"] = {"size": [W, H], "layer": 6, "controls": [{"ground": pic("board", FULL, layer=0)}, {"specks": panel(["100% - 4px", "100% - 4px"], [{"g": pic("grain", [480, 360], "top_left", layer=0)}], "center", clips_children=True, layer=1)},
@@ -53,18 +52,21 @@ def build():
         {"read": {"type": "stack_panel", "orientation": "horizontal", "size": [L, BODY], **at("top_left", 6, 30), "layer": 3, "collection_name": "hotbar_items", "controls": [{"tool@bwinv.sheet": {"collection_index": 8}}]}},
         {"bag@bwinv.bag": {"offset": [136, 30], "layer": 3}}]}
     # the recipe book: a button that stays where it is, whichever of the two is up
-    side = lambda tex, words: pic(tex, FULL, layer=1, controls=[{"t": text(words, .85, CREAM, "center", 0, -1)}])
-    for n, tex, words in (("off", "btn", "제작책"), ("off_hot", "btn_hot", "제작책"), ("on", "pri", "인벤토리"), ("on_hot", "pri_hot", "인벤토리")): d["book_" + n] = side(tex, words)
+    says = lambda words, src: {"t" + str(len(src)): text(words, .8, CREAM, "center", 0, -1, bindings=[creative, view(src)])}; creative = {"binding_name": "#is_creative_mode"}
+    for n, tex in (("off", "btn"), ("off_hot", "btn_hot"), ("on", "pri"), ("on_hot", "pri_hot")):
+        d["book_" + n] = pic(tex, FULL, layer=1, controls=[says("제작책", "(not #is_creative_mode)"), says("전체 목록", "#is_creative_mode")] if n[:3] == "off" else [{"t": text("인벤토리", .8, CREAM, "center", 0, -1)}])
     book = {"bw_book@common.toggle": {"size": ["100%", "100%"], "$toggle_name": "bw_book", "$toggle_binding_type": "none", "$toggle_default_state": False, "$toggle_property_bag": {"#toggle_state": False},
         **{f"${a}{b}_control": f"bwinv.book_{'off' if a == 'unchecked' else 'on'}{'_hot' if 'hover' in b else ''}" for a in ("checked", "unchecked") for b in ("", "_hover", "_locked", "_locked_hover")}}}
-    creative = {"binding_name": "#is_creative_mode"}; open_ = {"binding_type": "view", "source_control_name": "bw_book", "source_property_name": "#toggle_state", "target_property_name": "#book"}
-    def screen(theirs, extra):
+    open_ = {"binding_type": "view", "source_control_name": "bw_book", "source_property_name": "#toggle_state", "target_property_name": "#book"}
+    # with the classic screens the game has a switch of its own in creative (the list of all things or the bag): that one is used there, and stands in the bar; else the button at the lower left
+    def screen(theirs, extra, own):
+        wide = {"binding_name": "#is_creative_layout"}; up = "(#is_creative_layout or #book)" if own else "#book"; ask = [wide, open_] if own else [open_]
         return {"type": "panel", "size": FULL, "controls": [
-            {"theirs": {"type": "panel", "size": FULL, "layer": 1, "bindings": [creative, open_, view("(#is_creative_mode or #book)")], "controls": [{f"own@{theirs}": {}}]}},
-            {"new": {"type": "panel", "size": FULL, "layer": 1, "bindings": [creative, open_, view("((not #is_creative_mode) and (not #book))")], "controls": [{"ours@bwinv.ours": {}}, *extra,
+            {"theirs": {"type": "panel", "size": FULL, "layer": 1, "bindings": [*ask, view(up)], "controls": [{f"own@{theirs}": {}}]}},
+            {"new": {"type": "panel", "size": FULL, "layer": 1, "bindings": [*ask, view(f"(not {up})")], "controls": [{"ours@bwinv.ours": {}}, *extra,
                 {"take@common.inventory_take_progress_icon_button": {}}, {"held@common.inventory_selected_icon_button": {}}, {"hold@common.inventory_take_progress_icon_button": {}}, {"named@common.selected_item_details_factory": {}}, {"locked@common.item_lock_notification_factory": {}}, {"flying@common.flying_item_renderer": {"layer": 40}}]}},
-            {"book": {**panel([46, 22], [book], "bottom_left", 6, -8, 30), "bindings": [creative, view("(not #is_creative_mode)")]}}]}
-    d["classic"] = screen("crafting.recipe_inventory_screen_content", []); d["pocket"] = screen("crafting_pocket.recipe_inventory_screen_content_pocket", [{"cursor@common.gamepad_cursor_button": {}}])
+            {"book": {**panel([46, 22], [book], "bottom_left", 6, -8, 30), **({"bindings": [creative, view("(not #is_creative_mode)")]} if own else {})}}]}
+    d["classic"] = screen("crafting.recipe_inventory_screen_content", [{"all": panel([W, H], [{"on": panel([110, 18], [{"sw@crafting.creative_layout_toggle": {**at("right_middle")}}, {"t": text("전체 아이템", .85, CREAM, "right_middle", -30, 0)}], "top_right", -30, 4, bindings=[{"binding_name": "#is_creative_layout_button_visible", "binding_name_override": "#visible"}])}], "center", layer=20)}], True); d["pocket"] = screen("crafting_pocket.recipe_inventory_screen_content_pocket", [{"cursor@common.gamepad_cursor_button": {}}], False)
     return d
 def line_at(k, w, scale, col, x, y):                  # the k-th line, by its number
     p = line("row", w, scale, col, "right", x, y); p["controls"][0]["t"]["offset"] = [0, -10 * scale * k + 1]; return p
