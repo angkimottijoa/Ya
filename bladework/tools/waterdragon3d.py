@@ -70,13 +70,22 @@ def river(seed=11, k=3):
         o = (u > a) & (u < b); t = (u[o] - a) / (b - a); SA.spume(P, np.stack([x[o], edge[o] + 0.02 * h], 1), z * k * np.sin(np.pi * t ** 0.8) ** 0.8 + 0.02, -1, seed + int(a * 100), st * k, (x[o].mean(), h * 4))
     P.grain(); c, a = P.small(CW, CH); a = a > 0.45; a[0] = a[-1] = False; return c, a
 def inked(c): return PAL[((c[..., None, :] - PAL) ** 2 * V(0.8, 1.2, 1.0)).sum(-1).argmin(-1)]
-def wet(c, nm='', n=0):
+def flowing(tex, q, nm, w, h, k):
+    """What the body's own strands would be on this side of a part of the head: they run on over the neck and along the face, each where it is on the body."""
+    C_ = np.array(D.CORN[nm], float) * q["s"] / 2 @ q["F"].T + q["c"]; a, b = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h); X = (C_[0] * ((1 - a) * (1 - b))[..., None] + C_[1] * (a * (1 - b))[..., None] + C_[2] * (a * b)[..., None] + C_[3] * ((1 - a) * b)[..., None]) * k / U
+    v = (np.arctan2(-X[..., 0], X[..., 1] + 0.10) / TAU) % 1 * ROUND; u = (X[..., 2] * 0.55 - 0.3) / L0 * PER / 16; return tex[M + v.astype(int) % ROUND, M + np.floor(u).astype(int) % PER, :3], X, v
+def locks(skin, X, v, t0, z1):
+    """The mane: it leaves the hide strand by strand, dark at its root and all foam at its ends, each strand turning white in its own place."""
+    t = np.clip((X[..., 2] - t0) / (z1 - t0), 0, 1); e = fbm(v * 0.55 + 40, X[..., 2] * 0.8, 23, 2); i = ((skin[..., None, :].astype(float) - PAL) ** 2).sum(-1).argmin(-1); w = np.clip((t * 1.5 + (e - 0.5) * 1.5 - 0.30) * 4, 0, 1); j = np.round(i * (1 - w) + (len(PAL) - 1 - (np.floor(v * 0.9) % 3 == 0) * 2) * w).astype(int); return PAL[np.clip(j, 0, len(PAL) - 1)]
+def wet(c, nm='', n=0, skin=None):
     """A patch of the Dragon's own skin -> the same in water: its gold is foam, its red the deep of it; and what is foam is drawn in strokes along itself."""
     c = c.astype(float); r, g, b = c[..., 0], c[..., 1], c[..., 2]; l = (0.3 * r + 0.55 * g + 0.15 * b) / 255; gold = (r > b + 24) & (g > 90); red = (r > g + 40) & ~gold; v = np.clip(l * 1.25 + 0.04, 0, 1); v = np.where(gold, 0.80 + 0.3 * l, v); v = np.where(red, 0.12, v)
     if v.mean() > 0.62 and min(v.shape) > 1 and nm not in ("north", "south"):
         q = v.T if nm in ("up", "down") else v; m = q.shape[0]; q[:] = 0.96; q[-1] = 0.60      # (along the part: white, and one line of blue under it, which runs on from part to part)
         if m > 3: q[m // 2] = 0.78
-    elif not gold.any(): v = v.mean() + (v - v.mean()) * 0.40
+    elif skin is None and not gold.any(): v = v.mean() + (v - v.mean()) * 0.40
+    elif skin is not None and not red.any():                             # (its hide: the strands of its body, a tone lighter or darker as the part is modelled)
+        i = ((skin[..., None, :].astype(float) - PAL) ** 2).sum(-1).argmin(-1); o = np.clip(i + np.clip(np.round((l - np.median(l)) * 7), -1, 1).astype(int), 0, len(PAL) - 1); return PAL[o]
     i = v * (len(PAL) - 1); a = np.clip(i.astype(int), 0, len(PAL) - 2); return inked(PAL[a] + (PAL[a + 1] - PAL[a]) * (i - a)[..., None])
 
 # ---------------------------------------------------------------- the model
@@ -112,18 +121,23 @@ def dragon_head(m, tex, top):
         for q in b["cubes"]:
             fs = []
             for nm, (u, v, w, h), nl in q["faces"]:
-                a, b_, c, d = int(math.floor(u)), int(math.floor(v)), max(1, int(math.ceil(w))), max(1, int(math.ceil(h))); key = (a, b_, c, d)
+                a, b_, c, d = int(math.floor(u)), int(math.floor(v)), max(1, int(math.ceil(w))), max(1, int(math.ceil(h))); p = T[b_:b_ + d, a:a + c]; key = (a, b_, c, d, id(q))
                 if key not in seen:
                     if x + c + 1 > TW: x, y, row = 0, y + row + 1, 0
-                    p = T[b_:b_ + d, a:a + c]; tex[y:y + d, x:x + c, :3] = wet(p[..., :3], nm, len(seen)); tex[y:y + d, x:x + c, 3] = p[..., 3]; seen[key] = (x, y); x += c + 1; row = max(row, d)
+                    tex[y:y + d, x:x + c, :3] = skinned(p[..., :3], nm, flowing(tex, q, nm, c, d, k), n, q.get("mat")); tex[y:y + d, x:x + c, 3] = p[..., 3]; seen[key] = (x, y); x += c + 1; row = max(row, d)
                 fs.append((nm, (*seen[key], c, d), None))
             o.append(dict(c=q["c"] * k, s=q["s"] * k, F=q["F"], faces=fs))
         m.B["h_" + n] = dict(parent="hd" if n == "head" else "h_" + b["parent"], pivot=np.asarray(b["pivot"], float) * k, rot=tuple(b["rot"]), cubes=o)
     return y + row
+def skinned(p, nm, f, n, mat):
+    skin, X, v = f; eye = {"pupil": INK, "iris": WHITE, "eye": WHITE, "ember": LCY, "mouth": NAVY, "tooth": WHITE}.get(mat)      # (its eye: white, out of the ink about it)
+    if eye is not None and mat != "mouth": return np.broadcast_to(np.array(eye), p.shape)
+    if n.startswith("mane"): return locks(skin, X, v, 0.25, 1.15)
+    return wet(p, nm, 0, skin if n.startswith(("head", "jaw", "ear")) else None)
 def picture_and_model():
     tex = np.zeros((TH, TW, 4), np.uint8); c = strands(); tex[:ROUND + 2 * M, :PER + 2 * M, :3] = inked(c); tex[:ROUND + 2 * M, :PER + 2 * M, 3] = 255; y = ROUND + 2 * M + 4
     for i in range(3): c, a = licks(20 + i); tex[y:y + LICK, :PER + 2 * M, :3] = inked(c); tex[y:y + LICK, :PER + 2 * M, 3] = a * 255; y += LICK + 4
-    m = model(); y = dragon_head(m, tex, y); assert y < TH, y
+    m = model(); y = dragon_head(m, tex, y); assert y < TH, y; print('picture', y)
     return tex, m
 
 # ---------------------------------------------------------------- how it goes
