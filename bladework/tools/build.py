@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 40, 0]
-LABEL = "v6.40"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 41, 0]
+LABEL = "v6.41"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -277,8 +277,8 @@ write(os.path.join(BP, "scripts", "generated_weapons.js"),
 LANG.update({
  "bw.class.tide": ("Tide Spear", "바다의 창"), "bw.class.ember": ("Vermilion Bird", "주작"),
  "bw.class.azure": ("Azure Dragon Spear", "청룡의 창"),
- "bw.class.tiger": ("White Tiger's Axe", "백호의 도끼"), "bw.skill.tiger": ("Ambush", "습격"), "bw.skill.tiger_art": ("Lord of the Mountain", "산군 강림"), "bw.skill.tiger_fall": ("Talons of Heaven", "천조파산"), "bw.skill.ember_fall": ("Wings of Flame", "염익낙화"),
- "bw.trait.tiger": ("White Tiger's claws - every blow tears three claw marks through the air; sneak twice for the Lord of the Mountain: a peak rises, and the White Tiger leaps from it. Sneak once and then jump for the Talons of Heaven: claws rake the field from the sky and drag everyone together, and you fall on them.", "백호의 발톱 - 모든 공격이 허공에 세 줄 발톱 자국을 남긴다. 두 번 웅크리면 산군 강림: 솟아오른 바위산 위에서 백호가 덮친다. 웅크린 채 점프로 천조파산: 하늘에서 거대한 발톱이 좌우로 땅을 긁어 적을 끌어모으고, 그 위로 수직 낙하한다."),
+ "bw.class.tiger": ("White Tiger's Axe", "백호의 도끼"), "bw.skill.tiger": ("Ambush", "습격"), "bw.skill.tiger_art": ("Lord of the Mountain", "산군 강림"), "bw.skill.tiger_fall": ("The One Blow", "일격"), "bw.skill.ember_fall": ("Wings of Flame", "염익낙화"),
+ "bw.trait.tiger": ("White Tiger's claws - every blow tears three claw marks through the air; sneak twice for the Lord of the Mountain: a peak rises, and the White Tiger leaps from it. Sneak once and then jump for the One Blow: night closes, the White Tiger rises behind you, and its paw comes down with your axe. Slow, once, and nothing hits harder; the nearly dead do not survive it.", "백호의 발톱 - 모든 공격이 허공에 세 줄 발톱 자국을 남긴다. 두 번 웅크리면 산군 강림: 솟아오른 바위산 위에서 백호가 덮친다. 웅크린 채 점프로 일격: 밤이 내려앉고 등 뒤에서 백호가 일어서, 도끼와 함께 앞발을 내려친다. 느리지만 단 한 방, 가장 강하다. 체력이 얼마 남지 않은 적은 버티지 못한다."),
  "bw.skilldesc.tiger": ("Leap and slam, then strike from behind each foe in turn; every one marked bursts at the end.", "뛰어올라 내려찍은 뒤 적들의 등 뒤로 차례로 나타나 할퀴고, 마지막에 표식이 모두 폭발한다."),
  "bw.class.tortoise": ("Tortoise's Shield", "현무의 방패"), "bw.skill.tortoise": ("Serpent's Den", "사신독굴"), "bw.skill.tortoise_art": ("Shell of Heaven", "천수진"), "bw.skill.tortoise_fall": ("Eye of Stone", "석화의 눈"),
  "bw.trait.tortoise": ("The Tortoise's shell - every blow throws up plates of it. Sneak twice for Shell of Heaven (a dome that goes with you and shelters your friends), or once and then jump for Tortoise Quake.", "현무의 등껍질 - 모든 공격이 등껍질을 솟구치게 한다. 두 번 웅크리면 천수진(나를 따라다니며 아군까지 지키는 돔), 웅크린 채 점프로 석화의 눈."),
@@ -1323,7 +1323,7 @@ for n_, nm_ in NAMES3D.items():
                        "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False}, "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
                        "minecraft:timer": {"time": life_, "looping": False, "time_down_event": {"event": "bw:despawn"}}}}})      # (a safety net: the scripts take it away)
 
-assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "skysea3d.py"), RP, BP]), "skysea3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "waterdragon3d.py"), RP, BP]), "waterdragon3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "wavethrust3d.py"), RP, BP]), "wavethrust3d"; LANG["entity.bw:wave_thrust.name"] = ("The Driven Wave", "파도 찌르기"); LANG["entity.bw:sky_sea.name"] = ("The Sea in the Sky", "천해"); LANG["entity.bw:flow_dragon.name"] = LANG["entity.bw:flow_again.name"] = ("The Flowing Dragon", "유룡"); LANG["entity.bw:flow_river.name"] = LANG["entity.bw:flow_river2.name"] = ("The Winding River", "굽이치는 강")      # (the sea in the sky: tools/skysea3d.py)
+assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "skysea3d.py"), RP, BP]), "skysea3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "waterdragon3d.py"), RP, BP]), "waterdragon3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "wavethrust3d.py"), RP, BP]), "wavethrust3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "blow3d.py"), RP, BP]), "blow3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "tigerblow3d.py"), RP, BP]), "tigerblow3d"; LANG["entity.bw:blow_night.name"] = ("The Night of Ink", "먹빛 밤"); LANG["entity.bw:blow_ground.name"] = ("The Riven Ground", "갈라진 땅"); LANG["entity.bw:tiger_blow.name"] = ("White Tiger", "백호"); LANG["entity.bw:wave_thrust.name"] = ("The Driven Wave", "파도 찌르기"); LANG["entity.bw:sky_sea.name"] = ("The Sea in the Sky", "천해"); LANG["entity.bw:flow_dragon.name"] = LANG["entity.bw:flow_again.name"] = ("The Flowing Dragon", "유룡"); LANG["entity.bw:flow_river.name"] = LANG["entity.bw:flow_river2.name"] = ("The Winding River", "굽이치는 강")      # (the sea in the sky: tools/skysea3d.py)
 for n_ in ("black_serpent", "leviathan"):                              # (the ones with joints: they bend as flow.js tells them)
     e_ = json.load(open(os.path.join(BP, "entities", "azure_dragon.json"))); d_ = e_["minecraft:entity"]["description"]; d_["identifier"] = f"bw:{n_}"; d_["properties"]["bw:size"]["range"] = [0.01, 6.0]
     d_["properties"]["bw:yaw"] = {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True}; d_["properties"]["bw:roll"] = {"type": "float", "range": [-180.0, 180.0], "default": 0.0, "client_sync": True}

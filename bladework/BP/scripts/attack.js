@@ -10,7 +10,7 @@ import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./sta
 import { blazing, echo, stream, wings } from "./jujak.js";
 import { beastShock, spawn3d } from "./spectacle.js";
 import { motes } from "./motes.js";
-import { tigerClaw, ambush, apex, talons } from "./tiger.js";
+import { tigerClaw, ambush, apex, oneBlow } from "./tiger.js";
 import { azureDescent, DESCENT_TICKS } from "./azure.js";
 import { rexArt, rexFall, bloodDrink } from "./rex.js";
 import { shellBash, serpentHunt, shellDome, tortoiseFall } from "./hyeonmu.js";
@@ -605,7 +605,7 @@ export function startDescent(player, st, w, t) {
   if (cls.rex) { flash(st, `bw.skill.${w.cls}_fall`, t, 40); rexFall(player, st, w.cls, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
   if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 26 + COLLAPSE_TICKS; blackCollapse(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
   if (cls.descent === "tiger" || cls.descent === "ember") {
-    flash(st, `bw.skill.${cls.descent}_fall`, t, 40); (cls.descent === "tiger" ? talons : wings)(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true;
+    flash(st, `bw.skill.${cls.descent}_fall`, t, 40); (cls.descent === "tiger" ? oneBlow : wings)(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true;
   }
   const tortoise = cls.descent === "tortoise"; flash(st, tortoise ? "bw.skill.tortoise_fall" : "bw.skill.azure_descent", t, 40); if (!tortoise) st.descentUntil = t + DESCENT_TICKS;
   (tortoise ? tortoiseFall : azureDescent)(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true;

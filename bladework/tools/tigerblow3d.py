@@ -13,7 +13,7 @@ import numpy as np
 import tigermove as TM, dragon3d as D
 from beastmove import curve, ss, R, Rig
 from qiart import fbm, noise
-V = TM.V; SIZE = 3.6; LAND, LIFE = 1.90, 4.10
+V = TM.V; SIZE = 3.6; LAND, LIFE = 1.90, 4.45
 HIND = 58.0                                                             # (units behind the place it strikes, that its hind feet stand)
 def rig(): D.build() if not D.BONES else None; return Rig(D.BONES)
 def feet(P): return {"FL": V(-8.2, 2.2, -13), "FR": V(8.2, 2.2, -10), "HL": V(-8.0, 2.2, 22), "HR": V(8.0, 2.2, 26)}
@@ -25,7 +25,7 @@ def blow(dt=1 / 60):
     roll = c((0, 0), (1.05, 0), (1.45, -5), (L - 0.16, -6), (L, 6), (2.7, 4), (3.1, 0), (E, 0), soft=0.035); turn = c((0, 0), (1.05, 0), (1.45, 9), (L - 0.16, 10), (L, -7), (2.7, -6), (3.1, 0), (E, 0), soft=0.035)
     hip = np.stack([R(-pitch[i], -turn[i], roll[i]) @ (V(0, 30, 28) - Pb) for i in range(n)]); b = np.stack([-hip[:, 0], hy - Pb[1] - hip[:, 1], hz - Pb[2] - hip[:, 2]], 1)
     bow = c((0, 16), (0.5, -4), (0.95, 14), (1.45, -4), (L - 0.16, -8), (L - 0.02, 10), (L + 0.12, 8), (2.7, 4), (3.05, -9), (E, -6), soft=0.035); twist = c((0, 0), (1.05, 0), (1.45, 24), (L - 0.16, 28), (L, -20), (2.7, -15), (3.1, 0), (E, 0), soft=0.035); lean = c((0, 0), (1.05, 0), (1.45, -8), (L - 0.16, -9), (L, 8), (2.7, 6), (3.1, 0), (E, 0), soft=0.035)
-    breath = 1.2 * np.sin(2 * np.pi * T / 1.2) * ss((T - 2.1) / 0.3); shake = np.sin(2 * np.pi * 9 * T) * ss((T - 3.1) / 0.1) * (1 - ss((T - 3.8) / 0.25))
+    breath = 1.2 * np.sin(2 * np.pi * T / 1.2) * ss((T - 2.1) / 0.3); shake = np.sin(2 * np.pi * 9 * T) * ss((T - 3.1) / 0.1) * (1 - ss((T - 4.0) / 0.25))
     hp = c((0, -6), (0.5, 4), (0.95, -20), (1.5, -32), (L - 0.12, -34), (L, -8), (2.7, -4), (2.95, 14), (3.12, 2), (E, 2)) + 1.1 * shake; ht = c((0, 0), (1.45, 4), (L, 6), (2.7, 4), (3.05, 0), (E, 0)); hr = c((0, 0), (1.45, 5), (L, -5), (2.8, 0), (E, 0))
     jaw = c((0, 3), (0.9, 5), (1.35, 24), (L - 0.14, 30), (L - 0.02, 40), (L + 0.2, 30), (2.7, 18), (2.92, 18), (3.08, 44), (3.7, 40), (E, 16)) + 1.4 * shake; ear = c((0, -14), (0.9, -8), (1.5, -20), (L, -26), (2.7, -10), (3.05, -26), (E, -22))
     own = lambda off: np.stack([Pb + b[i] + R(-pitch[i], -turn[i], roll[i]) @ (off[i] - Pb) for i in range(n)])
@@ -66,7 +66,7 @@ def seen(VV, Q, n=14, res=420):
         ids, cnt = np.unique(ib[ib >= 0], return_counts=True); ok[ids[cnt > 1]] = True
     return ok
 ORDER = ("bare", "f2", "f1", "full", "g1", "g2", "g3")
-FILL, EMPTY, BLOWN = (0.25, 0.80), (3.45, 3.80), (3.80, 4.10)              # (s: from stripes to the whole of it; and out of it again)
+FILL, EMPTY, BLOWN = (0.25, 0.80), (3.75, 4.12), (4.12, 4.45)              # (s: from stripes to the whole of it; and out of it again)
 def skin_at(t):
     if t < FILL[0]: return 0
     if t < EMPTY[0]: return min(3, 1 + int((t - FILL[0]) / (FILL[1] - FILL[0]) * 2.999))

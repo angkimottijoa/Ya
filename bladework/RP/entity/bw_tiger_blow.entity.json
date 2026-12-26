@@ -1,0 +1,43 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:tiger_blow",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_tiger_blow",
+    "t1": "textures/entity/bw_tiger_blow_t1",
+    "t2": "textures/entity/bw_tiger_blow_t2",
+    "t3": "textures/entity/bw_tiger_blow_t3",
+    "t4": "textures/entity/bw_tiger_blow_t4",
+    "t5": "textures/entity/bw_tiger_blow_t5",
+    "t6": "textures/entity/bw_tiger_blow_t6",
+    "t7": "textures/entity/bw_tiger_blow_t7"
+   },
+   "geometry": {
+    "default": "geometry.bw.tiger_blow"
+   },
+   "animations": {
+    "live": "animation.bw.tiger_blow.live"
+   },
+   "scripts": {
+    "pre_animation": [
+     "variable.ease = query.life_time < 0.12 ? 1 : 1 - math.exp(-15 * math.min(query.delta_time, 0.1));",
+     "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
+     "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
+     "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
+     "variable.skin = query.life_time < 0.25 ? 0 : (query.life_time < 1.88 ? math.min(3, 1 + math.floor((query.life_time - 0.25) / 0.1834)) : (query.life_time < 2.02 ? 7 : (query.life_time < 3.75 ? 3 : (query.life_time < 4.12 ? math.max(0, 2 - math.floor((query.life_time - 3.75) / 0.1234)) : math.min(6, 4 + math.floor((query.life_time - 4.12) / 0.1100))))));"
+    ],
+    "scale": "query.property('bw:size')",
+    "animate": [
+     "live"
+    ]
+   },
+   "render_controllers": [
+    "controller.render.bw.tiger_blow"
+   ]
+  }
+ }
+}

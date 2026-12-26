@@ -1,4 +1,4 @@
-// 천조파산 and 염익낙화 (sneak + jump of the White Tiger's Axe and the Vermilion's blades). Run like p0_bridge.mjs: node p18_leaps.mjs
+// 일격 and 염익낙화 (sneak + jump of the White Tiger's Axe and the Vermilion's blades). Run like p0_bridge.mjs: node p18_leaps.mjs
 import { world, system, Player, Entity, ItemStack, tick, dimension } from "@minecraft/server";
 globalThis.__items = ["rpg:baekho_axe", "rpg:jujak_bow", "rpg:training_sword"];
 await import("./scripts/main.js"); const { getState } = await import("./scripts/state.js");
@@ -16,7 +16,7 @@ const cast = (id, block) => {
 };
 for (const [where, block] of [["open field", open], ["low hall", hall]]) {
   const a = cast("rpg:baekho_axe", block); console.log(where, JSON.stringify(a));
-  ok(a.n["bw:tiger_talons"] === 2 && a.n["bw:tiger_gorge"] === 2 && a.n["bw:tiger_upheaval"] === 1, `${where}: two rakes and the fall`); ok(a.hurt === 5, `${where}: all five struck (${a.hurt})`); ok(a.at.length >= 3 && Math.max(...a.at) >= 40, `${where}: struck again and again, and at the last`); ok(a.up <= 55, `${where}: free at ${a.up}`);
+  ok(a.n["bw:tiger_blow"] === 1 && a.n["bw:blow_night"] === 1 && a.n["bw:blow_ground"] === 1, `${where}: the Tiger, the night, the ground`); ok(a.hurt === 5, `${where}: all five struck (${a.hurt})`); ok(a.at.length >= 1 && Math.min(...a.at) >= 48 && Math.max(...a.at) <= 62, `${where}: one blow (${a.at})`); ok(a.up <= 96, `${where}: free at ${a.up}`);
   const b = cast("rpg:jujak_bow", block); console.log(where, JSON.stringify(b));
   ok(b.n["bw:ember_wings"] === 1 && b.n["bw:ember_quill"] >= 10 && b.n["bw:ember_bloom"] === 1, `${where}: the Bird, its feathers, the flower`); ok(b.hurt === 5, `${where}: all five struck (${b.hurt})`); ok(b.at.length >= 5 && Math.max(...b.at) >= 60, `${where}: burns on`); ok(b.up <= 60, `${where}: free at ${b.up}`);
 }

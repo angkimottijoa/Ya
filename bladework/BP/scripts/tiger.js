@@ -9,7 +9,7 @@ import { UNSTOPPABLE } from "./config.js";
 import { stun } from "./status.js";
 import { action } from "./living.js";
 import { groundY, solidAt } from "./flow.js";
-import { alive, facing, rightOf, flat, sfx, shake, hurl, after, starburst, clash, effect, withPace, lay, plant, lift, knock } from "./util.js";
+import { alive, facing, rightOf, flat, sfx, shake, hurl, after, starburst, clash, effect, withPace, lay, plant, lift, knock, homeView } from "./util.js";
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = n => `bw:tiger_${n}${Math.floor(Math.random() * (PIECES[n] ?? 1))}`;
@@ -258,55 +258,47 @@ export function apex(player, help, base) {
 }
 
 /**
- * ⑤ 천조파산 (The Talons of Heaven; the art modifier + jump, v6.29): the wielder springs up and hangs over the field. Out of the sky beyond the foes come three claws, eleven blocks long (bw:tiger_talons,
- * tools/leap3d.py): they strike and are dragged back through the ground, from the right; and three more from the left, across them. The earth opens after them (bw:tiger_gorge), and whoever is there is
- * dragged along to the one place where the two rakes cross: and on that the wielder comes straight down, and the ground is flung up round it (bw:tiger_upheaval). It gathers what is scattered, then breaks it.
+ * ⑤ 일격 (The One Blow; the art modifier + jump, v6.41): everything on one stroke. Night closes over the field like two lids (bw:blow_night); behind the wielder the White Tiger stands up on its hind legs, twenty
+ * blocks of it (bw:tiger_blow, tools/tigerblow3d.py); it raises its paw as they raise the axe; not a sound; and axe and paw come down as one. The ground goes in under it, the rock comes up and splits, one after
+ * another (bw:blow_ground, tools/blow3d.py); four claws tear the night open, the cracks run out from them, and with the roar the whole of the sky breaks and falls. One blow, one number, and none greater.
  */
-const TALON = { first: 4, second: 11, strike: 10, drag: 12, end: 25, falls: 38, down: 42 };       // (ticks: the two sets are called; and from each call: they strike, are dragged, are there: tools/leap3d.py; the wielder falls, is down)
-export function talons(player, st, help, base) {
-  const dim = player.dimension, f = { ...facing(player), y: 0 }, r = rightOf(f), o = { ...player.location }, t0 = system.currentTick, on = fn => () => { if (alive(player) && player.dimension.id === dim.id) fn(); };
-  let room = 19; for (let k = 3; k <= 19; k++) if (solidAt(dim, { x: o.x + f.x * k, y: o.y + 2.5, z: o.z + f.z * k })) { room = Math.max(6, k - 1); break; }      // (indoors all of it is drawn in)
-  let roof = 16; for (let y = 3; y <= 16; y++) if (solidAt(dim, { x: o.x, y: o.y + y, z: o.z })) { roof = y; break; }
-  const fit = Math.max(0.4, Math.min(1, room / 19, roof / 13)), Z = 4 * fit, c = { x: o.x + f.x * 5 * Math.max(0.7, fit), y: o.y, z: o.z + f.z * 5 * Math.max(0.7, fit) }; c.y = groundY(dim, { ...c, y: o.y + 1 }, 6);
-  plant(player, TALON.down + 8); lift(player, true); action(player, st, "tiger.fall", t0); st.busyUntil = Math.max(st.busyUntil, t0 + TALON.down + 8); st.iframeUntil = Math.max(st.iframeUntil ?? 0, t0 + TALON.down + 10);
-  effect(player, "resistance", 60, 3); effect(player, "slow_falling", TALON.falls, 0); knock(player, f, 0, roof < 9 ? 0.5 : 1.1);
-  slam(dim, o, 0.6); motes(dim, "jt", "vortex", o, { n: 40, dur: 1.2, r: 3, h: 8, w: 360, size: 0.42, life: 1, taper: 0.2 }); sfx(player, "bw.clash", 1, 0.45); sfx(player, "bw.el_roar", 0.9, 0.6); shake(player, 0.6, 0.35);
-  const rake = (sd, first) => {
-    const a = sd * 38 * Math.PI / 180, d = { x: f.x * Math.cos(a) + r.x * Math.sin(a), y: 0, z: f.z * Math.cos(a) + r.z * Math.sin(a) }, s = rightOf(d), struck = new Set(), at = (z, x = 0) => ({ x: c.x + d.x * z * fit + s.x * x * fit, y: c.y, z: c.z + d.z * z * fit + s.z * x * fit });      // (`z` blocks out from where they meet, `x` aside)
-    spawn3d(dim, "tiger_talons", c, Z, { yaw: yawOf(d), keep: true }); spawn3d(dim, "tiger_gorge", c, Z, { yaw: yawOf(d), keep: true });
-    for (let q = 0; q < 8; q += 2) after(q, on(() => motes(dim, "jt", "burst", { ...at(14.5), y: c.y + (20 - q) * fit }, { n: 10, r: 7, size: 0.5, life: 0.8, lo: -0.5, up: -3 })));
-    after(TALON.strike - 3, on(() => sfx(player, "bw.swing_heavy", 1, 0.36)));
-    after(TALON.strike, on(() => {
-      const g = at(14.5); sfx(player, "bw.clash", 1, 0.32); sfx(player, "bw.el_shatter", 1, 0.4); shake(player, 1, 0.45); grand(dim, "jt", g, 12 * fit); blaze(dim, "jt", { ...g, y: g.y + 1 }, 5 * fit); beastShock(dim, "tiger", g, 6 * fit);
-      for (const x of [-3.7, 0, 3.7]) { const p = at(14.5, x); motes(dim, "jt", "rubble", p, { n: 12, sp: 14, size: 0.5, life: 1.4, lo: 0.8 }); starburst(dim, { ...p, y: p.y + 0.8 }, 3.4 * fit, [1, 0.95, 0.85]); }
-      for (const e of help.near({ ...g, y: g.y + 1 }, 6)) { if (!alive(e)) continue; help.deal(e, base * 0.7); }
-    }));
-    const N = TALON.end - TALON.drag; for (let k = 0; k <= N; k++) after(TALON.drag + k, on(() => {
-      const u = k / N, z = 14.5 - 11.2 * u * u * (3 - 2 * u), g = at(z);                                   // (as they come)
-      if (k % 2 === 0) for (const x of [-3.7, 0, 3.7]) { const p = at(z, x); motes(dim, "jt", "spark", { ...p, y: p.y + 0.5 }, { n: 4, sp: 12, size: 0.42, life: 0.6, lo: 0.5 }); if (k % 4 === 0) motes(dim, "jt", "rubble", p, { n: 4, sp: 10, size: 0.42, life: 1.1, lo: 0.8 }); }
-      if (k % 4 === 1) { sfx(player, "bw.el_shatter", 0.8, 0.42 + 0.02 * k); shake(player, 0.45, 0.22); motes(dim, "jt", "smoke", g, { n: 4, r: 4, h: 3, size: 0.8, life: 1.4 }); }
-      for (const e of help.near({ x: g.x + d.x * 3, y: c.y + 1.5, z: g.z + d.z * 3 }, 9.5 * Math.max(0.6, fit))) {
-        if (!alive(e)) continue; const q = { x: e.location.x - c.x, z: e.location.z - c.z }, out = (q.x * d.x + q.z * d.z) / fit, side = (q.x * s.x + q.z * s.z) / fit, l0 = Math.hypot(q.x, q.z); if (!(k === N && l0 < 5) && (out < z - 1.6 || Math.abs(side) > 6.4)) continue;
-        if (!struck.has(e.id)) { struck.add(e.id); help.deal(e, base * 1.3); effect(e, "slowness", 50, 2); motes(dim, "jt", "spark", { ...e.location, y: e.location.y + 1 }, { n: 8, sp: 9, size: 0.36, life: 0.5 }); }
-        const l = Math.hypot(q.x, q.z); after(1, () => { if (alive(e) && l > 1.4) hurl(e, { x: -q.x / l, z: -q.z / l }, Math.min(1.25, 0.25 + 0.10 * l), 0.06); });        // (dragged along to where the rakes meet)
-      }
-    }));
-  };
-  after(TALON.first, on(() => rake(1))); after(TALON.second, on(() => rake(-1)));
-  // whoever has been dragged there is held till the wielder is
-  for (let k = TALON.second + TALON.end - 4; k < TALON.down; k += 2) after(k, on(() => { for (const e of help.near({ ...c, y: c.y + 1 }, 7)) { const q = { x: c.x - e.location.x, z: c.z - e.location.z }, l = Math.hypot(q.x, q.z); if (l > 1.6) hurl(e, { x: q.x / l, z: q.z / l }, 0.3, 0.02); } }));
-  after(TALON.falls - 8, on(() => { sfx(player, "bw.el_roar", 1, 0.75); motes(dim, "jt", "ring", { ...c, y: c.y + 0.1 }, { n: 28, r0: 9 * fit, r1: 1.5, size: 0.5, life: 0.5, h: 1 }); motes(dim, "jt", "vortex", c, { n: 30, dur: 0.5, r: 4 * fit, h: 9 * fit, w: 420, size: 0.4, life: 0.6 }); }));
-  after(TALON.falls, () => { if (!alive(player)) { lift(player, false); return; } try { player.removeEffect("slow_falling"); } catch { /* */ } lift(player, false); const l = player.location; knock(player, f, Math.min(1, Math.max(0, (c.x - l.x) * f.x + (c.z - l.z) * f.z - 2) * 0.25), -3); });
-  after(TALON.down, on(() => {
-    spawn3d(dim, "tiger_upheaval", c, Z, { yaw: yawOf(f), keep: true }); sfx(player, "bw.clash", 1, 0.28); sfx(player, "bw.el_shatter", 1, 0.3); try { dim.playSound("random.explode", c, { volume: 1, pitch: 0.55 }); } catch { /* */ } shake(player, 1.5, 0.9);
-    try { player.camera.fade({ fadeColor: { red: 1, green: 0.97, blue: 0.88 }, fadeTime: { fadeInTime: 0, holdTime: 0.03, fadeOutTime: 0.25 } }); } catch { /* */ }
-    const near = new Set(); for (const e of help.near({ ...c, y: c.y + 1 }, 7)) { if (!alive(e)) continue; near.add(e.id); help.deal(e, base * 4.2); after(1, () => { if (alive(e)) hurl(e, away(o, e.location) ?? f, 0.5, 0.95); }); if (alive(e) && !UNSTOPPABLE.has(e.typeId)) try { stun(e, 30); } catch { /* gone */ } }
-    for (const e of help.near({ ...c, y: c.y + 1 }, 13)) if (alive(e) && !near.has(e.id)) { help.deal(e, base * 1.8); hurl(e, away(c, e.location) ?? f, 0.9, 0.6); }
-    grand(dim, "jt", c, 15 * fit); after(4, () => grand(dim, "jt", c, 21 * fit)); blaze(dim, "jt", { ...c, y: c.y + 1.4 }, 7 * fit); starburst(dim, { ...c, y: c.y + 1 }, 9 * fit, [1, 0.95, 0.85]); beastShock(dim, "tiger", c, 9 * fit);
-    motes(dim, "jt", "rubble", c, { n: 40, sp: 20, size: 0.6, life: 1.7, lo: 0.7 }); motes(dim, "jt", "smoke", c, { n: 14, r: 9 * fit, h: 5, size: 0.9, life: 2 }); motes(dim, "jt", "burst", { ...c, y: c.y + 2 }, { n: 30, r: 13 * fit, size: 0.6, life: 1.1, lo: 0.1, up: 1 });
-    // and the mountain runs on from it, three ways
-    for (const q of [-0.72, 0, 0.72]) after(3 + (q ? 2 : 0), on(() => { const d = { x: f.x * Math.cos(q) + r.x * Math.sin(q), y: 0, z: f.z * Math.cos(q) + r.z * Math.sin(q) }; colossus(dim, "tiger_ridge", { x: c.x + d.x * 5 * fit, y: c.y, z: c.z + d.z * 5 * fit }, (q ? 2 : 2.7) * fit, d, 7.5); }));
-    after(4, () => tigerClaw(player, null, 3, { base: { x: c.x, y: c.y, z: c.z }, face: f, ang: -90, size: 2.4 * fit, y: 2.4 }));
+const BLOW = { tiger: 14, hush: 40, side: 48, hit: 52, front: 55, claws: [56, 58, 60, 62], cracks: [64, 66, 69, 72], roar: 74, burst: 76, free: 68, home: 98 };      // (ticks; the paw lands at `hit`: tigerblow3d.py LAND, blow3d.py HIT, STAGE, NIGHT)
+const SPLITS = [3, 5, 6, 8, 9, 12, 13, 14, 16, 18];                      // (ticks after the blow that the rocks go: blow3d.py ROCKS)
+export function oneBlow(player, st, help, base) {
+  const dim = player.dimension, f = { ...facing(player), y: 0 }, r = { ...rightOf(f), y: 0 }, o = { ...player.location }, t0 = system.currentTick, on = fn => () => { if (alive(player) && player.dimension.id === dim.id) fn(); };
+  let room_ = 11; for (let k = 2; k <= 11; k++) if (solidAt(dim, { x: o.x + f.x * k, y: o.y + 2.5, z: o.z + f.z * k })) { room_ = Math.max(4, k - 1); break; }
+  let roof = 24; for (let y = 3; y <= 24; y++) if (solidAt(dim, { x: o.x, y: o.y + y, z: o.z })) { roof = y; break; }
+  const fit = Math.max(0.35, Math.min(1, room_ / 9, roof / 22)), c = { x: o.x + f.x * 7.4 * fit, y: o.y, z: o.z + f.z * 7.4 * fit }; c.y = groundY(dim, { ...c, y: o.y + 1 }, 6);      // (where it comes down; under a roof all of it is less)
+  const at = (x, y, z) => ({ x: c.x + (r.x * x + f.x * z) * fit, y: c.y + y * fit, z: c.z + (r.z * x + f.z * z) * fit }), yaw = yawOf(f), say = (id, v, p) => { try { dim.playSound(id, c, { volume: v, pitch: p }); } catch { /* */ } };
+  // whoever looks on: low before them, the Tiger going up over it all; across, for the blow; and from before them, for the sky. A cut, and a slow going on
+  const film = (st.cam ?? 0) !== 0 && (st.cine ?? 0) <= 1 && t0 >= (st.cineUntil ?? 0) && ![[9.5, 1, 6.5], [17.5, 3.4, 0.5], [14.5, 3.6, 14.5]].some(q => solidAt(dim, at(...q))), busy = film ? BLOW.home - 4 : BLOW.free;
+  const shot = (e, l, s, how = "Linear") => { try { player.camera.setCamera("minecraft:free", { location: at(...e), facingLocation: at(...l), ...(s ? { easeOptions: { easeTime: s, easeType: how } } : {}) }); } catch { /* no such camera */ } };
+  if (film) {
+    st.cineUntil = t0 + BLOW.home;
+    after(5, on(() => { st.camOn = true; st.camAt = system.currentTick; shot([10.4, 1.5, 8], [0.5, 5, -8], 0.5, "InOutSine"); })); after(16, on(() => shot([9.5, 0.9, 6.5], [0.9, 10, -9.1], 0.7, "OutSine"))); after(31, on(() => shot([8.9, 0.8, 5.9], [0.7, 10.6, -9.1], 0.8)));
+    after(BLOW.side, on(() => shot([17.5, 3.4, 0.5], [-2.2, 5.5, -1.9]))); after(BLOW.front, on(() => { shot([14.5, 3.6, 14.5], [1.3, 6.9, -0.2]); after(1, on(() => shot([15.6, 4.6, 15.6], [1.4, 8.2, 0], (BLOW.home - BLOW.front - 3) / 20))); }));
+    after(BLOW.home, () => { st.cineUntil = 0; if (alive(player)) homeView(player, st); });
+  }
+  plant(player, busy); lift(player, false); action(player, st, "tiger.fall", t0); st.busyUntil = Math.max(st.busyUntil, t0 + busy); st.iframeUntil = Math.max(st.iframeUntil ?? 0, t0 + busy + 6); effect(player, "resistance", busy + 20, 3);
+  spawn3d(dim, "blow_night", c, 2 * fit, { yaw, keep: true }); sfx(player, "bw.draw", 1, 0.45); sfx(player, "bw.thud", 0.8, 0.5);
+  const field = () => help.near({ ...c, y: c.y + 1 }, 12).filter(alive);
+  after(BLOW.tiger, on(() => { spawn3d(dim, "tiger_blow", c, SIZE_ * fit, { yaw, keep: true }); say("bw.el_roar", 0.7, 0.36); shake(player, 0.25, 0.8); for (const e of field()) { effect(e, "slowness", BLOW.hit - BLOW.tiger + 4, 5); effect(e, "weakness", 60, 1); } }));
+  after(BLOW.tiger + 12, on(() => { say("bw.thud", 1, 0.42); shake(player, 0.35, 0.25); motes(dim, "jt", "smoke", at(0, 0, -21), { n: 8, r: 6 * fit, h: 2, size: 0.8, life: 1.4 }); }));
+  // not a sound, and nobody moves
+  after(BLOW.hush, on(() => { try { for (const id of ["bw.el_roar", "bw.thud", "bw.draw"]) player.runCommand(`stopsound @s ${id}`); } catch { /* */ } for (const e of field()) if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, BLOW.hit - BLOW.hush + 2); } catch { /* gone */ } }));
+  after(BLOW.side + 1, on(() => sfx(player, "bw.swing_heavy", 1, 0.32)));
+  after(BLOW.hit, on(() => {
+    spawn3d(dim, "blow_ground", c, 2 * fit, { yaw, keep: true }); say("bw.clash", 1.4, 0.26); say("bw.el_shatter", 1.4, 0.26); say("random.explode", 1.4, 0.42); shake(player, 2, 0.7);
+    const hit = new Set(), strike = (e, k) => { if (hit.has(e.id) || !alive(e)) return; hit.add(e.id); help.deal(e, base * k * (spent(e) ? 2.5 : 1)); after(1, () => { if (alive(e)) hurl(e, away(c, e.location) ?? f, 0.45, 0.85); }); effect(e, "slowness", 60, 3); };      // (one number)
+    for (const e of field()) strike(e, Math.hypot(e.location.x - c.x, e.location.z - c.z) < 7.5 ? 8.6 : 6.4);
+    for (let q = 0; q < 8; q++) after(1 + q, on(() => { const p = at(0.5, 0, 6 + 4 * q); for (const e of help.near({ ...p, y: p.y + 1 }, 3.6)) strike(e, 6.4); if (q % 2 === 0) { motes(dim, "jt", "rubble", p, { n: 7, sp: 10, size: 0.42, life: 1.1, lo: 0.7 }); say("bw.el_shatter", 0.9, 0.5 + 0.05 * q); } }));      // (as the crack runs)
+    motes(dim, "jt", "rubble", c, { n: 30, sp: 19, size: 0.55, life: 1.6, lo: 0.6 }); motes(dim, "jt", "smoke", c, { n: 12, r: 10 * fit, h: 3, size: 0.9, life: 1.8 });
   }));
-  for (const k of [22, 30, 38]) after(TALON.down + k, on(() => { motes(dim, "jt", "vortex", c, { n: 30, dur: 0.9, r: (4 + (k - 22) / 3) * fit, h: 10 * fit, w: 220, size: 0.38, life: 1.3, taper: 0.7 }); motes(dim, "jt", "fall", c, { n: 24, dur: 1, r: 11 * fit, h: 9 * fit, v: 1.3, size: 0.32, life: 2.6 }); }));      // (and goes to gold dust)
+  SPLITS.forEach((q, i) => after(BLOW.hit + q, on(() => { say(i % 2 ? "dig.stone" : "bw.el_shatter", i % 2 ? 1.5 : 0.8, 0.45 + 0.07 * (i % 5)); if (i % 3 === 0) { say("random.anvil_land", 0.35, 0.4 + 0.03 * i); shake(player, 0.5, 0.15); } })));
+  // four claws across the sky; the cracks out from them, a jerk at a time; the roar, and it falls
+  BLOW.claws.forEach((q, i) => after(q, on(() => { say("bw.clash", 1, 0.62 - 0.07 * i); say("random.glass", 1.2, 0.5 + 0.06 * i); shake(player, 0.7, 0.12); })));
+  BLOW.cracks.forEach((q, i) => after(q, on(() => { say("random.glass", 1.2, 0.62 + 0.1 * i); say("bw.el_ice", 1, 0.6 + 0.08 * i); shake(player, 0.45 + 0.1 * i, 0.12); })));
+  after(BLOW.roar, on(() => { say("bw.el_roar", 1.5, 0.62); shake(player, 1, 1); for (const e of help.near({ ...c, y: c.y + 1 }, 14)) if (alive(e)) effect(e, "slowness", 50, 2); }));
+  for (const [q, p] of [[0, 0.5], [2, 0.7], [5, 0.42], [9, 0.85]]) after(BLOW.burst + q, on(() => say("random.glass", 1.5, p)));
 }
+const SIZE_ = 3.6;                                                      // (tools/tigerblow3d.py SIZE)
