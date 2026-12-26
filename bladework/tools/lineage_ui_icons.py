@@ -95,13 +95,28 @@ HAND = {                                                  # set by hand, where t
 "all": """................|.kkkkkkkkkkkkkk.|kmmmmmmmmmmmmmmk|kmkkkkkmmkkkkknk|kmkyYkkmmkiIkknk|kmkoykkmmkdikknk|kmkkkkkmmkkkkknk|kmmmmmmmmmmmmnnk|kmkkkkkmmkkkkknk|kmkrpkkmmkglkknk|kmkRrkkmmkGgkknk|kmkkkkkmmkkkkknk|kmnnnnnnnnnnnnNk|knNNNNNNNNNNNNNk|.kkkkkkkkkkkkkk.|................""",
 "coin": """................|.....kkkkkk.....|...kkYYYYYYkk...|..kYYyyyyyyyok..|..kYyyookkyyok..|.kYyyokYYkkyyok.|.kYyykYyyykkyok.|.kYyykYyykkyyok.|.kYyykYyyykkyok.|.kYyyokYyykyyok.|.kYyyyokkkyyyok.|..kYyyyyyyyyok..|..kyyyyyyyyook..|...kkooooookk...|.....kkkkkk.....|................"""}
 def hand(k): rows = [r.ljust(16, ".")[:16] for r in HAND[k].split("|")]; im = Image.new("RGBA", (N, N)); [im.putpixel((x, y), INKS[c] + (255,)) for y, r in enumerate(rows) for x, c in enumerate(r) if c != "."]; return im
+GHOST = {                                                 # what belongs in an empty place, as a hollow pressed into it
+"e_head": """................|................|...##########...|..############..|..############..|..############..|..####....####..|..###......###..|..###......###..|..###......###..|..##........##..|................|................""",
+"e_chest": """................|.###........###.|.####......####.|.##############.|.##############.|.##.########.##.|....########....|....########....|....########....|....########....|....########....|....########....|.....######.....|................""",
+"e_legs": """................|...##########...|...##########...|...##########...|...####..####...|...####..####...|...###....###...|...###....###...|...###....###...|...###....###...|...###....###...|...###....###...|...###....###...|................""",
+"e_feet": """................|................|................|...###....###...|...###....###...|...###....###...|...###....###...|...###....###...|..####....####..|.#####....#####.|.#####....#####.|................""",
+"e_weapon": """................|............###.|...........####.|..........####..|.........####...|........####....|.......####.....|.##...####......|.###.####.......|..#######.......|...####.........|..######........|.###..##........|.##.............|................""",
+"e_off": """................|..####....####..|..############..|..############..|..############..|..############..|..############..|...##########...|...##########...|....########....|.....######.....|......####......|.......##.......|................""",
+"e_relic": """................|......####......|.....#....#.....|.....#....#.....|......####......|....########....|...##########...|..####....####..|..###......###..|..###......###..|..####....####..|...##########...|....########....|................"""}
+def ghost(k):
+    import numpy as np; o = np.zeros((16, 16, 4))
+    for y, r in enumerate(GHOST[k].split("|")[:16]):
+        for x, c in enumerate(r[:16]):
+            if c == "#": o[y + 1 if y < 15 else y, x] = (150 / 255, 122 / 255, 86 / 255, 1)
+    return o
+HAND["heart"] = """................|................|..kkkk....kkkk..|.kppprk..krrrrk.|kpwwprrkkrrrrrRk|kpwprrrrrrrrrrRk|kpprrrrrrrrrrrRk|krrrrrrrrrrrrRRk|.krrrrrrrrrrRRk.|..krrrrrrrrRRk..|...krrrrrrRRk...|....krrrrRRk....|.....krrRRk.....|......kRRk......|.......kk.......|................"""
 def build(rp):
-    R = os.path.join(rp, "textures/ui/rpg"); write(R + "/icons", SET); [hand(k).save(f"{R}/icons/{n}.png") for n, k in (("npc", "person"), ("profile", "person"), ("party", "party"), ("archer", "bow"), ("job_archer", "bow"), ("map", "map"), ("all", "all"), ("gold", "coin"))]; write(R + "/quest", QUEST); write(R + "/forge", {"node_" + k: f for k, f in NODE.items()})
+    R = os.path.join(rp, "textures/ui/rpg"); write(R + "/icons", SET); [hand(k).save(f"{R}/icons/{n}.png") for n, k in (("npc", "person"), ("profile", "person"), ("party", "party"), ("archer", "bow"), ("job_archer", "bow"), ("map", "map"), ("all", "all"), ("gold", "coin"), ("hp", "heart"))]; [Image.fromarray((ghost(k) * 255).astype("uint8"), "RGBA").save(f"{R}/icons/{k}.png") for k in GHOST]; write(R + "/quest", QUEST); write(R + "/forge", {"node_" + k: f for k, f in NODE.items()})
     c = lambda c, k: tuple(int(v * k) for v in c[:3]) + (255,)      # the forge's fifteen steps and its chance: beads and a bar in the game's pixels
     def bar(im, x0, x1, h, on):
-        d = ImageDraw.Draw(im); d.rectangle([x0, 0, x1, h - 1], fill=(10, 13, 20, 255)); d.rectangle([x0 + 1, 1, x1 - 1, h - 2], fill=on or (40, 54, 74, 255))
+        d = ImageDraw.Draw(im); d.rectangle([x0, 0, x1, h - 1], fill=(40, 26, 21, 255)); d.rectangle([x0 + 1, 1, x1 - 1, h - 2], fill=on or (150, 126, 94, 255))
         if on: d.line([(x0 + 1, 1), (x1 - 1, 1)], fill=c(on, 1.25)); d.line([(x0 + 1, h - 2), (x1 - 1, h - 2)], fill=c(on, .65))
     for n in range(16): im = Image.new("RGBA", (104, 9)); [bar(im, 7 * k, 7 * k + 5, 9, (204, 150, 58, 255) if k < n else None) for k in range(15)]; im.save(f"{R}/forge/pips_{n}.png", optimize=True)
-    for v in range(0, 101, 5): im = Image.new("RGBA", (200, 9)); bar(im, 0, 199, 9, None); v and bar(im, 0, max(4, 2 * v - 1), 9, (92, 158, 92, 255) if v >= 70 else (204, 150, 58, 255) if v >= 30 else (180, 66, 50, 255)); im.save(f"{R}/forge/bar_{v}.png", optimize=True)
+    for v in range(0, 101, 5): im = Image.new("RGBA", (200, 9)); bar(im, 0, 199, 9, None); v and bar(im, 0, max(4, 2 * v - 1), 9, (104, 178, 78, 255) if v >= 70 else (204, 150, 58, 255) if v >= 30 else (180, 66, 50, 255)); im.save(f"{R}/forge/bar_{v}.png", optimize=True)
 if __name__ == "__main__":
     import sys; build(sys.argv[1])

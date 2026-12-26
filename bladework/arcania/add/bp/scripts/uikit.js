@@ -2,8 +2,8 @@
 //   - colours: the sixteen of the chat are far too loud -> three greys and one warning; no bold (it smears Korean letters), no row of stars
 //   - buttons: one plain colour, one line, what is in brackets only if it is a price or a number
 //   - close and back are never lines of the list: close = the X (always there), back = the arrow at the top left
-// (black windows: running words grey, what was coloured to be noticed is white, only what is bad keeps a colour)
-const SOFT = { f: "i", j: "i", h: "i", 7: "7", 8: "7", 0: "i", 1: "f", 9: "f", 3: "f", b: "f", s: "f", t: "f", 2: "f", a: "f", q: "f", 5: "f", d: "f", u: "f", 6: "f", e: "f", g: "f", p: "f", 4: "n", c: "n", m: "n", l: "" };
+// (on paper: brown-black ink, a softer grey, and red ink for what is bad)
+const SOFT = { ...Object.fromEntries([..."fjhi019 3bst2aq5du6egp".replace(" ", "")].map((k) => [k, "j"])), 7: "8", 8: "8", 4: "m", c: "m", m: "m", n: "m", l: "" };
 const C = "(?:§.)*", COUNT = new RegExp(`(^|[가-힣A-Za-z」』)\\]])(${C}) *(?:· *)?(${C})(남은 *)?(${C})(\\d[\\d,]*) ?${C}/ ?${C}(\\d[\\d,]*)(곳|마리|번|쪽)?( *(?:모으기|처치|때리기))?(?![\\d/%.,:])`, "gm");
 const comma = (n) => n.includes(",") ? n : n.replace(/\B(?=(\d{3})+$)/g, ",");
 /** how far one is, everywhere written the same way: name (now/needed) */
@@ -23,7 +23,7 @@ export const neat = (t) => !/[\[▶▷▲▼◆◇◉●○□☞✎✔└!·-]/
   return s;
 }).join("\n");
 const turn = (T) => (v) => neat(tally(v)).replace(/\u0002/g, "").replace(/[★☆]{2,}/g, "").replace(/[★☆✦]\s*(?=\D)/g, "").replace(/§8(?=[|▏▎▍▌▋▊▉█░▒▓■□]{2})/g, "§\u0001").replace(/§([0-9a-z])/g, (m, k) => (k in T ? (T[k] ? "§" + T[k] : "") : m)).replace(/§\u0001/g, "§8");
-export const bare = (t) => turn({})(t).replace(/§./g, ""), soft = turn(SOFT), ink = soft, calm = (t) => soft(t).replace(/§n/g, "§f");
+export const bare = (t) => turn({})(t).replace(/§./g, ""), soft = turn(SOFT), ink = soft, calm = (t) => soft(t).replace(/§m/g, "§j");
 /** string or RawMessage, every written part of it through f */
 export const each = (v, f) => typeof v === "string" ? f(v) : Array.isArray(v?.rawtext) ? { ...v, rawtext: v.rawtext.map((x) => each(x, f)) } : typeof v?.text === "string" ? { ...v, text: f(v.text) } : v;
 export const plain = (t) => String(typeof t === "string" ? t : (t?.rawtext ?? []).map((x) => x.text ?? "").join("")).replace(/§./g, "").replace(/^(?:\[[A-Z0-9_]+\])+/, "").trim();
@@ -56,8 +56,8 @@ export const once = (v, head) => {
 const LAST = new Map();
 export const stage = (id, key) => { const l = LAST.get(id), now = Date.now(); const m = !l || (l.end && now - l.end > 700) ? "[NEW]" : l.key !== key ? "[SWP]" : ""; LAST.set(id, { key, end: 0 }); return m; };
 export const leave = (id) => { const l = LAST.get(id); if (l) l.end = Date.now(); if (LAST.size > 60) for (const [k, v] of LAST) if (v.end && Date.now() - v.end > 60000) LAST.delete(k); };
-/** the line of chips: on a narrow screen its end is lost, so what belongs to this window stands before what is always the same */
-export const chips = (list) => { const w = (c) => /\/star$/.test(c.icon ?? "") ? 3 : /\/nstar$/.test(c.icon ?? "") ? 2 : /\/(?:level|gold)$/.test(c.icon ?? "") ? 0 : 1; return list.length < 4 ? list : [...list].sort((a, b) => w(a) - w(b)); };
+/** the purses in the bar: what belongs to this window, then what is owned. (level and calling stand in the bag's window; here they only pushed the purses out of it) */
+export const chips = (list) => { const w = (c) => /\/(?:gold|nstar)$/.test(c.icon ?? "") ? 1 : 0; return list.filter((c) => !/\/(?:level|star)$/.test(c.icon ?? "")).sort((a, b) => w(a) - w(b)); };
 /** only the first sentence */
 export const first = (t) => { const m = /^[^\n]*?[.!?。](?=\s|$)/.exec(String(t ?? "")); return (m ? m[0] : String(t ?? "")).replace(/\.$/, ""); };
 /** never more than one empty line, none at the end */
@@ -106,7 +106,7 @@ export const words = (v) => {
 /** the words put into a form: after all its buttons, so no button's number changes */
 export const say = (f, v) => { for (const w of words(v)) if (w.mark === "[WB]") f.button("[WB]", `textures/ui/bwl/meter_${w.icon}`); else f.button(typeof w.text === "string" ? `${w.mark}§r${w.text}` : { rawtext: [{ text: `${w.mark}§r` }, ...w.text.rawtext] }); };
 /** a long name at the head of a sheet stands in smaller letters, so that it stays in its place on a narrow screen too */
-export const long = (t) => { const w = [...plain(t)].reduce((n, c) => n + (c > "\u1100" ? 2 : 1), 0); return w > 20 || plain(t).split(" ").some((x) => [...x].reduce((n, c) => n + (c > "\u1100" ? 11.2 : 7.4), 0) > 76) ? "[SM]" : ""; };
+export const long = (t) => wide(plain(t)) > 112 ? "[SM]" : "";
 /** lines that were broken by hand to fit a small box, whole again (the window breaks them where it ends) */
 export const unwrap = (lines) => lines.reduce((o, l) => { const q = o[o.length - 1]; if (q && (/^§.  \S/.test(l) || (l.startsWith("§f") && q.startsWith("§f")))) o[o.length - 1] = `${q} ${l.replace(/^§. */, "")}`; else o.push(l); return o; }, []);
 /** the buttons of a window that has much to tell: short names, two side by side, what is used most first (null: a name is too long for that, or there are too many) */
@@ -117,5 +117,20 @@ export const pair = (list) => {
   if (!out.length || out.length > 10 || out.some((a) => [...a.text].reduce((n, c) => n + (c > "\u1100" ? 1 : .5), 0) > 6.6)) return null;
   return out.sort((a, b) => a.k - b.k);
 };
-/** how many rows they take */
-export const pairs = (n) => (n <= 2 ? "[PAIR][P1]" : n <= 4 ? "[PAIR][P2]" : n <= 6 ? "[PAIR][P3]" : "[PAIR][P5]");
+const wide = (t) => [...t].reduce((n, c) => n + (c > "\u1100" ? 8 : 5.4), 0);
+/** a sheet's buttons in their places: two side by side while their names are short, what is to be pressed first at the end (alone in its row if there is an odd one). -> the list in its new order, each with its mark; `.long`: more than stand still */
+export const acts = (list) => {
+  const m = ranks(list.map((a) => a.text)), all = list.map((a, k) => { const t = label(a.text); return { ...a, text: t, rank: m[k], w: wide(typeof t === "string" ? t : plain(t)) }; }), n = all.length;
+  const two = n > 1 && n < 7 && all.every((a) => a.w <= 62), out = [...all.filter((a) => a.rank !== "[PRI]"), ...all.filter((a) => a.rank === "[PRI]")];
+  if (two && n % 2) out.unshift(out.pop());
+  out.forEach((a, k) => { a.mark = `${!two || (n % 2 && !k) ? "[AW]" : (k - (n % 2)) % 2 ? "[AR]" : "[AL]"}${a.rank}`; }); out.long = !two && n > 3; return out;
+};
+/** what a window has not got (its place is given to what it has) */
+export const lacks = (tabs, items) => `${tabs ? "" : "[NT]"}${items ? "" : "[NI]"}`;
+/** a line of a list: three rows of words at the most. If its name takes two, what stands under it gives up its last parts (all of it is on the sheet beside, once chosen) */
+export const row = (t) => {
+  const [a, ...b] = soft(t).split("\n"); let sub = b.join(" "); if (!sub) return a;
+  const free = wide(plain(a)) > 112 ? 118 : 236, dot = " · ";
+  while (wide(plain(sub)) > free && sub.includes(dot)) sub = sub.slice(0, sub.lastIndexOf(dot));
+  return `${a}§r\n${sub}`;
+};

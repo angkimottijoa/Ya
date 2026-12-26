@@ -93,7 +93,7 @@ WORDS += [
     ("scripts/explore.js", "`${REGN[rk] ?? rk}\\n§8${Math.round((100 * r.got) / Math.max(1, r.tot))}% · ${r.got}/${r.tot}`", "`${REGN[rk] ?? rk} (${r.got}/${r.tot})`", 1),
     (M, "    lines.push(\"\\n§e§l스킬§r\\n\");\n", "", 1), (M, "lines.push(`§f${KT[s.key]} §l${s.name.split(\"·\").pop().trim()}§r §7대기", "lines.push(`\\n§l§f${KT[s.key]} ${s.name.split(\"·\").pop().trim()}§r\\n§7대기", 1),
     (M, "lines.push(`\\n§e§l${J.PATHS[path]?.name ?? \"\"} 스킬§r\\n`);", "", 1), (M, "lines.push(`§f${KT[s.key] ?? \"\"} §l${s.name}§r §7Lv.${s.lv} · 대기", "lines.push(`\\n§l§f${KT[s.key] ?? \"\"} ${s.name} §7Lv.${s.lv}§r\\n§7대기", 1),
-    ("scripts/ui.js", 'add(this.sel.doll ? "[S][P]" : "[S]", this.sel, null)', 'add((this.sel.doll ? "[S][P]" : "[S]") + KIT.long(this.sel.text), this.sel, null)', 1), ("scripts/rpgform.js", "text: KIT.label(x.text) } : x));", "text: KIT.label(x.text) } : x.mark === \"[S]\" ? { ...x, mark: `[S]${KIT.long(x.text)}` } : x));", 1),
+    ("scripts/ui.js", 'add(this.sel.doll ? "[S][P]" : "[S]", this.sel, null)', 'add((this.sel.doll ? "[S][P]" : "[S]") + KIT.long(this.sel.text), this.sel, null)', 1),
     (Q, "`${col}${c.label}${tag}\\n§f${c.title}${prog}`", "`${col}${c.label}${prog.replace(\"§8\", \"\")}${tag}\\n§f${c.title}`", 1),
     # what an arrow or a bracket used to say
     (R, '${i === t ? "▶ " : ""}', "", 1), (R, "`공적 ${fmtN(needOf(i))}`}${T.flag", "i === t ? \"지금 등급\" : `공적 ${fmtN(needOf(i))}`}${T.flag", 1), (R, "`${p.name} ${perk(p, \"title\")}`", "TIERS[t].name", 1),
@@ -104,5 +104,12 @@ WORDS += [
     ("scripts/explore.js", '${goals.map((g) => `${g.name} ${g.dist}m`).join(" · ")}', '${goals.slice(0, 2).map((g) => `${g.name} ${g.dist}m`).join(" · ")}', 1),
     # the words of the quest beside the game
     ("scripts/hud.js", "return rt(\"quest:\", mark, wrapHud(txt) + QHINT);", "return rt(\"quest:\", mark, wrapHud(KIT.tally(txt)) + QHINT);", 1), ("scripts/hud.js", 'import { data, xpNeed,', 'import * as KIT from "./uikit.js";\nimport { data, xpNeed,', 1),
+]
+WORDS += [
+    # the forge's bar held up to nine purses, and what did not fit was cut off on a telephone: here the one stone this step takes, the guard and the gold; how many there are of each kind stands in the list's own words
+    (E, "  STONES.forEach((st, i) => scr.chip(STONE_TEX(i), `${countItem(p, st.id)}`));\n  SCROLLS.forEach((sc, i) => scr.chip(SCROLL_TEX(i), `${countItem(p, sc.id)}`));\n", "  if (L < MAX_ENH) { const i = tierOf(L + 1); scr.chip(STONE_TEX(i), `${countItem(p, STONES[i].id)}`); }\n", 1),
+    (E, "  STONES.forEach((st, i) => (countItem(p, st.id) || !i) && scr.chip(`textures/items/rpg/enh_stone_${i + 1}`, `${countItem(p, st.id)}`));\n  SCROLLS.forEach((sc, i) => countItem(p, sc.id) && scr.chip(`textures/items/rpg/enh_scroll_${i + 1}`, `${countItem(p, sc.id)}`));\n", "", 1),
+    (E, "`§l강화석§r\\n§7하급  §f+1~4\\n§7중급  §f+5~8\\n§7상급  §f+9~12\\n§7최상급  §f+13~15`;", "`§l강화석§r\\n${[\"하급\", \"중급\", \"상급\", \"최상급\"].map((n, i) => `§7${n}  §f+${[\"1~4\", \"5~8\", \"9~12\", \"13~15\"][i]}  §7${countItem(p, STONES[i].id)}개`).join(\"\\n\")}\\n\\n§l주문서§r\\n${SCROLLS.map((s) => `§7${s.name.replace(\" 강화 주문서\", \"\")}  §f+${s.bonus}%  §7${countItem(p, s.id)}개`).join(\"\\n\")}`;", 1),
+    (M, "`MP ${Math.floor(d.mp ?? maxMp(p))}/${maxMp(p)}`", "`${Math.floor(d.mp ?? maxMp(p))}/${maxMp(p)}`", 1),
 ]
 WORDS = [w for w in WORDS if w[3] and w[1] != w[2]]
