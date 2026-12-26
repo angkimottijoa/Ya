@@ -1,96 +1,100 @@
-"""What a common blow of the divine beasts' weapons, and of the Black Dragon's Sword, throws up where it lands (평타의 입체 효과): set down by BP/scripts/blows.js.
-Each is out at once, at its height within three ticks, and burns away (tools/burnaway.py); -z is on, the way the blow went.
+"""What the One Blow (일격; tools/tigerblow3d.py, BP/scripts/tiger.js oneBlow) is struck in, and what it does, in the round. Ink, and the white of the paper; no other colour.
 
-  azure_break   breakers standing up in a bow before the blow, one after another along it, going over and coming apart
-  tiger_rend    three claws dragged through the ground: slabs of it start up along each, their edges white
-  ember_fan     two wings of flame thrown open, feather by feather
-  jade_bite     two rows of the serpent's fangs, shut on what stands between them
-  black_shatter the air struck like glass: splinters of it start out from one upright crack
-"""
-import math
+  bw:blow_night    a night of ink over the field and on the ground of it, so that the White Tiger is the one white thing there; when the ground is split it is split along the same line, and its halves fall away to either side
+  bw:blow_ground   the ground gone in under the paw, in the shape of the paw; the earth thrown up about it, a wave of it going out on every side; and one crack, running
+
+Space here: blocks, x to the wielder's right, y up, z ahead; the origin is where the paw comes down.
+    python3 tools/blow3d.py RP BP"""
+import json, math, os, random, sys
 import numpy as np
-import spectacle3d as S
-from spectacle3d import T, bone, box, chain, model, up, yaw, roll, pitch, D
-from beastfx3d import SEA, TIGER, FIRE, about, UP
-from colossus3d import V_, ease
-from domain3d import BK
-HM = S.HM; X = V_(1, 0, 0); A = lambda *v: np.array(v, float)
+from PIL import Image
+import skysea3d as K
+from qiart import fbm, noise
+V = lambda *a: np.array(a, float); ss = K.ss; TAU = 2 * math.pi; U = K.U; TW, TH = 1024, 512
+PAPER, WARM, WASH, DEEP, SLATE, NAVY, INK, BLACK = ((255, 253, 246), (236, 232, 220), (196, 205, 212), (140, 156, 174), (84, 98, 122), (44, 52, 80), (24, 27, 48), (11, 11, 22))
+def grid(w, h): y, x = np.mgrid[0:h, 0:w].astype(float); return x, y
+def tones(q, cols): return np.array(cols, float)[np.clip((np.clip(q, 0, 0.9999) * len(cols)).astype(int), 0, len(cols) - 1)]
+def ramp(q, a, b, steps): q = np.floor(np.clip(q, 0, 0.9999) * steps) / (steps - 1); return np.array(a, float) * (1 - q[..., None]) + np.array(b, float) * q[..., None]
 
-@model("azure_break", 1.15, SEA, lit=("foam", "bolt", "pale"))
-def azure_break():
-    mo = {}; r = np.random.default_rng(7); bone("root", None, (0, 0, 0)); N = 11
-    for k in range(N):
-        f = (k - 5) / 5; a = f * 66; u = V_(math.sin(math.radians(a)), 0, -math.cos(math.radians(a))); s = V_(-u[2], 0, u[0]); c = u * 30 - UP * 5; g = 1.28 - 0.62 * abs(f + 0.12) + r.uniform(-0.06, 0.06); b = bone(f"b{k}", "root", c); t0 = 0.02 + 0.022 * k
-        W = A(15, 14.6, 13.6, 12, 9.6, 6.6, 3.4) * g; H = A(9.5, 8, 6.4, 5, 3.8, 2.8, 1.8) * g; L = A(9.5, 9.5, 9, 8.2, 7.2, 6.2, 5.2) * g; d = UP - u * 0.28
-        chain(b, c, d, s, W, H, L, 0, 17, ("abyss", "deep", "deep", "blue", "blue", "blue", "pale"))
-        for q, (w, m) in enumerate(((0.24, ("ink", "ink", "abyss", "deep", "pale", "foam", "foam")), (0.16, ("blue", "blue", "pale", "pale", "foam", "foam", "foam")))): chain(b, c + s * W[0] * (-0.26 + 0.5 * q), d, s, W * w, H + 2.0 * g, L * 1.03, 0, 17, m)
-        for q in ((-1, 1) if k % 2 else (0,)):                                         # the claws of foam along its lip
-            p = c + (d / np.linalg.norm(d)) * 40 * g + u * 11 * g + s * q * 4.6 * g; chain(b, p, u + UP * 0.2 + s * q * 0.5, s, A(3.2, 2.8, 2.0, 1.0) * g, A(2.6, 2.2, 1.6, 0.9) * g, A(4.8, 4.6, 4.2, 3.8) * g, 0, 26, "foam")
-        mo[b] = {"position": [f"{-u[0] * 16:.1f} * {ease(t0, 0.9)}", f"-{62 * g:.0f} * (1 - {up(t0, t0 + 0.20, 0.10)}) - 26 * {ease(0.62, 1.1)}", f"{u[2] * 16:.1f} * {ease(t0, 0.9)}"], "rotation": [f"{-u[2] * 30:.1f} * {ease(0.30, 0.85)}", 0, f"{u[0] * 30:.1f} * {ease(0.30, 0.85)}"]}
+# ---------------------------------------------------------------- the night
+NIGHT = dict(come=0.75, split=0.42, life=1.7)                            # (s: how long it takes to close; s after the blow that it is split)
+R0, MID = 46.0, -4.0
+def night_picture():
+    """0-300 the sky of one half: across it, from behind the wielder (0) to ahead of them (1024); down it, from straight overhead to the ground. 304-500 the ground, out from the middle."""
+    o = np.zeros((TH, TW, 4)); o[..., 3] = 255; x, y = grid(TW, 300); q = y / 300; n = fbm(x * 0.006, y * 0.035, 3, 4); g = fbm(x * 0.004 + 3, y * 0.5, 5, 3)
+    c = ramp(np.clip((q - 0.45) / 0.55, 0, 1) ** 1.6 + 0.10 * (n - 0.5), (10, 10, 24), (58, 68, 100), 9); c *= (1 + (g - 0.5) * 0.16)[..., None]; o[:300, :, :3] = c
+    x, y = grid(TW, 196); q = y / 196; n = fbm(x * 0.02, y * 0.03, 8, 4); c = ramp(np.clip(1 - q * 1.25, 0, 1) ** 1.2 * 0.8 + 0.22 * (n - 0.5), (13, 13, 27), (52, 58, 84), 7); g = np.abs(fbm(x * 0.012, y * 0.012, 9, 4) - 0.5) < 0.012; c[g] = (30, 32, 54); o[304:500, :, :3] = c; return np.clip(o, 0, 255).astype(np.uint8)
+def night():
+    M = K.Mesh(); T = np.arange(0, 6.0, 1 / 30); NA, NE = 9, 6; els = [-3, 9, 22, 37, 54, 72, 90]
+    for sg, nm in ((1, "R"), (-1, "L")):
+        b = M.bone(f"sky{nm}", None, (0, 0, MID))
+        def at(i, j): a, e = math.radians(180 - 180 * i / NA), math.radians(els[j]); return V(sg * R0 * math.cos(e) * math.sin(a), R0 * math.sin(e), MID + R0 * math.cos(e) * math.cos(a))
+        for i in range(NA):
+            for j in range(NE): u = lambda k: 2 + 1020 * k / NA; v = lambda e: 298 - 296 * (els[e] + 3) / 93; M.plate(b, [at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)], (u(i), v(j + 1), u(i + 1), v(j)), thick=0.2, lap=1.06, wide=1.30)
+        f = M.bone(f"floor{nm}", None, (0, 0, MID)); rr = [0, 7, 16, 28, R0]
+        for i in range(8):
+            for j in range(4):
+                p = lambda k, m: V(sg * rr[m] * math.sin(math.pi * (1 - k / 8)), 0.03, MID + rr[m] * math.cos(math.pi * (1 - k / 8))); u = lambda k: 2 + 1020 * k / 8; v = lambda m: 306 + 192 * rr[m] / R0
+                M.plate(f, [p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)], (u(i), v(j), u(i + 1), v(j + 1)), thick=0.02, lap=1.02, wide=(1.0 if j else 1.9) + (0.45 if j == 1 else 0.25))
+    return M, T, {}
+
+# ---------------------------------------------------------------- the ground
+def ground_picture():
+    """0-170 the wave of earth, its crest uppermost; 176-300 the broken edge of the ground, its torn side uppermost; 306-370 the black under it; 376-506 clods and streaks"""
+    o = np.zeros((TH, TW, 4)); w, h = TW, 170; x, y = grid(w, h); q = y / h; cx, cy = np.cos(x / w * TAU) * w / TAU, np.sin(x / w * TAU) * w / TAU
+    n = fbm(cx * 0.05, cy * 0.05 + y * 0.012, 6, 4); f = fbm(cx * 0.16 + 9, cy * 0.16 + y * 0.004, 7, 3); c = tones(0.30 + 0.75 * q + 0.55 * (n - 0.5), (WASH, DEEP, SLATE, NAVY, NAVY, INK, INK, (17, 18, 36))); k = np.abs(f * 9 - np.round(f * 9)) < 0.07; c[k] = (14, 14, 28); lip = q < 0.035 + 0.06 * noise(cx * 0.2, cy * 0.2, 8); c[lip] = PAPER; o[:h, :, :3] = c; o[:h, :, 3] = 255
+    h = 124; x, y = grid(w, h); q = y / h; tear = 0.05 + 0.24 * fbm(x * 0.05, x * 0, 11, 3) + 0.10 * noise(x * 0.17, x * 0, 12); m = (q - tear) / (1 - tear); st = fbm(x * 0.09, y * 0.02, 13, 3); c = tones(m + 0.40 * (st - 0.5), (PAPER, PAPER, WARM, WASH, DEEP, SLATE, NAVY, INK, INK)); f = np.abs(st * 8 - np.round(st * 8)) < 0.05; c[f & (m > 0.12)] = INK; o[176:300, :, :3] = c; o[176:300, :, 3] = 255 * (m > 0)
+    x, y = grid(w, 64); n = fbm(x * 0.02, y * 0.05, 14, 4); o[306:370, :, :3] = np.where((n > 0.62)[..., None], (22, 22, 40), BLACK); o[306:370, :, 3] = 255
+    x, y = grid(w, 130); n = fbm(x * 0.04, y * 0.04, 15, 3); o[376:506, :, :3] = tones(n * 1.3 - 0.15, (PAPER, WARM, WASH, DEEP, SLATE, NAVY, INK)); o[376:506, :, 3] = 255; return np.clip(o, 0, 255).astype(np.uint8)
+RUN = 32.0                                                              # (blocks the crack goes)
+def crack_line(s): return V(0.5 + 1.5 * math.sin(s * 7.0) * s + 0.75 * math.sin(s * 19 + 1), 0, 2.6 + RUN * s)
+def crack_wide(s): return 3.1 * (1 - s) ** 0.55 * (0.86 + 0.22 * math.sin(s * 26)) + 0.10
+def ground():
+    M = K.Mesh(); r = random.Random(5); T = np.arange(0, 3.2, 1 / 30); A = {}; z1 = np.zeros_like(T)
+    # ---- the print of the paw: a great pad and four toes gone in, the ground broken up about each
+    pads = [((0.0, -0.9), (2.9, 2.2), 0.0, 14)] + [((x, z), (1.15, 1.6), a, 9) for x, z, a in ((-3.15, 1.5, -24), (-1.15, 2.9, -7), (1.15, 2.9, 7), (3.15, 1.5, 24))]
+    for i, ((cx, cz), (rx, rz), tw, n) in enumerate(pads):
+        b = M.bone(f"pad{i}", None, (cx, 0, cz)); a0 = math.radians(tw); rim = lambda a, k=1.0, y=0.0: V(cx + (rx * k * math.cos(a) * math.cos(a0) + rz * k * math.sin(a) * math.sin(a0)), y, cz + (-rx * k * math.cos(a) * math.sin(a0) + rz * k * math.sin(a) * math.cos(a0)))
+        for k in range(n):
+            a, c = TAU * k / n, TAU * (k + 1) / n; u = r.randrange(0, 900); M.plate(b, [V(cx, 0.09, cz), V(cx, 0.09, cz), rim(c, 1.02, 0.09), rim(a, 1.02, 0.09)], (u, 308, u + 60, 368), thick=0.02, lap=1.02); hh = r.uniform(0.35, 0.75) * (1.25 if i == 0 else 0.9); t = r.uniform(-0.05, 0.05)
+            M.plate(b, [rim(a - t, 1.42, hh), rim(c + t, 1.42, hh), rim(c + 0.03, 0.99, 0.0), rim(a - 0.03, 0.99, 0.0)], (u, 178, u + 90, 298), thick=0.16, lap=1.04); M.plate(b, [rim(a - t, 1.42, hh), rim(c + t, 1.42, hh), rim(c, 1.95, 0.0), rim(a, 1.95, 0.0)], (u, 190, u + 90, 298), thick=0.1, lap=1.05)
+        on = np.clip((T + 0.034) / 0.07, 0, 1); A[b] = {"scale": np.stack([0.75 + 0.25 * on, on + 0.18 * np.sin(np.pi * np.clip(T / 0.22, 0, 1)), 0.75 + 0.25 * on], 1)}
+    # ---- the ground about it: gone down as a bowl does, and what was the ground there heaved up on edge all round, slab against slab, each as it broke
+    for w_, (n, ri, rm, ro, hh, t0) in enumerate(((15, 4.4, 6.6, 10.4, 1.9, 0.0), (19, 7.6, 10.4, 14.8, 1.25, 0.05))):
+        cut = [math.pi / 2 + TAU * (k + r.uniform(-0.22, 0.22)) / n for k in range(n)]; cut.append(cut[0] + TAU)
+        for k in range(n):
+            a, c = cut[k], cut[k + 1]; md = (a + c) / 2
+            if abs(math.remainder(md - math.pi / 2, TAU)) < (0.26 if w_ == 0 else 0.17): continue      # (there the crack goes out)
+            e = lambda q, rr, y: V(rr * math.cos(q), y, rr * math.sin(q)); b = M.bone(f"slab{w_}_{k}", None, tuple(e(md, rm, 0))); h = hh * r.uniform(0.65, 1.35); lean = r.uniform(-0.22, 0.22) * h; r1 = rm * r.uniform(0.93, 1.07); u = r.randrange(0, 860); ww = (c - a) * rm * 14; A0, C0 = h + lean, h - lean
+            # its broken face, to the paw: a wall, white where it tore; its top, the ground as it was, sloping away
+            m1 = lambda q, y: e(q, ri + (r1 - ri) * 0.62, y * 0.34); M.plate(b, [e(a, r1, A0), e(c, r1, C0), m1(c, C0), m1(a, A0)], (u, 178, u + ww, 244), thick=0.30, lap=1.03, wide=1.0); M.plate(b, [m1(a, A0), m1(c, C0), e(c, ri, 0.02), e(a, ri, 0.02)], (u, 244, u + ww, 299), thick=0.2, lap=1.05, wide=1.12)
+            m2 = lambda q, y: e(q, r1 + (ro - r1) * 0.42, y * 0.50); M.plate(b, [e(a, r1, A0), e(c, r1, C0), m2(c, C0), m2(a, A0)], (u, 4, u + ww, 84), thick=0.34, lap=1.02, wide=1.0); M.plate(b, [m2(a, A0), m2(c, C0), e(c, ro, -0.05), e(a, ro, -0.05)], (u, 84, u + ww, 168), thick=0.2, lap=1.04, wide=1.10)
+            t1 = t0 + r.uniform(0, 0.03); q = np.clip((T - t1 + 0.034) / 0.09, 0, 1); bob = np.sin(np.pi * np.clip((T - t1) / 0.30, 0, 1)) * r.uniform(0.25, 0.7); d = e(md, 1, 0); push = (0.35 * (q - 1) * 6 + 0.5 * bob); A[b] = {"scale": np.stack([0.8 + 0.2 * q, q * (1 + bob * 0.5) + 0.001, 0.8 + 0.2 * q], 1), "position": np.stack([d[0] * push * 0.5, bob * 0.5 - 0.0 * T, -d[2] * push * 0.5], 1) * U}
+    # ---- lesser cracks, out through the slabs
+    for k, a in enumerate((0.12, 0.95, 2.25, 3.05, 3.8, 4.7, 5.5)):
+        L = r.uniform(9, 15); b = M.bone(f"split{k}", None, (0, 0, 0)); pt = [V(math.cos(a + 0.10 * math.sin(j * 2.3 + k)) * (12.0 + L * j / 6), 0.09, math.sin(a + 0.10 * math.sin(j * 2.3 + k)) * (12.0 + L * j / 6)) for j in range(7)]; sd = V(-math.sin(a), 0, math.cos(a))
+        for j in range(6): w0, w1 = 0.42 * (1 - j / 6) + 0.03, 0.42 * (1 - (j + 1) / 6) + 0.03; u = r.randrange(0, 900); M.plate(b, [pt[j] - sd * w0, pt[j] + sd * w0, pt[j + 1] + sd * w1, pt[j + 1] - sd * w1], (u, 180, u + 10, 190), thick=0.02, lap=1.10)
+        q = np.clip((T - 0.05) / 0.16, 0, 1); A[b] = {"scale": np.stack([0.001 + q, 0 * T + 1, 0.001 + q], 1)}
+    # ---- the crack: black, its edges heaved up in slabs, running away from the paw
+    J = 30
+    for g in range(10):
+        sm = (g + 0.5) / 10; pm = crack_line(sm); b = M.bone(f"crack{g}", None, (pm[0], 0, pm[2])); t0 = 0.05 + 0.36 * sm; q = np.clip((T - t0 + 0.034) / 0.12, 0, 1); A[b] = {"scale": np.stack([0.15 + 0.85 * q, q + 0.45 * np.sin(np.pi * np.clip((T - t0) / 0.28, 0, 1)), 0 * T + 1], 1) * (T >= t0 - 0.034)[:, None]}
+        for j in range(3 * g, 3 * g + 3):
+            s0, s1 = j / J, (j + 1) / J; p, c = crack_line(s0), crack_line(s1); wa, wc = crack_wide(s0) / 2, crack_wide(s1) / 2; X = V(1, 0, 0); u = r.randrange(0, 930); M.plate(b, [p - X * wa + V(0, 0.10, 0), p + X * wa + V(0, 0.10, 0), c + X * wc + V(0, 0.10, 0), c - X * wc + V(0, 0.10, 0)], (u, 308, u + 60, 368), thick=0.02, lap=1.04)
+            for sd in (1, -1):
+                h = r.uniform(0.55, 1.25) * (0.5 + wa); h2 = h * r.uniform(0.75, 1.2); o_ = r.uniform(0.35, 0.8) * wa + 0.15; sk = r.uniform(-0.25, 0.25); a_ = lambda pt, w0, d, y: V(pt[0] + sd * (w0 + d), y, pt[2]); top0, top1 = a_(p, wa, o_, h) + V(0, 0, sk), a_(c, wc, o_, h2) + V(0, 0, sk)
+                M.plate(b, [top0, top1, a_(c, wc, 0, 0), a_(p, wa, 0, 0)], (u, 178, u + 80, 298), thick=0.18, lap=1.05); M.plate(b, [top0, top1, a_(c, wc, o_ * 3.0 + 0.8, 0), a_(p, wa, o_ * 3.0 + 0.8, 0)], (u, 196, u + 80, 298), thick=0.1, lap=1.06)
+    # ---- what flies: clods, turning
     for k in range(26):
-        a = r.uniform(-62, 62); u = V_(math.sin(math.radians(a)), 0, -math.cos(math.radians(a))); p = u * r.uniform(26, 34) + UP * r.uniform(8, 34); b = bone(f"s{k}", "root", p); e = r.uniform(1.4, 3.0); F = yaw(r.uniform(0, 90)) @ pitch(r.uniform(0, 90)); box(b, p, (e, e * 0.8, e * 1.5), F, "foam" if k % 3 else "pale"); q = f"math.max(0, {T} - 0.16)"; v = u * r.uniform(18, 52); mo[b] = {"scale": f"({T} > 0.16 ? 1 : 0.001)", "position": [f"{-v[0]:.0f} * {q}", f"{r.uniform(20, 62):.0f} * {q} - 90 * {q} * {q}", f"{v[2]:.0f} * {q}"], "rotation": [f"{r.uniform(-300, 300):.0f} * {q}", 0, 0]}
-    return mo
-
-@model("tiger_rend", 1.15, TIGER, lit=("glow", "white", "gold"))
-def tiger_rend():
-    mo = {}; r = np.random.default_rng(4); bone("root", None, (0, 0, 0))
-    # three claws of a paw too great to see, up out of the ground at the near end and dragged on through it: smooth, hooked, each one long curve
-    for row in range(3):
-        g = (0.98, 1.22, 0.90)[row]; x = (row - 1) * 21; z = (4, -4, 6)[row]; p = V_(x, -10, z); b = bone(f"c{row}", "root", p); d = V_((row - 1) * 0.10, 1, 0.55); w = V_(0, 0, 1)
-        W = A(15, 14.8, 14.2, 13.2, 11.8, 10.0, 8.0, 5.8, 3.6, 1.7) * g; L = A(8, 8, 8, 7.8, 7.4, 6.9, 6.3, 5.6, 4.9, 4.2) * g
-        chain(b, p, d, w, W, W * 0.50, L, -11, 0, ("steel", "pale", "white", "white", "white", "white", "white", "white", "white", "glow"))
-        chain(b, p, d, w, W * 0.66, W * 0.50 + 1.8 * g, L, -11, 0, ("rock", "steel", "steel", "pale", "pale", "white", "white", "white", "glow", "glow")); chain(b, p, d, w, W[:7] * 0.15, W[:7] * 0.50 + 3.0 * g, L[:7], -11, 0, ("ink", "ink", "rock", "steel", "steel", "pale", "white"))
-        for q in range(2): chain(b, p, d, w, W[:2] * (1.24 - 0.10 * q), W[:2] * 0.50 * (1.5 - 0.1 * q), A(9 + 4 * q, 3.2) * g, 0, 0, ("ink", "ink") if q == 0 else ("gold", "glow"))
-        t0 = 0.01 + 0.03 * row; mo[b] = {"position": [0, f"-{74 * g:.0f} * (1 - {up(t0, t0 + 0.15, 0.06)}) - {52 * g:.0f} * {ease(0.52, 0.98)}", f"-34 * {ease(t0 + 0.04, 0.44)} - 10 * {ease(0.44, 0.98)}"], "rotation": [f"-26 * (1 - {up(t0, t0 + 0.2)}) + 34 * {ease(t0 + 0.10, 0.5)}", 0, 0]}
-        for k in range(9):                                           # and the lips of what each has torn, plates of ground folded up along it
-            sd = 1 if k % 2 else -1; zz = z - 6 - 5.6 * k; e = r.uniform(0.75, 1.25) * g; q = V_(x + sd * 8 * g, -3, zz); c = bone(f"g{row}_{k}", "root", q); dd = UP * 0.75 + X * sd * 0.9; chain(c, q, dd, V_(0, 0, 1), A(9, 8, 5) * e, A(3.2, 2.6, 1.6) * e, A(4.6, 4.6, 4) * e, r.uniform(-6, 6), 0, ("ink", "rock", "steel")); t1 = t0 + 0.05 + 0.03 * k; mo[c] = {"position": [0, f"-16 * (1 - {up(t1, t1 + 0.12, 0.2)}) - 12 * {ease(0.75, 1.12)}", 0]}
-    for k in range(26):
-        sd = 1 if k % 2 else -1; p = V_(r.uniform(2, 26) * sd, 3, r.uniform(-56, -4)); b = bone(f"s{k}", "root", p); e = r.uniform(1.6, 3.8); chain(b, p, V_(sd, 0.5, -0.4), UP, (e, e * 0.75, e * 0.35), (e * 0.7, e * 0.5, e * 0.3), (e, e * 0.8, e * 0.7), 8, 8, ("rock", "steel", "white") if k % 3 else ("gold", "glow", "white")); q = f"math.max(0, {T} - {0.05 + 0.008 * k:.2f})"; mo[b] = {"scale": f"({T} > {0.05 + 0.008 * k:.2f} ? 1 : 0.001)", "position": [f"{-sd * r.uniform(18, 62):.0f} * {q}", f"{r.uniform(50, 105):.0f} * {q} - 130 * {q} * {q}", f"{r.uniform(-60, -10):.0f} * {q}"], "rotation": [f"{r.uniform(-500, 500):.0f} * {q}", 0, f"{r.uniform(-400, 400):.0f} * {q}"]}
-    return mo
-
-@model("ember_fan", 1.1, FIRE, lit=("hot", "gold", "orange", "red"))
-def ember_fan():
-    mo = {}; r = np.random.default_rng(2); bone("root", None, (0, 0, 0))
-    # a wing, not a fan: long pinions of flame laid back along one another, each its own length, hooked at the tip; gaps between them, dark at the quill
-    for sd in (1, -1):
-        for k, (g, a, back) in enumerate(((0.62, 8, -0.95), (0.86, 24, -0.62), (1.18, 38, -0.30), (0.96, 55, 0.02), (1.28, 66, 0.26))):
-            a = math.radians(a + r.uniform(-4, 4)); p = V_(sd * (4 + 1.4 * k), 5 + 2.4 * k, -6 + 2.2 * k); b = bone(f"f{sd}_{k}", "root", p); d = V_(sd * math.cos(a), math.sin(a), back); w = D.unit(V_(sd * math.sin(a) * -1, math.cos(a), 0.25))
-            W = A(2.4, 4.6, 6.6, 7.0, 6.0, 4.4, 2.9, 1.5) * g; H = A(2.6, 2.6, 2.4, 2.1, 1.8, 1.5, 1.2, 0.8) * g; L = A(6, 7, 7.6, 7.8, 7.4, 6.8, 6.2, 5.6) * g
-            chain(b, p, d, w, W, H, L, -5.5, -4, ("char", "char", "red", "red", "red", "orange", "orange", "gold")); chain(b, p - w * W[3] * 0.30, d, w, W * 0.42, H * 1.5, L, -5.5, -4, ("red", "red", "orange", "orange", "orange", "gold", "gold", "hot")); chain(b, p, d, w, W * 0.13, H * 1.9, L, -5.5, -4, ("red", "orange", "gold", "gold", "hot", "hot", "hot", "hot"))
-            for q in range(3):                                       # barbs come loose along its trailing edge
-                c = p + D.unit(d) * L[:3 + q].sum() * 0.8 + w * (W[3] * 0.4 + 2.2 * g * q); chain(b, c, d + w * 0.75, w, A(2.8, 2.2, 1.1) * g, A(1.4, 1.2, 0.7) * g, A(5.2, 5, 4.6) * g, 12, 0, ("red", "orange", "gold"))
-            t0 = 0.01 + 0.016 * k; op = up(t0, t0 + 0.20, 0.14); mo[b] = {"rotation": [f"-24 * (1 - {op}) + 12 * {ease(0.35, 1.0)}", f"{-sd * 66} * (1 - {op})", f"{sd * (14 + 8 * k)} * (1 - {op}) + {sd * 5} * {ease(0.25, 1.0)}"], "scale": f"math.max(0.001, {up(t0, t0 + 0.12, 0.08)})", "position": [0, f"{5 + k} * {ease(0.3, 1.0)}", f"-16 * {ease(0.05, 0.9)}"]}
-    for k in range(22):
-        sd = 1 if k % 2 else -1; p = V_(sd * r.uniform(8, 42), r.uniform(8, 44), r.uniform(-20, 4)); b = bone(f"s{k}", "root", p); e = r.uniform(1.2, 2.8); chain(b, p, V_(sd * 0.5, 1, -0.3), X, (e, e * 1.2, e * 0.6), (0.9, 0.8, 0.6), (e * 1.5, e * 1.7, e * 1.5), 16, 10, ("red", "orange", "hot")); q = f"math.max(0, {T} - 0.16)"; mo[b] = {"scale": f"({T} > 0.16 ? 1 : 0.001)", "position": [f"{-sd * r.uniform(8, 40):.0f} * {q}", f"{r.uniform(14, 46):.0f} * {q}", f"{r.uniform(-60, -10):.0f} * {q}"], "rotation": [f"{r.uniform(-260, 260):.0f} * {q}", f"{r.uniform(-260, 260):.0f} * {q}", 0]}
-    return mo
-
-@model("jade_bite", 1.15, HM, lit=("jade", "pale", "eye"))
-def jade_bite():
-    mo = {}; r = np.random.default_rng(9); bone("root", None, (0, 0, 0))
-    for sd in (1, -1):
-        jaw = bone(f"jaw{sd}", "root", V_(sd * 25, -2, -26)); mo[jaw] = {"rotation": [0, 0, f"{sd * 40} * (1 - {ease(0.13, 0.27)}) - {sd * 30} * {ease(0.15, 0.29)} + {sd * 4} * math.sin(180 * {ease(0.27, 0.42)})"], "position": [0, f"-46 * (1 - {up(0.0, 0.14)}) - 24 * {ease(0.70, 1.12)}", 0]}
-        for k in range(7):
-            f = (k - 3) / 3; z = -26 + 25 * f; g = (0.62, 0.9, 1.2, 0.78, 1.28, 0.95, 0.66)[k]; p = V_(sd * (25 - 9 * abs(f) ** 2), -4, z + (3 if sd > 0 else -3)); d = V_(sd * 0.5, 1, -0.10 * f); w = V_(0, 0, 1)
-            W = A(8.6, 8.2, 7.4, 6.2, 4.7, 3.1, 1.5) * g; H = W * 0.9; L = A(7.2, 7.2, 7, 6.6, 6, 5.4, 4.8) * g; bd = -9.5 * sd
-            for w_, h_, m in ((1, 1, ("ink", "scute", "moss", "jade", "pale", "pale", "pale")), (0.60, 1.16, ("ink", "ink", "scute", "moss", "jade", "pale", "pale")), (0.24, 1.32, ("scute", "moss", "jade", "jade", "pale", "pale", "pale"))): chain(jaw, p, d, w, W * w_, H * h_, L, 0, bd, m)
-            box(jaw, p + UP * 1.5, A(16, 9, 11) * g, yaw(r.uniform(-20, 20)), "ink"); box(jaw, p + UP * 4.5 * g, A(12.6, 4, 12.4) * g, yaw(r.uniform(-20, 20)), "scute"); box(jaw, p + UP * 6.6 * g, A(11.4, 1.6, 11.4) * g, yaw(r.uniform(-20, 20)), "jade")
-    for k in range(24):
-        a = k * 15 + r.uniform(-6, 6); u, t = about(a); p = V_(0, 16, -26) + u * 4; b = bone(f"s{k}", "root", p); e = r.uniform(1.8, 4.2); chain(b, p, u + UP * 0.3, t, (e, e * 0.8, e * 0.3), (e * 0.6, e * 0.5, e * 0.3), (e, e, e * 0.9), 0, 0, ("scute", "jade", "pale")); q = f"math.max(0, {T} - 0.26)"; v = u * r.uniform(40, 90); mo[b] = {"scale": f"({T} > 0.26 ? 1 : 0.001)", "position": [f"{-v[0]:.0f} * {q}", f"{r.uniform(10, 60):.0f} * {q} - 100 * {q} * {q}", f"{v[2]:.0f} * {q}"], "rotation": [f"{r.uniform(-400, 400):.0f} * {q}", 0, f"{r.uniform(-400, 400):.0f} * {q}"]}
-    return mo
-
-@model("black_shatter", 1.05, BK, lit=("violet", "glow", "white", "dye"))
-def black_shatter():
-    mo = {}; r = np.random.default_rng(21); C = V_(0, 20, -20); bone("root", None, (0, 0, 0))
-    b = bone("line", "root", C); P = [V_(r.uniform(-2.6, 2.6), y, -20 + r.uniform(-1.5, 1.5)) for y in np.linspace(-2, 46, 9)]
-    for p, q in zip(P, P[1:]):
-        e = q - p; F = D.frame_of(e, (0, 0, 1)); l = np.linalg.norm(e) * 1.12; c = (p + q) / 2; wd = 1 - abs(c[1] - 22) / 34; box(b, c, (1.2, 1.2, l), F, "white"); box(b, c, (4.4 * wd, 1.0, l), F, "glow"); box(b, c, (1.0, 4.4 * wd, l), F, "glow"); box(b, c, (7.6 * wd, 0.7, l), F, "violet"); box(b, c, (0.7, 7.6 * wd, l), F, "violet")
-    mo[b] = {"scale": [f"math.max(0.001, 1.5 - 0.5 * {up(0, 0.1)} - {ease(0.5, 0.95)} * 0.4)", f"math.max(0.001, {up(0, 0.05)})", f"math.max(0.001, 1.5 - 0.5 * {up(0, 0.1)})"]}
-    for k in range(34):                                              # splinters: long, flat, each a sliver of glass with its light down one edge
-        a = math.radians(r.uniform(-168, 168) + 90 * 0); el = math.radians(r.uniform(-34, 52)); o = V_(math.sin(a) * math.cos(el), math.sin(el), math.cos(a) * math.cos(el)); o = o * [1.15, 1, 0.8]; o /= np.linalg.norm(o); y = 20 + r.uniform(-15, 17); p = V_(0, y, -20) + o * r.uniform(2, 5); g = r.uniform(0.7, 1.45) * (1.3 if k % 5 == 0 else 1); w = D.unit(np.cross(o, r.normal(size=3))); b = bone(f"s{k}", "root", p); sk = r.uniform(-7, 7)
-        W = A(2.6, 6.4, 7.4, 5.4, 2.6) * g; H = A(1.6, 1.8, 1.6, 1.3, 0.9) * g; L = A(4.4, 5.6, 6.4, 6.4, 5.8) * g
-        chain(b, p, o, w, W, H, L, sk, 0, ("jet", "ink", "jet", "coal", "steel")); chain(b, p + w * 0.8 * g, o, w, W * 0.5, H * 1.25, L, sk, 0, ("ink", "jet", "coal", "steel", "lip")); chain(b, p - w * 1.6 * g, o, w, A(0.9, 0.9, 0.8, 0.8, 0.7), H * 1.5, L * 1.03, sk, 0, ("violet", "violet", "glow", "glow", "white"))
-        t0 = 0.02 + 0.003 * k; q = f"math.max(0, {T} - {t0:.3f})"; v = o * r.uniform(14, 40); w3 = r.uniform(-130, 130, 3); mo[b] = {"scale": f"math.max(0.001, {up(t0, t0 + 0.09, 0.10)})", "position": [f"{-v[0]:.0f} * {q}", f"{v[1]:.0f} * {q} - 26 * {q} * {q}", f"{v[2]:.0f} * {q}"], "rotation": [f"{c:.0f} * {q} * {q}" for c in w3]}
-    return mo
-
-BLOWS = {"azure_break": ("Breakers", "청룡의 물마루"), "tiger_rend": ("Rent Ground", "백호의 할퀸 땅"), "ember_fan": ("Wings of Flame", "주작의 불깃"), "jade_bite": ("Jade Fangs", "현무의 독니"), "black_shatter": ("Shattered Air", "깨진 허공")}
-VIEW = {"azure_break": (150, 14, 3.4, 18), "tiger_rend": (150, 18, 3.4, 14), "ember_fan": (165, 10, 3.6, 22), "jade_bite": (150, 16, 3.4, 18), "black_shatter": (150, 8, 3.6, 22)}
+        a, el = r.uniform(0, TAU), r.uniform(0.6, 1.25); d = V(math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el)); st = V(math.cos(a) * r.uniform(2, 5), 0.4, math.sin(a) * r.uniform(2, 5)); v = r.uniform(11, 23); z = r.uniform(0.25, 0.8); b = M.bone(f"clod{k}", None, tuple(st)); sz = V(z, z * r.uniform(0.5, 1), z * r.uniform(0.6, 1.2)); u, w_ = r.randrange(0, 960), r.randrange(380, 460)
+        for f in range(3): ax = [0, 0, 0]; e1, e2 = np.eye(3)[(f + 1) % 3] * sz / 2, np.eye(3)[(f + 2) % 3] * sz / 2; M.plate(b, [st - e1 + e2, st + e1 + e2, st + e1 - e2, st - e1 - e2], (u, w_, u + 24, w_ + 24), thick=float(sz[f]), lap=1.0)
+        P = st[None] * 0 + d[None] * v * T[:, None] + V(0, -21, 0)[None] * (T ** 2)[:, None] / 2; land = P[:, 1] < -st[1]; P[:, 1] = np.maximum(P[:, 1], -st[1]); i = int(np.argmax(land)) if land.any() else len(T) - 1; P[i:, 0], P[i:, 2] = P[i, 0], P[i, 2]; sp = V(r.uniform(-400, 400), r.uniform(-300, 300), r.uniform(-400, 400)); tt = np.minimum(T, T[i]); A[b] = {"position": P * U * [1, 1, -1], "rotation": sp[None] * tt[:, None]}
+    return M, T, A
+MODELS = {"blow_night": (night, night_picture), "blow_ground": (ground, ground_picture)}
+def pose(T, A, t):
+    i = min(len(T) - 1, int(round(t / T[1]))); o = {}
+    for b, c in A.items():
+        if "rotation" in c: o[b] = tuple(c["rotation"][i])
+        if "scale" in c: o[("scale", b)] = np.where(np.abs(c["scale"][i]) < 1e-4, 1e-4, c["scale"][i])
+        if "position" in c: o[("position", b)] = c["position"][i]
+    return o

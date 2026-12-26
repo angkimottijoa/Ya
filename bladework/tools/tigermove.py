@@ -14,6 +14,7 @@ is after whatever the body does. The tail is a rope with some stiffness in it, t
     python3 tools/tigermove.py out.png [t0 t1]        the film of it, and in figures: how far feet slide, how sharply joints turn
 """
 import math, sys
+from types import SimpleNamespace
 import numpy as np
 import baekho3d as BK, dragon3d as D
 from beastmove import curve, ss, R, angles, unit, Rig, bake, basis, turned, unwrap, least
@@ -61,7 +62,16 @@ def solve(dt=1 / 60):
     bend = {k_: c(*v) for k_, v in {"F": ((0, 0), (0.4, 40), (0.62, 24), (0.95, 58), (1.3, 6), (1.6, 0), (2.05, 6), (2.34, 46), (2.62, 4), (2.8, 0), (4.86, 0), (5.24, 38), (5.7, 60), (LIFE, 30)), "H": ((0, 0), (0.46, 52), (0.75, 66), (1.1, 26), (1.5, 4), (1.8, 0), (4.9, 0), (5.10, 42), (5.32, 78), (5.55, 76), (5.95, 38), (LIFE, 26))}.items()}
     # the blow: the right forepaw's own way through the air, 2.12 to 2.72
     arm = c((1.95, V(8.6, 2.2, -11)), (2.10, V(9.5, 12, -15)), (2.28, V(11.5, 32, -27)), (2.40, V(14.5, 39, -34)), (2.49, V(16.5, 30, -37)), (2.57, V(17.5, 16.0, -36.5)), (2.67, V(14, 5.5, -31)), (2.80, V(6.0, 2.2, -23)), soft=0.03); armb = c((0, 0), (1.95, 0), (2.14, 34), (2.38, -10), (HIT, -30), (2.70, 6), (2.80, 0), (LIFE, 0), soft=0.035)
-    rot = {}; foot = {k_: np.zeros((n, 3)) for k_ in home}; plant = {k_: np.zeros(n) for k_ in home}; short = np.zeros((n, 4)); J = {}; body = np.zeros((n, 3)); put = lambda b, i, M: rot.setdefault(b, np.zeros((n, 3))).__setitem__(i, angles(M)); hipM = []; tailR = []; loose = {}; last = {}; heave = 5.2 * np.sin(2 * np.pi * (T - 3.55) / 0.52) * ss((T - 3.5) / 0.15) * (1 - ss((T - 4.1) / 0.4))
+    heave = 5.2 * np.sin(2 * np.pi * (T - 3.55) / 0.52) * ss((T - 3.5) / 0.15) * (1 - ss((T - 4.1) / 0.4))
+    want_y = c((0, 5), (0.5, -4), (1.0, 6), (1.6, 14), (2.1, 6), (HIT, 0), (3.0, 7), (3.6, 15), (4.5, 6), (5.1, 0), (5.6, 8), (LIFE, 6)); want_x = 9 * np.sin(2 * np.pi * T / 1.7) + c((0, 0), (2.36, -16), (2.6, 20), (3.1, 0), (LIFE, 0))
+    return act(SimpleNamespace(T=T, n=n, G=G, c=c, size=size, dx=dx, dy=dy, dz=dz, y=y, z=z, pitch=pitch, roll=roll, turn=turn, bow=bow, twist=twist, lean=lean, breath=breath, heave=heave, hp=hp, ht=ht, hr=hr, jaw=jaw, ear=ear, home=home, down=down, air=air, bend=bend, arm=arm, armb=armb, want_x=want_x, want_y=want_y,
+        floor=(LAND - 0.1, OFF), reach=(1.95, 2.80), held=(2.02, 2.66), hook=([1.95, 2.2, 2.4, HIT, 2.70, 2.80], [0, 18, -34, -30, 6, 0]), step=(4.5, 3.5), eased=2, armed=2))
+
+def act(m):
+    """The acting worked out, foot to shoulder blade to tail, from what a performance lays down (solve, above; tools/tigerking3d.py): where its trunk goes, where each foot stands and when, where the head looks.
+    floor: from when to when it is on the ground; reach: the right forepaw goes its own way (arm, armb), held: with the elbow under it, hook: its toes; step: how high the feet are lifted; eased: the feet that come down before this are slower to it."""
+    T, n, G, c, size, dx, dy, dz, y, z, pitch, roll, turn, bow, twist, lean, breath, heave, hp, ht, hr, jaw, ear, home, down, air, bend, arm, armb, want_x, want_y = (m.T, m.n, m.G, m.c, m.size, m.dx, m.dy, m.dz, m.y, m.z, m.pitch, m.roll, m.turn, m.bow, m.twist, m.lean, m.breath, m.heave, m.hp, m.ht, m.hr, m.jaw, m.ear, m.home, m.down, m.air, m.bend, m.arm, m.armb, m.want_x, m.want_y); P = G.P; dt = T[1] - T[0]
+    rot = {}; foot = {k_: np.zeros((n, 3)) for k_ in home}; plant = {k_: np.zeros(n) for k_ in home}; short = np.zeros((n, 4)); J = {}; body = np.zeros((n, 3)); put = lambda b, i, M: rot.setdefault(b, np.zeros((n, 3))).__setitem__(i, angles(M)); hipM = []; tailR = []; loose = {}; last = {}
     for i, t in enumerate(T):
         S = size[i]; G.root("tiger"); G.root("body", R(-pitch[i], -turn[i], roll[i]), (dx[i], y[i] + dy[i], z[i] + dz[i]), S); body[i] = (dx[i], y[i] + dy[i], z[i] + dz[i]); B = lambda b, M: (G.turn(b, M), put(b, i, M)); put("body", i, R(-pitch[i], -turn[i], roll[i]))
         B("chest", R(0.55 * bow[i] + breath[i] * 0.5 + heave[i], -twist[i] * 0.6, lean[i] * 0.6)); B("hips", R(-0.62 * bow[i], twist[i] * 0.45, -lean[i] * 0.4))
@@ -70,25 +80,25 @@ def solve(dt=1 / 60):
         for q, (f, spots) in enumerate(down.items()):
             s, front = f[1], f[0] == "F"; w = 0.0; spot = None
             for t0, t1, x_, z_ in spots:
-                k_ = float(ss((t - t0 + (0.27 if t0 < 2 else 0.17)) / (0.27 if t0 < 2 else 0.17)) * (1 - ss((t - t1) / 0.13)))
+                k_ = float(ss((t - t0 + (0.27 if t0 < m.eased else 0.17)) / (0.27 if t0 < m.eased else 0.17)) * (1 - ss((t - t1) / 0.13)))
                 if k_ > w: w, spot = k_, V(x_, 2.2, z_)
                 if t0 <= t <= t1: plant[f][i] = 1
             # hanging from the body: from where it stands under it
             free = False; A_ = G.at("body", home[f] + air[f][i]); ph = bend[f[0]][i]
             goal = A_ if spot is None else A_ * (1 - w) + spot * w
-            if f == "FR" and 1.95 <= t <= 2.80: goal = arm[i]; ph = armb[i]; w = 1.0; free = True
-            elif step := next(((a_, b_) for a_, b_ in zip(spots, spots[1:]) if a_[1] < t < b_[0] and b_[0] - a_[1] < 0.35), None): a_, b_ = step; u = float((t - a_[1]) / (b_[0] - a_[1])); e = float(ss(u)); goal = V(a_[2], 2.2, a_[3]) * (1 - e) + V(b_[2], 2.2, b_[3]) * e + V(0, (4.5 if front else 3.5) * math.sin(math.pi * u) ** 1.4, 0); ph = 26 * math.sin(math.pi * u) ** 1.5 * (1 - 0.5 * u); w = 1.0; free = True
+            if f == "FR" and m.reach[0] <= t <= m.reach[1]: goal = arm[i]; ph = armb[i]; w = 1.0; free = True
+            elif step := next(((a_, b_) for a_, b_ in zip(spots, spots[1:]) if a_[1] < t < b_[0] and b_[0] - a_[1] < 0.35), None): a_, b_ = step; u = float((t - a_[1]) / (b_[0] - a_[1])); e = float(ss(u)); goal = V(a_[2], 2.2, a_[3]) * (1 - e) + V(b_[2], 2.2, b_[3]) * e + V(0, m.step[0 if front else 1] * math.sin(math.pi * u) ** 1.4, 0); ph = 26 * math.sin(math.pi * u) ** 1.5 * (1 - 0.5 * u); w = 1.0; free = True
             else:                                                    # it comes off the ground from the heel, over the toes
-                lift = max([float(ss((t - t1 + (0.20 if front else 0.27)) / (0.20 if front else 0.27))) for q_, (_, t1, *_) in enumerate(spots) if t < t1 + 0.4 and not (q_ + 1 < len(spots) and spots[q_ + 1][0] - t1 < 0.35) and not (f == "FR" and t1 < 2)] or [0.0]); ph = ph * (1 - w) + w * lift * (34 if front else 40); 
+                lift = max([float(ss((t - t1 + (0.20 if front else 0.27)) / (0.20 if front else 0.27))) for q_, (_, t1, *_) in enumerate(spots) if t < t1 + 0.4 and not (q_ + 1 < len(spots) and spots[q_ + 1][0] - t1 < 0.35) and not (f == "FR" and t1 < m.armed)] or [0.0]); ph = ph * (1 - w) + w * lift * (34 if front else 40); 
             if t > spots[-1][1]:                                     # let go of the ground for the last time: it goes on as it was going, and only then where the leap would have it
                 bo = G.at("body", V(0, 0, 0)); bm = np.stack([G.at("body", v_) - bo for v_ in np.eye(3)], 1); loc = lambda q_: np.linalg.solve(bm, q_ - bo); H_ = home[f] + air[f][i]
                 if f not in loose: d1, d0, p1 = last[f]; loose[f] = (t - dt, d1, (d1 - d0) / dt, p1 - bend[f[0]][i]); 
                 tb, d_, v_, pd = loose[f]; a_ = t - tb; tau = 0.085 if front else 0.10; goal = G.at("body", H_ + (d_ + (v_ + d_ / tau) * a_) * math.exp(-a_ / tau)); ph = bend[f[0]][i] + pd * (1 + a_ / 0.07) * math.exp(-a_ / 0.07)
             elif t > spots[-1][1] - 0.1: bo = G.at("body", V(0, 0, 0)); bm = np.stack([G.at("body", v_) - bo for v_ in np.eye(3)], 1); last[f] = (np.linalg.solve(bm, goal - bo) - home[f] - air[f][i], last.get(f, (goal * 0,))[0], ph)
-            goal = V(goal[0], max(goal[1], 2.2), goal[2]) if LAND - 0.12 < t < OFF + 0.1 else goal
+            goal = V(goal[0], max(goal[1], 2.2), goal[2]) if m.floor[0] - 0.02 < t < m.floor[1] + 0.1 else goal
             pw, tw = f"paw{f}", f"toes{f}"; yawed = R(0, -turn[i] * (1 - w), 0); F = (R(-pitch[i] * (1 - w), 0, 0) if w < 1 else np.eye(3)) @ yawed @ R(ph, 0, 0) if w < 1 else R(ph, 0, 0); ank = goal + F @ ((P[pw] - P[tw]) * S)      # (F: how the foot itself is turned; ankle from it)
             if front:
-                sk = float(ss((t - 2.02) / 0.22) * (1 - ss((t - 2.66) / 0.24))) if f == "FR" else 0.0      # (the arm held out before it: the elbow hangs under it)
+                sk = float(ss((t - m.held[0]) / 0.22) * (1 - ss((t - m.held[1]) / 0.24))) if f == "FR" else 0.0      # (the arm held out before it: the elbow hangs under it)
                 sh = P["legF" + s]; to = G.W["chest"][0].T @ (ank - G.at("chest", sh)) / S / S; slide = max(-20, min(20, (-to[2] - 4) * 0.62)); B("scapF" + s, R(-slide, 0, 0))                          # (the shoulder blade goes with the arm)
                 a_, b_, sh_ = G.two("legF" + s, "shinF" + s, P[pw], ank, S, tuple(V(SIDE[s] * 0.12, 0.1, 1) * (1 - sk) + V(0.55, -1.0, 0.25) * sk)); put("legF" + s, i, a_); put("shinF" + s, i, b_); par = "shinF" + s
             else:
@@ -96,12 +106,11 @@ def solve(dt=1 / 60):
                 m0 = hk - ft; an = math.degrees(math.atan2(m0[2], m0[1])); lean_ = 44 - 26 * ext + 0.55 * ph - 0.35 * (back - 2); lean_ = 41 + 37 * math.tanh((lean_ - 41) / 37); hock = ank + (R(-(lean_ - an), 0, 0) @ m0) * S
                 a_, b_, sh_ = G.two("legH" + s, "shinH" + s, hk, hock, S, (SIDE[s] * 0.16, 0.25, -1)); put("legH" + s, i, a_); put("shinH" + s, i, b_); par = "shinH" + s; M = G.dirs(par).T @ basis(unit(ank - G.at(par, hk)), V(1, 0, 0)) @ basis(ft - hk, V(1, 0, 0)).T; B("footH" + s, M); par = "footH" + s
             B(pw, G.dirs(par).T @ F); short[i, q] = sh_ / S * w; tl = 0 if free else -max(0, ph) * w; curl = (1 - w) * (22 * math.sin(2.2 * t) * 0.2 + 12); 
-            if f == "FR" and 1.95 <= t <= 2.80: tl = 0; curl = float(np.interp(t, [1.95, 2.2, 2.4, HIT, 2.70, 2.80], [0, 18, -34, -30, 6, 0]))
+            if f == "FR" and m.reach[0] <= t <= m.reach[1]: tl = 0; curl = float(np.interp(t, *m.hook))
             B(tw, R(tl + curl, 0, 0)); foot[f][i] = G.at(tw, P[tw])
         hipM.append((G.dirs("hips"), G.at("hips", P["tail0"]), S))
     # ---- the tail: eight joints of a heavy rope that would like to hang as it does at rest, each stiffer than the next; the hips throw it
     names = [f"tail{k}" for k in range(8)]; pts = [P[k] for k in names] + [P["tail7"] + V(0, 4.0, 3.2)]; seg = [np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])]; rest = [b - a for a, b in zip(pts, pts[1:])]; sub = 8; h = dt / sub
-    want_y = c((0, 5), (0.5, -4), (1.0, 6), (1.6, 14), (2.1, 6), (HIT, 0), (3.0, 7), (3.6, 15), (4.5, 6), (5.1, 0), (5.6, 8), (LIFE, 6)); want_x = 9 * np.sin(2 * np.pi * T / 1.7) + c((0, 0), (2.36, -16), (2.6, 20), (3.1, 0), (LIFE, 0))
     M, p0, S = hipM[0]; X = [p0]; [X.append(X[-1] + M @ r * S) for r in rest]; X = np.array(X); Vv = np.zeros_like(X)
     for i in [0] * 40 + list(range(n)):
         A, B_ = hipM[max(0, i - 1)], hipM[i]
@@ -110,7 +119,7 @@ def solve(dt=1 / 60):
             F = M; old = X.copy(); X[0] = p; Vv[0] = (p - old[0]) / h
             for k in range(8):
                 w_ = R(want_y[i] * 0.42, want_x[i] * (0.18 + 0.10 * k), 0); aim = unit(F @ w_ @ rest[k]) * seg[k] * S; om = 24 - 1.5 * k; Vv[k + 1] += h * (om * om * (X[k] + aim - old[k + 1]) - 2.0 * om * (Vv[k + 1] - Vv[k]) + V(0, -70, 0)); X[k + 1] = old[k + 1] + Vv[k + 1] * h; d = X[k + 1] - X[k]; X[k + 1] = X[k] + unit(d) * seg[k] * S
-                if LAND - 0.1 < T[i] < OFF and X[k + 1][1] < 9: X[k + 1][1] += (4 + 5 * math.exp((min(X[k + 1][1], 9) - 9) / 5) - X[k + 1][1]) * 0.045
+                if m.floor[0] < T[i] < m.floor[1] and X[k + 1][1] < 9: X[k + 1][1] += (4 + 5 * math.exp((min(X[k + 1][1], 9) - 9) / 5) - X[k + 1][1]) * 0.045
                 F = least(F @ rest[k], X[k + 1] - X[k]) @ F
             Vv = (X - old) / h
         F = B_[0]
