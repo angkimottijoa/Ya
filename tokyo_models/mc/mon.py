@@ -23,39 +23,47 @@ class Belt:
         s.H=s.low(s.q); s.D=np.full(s.M.shape,99); m=di(s.M,1)
         for d in range(-1,12): e_=er(m,1); s.D[m&~e_]=d; m=e_
     def low(s,q): return s.y0+s.ts*np.clip(np.interp(q,s.L,s.px),-1,1)+s.te*np.clip(np.interp(q,s.L,s.pz),-1,1)
-WOOD=lambda v: 'sandstone' if v<.4 else 'birch_planks' if v<.9 else 'oak_planks'
+WOOD=lambda v: 'sandstone' if v<.45 else 'birch_planks'
 WOODS=[ID[k] for k in ID if k in('birch_planks','sandstone','oak_planks') or k.startswith('lip_')]
 def boards(b):
-    """long pale boards two metres apart with dark air between them, in two depths; now and then a thin one or a planted trough in the gap"""
+    """long pale boards, two metres apart, on a calm black recess; between them long planted troughs"""
+    H=lambda x,z:(int(round(b.H[x,z])),int(round(b.H[x,z]+b.h)))
     for x,z in np.argwhere((b.D>=0)&(b.D<=2)):
-        lo,hi,q,d=int(round(b.H[x,z])),int(round(b.H[x,z]+b.h)),int(b.q[x,z]),b.D[x,z]
-        for y in range(lo,hi):
-            g=rnd(q//9,(y+q//13)//2,b.seed,41)<(.1 if b.f[x,z]==2 else .26)
-            if d==2: put(x,y,z,'black_concrete')
-            elif d==1: put(x,y,z,green(x,y,z) if g else 'black_concrete' if (y-lo)%2 else 'polished_deepslate')
-        if d==1 and rnd(q//7,b.seed,42)<(.12 if b.f[x,z]==2 else .6): put(x,hi,z,green(x,hi,z) if rnd(x,z,hi)<.6 else 'fern',False)
+        lo,hi=H(x,z); d=b.D[x,z]
+        if d: [put(x,y,z,'black_concrete') for y in range(lo,hi)]
     C={0:np.argwhere(b.D==0),1:np.argwhere(b.D==-1)}
-    for i in range(int(b.h)):
-        main=i%2==0; q=-rnd(b.seed,i,1)*22; j=0
-        while q<b.P:
-            ln=12+rnd(b.seed,i,j,2)*20; sl=abs(b.low(min(q+6,b.P))-b.low(max(q-6,0)))/12; ln=min(ln,max(7,(1 if rnd(b.seed,i,j,12)<.6 else 2)/max(sl,.02)))        # a board ends where the belt has climbed one block: the row reads as one slanting line
-            mid=min(max(q+ln/2,0),b.P); y=int(math.floor(b.low(mid)+i+.5)); v=rnd(b.seed,i,j,9); k=WOOD(rnd(b.seed,i,j,6)); ring=int(rnd(b.seed,i,j,5)<.5) if main else 0
-            for x,z in C[ring] if (True if main else rnd(b.seed*7+i,j*13)>.9) else ():
-                if not 0<=b.q[x,z]-q<ln-(.5 if v>.5 else 2): continue
-                if any(G[x,yy,z] in WOODS for yy in(y-1,y,y+1)): continue                                 # never board on board
-                put(x,y,z,'plate_birch' if not main else k if v>.45 or k=='oak_planks' else ('lip_sand' if k=='sandstone' else 'lip_birch')+str(b.f[x,z]))
-            q+=ln; j+=1
-    for x,z in C[0]:                                                                                 # troughs hang in the gaps, fewer of them on the railway front
-        q=int(b.q[x,z]); east=b.f[x,z]==2
-        for y in range(int(round(b.H[x,z]))+1,int(round(b.H[x,z]+b.h))):
-            if G[x,y,z]==0 and rnd(q//10,(y+q//17)//2,b.seed,41)<(.05 if east else .4) and rnd(x,y,z)<.93: put(x,y,z,'flowers' if rnd(q//3,y,8)<.12 else green(x,y,z))
+    flat=np.zeros(b.M.shape,bool); g=ndimage.gaussian_filter(b.M.astype(float),4); gx,gz=np.gradient(g); flat=np.maximum(abs(gx),abs(gz))>.985*np.hypot(gx,gz)+1e-9
+    other=np.isin(G,WOODS); other=ndimage.binary_dilation(other,np.ones((3,3,3)))                      # boards of the belts below: keep a dark gap to them
+    qs=np.arange(0,int(b.P)+1); hy=np.floor(b.low(qs)+.5).astype(int); step=[int(q) for q in qs[1:] if hy[q]!=hy[q-1]]              # where the belt climbs one block
+    for i in range(0,int(b.h)+1,2):
+        cut=[0]+[max(1,q+int(rnd(b.seed,i,q,2)*5)-2) for q in step]+[int(b.P)+1]; cut=sorted(set(cut)); seg=[]
+        for p,q in zip(cut,cut[1:]):
+            m=int(np.median(hy[p:q]))
+            while q-p>30: l=13+int(rnd(b.seed,i,p,3)*15); seg.append((p,p+l,m)); p+=l
+            seg.append((p,q,m))
+        for p,q,m in seg:
+            y=m+i; k=WOOD(rnd(b.seed,i,p,6)); ring=int(rnd(b.seed,i,p,5)<.2); e=1 if rnd(b.seed,i,p,9)<.35 and q-p>8 else 0
+            cells=[(x,z) for x,z in C[ring] if p<=b.q[x,z]<q-e]
+            lip=len({b.f[c] for c in cells})==1 and all(flat[c] for c in cells) and rnd(b.seed,i,p,4)<.7                  # slim boards only on the straight sides; curves are full boards, no teeth
+            bad=lambda y: [other[x,y,z] or any(G[x,yy,z] in WOODS for yy in(y-1,y,y+1)) for x,z in cells]
+            if not cells: continue
+            y=min((y,y-1,y+1),key=lambda t: sum(bad(t))+(.35*len(cells) if t!=y else 0)); ok=[c for c,v in zip(cells,bad(y)) if not v]        # where two belts meet a board moves by one block ...
+            if len(ok)<8 and len(ok)<len(cells): continue                                             # ... and no stumps are left
+            for x,z in ok:
+                put(x,y,z,('lip_sand' if k=='sandstone' else 'lip_birch')+str(b.f[x,z]) if lip else k)
+    for x,z in C[0]:                                                                                 # one trough = one kind of plant over its whole length
+        lo,hi=H(x,z); q=int(b.q[x,z]); east=b.f[x,z]==2
+        for y in range(lo+1,hi+1):
+            t=(q+7*y)//17
+            if G[x,y,z]==0 and G[x,y-1,z] in WOODS and rnd(t,y-lo,b.seed,41)<((.3 if y==hi else .14) if east else .6): put(x,y,z,'flowers' if rnd(t,b.seed,8)<.3 else 'leaves' if rnd(t,b.seed,9)<.6 else 'mangrove_leaves')
     for x,z in np.argwhere((b.D>=2)&(b.D<11)):
         lo,hi=int(round(b.H[x,z])),int(round(b.H[x,z]+b.h))
         if b.D[x,z]>2: put(x,lo+1,z,'gray_concrete')
-        put(x,hi-1,z,'smooth_stone')
-        if b.D[x,z]==2: put(x,hi,z,'light_gray_pane' if int(b.q[x,z])%8 else 'post_gray',False)
+        put(x,hi-1,z,'light_gray_concrete')
+        if b.D[x,z]==2: put(x,hi,z,'gray_pane',False)
+        elif b.D[x,z]==3 and rnd(int(b.q[x,z])//11,b.seed,42)<.5: put(x,hi,z,'flowers' if rnd(int(b.q[x,z])//11,b.seed,43)<.4 else 'leaves',False)
 B1=Belt(42.5,32,-7,0,11.6,5.2,1.6,-.3,12,-2); B2=Belt(45,34,2,3,18.4,5,-3.9,.4,13,1); B3=Belt(43,35,3,4,29.2,4.8,-3.8,.4,14,3); B5=Belt(43.5,35.5,3,4.5,32.4,4.6,0,0,16,4); B4=Belt(34,22,1,-10,38.,6,0,0,15,0,2.8)
-BELTS=(B1,B2,B3,B5,B4)
+BELTS=(B1,B2,B5,B3,B4)
 def level(y): return B1 if y<20 else B2 if y<30 else B5 if y<37 else B4
 FL=[7,13,19,24,31,36,43]
 def glazing():
@@ -115,28 +123,27 @@ def roofs():
     for yy in range(y+1,y+7): [put(55+a,yy,z0+4+c,'black_concrete') for a in(0,1) for c in(0,1)]
     for x in (62,96,99): [put(x,yy,z0-6,'chain_y') for yy in range(y+1,y+10)]
     for x,z in ((90,z0-8),(82,z0-9),(94,z0-3)): put(x,y+1,z,'trunk'); put(x,y+2,z,'trunk'); put(x,y+3,z,'trunk'); put(x+1,y+3,z,'leaves'); put(x,y+4,z,'leaves')
-def line(x0,x1,z,top0,top1,n,seed,out=-1):
-    """the same boards in a straight run along walkways and stairs; top0, top1: height of the upper board at both ends"""
-    T=lambda x: top0+(top1-top0)*min(max((x-x0)/(x1-x0),0),1)
+def line(x0,x1,z,top,n,seed,out=-1):
+    """the same boards in a level run along the walkways; top: height of the upper board"""
     for x in range(x0,x1):
-        t=int(math.floor(T(x)+.5))
-        for y in range(max(t-n+1,1),t+1): put(x,y,z-out,(green(x,y,z) if rnd(x//8,y//2,seed)<.25 else 'black_concrete' if y%2 else 'polished_deepslate'),False)
-        if rnd(x//6,seed,3)<.6: put(x,t+1,z-out,green(x,t,z) if rnd(x,seed)<.6 else 'flowers',False)
-    for i in range(n):
-        main=i%2==0; q=x0-rnd(seed,i)*14; j=0
-        while q<x1:
-            ln=9+rnd(seed,i,j,2)*14; mid=min(max(q+ln/2,x0),x1); y=int(math.floor(T(mid)-i+.5)); v=rnd(seed,i,j,3); k=WOOD(rnd(seed,i,j,4)); f=3 if out>0 else 2
-            for x in range(max(int(q),x0),min(int(q+ln-(1 if v<.5 else 0)),x1)):
-                zz=z+(out if v>.7 and main else 0)
-                if y>0 and (v>.05 if main else v>.6) and G[x,y-1,zz] not in WOODS and G[x,min(y+1,Y-1),zz] not in WOODS: put(x,y,zz,'plate_birch' if not main else k if v>.4 or k=='oak_planks' else ('lip_sand' if k=='sandstone' else 'lip_birch')+str(f))
+        for y in range(max(top-n+1,1),top+1): put(x,y,z-out,'black_concrete',False)
+    for i in range(0,n,2):
+        q=x0-rnd(seed,i)*14; j=0; y=top-i
+        while q<x1 and y>0:
+            ln=13+rnd(seed,i,j,2)*15; k=WOOD(rnd(seed,i,j,4)); lip=rnd(seed,i,j,3)<.6
+            for x in range(max(int(q),x0),min(int(q+ln-1),x1)): put(x,y,z,(('lip_sand' if k=='sandstone' else 'lip_birch')+str(3 if out>0 else 2)) if lip else k)
             q+=ln; j+=1
+        for x in range(x0,x1):
+            t=(x+5*i)//15
+            if y>1: put(x,y-1,z,'black_concrete')
+            if y>1 and rnd(t,i,seed)<.45: put(x,y-1,z,'flowers' if rnd(t,seed,8)<.3 else 'leaves')
 def site():
-    lay(0,np.ones((X,Z),bool),'smooth_stone')
+    lay(0,np.ones((X,Z),bool),'stone'); lay(0,(XI%8==0)|(ZI%8==0),'polished_andesite')
     for a,b in ((0,8),(Z-7,Z)):
         lay(0,(ZZ>a)&(ZZ<b),'gray_concrete')
         for x in range(X):
             if x%8<4: put(x,0,(a+b)//2,'white_concrete')
-    ZN=CZ+2; lawn=(np.hypot((XX+4)/30,(ZZ-ZN)/27)<1); pave=(XX<44)&(ZZ>EDGE+10)&(ZZ<CZ+34); lay(0,pave,'polished_diorite'); lay(0,pave&(XI%5==0)&(ZI%3==0),'smooth_stone'); lay(0,lawn,'grass_block'); lay(0,di(lawn,1)&~lawn,'stone')
+    ZN=CZ+2; lawn=(np.hypot((XX+4)/30,(ZZ-ZN)/27)<1); pave=(XX<44)&(ZZ>EDGE+10)&(ZZ<CZ+34); lay(0,pave,'polished_diorite'); lay(0,pave&(XI%5==0)&(ZI%3==0),'smooth_stone'); lay(0,lawn,'grass_block'); lay(0,di(lawn,1)&~lawn,'smooth_stone')
     for x,z in np.argwhere(lawn):
         if rnd(x,z,7)<.07: put(x,1,z,'tuft')
     for x,z in ((3,ZN+17),(12,ZN+22),(20,ZN+18),(4,ZN-20)): tree(x,1,z,4)
@@ -148,34 +155,51 @@ def site():
             put(x,0,z,'grass_block')
             if rnd(x//5,z,2)<.75: put(x,1,z,'flowers' if rnd(x//5,3)<.4 else green(x,1,z),False)
     inner=er(B1.M,4); ap=(XX>22)&(ZZ>EDGE)&(ZZ<CZ+10)&~((XX<34)&(ZZ>EDGE+16)); ap|=di(B1.M,3)|(XX>100)&(ZZ>EDGE)&(ZZ<CZ+16); nw=(XX<62)&(ZZ>CZ+24)&(ZZ<CZ+36); ap|=nw
-    lay(DECK-1,ap,'smooth_stone'); D=ap&~inner; lay(DECK,D,'smooth_stone'); lay(DECK,D&((XI%6==0)|(ZI%6==0)),'polished_andesite')
+    lay(DECK-1,ap,'light_gray_concrete'); D=ap&~inner; lay(DECK,D,'stone'); lay(DECK,D&(XI%6==0),'polished_andesite')
     e=ap&~er(ap,1)&(XX<X-1)&(XX>1)
-    for x,z in np.argwhere(e): put(x,DECK,z,'quartz'); put(x,DECK+1,z,'light_gray_pane' if (x+z)%7 else 'post_gray',False)
+    for x,z in np.argwhere(e): put(x,DECK,z,'quartz'); put(x,DECK+1,z,'gray_pane',False)
     for x in range(30,156,12):                                                                       # columns under the promenade, dark shop fronts behind
         for z in (EDGE+3,EDGE+11): [put(x+a,y,z+c,'light_gray_concrete') for a in(0,1) for c in(0,1) for y in range(1,DECK-1)]
     for x in range(118,156): [put(x,y,EDGE+17,'gray_glass' if x%4 else 'black_concrete') for y in range(1,DECK-1)]
-    line(22,156,EDGE,5.6,8.6,6,61); line(108,156,CZ+16,8,8,4,63,1); line(2,62,CZ+36,8,8,4,64,1); line(2,24,CZ+24,8,8,3,65)
-    for i in range(20):                                                                              # stairs from the promenade down to the park, boards sweeping along them
-        x=22-i; h=DECK-(i+1)//3
-        for z in range(EDGE+2,EDGE+10):
-            for y in range(1,h): put(x,y,z,'smooth_stone')
-            if h>0: put(x,h,z,'smooth_stone'); [put(x,y,z,None) for y in range(h+1,DECK+3)]
-        if h>0: put(x,h+1,EDGE+6,'post_gray'); 
-        for z in range(EDGE+10,EDGE+13+(20-i)//4):                                                     # planted slope beside the stairs
-            for y in range(1,h+1): put(x,y,z,'polished_deepslate' if z==EDGE+10 else 'moss_block')
-            if h>0: put(x,h+1,z,'flowers' if rnd(x//2,z)<.3 else green(x,h,z),False)
-    line(1,24,EDGE,1.4,8.2,5,62)
-    for x in (17,18,19,20):                                                                          # glass lift
-        for z in range(EDGE+13,EDGE+17):
-            for y in range(1,12): put(x,y,z,'light_gray_glass' if not(x in(17,20) and z in(EDGE+13,EDGE+16)) else 'gray_concrete') if x in(17,20) or z in(EDGE+13,EDGE+16) else put(x,y,z,None)
+    line(23,156,EDGE,8,7,61); line(108,156,CZ+16,8,5,63,1); line(2,62,CZ+36,8,5,64,1); line(2,24,CZ+24,8,5,65)
+    # stairs from the promenade to the park: real treads, one landing, parapets of staggered boards that run on from the promenade edge
+    T={22:7,21:6,20:5,15:4,14:3,13:2,12:1}; top=lambda x: 7 if x>22 else T.get(x,4 if 15<x<20 else 0); A,B=EDGE+2,EDGE+10
+    for x in range(11,24):
+        h=top(x)
+        for z in range(A,B):
+            for y in range(h+1,DECK+4): put(x,y,z,None)
+            for y in range(1,h): put(x,y,z,'stone')
+            if h: put(x,h,z,'qst_gray0' if x in T else 'polished_andesite')
+    for z,o in ((EDGE,-1),(EDGE+1,0),(B,0),(B+1,1)):                                                  # both cheeks: black core inside, boards on the outside
+        for x in range(8,24):
+            h=top(x)+2
+            for y in range(1,DECK+4): put(x,y,z,None)
+            for y in range(1,h): put(x,y,z,'black_concrete' if o==0 else None)
+            if o==0 and x>9: put(x,h,z,'leaves' if (x//5)%2 else 'flowers')
+    for z in (EDGE,B+1):
+        for y,a,b,k in ((8,18,24,'birch_planks'),(6,14,24,'sandstone'),(4,11,22,'birch_planks'),(2,8,17,'sandstone'),(2,18,24,'birch_planks')):
+            for x in range(a,b): put(x,y,z,k)
+        for y,a,b in ((5,15,23),(3,12,22),(1,10,20)):
+            for x in range(a,b): put(x,y,z,'black_concrete')
+    for x in range(19,23):                                                                           # glass lift, its door level with the promenade
+        for z in range(B+3,B+8):
+            c=x in(19,22) and z in(B+3,B+7)
+            for y in range(1,12): put(x,y,z,'gray_concrete' if c or (y in(6,7) and (x in(19,22) or z in(B+3,B+7))) else 'light_gray_glass' if x in(19,22) or z in(B+3,B+7) else None)
             put(x,12,z,'gray_concrete')
+    for z in range(B+4,B+7):
+        for y in (DECK+1,DECK+2): put(22,y,z,None); put(23,y,z,None); put(19,y-DECK,z,None)
+        for x in (20,21): put(x,DECK,z,'gray_concrete')
+    for x in range(9,19):                                                                            # bed between stairs and lift
+        for z in range(B+2,B+7):
+            if x+z-B<20 and (x>10 or z<B+5): put(x,1,z,'quartz' if x==9 or z==B+6 else 'grass_block'); (z<B+6 and x>9) and put(x,2,z,'flowers' if rnd(x//3,z//2,7)<.35 else 'leaves')
+    for x in (12,16): tree(x,2,B+4,3,None,2)
     P=CZ+4                                                                                           # approach from the south: glass roof on white frames, young trees
     lay(DECK,(XX>112)&(abs(ZZ-P+1)<.6),'white_concrete')
     for z0,z1 in ((P-22,P-14),(P+9,P+13)):
         for x in range(120,156):
             for z in range(z0,z1):
                 edge=z in(z0,z1-1) or x in(120,155); put(x,DECK+1,z,'quartz' if edge else 'grass_block')
-                if not edge and rnd(x,z,6)<.55: put(x,DECK+2,z,('leaves','fern','tuft')[int(rnd(x,z,4)*3)])
+                if not edge and rnd(x,z,6)<.8: put(x,DECK+2,z,('leaves','flowers','leaves')[int(rnd(x,z,4)*3)])
         for x in range(123,154,4): sapling(x,DECK+2,z0+2+int(rnd(x,z0)*(z1-z0-4)),4+int(rnd(x)*2))
     for x0,x1,z0,z1 in ((112,131,EDGE+5,EDGE+13),(134,154,EDGE+5,EDGE+15)):
         for x in range(x0,x1):
