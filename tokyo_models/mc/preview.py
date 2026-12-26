@@ -94,12 +94,12 @@ me=bpy.data.meshes.new('vox'); me.vertices.add(len(V)); me.vertices.foreach_set(
 me.loops.add(len(F)); me.loops.foreach_set('vertex_index',F); me.polygons.add(len(Q)); me.polygons.foreach_set('loop_start',np.arange(0,len(F),4)); me.polygons.foreach_set('loop_total',np.full(len(Q),4))
 me.uv_layers.new(name='uv').data.foreach_set('uv',U.ravel())
 me.color_attributes.new('lit','FLOAT_COLOR','CORNER').data.foreach_set('color',np.repeat(C[:,None],4,1).ravel())
-TINT={'oak_leaves':(119,171,47),'dark_oak_leaves':(119,171,47),'mangrove_leaves':(146,193,71),'short_grass':(145,189,89),'fern':(145,189,89),'grass_block':(255,)*3}   # plains
+TINT={'oak_leaves':(119,171,47),'dark_oak_leaves':(119,171,47),'mangrove_leaves':(146,193,71),'short_grass':(145,189,89),'fern':(145,189,89),'grass_block':(255,)*3,'water':(68,175,245)}   # plains
 def texture(n):
     f=glob.glob(f'{TEX}/{n}.png')+glob.glob(f'{TEX}/{n}.tga')
     a=np.asarray(Image.open(f[0]).convert('RGBA')).astype(np.float32)/255 if f else np.ones((16,16,4),np.float32)*np.array([*[v/255 for v in next(b[3] for b in fc.B.values() if b[0]==n.removesuffix('_edge'))],1],np.float32)
     a=a[:a.shape[1]].copy(); a[...,:3]*=np.array(TINT.get(n,(255,)*3))/255
-    if n.endswith('leaves') or n in TINT: a[...,3]=1. if n=='grass_block' else a[...,3]>.5
+    if n.endswith('leaves') or n in TINT: a[...,3]=1. if n in('grass_block','water') else a[...,3]>.5
     im=bpy.data.images.new(n,a.shape[1],a.shape[0],alpha=True,float_buffer=True); im.colorspace_settings.name='Non-Color'; im.alpha_mode='CHANNEL_PACKED'; im.pixels.foreach_set(a[::-1].ravel()); im.update(); return im
 def material(n,scale=None):
     m=bpy.data.materials.new(n); m.use_nodes=True; nt=m.node_tree; nt.nodes.clear(); N=nt.nodes.new; L=nt.links.new
