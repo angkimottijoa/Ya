@@ -104,3 +104,36 @@ UI = [
     ("scripts/vchest.js", 'async function buyPage(p, back) {', 'export async function buyPage(p, back) {', 1),
     ("scripts/vchest.js", 'globalThis.__rpgVChest = { open,', 'globalThis.__rpgVChest = { canStore, buyPage, open,', 1),
 ] + UI
+# each line in its own place (uikit.js PLACE), the pictures and the numbers of Bladework's arms, the great map
+MMAP = "scripts/minimap/main.js"
+UI += [
+    (U, 'const f = new ActionFormData().title(`[RPG:', 'const f = new KIT.Laid().title(`[RPG:', 1),
+    (R, 'const f = new ActionFormData().title(', 'const f = new KIT.Laid().title(', 1),
+    (F, '    const f = new UI.ActionFormData();\n    const rpg = typeof this.t === "string" && this.t.startsWith("[RPG:");', '    const rpg = typeof this.t === "string" && this.t.startsWith("[RPG:"), f = new KIT.Laid();', 1),
+    ("scripts/itemdb.js", '  if (ns !== "minecraft") return `textures/items/${name}`;', '  if (ns === "bw") return `textures/items/bw_${name}`;\n  if (ns !== "minecraft") return `textures/items/${name}`;', 1),
+    ("scripts/itemdb.js", '  const s = short(id);\n  let m;\n  if ((m = s.match(/^(\\w+?)_sword$/)))', '  const s = short(id);\n  let m;\n  if (String(id).startsWith("bw:")) return s === "combat_codex" ? null : { kind: /spear/.test(s) ? "창" : /dagger/.test(s) ? "단검" : /greatsword/.test(s) ? "대검" : "한손검", atk: BW_ATK[s] ?? 8 };\n  if ((m = s.match(/^(\\w+?)_sword$/)))', 1),
+    ("scripts/itemdb.js", 'const ARMOR_PART = {', 'const BW_ATK = { azure_spear: 9, storm_blade: 9, ember_dagger: 5, frost_greatsword: 10, iron_dagger: 4, iron_spear: 7 };\nconst ARMOR_PART = {', 1),
+    # the menu's first window: the things to do, large, and what one is; the bag is the game's own (what one carries, thing by thing, is a window behind it)
+    (M, '{ id: "home", name: "인벤토리", icon: "home", open: (p) => openHome(p) },', '{ id: "home", name: "메뉴", icon: "home", open: (p) => openHome(p) },', 1),
+    (M, '  { id: "profile", name: "내 정보"', '  { id: "bag", name: "아이템 정보", icon: "armor", open: (p) => openHome(p, "bag") },\n  { id: "profile", name: "내 정보"', 1),
+    (M, 'const scr = new Screen("L", box ? `가상 상자 ${box.page}번 (${n}/27)` : "인벤토리"); let kept = false;', 'const hub = !box && pick === null, scr = new Screen("L", box ? `가상 상자 ${box.page}번 (${n}/27)` : hub ? "메뉴" : "아이템 정보"); let kept = false;', 1),
+    (M, 'scr.uiMarker = `[HOME][BT]${box ? "[VC][PICK]" : sel ? "[PICK]" : ""}`;', 'scr.uiMarker = `[HOME][BT]${box ? "[VC][PICK]" : sel ? "[PICK]" : hub ? "[HUB]" : ""}`;', 1),
+    (M, '  for (let k = 0; k < 36; k++) {\n    const i = k < 27', '  if (hub) { for (const s of SECTIONS) if (s.id !== "home") scr.item(s.name, ICON(s.icon), () => s.open(p)); if (isAdmin(p)) scr.item("제작자 도구", ICON("admin"), () => openAdmin(p)); chips(scr, p, true); }\n  else for (let k = 0; k < 36; k++) {\n    const i = k < 27', 1),
+    (M, 'return openHome(p, it ? `i${i}` : null); }, sel', 'return openHome(p, it ? `i${i}` : "bag"); }, sel', 1),
+    (M, '  chrome(scr, p, box ? "vchest" : "home");', '  if (!hub) chrome(scr, p, box ? "vchest" : "bag");', 1),
+    (M, "  else scr.tabs.splice(3, 0, { text: \"정리하기\"", "  else if (!hub) scr.tabs.splice(4, 0, { text: \"정리하기\"", 1),
+    (M, 'fn: () => { tidyBag(p); return openHome(p); }', 'fn: () => { tidyBag(p); return openHome(p, "bag"); }', 1),
+    (M, '  if (!box) HOME_GEAR.forEach(', '  if (!box && !hub) HOME_GEAR.forEach(', 1), (M, '  if (!box) scr.raw("[HJ]"', '  if (!box && !hub) scr.raw("[HJ]"', 1),
+    (M, ': () => openHome(p, it ? key : null);', ': () => openHome(p, it ? key : "bag");', 1), (M, 'scr.tab("돌아가기", ICON("back"), () => openHome(p)); }', 'scr.tab("돌아가기", ICON("back"), () => openHome(p, "bag")); }', 1),
+    (M, 'scr.reopen = () => openHome(p, sel?.key);', 'scr.reopen = () => openHome(p, hub ? null : sel?.key ?? "bag");', 1), (M, 'return openHome(p, selKey ?? null); }', 'return openHome(p, selKey ?? "bag"); }', 1),
+    (M, 'if (!it) return openHome(p); eq.set', 'if (!it) return openHome(p, "bag"); eq.set', 1), (M, 'if (!it || fixed(it)) return openHome(p);', 'if (!it || fixed(it)) return openHome(p, "bag");', 1),
+    (M, '  scr.raw("[HOME_SETTINGS]"', '  if (hub) scr.raw("[HOME_SETTINGS]"', 1),      # (elsewhere the arrow back stands there)
+    # the map: + draws nearer, - shows more; sneaking draws nearer step by step and begins again at the widest; jumping shows more
+    (MMAP, '    const next = Math.max(0, world.zoom - 1);\n    if (next === world.zoom) return true;', '    const next = Math.min(WORLD_ZOOMS.length - 1, world.zoom + 1);\n    if (next === world.zoom) return true;', 1),
+    (MMAP, '    const next = Math.min(WORLD_ZOOMS.length - 1, world.zoom + 1);\n    if (next !== world.zoom) {', '    const next = Math.max(0, world.zoom - 1);\n    if (next !== world.zoom) {', 1),
+    (MMAP, 'function worldGrid(world) {', 'function sneakZoom(world) {\n    if (tick - world.opened < 5 || tick - (world.nearTick ?? -99) < 4) return;\n    world.nearTick = tick; world.zoom = world.zoom > 0 ? world.zoom - 1 : WORLD_ZOOMS.length - 1; world.targetTick = -100; world.sendTick = -100;\n}\n\nfunction worldGrid(world) {', 1),
+    (MMAP, '    if (sneaking && !world.sneakWas) {\n        world.sneakCounts = true;\n        world.sneakUsed = false;\n    } else if (!sneaking && world.sneakWas) {\n        world.sneakCounts = false;\n    }', '    if (sneaking && !world.sneakWas) {\n        world.sneakCounts = true;\n        world.sneakUsed = false;\n        world.sneakTick = tick; sneakZoom(world);\n    } else if (!sneaking && world.sneakWas) {\n        world.sneakCounts = false;\n        // (on a touch screen one tap turns sneaking on and the next turns it off: each is a step)\n        let touch = false; try { touch = player.inputInfo?.lastInputModeUsed === "Touch"; } catch {}\n        if (touch && tick - (world.sneakTick ?? tick) > 8) sneakZoom(world);\n    }', 1),
+    (MMAP, '        if (button !== server.InputButton?.Jump) return;\n        const state = states.get(player.id);\n        if (!state?.world) return;', '        const state = states.get(player.id);\n        if (!state?.world) return;\n        if (button === server.InputButton?.Sneak && newButtonState === server.ButtonState?.Pressed) { sneakZoom(state.world); return; }\n        if (button !== server.InputButton?.Jump) return;', 1),
+    (MMAP, '    if (player.isSneaking && (world.sneakCounts || !world.sneakWas)) {', '    if (button !== "jump" && player.isSneaking && (world.sneakCounts || !world.sneakWas)) {', 1),
+    (MMAP, ' m   Sneak + Use: ${state.goal?.id === target.id ? "stop guide" : "guide"}`', ' m`', 1),
+]

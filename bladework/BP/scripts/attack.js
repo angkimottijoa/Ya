@@ -94,7 +94,7 @@ function findTargets(player, hit, far = false, aim = null) {
   const loc = player.location, dir = aim ?? facing(player);
   const cos = Math.cos((hit.arc / 2) * Math.PI / 180);
   let found;
-  try { found = player.dimension.getEntities({ location: loc, maxDistance: hit.range + 9 }); } catch { return []; }
+  try { found = player.dimension.getEntities({ location: loc, maxDistance: hit.range + 9, excludeFamilies: ["bw_effect"] }); } catch { return []; }
   const pvp = pvpAllowed(), out = [];
   for (const e of found) {
     if (e.id === player.id || !alive(e) || !health(e)) continue;
@@ -118,7 +118,7 @@ function findTargets(player, hit, far = false, aim = null) {
 /** Foes around any point (the same rules as a sweep): what elemental effects may touch. */
 function foesNear(player, loc, radius) {
   let found;
-  try { found = player.dimension.getEntities({ location: loc, maxDistance: radius }); } catch { return []; }
+  try { found = player.dimension.getEntities({ location: loc, maxDistance: radius, excludeFamilies: ["bw_effect"] }); } catch { return []; }
   const pvp = pvpAllowed();
   return found.filter(e => e.id !== player.id && alive(e) && !!health(e) && (e.typeId !== "minecraft:player" || pvp) && !SWEEP_SAFE.has(e.typeId) && !isTamed(e)
     && Math.abs(e.location.y - loc.y) <= 3);
@@ -400,7 +400,7 @@ function drawArc(player, st, cur, s, theme, o) {
   if (cur.w.el) {                                 // an elemental blade leaves more than a coloured stroke
     const f0 = unit(s.from), k0 = dot(f0, axis), start = unit([f0[0] - axis[0] * k0, f0[1] - axis[1] * k0, f0[2] - axis[2] * k0]);
     elementArc(dim, cur.w.el, centre, world(start), world(cross(axis, start)), s.r * big, s.s, big > 1, o.y, cur.step ?? 0);
-    if (cur.w.el === "storm" || cur.w.el === "azure") crackle(dim, centre, s.r * big, big > 1 ? 14 : cur.w.el === "azure" ? 6 : 9, cur.w.el === "storm" ? player : null);          // and it keeps crackling there
+    if (cur.w.el === "storm" || cur.w.el === "azure") crackle(dim, centre, s.r * big, big > 1 ? 14 : cur.w.el === "azure" ? 4 : 9, cur.w.el === "storm" ? player : null);          // and it keeps crackling there
   }
   if (mode !== 1 || cur.w.el) {                              // (an elemental blade's cut is its picture, whatever the setting)
     const life = (s.s > 300 ? 6 : 3) / 20 + 0.2;

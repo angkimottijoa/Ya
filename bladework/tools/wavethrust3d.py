@@ -26,11 +26,12 @@ def model():
     return m
 def moves():
     """It shoots out, front first, and the rest after it; it rears as it goes, and at its end opens, and breaks."""
+    # (low at the wielder's end: it stood before their eyes)
     T = np.arange(0, GONE + 0.05, 1 / 30); G = dict(T=T, pos={}, rot={}, sc={}); far = lambda t: 8.2 * (1 - (1 - np.clip(t / 0.30, 0, 1)) ** 2.6) + 1.3 * np.clip(t - 0.2, 0, 1); f = far(T); L = np.minimum(f + 0.15, LEN * (1 - 0.18 * ss((T - 0.36) / 0.3)))
     for n, lag in (("a", 0.0), ("b", 0.5)):
         for i in range(J):
             u = i / J; z = f - L * u; rise = ss((T - 0.02 - 0.05 * u) / 0.16); open_ = 1 + 0.55 * ss((T - 0.26) / 0.36) * (1 - 0.45 * u); beat = 1 + 0.09 * np.sin(TAU * (T * 3.4 - u * 1.6) + lag); G["pos"][f"{n}{i}"] = np.stack([0 * T, -0.35 * ss((T - 0.36) / 0.3), z], 1) * W.SEE * W.U; G["rot"][f"{n}{i}"] = np.zeros((len(T), 3))
-            G["sc"][f"{n}{i}"] = np.stack([(0.25 + 0.75 * rise) * open_, (0.18 + 0.82 * rise) * beat * (1 - 0.34 * ss((T - 0.34) / 0.3)), L / LEN * 1.02], 1)
+            G["sc"][f"{n}{i}"] = np.stack([(0.25 + 0.75 * rise) * open_ * (1.05 - 0.2 * ss((u - 0.5) / 0.5)), (0.18 + 0.82 * rise) * beat * (1 - 0.34 * ss((T - 0.34) / 0.3)) * (1.12 - 0.62 * ss((u - 0.45) / 0.5)), L / LEN * 1.02], 1)
     return G
 def write(rp, bp, name="wave_thrust"):
     load = lambda *p: open(os.path.join(*p), encoding="utf-8").read(); save = lambda o, *p, **k: json.dump(o, open(os.path.join(*p), "w", encoding="utf-8"), ensure_ascii=False, **k); tight = dict(separators=(",", ":"))

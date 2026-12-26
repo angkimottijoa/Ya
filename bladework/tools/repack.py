@@ -12,6 +12,8 @@ for pack in ("BP", "RP"):
     json.dump(m, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     for l in ("en_US", "ko_KR"):
         f = os.path.join(ROOT, pack, "texts", l + ".lang"); t = open(f, encoding="utf-8").read(); open(f, "w", encoding="utf-8").write(t.replace(old, LABEL))
+safe = open(os.path.join(ROOT, "BP/scripts/config.js"), encoding="utf-8").read(); own = [json.load(open(os.path.join(ROOT, "BP/entities", f)))["minecraft:entity"] for f in os.listdir(os.path.join(ROOT, "BP/entities"))]      # (no blow may ever strike a picture of its own: the thrust once killed its wave)
+bare = [e["description"]["identifier"] for e in own if "bw_effect" in e["components"].get("minecraft:type_family", {}).get("family", []) and f'"{e["description"]["identifier"]}"' not in safe]; assert not bare, bare
 dist = os.path.join(ROOT, "dist"); [os.remove(os.path.join(dist, f)) for f in os.listdir(dist) if f.startswith("Bladework_v")]
 with zipfile.ZipFile(os.path.join(dist, f"Bladework_{LABEL}.mcaddon"), "w", zipfile.ZIP_DEFLATED) as z:
     for pack in ("BP", "RP"):
