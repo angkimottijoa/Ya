@@ -260,10 +260,10 @@ export function apex(player, help, base) {
 /**
  * ⑤ 일격 (The One Blow; the art modifier + jump, v6.41): everything on one stroke. Night closes over the field like two lids (bw:blow_night); behind the wielder the White Tiger stands up on its hind legs, twenty
  * blocks of it (bw:tiger_blow, tools/tigerblow3d.py); it raises its paw as they raise the axe; not a sound; and axe and paw come down as one. The ground goes in under it, the rock comes up and splits, one after
- * another (bw:blow_ground, tools/blow3d.py); four claws tear the night open, the cracks run out from them, and with the roar the whole of the sky breaks and falls. One blow, one number, and none greater.
+ * another (bw:blow_ground, tools/oneblow3d.py); four claws tear the night open, the cracks run out from them, and with the roar the whole of the sky breaks and falls. One blow, one number, and none greater.
  */
-const BLOW = { tiger: 14, hush: 40, side: 48, hit: 52, front: 55, claws: [56, 58, 60, 62], cracks: [64, 66, 69, 72], roar: 74, burst: 76, free: 68, home: 98 };      // (ticks; the paw lands at `hit`: tigerblow3d.py LAND, blow3d.py HIT, STAGE, NIGHT)
-const SPLITS = [3, 5, 6, 8, 9, 12, 13, 14, 16, 18];                      // (ticks after the blow that the rocks go: blow3d.py ROCKS)
+const BLOW = { tiger: 14, hush: 40, side: 48, hit: 52, front: 55, claws: [56, 58, 60, 62], cracks: [64, 66, 69, 72], roar: 74, burst: 76, free: 68, home: 98 };      // (ticks; the paw lands at `hit`: tigerblow3d.py LAND, oneblow3d.py HIT, STAGE, NIGHT)
+const SPLITS = [3, 5, 6, 8, 9, 12, 13, 14, 16, 18];                      // (ticks after the blow that the rocks go: oneblow3d.py ROCKS)
 export function oneBlow(player, st, help, base) {
   const dim = player.dimension, f = { ...facing(player), y: 0 }, r = { ...rightOf(f), y: 0 }, o = { ...player.location }, t0 = system.currentTick, on = fn => () => { if (alive(player) && player.dimension.id === dim.id) fn(); };
   let room_ = 11; for (let k = 2; k <= 11; k++) if (solidAt(dim, { x: o.x + f.x * k, y: o.y + 2.5, z: o.z + f.z * k })) { room_ = Math.max(4, k - 1); break; }
