@@ -23,57 +23,65 @@ class Belt:
         s.H=s.low(s.q); s.D=np.full(s.M.shape,99); m=di(s.M,1)
         for d in range(-1,12): e_=er(m,1); s.D[m&~e_]=d; m=e_
     def low(s,q): return s.y0+s.ts*np.clip(np.interp(q,s.L,s.px),-1,1)+s.te*np.clip(np.interp(q,s.L,s.pz),-1,1)
-WOOD=lambda v: 'sandstone' if v<.45 else 'birch_planks'
-WOODS=[ID[k] for k in ID if k in('birch_planks','sandstone','oak_planks') or k.startswith('lip_')]
+OCC=np.zeros((X,2*Y+4,Z),bool)                                                                       # where boards are, in half blocks
+def wood(v): return 'birch' if v<.48 else 'sand' if v<.93 else 'oak'
+def piece(kind,m,t,f):
+    """block for a board at half level t: slab, full block, thin trapdoor or stairs with a lip; and the half levels it fills"""
+    if kind=='full' and t%2==0: return {'birch':'birch_planks','sand':'sandstone','oak':'oak_planks'}[m],2
+    if kind=='lip' and t%2==0 and m!='oak': return f'lip_{m}{f}',2
+    if kind=='thin' and m!='sand': return f'plate_{m}'+('' if t%2 else '_low'),1
+    return f'half_{m}_'+('top' if t%2 else 'bottom'),1
+def board(cells,T,kind,m,F,other=None):
+    """cells of one board with their half levels; a free half block stays above and below every board"""
+    if kind in('full','lip'): T=[int(np.median(T))//2*2]*len(cells)                                   # thick boards are short and level
+    if kind=='thin': T=[int(np.median(T))]*len(cells)
+    P=[piece(kind,m,t,F[c]) for c,t in zip(cells,T)]
+    def free(d): return [t+d>1 and not OCC[x,t+d-1:t+d+n+1,z].any() and not(other is not None and other[x,t+d-1:t+d+n+1,z].any()) for (x,z),t,(k,n) in zip(cells,T,P)]
+    ds=(0,) if kind!='half' or other is None else (0,1,-1); d=max(ds,key=lambda d: sum(free(d))-(.3*len(cells) if d else 0)); ok=free(d)
+    if sum(ok)<min(6,len(cells)): return
+    for (x,z),t,o in zip(cells,T,ok):
+        if o: k,n=piece(kind,m,t+d,F[x,z]); put(x,(t+d)//2,z,k); OCC[x,t+d:t+d+n,z]=True
+BACK=('black_concrete','black_concrete','black_concrete','leaves','dark_fence','flowers','mangrove_leaves','dark_oak_planks','leaves','black_concrete')
 def boards(b):
-    """long pale boards, two metres apart, on a calm black recess; between them long planted troughs"""
+    """boards half a metre high that climb with the belt in half steps; between them black air, planted troughs, dark rails"""
     H=lambda x,z:(int(round(b.H[x,z])),int(round(b.H[x,z]+b.h)))
-    for x,z in np.argwhere((b.D>=0)&(b.D<=2)):
-        lo,hi=H(x,z); d=b.D[x,z]
-        if d: [put(x,y,z,'black_concrete') for y in range(lo,hi)]
+    for x,z in np.argwhere((b.D>=1)&(b.D<=2)):
+        lo,hi=H(x,z); q=int(b.q[x,z])
+        for y in range(lo,hi):
+            v=rnd((q+9*y)//15,y-lo,b.seed,41); k=BACK[int(v*(5 if b.f[x,z]==2 and v<.75 else 10))]              # the railway front is darker, the ends are greener
+            put(x,y,z,k if b.D[x,z]==1 else 'black_concrete')
     C={0:np.argwhere(b.D==0),1:np.argwhere(b.D==-1)}
-    flat=np.zeros(b.M.shape,bool); g=ndimage.gaussian_filter(b.M.astype(float),4); gx,gz=np.gradient(g); flat=np.maximum(abs(gx),abs(gz))>.985*np.hypot(gx,gz)+1e-9
-    other=np.isin(G,WOODS); other=ndimage.binary_dilation(other,np.ones((3,3,3)))                      # boards of the belts below: keep a dark gap to them
-    qs=np.arange(0,int(b.P)+1); hy=np.floor(b.low(qs)+.5).astype(int); step=[int(q) for q in qs[1:] if hy[q]!=hy[q-1]]              # where the belt climbs one block
-    for i in range(0,int(b.h)+1,2):
-        cut=[0]+[max(1,q+int(rnd(b.seed,i,q,2)*5)-2) for q in step]+[int(b.P)+1]; cut=sorted(set(cut)); seg=[]
-        for p,q in zip(cut,cut[1:]):
-            m=int(np.median(hy[p:q]))
-            while q-p>30: l=13+int(rnd(b.seed,i,p,3)*15); seg.append((p,p+l,m)); p+=l
-            seg.append((p,q,m))
-        for p,q,m in seg:
-            y=m+i; k=WOOD(rnd(b.seed,i,p,6)); ring=int(rnd(b.seed,i,p,5)<.2); e=1 if rnd(b.seed,i,p,9)<.35 and q-p>8 else 0
-            cells=[(x,z) for x,z in C[ring] if p<=b.q[x,z]<q-e]
-            lip=len({b.f[c] for c in cells})==1 and all(flat[c] for c in cells) and rnd(b.seed,i,p,4)<.7                  # slim boards only on the straight sides; curves are full boards, no teeth
-            bad=lambda y: [other[x,y,z] or any(G[x,yy,z] in WOODS for yy in(y-1,y,y+1)) for x,z in cells]
-            if not cells: continue
-            y=min((y,y-1,y+1),key=lambda t: sum(bad(t))+(.35*len(cells) if t!=y else 0)); ok=[c for c,v in zip(cells,bad(y)) if not v]        # where two belts meet a board moves by one block ...
-            if len(ok)<8 and len(ok)<len(cells): continue                                             # ... and no stumps are left
-            for x,z in ok:
-                put(x,y,z,('lip_sand' if k=='sandstone' else 'lip_birch')+str(b.f[x,z]) if lip else k)
-    for x,z in C[0]:                                                                                 # one trough = one kind of plant over its whole length
-        lo,hi=H(x,z); q=int(b.q[x,z]); east=b.f[x,z]==2
-        for y in range(lo+1,hi+1):
-            t=(q+7*y)//17
-            if G[x,y,z]==0 and G[x,y-1,z] in WOODS and rnd(t,y-lo,b.seed,41)<((.3 if y==hi else .14) if east else .6): put(x,y,z,'flowers' if rnd(t,b.seed,8)<.3 else 'leaves' if rnd(t,b.seed,9)<.6 else 'mangrove_leaves')
+    g=ndimage.gaussian_filter(b.M.astype(float),4); gx,gz=np.gradient(g); flat=np.maximum(abs(gx),abs(gz))>.985*np.hypot(gx,gz)+1e-9
+    other=ndimage.binary_dilation(OCC,np.ones((3,1,3))); hy=np.floor(2*b.low(np.arange(0,int(b.P)+2))+.5).astype(int); off=0; i=0
+    while off<=2*b.h:
+        p=-int(rnd(b.seed,i,1)*18); j=0
+        while p<b.P:
+            v=rnd(b.seed,i,j,4); kind='half' if v<.66 else 'full' if v<.76 else 'lip' if v<.9 else 'thin'; ln=(14+int(rnd(b.seed,i,j,2)*20)) if kind=='half' else 7+int(rnd(b.seed,i,j,2)*6)
+            ring=int(rnd(b.seed,i,j,5)<.22); e=1 if rnd(b.seed,i,j,9)<.35 else 0; cells=[(x,z) for x,z in C[ring] if p<=b.q[x,z]<p+ln-e]
+            if kind=='lip' and not(cells and len({b.f[c] for c in cells})==1 and all(flat[c] for c in cells)): kind='half'
+            if cells and rnd(b.seed,i,j,7)>.05: board(cells,[hy[int(b.q[c])]+off for c in cells],kind,wood(rnd(b.seed,i,j,6)),b.f,other)
+            p+=ln; j+=1
+        off+=(3,3,2,3,3,4)[(i+b.seed)%6]; i+=1
     for x,z in np.argwhere((b.D>=2)&(b.D<11)):
         lo,hi=int(round(b.H[x,z])),int(round(b.H[x,z]+b.h))
         if b.D[x,z]>2: put(x,lo+1,z,'gray_concrete')
         put(x,hi-1,z,'light_gray_concrete')
         if b.D[x,z]==2: put(x,hi,z,'gray_pane',False)
-        elif b.D[x,z]==3 and rnd(int(b.q[x,z])//11,b.seed,42)<.5: put(x,hi,z,'flowers' if rnd(int(b.q[x,z])//11,b.seed,43)<.4 else 'leaves',False)
+        elif b.D[x,z]==3 and rnd(int(b.q[x,z])//11,b.seed,42)<(.45 if b.f[x,z]==2 else .85): put(x,hi,z,'flowers' if rnd(int(b.q[x,z])//11,b.seed,43)<.4 else 'leaves',False)
 B1=Belt(42.5,32,-7,0,11.6,5.2,1.6,-.3,12,-2); B2=Belt(45,34,2,3,18.4,5,-3.9,.4,13,1); B3=Belt(43,35,3,4,29.2,4.8,-3.8,.4,14,3); B5=Belt(43.5,35.5,3,4.5,32.4,4.6,0,0,16,4); B4=Belt(34,22,1,-10,38.,6,0,0,15,0,2.8)
 BELTS=(B1,B2,B5,B3,B4)
-def level(y): return B1 if y<20 else B2 if y<30 else B5 if y<37 else B4
 FL=[7,13,19,24,31,36,43]
 def glazing():
     """teal glass behind dark fins, an air gap, pale curtains and lit rooms"""
+    mid=[np.where(b.D<40,b.H+b.h/2,0) for b in (B1,B2,B3,B5)]                                         # the glass changes its plan only behind the middle of a belt, never in view
+    e=[er(b.M,2) for b in (B1,B2,B3,B5)]; plan=[(e[0],B1),(e[0]&e[1],B1),(e[1]&e[2],B2),(e[2]&e[3],B3),(er(B4.M,3),B4)]          # right behind the boards of the belt that lies further in
+    soft=[ID[k] for k in('gray_pane','leaves','flowers','mangrove_leaves')]
     for y in range(1,44):
-        b=level(y); M=er(b.M,5 if y>=36 else 4) if y>=DECK else er(B1.M,6); D=np.full(M.shape,9); q_=M
+        lv=sum((y>m).astype(int) for m in mid); M=np.choose(lv,[p[0] for p in plan]) if y>=DECK else er(B1.M,6); Q=np.choose(lv,[p[1].q for p in plan]); D=np.full(M.shape,9); q_=M
         for d in range(8): e=er(q_,1); D[q_&~e]=d; q_=e
         s=sum(y>=t for t in FL)-1; f0=y-FL[s] if s>=0 else y; band=y+1 in FL; top=y+2 in FL; gal=19<=y<31
         for x,z in np.argwhere(D<8):
-            d=D[x,z]; q=int(b.q[x,z]); bay=q//12; cur=rnd(bay,s,31)<(.95 if gal else .35); warm=rnd(bay,s,33)<.6
+            d=D[x,z]; q=int(Q[x,z]); bay=q//12; cur=rnd(bay,s,31)<(.95 if gal else .35); warm=rnd(bay,s,33)<.6
             if d==0: k='black_pane' if q%3==0 else 'light' if q%6==1 and f0 in(1,4) else None
             elif d==1: k='cyan_glass'
             elif d==2: k='gray_pane' if q%6==0 else 'plate_top' if band else 'light' if q%3==1 and f0 in(1,3) else None
@@ -83,7 +91,7 @@ def glazing():
             elif d==6: k='oak_planks' if band else 'lamp' if top and warm else None
             else: k='birch_planks' if warm else 'gray_concrete'
             if gal and d==2 and 26<=y<=28 and z<CZ and 40<x<105 and x%9 in(0,1,2): k=('orange_wool','gray_wool','brown_wool','yellow_wool','light_gray_wool','blue_wool','blue_wool')[(105-x)//9%7]     # pictures on the curtain wall
-            put(x,y,z,k,False)
+            put(x,y,z,k,d<=1 and G[x,y,z] in soft and y>=DECK)
 def tree(x,y,z,h,kind=None,r=3):
     for i in range(h): put(x,y+i,z,'trunk')
     for a in range(-r,r+1):
@@ -92,12 +100,14 @@ def tree(x,y,z,h,kind=None,r=3):
                 d=math.sqrt(a*a+b*b+(1.25*(c-.6))**2)
                 if (a or b or c>=0) and d<(1.6 if r>2 else 1.0)+1.1*rnd(x+a,y+h+c,z+b): put(x+a,y+h+c,z+b,kind or green(x+a,y,z+b),False)
 def sapling(x,y,z,h=5):
-    for i in range(h): put(x,y+i,z,'trunk')
-    for i in range(1,h+2):
-        for a,b in ((0,0),(1,0),(-1,0),(0,1),(0,-1),(1,1),(-1,-1)):
-            if (a or b or i>=h) and rnd(x+a,i,z+b)<(.3 if a*b==0 else .1): put(x+a,y+i,z+b,'leaves' if rnd(x,i,z+b)<.7 else 'mangrove_leaves',False)
+    """slender young tree: bare stem, light round crown"""
+    for i in range(h): put(x,y+i,z,'trunk' if i<h-1 else 'leaves')
+    for a in range(-2,3):
+        for b in range(-2,3):
+            for c in range(-2,3):
+                if math.sqrt(a*a+b*b+c*c*.7)<1.35+.95*rnd(x+a,y+c,z+b): put(x+a,y+h+c,z+b,'leaves' if rnd(x,z)<.5 else 'oak_leaves',False)
 def roofs():
-    m3=er(B5.M,2); w=er(B4.M,4); y=36; R=m3&~w; G[:,y+1:y+3][np.repeat((R&er(B5.M,3))[:,None],2,1)]=0; lay(y-1,R,'black_concrete'); lay(y,R,'grass_block'); d=ndimage.distance_transform_edt(m3)
+    m3=er(B5.M,2); w=er(B4.M,3); y=36; R=m3&~w; G[:,y+1:y+3][np.repeat((R&er(B5.M,3))[:,None],2,1)]=0; lay(y-1,R,'black_concrete'); lay(y,R,'grass_block'); d=ndimage.distance_transform_edt(m3)
     p=(d>7)&(d<11); lay(y,R&p,'birch_planks'); lay(y,R&(d<2.5),'smooth_stone'); lay(y,R&(d>14)&(ZZ<CZ-4),'smooth_stone')
     pool=R&(np.hypot((XX-103)/12,(ZZ-(CZ-25))/8)<1)&(d>2.5); lay(y,pool,'light_blue_terracotta'); lay(y-1,pool,'light_blue_terracotta'); lay(y,er(pool,1),'water')
     for x,z in np.argwhere(R&~p&~pool&(d>=2.5)&~((d>14)&(ZZ<CZ-4))):                                   # beds in drifts of flowers and shrubs
@@ -124,19 +134,19 @@ def roofs():
     for x in (62,96,99): [put(x,yy,z0-6,'chain_y') for yy in range(y+1,y+10)]
     for x,z in ((90,z0-8),(82,z0-9),(94,z0-3)): put(x,y+1,z,'trunk'); put(x,y+2,z,'trunk'); put(x,y+3,z,'trunk'); put(x+1,y+3,z,'leaves'); put(x,y+4,z,'leaves')
 def line(x0,x1,z,top,n,seed,out=-1):
-    """the same boards in a level run along the walkways; top: height of the upper board"""
+    """the same boards along the walkways, in a slow wave; top: height of the upper board"""
+    F={(x,z):3 if out>0 else 2 for x in range(x0,x1)}
     for x in range(x0,x1):
-        for y in range(max(top-n+1,1),top+1): put(x,y,z-out,'black_concrete',False)
-    for i in range(0,n,2):
-        q=x0-rnd(seed,i)*14; j=0; y=top-i
-        while q<x1 and y>0:
-            ln=13+rnd(seed,i,j,2)*15; k=WOOD(rnd(seed,i,j,4)); lip=rnd(seed,i,j,3)<.6
-            for x in range(max(int(q),x0),min(int(q+ln-1),x1)): put(x,y,z,(('lip_sand' if k=='sandstone' else 'lip_birch')+str(3 if out>0 else 2)) if lip else k)
+        for y in range(max(top-n+1,1),top+1): put(x,y,z,None); put(x,y,z-out,BACK[int(rnd((x+9*y)//15,y,seed)*10)] if y<top else 'black_concrete')
+    t=2*top+1; i=0
+    while t>2*(top-n)+1 and t>1:
+        q=x0-int(rnd(seed,i)*14); j=0
+        while q<x1:
+            v=rnd(seed,i,j,3); kind='half' if v<.6 else 'full' if v<.78 else 'lip'; ln=13+int(rnd(seed,i,j,2)*15) if kind=='half' else 8+int(rnd(seed,i,j,2)*6)
+            c=[(x,z) for x in range(max(q,x0),min(q+ln-1,x1))]
+            if c: board(c,[t-1+int(round(1.2*math.sin(x/17+seed))) for x,_ in c],kind,wood(rnd(seed,i,j,4)),F)
             q+=ln; j+=1
-        for x in range(x0,x1):
-            t=(x+5*i)//15
-            if y>1: put(x,y-1,z,'black_concrete')
-            if y>1 and rnd(t,i,seed)<.45: put(x,y-1,z,'flowers' if rnd(t,seed,8)<.3 else 'leaves')
+        t-=(3,3,2,3)[i%4]; i+=1
 def site():
     lay(0,np.ones((X,Z),bool),'stone'); lay(0,(XI%8==0)|(ZI%8==0),'polished_andesite')
     for a,b in ((0,8),(Z-7,Z)):
@@ -176,11 +186,12 @@ def site():
             for y in range(1,DECK+4): put(x,y,z,None)
             for y in range(1,h): put(x,y,z,'black_concrete' if o==0 else None)
             if o==0 and x>9: put(x,h,z,'leaves' if (x//5)%2 else 'flowers')
-    for z in (EDGE,B+1):
-        for y,a,b,k in ((8,18,24,'birch_planks'),(6,14,24,'sandstone'),(4,11,22,'birch_planks'),(2,8,17,'sandstone'),(2,18,24,'birch_planks')):
-            for x in range(a,b): put(x,y,z,k)
-        for y,a,b in ((5,15,23),(3,12,22),(1,10,20)):
-            for x in range(a,b): put(x,y,z,'black_concrete')
+    for z in (EDGE,B+1):                                                                              # boards in half steps down both cheeks, each one pushed out a little further
+        OCC[8:24,:,z]=False
+        for i,t in enumerate(range(17,1,-3)):
+            a=max(8,next((x for x in range(9,24) if 2*(top(x)+2)>=t),23)-3); m=wood(rnd(z,t,3)); e=24 if t>=2*DECK-1 else min(24,a+9+i%3*2)
+            for x in range(a,e): put(x,t//2,z,None)
+            board([(x,z) for x in range(a,e)],[t]*(e-a),'half',m,{(x,z):2 for x in range(a,e)})
     for x in range(19,23):                                                                           # glass lift, its door level with the promenade
         for z in range(B+3,B+8):
             c=x in(19,22) and z in(B+3,B+7)
@@ -193,6 +204,10 @@ def site():
         for z in range(B+2,B+7):
             if x+z-B<20 and (x>10 or z<B+5): put(x,1,z,'quartz' if x==9 or z==B+6 else 'grass_block'); (z<B+6 and x>9) and put(x,2,z,'flowers' if rnd(x//3,z//2,7)<.35 else 'leaves')
     for x in (12,16): tree(x,2,B+4,3,None,2)
+    for x in range(34,112,13):                                                                       # benches and lamps along the promenade
+        for i in range(4): put(x+i,DECK+1,EDGE+3,('lip_birch2','half_birch_top','half_birch_top','lip_birch2')[i],False)
+    for x,z in ((30,CZ-14),(33,CZ-6),(29,CZ+1),(32,CZ+8),(36,CZ+17)):                                # cafe tables on the plaza under the belts
+        if G[x,1,z]==0: put(x,1,z,'birch_fence'); put(x,2,z,'plate_oak_low'); [put(x+a,1,z+c,'half_birch_bottom',False) for a,c in ((1,0),(-1,0),(0,1))]
     P=CZ+4                                                                                           # approach from the south: glass roof on white frames, young trees
     lay(DECK,(XX>112)&(abs(ZZ-P+1)<.6),'white_concrete')
     for z0,z1 in ((P-22,P-14),(P+9,P+13)):
@@ -207,6 +222,7 @@ def site():
                 u=((x+.5-(x0+x1)/2)/((x1-x0)/2))**4+((z+.5-(z0+z1)/2)/((z1-z0)/2))**4
                 if u<1: edge=u>.62; put(x,DECK+1,z,'quartz' if edge else 'grass_block'); (not edge and rnd(x,z,16)<.75) and put(x,DECK+2,z,'flowers' if rnd(x//3,z//2,5)<.35 else green(x,DECK+2,z))
         for x in range(x0+4,x1-2,5): sapling(x,DECK+2,(z0+z1)//2+x%3-1,5)
+    G[110:158,12:20,P+1:P+9]=np.where(np.isin(G[110:158,12:20,P+1:P+9],[ID['leaves'],ID['oak_leaves']]),0,G[110:158,12:20,P+1:P+9])      # no crowns inside the glass roof
     for x in range(112,157):
         for z in range(P+1,P+8): put(x,14,z,'white_concrete' if z==P+7 else 'plate_top' if z==P+1 else 'light_gray_glass')
         if x%6==0: [put(x,y,P+7,'white_concrete') for y in range(DECK+1,14)]; [put(x,13,z,'plate_top') for z in range(P+1,P+7)]
@@ -214,7 +230,7 @@ def site():
     door=(XX>102)&(XX<116)&(abs(ZZ-P)<8)
     for y in range(DECK+1,11): G[:,y][door]=0
     for z in range(P-7,P+8):
-        for y in range(DECK+1,11): put(106,y,z,'black_pane' if z%3==0 else 'light_gray_glass'); put(102,y,z,'lamp' if y==10 and z%3 else 'oak_planks')
+        for y in range(DECK+1,11): put(107,y,z,'black_pane' if z%3==0 else 'light_gray_glass'); put(103,y,z,'lamp' if y==10 and z%3 else 'oak_planks')
 def mon():
     lay(0,B1.M,'smooth_stone')
     for b in BELTS: boards(b)

@@ -65,6 +65,10 @@ add('plate_copper',(192,107,79),'waxed_copper_trapdoor',{'direction':0,'open_bit
 add('water',(50,75,140),'water',{'liquid_depth':0},'glass')
 add('plate_birch',(207,194,157),'birch_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':True},'plate_top')     # MoN Takanawa: boards
 for i in range(4): add(f'lip_birch{i}',(192,175,121),'birch_stairs',{'upside_down_bit':True,'weirdo_direction':i},f'ustair{i}'); add(f'lip_sand{i}',(223,214,170),'smooth_sandstone_stairs',{'upside_down_bit':True,'weirdo_direction':i},f'ustair{i}')
+for k,c,b in (('birch',(192,175,121),'birch_slab'),('sand',(223,214,170),'smooth_sandstone_slab'),('oak',(162,130,78),'oak_slab')):      # MoN Takanawa: the real boards are half a metre high
+    for h in ('bottom','top'): add(f'half_{k}_{h}',c,b,{'minecraft:vertical_half':h},'slab_'+h)
+add('plate_birch_low',(207,194,157),'birch_trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':False},'plate'); add('plate_oak',(150,120,72),'trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':True},'plate_top'); add('plate_oak_low',(150,120,72),'trapdoor',{'direction':0,'open_bit':False,'upside_down_bit':False},'plate')
+add('birch_fence',(192,175,121),'birch_fence',None,'fence')
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -584,7 +588,7 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,15,1)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,15,2)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
