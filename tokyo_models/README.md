@@ -23,6 +23,8 @@ One pack, `mc/tokyo_towers.mcpack`, holds all six buildings:
 | Tokyu Kabukicho Tower | 61 x 231 x 73 | `/function build_kabukicho` |
 | Shibuya: streets, footbridges, urban motorway and bare building masses for finishing by hand, with Hikarie, Scramble Square and Stream in place | 550 x 238 x 384 | `/function build_shibuya` |
 | Shibuya Stream | 122 x 183 x 62 | `/function build_stream` |
+| Takanawa Gateway City: THE LINKPILLAR 1 North and South, Gateway Park | 382 x 162 x 130 | `/function build_takanawa` |
+| MoN Takanawa: The Museum of Narratives | 156 x 52 x 108 | `/function build_mon` |
 | Umeda Sky Building (Osaka) | 124 x 173 x 64 | `/function build_umeda` |
 | Tokyo Midtown Nihonbashi | 148 x 252 x 99 | `/function build_nihonbashi` |
 | Shibuya Scramble Square (east tower) | 65 x 231 x 80 | `/function build_scramble` |
@@ -33,7 +35,7 @@ One pack, `mc/tokyo_towers.mcpack`, holds all six buildings:
 
 1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs game version 1.26.70 or later (calcite walls).
 2. Stand where the north-west bottom corner should be, at y = 85 or lower (Nihonbashi: y = 68 or lower, the world ends at 320; `/function build_nihonbashi_y68` sets that height by itself), and run the command. The building grows towards +x / +z.
-3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda`, `clear_nihonbashi`, `clear_scramble`, `clear_modetower`, `clear_nagoya`, `clear_shibuya`, `clear_stream` or `clear_tokyo` first.
+3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda`, `clear_nihonbashi`, `clear_scramble`, `clear_modetower`, `clear_nagoya`, `clear_shibuya`, `clear_stream`, `clear_takanawa`, `clear_mon` or `clear_tokyo` first.
    It empties the whole box, terrain included.
 
 Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the game only replaces an installed pack by a higher one.
@@ -53,6 +55,8 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
 - **Cocoon Tower** (`mc/modetower.py`): shape and storeys from a plain structure supplied by the user; a lattice of open iron trapdoors on the glass, dense with plus-shaped gaps
 - **Shibuya** (`mc/shibuya.py`): the pack holds the streets with their markings and every building as a hollow white box with its surveyed outline and roof heights; Hikarie, Scramble Square and Stream stand finished in their places (`BLOCKS=<folder with their _blocks.npy>`; without it they are boxes too). `FULL=1` generates the version with fronts, signs (`shibuya_city.py`, `shibuya_land.py`, `shibuya_art.py`), trees and the detailed Hikarie and Scramble Square instead. Sources: outlines and heights of streets, pavements, railway viaduct and buildings from PLATEAU Shibuya-ku 2025; crossings, trees, bus stops and Mark City's outline from OpenStreetMap (via Overture Maps). Hikarie, Scramble Square and Stream are fitted to their surveyed outlines and turned as in reality. Motorway, footbridges and the course of the Shibuya River are from PLATEAU too; the river's depth, the lane lines and the trees beside it are not. The buildings round the crossing were drawn from photographs, the other fronts and all posters are made up; widths of the crossings, lane lines and Mark City's heights are estimates. Data preparation: `tools/shibuya_load_*.py`, `shibuya_streets.py`. Sign lettering: Fusion Pixel font (SIL OFL), `tools/shibuya_signs.py`
 - **Shibuya Stream** (`mc/stream.py`, `mc/stream_survey.json`): outline, heights, storey lines and the position of the white panels on the tower fronts were read from the textured model of PLATEAU Shibuya-ku 2025 (MLIT Japan, CC BY 4.0) with `tools/stream_*.py`. The fronts of the base are drawn after the parts that its neighbours leave visible
+- **Takanawa Gateway City** (`mc/takanawa.py`): THE LINKPILLAR 1 North (161 m) and South (159 m) with podium and Gateway Park; the station is left out. Outlines and storey heights were measured on the published city planning drawings (site plan 1:5000 and long section, 2018 and 2021), which are not part of this repository. The open survey (PLATEAU Minato-ku 2025, MLIT Japan, CC BY 4.0) shows the towers half built and was only used to check the position. Glass, sloping sheets, terraces and park follow planning perspectives and photographs; the rear, the roof plant and the interiors are estimated.
+- **MoN Takanawa** (`mc/mon.py`): height 45 m. Height and tilt of the board belts were read off a frontal photograph from the railway side; depth, the western side and the interior are estimated. The photographs are not part of this repository.
 - **Nagoya Station** (`mc/nagoya.py`): outlines from OpenStreetMap (via Overture Maps), heights and storey heights from published figures; the glass boxes of the 15th floor stand at an angle to the storeys below
   on the straight west front, and large hexagons laid out along the wall itself on the two slanted fronts; floor bands and slim bars on the lens windows, and dark glass behind the outer glass are added by rule.
 - **Scramble Square** (`mc/scramble.py`): storey lines, black slots, slanted corners, screen, sign and planted wall measured on the PLATEAU
@@ -76,7 +80,7 @@ python tools/extract.py <out_dir> <base_url_of_gml_folder> <lat> <lon> <radius_m
 python tools/build_scene.py <out_dir> scene.blend preview.png [context_dir] [--detail kabukicho]
 python mc/voxelize.py <out_dir> <prefix>                         # building volume -> <prefix>_grid.npy
 python mc/facade.py hibiya|kabukicho|hikarie <prefix>_grid.npy <out>     # -> <out>_blocks.npy
-python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy shibuya=<out9>_blocks.npy stream=<out10>_blocks.npy
+python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy shibuya=<out9>_blocks.npy stream=<out10>_blocks.npy takanawa=<out11>_blocks.npy mon=<out12>_blocks.npy
 python mc/facade.py umeda <out>/mesh.npz <out4>      # mesh.npz is written by umeda/build.py
 python mc/facade.py nihonbashi - <out5>
 python mc/facade.py scramble - <out6>
@@ -84,6 +88,8 @@ python mc/facade.py modetower <base.npz> <out7>      # the plain base structure 
 python mc/facade.py nagoya - <out8>
 BLOCKS=<folder with scramble_blocks.npy and hikarie_blocks.npy> python mc/facade.py shibuya - <out9>
 python mc/facade.py stream - <out10>
+python mc/facade.py takanawa - <out11>
+python mc/facade.py mon - <out12>
 python mc/fetch_textures.py <texture_dir>                       # vanilla textures from Mojang/bedrock-samples, not in this repository
 TEX=<texture_dir> python mc/preview.py <out>_blocks.npy preview.png 222
 ```
