@@ -6,7 +6,7 @@ export function getState(player) {
   let st = states.get(player.id);
   if (!st) {
     st = {
-      stamina: CFG.STAMINA_MAX, gauge: 0, lastUse: -999,
+      stamina: CFG.STAMINA_MAX, artAt: 0, lastUse: -999,
       combo: 0, comboUntil: 0, busyUntil: 0, attackTick: -1, buffered: false, cur: null,
       sneaking: false, lastTap: -999, guarding: false, guardStart: 0, guardHeld: 0, keyAt: -999, keyEdge: false, keyUntil: 0, artKeyUntil: 0, brokenUntil: 0, iframeUntil: 0,
       lastHp: undefined, flash: null, flashUntil: 0, hudWasShown: false,
@@ -37,3 +37,7 @@ export function spend(st, amount, tick) {
 export function flash(st, key, tick, ticks = 24) {
   st.flash = key; st.flashUntil = tick + ticks;
 }
+
+/** The arts ask for no energy: they are only a while apart (moves.js cool, ticks). free: the Codex option that lets every art be used at once. */
+export const artReady = (st, t) => !!st.free || t >= (st.artAt ?? 0);
+export const spendArt = (st, cls, t) => { if (!st.free) st.artAt = t + (cls.cool ?? 160); };

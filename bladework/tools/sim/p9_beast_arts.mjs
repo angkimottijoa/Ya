@@ -18,7 +18,7 @@ const tick = (n = 1) => { for (let i = 0; i < n; i++) { p.location = { x: p.loca
 tick(3); p.held = new ItemStack("rpg:cheongryong_sword", 1); tick(3);
 const st = getState(p); st.mode = st.mode || 1;
 const by = id => (dimension.spawns ?? []).filter(e => e.typeId === "bw:" + id), swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" });
-const reset = () => { log.length = 0; dimension.spawns = []; st.busyUntil = 0; st.hitLockUntil = 0; st.iframeUntil = 0; st.gauge = 9999; st.descentUntil = 0; parts = {}; total = 0; peak = 0; pushes = 0; tps = 0; push = { x: 0, z: 0 }; };
+const reset = () => { log.length = 0; dimension.spawns = []; st.busyUntil = 0; st.hitLockUntil = 0; st.iframeUntil = 0; st.artAt = 0; st.descentUntil = 0; parts = {}; total = 0; peak = 0; pushes = 0; tps = 0; push = { x: 0, z: 0 }; };
 const sneak = on => { p.isSneaking = on; }, left = () => dimension.spawns.filter(e => e.isValid && e.typeId.startsWith("bw:")).map(e => e.typeId);
 const foes = [[2, 4], [-4, 6], [5, 9], [0, 11]].map(([x, z]) => new Entity("minecraft:zombie", x, z, 90000));
 const hit_ = (h0) => foes.every((e, i) => e.hp < h0[i]), rows = () => foes.map((e, i) => Math.round(1e5 - e.hp)).join(" ");
@@ -29,7 +29,7 @@ const twice = () => { sneak(true); tick(2); sneak(false); tick(2); sneak(true); 
 for (const more of [false, true]) {
   p.location = { x: 0, y: 0, z: 0 }; push = { x: 0, z: 0 }; crowd_(); reset(); h0 = foes.map(e => e.hp); twice(); tick(8); ok(by("flow_dragon").length === 1 && perm[2] === false && Math.hypot(p.location.x, p.location.z) < 1, "sneaking twice, 유룡: they go down, and it runs from the spear"); ok(foes.every((e, i) => e.hp === h0[i]), "nothing is struck yet");
   tick(9); ok(p.location.z > 7, "away, with it: " + p.location.z.toFixed(1)); if (more) { tick(3); sneak(true); tick(3); sneak(false); tick(9); ok(by("flow_again").length === 1, "and away once more"); tick(34); } else { tick(18); ok(!by("flow_again").length && by("flow_dragon")[0].isValid, "up round them"); tick(22); }
-  ok(perm[2] === true && tps === 0, "they are free"); ok(hit_(h0), "all are struck: " + foes.map((e, i) => Math.round(h0[i] - e.hp))); tick(40); ok(!left().length, "nothing left: " + left()); console.log("     peak " + peak + " particles/s", tops()); st.gauge = 9999; tick(30);
+  ok(perm[2] === true && tps === 0, "they are free"); ok(hit_(h0), "all are struck: " + foes.map((e, i) => Math.round(h0[i] - e.hp))); tick(40); ok(!left().length, "nothing left: " + left()); console.log("     peak " + peak + " particles/s", tops()); st.artAt = 0; tick(30);
 }
 function tops() { return Object.entries(parts).sort((a, b) => b[1] - a[1]).slice(0, 6).map(e => e.join(" ")).join(", "); }
 // 천해

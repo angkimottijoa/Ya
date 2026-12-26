@@ -20,7 +20,7 @@ const cls = CLASSES.tiger;
 ok(cls.combo.every(mv => mv.claws?.length && !mv.vfx) && cls.dash.claws.length === 5 && cls.air.claws[0].ang === -90, "every blow is claws, no sword-qi arcs");
 ok(cls.skill.ambush && cls.art.apex, "sneak + attack is 습격, sneaking twice is 천붕");
 const foes = [new Entity("minecraft:zombie", 0, 3, 5000), new Entity("minecraft:zombie", 2, 4, 5000), new Entity("minecraft:zombie", -3, 5, 5000)];
-const st = getState(p); st.mode = st.mode || 1; st.gauge = 9999; st.hitLockUntil = 0; st.busyUntil = 0;
+const st = getState(p); st.mode = st.mode || 1; st.artAt = 0; st.hitLockUntil = 0; st.busyUntil = 0;
 const swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" });
 // combo: three blows, each tears claws with roll and size set on the model
 log.length = 0; dimension.spawns = []; drawn = [];
@@ -29,7 +29,7 @@ ok(cuts().length === 8, "the combo tears 4 swipes (1 + 1 + 2), each two pictures
 ok(cuts().every(d => Math.abs(d.v["variable.ny"]) < 0.98 && d.v["variable.size"] > 2), "none lies quite level: " + cuts().map(d => d.v["variable.ny"].toFixed(2)).join(", "));
 ok(foes.some(f => f.hp < 5000), "and the blows land");
 // 습격: sneak + attack
-tick(20); log.length = 0; dimension.spawns = []; drawn = []; st.busyUntil = 0; st.hitLockUntil = 0; st.gauge = 9999;
+tick(20); log.length = 0; dimension.spawns = []; drawn = []; st.busyUntil = 0; st.hitLockUntil = 0; st.artAt = 0;
 const hp0 = foes.map(f => f.hp);
 system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(1); swing(); tick(70);
 const tps = log.filter(l => l === `move #${p.id}`).length;
@@ -37,7 +37,7 @@ ok(tps >= 3, "습격 puts the wielder behind each foe in turn: " + tps);
 ok(cuts().length >= 6, "raking each with a claw: " + cuts().length);
 ok(foes.every((f, i) => f.hp < hp0[i]), "and every foe is struck");
 // 천붕: sneak twice
-tick(20); log.length = 0; dimension.spawns = []; drawn = []; st.busyUntil = 0; st.hitLockUntil = 0; st.gauge = 9999;
+tick(20); log.length = 0; dimension.spawns = []; drawn = []; st.busyUntil = 0; st.hitLockUntil = 0; st.artAt = 0;
 system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(5); system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(1);
 tick(24);
 const by = id => dimension.spawns.filter(e => e.typeId === "bw:" + id);

@@ -17,7 +17,7 @@ const w = classify(p);
 ok(w?.cls === "ember" && w.el === "ember" && w.rpg && near(w.dmg, 240 * w.k), "the bow is a Vermilion Bird weapon on the RPG power: " + JSON.stringify(w && { cls: w.cls, el: w.el, dmg: w.dmg }));
 ok(CLASSES[w.cls].art?.jujak === true, "its sneak-twice art is the Vermilion Bird");
 const foe = new Entity("minecraft:zombie", 0, 3, 200);
-const st = getState(p); st.mode = st.mode || 1; st.gauge = 9999; st.hitLockUntil = 0; st.busyUntil = 0;
+const st = getState(p); st.mode = st.mode || 1; st.artAt = 0; st.hitLockUntil = 0; st.busyUntil = 0;
 system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(5); system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(1);
 tick(62);
 ok(blazing(p.id), "sneaking twice sets the Vermilion Bird burning");

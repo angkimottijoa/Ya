@@ -1,4 +1,4 @@
-// Balance of the Arcania weapons: every weapon class, at its own reach, does about the same over a fight, and an art is worth its gauge.
+// Balance of the Arcania weapons: every weapon class, at its own reach, does about the same over a fight, and an art is worth its wait.
 // Measured and fitted by tools/sim/dps.mjs + tools/fit_balance.py (docs/balance.md); 1 = the numbers as written in moves.js / the arts' own files.
 //   k: everything the class does; skill / art / fall: its three arts (modifier + attack, twice, modifier + jump) on top of that.
 export const BALANCE = {

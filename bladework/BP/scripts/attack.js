@@ -4,7 +4,7 @@ import { efTrail } from "./eftrail.js";
 import { ELEMENTS, SWING, elementHit, elementSkill, elementArc, elementLine, elementDash, crackle, tideCurrent } from "./elements.js";
 import { CLASSES, SHIELD_BASH, kindOf } from "./moves.js";
 import { classify } from "./weapons.js";
-import { getState, flash } from "./state.js";
+import { getState, flash, artReady, spendArt } from "./state.js";
 import { action } from "./living.js";
 import { noteDamage, stunnedTargetFor, pierce, holdStun, isStunned } from "./status.js";
 import { blazing, echo, stream, wings } from "./jujak.js";
@@ -358,7 +358,6 @@ function resolve(player, st, cur, hit, index) {
   if (v5 && top) {                                                      // the new feel: one of four tiers
     impact(player, st, top, t);
     if (sweet) sfx(player, "bw.clash", 0.6, 1.5);
-    st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + cls.gain * Math.min(targets.length, 3));
     st.lastCombat = t;
     if (boost > 1) st.buffUntil = 0;
     if (CFG.WEAR && !cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
@@ -370,7 +369,6 @@ function resolve(player, st, cur, hit, index) {
   if (cur.frenzy) shake(player, 0.08, 0.08);
   else shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");
   if (!cur.exec) effect(player, "slowness", 2, 3);                                 // hit-stop on the attacker: barely a beat (the thrust has its own, longer one)
-  if (!cur.isSkill) st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + cls.gain * Math.min(targets.length, 3));
   st.lastCombat = t;
   if (boost > 1) st.buffUntil = 0;
   if (CFG.WEAR && !cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
@@ -535,18 +533,18 @@ function pickMove(player, st, w, t) {
   if (open) { st.combo = 0; st.flurry = ((st.flurry ?? -1) + 1) % cls.flurry.length; return { move: cls.flurry[st.flurry], frenzy: open }; }
   const modifier = artKey(player, st, t);
   spendKey(st);
-  if (modifier && w.shield && st.gauge >= SHIELD_BASH.cost && st.gauge < cls.cost) {     // shield in the off hand: bash
-    st.gauge -= SHIELD_BASH.cost; st.combo = 0;
+  if (modifier && w.shield && t >= (st.bashAt ?? 0) && !artReady(st, t)) {     // shield in the off hand: bash
+    st.bashAt = t + SHIELD_BASH.cool; st.combo = 0;
     flash(st, "bw.skill.shield", t, 24);
     return { move: SHIELD_BASH, bash: true };
   }
   if (st.forceArt) {                                                     // sneaking twice with the Azure Dragon Spear: its art
-    if (!st.free) st.gauge -= cls.cost; st.combo = 0;
+    spendArt(st, cls, t); st.combo = 0;
     flash(st, "bw.skill." + (cls.artKey ?? w.el ?? w.cls), t, 40);
     return { move: cls.art, isSkill: true, artKind: "art" };
   }
-  if (modifier && cls.skill && (st.free || st.gauge >= cls.cost)) {     // (free: the Codex option that lets every art be used without gauge)
-    if (!st.free) st.gauge -= cls.cost; st.combo = 0;
+  if (modifier && cls.skill && artReady(st, t)) {
+    spendArt(st, cls, t); st.combo = 0;
     flash(st, "bw.skill." + (cls.rex ? w.cls : w.el ?? w.cls), t, 30);
     return { move: cls.skill, isSkill: true, artKind: "skill" };
   }
@@ -585,18 +583,17 @@ function swingSound(player, cur) {
   sfx(player, heavy ? "bw.swing_heavy" : "bw.swing", heavy ? 1 : 0.8, pitch);
 }
 
-/** Sneaking twice with a weapon that has a sneak-twice art (the Azure Dragon Spear): starts it, if there is gauge for it. */
+/** Sneaking twice with a weapon that has a sneak-twice art (the Azure Dragon Spear): starts it, if it is not too soon. */
 export function startArt(player, st, w) {
   const cls = CLASSES[w.cls];
-  if (!cls?.art || (!st.free && st.gauge < cls.cost)) return null;
+  if (!cls?.art || !artReady(st, now())) return null;
   st.forceArt = true;
   try { return startAttack(player, st, w); } finally { st.forceArt = false; }
 }
 
-/** What keeps the sneak + jump art from starting now: "wait" (used a moment ago), "gauge", "busy", or nothing. An ordinary blow does not: it is cut short. */
+/** What keeps the sneak + jump art from starting now: "wait" (used a moment ago), "busy", or nothing. An ordinary blow does not: it is cut short. */
 export function fallBar(st, w, t) {
-  if (t < (st.descentUntil ?? 0)) return "wait";
-  if (!st.free && st.gauge < CLASSES[w.cls].cost) return "gauge";
+  if (t < (st.descentUntil ?? 0) || !artReady(st, t)) return "wait";
   const plain = st.cur && !st.cur.isSkill && !st.cur.exec && st.cur.start + st.cur.dur >= st.busyUntil;
   return t < st.stunUntil || (t < st.busyUntil && !plain) ? "busy" : null;
 }
@@ -604,7 +601,7 @@ export function fallBar(st, w, t) {
 /** The art modifier + jump: 천해 with an Azure Dragon weapon (azure.js), 석화의 눈 with the Tortoise's Shield (hyeonmu.js). True when it began. */
 export function startDescent(player, st, w, t) {
   const cls = CLASSES[w.cls]; if (!cls?.descent || fallBar(st, w, t)) return false;
-  if (!st.free) st.gauge -= cls.cost; st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;
+  spendArt(st, cls, t); st.combo = 0; st.lastCombat = t; st.descentUntil = t + 150; st.cur = null;
   if (cls.rex) { flash(st, `bw.skill.${w.cls}_fall`, t, 40); rexFall(player, st, w.cls, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
   if (cls.descent === "blackdragon") { flash(st, "bw.skill.blackdragon_fall", t, 40); st.descentUntil = t + 26 + COLLAPSE_TICKS; blackCollapse(player, st, elementHelp(player, { from: { ...player.location } }, t), artPower(w, "fall")); return true; }
   if (cls.descent === "tiger" || cls.descent === "ember") {

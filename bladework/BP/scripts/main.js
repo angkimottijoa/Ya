@@ -187,7 +187,7 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   else if (ev.id === "bw:parry") onParryKey(player, getState(player), now());                       // a guard asked for from outside (nothing sends it now: sneaking is the key)
   else if (ev.id === "bw:view") { const st = getState(player); st.camOn = false; st.dynOn = false; }      // Line Age has handed the view back after a scene or a talk: the chosen camera is set again
   else if (ev.id === "bw:toggle") toggleMode(player);
-  else if (ev.id === "bw:gauge") getState(player).gauge = CFG.GAUGE_MAX;
+  else if (ev.id === "bw:gauge") getState(player).artAt = 0;
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines
   else if (ev.id === "bw:claw") {                                                                      // the White Tiger's claw marks, on their own (a test): /scriptevent bw:claw <ang> <size>
     const [ang, size] = (ev.message ?? "").trim() ? ev.message.trim().split(/\s+/).map(Number) : [];

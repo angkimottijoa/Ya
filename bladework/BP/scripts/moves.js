@@ -13,7 +13,7 @@ const line = (t, a, b) => ({ t, a, b });
 
 export const CLASSES = {
   sword: {
-    gain: 7, cost: 100, guard: true, strikes: 3, riposte: true,      // riposte: the blow after a parry hits harder
+    cool: 160, guard: true, strikes: 3, riposte: true,      // riposte: the blow after a parry hits harder
     // `side` throws the target the way the blade travels: -1 to the player's left, +1 to the right
     combo: [
       m("sword.c1", 13, [h(4, 1.0, 3.6, 130, 4, 0.45, 0, { side: -1 })], { lunge: { t: 2, f: 0.8 }, fx: 0, vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.25, 0.3], 2.9)] }),       // cut from the right
@@ -40,7 +40,7 @@ export const CLASSES = {
       { iframes: 6, heavy: true, vfx: [arc(3, [0, -1, 0], [1, 0, 0], [0, 1.2, 0], 3.6, 420), arc(7, [0.1, -1, 0.1], [-1, 0, 0], [0, 1.5, 0], 3.9, 420), arc(12, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.5, 0.7], 3.8, 150)] }),
   },
   axe: {
-    gain: 13, cost: 100, guard: true, strikes: 2,
+    cool: 160, guard: true, strikes: 2,
     combo: [
       m("axe.c1", 13, [h(6, 1.15, 3.0, 60, 10, 0.5)], { heavy: true }),
       m("axe.c2", 15, [h(7, 1.45, 3.2, 120, 14, 0.9)], { heavy: true }),
@@ -51,7 +51,7 @@ export const CLASSES = {
       { lunge: { t: 2, f: 0.9, up: 0.55 }, iframes: 10, heavy: true }),
   },
   longsword: {
-    gain: 10, cost: 100, guard: true, strikes: 3,
+    cool: 160, guard: true, strikes: 3,
     combo: [
       m("longsword.c1", 10, [h(4, 1.0, 3.6, 120, 5)]),
       m("longsword.c2", 10, [h(4, 1.1, 3.6, 120, 5)]),
@@ -64,7 +64,7 @@ export const CLASSES = {
       { lunge: { t: 3, f: 0.7 }, iframes: 5, heavy: true }),
   },
   greatsword: {
-    gain: 16, cost: 100, guard: true, strikes: 5, parryCut: 0.5,      // too heavy to turn aside easily: a foe parries it half as often
+    cool: 160, guard: true, strikes: 5, parryCut: 0.5,      // too heavy to turn aside easily: a foe parries it half as often
     combo: [
       m("greatsword.c1", 16, [h(8, 1.2, 4.0, 150, 12, 0.9, 0, { side: -1 })], { heavy: true, fx: 0, vfx: [arc(6, RIGHT_TO_LEFT, [0.85, 0.2, -0.5], [0, 1.3, 0.3], 3.7)] }),
       m("greatsword.c2", 19, [h(10, 1.6, 4.0, 70, 16, 1.0, 0, { quake: true })], { heavy: true, fx: 2, vfx: [arc(8, OVERHEAD, [0, 0.8, -0.6], [0.2, 1.6, 0.6], 3.8, 150)] }),
@@ -77,7 +77,7 @@ export const CLASSES = {
   },
   // Spear: reach. Narrow thrusts from far away; hits near the tip (the sweet spot) are stronger.
   spear: {
-    gain: 8, cost: 100, guard: true, strikes: 4, sweet: { from: 3.4, mult: 1.3 }, lock: 34, chase: 1.0, far: true, parryCut: 0.4,     // parryCut: a foe's chance to parry this weapon is multiplied by it
+    cool: 160, guard: true, strikes: 4, sweet: { from: 3.4, mult: 1.3 }, lock: 34, chase: 1.0, far: true, parryCut: 0.4,     // parryCut: a foe's chance to parry this weapon is multiplied by it
         // chase: after a move connects, the wielder surges after the foe       // lock: ticks a struck foe cannot attack (1.7 s)
     combo: [
       m("spear.c1", 13, [h(5, 1.0, 5.4, 46, 5, 1.0)], { lunge: { t: 3, f: 0.9 }, fx: 0, thrust: true, vfx: [line(4, [0.25, 1.2, 0.8], [0.25, 1.2, 5.8])] }),
@@ -108,7 +108,7 @@ export const CLASSES = {
   },
   // Dagger: speed. A six-cut chain with almost no recovery, quick dodges, and a brutal bonus from behind.
   dagger: {
-    gain: 5, cost: 80, guard: true, strikes: 2, back: 1.6, dodgeCd: 9,
+    cool: 128, guard: true, strikes: 2, back: 1.6, dodgeCd: 9,
     combo: [
       m("dagger.c1", 8, [h(3, 1.0, 1.8, 110, 3, 0.25, 0, { side: -1 })], { lunge: { t: 2, f: 0.7 }, fx: 0, vfx: [arc(2, RIGHT_TO_LEFT, [0.85, 0.15, -0.5], [0, 1.2, 0.3], 2.1)] }),   // quick cut
       m("dagger.c2", 11, [h(4, 1.2, 1.9, 130, 5, 0.4, 0, { side: 1 })], { lunge: { t: 2, f: 0.6 }, fx: 0, vfx: [arc(3, LEFT_TO_RIGHT, [-0.85, 0.15, -0.5], [0, 1.2, 0.3], 2.4)] }),   // reverse-grip rip
@@ -138,9 +138,9 @@ export const CLASSES = {
               line(15, [0.25, 1.25, 0.4], [0.25, 1.25, 5.0])] }),
   },
   // Bow: no melee moves. Its features (volley, stagger on arrow hits) live in bow.js.
-  bow: { gain: 8, cost: 60, guard: false, noStance: true, combo: [] },
+  bow: { cool: 96, guard: false, noStance: true, combo: [] },
   saber: {
-    gain: 8, cost: 100, guard: true, strikes: 3,
+    cool: 160, guard: true, strikes: 3,
     combo: [
       m("saber.c1", 8, [h(3, 1.0, 3.4, 110, 4)]),
       m("saber.c2", 8, [h(3, 1.05, 3.4, 110, 4)]),
@@ -156,7 +156,7 @@ export const CLASSES = {
       { lunge: { t: 4, f: 3.0 }, iframes: 12, heavy: true }),
   },
   mace: {
-    gain: 14, cost: 100, guard: true, strikes: 2,
+    cool: 160, guard: true, strikes: 2,
     combo: [
       m("axe.c1", 14, [h(6, 1.2, 3.0, 60, 12, 0.7)], { heavy: true }),
       m("axe.c2", 16, [h(7, 1.5, 3.2, 120, 16, 1.1)], { heavy: true }),
@@ -167,7 +167,7 @@ export const CLASSES = {
       { lunge: { t: 2, f: 0.7, up: 0.7 }, iframes: 10, heavy: true }),
   },
   fist: {
-    gain: 5, cost: 60, guard: false, strikes: 1,
+    cool: 96, guard: false, strikes: 1,
     combo: [
       m("fist.c1", 6, [h(2, 1.0, 2.4, 50, 3, 0.2)]),
       m("fist.c2", 6, [h(2, 1.0, 2.4, 50, 3, 0.2)]),
@@ -179,8 +179,8 @@ export const CLASSES = {
   },
 };
 
-// With a shield in the off hand: sneak + attack (40 gauge) drives the shield into the foe - little damage, a lot of stagger.
-export const SHIELD_BASH = m("shield.bash", 14, [h(4, 0.6, 3.2, 80, 22, 1.5, 0, { stagger: 55 })], { lunge: { t: 2, f: 1.1 }, heavy: true, fx: 1, cost: 40,
+// With a shield in the off hand: sneak + attack drives the shield into the foe - little damage, a lot of stagger.
+export const SHIELD_BASH = m("shield.bash", 14, [h(4, 0.6, 3.2, 80, 22, 1.5, 0, { stagger: 55 })], { lunge: { t: 2, f: 1.1 }, heavy: true, fx: 1, cool: 64,
   vfx: [line(3, [-0.3, 1.2, 0.4], [-0.3, 1.2, 2.6])] });
 
 // The greatsword's own chest thrust on a stunned target, and the flurry that follows (slower and heavier than a sword's).
@@ -222,7 +222,7 @@ CLASSES.azure = {
   artKey: "azure_art",
   ...CLASSES.tide, kind: "spear",
   skill: m("azure.tide", 42, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 40, heavy: true, azure: "tide" }),
-  art: m("azure.flow", 52, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 50, heavy: true, azure: "flow" }),
+  art: m("azure.flow", 57, [h(2, 0.05, 1.5, 60, 0, 0)], { iframes: 55, heavy: true, azure: "flow" }),
 };
 // Ember Dagger (docs/combat_redesign.md 2.1) - it sows seeds of fire on a foe and sets them off from behind its back.
 //   seed: seeds a hit leaves; tier: how hard it is shown (1 light, 2 heavy; opened backs and ignitions raise it);
@@ -344,3 +344,6 @@ const cast = (anim, dur, t, extra) => m(anim, dur, [h(t + 1, 0, 0, 1)], { fx: 0,
 Object.assign(CLASSES.rex_staff, { chase: 0, sweet: undefined, combo: [cast("staff.c1", 12, 4), cast("staff.c2", 12, 4), cast("staff.c3", 14, 5), cast("staff.c4", 24, 7, { heavy: true, fx: 2 })],
   dash: cast("staff.c3", 14, 5), air: cast("staff.air", 15, 3, { heavy: true, fx: 2 }) });
 CLASSES.rex_hammer.art = m("axe.skill", 24, [], { iframes: 22, heavy: true, rex: "art", rexAt: 2 });
+
+// How long the arts of each class are apart, where it is not the usual 160 ticks: measured (tools/sim/dps.mjs), so that a fight comes out as it did when they were paid for with blows.
+for (const [c, cool] of Object.entries({ sword: 200, spear: 180, dagger: 180, azure: 200, ember: 300, blackdragon: 180, rex_ice: 180, rex_staff: 210, rex_levi: 170, rex_trident: 200 })) if (CLASSES[c]) CLASSES[c].cool = cool;

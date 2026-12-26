@@ -31,8 +31,8 @@
      "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
      "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
      "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
-     "variable.tear = math.max(query.property('bw:burn'), math.clamp((query.life_time - 2.32) / 0.53, 0, 1));",
-     "variable.skin = variable.tear > 0.01 ? 7 + math.min(3, math.floor(variable.tear * 4)) : (query.life_time > 2.1 && query.life_time < 2.30 && math.mod(math.floor(query.life_time * 20), 2) < 1 ? 6 : math.mod(math.floor(query.life_time * 12), 6));"
+     "variable.tear = math.max(query.property('bw:burn'), math.clamp((query.life_time - 2.57) / 0.68, 0, 1));",
+     "variable.skin = variable.tear > 0.01 ? 7 + math.min(3, math.floor(variable.tear * 4)) : (query.life_time > 2.35 && query.life_time < 2.55 && math.mod(math.floor(query.life_time * 20), 2) < 1 ? 6 : math.mod(math.floor(query.life_time * 12), 6));"
     ],
     "scale": "query.property('bw:size')",
     "animate": [

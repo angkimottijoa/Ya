@@ -922,15 +922,16 @@ export function elementDash(player, el, dir, f) {
  *   frost - a spear of ice that shoots out to full length at once, crystals on its flanks, stands a moment in a drift
  *           of snow, and then breaks up into chips along its whole length
  *   ember - a lance of fire: one great tongue with smaller ones streaming along it and flames down its length
+ *   azure - a wave, driven forward, in the round
  *   storm - jagged threads and wires of lightning laid over the ordinary thrust
  * Returns true when it has drawn the whole thrust itself (the caller then leaves out the ordinary streaks and rings).
  */
 export function elementLine(dim, el, from, n, len, big) {
-  if (el === "azure") {                                             // a thrust of water with the storm's lightning running down it
-    const done = elementLine(dim, "tide", from, n, len, big);
-    streak(dim, { x: from.x + n.x * len * 0.55, y: from.y + n.y * len * 0.55, z: from.z + n.z * len * 0.55 }, n, len * 1.05, [0.8, 0.97, 1]);
-    sprite(dim, "bw:el_bolt", { x: from.x + n.x * len, y: from.y + n.y * len, z: from.z + n.z * len }, big ? 2.6 : 1.8, 0.3);
-    return done;
+  if (el === "azure") {                                             // a wave driven forward, in the round: two walls of water that part from the line of the thrust and curl over outward (tools/wavethrust3d.py); and where it ends, it breaks
+    const k = Math.max(0.55, Math.min(1.35, len / 4.8)) * (big ? 1.15 : 1), at = m => ({ x: from.x + n.x * m, y: from.y + n.y * m, z: from.z + n.z * m });
+    spawn3d(dim, "wave_thrust", { ...at(-0.4), y: from.y - 0.1 }, 2 * k, { yaw: yawOf(n), pitch: Math.asin(Math.max(-1, Math.min(1, -n.y))) * 180 / Math.PI, life: 0.7 });
+    motes(dim, "jw", "burst", at(1.2), { n: 5, r: 0.8, size: 0.3, life: 0.45, up: 0 }); after(5, () => motes(dim, "jw", "burst", at(7 * k), { n: 12, r: 1.6 * k, size: 0.42, life: 0.7, lo: 0.2, up: -4 }));
+    return true;
   }
   const th = ELEMENTS[el].palette[1], steps = Math.max(3, Math.round(len * 1.2)), size = big ? 1.3 : 1;
   const pt = k => ({ x: from.x + n.x * len * k, y: from.y + n.y * len * k, z: from.z + n.z * len * k });

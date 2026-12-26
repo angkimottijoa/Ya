@@ -288,7 +288,7 @@ LANG.update({
  "bw.skilldesc.blackdragon": ("A breath of silence, and then the air where you passed splits open, and everyone in it with it.", "소리 없이 꿰뚫고 지나간다. 한순간의 고요 뒤, 지나온 자리의 공간이 세로로 갈라진다."),
  "bw.ui.ember": ("Vermilion fire: %s", "주작 불꽃 모양: %s"), "bw.ui.ember0": ("Both, by turns", "번갈아"), "bw.ui.ember1": ("Wings (A)", "날개 (A)"), "bw.ui.ember2": ("Flames (B)", "불꽃 (B)"),
  "bw.trait.azure": ("Wave and lightning - soaks foes and sparks leap between them. Sneak and attack for Tidebreaker, sneak twice for the Flowing Dragon, sneak and jump for the Sea in the Sky.", "파도와 번개 - 적을 적시고 전기가 튄다. 웅크리고 공격하면 해일참, 두 번 웅크리면 유룡, 웅크린 채 점프로 천해."),
- "bw.hud.fall_wait": ("Not ready yet", "아직 준비 중"), "bw.hud.fall_gauge": ("Not enough energy", "기력 부족"),
+ "bw.hud.fall_wait": ("Not ready yet", "아직 준비 중"),
  "bw.skill.azure": ("Tidebreaker", "해일참"), "bw.skill.ember_art": ("The Painted Bird", "화조도"), "bw.skill.azure_art": ("The Flowing Dragon", "유룡"), "bw.skill.azure_descent": ("The Sea in the Sky", "천해"),
  "bw.class.storm": ("Storm Blade", "번개의 장검"), "bw.class.frost": ("Frost Greatsword", "서리의 대검"),
  "bw.trait.tide": ("Flow - soaks and slows; the art sends a wave ahead.", "흐름 - 적을 적셔 느리게 하고, 스킬로 해일을 보냄."),
@@ -333,7 +333,7 @@ LANG.update({
  "bw.ui.late": ("Late-press moves: %s", "늦게 눌러 쓰는 파생기: %s"),
  "bw.ui.shk": ("Screen shake: %s", "화면 흔들림: %s"), "bw.ui.shk0": ("Full", "최대"), "bw.ui.shk1": ("Half", "절반"), "bw.ui.shk2": ("Off", "끔"),
  "bw.ui.cam0": ("As usual", "기본"), "bw.ui.cam1": ("Third person", "3인칭 고정"), "bw.ui.cam2": ("Dynamic third person", "역동 3인칭"),
- "bw.ui.free": ("Free arts (use every art without gauge): %s", "궁극기 무제한 (기력 없이 사용): %s"),
+ "bw.ui.free": ("Free arts (no wait between arts): %s", "궁극기 무제한 (대기 시간 없음): %s"),
  "bw.ui.just": ("Just dodge (slow foes on a last-moment dodge): %s", "저스트 회피 (직전 회피 시 적 둔화): %s"),
  "bw.msg.just": ("§e§lJUST DODGE!", "§e§l저스트 회피!"),
  "bw.msg.stun": ("§4§lSTUNNED", "§4§l기절"), "bw.msg.stun.sub": ("§cYou cannot attack", "§c공격할 수 없습니다"),
@@ -341,12 +341,12 @@ LANG.update({
  "bw.ui.fx0": ("Picture", "그림"), "bw.ui.fx1": ("Particles", "파티클"), "bw.ui.fx2": ("Both", "혼용"),
  "bw.class.bow": ("Bow", "활"),
  "bw.skill.bow": ("Arrow Storm", "화살 폭풍"), "bw.skill.shield": ("Shield Bash", "방패 밀치기"),
- "bw.skilldesc.bow": ("Sneak and loose a full draw (60 gauge): four more arrows fan out beside it.", "웅크린 채 끝까지 당겨 쏘면(게이지 60) 화살 4발이 부채꼴로 함께 나갑니다."),
+ "bw.skilldesc.bow": ("Sneak and loose a full draw: four more arrows fan out beside it.", "웅크린 채 끝까지 당겨 쏘면 화살 4발이 부채꼴로 함께 나갑니다."),
  "bw.trait.sword": ("Balance - the blow after a parry hits 1.5x.", "균형 - 패링 직후의 일격이 1.5배."),
  "bw.trait.spear": ("Reach - hits near the tip (3.4+ blocks) deal 1.3x.", "간격 - 창끝(3.4블록 이상)으로 맞히면 1.3배."),
  "bw.trait.dagger": ("Speed - hits from behind deal 1.6x; dodges recover faster.", "속도 - 등 뒤에서 맞히면 1.6배, 회피 재사용이 빠름."),
- "bw.trait.bow": ("Range - arrows fill the gauge and stagger; a shot after a just dodge hits harder.", "원거리 - 화살이 게이지와 경직을 채우고, 저스트 회피 직후의 화살은 더 강함."),
- "bw.trait.shield": ("Shield in the off hand: wider guard, easier parry, and a Shield Bash (sneak + attack, 40 gauge) that staggers.", "왼손 방패: 가드 범위가 넓고 패링이 쉬우며, 방패 밀치기(웅크리기 + 공격, 게이지 40)로 크게 경직시킵니다."),
+ "bw.trait.bow": ("Range - arrows stagger; a shot after a just dodge hits harder.", "원거리 - 화살이 경직을 채우고, 저스트 회피 직후의 화살은 더 강함."),
+ "bw.trait.shield": ("Shield in the off hand: wider guard, easier parry, and a Shield Bash (sneak + attack while the art is not ready) that staggers.", "왼손 방패: 가드 범위가 넓고 패링이 쉬우며, 방패 밀치기(기술 대기 중 웅크리기 + 공격)로 크게 경직시킵니다."),
  "bw.ui.moves": ("Current weapon moves", "현재 무기 기술표"), "bw.ui.guide": ("Controls guide", "조작법 안내"),
  "bw.ui.back": ("Back", "뒤로"), "bw.ui.on": ("§2ON", "§2켜짐"), "bw.ui.off": ("§4OFF", "§4꺼짐"),
  "bw.ui.hud0": ("Hidden", "숨김"), "bw.ui.hud1": ("Full", "전체"), "bw.ui.hud2": ("Compact", "간략"),
@@ -354,15 +354,15 @@ LANG.update({
  "bw.ui.m.combo": ("§lCombo§r: %s hits (attack repeatedly)", "§l콤보§r: %s타 (연속 공격)"),
  "bw.ui.m.dash": ("§lDash attack§r: attack while sprinting", "§l돌진 공격§r: 달리는 중 공격"),
  "bw.ui.m.air": ("§lAerial attack§r: attack while falling", "§l공중 공격§r: 낙하 중 공격"),
- "bw.ui.m.skill": ("§lWeapon art§r (sneak + attack, gauge %s):", "§l무기 기술§r (웅크리기 + 공격, 게이지 %s):"),
+ "bw.ui.m.skill": ("§lWeapon art§r (sneak + attack, every %s s):", "§l무기 기술§r (웅크리기 + 공격, %s초마다):"),
  "bw.ui.g1": ("§l§6Attacks§r\nKeep attacking to chain a combo. Each weapon class has its own chain, timing, reach and arc. Swings hit every enemy inside the arc, even if you miss the crosshair.",
               "§l§6공격§r\n연속으로 공격하면 콤보가 이어집니다. 무기 종류마다 연계, 타이밍, 사거리, 범위가 다릅니다. 조준점이 빗나가도 범위 안의 모든 적이 맞습니다."),
- "bw.ui.g2": ("§l§6Guard & Parry§r\nHold sneak to guard against attacks from the front. Sneak just before the hit lands to parry: the attacker is staggered and your gauge fills.",
-              "§l§6가드 & 패링§r\n웅크리고 있으면 정면 공격을 막습니다. 공격이 닿기 직전에 웅크리면 패링: 공격자가 경직되고 게이지가 찹니다."),
+ "bw.ui.g2": ("§l§6Guard & Parry§r\nHold sneak to guard against attacks from the front. Sneak just before the hit lands to parry: the attacker is staggered.",
+              "§l§6가드 & 패링§r\n웅크리고 있으면 정면 공격을 막습니다. 공격이 닿기 직전에 웅크리면 패링: 공격자가 경직됩니다."),
  "bw.ui.g3": ("§l§6Dodge§r\nDouble-tap jump to dodge: roll forward, step sideways or hop back depending on where you are moving. You are invulnerable for a moment.",
               "§l§6회피§r\n점프를 빠르게 두 번 누르면 회피합니다. 이동 방향에 따라 앞구르기, 좌우 스텝, 백스텝이 나갑니다. 잠깐 동안 무적입니다."),
- "bw.ui.g4": ("§l§6Weapon Arts§r\nLanding hits and parries fills the blue gauge. When it is full, sneak and attack to unleash the weapon's art.",
-              "§l§6무기 기술§r\n공격을 맞히거나 패링하면 파란 게이지가 찹니다. 가득 차면 웅크린 채 공격해 무기 기술을 사용합니다."),
+ "bw.ui.g4": ("§l§6Weapon Arts§r\nSneak and attack to unleash the weapon's art. Wait a few seconds before the next one.",
+              "§l§6무기 기술§r\n웅크린 채 공격하면 무기 기술이 나갑니다. 몇 초 뒤에 다시 쓸 수 있습니다."),
  "bw.ui.g5": ("§l§6The Blade§r\nThe Steel Blade is the weapon this system is built around (4 iron ingots + a stick; one is given on first join).",
               "§l§6강철 장검§r\n이 전투 시스템의 전용 무기입니다(철 주괴 4개 + 막대기, 첫 접속 시 1개 지급)."),
  "bw.ui.g6": ("§7Sneak + use the Codex to quickly toggle battle mode. Commands: /scriptevent bw:menu, /scriptevent bw:toggle",
@@ -1323,7 +1323,7 @@ for n_, nm_ in NAMES3D.items():
                        "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False}, "minecraft:knockback_resistance": {"value": 1.0}, "minecraft:fire_immune": {},
                        "minecraft:timer": {"time": life_, "looping": False, "time_down_event": {"event": "bw:despawn"}}}}})      # (a safety net: the scripts take it away)
 
-assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "skysea3d.py"), RP, BP]), "skysea3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "waterdragon3d.py"), RP, BP]), "waterdragon3d"; LANG["entity.bw:sky_sea.name"] = ("The Sea in the Sky", "천해"); LANG["entity.bw:flow_dragon.name"] = LANG["entity.bw:flow_again.name"] = ("The Flowing Dragon", "유룡"); LANG["entity.bw:flow_river.name"] = LANG["entity.bw:flow_river2.name"] = ("The Winding River", "굽이치는 강")      # (the sea in the sky: tools/skysea3d.py)
+assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "skysea3d.py"), RP, BP]), "skysea3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "waterdragon3d.py"), RP, BP]), "waterdragon3d"; assert not subprocess.call([sys.executable, os.path.join(ROOT, "tools", "wavethrust3d.py"), RP, BP]), "wavethrust3d"; LANG["entity.bw:wave_thrust.name"] = ("The Driven Wave", "파도 찌르기"); LANG["entity.bw:sky_sea.name"] = ("The Sea in the Sky", "천해"); LANG["entity.bw:flow_dragon.name"] = LANG["entity.bw:flow_again.name"] = ("The Flowing Dragon", "유룡"); LANG["entity.bw:flow_river.name"] = LANG["entity.bw:flow_river2.name"] = ("The Winding River", "굽이치는 강")      # (the sea in the sky: tools/skysea3d.py)
 for n_ in ("black_serpent", "leviathan"):                              # (the ones with joints: they bend as flow.js tells them)
     e_ = json.load(open(os.path.join(BP, "entities", "azure_dragon.json"))); d_ = e_["minecraft:entity"]["description"]; d_["identifier"] = f"bw:{n_}"; d_["properties"]["bw:size"]["range"] = [0.01, 6.0]
     d_["properties"]["bw:yaw"] = {"type": "float", "range": [-720.0, 720.0], "default": 0.0, "client_sync": True}; d_["properties"]["bw:roll"] = {"type": "float", "range": [-180.0, 180.0], "default": 0.0, "client_sync": True}

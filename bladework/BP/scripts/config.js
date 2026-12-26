@@ -58,8 +58,6 @@ export const CFG = {
   ULT_COOLDOWN: 600,
   WEAR: false,                // weapons do not lose durability in combat (true: one point per move that hits)
   MOB_MOVES: true,            // humanoid mobs attack with wind-up animations instead of instant hits
-  GAUGE_MAX: 100,
-  GAUGE_PARRY: 25,
   HUD_INTERVAL: 2,
 };
 

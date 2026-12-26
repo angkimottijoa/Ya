@@ -26,7 +26,7 @@
      "variable.yaw = (variable.yaw ?? query.property('bw:yaw')) + math.min_angle(query.property('bw:yaw') - (variable.yaw ?? query.property('bw:yaw'))) * variable.ease;",
      "variable.pitch = (variable.pitch ?? query.property('bw:pitch')) + (query.property('bw:pitch') - (variable.pitch ?? query.property('bw:pitch'))) * variable.ease;",
      "variable.roll = (variable.roll ?? query.property('bw:roll')) + math.min_angle(query.property('bw:roll') - (variable.roll ?? query.property('bw:roll'))) * variable.ease;",
-     "variable.skin = math.clamp(math.ceil(math.max(query.property('bw:burn') * 5, (query.life_time - 2.3) / 0.110)), 0, 5);"
+     "variable.skin = math.clamp(math.ceil(math.max(query.property('bw:burn') * 5, (query.life_time - 2.62) / 0.146)), 0, 5);"
     ],
     "scale": "query.property('bw:size')",
     "animate": [

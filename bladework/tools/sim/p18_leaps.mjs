@@ -7,7 +7,7 @@ const warns = []; console.warn = (...a) => { warns.push(a.join(" ")); }; world.s
 const open = q => ({ isAir: q.y >= 0, isLiquid: false, typeId: "x", location: q }), hall = q => ({ isAir: q.y >= 0 && q.y < 4 && Math.abs(q.z) < 9, isLiquid: false, typeId: "x", location: q });
 const p = new Player(0, 0); world.afterEvents.playerSpawn.fire({ player: p, initialSpawn: true }); tick(3); const st = getState(p); st.mode = st.mode || 1;
 const cast = (id, block) => {
-  dimension.getBlock = block; p.held = new ItemStack(id, 1); p.location = { x: 0, y: 0, z: 0 }; p.isSneaking = p.isJumping = false; tick(200); Object.assign(st, { busyUntil: 0, stunUntil: 0, hitLockUntil: 0, descentUntil: 0, gauge: 100, cur: null, fallAsked: undefined }); dimension.spawns = [];
+  dimension.getBlock = block; p.held = new ItemStack(id, 1); p.location = { x: 0, y: 0, z: 0 }; p.isSneaking = p.isJumping = false; tick(200); Object.assign(st, { busyUntil: 0, stunUntil: 0, hitLockUntil: 0, descentUntil: 0, artAt: 0, cur: null, fallAsked: undefined }); dimension.spawns = [];
   const foes = [[0, 3], [3, 5], [-3, 6], [4, 8], [-4, 8.5]].map(([x, z]) => new Entity("minecraft:zombie", x, z, 1e7)), at = []; let last = foes.map(e => e.hp);
   p.isSneaking = true; tick(1); world.afterEvents.playerButtonInput.fire({ player: p, button: "Jump", newButtonState: "Pressed" }); tick(1); p.isSneaking = false;
   let up = 0; for (let t = 0; t < 110; t++) { tick(1); foes.forEach((e, i) => { if (e.hp < last[i]) at.push(t); last[i] = e.hp; }); if (system.currentTick < st.busyUntil) up = t; }

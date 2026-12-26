@@ -44,9 +44,18 @@ def sea(M, T):
     M.bone("sea", None, (0, 0, 0)); A = M.A; A["sea"] = {}; PV = 448 / PER; PU = 960 / 12
     for k in range(RINGS):
         b = M.bone(f"ring{k}", "sea", (0, 0, CZ)); p = lambda j, a: (rad(j, 0) * math.sin(a), -4.0 * (j - k), CZ + rad(j, 0) * math.cos(a)); v = 32 + (k % PER) * PV      # (its crest at the crest of the picture)
-        for i in range(SECT): a0, a1 = TAU * (i + 0.5) / SECT, TAU * (i + 1.5) / SECT; n = i; u = 32 + (n % 12) * PU if k >= 14 else 32 + (n % 24) * PU / 2; du = PU if k >= 14 else PU / 2; np.hypot(*(p(k, a0)[::2])) < 235 and abs((a0 + math.pi) % TAU - math.pi) < 1.95 and M.plate(b, [p(k, a0), p(k, a1), p(k + 1, a1), p(k + 1, a0)], (u, v, u + du, v + PV), thick=0.02, lap=1.04, wide=1.07)
-        h0, h1 = height(k, T), height(k + 1, T); r = rad(k + 0.5, T); t0 = float(when(rad(k + 0.5, 0))); up, dn = coming(r, T, t0); s = Q ** (-FLOW * T); on = T >= t0 - 1e-6
-        A[b] = {"position": np.stack([0 * T, (h0 + up - dn) * U, 0 * T], 1), "scale": np.stack([s, (h0 - h1) / 4.0, s], 1) * on[:, None]}
+        i = 0
+        while i < SECT:                                                   # (all the way round: whoever looks back sees water too; behind them the plates are twice as broad)
+            a0 = TAU * i / SECT; w = 1 if abs((a0 + math.pi) % TAU - math.pi) < 1.95 or i % 2 else 2; a1 = TAU * (i + w) / SECT; u = 32 + (i % 12) * PU if k >= 14 else 32 + (i % 24) * PU / 2; du = (PU if k >= 14 else PU / 2) * w; i += w
+            if np.hypot(*(p(k, a0)[::2])) < 235: M.plate(b, [p(k, a0), p(k, a1), p(k + 1, a1), p(k + 1, a0)], (u, v, u + du, v + PV), thick=0.02, lap=1.04, wide=1.07)
+        # (either edge comes and goes in its own time, the same for the ring beyond it: so that no sky shows between two rings while they close over, or fall)
+        def edge(j): return height(j, T) + (lambda c: c[0] - c[1])(coming(rad(j, T), T, float(when(rad(j, 0)))))
+        h0, h1 = edge(k), edge(k + 1); d = h0 - h1; d = np.where(np.abs(d) < 0.02, 0.02, d); s = Q ** (-FLOW * T); on = T >= float(when(rad(k + 0.5, 0))) - 1e-6
+        A[b] = {"position": np.stack([0 * T, h0 * U, 0 * T], 1), "scale": np.stack([s, d / 4.0, s], 1) * on[:, None]}
+    # the hub itself: no hole in it, but the last of the water, going round
+    b = M.bone("hub", "sea", (0, 0, CZ)); w = R0 * 1.12
+    for i in range(3): g = TAU * i / 12; c_ = [V(w * math.sqrt(2) * math.sin(g + e), 0.5 * i, CZ + w * math.sqrt(2) * math.cos(g + e)) for e in (-0.75 * math.pi, 0.75 * math.pi, 0.25 * math.pi, -0.25 * math.pi)]; M.plate(b, c_, (40 + 200 * i, 40, 384 + 200 * i, 384), thick=0.02, lap=1.0)
+    h0 = height(0, T) + (lambda c: c[0] - c[1])(coming(rad(0, T), T, float(when(R0)))); s = Q ** (-FLOW * T); A[b] = {"position": np.stack([0 * T, (h0 + 0.4) * U, 0 * T], 1), "scale": np.stack([s, 0 * T + 1, s], 1) * (T >= float(when(R0)) - 1e-6)[:, None]}
 
 # ---------------------------------------------------------------- the breakers
 def across(i, n):
@@ -55,14 +64,15 @@ def across(i, n):
 def profile(n, L, curl):
     """The way a breaker goes, from the crest it hangs on to its lip, `L` long: down, and over toward them (-z), and up again. (z, y) for n + 1 points."""
     s = np.linspace(0, 1, n + 1); a = np.radians(-22 + (112 + curl) * np.clip((s - 0.05) / 0.95, 0, 1) ** 1.35); d = L / n; mid = (a[1:] + a[:-1]) / 2; z = np.concatenate([[0], np.cumsum(-np.sin(mid) * d)]); y = np.concatenate([[0], np.cumsum(-np.cos(mid) * d)]); return np.stack([z, y], 1)
-def roller(M, T, name, art, ring, L, seed, beat, ph, foam_, curl=-22, n=5, to=88, step=2.75):
+def roller(M, T, name, art, ring, L, seed, beat, ph, foam_, curl=-22, n=5, to=110, step=2.75):
     """A whole crest that rears and curls over, from one side of the sky to the other: head beside head of it, broad and round (`beat` of them to a radian, or six of that; `ph`: where the greatest is, degrees), nowhere cut off; it runs in with its ring. Its face is the same water as the rest; `foam_`: how high the foam of its lip is, blocks."""
     r = random.Random(seed); P = profile(n, L, curl); A = M.A; h0 = float(height(ring, 0)); R_ = float(rad(ring, 0)); top = 512 + 256 * art; o = r.randrange(12); cols = int(round(2 * to / step)); an = np.linspace(-to, to, cols + 1); root = prev = M.bone(name, None, (0, h0, CZ))
-    hd = []; q = -to - 6.0                                                # (its heads: no two as broad, as high, or as far apart)
-    while q < to + 10: w_ = r.uniform(5, 15) * 9 / beat; hd.append((q, w_, r.uniform(0.30, 1.0), r.uniform(0.55, 1.6))); q += w_ * r.uniform(1.5, 2.9)
+    hd = []; q = -88 - 6.0                                                # (its heads: no two as broad, as high, or as far apart)
+    while q < 88 + 10: w_ = r.uniform(5, 15) * 9 / beat; hd.append((q, w_, r.uniform(0.30, 1.0), r.uniform(0.55, 1.6))); q += w_ * r.uniform(1.5, 2.9)
     hd.append((ph, 11 * 9 / beat, 1.0, 1.3))
     def how(q): return 0.34 + 0.66 * math.tanh(1.25 * sum(m * math.exp(-abs((q - c) / (w * (k if q > c else 1 / k))) ** 2.2) for c, w, m, k in hd)) + 0.025 * math.sin(math.radians(q) * 47 + seed)
-    def at(q, k): a = math.radians(q); t = how(q); d = R_ + P[k, 0] * (0.45 + 0.55 * t); return V(d * math.sin(a), h0 + 0.5 + P[k, 1] * t + (k == 0) * 0.6 + 0.35 * L / 27 * (k > 0) * math.sin(a * 9 + seed + k), CZ + d * math.cos(a))
+    def ends(q): return 0.04 + 0.96 * float(ss((to - abs(q)) / 34))       # (it goes down into the swell at either end)
+    def at(q, k): a = math.radians(q); t = how(q) * ends(q); d = R_ + P[k, 0] * (0.45 + 0.55 * t); return V(d * math.sin(a), h0 + 0.5 + P[k, 1] * t + (k == 0) * 0.6 + 0.35 * L / 27 * (k > 0) * math.sin(a * 9 + seed + k), CZ + d * math.cos(a))
     t0 = float(when(R_)) + 0.1; s = Q ** (-FLOW * T)
     for k in range(n):
         b = M.bone(f"{name}_{k}", prev, (0, h0 + 1.0 + P[k, 1] * 0.6, CZ)); prev = b; v0, v1 = (32 + min(256, 11 * L) * w / n for w in (k, k + 1))
@@ -70,7 +80,7 @@ def roller(M, T, name, art, ring, L, seed, beat, ph, foam_, curl=-22, n=5, to=88
         A[b] = {"position": np.stack([0 * T, 0.05 * L * np.sin(TAU * T / 2.4 + ph - 0.7 * k) * (k > 0) * U / n * 2, 0 * T], 1)}
     # the foam that breaks along the lip, before the face: it is turned to them, and as high as it is broad on the picture (drawn out along the crest by a third, and more far off), so it is never drawn out; and it surges, wave by wave in its own time
     m = max(4, min(16, round(960 * foam_ * (1.35 if R_ < 130 else 1.8) / (R_ * math.radians(step) * 170)))); H = foam_ * 254 / 170
-    def hang(q, up): c = sum(at(q + e, n) for e in (-8, -4, 0, 4, 8)) / 5; a = math.radians(q); dy = H * (0.58 if up else -0.42); back = -0.6 - 0.05 * H; return c + V(back * math.sin(a), dy, back * math.cos(a))
+    def hang(q, up): c = sum(at(q + e, n) for e in (-8, -4, 0, 4, 8)) / 5; a = math.radians(q); dy = H * ends(q) * (0.58 if up else -0.42); back = -0.6 - 0.05 * H; return c + V(back * math.sin(a), dy, back * math.cos(a))
     b = M.bone(f"{name}_foam", prev, (0, h0 + 0.5 + 0.8 * P[n, 1], CZ)); A[b] = {"scale": np.stack([0 * T + 1, 1 + 0.13 * np.sin(TAU * T / 1.7 + 2 * ph), 0 * T + 1], 1)}
     for i in range(cols): u0, u1 = across(i + o, m); M.plate(b, [hang(an[i], 1), hang(an[i + 1], 1), hang(an[i + 1], 0), hang(an[i], 0)], (u0, top + 1, u1, top + 255), thick=0.06, lap=1.0, wide=1 + 0.017 * m)
     R = rad(ring, T); up, dn = coming(R, T, t0); grow = 0.12 + 0.88 * ss((T - t0) / 1.1); on = T >= t0 - 1e-6; A[root] = {"position": np.stack([0 * T, (height(ring, T) - h0 + up - dn) * U, 0 * T], 1), "scale": np.stack([s, grow, s], 1) * on[:, None]}

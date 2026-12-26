@@ -1,9 +1,9 @@
-// Bow (the vanilla bow, while battle mode is on): arrows feed the art gauge and the target's stagger meter, an arrow
-// loosed right after a dodge hits harder, and with enough gauge a sneaking shot looses a volley.
+// Bow (the vanilla bow, while battle mode is on): arrows feed the target's stagger meter, an arrow
+// loosed right after a dodge hits harder, and a sneaking shot looses a volley.
 import { world } from "@minecraft/server";
 import { CFG } from "./config.js";
 import { CLASSES } from "./moves.js";
-import { getState, flash } from "./state.js";
+import { getState, flash, artReady, spendArt } from "./state.js";
 import { noteDamage } from "./status.js";
 import { now, alive, sfx, starburst, streak, embers } from "./util.js";
 import { rpgOn } from "./rpg.js";
@@ -32,9 +32,9 @@ world.afterEvents.itemReleaseUse.subscribe(ev => {
     st.bowShot = { t, boosted };
     const drawn = ev.useDuration === undefined ? true : Math.abs(ev.useDuration) > 8;
     const armed = player.isSneaking || t - st.keyAt <= CFG.KEY_VOLLEY;
-    if (!armed || (!st.free && st.gauge < CLASSES.bow.cost) || !drawn) return;
+    if (!armed || !artReady(st, t) || !drawn) return;
     st.keyAt = -999;
-    if (!st.free) st.gauge -= CLASSES.bow.cost;
+    spendArt(st, CLASSES.bow, t);
     flash(st, "bw.skill.bow", t, 30);
     const v = player.getViewDirection(), dim = player.dimension, head = player.getHeadLocation();
     for (const deg of VOLLEY) {
@@ -56,7 +56,6 @@ world.afterEvents.projectileHitEntity.subscribe(ev => {
     if (!st.mode) return;
     const info = fresh.get(ev.projectile.id) ?? st.bowShot;
     fresh.delete(ev.projectile.id);
-    st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + CLASSES.bow.gain);
     st.lastCombat = t;
     noteDamage(target, 6);                                  // arrows wear a target down towards a stun too
     const l = target.location, at = { x: l.x, y: l.y + 1, z: l.z };

@@ -72,7 +72,7 @@ const DOWN = p => { try { if (p.isSneaking) return true; } catch { /* */ } try {
 function callFall(player, st, w, t) {
   if (!CLASSES[w?.cls]?.descent) return false;
   const why = fallBar(st, w, t);
-  if (why === "wait" || why === "gauge") { st.fallAsked = undefined; if (t - (st.fallTold ?? -99) > 20) { st.fallTold = t; flash(st, "bw.hud.fall_" + why, t, 24); } return false; }
+  if (why === "wait") { st.fallAsked = undefined; if (t - (st.fallTold ?? -99) > 20) { st.fallTold = t; flash(st, "bw.hud.fall_wait", t, 24); } return false; }
   if (!why && startDescent(player, st, w, t)) { spendKey(st); st.fallAsked = undefined; st.sneakSeen = -999; st.lastJump = -999; return true; }
   st.fallAsked ??= t; return true;
 }
@@ -155,7 +155,6 @@ function contactPoint(player, look) {
 }
 
 function parried(player, st, w, src, to, look, t) {
-  st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + CFG.GAUGE_PARRY);
   st.guardStart = t - CFG.PARRY_WINDOW + 3;       // a short grace so a flurry can be deflected in rhythm
   st.guardHeld = st.guardStart;
   flash(st, "bw.msg.parry", t);
@@ -184,7 +183,6 @@ export function justDodge(player, st, t, foe = null) {
   if (!alive(player) || st.justDone) return;
   st.justDone = true; st.buffUntil = t + 60;
   st.evadeDone = true; st.dodgeUntil = Math.min(st.dodgeUntil, t + CFG.DODGE_REFUND);
-  st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + 15);
   flash(st, "bw.msg.just", t, 30);
   sfx(player, "random.orb", 0.8, 0.6); sfx(player, "beacon.activate", 0.5, 1.8);
   shake(player, 0.15, 0.2);
@@ -205,7 +203,6 @@ function evaded(player, st, t) {
   if (st.evadeDone) return;
   st.evadeDone = true;
   st.dodgeUntil = Math.min(st.dodgeUntil, t + CFG.DODGE_REFUND);
-  st.gauge = Math.min(CFG.GAUGE_MAX, st.gauge + 4);
   sfx(player, "bw.swing", 0.5, 1.9);
   const l = player.location;
   ring(player.dimension, { x: l.x, y: l.y + 1, z: l.z }, { x: 0, y: 1, z: 0 }, 1.4, 0.25, [0.8, 0.95, 1]);

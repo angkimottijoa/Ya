@@ -8,7 +8,7 @@ let recent = [], peak = 0; dimension.spawnParticle = () => recent.push(system.cu
 const p = new Player(0, 0), perm = {}; world.afterEvents.playerSpawn.fire({ player: p, initialSpawn: true }); p.inputPermissions = { setPermissionCategory: (c, on) => { perm[c] = on; } };
 const tick = n => { for (let i = 0; i < n; i++) { tick_(1); recent = recent.filter(t => t > system.currentTick - 20); peak = Math.max(peak, recent.length); } };
 const st = getState(p), foes = [[0, 5], [2, 6], [-2, 7]].map(([x, z]) => new Entity("minecraft:zombie", x, z, 1e6)), swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" });
-const reset = () => { tick(3); dimension.spawns = []; st.busyUntil = st.hitLockUntil = st.iframeUntil = st.descentUntil = 0; st.gauge = 9999; st.mode = st.mode || 1; peak = 0; p.location = { x: 0, y: 0, z: 0 }; foes.forEach((e, i) => { e.location = { x: [0, 2, -2][i], y: 0, z: 5 + i }; }); };
+const reset = () => { tick(3); dimension.spawns = []; st.busyUntil = st.hitLockUntil = st.iframeUntil = st.descentUntil = 0; st.artAt = 0; st.mode = st.mode || 1; peak = 0; p.location = { x: 0, y: 0, z: 0 }; foes.forEach((e, i) => { e.location = { x: [0, 2, -2][i], y: 0, z: 5 + i }; }); };
 const HOW = {
   "sneak + attack": () => { p.isSneaking = true; tick(2); swing(); tick(2); p.isSneaking = false; }, "sneak twice": () => { p.isSneaking = true; tick(2); p.isSneaking = false; tick(2); p.isSneaking = true; tick(1); p.isSneaking = false; },
   "sneak + jump": () => { p.isSneaking = true; tick(1); world.afterEvents.playerButtonInput.fire({ player: p, button: "Jump", newButtonState: "Pressed" }); p.isJumping = true; tick(2); p.isJumping = false; p.isSneaking = false; } };

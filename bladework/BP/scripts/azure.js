@@ -62,7 +62,7 @@ export function azureTide(player, st, cur, h, base) {
 }
 
 // ---------------------------------------------------------------- 유룡
-export const RUSH = { away: 12, there: 24, bends: [18, 24, 30], ask: 13, up: 33, bolt: 42, tear: 46, free: 50 };      // (ticks: they are away; through them; the three bends of the river, as it goes over them; from when they may ask for another rush; it goes up; the lightning; it comes apart. tools/waterdragon3d.py flow, tools/anims.py azure.flow)
+export const RUSH = { away: 12, there: 29, bends: [18, 23, 28, 35], ask: 13, up: 38, bolt: 47, tear: 51, free: 55 };      // (ticks: they are away; through them; the bends of the river, as it goes over them; from when they may ask for another rush; it goes up; the lightning; it comes apart. tools/waterdragon3d.py flow, tools/anims.py azure.flow)
 export const AGAIN = { away: 2, there: 8, up: 11, bolt: 21, tear: 26, free: 30 };
 const dusk = (p, on) => { try { p.runCommand(on ? "fog @s push bw:flow_dusk bw_flow" : "fog @s remove bw_flow"); } catch { /* */ } };
 world.afterEvents.playerSpawn.subscribe(ev => dusk(ev.player, false));
@@ -100,11 +100,11 @@ export function azureFlow(player, st, cur, h, base) {
 
   // down low; and it runs out of the spear
   steady(st, player, RUSH.free); plant(player, RUSH.free - 2); dusk(player, true); sfx(player, "bw.draw", 1, 0.6); sfx(player, "bw.el_wave", 0.8, 0.9); sfx(player, "bw.el_bubble", 0.9, 0.6);
-  const A = act("flow_dragon", "flow_river", o, f, 17.5), base_ = (q, x) => step(q, x); look(player, st, dim, A.at(-6.2, 1.2, 1.0), A.at(0, 0.2, 1.9), A.at(-5.6, 1.6, 0.9), A.at(0, 0.5, 1.9), RUSH.away, "Linear", { p: A.at(-7.4, 13.0, 1.7), l: A.at(0, 14.4, 1.4), ticks: RUSH.there - RUSH.away });      // (and it runs beside them, to the end of the charge)
+  const A = act("flow_dragon", "flow_river", o, f, 23), base_ = (q, x) => step(q, x); look(player, st, dim, A.at(-6.2, 1.2, 1.0), A.at(0, 0.2, 1.9), A.at(-5.6, 1.6, 0.9), A.at(0, 0.5, 1.9), RUSH.away, "Linear", { p: A.at(-7.8, 18.3, 1.8), l: A.at(0, 19.7, 1.4), ticks: RUSH.there - RUSH.away });      // (and it runs beside them, to the end of the charge)
   for (let q = 1; q < RUSH.away; q += 2) base_(q, () => spray(A.head(q), null, 0.5)); step(8, () => sfx(player, "bw.el_roar", 0.7, 0.7));
-  A.t0 = RUSH.away; rush(A, RUSH.away, RUSH.there, 2.5); keep(A, RUSH.away + 2, RUSH.bolt); goes(A, RUSH.away, 34, [[RUSH.away, 0, 0], [RUSH.away + 2, -1.0, 3.6], [RUSH.away + 6, -1.6, 8.6], [RUSH.there, -1.5, 13.6], [28, -0.9, 13.4], [34, 0, 12.6]]);
-  RUSH.bends.forEach((q, i) => step(q, () => { const s = i % 2 ? -1 : 1, p = i < 2 ? A.at(0, [10, 15][i], 1.4) : A.c;      // (where it bends then)
-    sfx(player, "bw.el_swish", 1, 0.9 + 0.12 * i); sfx(player, "bw.swing", 1, 0.9); sfx(player, "bw.el_splash", 0.8, 1.05); shake(player, 0.3, 0.15); take(p, 5.9 * A.fit + 0.6, 1.25, new Set()); for (let k = 0; k < 4; k++) spray(A.head(q + k), { x: A.f.x * 0.3 + s * 0.6 * A.f.z, y: 0.1, z: A.f.z * 0.3 - s * 0.6 * A.f.x }, 0.8); }));
+  A.t0 = RUSH.away; rush(A, RUSH.away, RUSH.there, 2.5); keep(A, RUSH.away + 2, RUSH.bolt); goes(A, RUSH.away, 39, [[RUSH.away, 0, 0], [RUSH.away + 2, -1.0, 3.4], [RUSH.away + 9, -1.6, 11.2], [RUSH.there, -1.5, 19.0], [33, -0.9, 18.8], [39, 0, 18.0]]);
+  RUSH.bends.forEach((q, i) => step(q, () => { const s = i % 2 ? -1 : 1, p = i < 3 ? A.at(0, [9, 14.5, 20][i], 1.4) : A.c;      // (where it bends then)
+    sfx(player, "bw.el_swish", 1, 0.9 + 0.12 * i); sfx(player, "bw.swing", 1, 0.9); sfx(player, "bw.el_splash", 0.8, 1.05); shake(player, 0.3, 0.15); take(p, 5.9 * A.fit + 0.6, 0.95, new Set()); for (let k = 0; k < 4; k++) spray(A.head(q + k), { x: A.f.x * 0.3 + s * 0.6 * A.f.z, y: 0.1, z: A.f.z * 0.3 - s * 0.6 * A.f.x }, 0.8); }));
   // sneaking again, let go and pressed anew: away once more
   let was = true; for (let q = RUSH.ask; q < RUSH.up - 1; q++) step(q, () => { const on = !!player.isSneaking; if (on && !was) more = true; was = on; });
   step(RUSH.up - 1, () => {

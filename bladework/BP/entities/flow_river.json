@@ -112,7 +112,7 @@
    },
    "minecraft:fire_immune": {},
    "minecraft:timer": {
-    "time": 3.15,
+    "time": 3.65,
     "looping": false,
     "time_down_event": {
      "event": "bw:despawn"

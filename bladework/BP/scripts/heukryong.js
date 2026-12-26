@@ -152,7 +152,7 @@ export function blackCollapse(player, st, h, base) {
   /** A tick of it. The dragon goes round over the field by itself: it has a way it is going and can only bend it so fast, so whatever it does is one curve. True when it is over. */
   const rule = () => {
     const F = foes(), left = REIGN - reign; reign++;
-    if (reign === 2) { st.domain = { blow }; st.gauge = Math.max(st.gauge, 100); st.busyUntil = now() + 10; effect(player, "speed", REIGN, 1); effect(player, "jump_boost", REIGN, 1); effect(player, "haste", REIGN, 2); flash(st, "bw.skill.blackdragon_domain", now(), 60); for (const e of F) { effect(e, "slowness", REIGN, 2); if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, 26); } catch { /* gone */ } } }
+    if (reign === 2) { st.domain = { blow }; st.artAt = 0; st.busyUntil = now() + 10; effect(player, "speed", REIGN, 1); effect(player, "jump_boost", REIGN, 1); effect(player, "haste", REIGN, 2); flash(st, "bw.skill.blackdragon_domain", now(), 60); for (const e of F) { effect(e, "slowness", REIGN, 2); if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, 26); } catch { /* gone */ } } }
     if (W && reign % 5 === 0) W.keep(); if (reign % 60 === 0) motes(dim, "jb", "fall", mid, { n: 26, dur: 3, r: 15, h: 12, v: 0.8, size: 0.26, life: 4 });
     if (F.length || stays.length) sat = 0; else if (++sat > 24 && left > 44) reign = REIGN - 44;                          // (none left: it does not wait)
     if (reign === 12) { const q = add(crackAt, nrm({ x: mid.x - crackAt.x, y: 0, z: mid.z - crackAt.z }), 0.5); L = new Stream(dim, "bw:black_dragon", { ...q, y: mid.y + 5 }, { size: 0.95, joints: 40, joint: 0.5625, dragon: true }); L.banks = 16; L.gape = 0.9; fly = { v: nrm({ x: mid.x - q.x, y: 0.5, z: mid.z - q.z }), s: 1.5, p: { ...q, y: mid.y + 5 } }; sfx(player, "bw.el_roar", 1, 0.42); shake(player, 0.9, 0.5); }
@@ -173,7 +173,7 @@ export function blackCollapse(player, st, h, base) {
   };
   /** And then it ends it: they stand where they came in, those who are left before them, and nothing moves. */
   const finish = () => {
-    st.domain = null; st.gauge = Math.min(st.gauge, 20); prey = null; L?.remove(); L = null; st.cur = null; st.busyUntil = now() + HOME - IN + 6; plant(player, OUT - IN); action(player, st, "azure.loose", now());
+    st.domain = null; st.artAt = now() + 130; prey = null; L?.remove(); L = null; st.cur = null; st.busyUntil = now() + HOME - IN + 6; plant(player, OUT - IN); action(player, st, "azure.loose", now());
     if (W) { try { player.teleport(mid, { keepVelocity: false, facingLocation: add({ ...mid, y: mid.y + 1.6 }, f, 10) }); } catch { /* */ } taken.filter(alive).forEach((e, i) => { const a = Math.atan2(f.z, f.x) + (i % 2 ? 1 : -1) * (0.18 + 0.33 * Math.floor(i / 2 % 4)), q = 9.6 + 2.2 * (i % 3) - 0.4 * Math.floor(i / 8); try { e.teleport({ x: mid.x + q * Math.cos(a), y: mid.y, z: mid.z + q * Math.sin(a) }, { keepVelocity: false }); } catch { /* gone */ } }); }
     for (const e of taken) if (alive(e)) { if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, OUT - IN + 4); } catch { /* gone */ } else effect(e, "slowness", OUT - IN, 3); }
     D = new Flight(dim, "black", mid, f, 1); sfx(player, "bw.clash", 1, 0.2);

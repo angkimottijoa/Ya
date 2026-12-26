@@ -12,7 +12,7 @@ const falls = () => (dimension.spawns ?? []).filter(e => e.typeId === "bw:azure_
 const btn = () => world.afterEvents.playerButtonInput.fire({ player: p, button: "Jump", newButtonState: "Pressed" });
 const hold = () => { p.isJumping = true; tick(2); p.isJumping = false; };
 const swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" });
-const fresh = () => { p.isSneaking = false; p.isJumping = false; tick(170); dimension.spawns = []; Object.assign(st, { busyUntil: 0, stunUntil: 0, hitLockUntil: 0, descentUntil: 0, gauge: 100, cur: null, fallAsked: undefined }); };
+const fresh = () => { p.isSneaking = false; p.isJumping = false; tick(170); dimension.spawns = []; Object.assign(st, { busyUntil: 0, stunUntil: 0, hitLockUntil: 0, descentUntil: 0, artAt: 0, cur: null, fallAsked: undefined }); };
 const one = (name, press, want = 1, wait = 30) => { fresh(); press(); tick(wait); p.isSneaking = false; ok(falls() === want, `${name}: ${falls()}`); };
 one("held, button event", () => { p.isSneaking = true; tick(6); btn(); });
 one("held, only isJumping seen", () => { p.isSneaking = true; tick(6); hold(); });
@@ -24,6 +24,6 @@ one("in the middle of a blow", () => { swing(); tick(2); p.isSneaking = true; ti
 one("stunned for a moment", () => { st.stunUntil = system.currentTick + 14; p.isSneaking = true; tick(1); btn(); }, 1, 40);
 one("a plain jump is none", () => { btn(); }, 0);
 one("sneaking long over is none", () => { p.isSneaking = true; tick(3); p.isSneaking = false; tick(14); btn(); }, 0);
-one("no energy: told, not done", () => { st.gauge = 10; p.isSneaking = true; tick(1); btn(); tick(1); ok(st.flash === "bw.hud.fall_gauge", "told so"); }, 0);
+one("too soon: told, not done", () => { st.artAt = 1e9; p.isSneaking = true; tick(1); btn(); tick(1); ok(st.flash === "bw.hud.fall_wait", "told so"); }, 0);
 ok(!warns.length, "no errors: " + warns.slice(0, 3).join(" | ").slice(0, 300));
 console.log(fails ? fails + " FAILED" : "all passed");

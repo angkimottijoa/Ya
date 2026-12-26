@@ -278,7 +278,7 @@ export function qiCut(player, cur, s, help, name = cur.w.qi, depth = 0) {
       after(wait, () => {
         if (!alive(player)) return; sfx(player, "bw.el_zap", great ? 0.8 : 0.5, great ? 0.9 : 1.5);
         const burst = (at, z) => { put(dim, wheel, at, add(O, D, -1), z, { grow: 0.8, swell: 0.8, rot: rnd(0, 360), rate: 300, hold: 4, life: 0.35 }); dust(at, great ? 11 : 7, great ? 4 : 3); };
-        const fed = e => { help.deal(e, dmg * (great ? 3.8 : 4.9)); if (cur.fed || cur.isSkill) return; cur.fed = true; const g = getState(player); g.gauge = Math.min(CFG.GAUGE_MAX, g.gauge + (CLASSES[cur.w.cls]?.gain ?? 8)); g.lastCombat = system.currentTick; };      // (what it strikes fills the bar, as a blow would)
+        const fed = e => { help.deal(e, dmg * (great ? 3.8 : 4.9)); if (cur.fed || cur.isSkill) return; cur.fed = true; getState(player).lastCombat = system.currentTick; };
         if (!great) {                                              // a slim beam, there at once, to the first thing on its line, and a bolt of light that runs down it
           let end = far, got = []; for (let k = 0; k <= far && !got.length; k += 0.8) { got = help.near(add(tip, D, k), 1.1).filter(alive); if (got.length) end = Math.max(1.2, k); }
           const l = 2.3, m = Math.max(1, Math.ceil(end / l)); for (let k = 0; k < m; k++) picture(dim, name, 0, add(tip, D, Math.min(end, l * (k + 0.5))), D, l * 1.06, { life: 0.34 });

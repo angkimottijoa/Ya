@@ -70,7 +70,7 @@ function openMoves(player) {
     else body.push(
       tr("bw.ui.m.combo", { text: String(cls.combo.length) }), { text: "\n" },
       tr("bw.ui.m.dash"), { text: "\n" }, tr("bw.ui.m.air"), { text: "\n\n" },
-      tr("bw.ui.m.skill", { text: `${cls.cost}%` }), { text: "\n§t" }, tr("bw.skill." + w.cls), { text: "§r - " },
+      tr("bw.ui.m.skill", { text: `${Math.round(cls.cool / 20)}` }), { text: "\n§t" }, tr("bw.skill." + w.cls), { text: "§r - " },
       tr("bw.skilldesc." + w.cls));
   }
   show(new ActionFormData().title(tr("bw.ui.moves")).body({ rawtext: body }).button(tr("bw.ui.back")), player, () => openMenu(player));
