@@ -1,4 +1,4 @@
-"""LASALLE College of the Arts, McNally campus, Singapore (RSP Architects, 2007), 2 blocks = 1 m so that the black lines of the glass stay slender.
+"""LASALLE College of the Arts, McNally campus, Singapore (RSP Architects, 2007), 1.2 blocks = 1 m.
 Outline of the site, lengths of the six black walls and widths of the openings: OpenStreetMap / Overture Maps footprint ((c) OpenStreetMap contributors, ODbL).
 Height (38 m walls, seven storeys), glass facets, bridges and roof are estimated from photographs; no plan of the inner canyon is open.
 x runs along the park front, z from the park (north-east) to the street (south-west)."""
@@ -6,8 +6,8 @@ import math,numpy as np
 from scipy import ndimage
 from skimage.draw import polygon as fillpoly
 from facade import ID,rnd,green
-M=2; O=12; W=192; X=Z=W+2*O; Y=96; G=np.zeros((X,Y,Z),np.uint8); CROSS=ndimage.generate_binary_structure(2,1); BOX=np.ones((3,3))
-XX,ZZ=np.meshgrid(np.arange(X)+.5,np.arange(Z)+.5,indexing='ij'); H=9; ROOF=7*H; TOP=76
+M=1.2; O=8; W=115; X=Z=W+2*O; Y=64; G=np.zeros((X,Y,Z),np.uint8); CROSS=ndimage.generate_binary_structure(2,1); BOX=np.ones((3,3))
+XX,ZZ=np.meshgrid(np.arange(X)+.5,np.arange(Z)+.5,indexing='ij'); H=6; ROOF=7*H; TOP=47
 def put(x,y,z,k,over=True):
     if 0<=x<X and 0<=y<Y and 0<=z<Z and (over or G[x,y,z]==0): G[x,y,z]=ID[k] if k else 0
 def lay(y,m,k): G[:,y][m]=ID[k] if k else 0
@@ -26,8 +26,8 @@ BL={ 'a1':([(0,0),(30,0),(34,12),(24,23),(0,23)],[('x',0,0,22),('z',0,0,31)],(-2
 SD={k:poly(v[0]) for k,v in BL.items()}
 def lean(k,y):
     """the glass is plane within a storey and steps only at the floors, where the black band covers the step"""
-    y=(y-1)//H*H+4.5; return 1.75*float(np.interp(y/H,(0,2,3.5,5,7),BL[k][2]))
-HALF=5; CW=6                                                                                              # black wall + open walkway behind it
+    y=(y-1)//H*H+H/2; return 1.05*float(np.interp(y/H,(0,2,3.5,5,7),BL[k][2]))
+HALF=3; CW=5                                                                                              # black wall + open walkway behind it
 def outer(k):
     """cells that belong to the walkway zone behind the black walls"""
     m=np.zeros((X,Z),bool)
@@ -38,7 +38,7 @@ def inside(): return (XX>O)&(XX<O+W)&(ZZ>O)&(ZZ<O+W)
 STONE=('smooth_basalt',)*12+('polished_deepslate','gray_concrete','cobbled_deepslate')
 def edge(k,i,end,y):
     """the free ends of the black walls are cut in a zigzag"""
-    s=ord(k[1])*7+ord(k[0])+i*3+end; n=[(rnd(s,j,3)-.35)*5 for j in range(5)]; n[4]=0; return float(np.interp(y/TOP,(0,.25,.5,.75,1),n))
+    s=ord(k[1])*7+ord(k[0])+i*3+end; n=[(rnd(s,j,3)-.35)*3 for j in range(5)]; n[4]=0; return float(np.interp(y/TOP,(0,.25,.5,.75,1),n))
 def walls():
     for k,(_,L,_) in BL.items():
         for i,(a,p,f,t) in enumerate(L):
@@ -46,26 +46,26 @@ def walls():
             corner=[f==0 and len(L)==2 or f in(0,) , t==96]                                              # ends on a corner of the site stay straight
             holes={}
             for y in range(4,TOP-4):                                                                     # long low slots, scattered but never one above the other
-                c=f0+2+rnd(y,i,ord(k[0]),1)*22
+                c=f0+2+rnd(y,i,ord(k[0]),1)*13
                 while c<t0-5:
-                    n=3+int(rnd(int(c),y,p,2)*5); dens=.5 if y%3==0 else .2
+                    n=2+int(rnd(int(c),y,p,2)*4); dens=.5 if y%3==0 else .2
                     if rnd(int(c),y,ord(k[1]),6)<dens and not any((int(c)+j,y-1) in holes for j in range(-1,n+1)):
                         lit=rnd(int(c),y,9); two=rnd(int(c),y,12)>.8
                         for j in range(n):
                             holes[int(c)+j,y]=lit
                             if two: holes[int(c)+j,y+1]=lit
-                    c+=n+4+rnd(int(c),y,3)*9
+                    c+=n+3+rnd(int(c),y,3)*7
             for y in range(0,TOP):
                 a0=f0+(0 if corner[0] else edge(k,i,0,y)); a1=t0-(0 if corner[1] else edge(k,i,1,y))
                 for c in range(int(round(a0)),int(round(a1))):
-                    lit=holes.get((c,y)); w=5+int(rnd(y,i,p,4)*6); r=rnd((c+int(rnd(y,7)*9))//w,y,i,5); v=STONE[0 if r<.95 else 13] if y>26 or r<.5 else STONE[int(r*r*15)]
+                    lit=holes.get((c,y)); w=5+int(rnd(y,i,p,4)*6); r=rnd((c+int(rnd(y,7)*9))//w,y,i,5); v=STONE[0 if r<.95 else 13] if y>16 or r<.5 else STONE[int(r*r*15)]
                     if lit is not None and a0+1<c<a1-2: v='black_glass' if lit<.8 else 'light_gray_pane'; lit<.8 and put(*((q+(1 if p==0 else -1),y,c) if a=='x' else (c,y,q+(1 if p==0 else -1))),'black_concrete')
                     put(*((q,y,c) if a=='x' else (c,y,q)),v)
                 c0=int(round(a0)); c1=int(round(a1))-1
-            for g in range(int(f0)+9,int(t0)-6,17):                                                      # ways in at street level
+            for g in range(int(f0)+6,int(t0)-5,11):                                                      # ways in at street level
                 if rnd(g,i,p)<.45:
-                    for y in range(1,6):
-                        for c in range(g,g+4): put(*((q,y,c) if a=='x' else (c,y,q)),None)
+                    for y in range(1,5):
+                        for c in range(g,g+3): put(*((q,y,c) if a=='x' else (c,y,q)),None)
 import os; GLASS=os.environ.get('GL','cyan_pane'); TR=os.environ.get('TR','chain'); BAR=os.environ.get('BAR','nether_fence'); IN=os.environ.get('IN','green_glass'); ARC={}
 def arc(k):
     """length along the outline of a block (in blocks) of the nearest point, so that a mullion keeps its place when the wall leans in or out"""
@@ -81,15 +81,15 @@ def mullions(k,s):
     one on every corner, the rest a little unevenly in between, and here and there a raking one"""
     C=corners(k); o=[]
     for i,(a,b) in enumerate(zip(C,C[1:])):
-        o.append((a,0)); n=max(1,round((b-a)/6.2)); sh=lambda f: (rnd(f,i,ord(k[1]),ord(k[0]))-.5)*3*(1 if f%2 else -1)*(.6+.4*rnd(f,i))
+        o.append((a,0)); n=max(1,round((b-a)/4.6)); sh=lambda f: (rnd(f,i,ord(k[1]),ord(k[0]))-.5)*1.8*(1 if f%2 else -1)*(.6+.4*rnd(f,i))
         for j in range(1,n):
             p=a+(j+(rnd(i,j,7)-.5)*.22)/n*(b-a); o.append((p+sh(s),sh(s+1)-sh(s)))
-            if rnd(s,i,j,5)<.07 and j<n-1: o.append((p+sh(s)+1,sh(s+1)-sh(s)+4.4))
+            if rnd(s,i,j,5)<.07 and j<n-1: o.append((p+sh(s)+1,sh(s+1)-sh(s)+2.6))
     return o
 def blocks():
     for n,(k,(_,L,_)) in enumerate(BL.items()):
         sd=SD[k]; out=outer(k); ins=inside(); last={}; A,per=arc(k); ok=ins&~out; cut=k in('a2','b3')                 # cut: the first storey stands back on round columns under a white soffit
-        def shape(y): return (sd<lean(k,y)-(4 if cut and y<H else 0))&ok
+        def shape(y): return (sd<lean(k,y)-(3 if cut and y<H else 0))&ok
         for y in range(1,ROOF+1):
             m=shape(y); up=shape(y+1) if y<ROOF else m; dn=shape(y-1) if y>1 else m; s=y%H; f=y//H
             ring=m&~er(m&up&dn); side=ring&di(out)
@@ -102,10 +102,10 @@ def blocks():
                 continue
             in_=er(m,2)&~er(m,3)&~di(out,4); IN and lay(y,in_&(G[:,y]==0),IN); lay(y,ring,GLASS); lay(y,side,'quartz')
             back=er(m,5); back&=~er(back); lay(y,back,'quartz')                                    # rooms behind an open gallery
-            if s in(3,7):
+            if s==3:
                 for x,z in np.argwhere(er(m,1)&~er(m,2)|er(m,3)&~er(m,4)): (int(A[x,z])%4==0) and put(x,y,z,'light',False)       # invisible light: the rooms glow behind the lines
             col=er(m,3)&(XX.astype(int)%9==4)&(ZZ.astype(int)%9==4); lay(y,col,'quartz')
-            if cut and y<H: lay(y,(sd<lean(k,H)-2)&(sd>=lean(k,H)-3)&ok&(A.astype(int)%11==0),'quartz')
+            if cut and y<H: lay(y,(sd<lean(k,H)-1)&(sd>=lean(k,H)-2)&ok&(A.astype(int)%11==0),'quartz')
             front=di(m,1,CROSS)&~m&ok&(G[:,y]==0); c=np.argwhere(front)                                     # slender black bars stand free in front of the panes: 4/16 upright, 3/16 across
             if not len(c): continue
             av=A[c[:,0],c[:,1]]
@@ -121,7 +121,7 @@ def blocks():
         lay(0,shape(1),'quartz')
         top=shape(ROOF); lay(ROOF+1,di(top,1,CROSS)&ok&~er(top),'black_concrete')
         for y in range(1,ROOF):                                                                          # doors: gallery to walkway, gallery to rooms, glass doors at street level
-            if 1<=y%H<=4:
+            if 1<=y%H<=3:
                 m=shape(y); side=m&di(out)&~er(m); b=er(m,5); b&=~er(b)
                 for x,z in np.argwhere(side):
                     if ((x if abs(ZZ[x,z]-ZZ[m].mean())>np.ptp(ZZ[m])/2-3 else z)%16) in(7,8): put(x,y,z,None)
@@ -145,13 +145,13 @@ def walkway(k,n):
                     for d in range(1,CW): P(c,d,s*H+1,'black_pane')
             if s<7: P(hi-3,2,s*H+H-1,'lamp')
         if a=='x':                                                                                       # flights
-            st=lo+6; o='qst_gray2'
+            st=lo+5; o='qst_gray2'
             for s in range(0,6):
                 for j in range(H):
                     for d in (1,2):
-                        P(st+j,d,s*H+1+j,o); (j>2) and P(st+j,d,(s+1)*H,None) if j<H-1 else None
+                        P(st+j,d,s*H+1+j,o); (j>1) and P(st+j,d,(s+1)*H,None) if j<H-1 else None
                         if j==H-1: P(st+j,d,(s+1)*H,o); P(st+j,d,(s+1)*H+1,None)
-                    if 2<j<H-1: P(st+j,3,(s+1)*H+1,'black_pane')
+                    if 1<j<H-1: P(st+j,3,(s+1)*H+1,'black_pane')
 def bridge(p,q,y,w,big):
     p,q=np.array(p)*M+O,np.array(q)*M+O; L=np.linalg.norm(q-p); e=(q-p)/L; n=np.array([-e[1],e[0]]); t=(XX-p[0])*e[0]+(ZZ-p[1])*e[1]; s=(XX-p[0])*n[0]+(ZZ-p[1])*n[1]; m=(t>-1)&(t<L+1)&(abs(s)<w/2)&(G[:,y+1]==0)
     ed=m&(abs(s)>=w/2-1)
@@ -164,7 +164,7 @@ def bridge(p,q,y,w,big):
                     for u in (max(d-1,0),d): x,z=np.floor(p+e*(L*c+g*u)).astype(int); put(x,y-6+d,z,'nether_fence',False)
     for x,z in np.argwhere(ed): put(x,y+1,z,'light_gray_pane' if big else 'black_pane',False)
 def canyon():
-    bridge((33,45),(63,14),4*H,5,True); bridge((62,45),(36,75),3*H,4,False)
+    bridge((33,45),(63,14),4*H,4,True); bridge((62,45),(36,75),3*H,4,False)
     for a,b,h in (((14,20),(14,36),(2,4,6)),((24,20),(25,37),(3,5)),((14,59),(14,72),(2,3,5)),((25,57),(27,74),(4,6)),((82,20),(82,36),(2,4,5)),((72,18),(73,37),(3,6)),((82,62),(82,76),(3,4,6)),((71,60),(70,77),(2,5))):
         for s in h: bridge(a,b,s*H,3.4,False)
     for cx,cz in ((35.5,41.5),(61,54)):                                                                  # glass lifts in open black frames
@@ -182,22 +182,22 @@ def canyon():
     r=(P<-.2)&~(er(P<-.2))&(ZZ>O+36*M)&(ZZ<O+60*M)
     for x,z in np.argwhere(r): put(x,3,z,'light_gray_pane',False)
     for a in range(9):                                                                                   # the steel sculpture at the entrance: leaning shards
-        x,z=O+44*M+rnd(a,1)*16,O+15*M+rnd(a,2)*7; dx,dz=(rnd(a,3)-.5)*2.2,(rnd(a,4)-.5)*1.4; n=3+int(rnd(a,5)*5)
+        x,z=O+44*M+rnd(a,1)*10,O+15*M+rnd(a,2)*5; dx,dz=(rnd(a,3)-.5)*2.2,(rnd(a,4)-.5)*1.4; n=2+int(rnd(a,5)*4)
         for y in range(1,n): [put(int(x+dx*y+w),y,int(z+dz*y),'light_gray_concrete' if a%3 else 'smooth_stone',False) for w in range(max(1,3-y//2))]
 def canopy():
     """the membrane: high arches over the openings, pulled down to masts in between; laid in half blocks"""
     gap=np.ones((X,Z),bool)
-    for k in BL: gap&=SD[k]>-9
+    for k in BL: gap&=SD[k]>-6
     u,v=(XX-O)/M,(ZZ-O)/M; ins=inside()&(u>4.2)&(u<91.8)&(v>.4)&(v<95.6); m=gap&ins; m=ndimage.binary_opening(ndimage.binary_closing(m,BOX,iterations=3),BOX,iterations=2)&ins
-    c=np.interp(v,(0,48,96),(46.5,48,48.5)); w=np.interp(v,(0,25,70,96),(17,24,24,12)); arch=np.clip(1-((u-c)/w)**2,0,1); endf=np.interp(v,(0,14,82,96),(1,.55,.55,1)); h=ROOF+3+9*arch*endf
+    c=np.interp(v,(0,48,96),(46.5,48,48.5)); w=np.interp(v,(0,25,70,96),(17,24,24,12)); arch=np.clip(1-((u-c)/w)**2,0,1); endf=np.interp(v,(0,14,82,96),(1,.55,.55,1)); h=ROOF+2.5+5.5*arch*endf
     CAN=os.environ.get('CAN','white_glass')
     masts=((22,12),(74,12),(27,46),(68,48),(30,82),(68,84),(47,30),(48,64))
-    for a,b in masts: d=np.hypot(u-a,v-b); h=h-(3.2 if b in(30,64) else -2)*np.exp(-(d/5)**2)
+    for a,b in masts: d=np.hypot(u-a,v-b); h=h-(2 if b in(30,64) else -1.2)*np.exp(-(d/5)**2)
     h=ndimage.gaussian_filter(h,1.2); t=np.floor(h*2+.5).astype(int)
     lo=np.minimum(t,ndimage.minimum_filter(t,footprint=CROSS)+1)                                         # close the steps
     for x,z in np.argwhere(m):
         if CAN!='quartz':
-            seam=int(abs(v[x,z]-48)*M)%30==15 or int(abs(u[x,z]-c[x,z])*M)==14
+            seam=int(abs(v[x,z]-48)*M)%18==9 or int(abs(u[x,z]-c[x,z])*M)==9
             for y in range(min(lo[x,z],t[x,z])//2,t[x,z]//2+1): G[x,y,z]==0 and put(x,y,z,'quartz' if seam else CAN)
             continue
         for q in range(min(lo[x,z],t[x,z]),t[x,z]+1):
@@ -212,14 +212,14 @@ def canopy():
     for zz,a,b,yy in ((O,30.5,62.5,1),(O+W-1,39.5,57.5,-1)):                                             # white trusses along both free edges
         x0,x1=a*M+O,b*M+O; cc,ww=(x0+x1)/2,(x1-x0)/2
         for x in range(int(x0),int(x1)+1):
-            f=1-((x+.5-cc)/ww)**2; y=int(round(ROOF+2+9.5*max(f,0))); 
+            f=1-((x+.5-cc)/ww)**2; y=int(round(ROOF+2+5.8*max(f,0))); 
             for d,o in ((0,0),(-3,0)): put(x,y+d,zz-yy*1,'white_concrete')
-            g=1-((x+1.5-cc)/ww)**2; y2=int(round(ROOF+2+9.5*max(g,0)))
+            g=1-((x+1.5-cc)/ww)**2; y2=int(round(ROOF+2+5.8*max(g,0)))
             for q in range(min(y,y2),max(y,y2)): put(x,q,zz-yy,'white_concrete'); put(x,q-3,zz-yy,'white_concrete')
             r=x%6; put(x,y-(1 if r in(0,5) else 2 if r in(1,4) else 2),zz-yy,'fence',False)
 def roofs():
     for k in BL:
-        top=(SD[k]<-11)&inside()&~outer(k)&(G[:,ROOF+1]==0)
+        top=(SD[k]<-7)&inside()&~outer(k)&(G[:,ROOF+1]==0)
         for x,z in np.argwhere(top):
             a,b=x//7,z//7
             if rnd(a,b,3)<.34 and x%7<5 and z%7<5: put(x,ROOF+1,z,'light_gray_concrete' if x%7 in(0,4) or z%7 in(0,4) else 'plate')
@@ -255,7 +255,7 @@ def site():
             put(x,0,z,'grass_block')
             if d in(2,3) or rnd(x,z,3)<.45: put(x,1,z,'flowers' if rnd(x//3,z//3,5)<.25 else 'leaves')
             if d==3 and rnd(x,z,8)<.3: put(x,2,z,'leaves')
-        if d==5 and c%24==14: tree(x,z,7+int(rnd(c,d)*3),4)
+        if d==5 and c%24==14: tree(x,z,5+int(rnd(c,d)*2),3)
 def lasalle():
     site(); blocks(); walls(); canyon(); canopy(); roofs(); sign()
     l,n=ndimage.label(G>0,np.ones((3,3,3))); c=np.bincount(l.ravel()); G[(c[l]<8)&(G>0)]=0; return G
