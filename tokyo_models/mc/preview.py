@@ -99,7 +99,7 @@ me=bpy.data.meshes.new('vox'); me.vertices.add(len(V)); me.vertices.foreach_set(
 me.loops.add(len(F)); me.loops.foreach_set('vertex_index',F); me.polygons.add(len(Q)); me.polygons.foreach_set('loop_start',np.arange(0,len(F),4)); me.polygons.foreach_set('loop_total',np.full(len(Q),4))
 me.uv_layers.new(name='uv').data.foreach_set('uv',U.ravel())
 me.color_attributes.new('lit','FLOAT_COLOR','CORNER').data.foreach_set('color',np.repeat(C[:,None],4,1).ravel())
-TINT={'oak_leaves':(119,171,47),'dark_oak_leaves':(119,171,47),'mangrove_leaves':(146,193,71),'short_grass':(145,189,89),'fern':(145,189,89),'grass_block':(255,)*3,'water':(68,175,245)}   # plains
+TINT={'oak_leaves':(119,171,47),'dark_oak_leaves':(119,171,47),'jungle_leaves':(119,171,47),'mangrove_leaves':(146,193,71),'short_grass':(145,189,89),'fern':(145,189,89),'grass_block':(255,)*3,'water':(68,175,245)}   # plains
 def texture(n):
     f=glob.glob(f'{TEX}/{n}.png')+glob.glob(f'{TEX}/{n}.tga')
     a=np.asarray(Image.open(f[0]).convert('RGBA')).astype(np.float32)/255 if f else np.ones((16,16,4),np.float32)*np.array([*[v/255 for v in next(b[3] for b in fc.B.values() if b[0]==n.removesuffix('_edge'))],1],np.float32)

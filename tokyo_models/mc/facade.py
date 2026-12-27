@@ -100,6 +100,10 @@ for _d,_f in (('s',3),('w',4)): _orn['knob_'+_d]=((126,126,126),'stone_button',{
 _free=['blue_pane','emerald_block','half_pale_bottom','cherry_leaves','pale_planks','plate_oak','teal_glass','ochre_lamp']; _swap=dict(zip(_free,_orn))
 B={_swap.get(k,k):((_orn[_swap[k]][1],_orn[_swap[k]][2],_orn[_swap[k]][3],_orn[_swap[k]][0]) if k in _swap else v) for k,v in B.items()}
 for _k in list(_orn)[len(_free):]: _c,_b,_s0,_sh=_orn[_k]; add(_k,_c,_b,_s0,_sh)
+# NTU campus: red Chinese railings, upright timber fins, tropical leaves, bark
+_ntu={'purpur_block':('red_fence',(117,54,48),'mangrove_fence',{},'fence'),'diamond_block':('red_concrete',(142,33,33),'red_concrete',{},'cube'),'packed_ice':('fin_x',(168,90,50),'acacia_trapdoor',{'direction':0,'open_bit':True,'upside_down_bit':False},'hatch_e'),
+      'purple_wool':('fin_z',(168,90,50),'acacia_trapdoor',{'direction':2,'open_bit':True,'upside_down_bit':False},'hatch_s'),'pink_wool':('bark',(96,76,46),'oak_wood',{'pillar_axis':'y'},'cube'),'jungle_planks':('jungle_leaves',(74,128,34),'jungle_leaves',LEAF,'cube')}
+B={(_ntu[k][0] if k in _ntu else k):((_ntu[k][2],_ntu[k][3],_ntu[k][4],_ntu[k][1]) if k in _ntu else v) for k,v in B.items()}
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}; assert len(KEYS)<256
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -608,8 +612,9 @@ def _tag(tp,name): return bytes([tp])+_s(name)
 def mcstructure(g):
     used=[u for u in np.unique(g) if u]; remap=np.full(256,-1,'<i4')
     for i,u in enumerate(used): remap[u]=i
+    if not used: remap[0]=0
     flat=remap[g].tobytes(); n=g.size; ver=struct.unpack('>i',bytes((1,21,70,3)))[0]; I=lambda v:struct.pack('<i',v); E=b'\0'
-    pal=b''
+    pal=b'' if used else _tag(8,'name')+_s('minecraft:air')+_tag(10,'states')+E+_tag(3,'version')+I(ver)+E
     for u in used:
         nm,st,_,_=B[KEYS[u-1]]; pal+=_tag(8,'name')+_s('minecraft:'+nm)+_tag(10,'states')
         for k,v in st.items(): pal+=_tag(1,k)+bytes([v]) if isinstance(v,bool) else _tag(8,k)+_s(v) if isinstance(v,str) else _tag(3,k)+I(v)
@@ -617,9 +622,10 @@ def mcstructure(g):
     return (_tag(10,'')+_tag(3,'format_version')+I(1)+_tag(9,'size')+b'\3'+I(3)+b''.join(I(v) for v in g.shape)
         +_tag(9,'structure_world_origin')+b'\3'+I(3)+I(0)*3+_tag(10,'structure')
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
-        +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
+        +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(max(len(used),1))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,21,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+SITES=('ntu','keio')        # whole campuses with their ground
+VERSION=(1,22,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
@@ -636,9 +642,19 @@ def write_pack(parts,outp):
             for tx in range(0,X,64):
                 for tz in range(0,Z,64):
                     s=g[tx:tx+64,:,tz:tz+64]
-                    if s.any(): t=f'part_{tx//64}_{tz//64}'; zf.writestr(f'structures/{name}/{t}.mcstructure',mcstructure(s)); tiles.append((t,tx,tz))
-            build=lambda o:[f'structure load "{name}:{t}" {at(o+tx)} ~ {at(tz)}' for t,tx,tz in tiles]
+                    if s.any():
+                        t=f'part_{tx//64}_{tz//64}'; ty=0
+                        if name in SITES: h=np.flatnonzero(s.any((0,2))); ty=int(h[0]); s=s[:,ty:h[-1]+1]        # a site is wide and mostly low: store only the height a tile needs
+                        zf.writestr(f'structures/{name}/{t}.mcstructure',mcstructure(s)); tiles.append((t,tx,ty,tz))
+            build=lambda o:[f'structure load "{name}:{t}" {at(o+tx)} {at(ty)} {at(tz)}' for t,tx,ty,tz in tiles]
             clear=lambda o:[f'fill {at(o+x)} {at(y)} {at(z)} {at(o+min(x+63,X-1))} {at(min(y+7,Y-1))} {at(min(z+63,Z-1))} air' for y in range((Y-1)//8*8,-1,-8) for x in range(0,X,64) for z in range(0,Z,64)]     # 32768 blocks a time, top down
+            if name in SITES:                                                     # too wide to be loaded at once: the game queues tiles until their chunks load; the numbered functions do it piece by piece and walk the player on
+                top=int(np.flatnonzero(g[0,:,0]).max())+2; zf.writestr(f'structures/{name}/air.mcstructure',mcstructure(np.zeros((64,Y,64),np.uint8)))
+                fn('build_'+name,build(0)+[f'tp @s ~ {at(top)} ~']); fn('clear_'+name,[f'structure load "{name}:air" {at(x)} ~ {at(z)}' for x in range(0,X,64) for z in range(0,Z,64)])
+                P=[(x,z) for x in range(0,X,256) for z in range(0,Z,256)]
+                for i,(x,z) in enumerate(P):
+                    n=P[(i+1)%len(P)]; fn(f'build_{name}_{i+1}',[f'structure load "{name}:{t}" {at(tx-x)} {at(ty)} {at(tz-z)}' for t,tx,ty,tz in tiles if x<=tx<x+256 and z<=tz<z+256]+[f'tp @s {at(n[0]-x)} ~ {at(n[1]-z)}'])
+                print(name,'size',g.shape,'tiles',len(tiles),'pieces',len(P)); continue
             fn('build_'+name,build(0)); (fn(f'build_{name}_y{320-Y}',[f'execute positioned ~ {320-Y} ~ run '+c for c in build(0)]) if Y>235 else None); fn('clear_'+name,clear(0)); allb+=build(x0); allc+=clear(x0); print(name,'size',g.shape,'tiles',len(tiles),'offset x',x0); x0+=X+16
         fn('build_tokyo',allb); fn('clear_tokyo',allc)
 if __name__=='__main__':
@@ -664,6 +680,8 @@ if __name__=='__main__':
             sys.modules['facade']=sys.modules['__main__']; from medhall import medhall; g=medhall(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='lasalle':
             sys.modules['facade']=sys.modules['__main__']; from lasalle import lasalle; g=lasalle(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='ntu':
+            sys.modules['facade']=sys.modules['__main__']; from ntu import ntu; g=ntu(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='hive':
             sys.modules['facade']=sys.modules['__main__']; from hive import hive; g=hive(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='takanawa':

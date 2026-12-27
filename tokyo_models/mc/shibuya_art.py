@@ -7,7 +7,7 @@ PAL=['white_wool','white_concrete','light_gray_wool','gray_wool','black_concrete
  'pink_wool','magenta_wool','purple_wool','red_wool','orange_wool','yellow_wool','lime_wool','green_wool','cyan_wool','light_blue_wool','blue_wool','brown_wool','rose','warped_planks','diamond_block','packed_ice','prismarine','teal','white_terracotta','pink_terracotta','orange_terracotta','yellow_terracotta','red_terracotta','brown_terracotta','light_blue_terracotta','blue_terracotta','purpur_block']
 def lab(c):
     c=np.asarray(c,float)/255; c=np.where(c>.04045,((c+.055)/1.055)**2.4,c/12.92); x=c@np.array([[.4124,.2126,.0193],[.3576,.7152,.1192],[.1805,.0722,.9505]])/[.9505,1,1.089]; f=np.where(x>.008856,np.cbrt(x),7.787*x+16/116); return np.stack([116*f[...,1]-16,500*(f[...,0]-f[...,1]),200*(f[...,1]-f[...,2])],-1)
-RGB=np.array([B[k][3] for k in PAL]); LP=lab(RGB); U=32
+PAL=[k for k in PAL if k in B]; RGB=np.array([B[k][3] for k in PAL]); LP=lab(RGB); U=32
 def blocks(im,w,h):
     a=np.asarray(im.convert('RGB').resize((w,h),Image.BOX)); d=((lab(a)[:,:,None]-LP)**2).sum(-1); return np.array(PAL,object)[d.argmin(-1)]
 def canvas(w,h,top,bot):
