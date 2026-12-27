@@ -80,6 +80,8 @@ for h in ('bottom','top'): add(f'half_quartz_{h}',(236,230,223),'smooth_quartz_s
 for h in ('bottom','top'): add(f'half_black_{h}',(53,49,57),'polished_blackstone_slab',{'minecraft:vertical_half':h},'slab_'+h)
 add('half_spruce_top',(114,84,48),'spruce_slab',{'minecraft:vertical_half':'top'},'slab_top')      # Suzhou: soffits
 for h in ('bottom','top'): add(f'half_stone_{h}',(158,158,158),'smooth_stone_slab',{'minecraft:vertical_half':h},'slab_'+h); add(f'half_dior_{h}',(192,193,194),'polished_diorite_slab',{'minecraft:vertical_half':h},'slab_'+h)
+add('post_teal',(99,156,151),'prismarine_wall',{f'wall_connection_type_{d}':'none' for d in ('east','north','south','west')}|{'wall_post_bit':True},'post')      # Ng Teng Fong: blades
+add('teal_glass',(76,127,153),'cyan_stained_glass',None,'glass'); add('dark_green',(73,91,36),'green_concrete'); add('sand',(223,214,170),'smooth_sandstone')
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -599,7 +601,7 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,18,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,19,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
@@ -636,6 +638,8 @@ if __name__=='__main__':
             sys.modules['facade']=sys.modules['__main__']; from stream import stream; g=stream(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='mon':
             sys.modules['facade']=sys.modules['__main__']; from mon import mon; g=mon(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='ntfgh':
+            sys.modules['facade']=sys.modules['__main__']; from ntfgh import ntfgh; g=ntfgh(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='suzhou':
             sys.modules['facade']=sys.modules['__main__']; from suzhou import suzhou; g=suzhou(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='lasalle':
