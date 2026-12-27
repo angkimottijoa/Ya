@@ -1,7 +1,7 @@
 """Mita campus of Keio University, Tokyo, 1.5 blocks = 1 m. Outlines, roads, paths: open map data; the hill: PLATEAU ground heights (keio_extract.py). Ground, roads and trees are made by ntu_land.py.
 Old Library, East Hall and Jukukan-kyoku are drawn one by one (keio_library.py, keio_halls.py). South, West and Graduate School buildings follow photographs, the remaining ones are estimated.
 y = 4 + (metres above the sea - 5) * 1.5; the yard on the hill lies at y = 24."""
-import os; os.environ['CAMPUS']='keio'
+import os; os.environ.setdefault('CAMPUS','keio')
 import math,numpy as np
 from scipy import ndimage
 import ntu_land as L,ntu as T
@@ -15,6 +15,7 @@ def shell(b,A,S,kind,stairs=(),foot=None,ground=True,n0=0):
     T.S=S; b.clear(b.n*S+6); rooms(b,n0,step=14); q=b.q; r0=b.ring(0); W=foot or 'quartz'; top=b.y+S*b.n
     for n in range(n0,b.n):
         y=b.y+S*n; last=n==b.n-1
+        if callable(kind): kind(b,n,y,S,last); continue
         if kind=='grid':                                                           # South School Building: a deep light frame, a cell to each window
             lay(r0,y-1,'quartz'); lay(b.ring(1),y-1,'smooth_stone')
             for k in range(S-1):
@@ -105,6 +106,8 @@ def keio():
     yard=rect(232,292,213,300)&~dil(built,1); yard|=rect(150,300,213,236)&~dil(built,1); yard|=rect(326,384,150,300)&~dil(built,1); yard|=rect(294,384,150,166)&~dil(built,1); yard|=rect(162,300,142,164)&~dil(built,1)
     pads.insert(0,(yard,24)); gate=rect(cx-16,cx+16,346,372)&~built; pads.insert(0,(gate,13))
     plaza=rect(438,452,126,166); pads.insert(0,(plaza&~built,6))
+    sq=rect(24,200,12,98); pads.append((sq,12)); built|=sq
+    import urban; UP=urban.plan(built,pads,yard|gate|plaza|rect(140,384,100,372))
     A=L.land(G,pads,built); H=A['H']; print('land',H.min(),H.max())
     # ---- paving of the yard, lawns kept as islands
     lawn=np.zeros((X,Z),bool)
@@ -191,7 +194,14 @@ def keio():
         if not built[x,z] and pave[x,z]: lamp(x,H[x,z],z)
     for s in (cx-16,cx+16): box(s,s+1,13,17,370,371,'polished_granite'); box(s,s+1,18,18,370,371,'half_quartz_bottom')
     for s in range(1,5): box(cx-17-s*4-1,cx-17-s*4,12,15,371,371,'light_gray_concrete')
-    keep=yard&~lawn|rect(326,384,166,202)|gate|plaza|dil(built,3)|((XX-274)**2+(ZZ-262)**2<144); tr=L.plant(G,A,built,keep); print('trees',len(tr))
+    keep=yard&~lawn|rect(326,384,166,202)|gate|plaza|dil(built,3)|((XX-274)**2+(ZZ-262)**2<144); tr=L.plant(G,A,built,keep); 
+    urban.draw(G,UP)
+    import sports; sports.plaza(G,24,200,12,98,12,L.tree)
+    for x in range(8,222,13):                                                       # a loose grove on the open lawn in the north-west
+        for z in range(8,104,13):
+            p,q=x+int(rnd(x,z,1)*9),z+int(rnd(x,z,2)*9)
+            if rnd(x,z,3)<.62 and not (dil(A['road']|A['foot']|built,3)[p,q]) and all((p-a)**2+(q-b)**2>100 for a,b,_ in tr): L.tree(G,p,H[p,q],q,('rain','round')[int(rnd(x,z,4)*2)]); tr.append((p,q,''))
+    print('trees',len(tr))
     [put(x,y,z,None) for x in range(425,446) for z in range(134,157) for y in range(5,9) if G[x,y,z]==ID['tuft']]
     np.save('/tmp/keio_H.npy',H) if os.environ.get('DBG') else None
     return G

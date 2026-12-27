@@ -624,23 +624,23 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(max(len(used),1))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-SITES=('ntu','keio')        # whole campuses with their ground
-VERSION=(1,23,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
-def join(zf,fn,at,a,ta,top,b,tb,_,W=32,DZ=231):
-    """the two campuses side by side: a strip of lawn W wide with a path carries the ground from the east edge of the first (from its row DZ on) down to the west edge of the second"""
-    soil=[ID[k] for k in ('grass_block','gray_concrete','polished_andesite','smooth_stone','light_gray_concrete','clay','cobble')]; h=lambda e:np.array([np.flatnonzero(np.isin(e[:,z],soil)).max() for z in range(e.shape[1])],float); Z=b.shape[2]
-    h0,h1=h(a[-1,:,DZ:DZ+Z]),h(b[0]); g=np.zeros((W,Y0:=int(max(h0.max(),h1.max()))+3,Z),np.uint8); X0=a.shape[0]; parts=[]
-    for x in range(W):
-        t=(x+1)/(W+1); s=2+20*t*(1-t); f=lambda v: ndimage.gaussian_filter1d(v,s,mode='nearest'); e=max(0,1-min(x,W-1-x)/3); hh=np.round((h0*(1-t)+h1*t)*e+(f(h0)*(1-t)+f(h1)*t)*(1-e)).astype(int)
-        for z in range(Z):
-            y=hh[z]; g[x,:y+1,z]=ID['grass_block']; 
-            if 196<=z<200: g[x,y,z]=ID['smooth_stone']
-            elif rnd(x,z,11)<.05: g[x,y+1,z]=ID['tuft']
-    for z in range(0,Z,64): zf.writestr(f'structures/keio/join_{z//64}.mcstructure',mcstructure(g[:,:,z:z+64])); parts.append((f'join_{z//64}',z))
-    strip=[f'structure load "keio:{n}" {at(X0)} ~ {at(DZ+z)}' for n,z in parts]; K=X0+W
-    fn('build_campus',[f'structure load "ntu:{t}" {at(x)} {at(y)} {at(z)}' for t,x,y,z in ta]+strip+[f'structure load "keio:{t}" {at(K+x)} {at(y)} {at(DZ+z)}' for t,x,y,z in tb]+[f'tp @s ~ {at(top)} ~'])
-    fn('go_keio',strip+[f'tp @s {at(K)} ~ {at(DZ)}']); fn('clear_campus',[f'structure load "ntu:air" {at(x)} ~ {at(z)}' for x in range(0,X0,64) for z in range(0,a.shape[2],64)]+[f'structure load "keio:air" {at(X0+x)} ~ {at(DZ+z)}' for x in range(0,W+b.shape[0],64) for z in range(0,Z,64)])
-    np.save(os.environ['JOIN'],g) if os.environ.get('JOIN') else None; print('campus: second site at',K,DZ,'step across the seams',int(abs(np.diff(np.concatenate([h0[None],np.array([[np.flatnonzero(np.isin(g[x,:,z],soil)).max() for z in range(Z)] for x in range(W)]),h1[None]]),axis=0)).max()))
+SITES=('ntu','keio','ku')        # whole campuses with their ground
+VERSION=(1,24,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+def humanities(zf,fn,at,mid,keio,ku,tk,tu,KX=32,KZ=231):
+    """Keio and Korea University as one campus: the ground between them in strips that never lie over Keio, then both sites; as one function and in numbered pieces of 256 x 256"""
+    X0,X1,Z0,Z1=KX,KX+keio.shape[0],KZ,KZ+keio.shape[2]; X,Y,Z=mid.shape; tiles=[]
+    for a,b,c,d in ((0,X0,0,Z),(X0,X1,0,Z0),(X0,X1,Z1,Z),(X1,X,0,Z)):
+        for x in range(a,b,64):
+            for z in range(c,d,64):
+                s=mid[x:min(x+64,b),:,z:min(z+64,d)]; h=np.flatnonzero(s.any((0,2)))
+                if len(h): t=f'ground_{x}_{z}'; zf.writestr(f'structures/humanities/{t}.mcstructure',mcstructure(s[:,h[0]:h[-1]+1])); tiles.append((f'humanities:{t}',x,int(h[0]),z))
+    tiles+=[('keio:'+t,KX+x,y,KZ+z) for t,x,y,z in tk]+[('ku:'+t,X+x,y,z) for t,x,y,z in tu]; W=X+ku.shape[0]; Y=max(Y,keio.shape[1],ku.shape[1])
+    load=lambda T,x0,z0:[f'structure load "{t}" {at(x-x0)} {at(y)} {at(z-z0)}' for t,x,y,z in T]; zf.writestr('structures/humanities/air.mcstructure',mcstructure(np.zeros((64,Y,64),np.uint8)))
+    fn('build_humanities',load(tiles,0,0)+['tp @s ~ ~30 ~']); fn('clear_humanities',[f'structure load "humanities:air" {at(x)} ~ {at(z)}' for x in range(0,W,64) for z in range(0,Z,64)])
+    P=[(x,z) for x in range(0,W,256) for z in range(0,Z,256)]
+    for i,(x,z) in enumerate(P):
+        n=P[(i+1)%len(P)]; fn(f'build_humanities_{i+1}',load([t for t in tiles if x<=t[1]<x+256 and z<=t[3]<z+256],x,z)+[f'tp @s {at(n[0]-x)} ~ {at(n[1]-z)}'])
+    print('humanities campus',W,Y,Z,'tiles',len(tiles),'pieces',len(P))
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
@@ -652,7 +652,9 @@ def write_pack(parts,outp):
         fn=lambda n,c: zf.writestr(f'functions/{n}.mcfunction','\n'.join(c)+'\n')
         zf.writestr('manifest.json',json.dumps(man,indent=1))
         if os.path.exists(icon): zf.write(icon,'pack_icon.png')
+        ground=None
         for name,g in parts:
+            if name=='mid': ground=g; continue
             X,Y,Z=g.shape; tiles=[]
             for tx in range(0,X,64):
                 for tz in range(0,Z,64):
@@ -673,7 +675,7 @@ def write_pack(parts,outp):
                 print(name,'size',g.shape,'tiles',len(tiles),'pieces',len(P)); continue
             fn('build_'+name,build(0)); (fn(f'build_{name}_y{320-Y}',[f'execute positioned ~ {320-Y} ~ run '+c for c in build(0)]) if Y>235 else None); fn('clear_'+name,clear(0)); allb+=build(x0); allc+=clear(x0); print(name,'size',g.shape,'tiles',len(tiles),'offset x',x0); x0+=X+16
         fn('build_tokyo',allb); fn('clear_tokyo',allc)
-        if len(sites)==2: join(zf,fn,at,*sites['ntu'],*sites['keio'])
+        if ground is not None: humanities(zf,fn,at,ground,sites['keio'][0],sites['ku'][0],sites['keio'][1],sites['ku'][1])
 if __name__=='__main__':
     if sys.argv[1]=='pack': write_pack([(a.split('=')[0],np.load(a.split('=')[1])) for a in sys.argv[3:]],sys.argv[2])
     else:
@@ -697,6 +699,10 @@ if __name__=='__main__':
             sys.modules['facade']=sys.modules['__main__']; from medhall import medhall; g=medhall(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='lasalle':
             sys.modules['facade']=sys.modules['__main__']; from lasalle import lasalle; g=lasalle(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='mid':
+            sys.modules['facade']=sys.modules['__main__']; from mid import mid; g=mid(path); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='ku':
+            sys.modules['facade']=sys.modules['__main__']; from ku import ku; g=ku(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='keio':
             sys.modules['facade']=sys.modules['__main__']; from keio import keio; g=keio(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name in('keioeast','keiooffice','keiospeech'):

@@ -30,6 +30,7 @@ for n in ('land','land_use','infrastructure'):
             if near(p[0]): M['land'].append(dict(cls=c,layer=n,name=o['names'] or '',rings=p))
         for l in lines(g):
             if near(l): M['line'].append(dict(cls=c,pts=l))
+M['road']+=[dict(cls='footway',name='',pts=p) for p in ([[173,-6],[173,60],[150,100],[60,112]],[[173,60],[225,62]],[[-6,40],[80,45],[173,60]])]   # paths over the lawn in the north-west (not in the map)
 json.dump(M,open(out+'_map.json','w'),separators=(',',':'))
 P=np.load(f'{D}/dem.npy'); u,v=np.meshgrid(np.arange(0,X+6,6)/K+U0,np.arange(0,Z+6,6)/K+V0,indexing='ij'); at=np.stack([u*C-v*Sn,u*Sn+v*C],-1)
 np.savez_compressed(out+'_dem.npz',e=griddata(P[:,:2],P[:,2],at,method='linear').astype(np.float32))
