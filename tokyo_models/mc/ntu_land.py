@@ -3,7 +3,7 @@ import json,math,os,numpy as np
 from scipy import ndimage
 from skimage.draw import polygon as fillpoly
 from facade import ID,rnd
-HERE=os.path.dirname(os.path.abspath(__file__)); M=json.load(open(HERE+'/ntu_map.json')); X,Z=M['size']; Y=124; E0=24.                 # metres above the sea at y = 4
+HERE=os.path.dirname(os.path.abspath(__file__)); SITE=os.environ.get('CAMPUS','ntu'); M=json.load(open(f'{HERE}/{SITE}_map.json')); X,Z=M['size']; Y=124; E0=M.get('zero',24.)                 # metres above the sea at y = 4
 CROSS=ndimage.generate_binary_structure(2,1); BOX=np.ones((3,3)); UV=lambda u,v: (int((u+372)*1.5),int((v+222)*1.5))
 XX,ZZ=np.meshgrid(np.arange(X)+.5,np.arange(Z)+.5,indexing='ij')
 def raster(rings,m=None):
@@ -22,7 +22,7 @@ def dil(m,n,b=BOX): return ndimage.binary_dilation(m,b,iterations=n)
 WIDTH=dict(residential=11,service=7,unknown=7,motorway=15,footway=3,path=3,steps=3,cycleway=3)
 def height(pads,levels):
     """smooth ground that meets the level of every building (pads: list of mask, y) and of the water (levels: list of mask, y)"""
-    e=np.load(HERE+'/ntu_dem.npz')['e']; e=ndimage.gaussian_filter(e,1.6); g=4+(ndimage.zoom(e,6,order=1)[:X,:Z]-E0)*1.5; g=np.pad(g,((0,X-g.shape[0]),(0,Z-g.shape[1])),mode='edge')
+    e=np.load(f'{HERE}/{SITE}_dem.npz')['e']; e=ndimage.gaussian_filter(e,1.6 if SITE=='ntu' else .5); g=4+(ndimage.zoom(e,6,order=1)[:X,:Z]-E0)*1.5; g=np.pad(g,((0,X-g.shape[0]),(0,Z-g.shape[1])),mode='edge')
     fix=np.full((X,Z),np.nan); near=np.zeros((X,Z),bool)
     for m,y in pads: fix[dil(m,4)]=y; near|=dil(m,22)
     for m,y in pads: fix[dil(m,1)]=y

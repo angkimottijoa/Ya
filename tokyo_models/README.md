@@ -31,6 +31,8 @@ One pack, `mc/tokyo_towers.mcpack`, holds all six buildings:
 | Ng Teng Fong General Hospital, Singapore (1.5 blocks = 1 m) | 304 x 121 x 228 | `/function build_ntfgh` |
 | Medical hall after the Yokohama Port Opening Memorial Hall (1.5 blocks = 1 m) | 93 x 58 x 78 | `/function build_medhall` |
 | NTU Singapore, southern campus round The Hive, with ground, roads and planting (1.5 blocks = 1 m) | 993 x 99 x 699 | `/function build_ntu` (or `build_ntu_1` to `build_ntu_12`, one after the other) |
+| Keio University, Mita campus, Tokyo, with the hill, roads and planting (1.5 blocks = 1 m) | 480 x 100 x 396 | `/function build_keio` (or `build_keio_1` to `build_keio_4`) |
+| NTU and Keio side by side, joined by a strip of lawn | 1505 x 100 x 699 | `/function build_campus` (or `build_ntu_1` to `_12`, `go_keio`, `build_keio_1` to `_4`); `clear_campus` |
 | Umeda Sky Building (Osaka) | 124 x 173 x 64 | `/function build_umeda` |
 | Tokyo Midtown Nihonbashi | 148 x 252 x 99 | `/function build_nihonbashi` |
 | Shibuya Scramble Square (east tower) | 65 x 231 x 80 | `/function build_scramble` |
@@ -69,6 +71,7 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
 - **Ng Teng Fong General Hospital** (`mc/ntfgh.py`): 1.5 blocks = 1 m. Outlines and storey counts (podium 4, west wards 10, ward tower 16): Overture Maps / OpenStreetMap (© OpenStreetMap contributors, ODbL). Heights are estimated from photographs (a ward storey is 6 blocks). Facade panels follow the pattern of the real ones, not their exact order; rooms, streets and the end of the footbridge are simplified. The clinic tower and Jurong Community Hospital next door are not built.
 - **Medical hall** (`mc/medhall.py`): a brick hall after the Yokohama Port Opening Memorial Hall (1917). Outline of walls, piers, octagon and tower: Overture Maps / OpenStreetMap (© OpenStreetMap contributors, ODbL); the rhythm of the windows, heights and roofs are read off pictures and estimated, the rear walls are simplified. The rooms (lecture theatre, laboratories) are invented.
 - **NTU campus** (`mc/ntu.py`, `mc/ntu_land.py`, data cut by `mc/ntu_extract.py`): the southern half of the real campus, turned by 45 degrees so that the South Spine follows the block grid. Outlines, storeys, roads, paths, water: Overture Maps / OpenStreetMap (© OpenStreetMap contributors, ODbL). Ground heights: Terrain Tiles on AWS (Mapzen; SRTM and other sources), smoothed. Facades of The Hive, Gaia, the School of Humanities and the South Spine blocks after photographs; every other facade, all rooms and most trees are estimated. The Chinese Heritage Centre, the garden pavilions and the memorial are left out: lawn stands in their place.
+- **Keio University, Mita** (`mc/keio.py`, `mc/keio_library.py`, `mc/keio_halls.py`, ground by `mc/ntu_land.py`, data cut by `mc/keio_extract.py`): outlines, roads and paths: Overture Maps / OpenStreetMap (© OpenStreetMap contributors, ODbL); ground heights: PLATEAU, Minato ward (MLIT, CC BY 4.0). The map is turned by 5.3 degrees. The fronts of the Old Library and the East Hall are measured on photographs; Jukukan-kyoku, South, West and Graduate School buildings follow photographs more freely. The Enzetsukan, First School Building, New Library, research building, North and South Halls are estimated, as are all rear sides, rooms and most trees. Buildings that do not belong to the university are left out.
 - **Campus plan** (`mc/campus.py`, `campus_view.py`, `campus_sheets.py`): a 1400 x 1100 site plan that takes in MoN Takanawa, The Hive, LASALLE, the Suzhou museum, Ng Teng Fong hospital and the medical hall unchanged, with 51 empty plots that say which building could go where; drawings `previews/campus_plan.jpg` and `campus_bird.jpg`. A plan only: the grounds are not in the pack. The uses are invented; the lettering is Pretendard (SIL OFL), not part of this repository.
 - **Nagoya Station** (`mc/nagoya.py`): outlines from OpenStreetMap (via Overture Maps), heights and storey heights from published figures; the glass boxes of the 15th floor stand at an angle to the storeys below
   on the straight west front, and large hexagons laid out along the wall itself on the two slanted fronts; floor bands and slim bars on the lens windows, and dark glass behind the outer glass are added by rule.
@@ -93,7 +96,7 @@ python tools/extract.py <out_dir> <base_url_of_gml_folder> <lat> <lon> <radius_m
 python tools/build_scene.py <out_dir> scene.blend preview.png [context_dir] [--detail kabukicho]
 python mc/voxelize.py <out_dir> <prefix>                         # building volume -> <prefix>_grid.npy
 python mc/facade.py hibiya|kabukicho|hikarie <prefix>_grid.npy <out>     # -> <out>_blocks.npy
-python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy shibuya=<out9>_blocks.npy stream=<out10>_blocks.npy takanawa=<out11>_blocks.npy mon=<out12>_blocks.npy hive=<out13>_blocks.npy lasalle=<out14>_blocks.npy suzhou=<out15>_blocks.npy ntfgh=<out16>_blocks.npy medhall=<out17>_blocks.npy ntu=<out18>_blocks.npy
+python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy shibuya=<out9>_blocks.npy stream=<out10>_blocks.npy takanawa=<out11>_blocks.npy mon=<out12>_blocks.npy hive=<out13>_blocks.npy lasalle=<out14>_blocks.npy suzhou=<out15>_blocks.npy ntfgh=<out16>_blocks.npy medhall=<out17>_blocks.npy ntu=<out18>_blocks.npy keio=<out19>_blocks.npy
 python mc/facade.py umeda <out>/mesh.npz <out4>      # mesh.npz is written by umeda/build.py
 python mc/facade.py nihonbashi - <out5>
 python mc/facade.py scramble - <out6>
@@ -109,6 +112,7 @@ python mc/facade.py suzhou - <out15>
 python mc/facade.py ntfgh - <out16>
 python mc/facade.py medhall - <out17>
 python mc/facade.py ntu - <out18>
+python mc/facade.py keio - <out19>
 python mc/fetch_textures.py <texture_dir>                       # vanilla textures from Mojang/bedrock-samples, not in this repository
 TEX=<texture_dir> python mc/preview.py <out>_blocks.npy preview.png 222
 ```
