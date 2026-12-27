@@ -5,6 +5,8 @@ import math,numpy as np
 from facade import ID,rnd
 C=108; N0,N1=-50,96; X,Y,Z=2*C+1,246,N1-N0+1; G=np.zeros((X,Y,Z),np.uint8); FR='clay'; DARK='polished_deepslate'
 yF=lambda i: 8+5*i
+import os
+GL=eval(os.environ.get('GL',"(('gray_glass','cyan_glass',None),('gray_glass','black_glass',None))")); LINE=os.environ.get('LINE','half_tile_top'); MU=os.environ.get('MU','black_pane'); MS=int(os.environ.get('MS','4'))
 class T:
     """one tower: s = -1 west, +1 east"""
     def __init__(t,s): t.s=s
@@ -59,8 +61,9 @@ def glassbox(t,u0,u1,n0,n1,i0,iT,i1,apex,long_,cor):
             t.put(u,yb,n,'black_concrete' if line else 'mushroom_stem')                      # soffit: cream panels with dark joints
             for i in list(range(i0,iT+1))+[(iT+i1)//2]:
                 if i==(iT+i1)//2 and i>iT and not (n>n1-9 if n1<0 else u<u0+8 if u0==73 else u>u1-10): continue     # the hall in the truss storeys has a gallery along the core only
-                t.put(u,yF(i)-1,n,'light_gray_concrete' if min(u-u0,u1-u,n-n0,n1-n)<2 else 'smooth_stone')
+                t.put(u,yF(i)-1,n,'black_concrete' if min(u-u0,u1-u,n-n0,n1-n)<4 else 'smooth_stone')
             t.put(u,yt,n,'smooth_stone')
+    louvre=range(yF((i0+iT)//2),yF((i0+iT)//2)+4)                                       # plant storey behind dark blades
     out={'s':(0,-1),'n':(0,1),'i':(-1,0),'o':(1,0)}
     def shown(u,n,sd): a,b=out[sd]; return not cor(u+a,n+b)
     for r in (0,1,2,3):
@@ -75,22 +78,28 @@ def glassbox(t,u0,u1,n0,n1,i0,iT,i1,apex,long_,cor):
                     if r==0: t.put(u,y,n,FR)
                     continue
                 fl=(y-7)%5==0
-                if r==0:
+                mull=q%MS==0 and 0<q<L
+                if r==0:                                                                 # frame, V, thin ledges and mullions, nothing upright behind them
                     if corner: k=FR
                     elif V and q==apex: k=FR
                     elif lab:
                         if V:
                             f=(y-yT)/(yt-yT); a,b=apex*(1-f),apex+(L-apex)*f
                             if abs(q-a)<=1.01 or abs(q-b)<=1.01 or (y-yT<=2 and abs(q-apex)<=3-(y-yT)): k=FR
-                    elif fl: k='half_tile_top'
-                    elif q%4==0: k='gray_pane'
-                    if k: t.put(u,y,n,k)
+                    if k is None and mull and MU and (y not in louvre) and not (V and abs(q-apex)<2): k=MU
+                    t.put(u,y,n,k)
                 elif r==1:
-                    if not lab: t.put(u,y,n,'gray_glass')
-                elif r==2:
-                    if lab: t.put(u,y,n,'light_gray_glass')
-                    elif not fl and q%4==2: t.hatch(u,y,n,sd)
-                elif r==3 and lab and (y-yT)%5 and q%5==2 and not corner: t.hatch(u,y,n,sd)
+                    if lab and corner: k=FR
+                    elif y in louvre: k='half_tile_top'
+                    elif fl and not lab: k=LINE if not corner else FR
+                    elif lab and ((y-yT)%5==0): k=LINE
+                    else: k=GL[1][0] if lab else GL[0][0]
+                    t.put(u,y,n,k)
+                elif r==2: t.put(u,y,n,DARK if y in louvre else (GL[1][1] if lab else GL[0][1]))
+                elif r==3:
+                    k=GL[1][2] if lab else GL[0][2]
+                    if y in louvre: k='black_concrete'
+                    if k: t.put(u,y,n,k)
     for i in range(i0,iT):                                                              # rows of lights and desks
         for u in range(u0+5,u1-3,6):
             for n in range(n0+5,n1-3,5):
