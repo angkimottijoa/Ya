@@ -711,6 +711,8 @@ if __name__=='__main__':
             sys.modules['facade']=sys.modules['__main__']; from keio_library import library; g=library(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='ntu':
             sys.modules['facade']=sys.modules['__main__']; from ntu import ntu; g=ntu(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='dji':
+            sys.modules['facade']=sys.modules['__main__']; from dji import dji; g=dji(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='hive':
             sys.modules['facade']=sys.modules['__main__']; from hive import hive; g=hive(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='takanawa':
