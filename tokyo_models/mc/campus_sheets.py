@@ -4,7 +4,7 @@ from PIL import Image,ImageDraw,ImageFont
 G=np.load(sys.argv[1]); own=np.load(sys.argv[1].replace('.npy','_own.npy')); P,FD,O=sys.argv[2:5]; X,Y,Z=G.shape; NAMES=list(c.PLACE)+list(c.PLOTS)
 F=lambda s,w='Medium': ImageFont.truetype(f'{FD}/Pretendard-{w}.otf',int(s))
 INK,SUB,LINE,PAPER=(28,33,38),(98,106,114),(212,214,212),(250,249,246)
-OLD={'mon':(1,'박물관·학생문화관','MoN 다카나와','1.5'),'hive':(2,'공과대학 학습관','더 하이브','1.5'),'lasalle':(3,'예술대학','라살','1.2'),'suzhou':(4,'미술관','쑤저우 현대미술관','1.5'),'ntfgh':(5,'대학병원','응텡퐁 병원','1.5')}
+OLD={'mon':(1,'박물관·학생문화관','MoN 다카나와','1.5'),'hive':(2,'공과대학 학습관','더 하이브','1.5'),'lasalle':(3,'예술대학','라살','1.2'),'suzhou':(4,'미술관','쑤저우 현대미술관','1.5'),'ntfgh':(5,'대학병원','응텡퐁 병원','1.5'),'medhall':(43,'의학관','벽돌 기념회관','1.5')}
 ZONES=c.ZONES; COL=c.COL; assert set(COL)==set(NAMES)
 INFO={}
 for i,k in enumerate(NAMES,1):
@@ -18,7 +18,7 @@ def tag(d,x,y,n,a,b,col,s):
 def head(d,t,sub): d.text((70,54),t,font=F(80,'Bold'),fill=INK); d.text((73,158),sub,font=F(36),fill=SUB)
 # ---- sheet 1: plan
 k=3; im=Image.open(P+'plan.png').convert('RGB'); L,T=80,250; PW=1180; W=L+X*k+60+PW+70; H=T+Z*k+110; o=Image.new('RGB',(W,H),PAPER); o.paste(im,(L,T)); d=ImageDraw.Draw(o)
-head(d,'호숫가 대학 캠퍼스 배치도',f'기존 건물 5동 + 새 건물 자리 {len(c.PLOTS)}곳 (색칠한 빈 땅)   |   부지 {X} × {Z} 블록   |   위쪽이 북(−z)')
+head(d,'호숫가 대학 캠퍼스 배치도',f'기존 건물 6동 + 새 건물 자리 {len(c.PLOTS)}곳 (색칠한 빈 땅)   |   부지 {X} × {Z} 블록   |   위쪽이 북(−z)')
 for q,v in INFO.items(): tag(d,L+v['cx']*k,T+v['cz']*k,v['n'],v['name'] if q!='clock' else '',v['sub'] or (f"{v['w']}×{v['d']}" if q!='clock' else ''),COL[q],1.55 if v['sub'] else 1.0 if v['w']>70 else .72)
 for t,x,z in (('호수',690,60),('중앙 잔디마당',700,575),('정문 광장',710,835),('예술 거리',1060,252)): d.text((L+x*k,T+z*k),t,font=F(46,'Bold'),fill='white',anchor='mm',stroke_width=5,stroke_fill=(50,70,60))
 d.rectangle((L,T,L+X*k,T+Z*k),outline=INK,width=3)
@@ -50,9 +50,9 @@ for i,(zn,cc,ks) in enumerate(ZONES):
     xx=x+col*(PW//2+10); d.rounded_rectangle((xx,y,xx+PW//2-20,y+44),8,fill=cc); d.text((xx+14,y+22),zn,font=F(30,'Bold'),fill='white',anchor='lm'); y+=54
     for q in sorted(ks,key=lambda q:INFO[q]['n']): v=INFO[q]; d.text((xx+50,y),str(v['n']),font=F(28,'Bold'),fill=cc,anchor='ra'); d.text((xx+64,y),v['name'],font=fo,fill=INK); d.text((xx+PW//2-24,y),f"{v['w']}×{v['d']}",font=F(25),fill=SUB,anchor='ra'); y+=40
     y+=16
-y=max(y,ye)+24; para('짓는 순서',48,'Bold'); y+=6; para('1단계  호수·길·정문·잔디마당, 기존 5동\n2단계  본관과 잔디마당 양옆 (13~15, 18, 22, 26, 41, 42)\n3단계  예술 거리, 기숙사, 체육 시설\n4단계  의료·산학 지구, 환승센터'); print('text',y,'of',H); o.save(O+'plan.jpg',quality=88)
+y=max(y,ye)+24; para('짓는 순서',48,'Bold'); y+=6; para('1단계  호수·길·정문·잔디마당, 기존 6동\n2단계  본관과 잔디마당 양옆 (13~15, 18, 22, 26, 41, 42)\n3단계  예술 거리, 기숙사, 체육 시설\n4단계  의료·산학 지구, 환승센터'); print('text',y,'of',H); o.save(O+'plan.jpg',quality=88)
 # ---- sheet 2: bird's eye
-b=Image.open(P+'bird.png').convert('RGB'); s=1.5; full=int(Y*1.65); cut=int(Z*1.15+Y*1.65)+8-b.height; b=b.resize((int(b.width*s),int(b.height*s)),Image.LANCZOS); o=Image.new('RGB',(b.width+140,b.height+330),PAPER); o.paste(b,(70,250)); d=ImageDraw.Draw(o); head(d,'남쪽 하늘에서 본 캠퍼스','건물 5동만 서 있고, 색칠한 땅이 새 건물 자리입니다. 번호는 배치도와 같습니다.')
+b=Image.open(P+'bird.png').convert('RGB'); s=1.5; full=int(Y*1.65); cut=int(Z*1.15+Y*1.65)+8-b.height; b=b.resize((int(b.width*s),int(b.height*s)),Image.LANCZOS); o=Image.new('RGB',(b.width+140,b.height+330),PAPER); o.paste(b,(70,250)); d=ImageDraw.Draw(o); head(d,'남쪽 하늘에서 본 캠퍼스','건물 6동만 서 있고, 색칠한 땅이 새 건물 자리입니다. 번호는 배치도와 같습니다.')
 for q,v in INFO.items(): tag(d,70+v['cx']*2*s,250+(full-cut+v['cz']*1.15-v['H']*(1.0 if v['sub'] else 0))*s,v['n'],v['sub'] or ('' if v['w']<80 else v['name'].split(' (')[0]),'',COL[q],1.35 if v['sub'] else .8)
 xx=70
 for zn,cc,ks in ZONES: d.ellipse((xx,b.height+272,xx+32,b.height+304),fill=cc); d.text((xx+42,b.height+288),zn,font=F(34),fill=INK,anchor='lm'); xx+=int(d.textlength(zn,F(34)))+110

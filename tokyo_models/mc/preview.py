@@ -12,7 +12,7 @@ sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))); import facade as 
 grid=np.load(sys.argv[1]); BOX=[int(v) for v in os.environ.get('BOX','0,99999,0,99999').split(',')]; grid=grid[BOX[0]:BOX[1],:,BOX[2]:BOX[3]]; out=sys.argv[2]; angles=[float(a) for a in sys.argv[3:]] or [215.0]; env=os.environ.get; TEX=env('TEX','textures')
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
 grid=np.pad(grid,((2,2),(0,3),(2,2))); X,Y,Z=grid.shape                          # room for light around the building
-EDGE=[k for k in fc.KEYS if fc.B[k][2]=='pane']; name=np.array(['air']+[fc.B[k][0] for k in fc.KEYS]+[fc.B[k][0]+'_edge' for k in EDGE]); edge_of=np.array([len(fc.KEYS)+EDGE.index(k) if k in EDGE else 0 for k in fc.KEYS]); GLOW=('light_block_15','sea_lantern','glowstone','lantern','ochre_froglight'); shape=np.array(['air']+[fc.B[k][2] for k in fc.KEYS]); S=shape[grid]
+EDGE=[k for k in fc.KEYS if fc.B[k][2]=='pane']; name=np.array(['air']+[fc.B[k][0] for k in fc.KEYS]+[fc.B[k][0]+'_edge' for k in EDGE]); edge_of=np.array([len(fc.KEYS)+EDGE.index(k) if k in EDGE else 0 for k in fc.KEYS]); GLOW=('end_rod','light_block_15','sea_lantern','glowstone','lantern','ochre_froglight'); shape=np.array(['air']+[fc.B[k][2] for k in fc.KEYS]); S=shape[grid]
 clear=np.array([n.endswith('leaves') or n.endswith('grate') for n in name])[grid]
 glass=(S=='glass')|clear; cube=(S=='cube')&~clear
 # ---- light: open sky 15, one less per block sideways or down; lamps the same
@@ -56,7 +56,12 @@ def boxes(idx,lo,hi,m):
     for d,q,s in D: emit(idx,d,q,s,m,np.array(lo)/16,np.array(hi)/16)
 STAIR=[(8,0,0,16,8,16),(0,0,0,8,8,16),(0,0,8,16,8,16),(0,0,0,16,8,8)]
 SH={'carpet':[(0,0,0,16,1,16)],'slab_bottom':[(0,0,0,16,8,16)],'slab_top':[(0,8,0,16,16,16)],'lantern':[(5,1,5,11,8,11),(7,8,7,9,16,9)],'post':[(4,0,4,12,16,12)],'fence':[(6,0,6,10,16,10)],'plate':[(.1,.1,.1,15.9,3,15.9)],'plate_top':[(.1,13,.1,15.9,15.9,15.9)]}
+SH['rod']=[(7,0,7,9,16,9)]; _g=[(0,5,7,2,16,9),(14,5,7,16,16,9),(6,6,7,10,15,9),(2,6,7,6,9,9),(2,12,7,6,15,9),(10,6,7,14,9,9),(10,12,7,14,15,9)]; SH.update(gate_x=_g,gate_z=[(b[2],b[1],b[0],b[5],b[4],b[3]) for b in _g])      # fence gates, closed
 SH.update(hatch_e=[(.1,.1,.1,3,15.9,15.9)],hatch_w=[(13,.1,.1,15.9,15.9,15.9)],hatch_s=[(.1,.1,.1,15.9,15.9,3)],hatch_n=[(.1,.1,13,15.9,15.9,15.9)])
+_t=lambda b,d: b if d=='s' else (16-b[5],b[1],b[0],16-b[2],b[4],b[3]) if d=='w' else (b[2],b[1],b[0],b[5],b[4],b[3])      # turn boxes that hang on a wall in the north
+for d in 'swe':
+    SH['lever_'+d]=[_t(b,d) for b in [(5,4,0,11,12,3)]+[(7,8+i*1.6,2.5+i*1.6,9,10.4+i*1.6,4.6+i*1.6) for i in range(5)]]; SH['lever_low_'+d]=[_t(b,d) for b in [(5,4,0,11,12,3)]+[(7,5.6-i*1.6,2.5+i*1.6,9,8-i*1.6,4.6+i*1.6) for i in range(4)]]; SH['knob_'+d]=[_t((5,6,0,11,10,2),d)]
+SH['finial']=[(7,0,7,9,12,9),(6,12,6,10,16,10)]
 for i in range(4): SH[f'ustair{i}']=[(0,8,0,16,16,16),STAIR[i]]; SH[f'stair{i}']=[(0,0,0,16,8,16),tuple(v+(8 if j in(1,4) else 0) for j,v in enumerate(STAIR[i]))]
 for d in fc.SIDES: SH['nook_'+d]=[(4,0,4,12,16,12)]+[{'e':(12,0,5,16,16,11),'w':(0,0,5,4,16,11),'n':(5,0,0,11,16,4),'s':(5,0,12,11,16,16)}[c] for c in d]
 for k,bs in SH.items():
@@ -98,6 +103,8 @@ TINT={'oak_leaves':(119,171,47),'dark_oak_leaves':(119,171,47),'mangrove_leaves'
 def texture(n):
     f=glob.glob(f'{TEX}/{n}.png')+glob.glob(f'{TEX}/{n}.tga')
     a=np.asarray(Image.open(f[0]).convert('RGBA')).astype(np.float32)/255 if f else np.ones((16,16,4),np.float32)*np.array([*[v/255 for v in next(b[3] for b in fc.B.values() if b[0]==n.removesuffix('_edge'))],1],np.float32)
+    if n=='lever': a=np.ones((16,16,4),np.float32)*np.array([.47,.40,.31,1],np.float32)
+    if n=='end_rod': a=np.ones((16,16,4),np.float32)*np.array([.93,.91,.86,1],np.float32)      # its picture is an unfolded rod
     a=a[:a.shape[1]].copy(); a[...,:3]*=np.array(TINT.get(n,(255,)*3))/255
     if n.endswith('leaves') or n in TINT: a[...,3]=1. if n in('grass_block','water') else a[...,3]>.5
     im=bpy.data.images.new(n,a.shape[1],a.shape[0],alpha=True,float_buffer=True); im.colorspace_settings.name='Non-Color'; im.alpha_mode='CHANNEL_PACKED'; im.pixels.foreach_set(a[::-1].ravel()); im.update(); return im
@@ -107,7 +114,7 @@ def material(n,scale=None):
     if scale: g=N('ShaderNodeNewGeometry'); L(g.outputs['Position'],t.inputs['Vector']); L(t.outputs['Color'],e.inputs['Color'])
     else:
         a=N('ShaderNodeVertexColor'); a.layer_name='lit'; mu=N('ShaderNodeVectorMath'); mu.operation='MULTIPLY'; L(t.outputs['Color'],mu.inputs[0]); L(a.outputs['Color'],mu.inputs[1]); L(mu.outputs[0],e.inputs['Color'])
-    if n.endswith(('leaves','fern','short_grass','daisy','allium')): L(t.outputs['Alpha'],mx.inputs[0])
+    if n.endswith(('coral','leaves','fern','short_grass','daisy','allium')): L(t.outputs['Alpha'],mx.inputs[0])
     else:                                                                       # only faces that look at the camera are drawn
         g2=N('ShaderNodeNewGeometry'); k=N('ShaderNodeMath'); k.operation='SUBTRACT'; k.inputs[0].default_value=1; L(g2.outputs['Backfacing'],k.inputs[1]); k2=N('ShaderNodeMath'); k2.operation='MULTIPLY'; L(k.outputs[0],k2.inputs[0]); L(t.outputs['Alpha'],k2.inputs[1]); L(k2.outputs[0],mx.inputs[0])
     L(tr.outputs[0],mx.inputs[1]); L(e.outputs[0],mx.inputs[2]); L(mx.outputs[0],o.inputs['Surface']); return m

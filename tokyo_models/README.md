@@ -29,6 +29,7 @@ One pack, `mc/tokyo_towers.mcpack`, holds all six buildings:
 | LASALLE College of the Arts, Singapore (1.2 blocks = 1 m) | 131 x 51 x 131 | `/function build_lasalle` |
 | Suzhou Museum of Contemporary Art (1.5 blocks = 1 m) | 420 x 38 x 340 | `/function build_suzhou` |
 | Ng Teng Fong General Hospital, Singapore (1.5 blocks = 1 m) | 304 x 121 x 228 | `/function build_ntfgh` |
+| Medical hall after the Yokohama Port Opening Memorial Hall (1.5 blocks = 1 m) | 93 x 58 x 78 | `/function build_medhall` |
 | Umeda Sky Building (Osaka) | 124 x 173 x 64 | `/function build_umeda` |
 | Tokyo Midtown Nihonbashi | 148 x 252 x 99 | `/function build_nihonbashi` |
 | Shibuya Scramble Square (east tower) | 65 x 231 x 80 | `/function build_scramble` |
@@ -39,7 +40,7 @@ One pack, `mc/tokyo_towers.mcpack`, holds all six buildings:
 
 1. Open the `.mcpack` to import it, then add it under the world's behavior packs (cheats on). Needs game version 1.26.70 or later (calcite walls).
 2. Stand where the north-west bottom corner should be, at y = 85 or lower (Nihonbashi: y = 68 or lower, the world ends at 320; `/function build_nihonbashi_y68` sets that height by itself), and run the command. The building grows towards +x / +z.
-3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda`, `clear_nihonbashi`, `clear_scramble`, `clear_modetower`, `clear_nagoya`, `clear_shibuya`, `clear_stream`, `clear_takanawa`, `clear_mon`, `clear_hive`, `clear_lasalle`, `clear_suzhou`, `clear_ntfgh` or `clear_tokyo` first. LASALLE became smaller in 1.20.0: clear an older one with the older pack, before the update.
+3. To replace an older version, stand on the same spot and run `/function clear_hibiya`, `clear_kabukicho`, `clear_hikarie`, `clear_umeda`, `clear_nihonbashi`, `clear_scramble`, `clear_modetower`, `clear_nagoya`, `clear_shibuya`, `clear_stream`, `clear_takanawa`, `clear_mon`, `clear_hive`, `clear_lasalle`, `clear_suzhou`, `clear_ntfgh`, `clear_medhall` or `clear_tokyo` first. LASALLE became smaller in 1.20.0: clear an older one with the older pack, before the update.
    It empties the whole box, terrain included.
 
 Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the game only replaces an installed pack by a higher one.
@@ -65,7 +66,8 @@ Every pack that is handed out gets a higher `VERSION` in `mc/facade.py`; the gam
 - **LASALLE** (`mc/lasalle.py`): 1.2 blocks = 1 m. Site outline, lengths of the six black walls and widths of the openings: Overture Maps / OpenStreetMap footprint (© OpenStreetMap contributors, ODbL). Height (38 m), facets of the glass, bridges, membrane and rooms are estimated from photographs. The black lines are fence posts (4/16), chains (3/16) and half slabs in front of cyan panes with a green layer behind; invisible light blocks brighten the rooms.
 - **Suzhou** (`mc/suzhou.py`): 1.5 blocks = 1 m. Place and size of the roofs and covered walks were measured on one published vertical aerial photograph (scale from the length of cars); heights and the sweep of the roofs are estimated, and the raised corners are exaggerated by 28 % so that half-block steps still read as a curve. Interiors are simplified. The Ferris wheel is left out.
 - **Ng Teng Fong General Hospital** (`mc/ntfgh.py`): 1.5 blocks = 1 m. Outlines and storey counts (podium 4, west wards 10, ward tower 16): Overture Maps / OpenStreetMap (© OpenStreetMap contributors, ODbL). Heights are estimated from photographs (a ward storey is 6 blocks). Facade panels follow the pattern of the real ones, not their exact order; rooms, streets and the end of the footbridge are simplified. The clinic tower and Jurong Community Hospital next door are not built.
-- **Campus plan** (`mc/campus.py`, `campus_view.py`, `campus_sheets.py`): a 1400 x 1100 site plan that takes in MoN Takanawa, The Hive, LASALLE, the Suzhou museum and Ng Teng Fong hospital unchanged, with 52 empty plots that say which building could go where; drawings `previews/campus_plan.jpg` and `campus_bird.jpg`. A plan only: the grounds are not in the pack. The uses are invented; the lettering is Pretendard (SIL OFL), not part of this repository.
+- **Medical hall** (`mc/medhall.py`): a brick hall after the Yokohama Port Opening Memorial Hall (1917). Outline of walls, piers, octagon and tower: Overture Maps / OpenStreetMap (© OpenStreetMap contributors, ODbL); the rhythm of the windows, heights and roofs are read off pictures and estimated, the rear walls are simplified. The rooms (lecture theatre, laboratories) are invented.
+- **Campus plan** (`mc/campus.py`, `campus_view.py`, `campus_sheets.py`): a 1400 x 1100 site plan that takes in MoN Takanawa, The Hive, LASALLE, the Suzhou museum, Ng Teng Fong hospital and the medical hall unchanged, with 51 empty plots that say which building could go where; drawings `previews/campus_plan.jpg` and `campus_bird.jpg`. A plan only: the grounds are not in the pack. The uses are invented; the lettering is Pretendard (SIL OFL), not part of this repository.
 - **Nagoya Station** (`mc/nagoya.py`): outlines from OpenStreetMap (via Overture Maps), heights and storey heights from published figures; the glass boxes of the 15th floor stand at an angle to the storeys below
   on the straight west front, and large hexagons laid out along the wall itself on the two slanted fronts; floor bands and slim bars on the lens windows, and dark glass behind the outer glass are added by rule.
 - **Scramble Square** (`mc/scramble.py`): storey lines, black slots, slanted corners, screen, sign and planted wall measured on the PLATEAU
@@ -89,7 +91,7 @@ python tools/extract.py <out_dir> <base_url_of_gml_folder> <lat> <lon> <radius_m
 python tools/build_scene.py <out_dir> scene.blend preview.png [context_dir] [--detail kabukicho]
 python mc/voxelize.py <out_dir> <prefix>                         # building volume -> <prefix>_grid.npy
 python mc/facade.py hibiya|kabukicho|hikarie <prefix>_grid.npy <out>     # -> <out>_blocks.npy
-python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy shibuya=<out9>_blocks.npy stream=<out10>_blocks.npy takanawa=<out11>_blocks.npy mon=<out12>_blocks.npy hive=<out13>_blocks.npy lasalle=<out14>_blocks.npy suzhou=<out15>_blocks.npy ntfgh=<out16>_blocks.npy
+python mc/facade.py pack tokyo_towers.mcpack hibiya=<out1>_blocks.npy kabukicho=<out2>_blocks.npy hikarie=<out3>_blocks.npy umeda=<out4>_blocks.npy nihonbashi=<out5>_blocks.npy scramble=<out6>_blocks.npy modetower=<out7>_blocks.npy nagoya=<out8>_blocks.npy shibuya=<out9>_blocks.npy stream=<out10>_blocks.npy takanawa=<out11>_blocks.npy mon=<out12>_blocks.npy hive=<out13>_blocks.npy lasalle=<out14>_blocks.npy suzhou=<out15>_blocks.npy ntfgh=<out16>_blocks.npy medhall=<out17>_blocks.npy
 python mc/facade.py umeda <out>/mesh.npz <out4>      # mesh.npz is written by umeda/build.py
 python mc/facade.py nihonbashi - <out5>
 python mc/facade.py scramble - <out6>
@@ -103,6 +105,7 @@ python mc/facade.py hive - <out13>
 python mc/facade.py lasalle - <out14>
 python mc/facade.py suzhou - <out15>
 python mc/facade.py ntfgh - <out16>
+python mc/facade.py medhall - <out17>
 python mc/fetch_textures.py <texture_dir>                       # vanilla textures from Mojang/bedrock-samples, not in this repository
 TEX=<texture_dir> python mc/preview.py <out>_blocks.npy preview.png 222
 ```

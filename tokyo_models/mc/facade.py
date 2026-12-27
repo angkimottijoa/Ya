@@ -82,7 +82,25 @@ add('half_spruce_top',(114,84,48),'spruce_slab',{'minecraft:vertical_half':'top'
 for h in ('bottom','top'): add(f'half_stone_{h}',(158,158,158),'smooth_stone_slab',{'minecraft:vertical_half':h},'slab_'+h); add(f'half_dior_{h}',(192,193,194),'polished_diorite_slab',{'minecraft:vertical_half':h},'slab_'+h)
 add('post_teal',(99,156,151),'prismarine_wall',{f'wall_connection_type_{d}':'none' for d in ('east','north','south','west')}|{'wall_post_bit':True},'post')      # Ng Teng Fong: blades
 add('teal_glass',(76,127,153),'cyan_stained_glass',None,'glass'); add('dark_green',(73,91,36),'green_concrete'); add('sand',(223,214,170),'smooth_sandstone')
-KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}
+add('diorite',(188,188,189)); add('cobble',(127,127,127),'cobblestone'); add('andesite',(136,136,137)); add('deepslate_bricks',(70,70,71))      # medical hall (Yokohama Port Opening Memorial Hall): brick, stone, slate, copper
+add('post_dior',(188,188,189),'diorite_wall',{f'wall_connection_type_{d}':'none' for d in ('east','north','south','west')}|{'wall_post_bit':True},'post')
+for i in range(4):
+    for k,c,b,u in (('dst',(188,188,189),'diorite_stairs',False),('dar',(188,188,189),'diorite_stairs',True),('tst',(54,54,55),'deepslate_tile_stairs',False),('pst',(51,91,75),'dark_prismarine_stairs',False)): add(f'{k}{i}',c,b,{'upside_down_bit':u,'weirdo_direction':i},('ustair' if u else 'stair')+str(i))
+for k,c,b in (('rdior',(188,188,189),'diorite_slab'),('tile',(54,54,55),'deepslate_tile_slab'),('dprism',(51,91,75),'dark_prismarine_slab')):
+    for h in ('bottom','top'): add(f'half_{k}_{h}',c,b,{'minecraft:vertical_half':h},'slab_'+h)
+add('half_cu_bottom',(79,153,126),'waxed_oxidized_cut_copper_slab',{'minecraft:vertical_half':'bottom'},'slab_bottom'); add('end_rod',(236,232,220),'end_rod',{'facing_direction':1},'rod')
+for k,c,b in (('teal',(43,104,99),'warped_fence_gate'),('pink',(226,178,172),'cherry_fence_gate'),('dark',(66,43,20),'dark_oak_fence_gate')):
+    for a_,d in (('x','south'),('z','east')): add(f'gate_{k}_{a_}',c,b,{'in_wall_bit':False,'minecraft:cardinal_direction':d,'open_bit':False},'gate_'+a_)
+# ornaments of the medical hall. Block numbers are one byte (255 at most), so most of these take the places of keys no building uses.
+_orn={'coral':((150,143,137),'dead_fire_coral',{},'sprig'),'rod_cu':((100,160,140),'waxed_oxidized_lightning_rod',{'facing_direction':1,'powered_bit':False},'finial')}
+for _k,_d,_o in (('lever_s','south',False),('lever_low_s','south',True),('lever_w','west',False),('lever_e','east',False)): _orn[_k]=((120,104,82),'lever',{'lever_direction':_d,'open_bit':_o},('lever_low_' if _o else 'lever_')+_d[0])
+for _i,_d in enumerate('ewsn'):
+    if _d!='n': _orn['cuh_'+_d]=((79,153,126),'waxed_oxidized_copper_trapdoor',{'direction':_i,'open_bit':True,'upside_down_bit':False},'hatch_'+_d)
+for _d,_f in (('s',3),('w',4)): _orn['knob_'+_d]=((126,126,126),'stone_button',{'button_pressed_bit':False,'facing_direction':_f},'knob_'+_d)
+_free=['blue_pane','emerald_block','half_pale_bottom','cherry_leaves','pale_planks','plate_oak','teal_glass','ochre_lamp']; _swap=dict(zip(_free,_orn))
+B={_swap.get(k,k):((_orn[_swap[k]][1],_orn[_swap[k]][2],_orn[_swap[k]][3],_orn[_swap[k]][0]) if k in _swap else v) for k,v in B.items()}
+for _k in list(_orn)[len(_free):]: _c,_b,_s0,_sh=_orn[_k]; add(_k,_c,_b,_s0,_sh)
+KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}; assert len(KEYS)<256
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
 CROSS=ndimage.generate_binary_structure(2,1)
@@ -218,7 +236,7 @@ def garden(W,p,built,PT):
             if not(x<roof.shape[0] and z<roof.shape[1] and roof[x,z]) or din[x,z]<3.5: continue
             d=dout[x,z]+1.6*math.sin((x-z)*.09)
             if 3<=d<8.5 and rnd(i,j,4)<.88: dome(W,x,PT+1,z,rnd(i,j,3)<.6)
-            elif d>13 and din[x,z]>4 and rnd(i,j,5)<.10: tree(W,x,PT+1,z,3,'cherry_leaves' if rnd(i,j,6)<.4 else 'oak_leaves')
+            elif d>13 and din[x,z]>4 and rnd(i,j,5)<.10: tree(W,x,PT+1,z,3,'oak_leaves')
     for x,z in np.argwhere(roof&~built):
         y=PT+1; g=rnd(x,z,8)
         if W.g[x,y,z]: continue
@@ -601,7 +619,7 @@ def mcstructure(g):
         +_tag(9,'block_indices')+b'\x09'+I(2)+b'\3'+I(n)+flat+b'\3'+I(n)+b'\xff'*(4*n)
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(len(used))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
-VERSION=(1,20,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,21,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
@@ -642,6 +660,8 @@ if __name__=='__main__':
             sys.modules['facade']=sys.modules['__main__']; from ntfgh import ntfgh; g=ntfgh(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='suzhou':
             sys.modules['facade']=sys.modules['__main__']; from suzhou import suzhou; g=suzhou(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='medhall':
+            sys.modules['facade']=sys.modules['__main__']; from medhall import medhall; g=medhall(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='lasalle':
             sys.modules['facade']=sys.modules['__main__']; from lasalle import lasalle; g=lasalle(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='hive':
