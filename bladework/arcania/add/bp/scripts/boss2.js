@@ -138,13 +138,13 @@ function face(boss, b, target, maxTurn = 10) {
   try { boss.setRotation({ x: 0, y: b.yaw }); } catch {}
 }
 /** 서버가 몸을 옮김: 틱당 2.1블록까지, 벽 앞에서 멈춤 */
-function glide(c, b, to, ticks, arc = 0, onLand) {
+function glide(c, b, to, ticks, arc = 0, onLand, live) {      // live: 이것이 거짓이 되면 그 자리에 선다
   const boss = c.boss, from = { ...boss.location };
   let end = { ...to };
   try { const d = { x: to.x - from.x, y: 0, z: to.z - from.z }, l = Math.hypot(d.x, d.z); if (l > 0.5) { const hit = c.dim.getBlockFromRay({ x: from.x, y: from.y + 1, z: from.z }, { x: d.x / l, y: 0, z: d.z / l }, { maxDistance: l, includePassableBlocks: false }); if (hit?.block) { const k = Math.max(0, Math.hypot(hit.block.location.x + 0.5 - from.x, hit.block.location.z + 0.5 - from.z) - 1.5) / l; end = { x: from.x + d.x * k, y: to.y, z: from.z + d.z * k }; } } } catch {}
   const L = Math.hypot(end.x - from.x, end.z - from.z); ticks = Math.max(ticks, Math.ceil(L / 2.1));
   for (let i = 1; i <= ticks; i++) later(i, () => {
-    if (!valid(boss) || b.mode === "groggy") return;
+    if (!valid(boss) || b.mode === "groggy" || (live && !live(i, ticks))) return;
     const k = i / ticks, y = from.y + (end.y - from.y) * k + Math.sin(k * Math.PI) * arc;
     try { boss.teleport({ x: from.x + (end.x - from.x) * k, y, z: from.z + (end.z - from.z) * k }, { rotation: { x: 0, y: b.yaw } }); } catch {}
     if (i === ticks) onLand?.(end);

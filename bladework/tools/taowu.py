@@ -50,7 +50,7 @@ def beast():
             for q in range(3): x = half * s * (0.42 + 0.44 * q); lock(f"{'p1_' if q < 2 else ''}hair{i}", par, (x, top - 2.6 * q ** 1.4, z + r.uniform(-1, 1)), (0.62 * s, -0.55 - 0.3 * q, 0.42), (16, 21, 20)[q] * (1 if par != "loin" else 0.7) + r.uniform(0, 3), 6.6, ("maneL", "mane", "maneD")[q]); i += 1
     for s in (-1, 1): lock(f"beard{(s + 1) // 2}", "jaw", (3.2 * s, 21.0, -30), (0.1 * s, -0.62, 0.8), 7, 5, "mane", 3); lock(f"cheek{(s + 1) // 2}", "head", (7.4 * s, 28, -24), (0.8 * s, -0.7, 0.5), 13, 6, "mane", 3)
     for s in (-1, 1):
-        for f, z in (("f", F["z"] + 1), ("h", H["z"] + 1)): x = (F if f == "f" else H)["x"] * s; par_ = ("fb_" if f == "f" else "hb_") + ("r" if s < 0 else "l"); R._later = getattr(R, "_later", []) + [(f"cuff{f}{(s + 1) // 2}", par_, (x + 2.6 * s, 13.5 if f == "f" else 11.5, z + 2.4), (0.45 * s, -0.7, 0.8))]
+        for f, z in (("f", F["z"] + 1), ("h", H["z"] + 1)): x = (F if f == "f" else H)["x"] * s; par_ = ("fb_" if f == "f" else "hb_") + ("r" if s < 0 else "l"); R._later = getattr(R, "_later", []) + [(f"cuff{f}{(s + 1) // 2}", par_, (x + 2.6 * s, 13.5 if f == "f" else 11.5, z + 2.4), (0.8 * s, -0.12, 0.8) if f == "f" else (0.45 * s, -0.5, 0.9))]
     # the same hair, when it has had enough: a hedge of spines from brow to rump, gold at the tips, stood up by the bone 'crest'
     b("p2_crest", "chest", (0, 38, -6)); b("p2_crestn", "neck", (0, 36, -18)); b("p2_crestl", "loin", (0, 32, 12))
     for z, par, top, n, L in ((-23, "p2_crestn", 34.6, 4, 17), (-19, "p2_crestn", 36.5, 5, 22), (-14, "p2_crest", 39.5, 6, 27), (-9, "p2_crest", 41.6, 7, 31), (-3, "p2_crest", 41.5, 7, 30), (3, "p2_crest", 38.0, 6, 26), (9, "p2_crestl", 32.6, 6, 22), (15, "p2_crestl", 31.6, 5, 17)):
@@ -69,7 +69,7 @@ def beast():
     for sd, s in (("r", -1), ("l", 1)):
         x, y, z = F["x"] * s, F["y"], F["z"]; b(f"fa_{sd}", "chest", (x, y, z)); b(f"fb_{sd}", f"fa_{sd}", (x, y - F["a"], z)); b(f"fc_{sd}", f"fb_{sd}", (x, y - F["a"] - F["b"], z)); blob(R, f"fa_{sd}", (x + s, y - 3, z + 0.5), (9, 14, 11), "boar"); blob(R, f"fa_{sd}", (x, y - 9.4, z), (7.4, 7, 8.4), "boar"); blob(R, f"fb_{sd}", (x, y - 15.4, z), (6.8, 11.6, 7.4), "boarD"); foot(R, f"fc_{sd}", x, z, 8.6, s)
         x, y, z = H["x"] * s, H["y"], H["z"]; b(f"ha_{sd}", "loin", (x, y, z)); b(f"hb_{sd}", f"ha_{sd}", (x, y - H["a"], z)); b(f"hc_{sd}", f"hb_{sd}", (x, y - H["a"] - H["b"], z)); b(f"hd_{sd}", f"hc_{sd}", (x, y - H["a"] - H["b"] - H["can"], z)); blob(R, f"ha_{sd}", (x + 0.8 * s, y - 4.4, z), (9.6, 15, 12.4), "boar"); blob(R, f"hb_{sd}", (x, y - H["a"] - 4, z), (6.8, 11, 7.6), "boar"); yy = y - H["a"] - H["b"]; blob(R, f"hc_{sd}", (x, yy - 4, z), (5.4, 11, 5.6), "boarD"); foot(R, f"hd_{sd}", x, z, 7.6, s, yy - H["can"])
-    for n, par, p, d in R._later: lock(n, par, p, d, 9, 5, "mane", 3)
+    for n, par, p, d in R._later: lock(n, par, p, d, 7, 5, "mane", 3)
     ch.append([f"tail_{j}" for j in range(9)]); R.tail(ch[-1], "loin", (0, 28.5, 20), (0, -0.25, 1), (5.4, 5.4, 5.2, 5.2, 5, 5, 4.8, 4.6, 4.4), (4.6, 2.4), (4.4, 2.2), "boarD"); [lock(f"tuft{q}", "tail_8", (1.4 * (q - 2), 17, 63), (0.35 * (q - 2), -0.35 + 0.2 * (q % 2), 1), 16, 5.0, ("maneD", "mane", "maneL")[q % 3], 4) for q in range(5)]; [R.curve(f"tail_{j}", (0, 28.2 - 1.2 * j, 23 + 4.9 * j), aim(0, 1, 0.6), 2, 2.4 - 0.12 * j, 2.6, 0.8, (8, 0, 0), "horn") for j in range(8)]
     return R, [c for c in ch if c[0] != "tail_0"]
 def foot(R, b, x, z, w, s, y=4.4):

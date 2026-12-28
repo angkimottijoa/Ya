@@ -6,9 +6,10 @@ import { ground, toward, yawOf, dist2, later, valid, sound, shake, combatants } 
 import { strike, glide, inShape, dirOf, hpOf, angDiff } from "./boss2.js";
 import { now } from "./boss2_kit.js";
 
-export const LIFE = { hr_toll: 44, hr_burst: 44, hr_log: 48, hr_paper: 38, hr_silk_r: 24, hr_silk_l: 24, hr_bell: 140, hv_chunk_earth: 12, hv_chunk_coal: 12, hv_hill: 18, hv_breath: 48, hv_prop: 46, hv_ring_clay: 34, hv_chunk_frost: 12, hv_spire: 160, hv_shatter: 36, hv_draw: 23, hv_aval: 46, hv_rock: 240 };      // 틱
-for (const m of ["earth", "coal", "clay", "crystal", "frost"]) Object.assign(LIFE, { [`hv_crack_${m}`]: 42, [`hv_burst_${m}`]: 42, [`hv_sweep_${m}_r`]: 28, [`hv_sweep_${m}_l`]: 28 });
-const MAX = 14, KEEP = new Set(["bw:hr_bell", "bw:hv_spire", "bw:hv_rock"]);
+export const LIFE = { hr_toll: 44, hr_burst: 44, hr_log: 48, hr_paper: 38, hr_silk_r: 24, hr_silk_l: 24, hr_bell: 140, hv_chunk_earth: 12, hv_chunk_coal: 12, hv_hill: 18, hv_breath: 48, hv_prop: 46, hv_ring_clay: 34, hv_chunk_frost: 12, hv_spire: 160, hv_shatter: 36, hv_draw: 23, hv_aval: 46, hv_rock: 240,
+  hv_pillar: 260, hv_floe: 46, hv_plate: 36, hv_inner: 38, hv_outer: 38, hv_bomb: 38, hv_chunk_bomb: 12, hv_chunk_fury: 12, hv_furrow: 48, hv_quills: 40, hv_prow: 28, hv_gore: 46, hv_quake: 46 };      // 틱
+for (const m of ["earth", "coal", "clay", "crystal", "frost", "berg", "lava", "wood", "fury"]) Object.assign(LIFE, { [`hv_crack_${m}`]: 42, [`hv_burst_${m}`]: 42, [`hv_sweep_${m}_r`]: 28, [`hv_sweep_${m}_l`]: 28 });
+const MAX = 14, KEEP = new Set(["bw:hr_bell", "bw:hv_spire", "bw:hv_rock", "bw:hv_pillar", "bw:hv_bomb"]);
 export const up = [];
 export function put(c, name, at, yaw = 0, size = 1, pitch = 0) {
   let e; try { e = c.dim.spawnEntity(`bw:${name}`, at); } catch { return null; }
