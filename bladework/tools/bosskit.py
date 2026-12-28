@@ -25,7 +25,7 @@ def hair(w, h, f, base, seed, g):
 @style
 def sheer(w, h, f, base, seed, g):
     """Fine cloth over a leg: the light down the middle of it, darker where it turns away."""
-    x = np.linspace(-1, 1, w)[None]; y = np.linspace(g[0], g[1], h)[:, None]; k = np.exp(-((x + 0.15) / 0.42) ** 2) * (0.85 + 0.15 * np.cos(y * 6)); return mix(np.asarray(base, float) * (0.80 * np.ones((h, w))[..., None]), np.asarray(base, float) * 1.12 + 26, k * 0.62), None
+    x = np.linspace(-1, 1, w)[None]; y = np.linspace(g[0], g[1], h)[:, None]; k = np.exp(-((x + 0.15) / 0.42) ** 2) * 0.95; return mix(np.asarray(base, float) * (0.80 * np.ones((h, w))[..., None]), np.asarray(base, float) * 1.12 + 26, k * 0.62), None
 @style
 def silk(w, h, f, base, seed, g):
     """Folds: soft light and dark running down, and darker toward the hem."""
@@ -59,7 +59,7 @@ class Rig(TT.Rig):
             seed = rnd.randrange(1 << 20); g = grad or (0, 1)
             for f, (fx, fy, fw, fh) in enumerate(patches(sx, sy, sz)):
                 c, a = f_(fw, fh, f, base, seed, g if f < 4 else (g[0], g[0] + 0.01)); c = c * FACE_LIT[f]
-                if ao is not None and st not in ("hair", "paper"):
+                if ao is not None and st not in ("hair", "paper", "skin", "sheer"):
                     for o_, sl in zip(ao[f], ((slice(None), slice(0, 1)), (slice(None), slice(-1, None)), (slice(0, 1), slice(None)), (slice(-1, None), slice(None)))):
                         if o_ and min(fw, fh) >= 3: c[sl] = c[sl] * 0.72
                 q = np.dstack([c.clip(0, 255), np.full((fh, fw), 255) if a is None else a]).astype(np.uint8); img.paste(Image.fromarray(q, "RGBA"), (cx + fx, cy + fy))
