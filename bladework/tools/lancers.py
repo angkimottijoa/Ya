@@ -14,13 +14,26 @@ from flurry import aim
 from taowu import Beast
 Z = (0, 0, 0)
 PAL = {**HD.PAL, **PI.PAL, "verd": ((74, 108, 98), "iron"), "verdD": ((46, 70, 70), "iron"), "verdL": ((124, 152, 132), "iron"), "drown": ((132, 142, 132), "skin"), "drownD": ((86, 98, 96), "skin"), "nag": ((66, 70, 78), "fur"), "nagD": ((42, 46, 56), "fur"), "sea": ((52, 76, 92), "silk"), "seaD": ((34, 50, 68), "silk"), "coral": ((158, 92, 82), "rock"), "barn2": ((190, 184, 166), "rock"),
-       "stag": ((206, 208, 210), "fur"), "stagD": ((148, 156, 172), "fur"), "stagL": ((230, 230, 226), "fur"), "antler": ((178, 164, 142), "bark"), "antlerD": ((128, 114, 102), "bark"), "indigo": ((62, 78, 116), "hair"), "indigoD": ((40, 50, 82), "hair"), "moon": ((244, 236, 208), "lunar"), "moonD": ((214, 204, 180), "lunar"), "ring": ((216, 226, 236), "lunar"), "halo": ((176, 196, 220), "glow"),
+       "stag": ((206, 208, 210), "fur"), "stagD": ((148, 156, 172), "fur"), "stagL": ((230, 230, 226), "fur"), "antler": ((178, 164, 142), "bark"), "antlerD": ((128, 114, 102), "bark"), "indigo": ((62, 78, 116), "hair"), "indigoD": ((40, 50, 82), "hair"), "moon": ((244, 236, 208), "lunar"), "moonD": ((208, 204, 190), "lunar"), "nightR": ((74, 84, 112), "rock"), "nightD": ((50, 58, 84), "rock"), "ring": ((216, 226, 236), "lunar"), "halo": ((176, 196, 220), "glow"),
        "tig": ((176, 108, 66), "fur"), "tigD": ((128, 72, 50), "fur"), "tigL": ((212, 190, 156), "fur"), "strp": ((42, 34, 38), "fur"), "quill": ((58, 48, 50), "horn"), "quillL": ((214, 196, 160), "tusk"), "fth": ((74, 56, 58), "bark"), "fthD": ((46, 36, 42), "bark"), "fthR": ((134, 56, 46), "bark"), "iris": ((250, 196, 82), "glow")}
 PAL = {k: (v[0], {"horn": PI.PAL["horn"][1], "tusk": PI.PAL["tusk"][1]}.get(v[1], v[1])) for k, v in PAL.items()}
 @K.style
 def lunar(w, h, f, base, seed, g):
     """It has a light of its own: hardly a shadow on it, and here and there a sea."""
     n = np.array([[K._hash(x // 2, y // 2, seed) for x in range(w)] for y in range(h)]); v = 1.04 - 0.09 * (n > 0.72) - 0.05 * (n < 0.2); return np.minimum(255, np.asarray(base, float) * v[..., None]), None
+SEAS = [(A(0.5, 0.62, 0.6), 0.50), (A(-0.62, 0.1, 0.78), 0.42), (A(0.3, -0.7, 0.65), 0.34), (A(-0.4, 0.75, -0.53), 0.46), (A(0.75, -0.2, -0.63), 0.44), (A(-0.5, -0.65, -0.57), 0.40), (A(-0.98, -0.1, -0.2), 0.3), (A(0.98, 0.15, 0.1), 0.36)]
+def globe(R, b, c, rr, n, only=None):
+    """A round thing out of small blocks, n across, and the seas lie where they lie whichever way it turns. only: one slice of it, across."""
+    v = 2 * rr / n; at = lambda i: (i - (n - 1) / 2) * v; inside = lambda i, j, k: at(i) ** 2 + at(j) ** 2 + at(k) ** 2 <= (rr * 0.99) ** 2
+    for i in range(n) if only is None else [only]:
+        for j in range(n):
+            ks = [k for k in range(n) if inside(i, j, k)]
+            if not ks: continue
+            R.cube(b, tuple(c + A(-at(i) - v / 2, at(j) - v / 2, at(ks[0]) - v / 2)), (v, v, v * len(ks)), "moon")
+            for k in ks:
+                if all(inside(i + p, j + q, k + r) for p, q, r in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))): continue
+                p = A(-at(i), at(j), at(k)); u = p / np.linalg.norm(p)
+                if any(np.linalg.norm(u - d / np.linalg.norm(d)) < w for d, w in SEAS): e = v * 1.04; R.cube(b, tuple(c + p - e / 2), (e, e, e), "moonD")
 def ball(R, b, c, r, kind): [R.cube(b, (c[0] - r * x, c[1] - r * y, c[2] - r * z), (2 * r * x, 2 * r * y, 2 * r * z), kind) for x, y, z in ((0.62, 1.0, 0.62), (1.0, 0.62, 0.62), (0.62, 0.62, 1.0), (0.84, 0.84, 0.84))]
 
 # ================================================================ 아크론
@@ -118,9 +131,7 @@ def stag():
             if k in (0, 1, 2, 3): o = A((1.0 - 0.15 * k) * s, 0.55 + 0.1 * k, (-0.75, 0.6, -0.5, 0.4)[k]); R.curve(h, tuple(e), aim(*o), 3, 3.4 - 0.3 * k, 2.2 - 0.2 * k, 0.6, (4, 0, 8 * s), "antler"); g = b(f"p2_ti{k}_{(s + 1) // 2}", h, tuple(e)); o2 = o / np.linalg.norm(o); q = e + o2 * 6.4; R.curve(g, tuple(q), aim(o2[0] * 0.6, 1, o2[2]), 3, 3.6, 1.8, 0.5, (0, 0, -8 * s), "antler"); R.curve(g, tuple(e), aim(0.5 * s, 1, -(-0.75, 0.6, -0.5, 0.4)[k]), 3, 3.4, 1.6, 0.5, (0, 0, 6 * s), "antler"); ch.append([f"p2_dr{k}{(s + 1) // 2}_{j}" for j in range(3)]); R.tail(ch[-1], g, tuple(q + [0, 2, 0]), (0, -1, 0.05), (3.6, 3.4, 3.0), (0.8, 1.4), (0.8, 1.4), "halo")
             p = e
     M = b("moon", h, (0, 84, -23.6)); c = A(0, 84, -23.6); rr = 7.4; cols = np.linspace(-6, 6, 7)
-    for k, x in enumerate(cols):
-        hgt = math.sqrt(max(0.5, rr * rr - x * x)); n = f"mq{min(3, k * 4 // 7) + 1}_{k}"; b(n, "moon", tuple(c)); X = -x; [R.cube(n, tuple(c + A(X - 1.02, -hgt * fy, -hgt * fz)), (2.04, 2 * hgt * fy, 2 * hgt * fz), "moon" if (k + q) % 3 else "moonD") for q, (fy, fz) in enumerate(((1.0, 0.42), (0.80, 0.70)))]
-        for q in range(2): a = r.uniform(-0.7, 0.7); R.cube(n, tuple(c + A(X - 0.9, hgt * math.sin(a) * 0.7 - 0.9, -hgt * 0.72 - 0.2)), (1.8, 1.8, 0.7), "moonD")
+    for k, x in enumerate(cols): n = f"mq{min(3, k * 4 // 7) + 1}_{k}"; b(n, "moon", tuple(c)); globe(R, n, c, rr, 7, k)
     n = b("mq4_halo", "moon", tuple(c))
     for k in range(18): a = 2 * math.pi * k / 18; q = c + A(9.4 * math.sin(a), 9.4 * math.cos(a), 0); R.cube(n, tuple(q - A(1.75, 0.35, 0.4)), (3.5, 0.7, 0.8), "ring", rot=(0, 0, -math.degrees(a)), pivot=tuple(q))
     g = b("p2_back", "loin", (0, 46, 10)); [R.curve(g, (3.2 * s, 45.4, 4 + 5 * k), aim(0.7 * s, 1, 0.5), 3, 3.4 - 0.4 * k, 1.8, 0.5, (0, 0, -8 * s), "antler") for s in (-1, 1) for k in range(3)]
