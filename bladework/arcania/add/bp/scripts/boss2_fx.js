@@ -6,18 +6,20 @@ import { ground, toward, yawOf, dist2, later, valid, sound, shake, combatants } 
 import { strike, glide, inShape, dirOf, hpOf, angDiff } from "./boss2.js";
 import { now } from "./boss2_kit.js";
 
-export const LIFE = { hr_toll: 44, hr_burst: 44, hr_log: 48, hr_paper: 38, hr_silk_r: 24, hr_silk_l: 24, hr_bell: 140, hv_chunk_earth: 12, hv_chunk_coal: 12, hv_hill: 18, hv_breath: 48, hv_prop: 46, hv_ring_clay: 34 };      // 틱
-for (const m of ["earth", "coal", "clay"]) Object.assign(LIFE, { [`hv_crack_${m}`]: 42, [`hv_burst_${m}`]: 42, [`hv_sweep_${m}_r`]: 28, [`hv_sweep_${m}_l`]: 28 });
-const MAX = 14, KEEP = "bw:hr_bell";
+export const LIFE = { hr_toll: 44, hr_burst: 44, hr_log: 48, hr_paper: 38, hr_silk_r: 24, hr_silk_l: 24, hr_bell: 140, hv_chunk_earth: 12, hv_chunk_coal: 12, hv_hill: 18, hv_breath: 48, hv_prop: 46, hv_ring_clay: 34, hv_chunk_frost: 12, hv_spire: 160, hv_shatter: 36, hv_draw: 23, hv_aval: 46, hv_rock: 240 };      // 틱
+for (const m of ["earth", "coal", "clay", "crystal", "frost"]) Object.assign(LIFE, { [`hv_crack_${m}`]: 42, [`hv_burst_${m}`]: 42, [`hv_sweep_${m}_r`]: 28, [`hv_sweep_${m}_l`]: 28 });
+const MAX = 14, KEEP = new Set(["bw:hr_bell", "bw:hv_spire", "bw:hv_rock"]);
 export const up = [];
 export function put(c, name, at, yaw = 0, size = 1, pitch = 0) {
   let e; try { e = c.dim.spawnEntity(`bw:${name}`, at); } catch { return null; }
   const y = ((yaw % 360) + 540) % 360 - 180;
   try { e.setProperty("bw:size", size); e.setProperty("bw:yaw", y); if (pitch) e.setProperty("bw:pitch", pitch); e.teleport(at, { rotation: { x: 0, y } }); } catch {}
   const drop = () => { const i = up.indexOf(e); if (i >= 0) up.splice(i, 1); try { if (valid(e)) e.remove(); } catch {} };
-  up.push(e); if (up.length > MAX) { const i = up.findIndex((q) => { try { return q.typeId !== KEEP; } catch { return true; } }); const old = up.splice(Math.max(0, i), 1)[0]; try { if (valid(old)) old.remove(); } catch {} }
+  up.push(e); if (up.length > MAX) { const i = up.findIndex((q) => { try { return !KEEP.has(q.typeId); } catch { return true; } }); const old = up.splice(Math.max(0, i), 1)[0]; try { if (valid(old)) old.remove(); } catch {} }
   later(LIFE[name], drop); return e;
 }
+/** 놓아둔 것을 먼저 치운다 */
+export const gone = (e) => { const i = up.indexOf(e); if (i >= 0) up.splice(i, 1); try { if (valid(e)) e.remove(); } catch {} };
 export const fwd = (p, d, k) => ({ x: p.x + d.x * k, y: p.y, z: p.z + d.z * k });
 export const side = (d, s) => ({ x: -d.z * s, y: 0, z: d.x * s });
 export const aim = (c, b) => { const p = c.target; if (!p || !valid(p)) return; b.yaw = yawOf(toward(c.boss.location, p.location)); try { c.boss.setRotation({ x: 0, y: b.yaw }); } catch {} };
@@ -62,3 +64,29 @@ export const steps = (reach) => ({
   BACK: { name: "물러나기", tell: "none", chain: true, anim: "glide", wu: 1, act: 9, link: 2, rec: 10, onAct(c, b, cur) { glide(c, b, fwd(cur.at, cur.dir, -4.5), 9, 0.4); } },
   NEAR: { name: "다가서기", tell: "none", chain: true, anim: "glide", wu: 1, act: 14, link: 1, rec: 10, onAct(c, b, cur) { const k = Math.min(9, gap(c) - reach); if (k > 0.5) glide(c, b, fwd(cur.at, toward(cur.at, c.target.location), k), 14); } },
 });
+
+// ───────── 〈강타〉 보스들의 공통 몸짓 (boss2_defs_06.js · 07.js). m = 땅의 종류(earth coal clay crystal frost) ─────────
+export const boom = (c, at, pitch = 0.7, vol = 1.4) => { sound(c.dim, at, "random.explode", pitch, vol, 48); sound(c.dim, at, "dig.stone", 0.5, 1.6, 40); };
+export const swish = (c, at, pitch) => sound(c.dim, at, "mob.enderdragon.flap", pitch, 1.4, 40);
+export const alive = (c, b, cur) => valid(c.boss) && b.cur === cur;
+/** 휘두름: 땅에서 뜯긴 것이 앞서 날아간다 */
+export const swing = (m, h, r, dmg, o = {}) => [{ t: 0, len: 4, follow: true, shape: ["cone", r, 165], dmg, kb: 0.9, up: 0.25, fx: (c, at, d, b) => { put(c, `hv_sweep_${m}_${h}`, ground(c.dim, c.boss.location), b.yaw, r / 4.7); swish(c, at, 0.6); }, ...o }];
+/** 내려찍기: 치는 자리에서 앞으로 땅이 갈라진다 */
+export const slam = (m, dmg, len, w) => [{ t: 0, len: 2, shape: ["line", len * 0.62, w + 0.8], dmg, kb: 1.2, up: 0.45, fx: (c, at, d, b) => { put(c, `hv_crack_${m}`, ground(c.dim, at), b.yaw, len / 8); boom(c, fwd(at, d, 4)); shake(c.dim, at, 0.6, 0.4, 32); } }, { t: 2, len: 3, shape: ["line", len, w], dmg, kb: 1.2, up: 0.45 }];
+export const spin = (m, r, dmg) => [{ t: 1, len: 5, shape: ["circle", r], dmg, kb: 1.5, up: 0.3, fx: (c, at, d, b) => { const g = ground(c.dim, c.boss.location); put(c, `hv_sweep_${m}_r`, g, b.yaw, r / 4.7); put(c, `hv_sweep_${m}_r`, g, b.yaw + 180, r / 4.7); swish(c, at, 0.5); } }];
+/** 뛰어 덮침: 치기 n틱 전에 떠올라 그때 있던 자리로 떨어진다 */
+export const pounce = (c, b, cur, wu, n, stand) => later(wu - n, () => { if (b.cur !== cur || !valid(c.boss)) return; const k = Math.min(17, gap(c) - stand); swish(c, c.boss.location, 0.4); aim(c, b); glide(c, b, k > 0.4 ? { ...fwd(c.boss.location, dirOf(b.yaw), k), y: ground(c.dim, c.target?.location ?? c.boss.location).y } : { ...c.boss.location }, n - 1, 2.4); });
+export const crater = (m, r, dmg) => [{ t: 0, len: 2, shape: ["circle", r], dmg, kb: 1.4, up: 0.5, fx: (c, at, d, b) => { put(c, `hv_burst_${m}`, ground(c.dim, at), b.yaw, r / 3.6); boom(c, at, 0.6, 1.6); shake(c.dim, at, 0.7, 0.5, 36); } }];
+/** 던짐: ticks 뒤 그때 겨눈 자리에 떨어진다 */
+export function hurl(c, b, name, m, to, ticks, r, dmg, o = {}) {
+  const from = { ...c.boss.location }, d = Math.max(2, Math.min(24, Math.hypot(to.x - from.x, to.z - from.z))), yaw = Math.atan2(-(to.x - from.x), to.z - from.z) * 180 / Math.PI;
+  put(c, name, from, yaw, 1, d); swish(c, from, 0.7);
+  later(ticks, () => { if (!valid(c.boss)) return; const g = ground(c.dim, { x: to.x, y: to.y, z: to.z }); put(c, `hv_burst_${m}`, g, yaw, r / 3.6); boom(c, g, 0.9, 1.1); shake(c.dim, g, 0.35, 0.3, 20); land(c, b, g, r, dmg, o); });
+}
+/** 땅에 박힌 무기 */
+export const STUCK = new Set(["SLAM", "SLAM2", "LEAP", "PRESS", "U"]);
+export const stuck = (b) => b.mode === "rec" && STUCK.has(b.cur?.id);
+export const holdUlt = (b) => b.phase === 3 && !b.ultSeen;                             // 필살기를 보기 전에는 무너지지 않는다
+export const clear = (c, b) => { b.vars.hold = null; };
+export const REACT = (o) => ({ guard: { after: 34, cd: 200, seq: o.guard }, behind: { after: 24, cd: 90, seq: ["SPIN"] }, flee: { after: 20, cd: 140, seq: o.flee }, far: { after: 90, cd: 200, seq: o.far } });
+export const FORM = { ownFx: true, downAnim: "down", phaseLen: { 2: 68, 3: 30 }, phaseAnim: { 3: "slam" } };

@@ -5,32 +5,7 @@
 // ═══════════════════════════════════════════════════════════════════════
 import { ground, later, valid, sound, shake, combatants } from "./bosses.js";
 import { defineBoss2, strike, glide, dirOf, inShape } from "./boss2.js";
-import { put, fwd, aim, gap, sip, ripple, hold, wrest, steps, lunge, fromBehind, land } from "./boss2_fx.js";
-
-const boom = (c, at, pitch = 0.7, vol = 1.4) => { sound(c.dim, at, "random.explode", pitch, vol, 48); sound(c.dim, at, "dig.stone", 0.5, 1.6, 40); };
-const swish = (c, at, pitch) => sound(c.dim, at, "mob.enderdragon.flap", pitch, 1.4, 40);
-const alive = (c, b, cur) => valid(c.boss) && b.cur === cur;
-/** 휘두름: 땅에서 뜯긴 것이 앞서 날아간다 */
-const swing = (m, h, r, dmg, o = {}) => [{ t: 0, len: 4, follow: true, shape: ["cone", r, 165], dmg, kb: 0.9, up: 0.25, fx: (c, at, d, b) => { put(c, `hv_sweep_${m}_${h}`, ground(c.dim, c.boss.location), b.yaw, r / 4.7); swish(c, at, 0.6); }, ...o }];
-/** 내려찍기: 치는 자리에서 앞으로 땅이 갈라진다 */
-const slam = (m, dmg, len, w) => [{ t: 0, len: 2, shape: ["line", len * 0.62, w + 0.8], dmg, kb: 1.2, up: 0.45, fx: (c, at, d, b) => { put(c, `hv_crack_${m}`, ground(c.dim, at), b.yaw, len / 8); boom(c, fwd(at, d, 4)); shake(c.dim, at, 0.6, 0.4, 32); } }, { t: 2, len: 3, shape: ["line", len, w], dmg, kb: 1.2, up: 0.45 }];
-const spin = (m, r, dmg) => [{ t: 1, len: 5, shape: ["circle", r], dmg, kb: 1.5, up: 0.3, fx: (c, at, d, b) => { const g = ground(c.dim, c.boss.location); put(c, `hv_sweep_${m}_r`, g, b.yaw, r / 4.7); put(c, `hv_sweep_${m}_r`, g, b.yaw + 180, r / 4.7); swish(c, at, 0.5); } }];
-/** 뛰어 덮침: 치기 n틱 전에 떠올라 그때 있던 자리로 떨어진다 */
-const pounce = (c, b, cur, wu, n, stand) => later(wu - n, () => { if (b.cur !== cur || !valid(c.boss)) return; const k = Math.min(17, gap(c) - stand); swish(c, c.boss.location, 0.4); aim(c, b); glide(c, b, k > 0.4 ? { ...fwd(c.boss.location, dirOf(b.yaw), k), y: ground(c.dim, c.target?.location ?? c.boss.location).y } : { ...c.boss.location }, n - 1, 2.4); });
-const crater = (m, r, dmg) => [{ t: 0, len: 2, shape: ["circle", r], dmg, kb: 1.4, up: 0.5, fx: (c, at, d, b) => { put(c, `hv_burst_${m}`, ground(c.dim, at), b.yaw, r / 3.6); boom(c, at, 0.6, 1.6); shake(c.dim, at, 0.7, 0.5, 36); } }];
-/** 던짐: ticks 뒤 그때 겨눈 자리에 떨어진다 */
-function hurl(c, b, name, m, to, ticks, r, dmg, o = {}) {
-  const from = { ...c.boss.location }, d = Math.max(2, Math.min(24, Math.hypot(to.x - from.x, to.z - from.z))), yaw = Math.atan2(-(to.x - from.x), to.z - from.z) * 180 / Math.PI;
-  put(c, name, from, yaw, 1, d); swish(c, from, 0.7);
-  later(ticks, () => { if (!valid(c.boss)) return; const g = ground(c.dim, { x: to.x, y: to.y, z: to.z }); put(c, `hv_burst_${m}`, g, yaw, r / 3.6); boom(c, g, 0.9, 1.1); shake(c.dim, g, 0.35, 0.3, 20); land(c, b, g, r, dmg, o); });
-}
-/** 땅에 박힌 무기 */
-const STUCK = new Set(["SLAM", "SLAM2", "LEAP", "U"]);
-const stuck = (b) => b.mode === "rec" && STUCK.has(b.cur?.id);
-const holdUlt = (b) => b.phase === 3 && !b.ultSeen;                             // 필살기를 보기 전에는 무너지지 않는다
-const clear = (c, b) => { b.vars.hold = null; };
-const REACT = (o) => ({ guard: { after: 34, cd: 200, seq: o.guard }, behind: { after: 24, cd: 90, seq: ["SPIN"] }, flee: { after: 20, cd: 140, seq: o.flee }, far: { after: 90, cd: 200, seq: o.far } });
-const FORM = { ownFx: true, downAnim: "down", phaseLen: { 2: 68, 3: 30 }, phaseAnim: { 3: "slam" } };
+import { put, fwd, aim, gap, sip, ripple, hold, wrest, steps, lunge, fromBehind, land, boom, swish, alive, swing, slam, spin, pounce, crater, hurl, stuck, holdUlt, clear, REACT, FORM } from "./boss2_fx.js";
 
 // ───────── 협곡 트롤 족장 굴바 (db_wolf_valley) — 「등에 진 언덕이 그를 지킨다. 무너지면 등이 빈다」 ─────────
 // 1페이즈: 나무를 통째로 휘두른다. 등은 언덕이 막아 준다(자세 피해 0.6배)

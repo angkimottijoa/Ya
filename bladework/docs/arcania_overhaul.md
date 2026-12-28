@@ -2570,6 +2570,8 @@
 
 ### 4.19 db_crystal_tomb — 수정 무덤 파수꾼
 
+> **v6.46 에서 새로 만듦** (아래 표는 옛 설계). 몸 `tools/colossi.py` · 동작 `tools/colossimoves.py` · 효과 `tools/heavy_fx.py` · 싸움 `boss2_defs_07.js` · 시험 `tools/sim/boss2_colossi.mjs`. 수정은 자란 순서대로 깨지고, 깨진 자리는 안전하다. 관이 열려 있을 때 앞에서 치면 자세 2.5배, 60%부터는 앞 1.5배·등 0.6배.
+
 **1. 정체성** — 순서를 어긴 자를 벌하는 수정 거상. 등의 문양(sigils)이 순서를 보여 주고, 무덤 바닥의 수정 판 넷이 그 순서를 기다린다. **졸업 시험: 싸우면서 순서를 지켜라.**
 - 원본: `db_crystal_tomb` · 수정 무덤 · Lv54 legendary / great · 원본 HP 37490 · 거상 사람형(`torso, jaw, sigils, p2_aura/crown/wings`), 2.5×3.95, 큐브 277.
 - 원본 기술: 수정 주먹(cone) / 수정 첨탑(wall) / 프리즘 광선(cross, 대각) / 공명(nova) / 궁극 수정 판결(safe).
@@ -3033,6 +3035,8 @@
 ---
 
 ### 4.27 db_giant_valley — 거인왕 요툰
+
+> **v6.46 에서 새로 만듦** (아래 표는 옛 설계). 몸 `tools/colossi.py` · 동작 `tools/colossimoves.py` · 효과 `tools/heavy_fx.py` · 싸움 `boss2_defs_07.js` · 시험 `tools/sim/boss2_colossi.mjs`. 던진 바위가 12초 남고, 그 뒤에 서면 눈사태가 갈라진다(바위는 부서진다). 등은 산이 덮어 0.6배.
 
 **1. 정체성**: 던지고, 밟고, 산을 무너뜨리는 거인의 왕이다. **그가 던진 바위가 곧 너의 방패**가 된다.
 - 원본: `db_giant_valley` · Lv91 전설(great) · HP 110850 · 인간형(0.9배, 큐브 380). 뼈: `weapon`(거목 곤봉), `crown`, `cape_0~8`, `pauld_l/r`.

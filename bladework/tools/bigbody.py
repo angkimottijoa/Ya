@@ -55,6 +55,28 @@ def iron(w, h, f, base, seed, g):
     if min(w, h) >= 7: [c.__setitem__((b, a), A(166, 160, 158)) for a in (2, w - 3) for b in (2, h - 3)]
     return c, None
 
+@style
+def crystal(w, h, f, base, seed, g):
+    """Cut faces, each one tone from edge to edge; a line of light where two meet; clouded at the root, clear at the tip."""
+    y = np.linspace(g[1], g[0], h)[:, None]; x = np.arange(w)[None] + (np.arange(h)[:, None] * 0.35 * (1 if seed % 2 else -1)); e = (seed % 97) / 97 * w * 0.5 + w * 0.25; k = x < e + h * 0.12; v = np.where(k, 1.16, 0.84) * (0.80 + 0.30 * y) + 0.04 * hsh(w, h, seed); c = np.asarray(base, float) * v[..., None]
+    if min(w, h) > 2: c[np.abs(x - e - h * 0.12) < 0.6] = c[np.abs(x - e - h * 0.12) < 0.6] * 1.05 + 34
+    c[(y * np.ones_like(x)) < 0.12] *= 0.82; return c, None
+@style
+def tomb(w, h, f, base, seed, g):
+    """Dressed stone, old: tool marks, a sunk border where there is room for one, corners gone dark."""
+    n = hsh(w, h, seed); v = 0.93 + 0.08 * n + 0.07 * blotch(w, h, seed); y, x = np.mgrid[0:h, 0:w]; d = np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y))
+    if min(w, h) >= 12: v = np.where(d == 2, v * 0.70, np.where(d == 3, v * 1.12, v))
+    v = np.where(d == 0, v * 1.06, v); c = np.asarray(base, float) * v[..., None]; m = blotch(w, h, seed + 7) > 0.42; c[m] = c[m] * A(0.80, 0.86, 0.78); return c, None
+@style
+def snow(w, h, f, base, seed, g):
+    v = 0.95 + 0.05 * hsh(w, h, seed) + 0.05 * blotch(w, h, seed); c = np.asarray(base, float) * v[..., None]
+    if f < 4 and h > 3: y = np.linspace(0, 1, h)[:, None]; c = mix(c, (150, 168, 192), 0.55 * y ** 1.5 * np.ones((1, w)))
+    return c, None
+
+def spire(R, b, p, d, L, w, kind="crystal", n=3, bend=(0, 0, 0), twin=True):
+    """A crystal: from p toward d to a point, and a lesser one grown out of the side of it."""
+    e = A(*K.TT._aim(A(*d))); u = A(*d) / np.linalg.norm(d); k = L / (1 + 0.82 * (n - 1)); n += 1; k = L / (1 + 0.82 * (n - 1)); R.curve(b, p, tuple(e), n, k, w, w * 0.16, bend, kind)
+    if twin: v = np.cross(u, A(0.3, 0.2, 1.0)); v = v / np.linalg.norm(v); R.curve(b, tuple(A(*p) + v * w * 0.42), tuple(e + [4, 0, 7]), 2, L * 0.34, w * 0.66, w * 0.30, bend, kind)
 def blob(R, b, c, s, kind, rot=None, art=None):
     """A swelling thing out of three boxes, its corners stepped off."""
     c = A(*c); w, h, d = s
@@ -154,7 +176,12 @@ def mirror(p):
         if a in p: out[b] = p[a]
     return out
 
-def write(rp, bp, key, R, clips, hold, box, change=1.45, forms=None, tol=1.5):
+def fit(s, R, idle, k):
+    """The bar of its health: above the top of it, and as wide as it always was."""
+    import re, tempfile, geoview as G
+    with tempfile.TemporaryDirectory() as t: g = R.build("geometry.x", t + "/x.png")["minecraft:geometry"][0]
+    p = dict(idle.pose(0)); pos = p.pop("pos", {}); top = G.quads(g, p, pos, [b for b in R.bones if b.startswith("p2_")])[0][..., 1].max(); t = " ".join(s["initialize"]); hy, hw = (float(re.search(r"%s = ([\d.]+)" % v, t)[1]) for v in ("rpg_hpy", "rpg_hpw")); s["initialize"] = [re.sub(r"rpg_hpy = [\d.]+", f"rpg_hpy = {top + 5:.2f}", re.sub(r"rpg_hpw = [\d.]+", f"rpg_hpw = {hw * k:.3f}", x)) for x in s["initialize"]]; print("  bar", hy, "->", round(top + 5, 1), "width", hw)
+def write(rp, bp, key, R, clips, hold, box, change=1.45, forms=None, tol=1.5, scale=None):
     """clips: name -> Clip, ready. forms: a looping clip added on top once it has changed (rpg:phase 1); change: how many seconds into 'enrage' it does."""
     save = lambda o, *p: json.dump(o, open(os.path.join(*p), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":")); load = lambda *p: json.load(open(os.path.join(*p), encoding="utf-8")); an = {}
     save(R.build("geometry.rpg." + key, os.path.join(rp, "textures", "entity", "dboss", key + ".png"), (15, 11)), rp, "models", "entity", key + ".geo.json"); allc = {**clips, **({"changed": forms} if forms else {})}
@@ -163,7 +190,7 @@ def write(rp, bp, key, R, clips, hold, box, change=1.45, forms=None, tol=1.5):
         if n in hold: j["loop"] = "hold_on_last_frame"
         an[f"animation.rpg.{key}.{n}"] = j
     save({"format_version": "1.8.0", "animations": an}, rp, "animations", key + ".animation.json"); e = load(rp, "entity", key + ".entity.json"); d = e["minecraft:client_entity"]["description"]; bar = d["animations"]["rpg_hpbar"]; ctl = f"controller.animation.rpg.{key}."
-    d["animations"] = {**{n: f"animation.rpg.{key}.{n}" for n in allc}, "act": ctl + "act", **({"form": ctl + "form"} if forms else {}), "rpg_hpbar": bar}; s = d["scripts"]; s["animate"] = ["act"] + (["form"] if forms else []) + ["rpg_hpbar"]; ph = "query.property('rpg:phase')"
+    d["animations"] = {**{n: f"animation.rpg.{key}.{n}" for n in allc}, "act": ctl + "act", **({"form": ctl + "form"} if forms else {}), "rpg_hpbar": bar}; s = d["scripts"]; was = float(s["scale"]); s["scale"] = str(scale or was); fit(s, R, clips["idle"], was / (scale or was)); s["animate"] = ["act"] + (["form"] if forms else []) + ["rpg_hpbar"]; ph = "query.property('rpg:phase')"
     s["initialize"] = s.get("initialize", []) + [f"variable.broken = {ph} == 1 ? 9 : 0;"]; s["pre_animation"] = s.get("pre_animation", []) + [f"variable.broken = {ph} == 1 ? variable.broken + math.min(query.delta_time, 0.1) : 0;"]
     d["render_controllers"] = [f"controller.render.rpg.{key}"] + [x for x in d["render_controllers"] if x != "controller.render.rpg_dboss"]; save(e, rp, "entity", key + ".entity.json")
     save({"format_version": "1.8.0", "render_controllers": {f"controller.render.rpg.{key}": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], "part_visibility": [{"*": True}, {"p1_*": f"variable.broken < {change}"}, {"p2_*": f"variable.broken >= {change}"}]}}}, rp, "render_controllers", key + ".render_controllers.json")

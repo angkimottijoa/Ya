@@ -1,0 +1,55 @@
+"""How the coffin and the mountain king move (tools/colossi.py); what is common to heavy ones is in tools/heavymoves.py. Blows fall on the ticks of WU (arcania/add/bp/scripts/boss2_defs_07.js keeps the same)."""
+import numpy as np
+from heavymoves import P, UP, idle, walk, sweep, back_sweep, slam, stomp, whirl, leap, down, death, shove, g_throw, still_form
+from bigbody import mirror
+
+# ---------------------------------------------------------------- 파수꾼: it moves as a court does. Straight, unhurried, one thing after another
+def c_raise(B, H):
+    """The empty hand goes up, and they grow; it closes, three times, and they break in the order they came. (closes at H + 1.0 1.5 2.0)"""
+    low = P(bp=(0, -2.6, 0.5), sp=(14, -8, 0), ch=(8, -6, 0), al=((-34, -24, 0), 24, (20, 0), 0.0)); up = P(bp=(0, 0.4, 0.5), sp=(-6, -10, 0), ch=(-6, -8, 0), al=((-132, -30, 0), 34, (-30, 0), 0.0), ar=((-6, -26, 0), 24, (20, 0), 1.0)); ks = [(0, P()), (H - 0.35, low, "o"), (H - 0.12, low), (H, up, "o"), (H + 0.8, up)]
+    for k in (1.0, 1.5, 2.0): ks += [(H + k - 0.08, {**up, "al": ((-138, -34, 0), 40, (-30, 0), 0.1)}), (H + k, {**up, "sp": (2, -4, 0), "al": ((-112, -22, 0), 62, (10, 0), 1.0)}, "i"), (H + k + 0.14, {**up, "al": ((-114, -22, 0), 60, (6, 0), 0.9)})]
+    return B.seq(H + 3.0, *ks, (H + 3.0, P()))
+def c_tomb(B, H):
+    """It opens. (H: it begins to draw; H + 1.0: it shuts)"""
+    set_ = P(bp=(0, -1.8, 1.5), sp=(-6, 0, 0), ch=(-5, 0, 0), ar=((-14, -58, 0), 34, (20, 0), 1.0), al=((-14, -58, 0), 34, (0, 0), 0.1), fr=(-4, 0, 0), fl=(4, 0, 0)); draw = P(bp=(0, -3.0, -1.5), sp=(12, 0, 0), ch=(6, 0, 0), ar=((-34, -66, 0), 30, (20, 0), 1.0), al=((-34, -66, 0), 30, (0, 0), 0.0), fr=(-4, 0, 0), fl=(6, 0, 0)); shut = P(bp=(0, -1.0, 1.0), sp=(-4, 0, 0), ch=(-3, 0, 0), ar=((-60, 6, 0), 70, (20, 0), 1.0), al=((-78, 24, 0), 74, (0, 0), 0.6)); c = B.seq(H + 2.6, (0, P()), (H - 0.5, set_, "o"), (H, draw), (H + 0.92, {**draw, "bp": (0, -3.6, -2.0)}), (H + 1.02, shut, "i"), (H + 1.7, shut), (H + 2.6, P()))
+    c.key("p1_lid", (0, (0, 0, 0)), (H - 0.45, (0, 0, 0)), (H - 0.05, (0, 112, 0), "o"), (H + 0.88, (0, 118, 0)), (H + 1.02, (0, 0, 0), "i"), (H + 2.6, (0, 0, 0))); return c
+def c_press(B, H):
+    """The lid, up over its shoulder and flat down on you."""
+    up = P(bp=(0, 1.0, 1.6), sp=(-12, -10, 0), ch=(-10, -8, 0), al=((-160, -14, 0), 30, (0, 0), 1.0), ar=((10, -40, 0), 30, (30, 0), 1.0), fl=(-5, 0, 0), fr=(5, 0, 0)); hit = P(by=(0, 10, 0), bp=(0, -6.0, -4.2), sp=(26, 12, 0), ch=(12, 8, 0), al=((-98, 14, 0), 4, (0, 0), 1.0), ar=((16, -40, 0), 34, (30, 0), 1.0), fl=(9, 0, 0), fr=(-6, 0, 0)); c = B.seq(H + 1.5, (0, P()), (H - 0.4, up, "o"), (H - 0.1, {**up, "bp": (0, 1.8, 2.2)}), (H, hit, "i"), (H + 0.6, hit), (H + 1.5, P()))
+    for ch, v in (("p2_lid", (0, 90, 0)), ("p2_lid.p", (0, -13, 0))): c.key(ch, (0, (0, 0, 0)), (H - 0.4, v), (H + 0.6, v), (H + 1.4, (0, 0, 0)), (H + 1.5, (0, 0, 0)))          # (it slides down the arm, and its flat side turns under)
+    return c
+def c_roar(B):
+    """The sentence. Five grow at a sweep of its hand (1.4 1.6 1.8 2.0 2.2); the hammer calls them, one by one (3.0 3.7 4.4 5.1 5.8); and the last word (7.0)."""
+    call = lambda y: P(by=(0, y, 0), bp=(0, 0.4, 0), sp=(-4, y * 0.4, 0), ch=(-4, y * 0.3, 0), al=((-104, -30 - y * 0.5, 0), 14, (-20, 0), 0.0), ar=((-4, -24, 0), 24, (20, 0), 1.0)); ks = [(0, P()), (1.1, call(40), "io"), (2.3, call(-40), "io")]
+    up = P(bp=(0, 1.0, 1), sp=(-8, 14, 0), ch=(-8, 8, 0), ar=((-128, -22, 0), 60, (0, 0), 1.0), al=((-20, -44, 0), 40, (0, 0), 0.5)); hit = P(bp=(0, -3.0, -1), sp=(20, -8, 0), ch=(12, -4, 0), ar=((-64, -10, 0), 14, (20, 0), 1.0), al=((-10, -46, 0), 40, (0, 0), 0.5))
+    for h in (3.0, 3.7, 4.4, 5.1, 5.8): ks += [(h - 0.28, up, "io"), (h - 0.08, up), (h, hit, "i"), (h + 0.16, hit)]
+    high = P(bp=(0, 2.2, 2.4), sp=(-18, 0, 0), ch=(-14, 0, 0), ar=(UP, 36, (-8, 0), 1.0), al=(UP, 36, (0, 0), 1.0), fr=(-5, 0, 0), fl=(5, 0, 0)); end = P(bp=(0, -6.0, -4), sp=(42, 0, 0), ch=(24, 0, 0), ar=((-70, 8, 0), 8, (12, 0), 1.0), al=((-70, 8, 0), 8, (12, 0), 1.0), fr=(-6, 0, 0), fl=(9, 0, 0)); return B.seq(8.9, *ks, (6.45, high, "io"), (6.88, {**high, "bp": (0, 2.8, 3)}), (7.0, end, "i"), (8.1, end), (8.9, P()))
+def c_enrage(B):
+    """Something knocks from the inside. It takes hold of its own lid, and takes it off."""
+    r = np.random.default_rng(4); take = P(bp=(0, -2.6, 0.5), sp=(12, 8, 0), ch=(8, 6, 0), al=((-84, 40, 0), 82, (20, 0), 0.9), ar=((-10, -34, 0), 30, (20, 0), 1.0)); off = P(by=(0, 10, 0), bp=(0, -0.6, 1.0), sp=(-10, 16, 0), ch=(-10, 14, 0), al=((-60, -76, 0), 20, (0, 0), 1.0), ar=((-20, -60, 0), 30, (20, 0), 1.0), fr=(-5, 0, 0), fl=(5, 0, 0)); c = B.seq(3.4, (0, P()), (0.7, P(bp=(0, -1.8, 1), sp=(-4, 0, 0)), "io"), (1.1, take, "o"), (1.40, {**take, "bp": (0, -3.2, 0)}), (1.62, off, "o"), (2.6, off), (3.4, P()))
+    c.key("p1_lid", (0, (0, 0, 0), "l"), *[(t + d, (0, a, 0), "l") for t in (0.15, 0.38, 0.58, 0.74, 0.88) for d, a in ((0, 0), (0.04, 9), (0.12, 0))], (1.38, (0, 0, 0)), (1.46, (0, 26, 0), "i"), (3.4, (0, 0, 0))); c.key("chest", (0, (0, 0, 0), "l"), *[(t + d, (a, 0, 0), "l") for t in (0.15, 0.38, 0.58, 0.74, 0.88) for d, a in ((0, 0), (0.04, -5), (0.12, 0))], (3.4, (0, 0, 0))); return c
+def c_form(c): c.wave("p2_heart.p", (0, 0, 0.5), 1); return c
+
+# ---------------------------------------------------------------- 요툰: slow, because there is so much of him
+def j_clap(B, H):
+    """The arms open as wide as they go, and the two hands meet where you are."""
+    wide = P(bp=(0, -1.0, 2.6), sp=(-10, 0, 0), ch=(-14, 0, 0), hd=(4, 0, 0), jw=(18, 0, 0), ar=((-62, -88, 0), 12, (0, 0), 0.0), al=((-62, -88, 0), 12, (0, 0), 0.0), fr=(-6, 0, 0), fl=(5, 0, 0)); shut = P(bp=(0, -4.6, -3.6), sp=(30, 0, 0), ch=(18, 0, 0), nk=(-18, 0, 0), hd=(-20, 0, 0), jw=(10, 0, 0), ar=((-78, 30, 0), 16, (0, 0), 0.0), al=((-78, 30, 0), 16, (0, 0), 0.0), fr=(-7, 0, 0), fl=(9, 0, 0)); return B.seq(H + 1.5, (0, P()), (H * 0.62, wide, "o"), (H - 0.10, {**wide, "ar": ((-58, -96, 0), 8, (0, 0), 0.0), "al": ((-58, -96, 0), 8, (0, 0), 0.0)}), (H, shut, "i"), (H + 0.5, shut), (H + 1.5, P()))
+def j_aval(B, H):
+    """The peak goes into the ground behind him and comes up out of it in front, and what lay there comes with it."""
+    dig = P(by=(0, 26, 0), bp=(0, -4.4, 3.0), sp=(6, 34, 6), ch=(2, 22, 0), nk=(-4, -30, 0), hd=(-8, -34, 0), ar=((52, -34, 0), 14, (30, 0), 1.0), al=((-60, -10, 0), 40, (0, 0), 0.3), fr=(-8, 0, 0), fl=(7, 0, 0)); rip = P(by=(0, -8, 0), bp=(0, -3.0, -3.0), sp=(14, -22, 0), ch=(4, -16, 0), nk=(-10, 16, 0), hd=(-14, 18, 0), jw=(30, 0, 0), ar=((-96, -6, 0), 6, (0, 0), 1.0), al=((14, -52, 0), 34, (0, 0), 0.5), fr=(-6, 0, 0), fl=(9, 0, 0)); up = P(by=(0, -14, 0), bp=(0, -0.4, -2.0), sp=(-12, -26, 0), ch=(-10, -18, 0), hd=(-4, 22, 0), jw=(24, 0, 0), ar=((-158, -10, 0), 10, (0, 0), 1.0), al=((14, -56, 0), 34, (0, 0), 0.5), fr=(-6, 0, 0), fl=(8, 0, 0)); return B.seq(H + 1.5, (0, P()), (H - 0.55, dig, "o"), (H - 0.12, {**dig, "bp": (0, -5.4, 3.6)}), (H, rip, "i"), (H + 0.18, up, "o"), (H + 0.6, up), (H + 1.5, P()))
+def j_roar(B):
+    """He wakes the mountain. Four blows (1.5 2.7 3.9 5.1), and each brings down a slope; then he comes after them himself (6.9)."""
+    up = P(bp=(0, 1.4, 2), sp=(-14, 0, 0), ch=(-14, 0, 0), hd=(4, 0, 0), jw=(34, 0, 0), ar=(UP, 30, (-8, 0), 1.0), al=(UP, 30, (0, 0), 1.0)); hit = P(bp=(0, -5.6, -3), sp=(38, 0, 0), ch=(22, 0, 0), nk=(-24, 0, 0), hd=(-24, 0, 0), jw=(14, 0, 0), ar=((-68, 6, 0), 8, (12, 0), 1.0), al=((-68, 6, 0), 8, (0, 0), 1.0), fr=(-6, 0, 0), fl=(8, 0, 0)); ks = [(0, P())]
+    for h in (1.5, 2.7, 3.9, 5.1): ks += [(h - 0.5, up, "io"), (h - 0.10, {**up, "bp": (0, 2.2, 2.8)}), (h, hit, "i"), (h + 0.35, hit)]
+    low = P(bp=(0, -7.0, 1.5), sp=(34, 0, 0), ch=(16, 0, 0), nk=(-24, 0, 0), hd=(-24, 0, 0), ar=((34, -30, 0), 30, (20, 0), 1.0), al=((34, -30, 0), 30, (20, 0), 1.0)); air = P(bp=(0, 5, 0), sp=(-16, 0, 0), ch=(-14, 0, 0), jw=(34, 0, 0), ar=(UP, 36, (-8, 0), 1.0), al=(UP, 36, (0, 0), 1.0), fr=(-6, 6, 30), fl=(2, 7, 30)); return B.seq(9.2, *ks, (5.95, low, "io"), (6.22, {**low, "bp": (0, -7.8, 1.5)}), (6.40, air, "o"), (6.82, air), (6.9, {**hit, "bp": (0, -7.4, -3)}, "i"), (8.2, {**hit, "bp": (0, -7.0, -3)}), (9.2, P()))
+def j_enrage(B):
+    """The hand goes up to the crown, closes on the highest of it, and it comes away from the rock."""
+    r = np.random.default_rng(8); take = P(bp=(0, -3.4, 0.5), sp=(20, 0, 0), ch=(14, 0, 0), nk=(10, 0, 0), hd=(16, -8, 0), jw=(6, 0, 0), ar=((-150, 24, 0), 96, (0, 0), 0.9), al=((-34, -30, 0), 40, (0, 0), 0.6)); out = P(by=(0, 8, 0), bp=(0, 0.8, 2.0), sp=(-14, 10, 0), ch=(-14, 6, 0), nk=(-8, 0, 0), hd=(-16, 0, 0), jw=(40, 0, 0), ar=((-84, -34, 0), 16, (0, 0), 1.0), al=((-30, -78, 0), 24, (0, 0), 0.1), fr=(-4, 0, 0), fl=(5, 0, 0)); c = B.seq(3.4, (0, P()), (0.6, take, "io"), (1.40, {**take, "bp": (0, -4.6, 0.5)}), (1.64, out, "o"), (2.7, out), (3.4, P())); c.key("chest", (0, (0, 0, 0), "l"), (0.6, (0, 0, 0), "l"), *[(0.62 + 0.07 * i, tuple(r.uniform(-1, 1, 3) * (0.8 + i * 0.3)), "l") for i in range(11)], (1.5, (0, 0, 0)), *[(1.7 + 0.07 * i, tuple(r.uniform(-1.6, 1.6, 3)), "l") for i in range(13)], (2.8, (0, 0, 0)), (3.4, (0, 0, 0))); return c
+
+HOLD = {"down", "death", "roar", "enrage"}
+WU = {"db_crystal_tomb": {"strike": 19, "strike2": 14, "slam": 24, "slam2": 42, "push": 12, "raise": 22, "tomb": 26, "press": 22, "spin": 14},
+      "db_giant_valley": {"strike": 20, "strike2": 14, "slam": 25, "slam2": 42, "stomp": 20, "clap": 22, "throw": 36, "leap": 30, "bstrike": 21, "bstrike2": 15, "aval": 30}}
+_g, _j = ({n: t / 20 for n, t in WU[k].items()} for k in WU)
+MOVES = {
+    "db_crystal_tomb": {"idle": lambda B: idle(B, 0.4), "walk": lambda B: walk(B, 1.5, 6, 3.0, 3, 9), "glide": lambda B: walk(B, 0.85, 7, 3.2, 3, 10), "strike": lambda B: sweep(B, _g["strike"]), "strike2": lambda B: back_sweep(B, _g["strike2"]), "slam": lambda B: slam(B, _g["slam"]), "slam2": lambda B: slam(B, _g["slam2"], wait=0.8, fake=True), "push": lambda B: shove(B, _g["push"]), "raise": lambda B: c_raise(B, _g["raise"]), "tomb": lambda B: c_tomb(B, _g["tomb"]), "press": lambda B: c_press(B, _g["press"]), "spin": lambda B: whirl(B, _g["spin"]), "down": down, "death": death, "roar": c_roar, "enrage": c_enrage, "changed": lambda B: still_form(B, c_form)},
+    "db_giant_valley": {"idle": idle, "walk": lambda B: walk(B, 1.7, 8, 3.8, 6, 14), "glide": lambda B: walk(B, 0.95, 9, 4.2, 6, 15), "strike": lambda B: sweep(B, _j["strike"]), "strike2": lambda B: sweep(B, _j["strike2"], "l"), "slam": lambda B: slam(B, _j["slam"], True), "slam2": lambda B: slam(B, _j["slam2"], True, wait=0.8, fake=True), "stomp": lambda B: stomp(B, _j["stomp"]), "clap": lambda B: j_clap(B, _j["clap"]), "throw": lambda B: g_throw(B, _j["throw"]), "leap": lambda B: leap(B, _j["leap"], 0.62), "bstrike": lambda B: sweep(B, _j["bstrike"], low=1), "bstrike2": lambda B: back_sweep(B, _j["bstrike2"]), "aval": lambda B: j_aval(B, _j["aval"]), "down": down, "death": death, "roar": j_roar, "enrage": j_enrage, "changed": still_form}}
