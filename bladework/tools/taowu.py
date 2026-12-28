@@ -76,12 +76,13 @@ def foot(R, b, x, z, w, s, y=4.4):
     blob(R, b, (x, y - 2.4, z - 1.6), (w, 4.6, w * 1.25), "boarD"); [R.cube(b, (x + (q - 1) * w * 0.33 - w * 0.15, y - 4.4, z - w * 0.78 - 1.4), (w * 0.30, 3.0, 3.6), "boar") for q in range(3)]; [R.cube(b, (x + (q - 1) * w * 0.33 - w * 0.09, y - 4.4, z - w * 0.78 - 3.6), (w * 0.18, 1.6, 2.6), "tusk", rot=(14, 0, 0), pivot=(x, y - 3.4, z - w * 0.78 - 1.4)) for q in range(3)]
 
 class Beast:
+    F, H, tails, crest = F, H, 9, True                                      # (another beast: other lengths, another tail - tools/hound.py)
     st = dict(by=Z, bp=(0, -2.2, 0), lo=(-3, 0, 0), ch=(7, 0, 0), nk=(7, 0, 0), hd=(5, 0, 0), jw=(4, 0, 0), tl=(-2, 0, 0), mn=0.0, fr=(1, 0, 0), fl=(-2, 0, 0), hr=(-2, 0, 0), hl=(2, 0, 0))
     def seq(s, L, *ks, loop=False):
         c = Clip(L, loop); full = [(t, {**s.st, **p}, *(e or ["io"])) for t, p, *e in ks]
         for q, bone, d in (("by", "body", 0), ("bp", "body.p", 0), ("lo", "loin", 0.02), ("ch", "chest", 0), ("nk", "neck", 0.02), ("hd", "head", 0.035), ("jw", "jaw", 0.03)): c.key(bone, *[(t, p[q], e) for t, p, e in full], late=d)
-        up = lambda b, a: c.key(b, *[(t, (a * (1 - p["mn"]), 0, 0), e) for t, p, e in full]); up("p2_crest", 34); up("p2_crestn", 30); up("p2_crestl", 38)
-        for j in range(9): c.key(f"tail_{j}", *[(t, tuple(A(*p["tl"]) * (1.0 if j == 0 else 0.16) * [-1, 1, 1]), e) for t, p, e in full], late=0.05 * j)
+        up = lambda b, a: c.key(b, *[(t, (a * (1 - p["mn"]), 0, 0), e) for t, p, e in full]); s.crest and (up("p2_crest", 34), up("p2_crestn", 30), up("p2_crestl", 38))
+        for j in range(s.tails): c.key(f"tail_{j}", *[(t, tuple(A(*p["tl"]) * (1.0 if j == 0 else 0.16) * [-1, 1, 1]), e) for t, p, e in full], late=0.05 * j)
         for f in ("fr", "fl", "hr", "hl"): c.key("_" + f, *[(t, p[f], e) for t, p, e in full])
         return c
     def legs(s, c, R):
@@ -90,7 +91,7 @@ class Beast:
         for i in range(n):
             p = c.pose(c.T[i]) if not c.loop else c.pose(c.T[i] % c.L if i < n - 1 else c.L - 1e-6); R.bones = keep; M = R.fk({k: v for k, v in p.items() if k in keep or k == "pos"}); R.bones = full
             for k, g in feet.items():
-                front = k[0] == "f"; q = F if front else H; sd = k[1]; x = q["x"] * (-1 if sd == "r" else 1); W = M["chest" if front else "loin"]; ank = q["foot"]; ahead, lift, tilt = g[i]; goal = A(x, ank + lift, q["z"] - ahead)
+                front = k[0] == "f"; q = s.F if front else s.H; sd = k[1]; x = q["x"] * (-1 if sd == "r" else 1); W = M["chest" if front else "loin"]; ank = q["foot"]; ahead, lift, tilt = g[i]; goal = A(x, ank + lift, q["z"] - ahead)
                 if front: aim = goal
                 else: lean = math.radians(34 + 0.35 * tilt); aim = goal + A(0, q["can"] * math.cos(lean), q["can"] * math.sin(lean))
                 loc = np.linalg.inv(W) @ np.append(flip(aim), 1); hip = flip(A(x, q["y"], q["z"])); v = loc[:3] - hip; d = np.clip(np.linalg.norm(v), abs(q["a"] - q["b"]) + 0.6, q["a"] + q["b"] - 0.03); side = math.degrees(math.atan2(v[0], -v[1])); rad = math.hypot(v[0], v[1]) * (1 if v[1] < 0 else -1); th = math.degrees(math.atan2(v[2], rad)); al = math.degrees(math.acos(np.clip((q["a"] ** 2 + d ** 2 - q["b"] ** 2) / (2 * q["a"] * d), -1, 1))); kn = 180 - math.degrees(math.acos(np.clip((q["a"] ** 2 + q["b"] ** 2 - d ** 2) / (2 * q["a"] * q["b"]), -1, 1)))
@@ -107,7 +108,7 @@ class Beast:
             for n in names:
                 while n: keep.add(n); n = R.bones[n]["parent"]
             return {n: b for n, b in R.bones.items() if n in keep}
-        full = R.bones; pts = lambda n: np.array([flip(A(*u["o"]) + A(*u["s"]) * [i, j, k]) for u in full[n]["cubes"] for i in (0, 1) for j in (0, 1) for k in (0, 1)]); tail = [f"tail_{j}" for j in range(9)]
+        full = R.bones; pts = lambda n: np.array([flip(A(*u["o"]) + A(*u["s"]) * [i, j, k]) for u in full[n]["cubes"] for i in (0, 1) for j in (0, 1) for k in (0, 1)]); tail = [f"tail_{j}" for j in range(s.tails)]
         for j_, names, step, most, floor in (("neck", ["head", "jaw"], -4, 72, 0.8), ("tail_0", tail, 4, 80, 0.6)):
             bones = part(names); Q = {}
             for n in names:                                                                         # (each cube as it is drawn, turned about its own pivot)

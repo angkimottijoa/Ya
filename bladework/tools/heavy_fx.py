@@ -17,16 +17,24 @@ and for those out of doors (tools/warlords.py, tools/taowu.py):
   quills  the hedge of it, let go               prow    the ground thrown aside in front of it (it is carried along)
   gore    tusks out of the ground, one great pair after another, outward
 
+and for those who do not stop (tools/flurry.py, tools/hound.py):
+  fan     five knives, eleven blocks in 0.35 s; they stay in the ground       sack    one of three, that he may or may not be in
+  bone    one of his own, lying there          chunk_bone  the same, kicked    pup     one of the litter, thirteen blocks in a second
+  bite    where the jaws met: two rows of teeth left standing in the ground    shot    flash, wadding, and the ball itself: sixteen blocks in 0.2 s
+  volley  a broadside coming down at 0.9 s in a row across, with one place in the middle where nothing falls
+
     python3 tools/heavy_fx.py out_dir [names]"""
 import json, math, os, sys
 import numpy as np
 import bosskit as K, bigbody as BB, heavies as HV
 from bosskit import A, Rig, Clip
 from bigbody import blob, round_
-PAL = HV.PAL
+import flurry as FL, hound as HD
+PAL = {**HD.PAL, **HV.PAL}
 MAT = {"earth": dict(slab=("soil", "rock", "rockD"), top="turf", bit=("soil", "rock", "root")), "coal": dict(slab=("coal", "coalD", "coal"), top="ember", bit=("coal", "ember", "glow")), "clay": dict(slab=("leather", "leatherD", "rockD"), top="leather", bit=("leather", "rockD", "leatherD")),
        "crystal": dict(slab=("cry", "cryD", "tombD"), top="cryL", bit=("cry", "cryL", "cryD")), "frost": dict(slab=("peak", "peakD", "ice"), top="snow", bit=("snow", "peak", "ice")),
-       "berg": dict(slab=("berg", "bergD", "berg"), top="bergL", bit=("bergL", "berg", "snow")), "lava": dict(slab=("crust", "crustD", "basalt"), top="molten", bit=("crust", "molten", "hot")), "wood": dict(slab=("oak", "oakD", "oak"), top="ironD", bit=("oak", "oakD", "iron")), "fury": dict(slab=("rockD", "crustD", "soil"), top="scar", bit=("rockD", "scar", "maneL"))}
+       "berg": dict(slab=("berg", "bergD", "berg"), top="bergL", bit=("bergL", "berg", "snow")), "lava": dict(slab=("crust", "crustD", "basalt"), top="molten", bit=("crust", "molten", "hot")), "wood": dict(slab=("oak", "oakD", "oak"), top="ironD", bit=("oak", "oakD", "iron")), "fury": dict(slab=("rockD", "crustD", "soil"), top="scar", bit=("rockD", "scar", "maneL")),
+       "road": dict(slab=("leather", "soil", "rockD"), top="soil", bit=("hot", "leather", "steel")), "loot": dict(slab=("oak", "leather", "brass"), top="coin", bit=("coin", "brassL", "coin")), "marrow": dict(slab=("bn", "bnD", "soil"), top="bnL", bit=("bnL", "bn", "bnD")), "deck": dict(slab=("oak", "oakD", "peg"), top="rope", bit=("oak", "ember", "ironD"))}
 def start(name, L, seed=4, tex=512): R = Rig(name, tex, PAL, 1); R.bone("facing", None, (0, 0, 0)); return R, Clip(L), np.random.default_rng(seed)
 def slab(R, c, r, k, x, z, yaw, w, h, d, t, tilt, m, L, stay=1.35, gone=None):
     """One piece of the ground: thrust up, leaning (tilt) away along its own +z... and let down again."""
@@ -72,7 +80,7 @@ def sweep(m, side):
     for i in range(26): u = r.uniform(0, 1); a = q * math.radians(78 - 150 * u); rad = r.uniform(38, 74); t = 0.05 + 0.16 * u; o = -q * r.uniform(60, 130); v = (o * math.cos(a) + 26 * math.sin(a), r.uniform(45, 105), o * math.sin(a) * 1 - 26 * math.cos(a)); clod(R, c, r, i, (rad * math.sin(a), 2, -rad * math.cos(a)), v, t, r.uniform(3, 7.5), m, 1.4)
     for i in range(7): a = q * math.radians(66 - 21 * i); slab(R, c, r, i, 56 * math.sin(a), -56 * math.cos(a), -math.degrees(a) + 180, r.uniform(9, 14), r.uniform(5, 9), 5, 0.06 + 0.024 * i, 34, m, 1.4, 0.75)
     return R, c
-FLY = {"hv_chunk_earth": 0.6, "hv_chunk_coal": 0.6, "hv_chunk_frost": 0.6, "hv_hill": 0.9, "hv_chunk_bomb": 0.6, "hv_chunk_fury": 0.6}
+FLY = {"hv_chunk_earth": 0.6, "hv_chunk_coal": 0.6, "hv_chunk_frost": 0.6, "hv_hill": 0.9, "hv_chunk_bomb": 0.6, "hv_chunk_fury": 0.6, "hv_chunk_bone": 0.6}
 def chunk(m):
     R, c, r = start("chunk", 1.0, 5, 512 if m == "frost" else 256); b = R.bone("fly", "facing", (0, 0, 0)); t = R.bone("turn", b, (0, 0, 0)); K_ = MAT[m]
     for i in range(6): a = i * 1.05; blob(R, t, (5 * math.cos(a) * (i > 0), 5 * math.sin(a * 1.7) * (i > 0), 5 * math.sin(a) * (i > 0)), tuple(r.uniform(9, 14, 3)), K_["slab"][i % 3], rot=tuple(r.uniform(-40, 40, 3)))
@@ -225,9 +233,50 @@ def quake():
         for j, (rad, w, h) in enumerate(((52, 26, 22), (92, 34, 30), (132, 30, 24))): u = a2 + r.uniform(-0.10, 0.10); slab(R, c, r, n, rad * math.sin(u), -rad * math.cos(u), math.degrees(-u) + r.uniform(-14, 14), w, h, 9, 0.05 + 0.05 * j, (30, 44, 56)[j], m, L, 1.55 + 0.04 * j, 0.4); n += 1
         q = R.bone(f"h{i}", "facing", (0, 0, 0)); x, z = 112 * math.sin(a), -112 * math.cos(a); BB.spire(R, q, (x, -4, z), (0.5 * math.sin(a), 1, -0.5 * math.cos(a)), r.uniform(46, 64), 13, ("rockD", "horn")[i % 2], 4, twin=False); sprung(c, f"h{i}", -76, 0.16, L, 1.6, 4, 0.4)
     [clod(R, c, r, i, (60 * math.sin(i), 3, 60 * math.cos(i)), (r.uniform(-110, 110), r.uniform(130, 240), r.uniform(-110, 110)), 0.03, r.uniform(5, 11), m, L) for i in range(20)]; return R, c
+def fan():
+    L = 2.0; R, c, r = start("fan", L, 31, 256)
+    for i in range(5):
+        a = -34 + 17 * i; y_ = R.bone(f"y{i}", "facing", (0, 0, 0), (0, a, 0)); b = R.bone(f"k{i}", y_, (0, 26, -20)); FL.knife(R, b, 0, 26, -20, 15.0); D = r.uniform(150, 176); t = 0.35 * D / 176; c.key(b + ".p", (0, (0, 0, 0)), (t, (0, -20, -D), "l"), (1.5, (0, -20, -D)), (L, (0, -46, -D - 8), "i")); c.key(b, (0, (0, 0, 0)), (t, (-26, 0, 0), "l"), (t + 0.06, (-44, 0, 5)), (t + 0.14, (-34, 0, -3)), (t + 0.24, (-38, 0, 0)), (L, (-38, 0, 0)))
+    [clod(R, c, r, i, (r.uniform(-80, 80), 1, -r.uniform(120, 170)), (r.uniform(-30, 30), r.uniform(60, 110), -30), 0.33, r.uniform(2, 4), MAT["road"], L) for i in range(7)]; return R, c
+def sack():
+    L = 12.0; R, c, r = start("sack", L, 32, 512); b = R.bone("bag", "facing", (0, 0, 0)); FL.sack(R, b, (0, 0, 0), 1.18, False); c.key("bag.p", (0, (0, 0, 0)), (L, (0, 0, 0))); return R, c
+def onebone(R, b, y=5): BB.round_(R, b, (0, y, 0), 2.6, 26, "bnL", "x"); [blob(R, b, (14 * s, y + 2.6 * q, 0), (6.4, 5.4, 6.4), "bn") for s in (-1, 1) for q in (-1, 1)]
+def bone():
+    L = 12.0; R, c, r = start("bone", L, 33, 256); b = R.bone("b", "facing", (0, 0, 0), (0, 24, 0)); onebone(R, b, 6); c.key("b.p", (0, (0, 60, 0)), (0.28, (0, 0, 0), "i"), (0.40, (0, 9, 0), "o"), (0.52, (0, 0, 0), "i"), (L, (0, 0, 0))); c.key("b", (0, (0, 0, 60)), (0.28, (0, 0, 8)), (0.40, (0, 20, -12)), (0.52, (0, 30, 0)), (L, (0, 30, 0))); return R, c
+def chunkbone(): R, c, r = start("chunkbone", 1.0, 5, 256); b = R.bone("fly", "facing", (0, 0, 0)); t = R.bone("turn", b, (0, 6, 0)); onebone(R, t, 6); c.key("turn", (0, (0, 0, 0)), (1.0, (0, 1100, 0), "l")); return R, c
+def pup():
+    """A bound, and a bound, and a bound; and gone to earth."""
+    L = 1.25; R, c, r = start("pup", L, 34, 256); m = R.bone("run", "facing", (0, 0, 0)); b = R.bone("dog", m, (0, 13, 0)); [blob(R, b, (0, 14, z), (3.6, 3.4, 2.6), "bn") for z in (-6, -2.5, 1, 4.5, 8)]; [R.curve(b, (0.8 * s, 14, z), FL.aim(s, 0.1, 0.1), 4, 2.6, 1.1, 0.8, (0, 0, 32 * s), "bnL") for s in (-1, 1) for z in (-5, -2, 1)]
+    h = R.bone("hd", b, (0, 15, -8)); j = R.bone("jw", h, (0, 14, -9)); HD.skull(R, h, j, (0, 15, -8), 0.66, "lampl"); R.tail([f"t{i}" for i in range(4)], b, (0, 14, 9), (0, 0.5, 1), (3, 3, 2.6, 2.4), (1.8, 0.8), (1.8, 0.8), "bnD")
+    for f, z in (("f", -5.5), ("h", 6)):
+        for s in (-1, 1): q = R.bone(f"{f}{s + 1}", b, (2.4 * s, 13, z)); BB.round_(R, q, (2.4 * s, 9.6, z), 0.9, 7, "bn"); w = R.bone(f"{f}{s + 1}b", q, (2.4 * s, 6, z)); BB.round_(R, w, (2.4 * s, 3.4, z), 0.8, 5.6, "bnD"); R.cube(w, (2.4 * s - 1.1, 0, z - 2.6), (2.2, 1.4, 3.4), "bn"); c.wave(f"{f}{s + 1}", ((52, 0, 0) if f == "f" else (-52, 0, 0)), 5, 0.02 * s); c.wave(f"{f}{s + 1}b", (30, 0, 0) if f == "h" else (-30, 0, 0), 5, 0.12)
+    c.key("run.p", (0, (0, 0, 0)), (1.0, (0, 0, -208), "l"), (L, (0, -34, -250), "l")); u = c.T / L * 5; c.C["dog.p"] = np.stack([0 * u, 7 * np.abs(np.sin(math.pi * u)), 0 * u], 1); c.wave("dog", (13, 0, 0), 5, 0.1); c.key("dog", (0, (0, 0, 0)), (0.95, (0, 0, 0)), (1.1, (34, 0, 0)), (L, (40, 0, 0))); c.key("jw", (0, (0, 0, 0)), *[(0.125 + 0.25 * i, ((34, 0, 0) if i % 2 == 0 else (6, 0, 0))) for i in range(5)]); c.wave("hd", (-8, 0, 6), 5, 0.1)
+    [clod(R, c, r, i, (r.uniform(-5, 5), 1, -10 - 34 * i), (r.uniform(-30, 30), r.uniform(50, 80), 20), 0.05 + 0.16 * i, r.uniform(2, 4), MAT["road"], L) for i in range(6)]; [slab(R, c, r, i, 9 * s, -214, -90 * s, 9, 7, 4, 0.98, 40, MAT["road"], L, 1.12) for i, s in enumerate((-1, 1))]; return R, c
+def bite():
+    """Two bows of teeth, outer and inner, the way it looks in a shoulder of mutton. They lean out, and stay; they do not shut."""
+    L = 1.6; R, c, r = start("bite", L, 35, 256); n = 0
+    for s in (-1, 1):
+        for i in range(6): u = (i - 2.5) / 2.5; x, z = 25 * u, -52 + s * 15 * (1.25 - u * u); h = 13 + 6 * (abs(u) < 0.5) + 5 * (i in (1, 4)); b = R.bone(f"t{n}", "facing", (x, 0, z)); R.curve(b, (x, -5, z), FL.aim(0.3 * u, 1, 0.42 * s), 3, h / 2.4, 5.4, 1.2, (7 * s, 0, 0), ("tusk", "bnL")[i % 2]); H = h + 14; t = 0.012 * abs(i - 2.5); c.key(b + ".p", (0, (0, -H, 0)), (t, (0, -H, 0)), (t + 0.07, (0, 3, 0), "o"), (t + 0.14, (0, 0, 0)), (1.0 + 0.03 * i, (0, 0, 0)), (1.42 + 0.03 * i, (0, -H, 0), "i"), (L, (0, -H, 0))); n += 1
+    [slab(R, c, r, i, 30 * math.sin(a), -52 - 26 * math.cos(a), -math.degrees(a) + 180, 13, 7, 5, 0.02, 46, MAT["marrow"], L, 1.0) for i, a in enumerate(np.arange(6) * math.pi / 3 + 0.4)]; [clod(R, c, r, i, (r.uniform(-18, 18), 2, -52 + r.uniform(-14, 14)), (r.uniform(-70, 70), r.uniform(70, 130), r.uniform(-60, 30)), 0.02, r.uniform(2, 4.6), MAT["marrow"], L) for i in range(10)]; return R, c
+def shot():
+    L = 1.1; R, c, r = start("shot", L, 36, 256); y = 34
+    for i, (a, k) in enumerate(((0, 1.0), (55, 0.8), (-55, 0.8))): b = R.bone(f"f{i}", "facing", (0, y, -20), (0, 0, a)); R.cube(b, (-7 * k, y - 0.1, -20 - 34 * k), (14 * k, 0.2, 34 * k), "hot", art=tongue(3 + i)); c.key(b + ".p", (0, (0, 0, 0)), (0.10, (0, 0, -8), "o"), (0.101, (0, -400, 0), "l"), (L, (0, -400, 0)))
+    q = R.bone("ball", "facing", (0, y, -24)); blob(R, q, (0, y, -24), (5, 5, 5), "ironD"); R.cube(q, (-1, y - 1, -22), (2, 2, 18), "hot"); R.cube(q, (-0.6, y - 0.6, -4), (1.2, 1.2, 16), "ember"); c.key("ball.p", (0, (0, 0, 0)), (0.2, (0, -14, -256), "l"), (0.201, (0, -400, -256), "l"), (L, (0, -400, -256)))
+    for i in range(16):                                                                            # (wadding and burnt powder: it is blown out, hangs, and comes down in crumbs)
+        v = A(r.uniform(-60, 60), r.uniform(-10, 70), -r.uniform(60, 230)); b = R.bone(f"w{i}", "facing", (0, y, -26)); w = r.uniform(3, 8); blob(R, b, (0, y, -26), (w, w * 0.8, w), ("rockD", "burnt", "ember", "rock")[i % 4]); ks = [(t, tuple(v * (1 - math.exp(-6 * t)) / 6 * 1.6 + A(0, -150 * t * t * 0.5 * (1 + i % 3), 0)), "l") for t in np.linspace(0, L, 9)]; c.key(b + ".p", *ks); c.key(b, (0, (0, 0, 0)), (L, tuple(r.uniform(-300, 300, 3)), "l"))
+    return R, c
+def volley():
+    L = 2.6; R, c, r = start("volley", L, 37, 1024); n = 0; T = 0.9
+    for i in (-4, -3, -2, -1, 1, 2, 3, 4):
+        x = 48 * i; b = R.bone(f"b{i + 4}", "facing", (x, 0, 0)); round_(R, b, (x, 0, 0), 6.5, 13, "ironD", "y", 3); blob(R, b, (x, 0, 0), (11, 15, 11), "ironD"); R.cube(b, (x - 1.4, 7, -1.4), (2.8, 30, 2.8), "ember"); R.cube(b, (x - 0.8, 32, -0.8), (1.6, 30, 1.6), "rockD"); d = 0.012 * abs(i); c.key(b + ".p", (0, (0, 400, 190)), (T + d, (0, 6, 0), "l"), (T + d + 0.05, (0, -90, 0), "l"), (L, (0, -90, 0))); c.key(b, (0, (25, 0, 0)), (L, (25, 0, 0)))
+        for a in (20, 140, 260): u = math.radians(a + 31 * i); slab(R, c, r, n, x + 15 * math.sin(u), -15 * math.cos(u), -a - 31 * i + 180, r.uniform(12, 17), r.uniform(13, 22), 5, T + d, r.uniform(28, 50), MAT["deck"], L, T + 1.0, 0.45); n += 1
+        [clod(R, c, r, (i + 4) * 3 + k, (x, 3, 0), (r.uniform(-70, 70), r.uniform(110, 190), r.uniform(-70, 70)), T + d, r.uniform(4, 8), MAT["deck"], L) for k in range(3)]
+    return R, c
 MODELS = {**{f"hv_crack_{m}": (lambda m=m: crack(m)) for m in MAT}, **{f"hv_burst_{m}": (lambda m=m: burst(m)) for m in MAT}, "hv_ring_clay": lambda: ring("clay"), **{f"hv_sweep_{m}_{s}": (lambda m=m, s=s: sweep(m, s)) for m in MAT for s in "rl"}, "hv_chunk_earth": lambda: chunk("earth"), "hv_chunk_coal": lambda: chunk("coal"), "hv_chunk_frost": lambda: chunk("frost"), "hv_spire": spires, "hv_shatter": shatter, "hv_draw": draw, "hv_aval": aval, "hv_rock": rock, "hv_hill": hill, "hv_breath": breath, "hv_prop": prop,
-          "hv_pillar": pillar, "hv_floe": floe, "hv_plate": plate, "hv_inner": lambda: plates(((26, 6), (54, 10))), "hv_outer": lambda: plates(((92, 14), (126, 18), (154, 20))), "hv_bomb": bomb, "hv_chunk_bomb": chunkbomb, "hv_chunk_fury": lambda: chunk("fury"), "hv_furrow": furrow, "hv_quills": quills, "hv_prow": prow, "hv_gore": gore, "hv_quake": quake}
+          "hv_pillar": pillar, "hv_floe": floe, "hv_plate": plate, "hv_inner": lambda: plates(((26, 6), (54, 10))), "hv_outer": lambda: plates(((92, 14), (126, 18), (154, 20))), "hv_bomb": bomb, "hv_chunk_bomb": chunkbomb, "hv_chunk_fury": lambda: chunk("fury"), "hv_furrow": furrow, "hv_quills": quills, "hv_prow": prow, "hv_gore": gore, "hv_quake": quake,
+          "hv_fan": fan, "hv_sack": sack, "hv_bone": bone, "hv_chunk_bone": chunkbone, "hv_pup": pup, "hv_bite": bite, "hv_shot": shot, "hv_volley": volley}
 for _k in ("crack", "sweep"): [MODELS.pop(f"hv_{_k}_wood{e}", 0) for e in ("", "_r", "_l")]
+[MODELS.pop(n) for n in ("hv_crack_loot",)]
 
 def write(rp, bp, bw_rp, bw_bp):
     load = lambda *p: json.load(open(os.path.join(*p), encoding="utf-8")); n = {}
@@ -238,14 +287,14 @@ def write(rp, bp, bw_rp, bw_bp):
             t = f"math.clamp(query.life_time / {FLY[name]}, 0, 1)"; s = "math.max(query.property('bw:size'), 0.1)"; hi = 26 if name == "hv_hill" else 34; an["bones"]["fly"] = {"position": [0, f"({'78' if name != 'hv_hill' else '104'} * (1 - {t}) + {hi} * 4 * {t} * (1 - {t})) / {s}", f"-16 * query.property('bw:pitch') * {t} / {s}"]}
         save(geo, rp, "models", "entity", f"bw_{name}.geo.json"); save({"format_version": "1.8.0", "animations": {f"animation.bw.{name}.live": an}}, rp, "animations", f"bw_{name}.animation.json")
         e = json.loads(json.dumps(load(bw_rp, "entity", "bw_flow_river.entity.json")).replace("flow_river", name)); d = e["minecraft:client_entity"]["description"]; d["scripts"]["pre_animation"] = [x for x in d["scripts"]["pre_animation"] if "variable.skin" not in x]; d["textures"] = {"default": f"textures/entity/bw_{name}"}; save(e, rp, "entity", f"bw_{name}.entity.json")
-        save({"format_version": "1.8.0", "render_controllers": {f"controller.render.bw.{name}": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], **({"ignore_lighting": True} if name in ("hv_breath", "hv_chunk_coal", "hv_plate", "hv_inner", "hv_outer") else {})}}}, rp, "render_controllers", f"bw_{name}.render_controllers.json")
+        save({"format_version": "1.8.0", "render_controllers": {f"controller.render.bw.{name}": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], **({"ignore_lighting": True} if name in ("hv_breath", "hv_chunk_coal", "hv_plate", "hv_inner", "hv_outer", "hv_shot") else {})}}}, rp, "render_controllers", f"bw_{name}.render_controllers.json")
         b = json.loads(json.dumps(load(bw_bp, "entities", "flow_river.json")).replace("flow_river", name)); b["minecraft:entity"]["components"]["minecraft:timer"]["time"] = round(c.L + 0.15, 2); save(b, bp, "entities", f"bw_{name}.json"); n[name] = (len(R.bones), R.count)
     return n
 if __name__ == "__main__":
     import geoview as G
     from PIL import Image
     out = sys.argv[1]; want = sys.argv[2:] or [k for k in MODELS if "_l" != k[-2:]]; os.makedirs(out, exist_ok=True); rows = []
-    LOOK = {"crack": ((0.06, 0.14, 0.4, 1.6), 1.5, (0, 14, -78)), "burst": ((0.05, 0.12, 0.4, 1.6), 2.1, (0, 14, 0)), "ring": ((0.1, 0.25, 0.42, 0.7), 1.0, (0, 6, 0)), "sweep": ((0.1, 0.2, 0.35, 0.6), 1.5, (0, 14, -40)), "chunk": ((0.0, 0.2, 0.4, 0.6), 5, (0, 0, 0)), "hill": ((0.0, 0.3, 0.6, 0.9), 1.9, (0, 10, 0)), "breath": ((0.15, 0.6, 1.2, 2.0), 1.5, (0, 22, -55)), "spire": ((0.3, 0.5, 0.7, 3.0), 2.6, (0, 30, 0)), "shatter": ((0.0, 0.1, 0.3, 0.8), 1.9, (0, 26, 0)), "draw": ((0.2, 0.4, 0.6, 0.9), 1.5, (0, 28, -70)), "aval": ((0.25, 0.5, 0.85, 1.4), 0.95, (0, 20, -130)), "pillar": ((0.05, 0.3, 5.0, 12.8), 2.6, (0, 26, 0)), "floe": ((0.1, 0.8, 1.2, 1.4), 1.7, (0, 10, -75)), "plate": ((0.3, 0.55, 0.9, 1.4), 3.0, (0, 14, 0)), "inner": ((0.4, 0.75, 1.1, 1.5), 1.6, (0, 10, 0)), "outer": ((0.4, 0.75, 1.1, 1.5), 0.85, (0, 10, 0)), "bomb": ((0.05, 0.3, 1.0, 1.6), 6, (0, 11, 0)), "furrow": ((0.3, 0.9, 1.6, 1.8), 1.0, (0, 14, -118)), "quills": ((0.1, 0.25, 0.6, 1.8), 1.3, (0, 10, 0)), "prow": ((0.1, 0.3, 0.6, 1.0), 2.4, (0, 14, -20)), "quake": ((0.06, 0.2, 0.6, 1.7), 1.0, (0, 14, 0)), "gore": ((0.15, 0.4, 0.8, 1.8), 1.0, (0, 40, -120)), "rock": ((0.0, 0.3, 5.0, 11.8), 3.6, (0, 16, 0)), "prop": ((0.35, 0.7, 0.86, 1.6), 1.5, (0, 45, 0))}
+    LOOK = {"fan": ((0.05, 0.2, 0.4, 1.0), 1.1, (0, 16, -90)), "sack": ((0.0,), 4, (0, 16, 0)), "bone": ((0.1, 0.3, 0.6, 2.0), 5, (0, 12, 0)), "pup": ((0.05, 0.3, 0.7, 1.1), 1.4, (0, 12, -110)), "bite": ((0.04, 0.12, 0.5, 1.3), 3, (0, 8, -50)), "shot": ((0.02, 0.08, 0.2, 0.5), 1.3, (0, 30, -90)), "volley": ((0.4, 0.8, 1.0, 1.5), 0.62, (0, 50, 0)), "crack": ((0.06, 0.14, 0.4, 1.6), 1.5, (0, 14, -78)), "burst": ((0.05, 0.12, 0.4, 1.6), 2.1, (0, 14, 0)), "ring": ((0.1, 0.25, 0.42, 0.7), 1.0, (0, 6, 0)), "sweep": ((0.1, 0.2, 0.35, 0.6), 1.5, (0, 14, -40)), "chunk": ((0.0, 0.2, 0.4, 0.6), 5, (0, 0, 0)), "hill": ((0.0, 0.3, 0.6, 0.9), 1.9, (0, 10, 0)), "breath": ((0.15, 0.6, 1.2, 2.0), 1.5, (0, 22, -55)), "spire": ((0.3, 0.5, 0.7, 3.0), 2.6, (0, 30, 0)), "shatter": ((0.0, 0.1, 0.3, 0.8), 1.9, (0, 26, 0)), "draw": ((0.2, 0.4, 0.6, 0.9), 1.5, (0, 28, -70)), "aval": ((0.25, 0.5, 0.85, 1.4), 0.95, (0, 20, -130)), "pillar": ((0.05, 0.3, 5.0, 12.8), 2.6, (0, 26, 0)), "floe": ((0.1, 0.8, 1.2, 1.4), 1.7, (0, 10, -75)), "plate": ((0.3, 0.55, 0.9, 1.4), 3.0, (0, 14, 0)), "inner": ((0.4, 0.75, 1.1, 1.5), 1.6, (0, 10, 0)), "outer": ((0.4, 0.75, 1.1, 1.5), 0.85, (0, 10, 0)), "bomb": ((0.05, 0.3, 1.0, 1.6), 6, (0, 11, 0)), "furrow": ((0.3, 0.9, 1.6, 1.8), 1.0, (0, 14, -118)), "quills": ((0.1, 0.25, 0.6, 1.8), 1.3, (0, 10, 0)), "prow": ((0.1, 0.3, 0.6, 1.0), 2.4, (0, 14, -20)), "quake": ((0.06, 0.2, 0.6, 1.7), 1.0, (0, 14, 0)), "gore": ((0.15, 0.4, 0.8, 1.8), 1.0, (0, 40, -120)), "rock": ((0.0, 0.3, 5.0, 11.8), 3.6, (0, 16, 0)), "prop": ((0.35, 0.7, 0.86, 1.6), 1.5, (0, 45, 0))}
     for nm in want:
         R, c = MODELS[nm](); g = R.build("geometry.x", f"{out}/{nm}.png", (60, 40))["minecraft:geometry"][0]; im = Image.open(f"{out}/{nm}.png"); ts, sc, ce = LOOK[nm.split("_")[1]]; print(nm, len(R.bones), "bones", R.count, "cubes", round(R.used, 2), len(json.dumps(c.json(1.5))) // 1000, "KB")
         for t in ts: p = c.pose(t); pos = p.pop("pos", {}); P, U, L = G.quads(g, p, pos); up = P[..., 1].mean(1) > (-0.5 if len(ts) and nm not in ("hv_hill",) and "chunk" not in nm else -999); P, U, L = P[up], U[up], L[up]; rows.append(G.label(G.shot(P, U, L, im, im.size, yaw=35, pitch=20, size=(300, 230), scale=sc, centre=ce, ss=1), f"{nm} {t}", 12))

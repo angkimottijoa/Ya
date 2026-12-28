@@ -195,7 +195,7 @@ function tickMove(c, b) {
       const at0 = h.t ?? 0, len = h.len ?? 1; last = Math.max(last, at0 + len);
       if (k < at0 || k >= at0 + len) return;
       h.i = i;
-      const at = h.at === "ctx" ? cur.ctx.at ?? cur.at : h.follow ? boss.location : cur.at, dir = h.aim ? dirOf(b.yaw) : cur.dir;
+      const at = h.at === "ctx" ? cur.ctx.at ?? cur.at : h.follow ? boss.location : cur.at, d0 = h.aim ? dirOf(b.yaw) : cur.dir, dir = h.turn ? dirOf(yawOf(d0) + h.turn) : d0;      // turn: 정면에서 그만큼 오른쪽으로 튼 판정
       let shape = h.shape;
       if (h.grow) { const g = k - at0; shape = [h.shape[0], h.shape[1] + h.grow * g, h.shape[2] + h.grow * g, h.shape[3]]; }
       if (!cur.done.has(i)) { cur.done.add(i); try { h.fx?.(c, at, dir, b); } catch {} }
@@ -302,9 +302,9 @@ function common(c, b) {
   if (has(boss, "bw_parried")) {                                                   // Bladework 가 받아쳤다
     tag(boss, "bw_parried", false);
     const strong = !!b.cur?.m.strong;
-    try { c.spec?.onParry?.(c, b); } catch {}
-    posture(c, b, strong ? POSTURE.parryStrong : POSTURE.parryWeak);
-    if (b.mode !== "groggy" && b.cur && !strong && b.cur.m.tell === "white") { FX.spark(c.dim, { ...boss.location, y: boss.location.y + 2 }, "gold", 2, 8); endMove(c, b, true); }
+    let own = false; try { own = c.spec?.onParry?.(c, b) === true; } catch {}        // true: 그 보스가 알아서 다 했다
+    if (!own) posture(c, b, strong ? POSTURE.parryStrong : POSTURE.parryWeak);
+    if (own) {} else if (b.mode !== "groggy" && b.cur && !strong && b.cur.m.tell === "white") { FX.spark(c.dim, { ...boss.location, y: boss.location.y + 2 }, "gold", 2, 8); endMove(c, b, true); }
     else if (b.mode !== "groggy" && !SPEC.has(c.def.key)) c.st.next = Math.max(c.st.next, t + 16);
   }
   if (b.posture < b.postureMax && t - b.lastHit > POSTURE.regenDelay && t % 10 === 0) b.posture = Math.min(b.postureMax, b.posture + POSTURE.regen / 2);
