@@ -26,9 +26,9 @@ def b_heavy(B, H, out=1.3):
     """딱, 딱... and the left one, right back over the shoulder. It goes in to the eye. It does not come out."""
     up = P(by=(0, 20, 0), bp=(0.6, 0.8, 2.4), sp=(-14, 24, -6), ch=(-12, 14, 0), nk=(4, -22, 0), hd=(6, -22, 0), jw=(14, 0, 0), al=((-176, -22, 0), 58, (-24, 0), 1.0), ar=((-70, -20, 0), 50, (10, 0), 1.0), fl=(-7, 0, 0), fr=(7, 0, 0)); hit = P(by=(0, -10, 0), bp=(0, -7.0, -5.4), sp=(44, -16, 0), ch=(24, -8, 0), nk=(-22, 12, 0), hd=(-26, 10, 0), jw=(24, 0, 0), al=((-62, 6, 0), 4, (6, 0), 1.0), ar=((26, -50, 0), 40, (0, 0), 1.0), fl=(11, 0, 0), fr=(-7, 0, 0)); return B.seq(H + out, (0, P()), (H * 0.55, up, "o"), (H - 0.12, {**up, "bp": (0.6, 1.4, 3.0), "sp": (-20, 26, -6)}), (H, hit, "i"), (H + 0.06, {**hit, "bp": (0, -6.2, -5.4)}, "o"), (H + out * 0.55, hit), (H + out, P()))
 def b_stuck(B):
-    """It is in the ground, and he only has the two hands. Three pulls; the third sits him down."""
-    hold = P(bp=(0, -7.4, -4.0), sp=(48, -10, 0), ch=(24, -4, 0), nk=(-16, 8, 0), hd=(-14, 6, 0), jw=(10, 0, 0), al=((-60, 8, 0), 6, (6, 0), 1.0), ar=((-62, 14, 0), 16, (30, 0), 0.8), fl=(8, 0, 0), fr=(-5, 0, 0)); pull = {**hold, "bp": (0, -9.0, 2.0), "sp": (24, -10, 0), "ch": (12, -4, 0), "hd": (-26, 6, 14), "jw": (30, 0, 0), "al": ((-80, 8, 0), 2, (6, 0), 1.0), "ar": ((-82, 14, 0), 8, (30, 0), 0.8)}; ks = [(0, hold)]
-    for i in range(3): t = 0.35 + 0.68 * i; ks += [(t, hold, "io"), (t + 0.22, pull, "i"), (t + 0.40, {**pull, "bp": (0, -9.4, 2.4)})]
+    """It is in the ground, and he only has the two hands. Three pulls; the third sits him down. (The arm is solved so that the axe head does not stir until it does.)"""
+    hold = P(bp=(0, -7.4, -7.0), sp=(48, -10, 0), ch=(24, -4, 0), nk=(-16, 8, 0), hd=(-14, 6, 0), jw=(10, 0, 0), al=((-47.9, 12.1, 8.1), 32.5, (3.1, -9.3), 1.0), ar=((-62, 14, 0), 16, (30, 0), 0.8), fl=(8, 0, 0), fr=(-5, 0, 0)); pull = {**hold, "bp": (0, -10.5, -1.6), "sp": (37, -10, 0), "ch": (17, -4, 0), "hd": (-26, 6, 14), "jw": (30, 0, 0), "al": ((-82.7, 6.6, -3.4), 6.3, (31.1, 6.4), 1.0), "ar": ((-82, 14, 0), 8, (30, 0), 0.8)}; ks = [(0, hold)]
+    for i in range(3): t = 0.35 + 0.68 * i; ks += [(t, hold, "io"), (t + 0.22, pull, "i"), (t + 0.40, {**pull, "bp": (0, -11, -1.2), "sp": (36, -10, 0), "ch": (16, -4, 0), "al": ((-88.4, 7.0, -3.8), 0.4, (28.1, 6.8), 1.0)})]
     off = P(by=(-16, 0, 0), bp=(0, -3.0, 7.0), sp=(-14, 0, 0), ch=(-10, 0, 0), hd=(-20, 0, 0), jw=(30, 0, 0), al=((-110, -40, 0), 40, (0, 0), 1.0), ar=((-70, -80, 0), 20, (0, 0), 0.4), fl=(7, 3, 30), fr=(-6, 0, 0)); return shake_(B.seq(3.0, *ks, (2.12, hold, "io"), (2.32, off, "oo"), (2.6, off), (3.0, P())), "chest", 1.6, 0.4, 2.0, 3.0)
 def b_left(B, H):
     """All the way round behind him first: his left is the long one. The big axe goes out flat to his right and there is nothing at all where it came from."""
@@ -108,20 +108,21 @@ OUT = 104.0                                                                     
 def links(c, *ks):
     """The anchor, and the chain behind it."""
     v = lambda k: (0, -OUT * k, 0); c.key("p1_anchor.p", *[(t, v(k), *e) for t, k, *e in ks]); [c.key(f"p1_link{i}.p", *[(t, v(k * (i + 0.5) / 14), *e) for t, k, *e in ks]) for i in range(14)]; return c
-def pin(c, R, B, at, t0, t1):
-    """While it is in the ground the anchor stays where it is, whatever he does at the other end: the arm points at it and the chain pays out."""
+def pin(c, R, B, at, t0, t1, ta=None):
+    """While it is in the ground the anchor stays where it is, whatever he does at the other end: the arm points at it and the chain pays out. From ta it is on its way there."""
     from coil3d import euler
     import bosskit as K
     F = K.TT.flip; keep = {}; q = "clav_l"
     while q: keep[q] = R.bones[q]; q = R.bones[q]["parent"]
-    full = R.bones; S = np.append(F(full["arm_l"]["pivot"]), 1); T = np.append(F(at), 1); near = None; c.C["arm_l"] = c.C["arm_l"].copy(); c.C["fore_l"] = c.C["fore_l"].copy(); L = [("p1_anchor.p", 1.0)] + [(f"p1_link{i}.p", (i + 0.5) / 14) for i in range(14)]
+    full = R.bones; S = np.append(F(full["arm_l"]["pivot"]), 1); T = np.append(F(at), 1); near = None; ta = t0 if ta is None else ta; c.C["arm_l"] = c.C["arm_l"].copy(); c.C["fore_l"] = c.C["fore_l"].copy(); L = [("p1_anchor.p", 1.0)] + [(f"p1_link{i}.p", (i + 0.5) / 14) for i in range(14)]
     for n, _ in L: c.C[n] = c.C[n].copy()
     for i, t in enumerate(c.T):
-        if not t0 <= t <= t1: continue
-        w = min(1, (t - t0) / 0.10, (t1 - t) / 0.10 if t1 < c.L else 1); R.bones = keep; M = R.fk(c.pose(t))["clav_l"]; R.bones = full; v = (np.linalg.inv(M) @ T)[:3] - S[:3]; d = np.linalg.norm(v); u = v / d; e0 = np.array([0, -1.0, 0]); ax = np.cross(e0, u); s_, c_ = np.linalg.norm(ax), float(e0 @ u); ax = ax / max(s_, 1e-6); X = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); near = np.array(euler(np.eye(3) + s_ * X + (1 - c_) * X @ X, near)); c.C["arm_l"][i] += (near - c.C["arm_l"][i]) * w; c.C["fore_l"][i] *= 1 - w
+        if not ta <= t <= t1: continue
+        w = min(1, (t - ta) / 0.08, (t1 - t) / 0.10 if t1 < c.L else 1); near = c.C["arm_l"][i] if near is None else near; R.bones = keep; M = R.fk(c.pose(t))["clav_l"]; R.bones = full; v = (np.linalg.inv(M) @ T)[:3] - S[:3]; d = np.linalg.norm(v); u = v / d; e0 = np.array([0, -1.0, 0]); ax = np.cross(e0, u); s_, c_ = np.linalg.norm(ax), float(e0 @ u); ax = ax / max(s_, 1e-6); X = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); near = np.array(euler(np.eye(3) + s_ * X + (1 - c_) * X @ X, near)); c.C["arm_l"][i] += (near - c.C["arm_l"][i]) * w; c.C["fore_l"][i] *= 1 - w
+        w = max(0, min(w, (t - t0) / 0.10))
         for n, k in L: c.C[n][i, 1] += (-(d - 33) * k - c.C[n][i, 1]) * w
     return c
-PIN = {"cast": (1.41, 9.0), "stuck": (0.0, 2.2)}
+PIN = {"cast": (1.35, 9.0, 1.17), "stuck": (0.0, 2.2)}
 CAST = P(by=(0, 14, 0), bp=(0, -4.6, -4.4), sp=(22, 20, 0), ch=(10, 16, 0), nk=(-14, -16, 0), hd=(-16, -18, 0), jw=(30, 0, 0), al=((-108, 6, 0), 0, (0, 0), 1.0), ar=((26, -46, 0), 50, (10, 0), 1.0), fl=(10, 0, 0), fr=(-7, 0, 0))
 def c_cast(B, H, out=0.9):
     """Round his head on a yard of chain, twice; and let go."""

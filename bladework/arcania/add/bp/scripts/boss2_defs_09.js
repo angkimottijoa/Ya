@@ -47,8 +47,8 @@ defineBoss2("bandit_chief", {
   },
   combos: {
     1: [{ seq: ["CHOP1", "CHOP2", "HEAVY"], max: 5.4, w: 4 }, { seq: ["CHOP1", "CHOP2"], max: 5.4, w: 1.4 }, { seq: ["LEFT"], max: 5, w: 2.2 }, { seq: ["RAM"], min: 3, max: 7, w: 1.6 }, { seq: ["NEAR", "CHOP1", "CHOP2", "HEAVY"], min: 5, w: 2 }, { seq: ["NEAR", "HEAVY"], min: 5, w: 1.4 }, { seq: ["SIDE", "LEFT"], max: 7, w: 1.6 }],
-    2: [{ seq: ["CLAW1", "CLAW2", "CLAW1", "HEAVY"], max: 5.4, w: 3 }, { seq: ["CHOP1", "CHOP2", "LEFT"], max: 5.4, w: 2 }, { seq: ["LEAP", "CLAW2"], min: 4, max: 13, w: 2.4 }, { seq: ["BACK", "LEAP", "HEAVY"], max: 6, w: 2 }, { seq: ["RAM", "LEFT"], min: 3, max: 7, w: 1.6 }],
-    3: [{ seq: ["CLAW1", "CLAW2", "CLAW1", "CLAW2", "HEAVY"], max: 5.4, w: 3 }, { seq: ["CHOP1", "CHOP2", "HEAVY"], max: 5.4, w: 1.8 }, { seq: ["LEAP", "LEAP", "HEAVY"], min: 4, max: 13, w: 2.4 }, { seq: ["BACK", "LEAP", "LEFT"], max: 6, w: 2 }, { seq: ["RAM", "HEAVY"], min: 3, max: 7, w: 1.6 }],
+    2: [{ seq: ["CLAW1", "CLAW2", "CLAW1", "HEAVY"], max: 5.4, w: 3 }, { seq: ["CHOP1", "CHOP2", "LEFT"], max: 5.4, w: 2 }, { seq: ["LEAP", "CLAW2"], min: 4, max: 13, w: 2.4 }, { seq: ["BACK", "LEAP", "HEAVY"], max: 6, w: 2 }, { seq: ["RAM", "LEFT"], min: 3, max: 7, w: 1.6 }, { seq: ["NEAR", "LEAP", "CLAW1"], min: 9, w: 2 }],
+    3: [{ seq: ["CLAW1", "CLAW2", "CLAW1", "CLAW2", "HEAVY"], max: 5.4, w: 3 }, { seq: ["CHOP1", "CHOP2", "HEAVY"], max: 5.4, w: 1.8 }, { seq: ["LEAP", "LEAP", "HEAVY"], min: 4, max: 13, w: 2 }, { seq: ["BACK", "LEAP", "LEFT"], max: 6, w: 2 }, { seq: ["RAM", "HEAVY"], min: 3, max: 7, w: 1.6 }, { seq: ["NEAR", "CLAW1", "CLAW2", "HEAVY"], min: 5, w: 2.2 }],
   },
   reactions: talk({ guard: ["RAM"], behind: ["SPIN"], flee: ["NEAR", "RAM"], far: ["NEAR", "HEAVY"] }),
   tick(c, b) { sip(c, b, "RAM", "NEAR", 6); },
@@ -69,7 +69,7 @@ function shell(c, b, cur, swaps, wait, red) {
   const o = { ...c.boss.location }, d = c.target && valid(c.target) ? toward(o, c.target.location) : cur.dir, s = side(d, 1), tell = red ? "red" : "white"; b.yaw = yawOf(d);
   const spot = (i) => ground(c.dim, fwd(o, s, (i - 1) * 3.4)), h = (b.vars.hide = { bags: [], me: 1, open: false, cur });
   setAnim(c.boss, "hide"); try { c.boss.nameTag = ""; } catch {} put(c, "hv_burst_loot", ground(c.dim, o), b.yaw, 0.7); coins(c, o, 1, 1.6); tee(c, 1.7);
-  for (const i of [0, 2]) h.bags.push({ i, e: put(c, "hv_sack", spot(i), b.yaw, 1) });
+  for (const i of [0, 2]) h.bags.push({ i, e: put(c, "hv_sack", spot(i), b.yaw, 1.2) });
   const at = (who) => (who === "me" ? h.me : who.i), move = (who, l) => { if (who === "me") { try { c.boss.teleport(l, { rotation: { x: 0, y: b.yaw } }); } catch {} } else try { who.e?.teleport(l, { rotation: { x: 0, y: b.yaw } }); } catch {} };
   let T = 14; const live = () => alive(c, b, cur) && b.vars.hide === h;
   for (let n = 0; n < swaps; n++) {
@@ -166,7 +166,7 @@ const round = (c, a, r) => { const o = c.target.location, u = a * Math.PI / 180;
 const fang = (pct, o) => [{ t: 0, len: 3, follow: true, shape: ["cone", 5.2, 80], dmg: pct, kb: 0.4, up: 0.15, fx: (c, at, d, b) => { const g = ground(c.dim, fwd(c.boss.location, d, 0.9)); put(c, "hv_bite", g, b.yaw, 1); sound(c.dim, g, "mob.evocation_fangs.attack", 0.8, 1.4, 32); swish(c, g, 0.9); }, ...o }];
 const bound = { link: 8, rec: 30, onRec(c, b, cur) { shed(c, b, fwd(fwd(cur.at, side(cur.dir, Math.random() < 0.5 ? 1 : -1), 3.4), cur.dir, 1)); } };
 defineBoss2("db_spare_bonehound", {
-  ...FORM, downAnim: "reel", phaseAnim: { 3: "howl" }, phaseLen: { 2: 68, 3: 60 }, radius: 1.6, height: 3.4, rest: [18, 14, 12],
+  ...FORM, downAnim: "reel", phaseAnim: { 3: "howl" }, phaseLen: { 2: 68, 3: 60 }, radius: 1.6, height: 3.4, rest: [18, 15, 14],
   hints: { BONE: "뼈다귀를 몸으로 차면 가름이 물러 갑니다" },
   moves: {
     ...steps(3.8),
@@ -180,7 +180,7 @@ defineBoss2("db_spare_bonehound", {
     FETCH: { name: "물러 간다", tell: "none", noTurn: true, strong: true, armor: true, anim: "glide", wu: 1, lead: 1, act: 20, link: 1, rec: 4, onAct(c, b, cur) { const k = b.vars.prey; if (!k) return; const o = c.boss.location, d = toward(o, k.g), L = Math.max(0, dist2(o, k.g) - 2.2); b.yaw = yawOf(d); try { c.boss.setRotation({ x: 0, y: b.yaw }); } catch {} if (L > 0.3) glide(c, b, { ...fwd(o, d, L), y: k.g.y }, 18, 0, null, () => b.cur === cur); }, onRec: (c, b) => after(b, "CHEW") },
     CHEW: lies("뼈다귀에 정신이 팔렸다", "chew", 56, { onAct(c, b, cur) { for (let t = 8; t < 54; t += 7) later(t, () => alive(c, b, cur) && sound(c.dim, cur.at, "random.eat", 0.5, 1.6, 28)); }, onRec(c, b) { gone(b.vars.prey?.e); b.vars.prey = null; rattle(c, c.boss.location, 0.9); } }),
     REEL: lies("뼈가 흩어졌다", "reel", 66),
-    LITTER: { name: "새끼들", tell: "white", strong: true, armor: true, noTurn: true, anim: "howl", wu: 18, lead: 18, act: 40, link: 2, rec: 24, onWu: (c) => howl(c), onAct(c, b, cur) { const n = b.phase === 2 ? 3 : 4, a0 = b.yaw + 180, s = Math.random() < 0.5 ? 1 : -1; for (let i = 0; i < n; i++) later(3 + 9 * i, () => { const p = c.target; if (!alive(c, b, cur) || !p || !valid(p)) return; pup(c, b, round(c, a0 + s * (i - (n - 1) / 2) * 55, 8), p.location, 7); }); } },
+    LITTER: { name: "새끼들", tell: "white", strong: true, armor: true, noTurn: true, anim: "howl", wu: 18, lead: 18, act: 38, link: 16, rec: 24, onWu: (c) => howl(c), onAct(c, b, cur) { const n = b.phase === 2 ? 3 : 4, a0 = b.yaw + 180, s = Math.random() < 0.5 ? 1 : -1; for (let i = 0; i < n; i++) later(3 + 9 * i, () => { const p = c.target; if (!alive(c, b, cur) || !p || !valid(p)) return; pup(c, b, round(c, a0 + s * (i - (n - 1) / 2) * 55, 8), p.location, 7); }); } },
     U: { name: "달 없는 사냥", title: true, tip: "마지막을 받아치세요", tell: "red", strong: true, noTurn: true, anim: "howl", wu: 20, lead: 20, act: 112, link: 1, rec: 20, onWu: (c) => howl(c, 0.35, 3),
       onAct(c, b, cur) {
         const a0 = Math.random() * 360, s = Math.random() < 0.5 ? 1 : -1; for (let i = 0; i < 8; i++) later(4 + 12 * i, () => { const p = c.target; if (!alive(c, b, cur) || !p || !valid(p)) return; pup(c, b, round(c, a0 + s * 135 * i, 8.5), p.location, 8); });
@@ -188,7 +188,7 @@ defineBoss2("db_spare_bonehound", {
       }, onRec: (c, b) => after(b, "LAST") },
   },
   combos: {
-    1: [{ seq: ["BITE1", "BITE2"], max: 6.4, w: 2.6 }, { seq: [{ m: "BITE2", d: 3 }, "BITE1", "BITE2", "BITE3"], max: 6.4, w: 2.6 }, { seq: ["RAKE"], max: 6.4, w: 1.8 }, { seq: ["BACK", "POUNCE"], max: 7, w: 2 }, { seq: ["POUNCE"], min: 5, max: 16, w: 3 }, { seq: ["SIDE", "RAKE"], max: 8, w: 1.4 }],
+    1: [{ seq: ["BITE1", "BITE2"], max: 6.4, w: 2.6 }, { seq: [{ m: "BITE2", d: 3 }, "BITE1", "BITE2", "BITE3"], max: 6.4, w: 2.6 }, { seq: ["RAKE"], max: 6.4, w: 1.8 }, { seq: ["BACK", "POUNCE"], max: 7, w: 2 }, { seq: ["POUNCE"], min: 5, max: 16, w: 3 }, { seq: ["SIDE", "RAKE"], max: 8, w: 1.4 }, { seq: ["NEAR", "POUNCE"], min: 10, w: 1.4 }],
     2: [{ seq: ["BITE1", "BITE2"], max: 6.4, w: 2 }, { seq: [{ m: "BITE2", d: 3 }, "BITE1", "BITE2", "BITE3"], max: 6.4, w: 2.4 }, { seq: ["RAKE", "BITE3"], max: 6.4, w: 2 }, { seq: ["LITTER", "POUNCE"], w: 2.2 }, { seq: ["POUNCE", "BITE1", "BITE2"], min: 5, max: 16, w: 2.4 }, { seq: ["SIDE", "POUNCE"], w: 1.6 }],
     3: [{ seq: ["BITE1", "BITE2", "RAKE"], max: 6.4, w: 2.2 }, { seq: [{ m: "BITE2", d: 3 }, "BITE1", "BITE2", "BITE1", "BITE3"], max: 6.4, w: 2.4 }, { seq: ["LITTER", "POUNCE", "BITE3"], w: 2.4 }, { seq: ["POUNCE", { m: "POUNCE", d: 4 }], min: 4, max: 16, w: 2.4 }, { seq: ["SIDE", "RAKE", "POUNCE"], w: 1.8 }],
   },
@@ -217,9 +217,9 @@ function fire(c, b, hand, pct, dir = dirOf(b.yaw)) {
   try { const w = c.dim.getBlockFromRay({ x: o.x, y: o.y + 1.4, z: o.z }, dir, { maxDistance: 17, includePassableBlocks: false }); if (w?.block) far = Math.hypot(w.block.location.x + 0.5 - o.x, w.block.location.z + 0.5 - o.z); } catch {}
   for (let k = 1; k <= 4; k++) later(k, () => { if (!valid(c.boss)) return; const r1 = Math.min(far, 0.8 + 4 * k); for (const p of combatants(c.dim, o, 20)) if (!hit.has(p.id) && inShape(p, ["line", r1, 0.7], o, dir)) { hit.add(p.id); b.vars.shot = { t: now(), p, cur }; strike(c, b, p, pct, { tell: "white", strong: false, kb: 0.7, up: 0.15, from: o }); } });
 }
-/** 포탄 한 줄: 0.9초 뒤 떨어진다. 가운데 한 자리만 비어 있다 */
+/** 포탄 한 줄: 0.9초 뒤 떨어진다. 가운데 한 자리만 비어 있다(멀면 그에게 가까운 쪽: 마지막 한 발이 닿게) */
 function broadside(c, b, yaw, pct, live) {
-  const p = c.target; if (!p || !valid(p)) return; const d = dirOf(yaw), s = side(d, 1), k = (Math.random() < 0.5 ? 1 : -1) * 3, g = ground(c.dim, fwd({ ...p.location }, s, k)); put(c, "hv_volley", g, yaw, 1); sound(c.dim, g, "firework.launch", 0.5, 2, 48);
+  const p = c.target; if (!p || !valid(p)) return; const d = dirOf(yaw), s = side(d, 1), near = (q) => dist2(fwd({ ...p.location }, s, q), c.boss.location), k = gap(c) > 9 ? (near(3) < near(-3) ? 3 : -3) : (Math.random() < 0.5 ? 1 : -1) * 3, g = ground(c.dim, fwd({ ...p.location }, s, k)); put(c, "hv_volley", g, yaw, 1); sound(c.dim, g, "firework.launch", 0.5, 2, 48);
   later(18, () => { if (!live()) return; boom(c, g, 0.7, 2); shake(c.dim, g, 0.6, 0.35, 36); for (const q of combatants(c.dim, g, 18)) { const x = (q.location.x - g.x) * s.x + (q.location.z - g.z) * s.z, z = (q.location.x - g.x) * d.x + (q.location.z - g.z) * d.z; if (Math.abs(x) > 1.7 && Math.abs(x) < 13.4 && Math.abs(z) < 1.5 && Math.abs(q.location.y - g.y) < 3) strike(c, b, q, pct, { tell: "red", strong: true, kb: 0.8, up: 0.6, from: g }); } });
 }
 const cutlass = (h, pct, o) => swing(D, h, 4.4, pct, { shape: ["cone", 4.4, 120], kb: 0.4, up: 0.15, fx: (c, at, d) => { put(c, `hv_sweep_deck_${h}`, ground(c.dim, c.boss.location), yawOf(d), 0.86); swish(c, at, 1.2); }, ...o });
@@ -251,14 +251,14 @@ defineBoss2("db_out_island", {
   },
   combos: {
     1: [{ seq: ["CUT1", "CUT2", "SHOT"], max: 6, w: 3 }, { seq: ["CUT1", "CUT2", "SWING"], max: 6, w: 1.8 }, { seq: ["SWING"], max: 6, w: 1.4 }, { seq: ["PEG", "SHOT"], max: 4, w: 1.6 }, { seq: ["BACK", "CAST"], max: 7, w: 1.8 }, { seq: ["CAST"], min: 4, max: 9.4, w: 3 }, { seq: ["SHOT", "NEAR", "CUT1"], min: 6, w: 1.8 }],
-    2: [{ seq: ["CUT1", "CUT2", "SHOT2"], max: 6, w: 2.6 }, { seq: ["CUT1", "CUT2", "CUT1", "SHOT", "SHOT2"], max: 6, w: 2 }, { seq: ["PEG", "SHOT2", { m: "SHOT2", d: 9 }, "SHOT2"], max: 4, w: 1.8 }, { seq: ["SHOT", { m: "SHOT2", d: 6 }, "SHOT2"], min: 4, w: 2.4 }, { seq: ["RUSH"], min: 4, max: 11, w: 2.4 }, { seq: ["BACK", "RUSH", "CUT2"], max: 6, w: 1.8 }],
-    3: [{ seq: ["CUT1", "CUT2", "CUT1", "CUT2", "SHOT2"], max: 6, w: 2.6 }, { seq: ["PEG", "SHOT2", { m: "SHOT2", d: 9 }, "SHOT2"], max: 4, w: 1.8 }, { seq: ["RUSH", { m: "RUSH", d: 3 }], min: 4, max: 11, w: 2.4 }, { seq: ["BACK", "SHOT", "RUSH", "CUT2"], max: 7, w: 2 }, { seq: ["SHOT", { m: "SHOT2", d: 6 }, "SHOT"], min: 4, w: 2 }, { seq: ["NEAR", "CUT1", "CUT2"], min: 5, w: 1.8 }],
+    2: [{ seq: ["CUT1", "CUT2", "SHOT2"], max: 6, w: 2.6 }, { seq: ["CUT1", "CUT2", "CUT1", "SHOT"], max: 6, w: 2.2 }, { seq: ["PEG", "SHOT2", { m: "SHOT2", d: 9 }, "SHOT2"], max: 4, w: 1.6 }, { seq: ["SHOT", { m: "SHOT2", d: 6 }, "SHOT2"], min: 4, w: 1.8 }, { seq: ["RUSH"], min: 4, max: 11, w: 2.4 }, { seq: ["NEAR", "CUT1", "CUT2"], min: 5, w: 1.8 }, { seq: ["BACK", "RUSH", "CUT2"], max: 6, w: 1.8 }],
+    3: [{ seq: ["CUT1", "CUT2", "CUT1", "CUT2", "SHOT2"], max: 6, w: 2.6 }, { seq: ["PEG", "SHOT2", { m: "SHOT2", d: 9 }, "SHOT2"], max: 4, w: 1.8 }, { seq: ["RUSH", "CUT2", "SHOT2"], min: 4, max: 11, w: 2 }, { seq: ["BACK", "SHOT", "RUSH", "CUT2"], max: 7, w: 2 }, { seq: ["SHOT", { m: "SHOT2", d: 6 }, "SHOT"], min: 4, w: 2 }, { seq: ["NEAR", "CUT1", "CUT2"], min: 5, w: 1.8 }],
   },
   reactions: { ...talk({ guard: ["PEG"], behind: ["SPIN"], far: ["SHOT", "NEAR"] }), flee: { after: 20, cd: 140, seq: (c, b) => (b.phase === 1 ? ["NEAR", "CAST"] : ["SHOT", "NEAR"]) } },
   tick(c, b) { sip(c, b, "PEG", "SHOT", 4); },
   onParry(c, b) {
     const s = b.vars.shot, cur = b.cur; if (!s || now() - s.t > 2) return false; b.vars.shot = null; if (!valid(s.p)) return false;
-    const from = s.p.location, d = toward(from, c.boss.location), g = ground(c.dim, c.boss.location); put(c, "hv_shot", { ...from, y: from.y - 0.7 }, yawOf(d), 1); sound(c.dim, from, "random.anvil_land", 1.6, 1.6, 40); swish(c, from, 1.8);
+    const from = s.p.location, d = toward(from, c.boss.location), g = ground(c.dim, c.boss.location); put(c, "hv_shot", { ...from, y: from.y - 1 }, yawOf(d), 1); sound(c.dim, from, "random.anvil_land", 1.6, 1.6, 40); swish(c, from, 1.8);
     later(3, () => { if (!valid(c.boss)) return; put(c, "hv_burst_deck", g, b.yaw, 0.6); sound(c.dim, g, "mob.pillager.hurt", 0.6, 2, 40); shake(c.dim, g, 0.4, 0.25, 28); });
     if (cur?.id === "U" && cur.ctx.last) { fall(c, b, "REEL", 50); return true; }
     posture(c, b, cur?.id === "U" ? 18 : 30); if (b.mode !== "groggy" && cur && b.cur === cur && GUNS.has(cur.id) && !b.q.some((x) => GUNS.has(x.m))) endMove(c, b, true); return true;
