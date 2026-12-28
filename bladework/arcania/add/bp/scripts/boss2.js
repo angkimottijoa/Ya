@@ -101,11 +101,12 @@ function strike(c, b, p, pct, o = {}) {
   for (const [id, d, amp] of o.effects ?? []) try { p.addEffect(id, d, { amplifier: amp ?? 0 }); } catch {}
   return true;
 }
-/** 모양 안의 사람: ["cone", r, 각] · ["circle", r] · ["ring", 안, 밖, 높이] · ["line", 길이, 폭]. 고리는 점프로 넘음 */
+/** 모양 안의 사람: ["cone", r, 각] · ["circle", r] · ["ring", 안, 밖, 높이] · ["line", 길이, 폭] · ["arc", 밖, 각, 안, 높이]. 고리는 점프로 넘음 */
 function inShape(p, s, at, dir) {
   const l = p.location, dx = l.x - at.x, dz = l.z - at.z, d = Math.hypot(dx, dz), dy = l.y - at.y;
   if (s[0] === "circle") return d <= s[1] && Math.abs(dy) < 4;
   if (s[0] === "cone") return Math.abs(dy) < 4 && d <= s[1] && (d < 0.8 || (dx * dir.x + dz * dir.z) / d >= Math.cos((s[2] / 2) * Math.PI / 180));
+  if (s[0] === "arc") return dy < (s[4] ?? 0.9) && dy > -3 && d >= s[3] && d <= s[1] && (dx * dir.x + dz * dir.z) / d >= Math.cos((s[2] / 2) * Math.PI / 180);      // 채찍: 안쪽은 비어 있다
   if (s[0] === "ring") return d >= s[1] && d <= s[2] && dy < (s[3] ?? 0.6) && dy > -3;
   if (s[0] === "line") { const along = dx * dir.x + dz * dir.z, side = Math.abs(dx * dir.z - dz * dir.x); return Math.abs(dy) < 4 && along >= -0.5 && along <= s[1] && side <= s[2] / 2 + 0.3; }
   return false;
@@ -269,7 +270,7 @@ function phaseTurn(c, b, to) {
   const len = c.spec.phaseLen?.[to] ?? 40;                                        // 자기 변신 장면이 있는 보스는 그 길이만큼
   b.phase = to; b.mode = "phase"; b.until = t + len; b.invulnUntil = t + len; b.q = []; b.cur = null; b.pending = 0;
   lockBody(boss, true);
-  try { boss.setProperty("rpg:phase", Math.min(1, to - 1)); } catch {}
+  try { boss.setProperty("rpg:phase", Math.min((c.spec.forms ?? 2) - 1, to - 1)); } catch {}
   try { boss.setProperty("rpg:attack_state", c.spec.phaseAnim?.[to] ?? "enrage"); } catch {}
   const line = to === 2 ? c.def.lines?.enrage : c.def.lines?.ult;
   title(c.dim, boss.location, to === 2 ? "§c§l— 2 페이즈 —" : "§4§l— 3 페이즈 —", line ? `${c.def.color}${c.def.name} §f「${line}」` : `${c.def.color}${c.def.name}`, 64, 40);
@@ -283,7 +284,10 @@ function phaseTurn(c, b, to) {
 function tick(c) {
   const b = state(c.boss, c.def), t = now();
   b.target = c.target; b.def = c.def; b.live = t;
-  if (SPEC.has(c.def.key)) return true;
+  if (SPEC.has(c.def.key)) {
+    if (b.phase > 1 && b.mode === "idle" && !b.pending) { const h = hpOf(c.boss); if (h && h.currentValue >= h.effectiveMax * 0.98) { b.phase = 1; b.ultSeen = false; b.posture = b.postureMax; b.vars = {}; try { c.boss.setProperty("rpg:phase", 0); } catch {} } }      // 진정하고 다 나은 보스는 처음 모습부터
+    return true;
+  }
   // 옛 표 보스: 공통 규칙만
   common(c, b);
   if (b.mode === "groggy" || b.mode === "flinch") {

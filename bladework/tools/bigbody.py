@@ -73,6 +73,40 @@ def snow(w, h, f, base, seed, g):
     if f < 4 and h > 3: y = np.linspace(0, 1, h)[:, None]; c = mix(c, (150, 168, 192), 0.55 * y ** 1.5 * np.ones((1, w)))
     return c, None
 
+@style
+def glacier(w, h, f, base, seed, g):
+    """Old ice: deep in the middle, white where it is cracked through, a hard light on its edges."""
+    y, x = np.mgrid[0:h, 0:w]; b = blotch(w, h, seed); v = 0.86 + 0.10 * b + 0.04 * hsh(w, h, seed); c = np.asarray(base, float) * v[..., None]
+    for k in range((w * h > 60) + w * h // 420): q = np.random.default_rng(seed + k); a = q.uniform(-1.6, 1.6); d = np.abs((y - q.uniform(0, h)) - a * (x - q.uniform(0, w)) + 1.4 * np.sin(x * 0.9 + k)); m_ = d < 0.40 * (1 + abs(a)); c[m_] = c[m_] * 0.45 + A(226, 238, 244) * 0.55
+    if min(w, h) > 3: c[0] = c[0] * 0.4 + A(226, 238, 244) * 0.6; c[:, 0] = c[:, 0] * 0.7 + A(226, 238, 244) * 0.3
+    return c, None
+@style
+def molten(w, h, f, base, seed, g):
+    """Rock that runs: bright in the current of it, a dark scum drawn out along it."""
+    y, x = np.mgrid[0:h, 0:w]; t = np.sin(y * 0.55 + 2.2 * np.sin(x * 0.5 + seed) + seed) * 0.5 + 0.5 * blotch(w, h, seed); c = np.dstack([np.interp(t, (-0.9, -0.35, 0.1, 0.55, 1), q) for q in ((96, 190, 232, 250, 255), (30, 62, 112, 176, 226), (24, 26, 34, 66, 140))]); return c * (np.asarray(base, float) / 255), None
+@style
+def gatewood(w, h, f, base, seed, g):
+    """Planks set upright, each with its own tone, the gaps between them black."""
+    y, x = np.mgrid[0:h, 0:w]; n = 4 if w >= 8 else max(2, w); k = x // n; r = np.array([K._hash(i, 3, seed) for i in range(w // n + 1)]); v = 0.78 + 0.34 * r[k] + 0.10 * np.array([K._hash(i, 9, seed) for i in range(w)])[None] + 0.05 * hsh(w, h, seed); v = np.where((x % n == n - 1) & (w >= 8), v * 0.45, v); return np.asarray(base, float) * v[..., None], None
+
+def rope(R, c, names, ks, delay=0.028, floor=1.2, wob=0.0):
+    """A lash, a chain: each link points, a little after the one before it, where the first pointed. ks: (t, (yaw, pitch), ease), as the ground sees it: yaw to its left of straight ahead, pitch up from level. It lies on the ground, never in it."""
+    from coil3d import euler
+    TT = K.TT; k = Clip(c.L, c.loop); k.key("d", *[(t, (a, b, 0), *e) for t, (a, b), *e in ks]); D = k.C["d"]; n = len(c.T); dt = c.T[1] - c.T[0]; par = R.bones[names[0]]["parent"]; keep = {}; q = par
+    while q: keep[q] = R.bones[q]; q = R.bones[q]["parent"]
+    P = [A(*R.bones[m]["pivot"]) for m in names]; last = A(*R.bones[names[-1]]["cubes"][-1]["o"]) + A(*R.bones[names[-1]]["cubes"][-1]["s"]) / 2; P.append(last if len(P) < 2 else P[-1] + (P[-1] - P[-2])); full = R.bones; out = np.zeros((n, len(names), 3)); near = [None] * len(names)
+    for i in range(n):
+        R.bones = keep; M = R.fk(c.pose(c.T[i]) if not c.loop else c.pose(c.T[i] % c.L))[par]; R.bones = full; Q = M[:3, :3]; at = (M @ np.append(TT.flip(P[0]), 1))[:3]
+        for j in range(len(names)):
+            u = i - j * delay / dt; yaw, pit = D[int(round(u)) % (n - 1) if c.loop else max(0, int(round(u)))][:2]; yaw += wob * math.sin(2 * math.pi * (c.T[i] / c.L) * 2 - j * 0.7) if wob else 0; y_, p_ = math.radians(yaw), math.radians(pit); d = A(math.cos(p_) * math.sin(y_), math.sin(p_), -math.cos(p_) * math.cos(y_)); L = np.linalg.norm(P[j + 1] - P[j])
+            if at[1] + d[1] * L < floor: d[1] = max(-1, min(0.6, (floor - at[1]) / L)); h = math.hypot(d[0], d[2]) or 1e-6; w = math.sqrt(max(0, 1 - d[1] ** 2)) / h; d[0] *= w; d[2] *= w
+            u0 = TT.flip((P[j + 1] - P[j]) / L); v = Q.T @ TT.flip(d); ax = np.cross(u0, v); s_, c_ = np.linalg.norm(ax), float(u0 @ v)
+            if s_ < 1e-5: T = np.eye(3) if c_ > 0 else np.diag([1, -1, -1.0])
+            else: ax = ax / s_; X = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]]); T = np.eye(3) + s_ * X + (1 - c_) * X @ X
+            e = euler(T, near[j]); near[j] = e; out[i, j] = e; Q = Q @ T; at = at + Q @ TT.flip(P[j + 1] - P[j])
+    for j, m in enumerate(names): c.C[m] = out[:, j]
+    return c
+
 def spire(R, b, p, d, L, w, kind="crystal", n=3, bend=(0, 0, 0), twin=True):
     """A crystal: from p toward d to a point, and a lesser one grown out of the side of it."""
     e = A(*K.TT._aim(A(*d))); u = A(*d) / np.linalg.norm(d); k = L / (1 + 0.82 * (n - 1)); n += 1; k = L / (1 + 0.82 * (n - 1)); R.curve(b, p, tuple(e), n, k, w, w * 0.16, bend, kind)
@@ -180,23 +214,24 @@ def fit(s, R, idle, k):
     """The bar of its health: above the top of it, and as wide as it always was."""
     import re, tempfile, geoview as G
     with tempfile.TemporaryDirectory() as t: g = R.build("geometry.x", t + "/x.png")["minecraft:geometry"][0]
-    p = dict(idle.pose(0)); pos = p.pop("pos", {}); top = G.quads(g, p, pos, [b for b in R.bones if b.startswith("p2_")])[0][..., 1].max(); t = " ".join(s["initialize"]); hy, hw = (float(re.search(r"%s = ([\d.]+)" % v, t)[1]) for v in ("rpg_hpy", "rpg_hpw")); s["initialize"] = [re.sub(r"rpg_hpy = [\d.]+", f"rpg_hpy = {top + 5:.2f}", re.sub(r"rpg_hpw = [\d.]+", f"rpg_hpw = {hw * k:.3f}", x)) for x in s["initialize"]]; print("  bar", hy, "->", round(top + 5, 1), "width", hw)
-def write(rp, bp, key, R, clips, hold, box, change=1.45, forms=None, tol=1.5, scale=None):
+    p = dict(idle.pose(0)); pos = p.pop("pos", {}); top = G.quads(g, p, pos, [b for b in R.bones if b.startswith(("p2_", "p3_"))])[0][..., 1].max(); t = " ".join(s["initialize"]); hy, hw = (float(re.search(r"%s = ([\d.]+)" % v, t)[1]) for v in ("rpg_hpy", "rpg_hpw")); s["initialize"] = [re.sub(r"rpg_hpy = [\d.]+", f"rpg_hpy = {top + 5:.2f}", re.sub(r"rpg_hpw = [\d.]+", f"rpg_hpw = {hw * k:.3f}", x)) for x in s["initialize"]]; print("  bar", hy, "->", round(top + 5, 1), "width", hw)
+def write(rp, bp, key, R, clips, hold, box, change=1.45, forms=None, tol=1.5, scale=None, third=None):
     """clips: name -> Clip, ready. forms: a looping clip added on top once it has changed (rpg:phase 1); change: how many seconds into 'enrage' it does."""
     save = lambda o, *p: json.dump(o, open(os.path.join(*p), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":")); load = lambda *p: json.load(open(os.path.join(*p), encoding="utf-8")); an = {}
-    save(R.build("geometry.rpg." + key, os.path.join(rp, "textures", "entity", "dboss", key + ".png"), (15, 11)), rp, "models", "entity", key + ".geo.json"); allc = {**clips, **({"changed": forms} if forms else {})}
+    pic = load(rp, "entity", key + ".entity.json")["minecraft:client_entity"]["description"]["textures"]["default"]
+    save(R.build("geometry.rpg." + key, os.path.join(rp, *pic.split("/")) + ".png", (15, 11)), rp, "models", "entity", key + ".geo.json"); allc = {**clips, **({"changed": forms} if forms else {})}
     for n, c in allc.items():
         j = c.json(tol)
         if n in hold: j["loop"] = "hold_on_last_frame"
         an[f"animation.rpg.{key}.{n}"] = j
     save({"format_version": "1.8.0", "animations": an}, rp, "animations", key + ".animation.json"); e = load(rp, "entity", key + ".entity.json"); d = e["minecraft:client_entity"]["description"]; bar = d["animations"]["rpg_hpbar"]; ctl = f"controller.animation.rpg.{key}."
     d["animations"] = {**{n: f"animation.rpg.{key}.{n}" for n in allc}, "act": ctl + "act", **({"form": ctl + "form"} if forms else {}), "rpg_hpbar": bar}; s = d["scripts"]; was = float(s["scale"]); s["scale"] = str(scale or was); fit(s, R, clips["idle"], was / (scale or was)); s["animate"] = ["act"] + (["form"] if forms else []) + ["rpg_hpbar"]; ph = "query.property('rpg:phase')"
-    s["initialize"] = s.get("initialize", []) + [f"variable.broken = {ph} == 1 ? 9 : 0;"]; s["pre_animation"] = s.get("pre_animation", []) + [f"variable.broken = {ph} == 1 ? variable.broken + math.min(query.delta_time, 0.1) : 0;"]
+    s["initialize"] = s.get("initialize", []) + [f"variable.broken = {ph} >= 1 ? 9 : 0;"] + ([f"variable.third = {ph} >= 2 ? 9 : 0;"] if third else []); s["pre_animation"] = s.get("pre_animation", []) + [f"variable.broken = {ph} >= 1 ? variable.broken + math.min(query.delta_time, 0.1) : 0;"] + ([f"variable.third = {ph} >= 2 ? variable.third + math.min(query.delta_time, 0.1) : 0;"] if third else [])
     d["render_controllers"] = [f"controller.render.rpg.{key}"] + [x for x in d["render_controllers"] if x != "controller.render.rpg_dboss"]; save(e, rp, "entity", key + ".entity.json")
-    save({"format_version": "1.8.0", "render_controllers": {f"controller.render.rpg.{key}": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], "part_visibility": [{"*": True}, {"p1_*": f"variable.broken < {change}"}, {"p2_*": f"variable.broken >= {change}"}]}}}, rp, "render_controllers", key + ".render_controllers.json")
+    save({"format_version": "1.8.0", "render_controllers": {f"controller.render.rpg.{key}": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], "part_visibility": [{"*": True}, {"p1_*": f"variable.broken < {change}"}, {"p2_*": f"variable.broken >= {change}"}] + ([{"p3_*": f"variable.third >= {third}"}] if third else [])}}}, rp, "render_controllers", key + ".render_controllers.json")
     P = "query.property('rpg:attack_state')"; acts = [n for n in clips if n not in ("idle", "walk", "death")]; off = f"{P} == 'idle'"; go = lambda o: [{"dead": "!query.is_alive"}] + [{n: f"{P} == '{n}'"} for n in acts if n != o]
     st = {"idle": {"animations": ["idle"], "blend_transition": 0.22, "transitions": go(0) + [{"walk": "query.modified_move_speed > 0.05"}]}, "walk": {"animations": ["walk"], "blend_transition": 0.22, "transitions": go(0) + [{"idle": "query.modified_move_speed <= 0.05"}]}, "dead": {"animations": ["death"]}, **{n: {"animations": [n], "blend_transition": 0.12, "transitions": [{"dead": "!query.is_alive"}, {"idle": off}] + go(n)[1:]} for n in acts}}
     ac = {ctl + "act": {"initial_state": "idle", "states": st}}
     if forms: ac[ctl + "form"] = {"initial_state": "whole", "states": {"whole": {"transitions": [{"changed": f"variable.broken >= {change}"}], "blend_transition": 0.3}, "changed": {"animations": ["changed"], "blend_transition": 0.2, "transitions": [{"whole": f"variable.broken < {change}"}]}}}
     save({"format_version": "1.10.0", "animation_controllers": ac}, rp, "animation_controllers", key + ".animation_controllers.json")
-    b = load(bp, "entities", key + ".json"); q = b["minecraft:entity"]; q["description"]["properties"]["rpg:attack_state"]["values"] = ["idle"] + acts; assert len(acts) < 16, acts; q["components"]["minecraft:collision_box"] = {"width": box[0], "height": box[1]}; save(b, bp, "entities", key + ".json"); return len(R.bones), R.count, len(allc)
+    b = load(bp, "entities", key + ".json"); q = b["minecraft:entity"]; q["description"]["properties"]["rpg:attack_state"]["values"] = ["idle"] + acts; q["description"]["properties"].setdefault("rpg:phase", {"type": "int", "range": [0, 1], "default": 0, "client_sync": True}); q["description"]["properties"]["rpg:phase"]["range"] = [0, 2 if third else 1]; assert len(acts) < 16, acts; q["components"]["minecraft:collision_box"] = {"width": box[0], "height": box[1]}; save(b, bp, "entities", key + ".json"); return len(R.bones), R.count, len(allc)
