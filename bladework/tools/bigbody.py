@@ -1,0 +1,175 @@
+"""The great ones who walk on two legs (보스 새 디자인, 강타): one skeleton for all of them, feet that stay where they are put, and motion told in whole poses.
+
+  skeleton   root body hips spine chest neck head jaw, clav arm fore hand and three jointed fingers and a thumb, thigh shin foot
+  pose       a dict of what differs from how it stands: by bp hp sp ch nk hd jw (body, its place, hips, spine, chest, neck, head, jaw), ar al (arm: (forward, out, twist), elbow, wrist, fist), fr fl (foot: ahead, lift, tilt)
+  seq        poses at their times -> a Clip; the knees are worked out from where the hips and the feet are
+  write      model, picture, clips and the two forms (p1_ p2_) into the Line Age packs"""
+import json, math, os
+import numpy as np
+import bosskit as K
+from bosskit import A, Clip, mix, hsh, style
+
+def blotch(w, h, s, n=4):
+    r = np.random.default_rng(s); return sum(np.sin(np.arange(w)[None] * a + np.arange(h)[:, None] * b + c) for a, b, c in zip(r.uniform(0.15, 0.6, n), r.uniform(-0.5, 0.5, n), r.uniform(0, 6, n))) / n
+@style
+def rock(w, h, f, base, seed, g):
+    """Broken stone: a few flat facets, a lit edge, cracks between."""
+    r = np.random.default_rng(seed); n = max(2, w * h // 55); P = r.uniform(0, 1, (n, 2)) * [w, h]; y, x = np.mgrid[0:h, 0:w]; d = np.stack([np.hypot((x - a) * 1.0, (y - b) * 1.25) for a, b in P]); o = np.sort(d, 0); k = d.argmin(0); v = 0.86 + 0.30 * r.random(n)[k] + 0.05 * hsh(w, h, seed)
+    v = np.where(o[1] - o[0] < 0.9, v * 0.70, v); e = np.zeros((h, w)); e[0] = 0.10; e[:, 0] += 0.05; return np.asarray(base, float) * (v + e)[..., None], None
+@style
+def coal(w, h, f, base, seed, g):
+    """Black, glassy, and hot in the seams."""
+    r = np.random.default_rng(seed); n = max(2, w * h // 45); P = r.uniform(0, 1, (n, 2)) * [w, h]; y, x = np.mgrid[0:h, 0:w]; d = np.stack([np.hypot(x - a, (y - b) * 1.2) for a, b in P]); o = np.sort(d, 0); k = d.argmin(0); v = 0.75 + 0.55 * r.random(n)[k] ** 2; c = np.asarray(base, float) * v[..., None]; seam = o[1] - o[0]; hot = (blotch(w, h, seed) > 0.05) & (seam < 0.95) & (min(w, h) > 4)
+    c[seam < 0.95] *= 0.6; c[hot] = (206, 74, 34); c[hot & (seam < 0.4)] = (246, 148, 66); return c, None
+@style
+def turf(w, h, f, base, seed, g):
+    """Grass on the top, and hanging over the side of the earth under it."""
+    n = hsh(w, h, seed); c = np.asarray(base, float) * (0.80 + 0.36 * n + 0.14 * blotch(w, h, seed))[..., None]
+    if f < 4: y = np.arange(h)[:, None]; edge = 2 + (hsh(w, 1, seed + 3) * 4); d = A(104, 78, 56) * (0.78 + 0.34 * hsh(w, h, seed + 1))[..., None]; c = np.where((y > edge)[..., None], d, c)
+    return c, None
+@style
+def soil(w, h, f, base, seed, g):
+    n = hsh(w, h, seed); c = np.asarray(base, float) * (0.80 + 0.30 * n + 0.12 * blotch(w, h, seed))[..., None]; c[n > 0.94] = A(146, 132, 112); return c, None
+@style
+def bark(w, h, f, base, seed, g):
+    if f >= 4 and min(w, h) > 3: y, x = np.mgrid[0:h, 0:w]; d = np.hypot((x - w / 2 + 0.5) / w, (y - h / 2 + 0.5) / h) * min(w, h); return mix(A(176, 132, 84) * np.ones((h, w, 3)), (122, 82, 50), (np.floor(d) % 2) * 0.7), None
+    L = w if w >= h else h; long_ = h >= w; m = (w if long_ else h); r = np.array([K._hash(i, f, seed) for i in range(m)]); v = 0.72 + 0.5 * r; v = v[None].repeat(h, 0) if long_ else v[:, None].repeat(w, 1); return np.asarray(base, float) * (v * (0.88 + 0.2 * hsh(w, h, seed)))[..., None], None
+@style
+def hide(w, h, f, base, seed, g):
+    """Thick skin: light on the swell of it, folds, darker below, and a wart here and there."""
+    x = np.linspace(-1, 1, w)[None]; y = np.linspace(0, 1, h)[:, None]; v = 1.08 - 0.20 * x ** 2 - 0.22 * y + 0.08 * blotch(w, h, seed) + 0.05 * hsh(w, h, seed); n = np.array([[K._hash(a // 2, b // 2, seed + 4) for a in range(w)] for b in range(h)]); c = np.asarray(base, float) * v[..., None]
+    if min(w, h) > 8: c[n > 0.965] = c[n > 0.965] * 0.76; k = (np.abs(((y * h + 1.5 * np.sin(x * 3 + seed)) % 9) - 4) < 0.5) & (np.abs(x) > 0.55); c[k] = c[k] * 0.84
+    return c, None
+@style
+def fur(w, h, f, base, seed, g):
+    r = np.array([[K._hash(x, (y + int(3 * K._hash(x, 1, seed))) // 3, seed) for x in range(w)] for y in range(h)]); y = np.linspace(0, 1, h)[:, None]; a = np.full((h, w), 255)
+    if f < 4 and h > 5: a[(y > 0.80) & (np.array([K._hash(x, 5, seed) for x in range(w)])[None] < (y - 0.8) * 4)] = 0
+    return np.asarray(base, float) * (0.70 + 0.55 * r)[..., None], a
+@style
+def drumskin(w, h, f, base, seed, g):
+    y, x = np.mgrid[0:h, 0:w]; d = np.hypot((x - w / 2 + 0.5) / w, (y - h / 2 + 0.5) / h) * 2; v = 1.05 - 0.18 * d ** 2 + 0.05 * blotch(w, h, seed); return np.asarray(base, float) * v[..., None], None
+@style
+def iron(w, h, f, base, seed, g):
+    """Old plate: a rim of light, rivets, rust running down."""
+    n = hsh(w, h, seed); v = 0.90 + 0.10 * n; v[0] += 0.22; v[-1] -= 0.20; v[:, 0] += 0.08; v[:, -1] -= 0.10; c = np.asarray(base, float) * v[..., None]; run = np.array([K._hash(x, 2, seed) for x in range(w)])[None] * np.linspace(0, 1, h)[:, None]; c = mix(c, (124, 72, 46), np.clip(run * 1.3 - 0.45, 0, 0.7))
+    if min(w, h) >= 7: [c.__setitem__((b, a), A(166, 160, 158)) for a in (2, w - 3) for b in (2, h - 3)]
+    return c, None
+
+def blob(R, b, c, s, kind, rot=None, art=None):
+    """A swelling thing out of three boxes, its corners stepped off."""
+    c = A(*c); w, h, d = s
+    for q in ((w, 0.62 * h, 0.72 * d), (0.72 * w, 0.62 * h, d), (0.82 * w, h, 0.82 * d)): q = A(*q); R.cube(b, tuple(c - q / 2), tuple(q), kind, rot=rot, pivot=tuple(c) if rot else None, art=art)
+def round_(R, b, c, r, L, kind, ax="y", n=2):
+    """A log or a drum: n boxes turned about one line."""
+    c = A(*c); w = 2 * r * math.tan(math.pi / (4 * n)); i = "xyz".index(ax)
+    for k in range(n):
+        for a in (0, 1):
+            q = [2 * r, w, w] if a else [w, 2 * r, 2 * r]; s = [0, 0, 0]; o = [j for j in range(3) if j != i]; s[i] = L; s[o[0]], s[o[1]] = (2 * r, w) if a else (w, 2 * r); rt = [0, 0, 0]; rt[i] = 90 / n * k; R.cube(b, tuple(c - A(*s) / 2), tuple(s), kind, rot=tuple(rt), pivot=tuple(c))
+
+def grow(R, top, k, about, shift=(0, 0, 0)):
+    """All that hangs from `top`, k times as large about a point, and moved."""
+    a, m = A(*about), A(*shift); f = lambda p: tuple((A(*p) - a) * k + a + m); names = {top}
+    for n, b in R.bones.items():
+        if b["parent"] in names: names.add(n)
+    for n in names:
+        b = R.bones[n]; b["pivot"] = f(b["pivot"])
+        for c in b["cubes"]:
+            c["o"] = f(c["o"]); c["s"] = tuple(v * k for v in c["s"])
+            if c["pivot"]: c["pivot"] = f(c["pivot"])
+            if c.get("chain"): c["chain"] = (c["chain"][0], f(c["chain"][1]), c["chain"][2])
+
+class Body:
+    """hh hip height, lx half the stance, a b thigh and shin, sy sx shoulders, ua fa the arm, cy chest, ny nz neck, hy hz head; st: how it stands (a pose)."""
+    def __init__(s, **k): s.__dict__.update(k)
+    def bones(s, R, bodies=()):
+        b = R.bone; b("root", None, (0, 0, 0)); b("body", "root", (0, s.hh, 0)); b("hips", "body", (0, s.hh, 0)); b("spine", "body", (0, s.hh + 1.5, 0)); b("chest", "spine", (0, s.cy, 0)); b("neck", "chest", (0, s.ny, s.nz)); b("head", "neck", (0, s.hy, s.hz)); b("jaw", "head", (0, s.jy, s.jz))
+        for sd, q in (("r", -1), ("l", 1)):
+            X = s.sx * q; b(f"clav_{sd}", "chest", (X * 0.35, s.sy, 0)); b(f"arm_{sd}", f"clav_{sd}", (X, s.sy, 0)); b(f"fore_{sd}", f"arm_{sd}", (X, s.sy - s.ua, 0)); b(f"hand_{sd}", f"fore_{sd}", (X, s.sy - s.ua - s.fa, 0)); x = s.lx * q; b(f"thigh_{sd}", "hips", (x, s.hh, 0)); b(f"shin_{sd}", f"thigh_{sd}", (x, s.hh - s.a, 0)); b(f"foot_{sd}", f"shin_{sd}", (x, s.hh - s.a - s.b, 0))
+    def fingers(s, R, sd, kind, w=2.2, l=3.0, nail=None, n=3):
+        """They hang below the hand, the thumb ahead of them; closed about what is held along z."""
+        q = -1 if sd == "r" else 1; X = s.sx * q; y = s.sy - s.ua - s.fa - s.hand
+        for i in range(n):
+            z = (i - (n - 1) / 2) * w * 1.12; f = R.bone(f"fin{i}_{sd}", f"hand_{sd}", (X + q * w * 0.35, y, z)); R.cube(f, (X + q * w * 0.35 - w / 2, y - l, z - w * 0.48), (w, l + 0.4, w * 0.96), kind); g = R.bone(f"fin{i}b_{sd}", f, (X + q * w * 0.35, y - l, z)); R.cube(g, (X + q * w * 0.35 - w * 0.45, y - 2 * l + 0.3, z - w * 0.44), (w * 0.9, l, w * 0.88), kind)
+            if nail: R.cube(g, (X + q * w * 0.35 - w * 0.3, y - 2 * l - 0.7, z - w * 0.3), (w * 0.6, 1.4, w * 0.6), nail)
+        t = R.bone(f"thumb_{sd}", f"hand_{sd}", (X - q * w * 0.9, y + 1.6, -w * 0.9)); R.cube(t, (X - q * w * 0.9 - w / 2, y - l * 0.9, -w * 1.4), (w, l + 1.2, w), kind)
+    def seq(s, L, *ks, loop=False, late=1.0):
+        """ks: (t, pose, ease). What a pose does not name is as it stands. Hips lead, hands and head follow."""
+        c = Clip(L, loop); full = [(t, {**s.st, **p}, *(e or ["io"])) for t, p, *e in ks]
+        for ch, bone, d in (("by", "body", 0), ("bp", "body.p", 0), ("hp", "hips", 0), ("sp", "spine", 0), ("ch", "chest", 0.0), ("nk", "neck", 0.03), ("hd", "head", 0.05), ("jw", "jaw", 0.03)): c.key(bone, *[(t, p[ch], e) for t, p, e in full], late=d * late)
+        for sd, q in (("r", -1), ("l", 1)):
+            of = lambda f: [(t, f(*p["a" + sd]), e) for t, p, e in full]; c.key(f"clav_{sd}", *of(lambda sh, el, wr, fi: (0, 0, sh[1] * 0.14 * q))); c.key(f"arm_{sd}", *of(lambda sh, el, wr, fi: (sh[0], -q * sh[2], q * sh[1]))); c.key(f"fore_{sd}", *of(lambda sh, el, wr, fi: (-el, 0, 0)), late=0.004 * late); c.key(f"hand_{sd}", *of(lambda sh, el, wr, fi: (wr[0], 0, -q * wr[1])), late=0.008 * late)
+            for i in range(3): c.key(f"fin{i}_{sd}", *of(lambda sh, el, wr, fi: ((i - 1) * (1 - fi) * 10, 0, fi * 66 * q)), late=0.05 * late); c.key(f"fin{i}b_{sd}", *of(lambda sh, el, wr, fi: (0, 0, fi * 84 * q)), late=0.06 * late)
+            c.key(f"thumb_{sd}", *of(lambda sh, el, wr, fi: (0, 0, -fi * 52 * q)), late=0.05 * late); c.key(f"_f{sd}", *[(t, p["f" + sd], e) for t, p, e in full])
+        c._legs = s; return c
+    def legs(s, c):
+        """Knees from hips and feet."""
+        P = c.C["body.p"]
+        for sd in "rl":
+            F = c.C.pop(f"_f{sd}"); dy = s.hh + P[:, 1] - (s.hh - s.a - s.b) - F[:, 1]; dz = F[:, 0] * -1 - P[:, 2]; d = np.clip(np.hypot(dy, dz), abs(s.a - s.b) + 0.5, s.a + s.b - 0.02); th = np.degrees(np.arctan2(dz, dy)) - np.degrees(np.arccos(np.clip((s.a ** 2 + d ** 2 - s.b ** 2) / (2 * s.a * d), -1, 1))); kn = 180 - np.degrees(np.arccos(np.clip((s.a ** 2 + s.b ** 2 - d ** 2) / (2 * s.a * s.b), -1, 1)))
+            H = c.C.get("hips", 0 * P); z = 0 * th; c.C[f"thigh_{sd}"] = np.stack([th - H[:, 0], z - H[:, 1], z - H[:, 2]], 1); c.C[f"shin_{sd}"] = np.stack([kn, z, z], 1); c.C[f"foot_{sd}"] = np.stack([-(th + kn) + F[:, 2], z, z], 1)
+        return c
+    def ground(s, c, R, held, lie=False):
+        """Nothing goes into the ground further than a blow would drive it: the elbow gives, then the wrist; one who has fallen lies on it. held: hand -> what is in it, and how deep that may bite."""
+        class Sub: pass
+        def rig(names):
+            keep = set()
+            for n in names:
+                while n: keep.add(n); n = R.bones[n]["parent"]
+            q = Sub(); q.bones = {n: b for n, b in R.bones.items() if n in keep}; q.fk = lambda p: type(R).fk(q, p); return q
+        def low(q, p, names):
+            F = q.fk(p); y = 99
+            for n in names:
+                for cu in R.bones[n]["cubes"]:
+                    o, z = A(*cu["o"]), A(*cu["s"]); P = np.array([o + z * [i, j, k] for i in (0, 1) for j in (0, 1) for k in (0, 1)])
+                    y = min(y, (F[n] @ np.concatenate([P * [-1, 1, 1], np.ones((8, 1))], 1).T)[1].min())
+            return y
+        pose = lambda i: {**{k: tuple(v[i]) for k, v in c.C.items() if not k.endswith(".p") and k[0] != "_"}, "pos": {k[:-2]: tuple(v[i]) for k, v in c.C.items() if k.endswith(".p")}}
+        if lie:
+            names = [n for n in R.bones if n in ("hips", "spine", "chest", "head") or n.startswith(("thigh", "shin"))]; q = rig(names)
+            for i in range(len(c.T)):
+                if c.C["body"][i, 0] > 15: c.C["body.p"][i, 1] -= (low(q, pose(i), names) + 2) * min(1, (c.C["body"][i, 0] - 15) / 45)
+        for sd, w in held.items():
+            w, deep = w
+            for j, names, most, sink in ((f"fore_{sd}", [f"hand_{sd}"], 70, 2.5 if w else -0.5), (f"hand_{sd}", w, 90, deep)):
+                if not names: continue
+                q = rig(names); add = np.zeros(len(c.T)); c.C[j] = c.C[j].copy()
+                for i in range(len(c.T)):
+                    p = pose(i); best = (low(q, p, names), 0); a = 0
+                    while best[0] < sink and a < most:
+                        a += 5; v = low(q, {**p, j: tuple(A(*p[j]) - [a, 0, 0])}, names)
+                        if v > best[0] + 0.05: best = (v, a)
+                        elif v < best[0] - 3: break
+                    add[i] = best[1]
+                k = np.ones(3) / 3; add = np.convolve(np.pad(add, 1, "edge"), k, "valid"); c.C[j][:, 0] -= add
+                if j[0] == "f": c.C[f"hand_{sd}"] = c.C[f"hand_{sd}"].copy(); c.C[f"hand_{sd}"][:, 0] += add * 0.9          # (what it holds goes on pointing where it did)
+        return c
+    def done(s, c, R, chains, held=None, lie=False):
+        if not hasattr(c, "_legs"): return c
+        s.legs(c); return (s.ground(c, R, held, lie) if held else c).sway(R, chains)
+
+def mirror(p):
+    """The same pose with the other hand."""
+    f = lambda v: (v[0], -v[1], -v[2]); q = {k: f(v) if k in ("by", "hp", "sp", "ch", "nk", "hd") else ((-v[0], v[1], v[2]) if k == "bp" else v) for k, v in p.items()}; out = {k: v for k, v in q.items() if k not in ("ar", "al", "fr", "fl")}
+    for a, b in (("ar", "al"), ("al", "ar"), ("fr", "fl"), ("fl", "fr")):
+        if a in p: out[b] = p[a]
+    return out
+
+def write(rp, bp, key, R, clips, hold, box, change=1.45, forms=None, tol=1.5):
+    """clips: name -> Clip, ready. forms: a looping clip added on top once it has changed (rpg:phase 1); change: how many seconds into 'enrage' it does."""
+    save = lambda o, *p: json.dump(o, open(os.path.join(*p), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":")); load = lambda *p: json.load(open(os.path.join(*p), encoding="utf-8")); an = {}
+    save(R.build("geometry.rpg." + key, os.path.join(rp, "textures", "entity", "dboss", key + ".png"), (15, 11)), rp, "models", "entity", key + ".geo.json"); allc = {**clips, **({"changed": forms} if forms else {})}
+    for n, c in allc.items():
+        j = c.json(tol)
+        if n in hold: j["loop"] = "hold_on_last_frame"
+        an[f"animation.rpg.{key}.{n}"] = j
+    save({"format_version": "1.8.0", "animations": an}, rp, "animations", key + ".animation.json"); e = load(rp, "entity", key + ".entity.json"); d = e["minecraft:client_entity"]["description"]; bar = d["animations"]["rpg_hpbar"]; ctl = f"controller.animation.rpg.{key}."
+    d["animations"] = {**{n: f"animation.rpg.{key}.{n}" for n in allc}, "act": ctl + "act", **({"form": ctl + "form"} if forms else {}), "rpg_hpbar": bar}; s = d["scripts"]; s["animate"] = ["act"] + (["form"] if forms else []) + ["rpg_hpbar"]; ph = "query.property('rpg:phase')"
+    s["initialize"] = s.get("initialize", []) + [f"variable.broken = {ph} == 1 ? 9 : 0;"]; s["pre_animation"] = s.get("pre_animation", []) + [f"variable.broken = {ph} == 1 ? variable.broken + math.min(query.delta_time, 0.1) : 0;"]
+    d["render_controllers"] = [f"controller.render.rpg.{key}"] + [x for x in d["render_controllers"] if x != "controller.render.rpg_dboss"]; save(e, rp, "entity", key + ".entity.json")
+    save({"format_version": "1.8.0", "render_controllers": {f"controller.render.rpg.{key}": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], "part_visibility": [{"*": True}, {"p1_*": f"variable.broken < {change}"}, {"p2_*": f"variable.broken >= {change}"}]}}}, rp, "render_controllers", key + ".render_controllers.json")
+    P = "query.property('rpg:attack_state')"; acts = [n for n in clips if n not in ("idle", "walk", "death")]; off = f"{P} == 'idle'"; go = lambda o: [{"dead": "!query.is_alive"}] + [{n: f"{P} == '{n}'"} for n in acts if n != o]
+    st = {"idle": {"animations": ["idle"], "blend_transition": 0.22, "transitions": go(0) + [{"walk": "query.modified_move_speed > 0.05"}]}, "walk": {"animations": ["walk"], "blend_transition": 0.22, "transitions": go(0) + [{"idle": "query.modified_move_speed <= 0.05"}]}, "dead": {"animations": ["death"]}, **{n: {"animations": [n], "blend_transition": 0.12, "transitions": [{"dead": "!query.is_alive"}, {"idle": off}] + go(n)[1:]} for n in acts}}
+    ac = {ctl + "act": {"initial_state": "idle", "states": st}}
+    if forms: ac[ctl + "form"] = {"initial_state": "whole", "states": {"whole": {"transitions": [{"changed": f"variable.broken >= {change}"}], "blend_transition": 0.3}, "changed": {"animations": ["changed"], "blend_transition": 0.2, "transitions": [{"whole": f"variable.broken < {change}"}]}}}
+    save({"format_version": "1.10.0", "animation_controllers": ac}, rp, "animation_controllers", key + ".animation_controllers.json")
+    b = load(bp, "entities", key + ".json"); q = b["minecraft:entity"]; q["description"]["properties"]["rpg:attack_state"]["values"] = ["idle"] + acts; assert len(acts) < 16, acts; q["components"]["minecraft:collision_box"] = {"width": box[0], "height": box[1]}; save(b, bp, "entities", key + ".json"); return len(R.bones), R.count, len(allc)
