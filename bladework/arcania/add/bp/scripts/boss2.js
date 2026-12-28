@@ -226,7 +226,7 @@ function pickCombo(c, b) {
   let r = Math.random() * pool.reduce((a, x) => a + (x.w ?? 1), 0), pick = pool[pool.length - 1];
   for (const x of pool) { r -= x.w ?? 1; if (r <= 0) { pick = x; break; } }
   b.lastCombo = pick;
-  return pick.seq;
+  return typeof pick.seq === "function" ? pick.seq(c, b) : pick.seq;
 }
 
 // ───────── 자세 · 그로기 · 멈칫 · 페이즈 ─────────

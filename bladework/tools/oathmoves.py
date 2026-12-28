@@ -1,0 +1,83 @@
+"""How the last two of 연타 move (tools/oath.py). Blows fall on the ticks of WU; arcania/add/bp/scripts/boss2_defs_10.js keeps the same.
+The knight was made to stand still, and it shows: he moves from one attitude to the next and in between you hardly see him."""
+import math
+import numpy as np
+from bigbody import mirror
+import heavymoves as HM, flurrymoves as FM
+from heavymoves import P, UP, idle, walk, still_form
+from flurrymoves import run, shake_, c_cut
+Z = (0, 0, 0)
+# ---------------------------------------------------------------- 타락한 성기사
+def k_still(B):
+    """He breathes no more than stone does. Only the cloth, and the head, that is always a little late."""
+    c = B.seq(5.0, (0, P(), "io"), loop=True); c.wave("body.p", (0, 0.25, 0), 1); c.wave("chest", (1.1, 0, 0), 1, 0.1); c.wave("head", (0, 5, 2), 1, (0, 0.4, 0.2)); [c.wave(f"arm_{s}", (1.2, 0, 1.0), 1, p) for s, p in (("r", 0.1), ("l", 0.3))]; [c.wave(f"wg{n}_0", (2.0, 3.0, 2.4), 1, p) for n, p in ((0, 0.2), (1, 0.5))]; return c
+def k_wing(c, *ks, amt=1.0):
+    """What is left of the wings opens before a blow and shuts with it. ks: (t, how far)."""
+    if c._legs.hh > 25: return c                                                  # (the other one never had any)
+    for n, s in ((0, 1), (1, -1)): c.key(f"wg{n}_0", *[(t, (-10 * k * amt, 26 * s * k * amt, -20 * s * k * amt), *e) for t, k, *e in ks], late=0.04)
+    c.key("wg0_1", *[(t, (0, 16 * k * amt, -16 * k * amt), *e) for t, k, *e in ks], late=0.09); return c
+def k_cut(B, H, side="r", both=False):
+    """From the shoulder, across, the whole of him turning behind it; it ends as a statue would end it."""
+    wind = P(by=(0, 26, 0), bp=(0, -1.6, 2.4), sp=(-2, 28, 4), ch=(-2, 20, 0), nk=(0, -24, 0), hd=(-4, -26, 0), ar=((-136, -50, 0), 70, (20, 0), 1.0), al=((-60, -20, 0), 70, (10, 0), 1.0), fr=(-7, 0, 0), fl=(7, 0, 0)); cut = P(by=(0, -22, 0), bp=(0, -4.4, -5.0), sp=(16, -26, -4), ch=(10, -20, 0), nk=(-8, 22, 0), hd=(-12, 24, 0), jw=(10, 0, 0), ar=((-58, 30, 0), 6, (48, 0), 1.0), al=((24, -56, 0), 40, (10, 0), 1.0), fr=(-9, 0, 10), fl=(12, 0, 0))
+    if both: wind = {**wind, "al": ((-150, 20, 0), 80, (20, 0), 1.0)}; cut = {**cut, "al": ((-70, 52, 0), 20, (48, 0), 1.0)}
+    if side == "l": wind, cut = mirror(wind), mirror(cut)
+    return k_wing(B.seq(H + 1.0, (0, P()), (H * 0.62, wind, "o"), (H - 0.03, wind), (H + 0.06, cut, "i"), (H + 0.34, cut), (H + 1.0, P())), (0, 0), (H * 0.7, 1.0), (H + 0.08, -0.4, "i"), (H + 1.0, 0))
+def k_back(B, H):
+    """And back again along the same line: the second of a pair, begun where the first one stopped."""
+    a = P(by=(0, -30, 0), bp=(0, -3.6, 1.0), sp=(12, -34, -4), ch=(8, -24, 0), nk=(-6, 30, 0), hd=(-10, 32, 0), ar=((-76, 60, 0), 64, (30, 0), 1.0), al=((10, -50, 0), 50, (10, 0), 1.0), fr=(-7, 0, 0), fl=(8, 0, 0)); b = P(by=(0, 26, 0), bp=(0, -4.0, -5.0), sp=(10, 30, 4), ch=(6, 24, 0), nk=(-6, -26, 0), hd=(-10, -28, 0), jw=(10, 0, 0), ar=((-84, -64, 0), 4, (40, 0), 1.0), al=((-50, -10, 0), 70, (10, 0), 1.0), fr=(11, 0, 0), fl=(-9, 0, 14)); return k_wing(B.seq(H + 1.0, (0, P()), (H * 0.6, a, "o"), (H - 0.02, a), (H + 0.06, b, "i"), (H + 0.32, b), (H + 1.0, P())), (0, 0), (H * 0.6, 0.6), (H + 0.1, 0.9, "i"), (H + 1.0, 0))
+def k_over(B, H):
+    """Up in both hands, and held there. And held there. Then all of it at once."""
+    up = P(by=(0, 0, 0), bp=(0, 1.2, 2.6), sp=(-14, 0, 0), ch=(-12, 0, 0), nk=(4, 0, 0), hd=(8, 0, 0), ar=((-172, 22, 0), 46, (-20, 0), 1.0), al=((-172, 30, 0), 50, (-10, 0), 1.0), fr=(-7, 0, 0), fl=(7, 0, 0)); hit = P(by=(0, 0, 0), bp=(0, -8.4, -5.4), sp=(36, 0, 0), ch=(22, 0, 0), nk=(-20, 0, 0), hd=(-22, 0, 0), jw=(20, 0, 0), ar=((-66, 26, 0), 4, (8, 0), 1.0), al=((-66, 34, 0), 10, (8, 0), 1.0), fr=(-12, 0, 20), fl=(13, 0, 0)); return k_wing(B.seq(H + 1.3, (0, P()), (H * 0.42, up, "o"), (H - 0.10, {**up, "bp": (0, 1.8, 3.2), "sp": (-18, 0, 0)}), (H, hit, "i"), (H + 0.6, hit), (H + 1.3, P())), (0, 0), (H * 0.5, 1.5), (H - 0.08, 1.6), (H + 0.04, -0.6, "i"), (H + 1.3, 0))
+def k_lunge(B, H, run_=0.42):
+    c = FM.c_rush(B, H, run_); return k_wing(c, (0, 0), (H * 0.7, 0.5), (H + 0.08, -1.0, "i"), (H + run_, -1.0), (c.L, 0))
+VOW = P(by=(0, 0, 0), bp=(0, -1.0, 0), sp=(4, 0, 0), ch=(4, 0, 0), nk=(8, 0, 0), hd=(16, 0, 0), ar=((-46, 38, 0), 34, (30, 0), 1.0), al=((-40, 40, 0), 34, (30, 0), 1.0), fr=(-1, 0, 0), fl=(1, 0, 0))
+def k_vow(B):
+    """서약. Point down, both hands on it, the head bowed over them. It is how he stood for four hundred years; strike the front of it and he remembers what the sword is for. Behind him there is only the place where the wings were."""
+    c = B.seq(3.6, (0, P()), (0.35, {**VOW, "bp": (0, 0.6, 0.6), "hd": (-6, 0, 0)}, "io"), (0.55, VOW, "i"), (3.2, VOW), (3.6, P())); c.C["head"] = c.C["head"] + np.stack([0.8 * np.sin(c.T * 3), 0 * c.T, 0 * c.T], 1); return k_wing(c, (0, 0), (0.5, 1.2, "io"), (1.0, 1.0), (2.2, 1.3), (3.2, 1.0), (3.6, 0))
+def k_counter(B, H):
+    """The sword comes up out of the ground through where you are."""
+    low = P(by=(0, -24, 0), bp=(0, -4.6, 1.0), sp=(20, -26, 0), ch=(10, -18, 0), nk=(-8, 24, 0), hd=(-16, 24, 0), ar=((-10, 20, 0), 20, (70, 0), 1.0), al=((-30, -10, 0), 60, (10, 0), 1.0), fr=(-5, 0, 0), fl=(7, 0, 0)); up = P(by=(0, 24, 0), bp=(0, 1.0, -4.4), sp=(-14, 24, 0), ch=(-10, 18, 0), nk=(2, -20, 0), hd=(0, -22, 0), jw=(20, 0, 0), ar=((-156, -30, 0), 8, (10, 0), 1.0), al=((10, -50, 0), 40, (10, 0), 1.0), fr=(11, 0, 0), fl=(-6, 0, 20)); return k_wing(B.seq(H + 0.9, (0, VOW), (H * 0.5, low, "o"), (H, up, "i"), (H + 0.35, up), (H + 0.9, P())), (0, 1.0), (H, -0.6, "i"), (H + 0.9, 0))
+def k_cross(B, H):
+    """Both bones, crossed over his chest and torn apart."""
+    a = P(bp=(0, -2.6, 2.6), sp=(12, 0, 0), ch=(12, 0, 0), nk=(-8, 0, 0), hd=(-12, 0, 0), ar=((-92, 58, 0), 86, (10, 0), 1.0), al=((-84, 62, 0), 86, (10, 0), 1.0), fr=(-7, 0, 0), fl=(6, 0, 0)); b = P(bp=(0, -4.0, -5.4), sp=(12, 0, 0), ch=(-4, 0, 0), nk=(-8, 0, 0), hd=(-12, 0, 0), jw=(24, 0, 0), ar=((-72, -58, 0), 4, (40, 0), 1.0), al=((-72, -58, 0), 4, (40, 0), 1.0), fr=(12, 0, 0), fl=(-9, 0, 14)); return k_wing(B.seq(H + 1.1, (0, P()), (H * 0.55, a, "o"), (H - 0.04, {**a, "bp": (0, -3.4, 3.4)}), (H + 0.05, b, "i"), (H + 0.4, b), (H + 1.1, P())), (0, 0), (H * 0.6, -0.8), (H + 0.05, 1.8, "i"), (H + 1.1, 0))
+def k_cast(B, H):
+    """He lifts a hand, as they do in windows; it is a moment before you see what for."""
+    a = P(by=(0, 0, 0), bp=(0, -0.6, 0.6), sp=(-6, 0, 0), ch=(-8, 0, 0), nk=(-4, 0, 0), hd=(-14, 0, 0), al=((-158, -8, 0), 30, (-20, 0), 0.1), ar=((-20, -50, 0), 30, (30, 0), 1.0), fr=(-2, 0, 0), fl=(3, 0, 0)); b = P(bp=(0, -3.4, -2.0), sp=(18, 0, 0), ch=(12, 0, 0), nk=(-6, 0, 0), hd=(-14, 0, 0), jw=(16, 0, 0), al=((-74, 4, 0), 6, (30, 0), 0.0), ar=((10, -50, 0), 40, (30, 0), 1.0), fr=(-5, 0, 0), fl=(8, 0, 0)); return k_wing(B.seq(H + 0.9, (0, P()), (H * 0.55, a, "io"), (H - 0.08, a), (H + 0.02, b, "i"), (H + 0.35, b), (H + 0.9, P())), (0, 0), (H * 0.6, 1.5), (H, 0.2, "i"), (H + 0.9, 0))
+def k_roar(B):
+    """일곱 날개뼈. Seven times the hand goes up and seven bones come down (1.0, then every 0.6). Then he kneels to it, and they go (6.4). Then he comes himself (8.0)."""
+    up = P(bp=(0, 0.4, 0.8), sp=(-8, 0, 0), ch=(-10, 0, 0), nk=(-6, 0, 0), hd=(-16, 0, 0), al=((-164, -20, 0), 20, (-20, 0), 0.6), ar=((-164, -20, 0), 20, (-10, 0), 1.0)); kn = P(bp=(0, -10.8, -1.0), sp=(18, 0, 0), ch=(16, 0, 0), nk=(12, 0, 0), hd=(20, 0, 0), ar=((-58, 30, 0), 60, (84, 0), 1.0), al=((-58, 30, 0), 60, (84, 0), 1.0), fr=(-11, 0, 46), fl=(9, 0, 0)); ks = [(0, P()), (0.6, up, "io")]
+    for i in range(7): h = 1.0 + 0.6 * i; s = 1 if i % 2 else -1; dn = P(by=(0, 8 * s, 0), bp=(0, -2.0, -1.4), sp=(12, 14 * s, 0), ch=(8, 8 * s, 0), nk=(-8, -8 * s, 0), hd=(-14, -10 * s, 0), jw=(14, 0, 0), ar=(((-64, -20, 0), 10, (20, 0), 1.0) if s > 0 else (up["ar"])), al=(((-64, -20, 0), 10, (20, 0), 1.0) if s < 0 else (up["al"])), fl=(6, 0, 0), fr=(-4, 0, 0)); ks += [(h - 0.10, up, "io"), (h, dn, "i"), (h + 0.18, dn)]
+    ks += [(5.3, kn, "io"), (6.3, {**kn, "bp": (0, -11.6, -1.0)}), (6.4, {**up, "jw": (30, 0, 0), "bp": (0, 1.6, 0)}, "i"), (6.9, up)]; low = P(by=(0, 0, 0), bp=(0, -6.4, 3.6), sp=(26, 0, 0), ch=(12, 0, 0), nk=(-14, 0, 0), hd=(-18, 0, 0), ar=((40, -44, 0), 60, (10, 0), 1.0), al=((40, -44, 0), 60, (10, 0), 1.0), fr=(-9, 0, 20), fl=(8, 0, 0)); x = P(bp=(0, -5.4, -5.4), sp=(30, 0, 0), ch=(14, 0, 0), nk=(-16, 0, 0), hd=(-20, 0, 0), jw=(30, 0, 0), ar=((-60, 42, 0), 6, (30, 0), 1.0), al=((-60, 42, 0), 6, (30, 0), 1.0), fr=(-11, 0, 26), fl=(13, 0, 0))
+    c = B.seq(9.4, *ks, (7.4, low, "o"), (7.9, low), (8.0, x, "i"), (8.7, x), (9.4, P())); return k_wing(c, (0, 0), (0.6, 1.8, "io"), (5.0, 1.6), (5.4, 0.2), (6.3, -0.4), (6.42, 2.2, "i"), (7.0, 1.4), (8.0, -1.0, "i"), (9.4, 0))
+def k_enrage(B):
+    """He lets the sword go. Both hands go up over his own shoulders and take hold."""
+    drop = P(bp=(0, -1.4, 0), sp=(10, 0, 0), ch=(10, 0, 0), nk=(12, 0, 0), hd=(20, 0, 0), ar=((-16, -20, 0), 14, (10, 0), 0.0), al=((-16, -20, 0), 14, (10, 0), 0.0)); reach = P(bp=(0, -3.6, 1), sp=(22, 0, 0), ch=(16, 0, 0), nk=(4, 0, 0), hd=(8, 0, 0), ar=((-168, 8, 0), 122, (0, 0), 0.4), al=((-168, 8, 0), 122, (0, 0), 0.4)); pull = {**reach, "bp": (0, -6.4, 0), "sp": (32, 0, 0), "ch": (24, 0, 0), "hd": (20, 0, 0), "jw": (30, 0, 0), "ar": ((-160, 16, 0), 130, (0, 0), 1.0), "al": ((-160, 16, 0), 130, (0, 0), 1.0)}; out = P(bp=(0, 0.6, 1.6), sp=(-18, 0, 0), ch=(-16, 0, 0), nk=(-8, 0, 0), hd=(-22, 0, 0), jw=(34, 0, 0), ar=((-70, -80, 0), 6, (20, 0), 1.0), al=((-70, -80, 0), 6, (20, 0), 1.0), fr=(-6, 0, 0), fl=(6, 0, 0))
+    return k_wing(shake_(B.seq(3.4, (0, P()), (0.35, drop, "io"), (0.6, drop), (0.9, reach, "io"), (1.0, reach), (1.42, pull, "io"), (1.56, out, "oo"), (2.6, out), (3.4, P())), "chest", 2.0, 0.95, 1.44, 3.4), (0, 0), (0.9, -0.5), (1.42, -1.2), (1.56, 2.0, "i"), (2.6, 1.6), (3.4, 0))
+# ---------------------------------------------------------------- 혼돈의 왕 카오스
+def x_still(B):
+    """An empty thing breathes with all its joints: every plate goes a little its own way."""
+    c = B.seq(4.0, (0, P(), "io"), loop=True); c.wave("body.p", (0, 0.5, 0), 1); c.wave("spine", (1.0, 1.5, 0), 1, 0.1); c.wave("chest", (1.6, -1.0, 1.0), 1, (0.2, 0, 0.3)); c.wave("head", (1.5, 6, 3), 1, (0, 0.4, 0.2)); [c.wave(f"arm_{s}", (2.4, 0, 2.0), 1, p) for s, p in (("r", 0.1), ("l", 0.35))]; return c
+def x_turn(B):
+    """얼굴을 고른다. The free hand goes up and takes hold of the face; for two seconds there is nobody looking out of it (0.5 - 2.5)."""
+    a = P(by=(0, 10, 0), bp=(0, -2.2, 1.0), sp=(14, -6, 0), ch=(12, -4, 0), nk=(10, 0, 0), hd=(14, 0, 0), ar=((8, -40, 0), 20, (40, 0), 1.0), al=((-128, 26, 0), 104, (-20, 0), 0.4), fr=(-7, 0, 0), fl=(8, 0, 0)); c = B.seq(3.0, (0, P()), (0.45, a, "io"), (1.4, {**a, "bp": (0, -3.0, 1.4), "hd": (18, 6, 4)}), (2.45, a), (2.6, {**a, "hd": (-14, 0, 0), "nk": (-6, 0, 0), "al": ((-90, -30, 0), 60, (-10, 0), 0.2)}, "i"), (3.0, P())); c.key("mask", (0, Z), (0.45, Z), *[(0.55 + 0.19 * i, (0, 26 * (-1) ** i, 3 * (-1) ** i), "io") for i in range(10)], (2.5, Z), (3.0, Z)); c.key("mask.p", (0, Z), (0.45, Z), (0.7, (0, 0.6, -2.4), "io"), (2.3, (0, 0.6, -2.8)), (2.5, Z, "i"), (3.0, Z)); return c
+def x_six(B, H):
+    """Right, left, right, left, right, left: one arm to a blow, every 0.3 s, and never the middle. Then all of them together, and that is where the middle is (H + 2.1)."""
+    r = P(by=(0, 16, 0), bp=(0, -1.0, 1.6), sp=(-4, 14, 0), ch=(-6, 10, 0), nk=(0, -12, 0), hd=(-2, -14, 0), ar=((-164, -26, 0), 50, (10, 0), 1.0), al=((-50, -40, 0), 60, (0, 0), 0.8), fr=(-7, 0, 0), fl=(8, 0, 0)); a = {**r, "by": (0, -8, 0), "bp": (0, -4.6, -3.0), "sp": (24, -10, 0), "ch": (14, -8, 0), "hd": (-20, 10, 0), "ar": ((-62, -16, 0), 6, (22, 0), 1.0), "al": ((-164, -26, 0), 50, (0, 0), 0.4)}; b = {**a, "by": (0, 8, 0), "sp": (24, 10, 0), "ch": (14, 8, 0), "hd": (-20, -10, 0), "ar": ((-40, -40, 0), 50, (30, 0), 1.0), "al": ((-62, -16, 0), 6, (20, 0), 0.6)}; up = P(bp=(0, 1.4, 2.6), sp=(-14, 0, 0), ch=(-14, 0, 0), nk=(-2, 0, 0), hd=(-4, 0, 0), ar=((-172, 6, 0), 40, (0, 0), 1.0), al=((-172, 6, 0), 40, (0, 0), 0.6), fr=(-6, 0, 0), fl=(7, 0, 0)); hit = P(bp=(0, -8.0, -5.0), sp=(36, 0, 0), ch=(22, 0, 0), nk=(-16, 0, 0), hd=(-20, 0, 0), ar=((-64, 14, 0), 4, (16, 0), 1.0), al=((-64, 14, 0), 4, (10, 0), 1.0), fr=(-12, 0, 20), fl=(13, 0, 0))
+    ks = [(0, P()), (H * 0.6, r, "o"), (H - 0.04, r), (H + 0.03, a, "i"), (H + 0.24, a), (H + 0.33, b, "i")]; ks += [(H + 0.3 * i + 0.03, {**(a if i % 2 == 0 else b), "ar": b["ar"], "al": ((-40, -40, 0), 50, (0, 0), 0.6)}, "io") for i in range(2, 6)]; return B.seq(H + 3.3, *ks, (H + 1.85, up, "o"), (H + 2.0, up), (H + 2.1, hit, "i"), (H + 2.6, hit), (H + 3.3, P()))
+def x_lance(B, H):
+    """Thrown with the open hand, from the hip: three of them, and you can see between which."""
+    a = P(by=(0, -26, 0), bp=(0, -2.4, 2.6), sp=(8, -30, 0), ch=(6, -22, 0), nk=(-4, 26, 0), hd=(-8, 28, 0), al=((40, -34, 0), 70, (-20, 0), 0.9), ar=((-50, -10, 0), 50, (40, 0), 1.0), fr=(8, 0, 0), fl=(-8, 0, 0)); b = P(by=(0, 22, 0), bp=(0, -3.8, -4.4), sp=(16, 26, 0), ch=(10, 20, 0), nk=(-8, -22, 0), hd=(-12, -24, 0), al=((-92, -6, 0), 4, (-50, 0), 0.0), ar=((14, -50, 0), 40, (30, 0), 1.0), fr=(-9, 0, 12), fl=(12, 0, 0)); return B.seq(H + 1.0, (0, P()), (H * 0.6, a, "o"), (H - 0.04, a), (H + 0.05, b, "i"), (H + 0.4, b), (H + 1.0, P()))
+def x_roar(B):
+    """Everything opens. 1.0: and there it all is."""
+    a = P(bp=(0, -6.4, 2), sp=(34, 0, 0), ch=(26, 0, 0), nk=(14, 0, 0), hd=(20, 0, 0), ar=((-50, 40, 0), 100, (20, 0), 1.0), al=((-50, 40, 0), 100, (10, 0), 1.0), fr=(-8, 0, 0), fl=(8, 0, 0)); b = P(bp=(0, 1.0, 1.0), sp=(-20, 0, 0), ch=(-18, 0, 0), nk=(-10, 0, 0), hd=(-20, 0, 0), ar=((-60, -86, 0), 14, (20, 0), 1.0), al=((-60, -86, 0), 14, (-20, 0), 0.0), fr=(-8, 0, 0), fl=(8, 0, 0)); c = B.seq(3.0, (0, P()), (0.6, a, "io"), (0.92, {**a, "bp": (0, -7.4, 2.4)}), (1.04, b, "i"), (2.3, b), (3.0, P())); return shake_(c, "head", 3.0, 1.05, 2.2, 3.0)
+def x_enrage(B):
+    """What held the plates together lets go of them (1.45)."""
+    a = P(bp=(0, -9.0, 1.4), sp=(38, 0, 0), ch=(28, 0, 0), nk=(16, 0, 0), hd=(24, 0, 0), ar=((-20, 24, 0), 60, (30, 0), 1.0), al=((-70, 44, 0), 110, (0, 0), 1.0), fr=(-10, 0, 40), fl=(9, 0, 0)); b = P(bp=(0, 2.4, 0.6), sp=(-22, 0, 0), ch=(-20, 0, 0), nk=(-10, 0, 0), hd=(-24, 0, 0), ar=((-96, -80, 0), 10, (20, 0), 1.0), al=((-96, -80, 0), 10, (-10, 0), 0.0), fr=(-7, 0, 0), fl=(7, 0, 0)); return shake_(B.seq(3.4, (0, P()), (0.4, a, "io"), (1.38, {**a, "bp": (0, -10.4, 1.4)}), (1.5, b, "i"), (2.7, b), (3.4, P())), "chest", 2.6, 0.5, 1.4, 3.4)
+HOLD = {"death", "enrage", "down"}
+WU = {"fallen_knight": {"cut1": 14, "cut2": 9, "cut3": 9, "over": 26, "lunge": 16, "counter": 6, "cross": 17, "cast": 18, "spin": 12},
+      "db_chaos_throne": {"cut1": 15, "cut2": 9, "cut3": 9, "spin": 13, "cast": 18, "lance": 16, "smash": 26, "ram": 18, "stomp": 16, "six": 18}}
+def t(k, n): return WU[k][n] / 20
+MOVES = {
+    "fallen_knight": {"idle": k_still, "walk": lambda B: walk(B, 1.25, 7.4, 2.6, 2.4, 9), "glide": lambda B: walk(B, 0.72, 9.4, 3.2, 2.4, 9), "cut1": lambda B: k_cut(B, t("fallen_knight", "cut1")), "cut2": lambda B: k_back(B, t("fallen_knight", "cut2")), "cut3": lambda B: k_cut(B, t("fallen_knight", "cut3"), "l"), "over": lambda B: k_over(B, t("fallen_knight", "over")), "lunge": lambda B: k_lunge(B, t("fallen_knight", "lunge")), "vow": k_vow, "counter": lambda B: k_counter(B, t("fallen_knight", "counter")), "cross": lambda B: k_cross(B, t("fallen_knight", "cross")), "cast": lambda B: k_cast(B, t("fallen_knight", "cast")), "spin": lambda B: HM.whirl(B, t("fallen_knight", "spin")), "down": HM.down, "death": HM.death, "roar": k_roar, "enrage": k_enrage, "changed": still_form},
+    "db_chaos_throne": {"idle": x_still, "walk": lambda B: walk(B, 1.5, 9.0, 3.4, 3.4, 12), "glide": lambda B: walk(B, 0.85, 11, 4.0, 3, 12), "cut1": lambda B: k_cut(B, t("db_chaos_throne", "cut1")), "cut2": lambda B: k_back(B, t("db_chaos_throne", "cut2")), "cut3": lambda B: k_cut(B, t("db_chaos_throne", "cut3"), "l"), "spin": lambda B: HM.whirl(B, t("db_chaos_throne", "spin")), "cast": lambda B: k_cast(B, t("db_chaos_throne", "cast")), "lance": lambda B: x_lance(B, t("db_chaos_throne", "lance")), "smash": lambda B: k_over(B, t("db_chaos_throne", "smash")), "ram": lambda B: k_lunge(B, t("db_chaos_throne", "ram")), "stomp": lambda B: HM.stomp(B, t("db_chaos_throne", "stomp")), "six": lambda B: x_six(B, t("db_chaos_throne", "six")), "turn": x_turn, "down": HM.down, "death": HM.death, "roar": x_roar, "enrage": x_enrage, "changed": still_form},
+}

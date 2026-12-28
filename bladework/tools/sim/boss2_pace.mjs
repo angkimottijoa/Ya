@@ -2,7 +2,7 @@
 // Run in the folder boss2_setup.sh makes: node boss2_pace.mjs <defs file> key …
 import { tick, Entity, hooks, all } from "@minecraft/server";
 await import("./scripts/boss2.js"); await import("./scripts/" + process.argv[2]); const E = globalThis.__boss2; hooks.damage = (t, a) => (t.typeId === "minecraft:player" ? 1 : a); let bad = 0;
-const OPEN = new Set(["DIZZY", "LAUGH", "COOL", "STUN", "REEL", "PANT", "STUCK", "STUMBLE", "CHEW", "FETCH", "ANCHORED", "RUN"]), STEP = new Set(["SIDE", "BACK", "NEAR"]);
+const OPEN = new Set(["DIZZY", "LAUGH", "COOL", "STUN", "REEL", "PANT", "STUCK", "STUMBLE", "CHEW", "FETCH", "ANCHORED", "RUN", "CRACKED", "VOW", "TURN", "FACELESS", "HOLLOW"]), STEP = new Set(["SIDE", "BACK", "NEAR"]);
 for (const key of process.argv.slice(3)) for (const phase of [1, 2, 3]) {
   for (const e of [...all.values()]) e.remove(); const def = { key, name: "x", color: "", lv: 60, grade: "calamity", lines: {} }, boss = new Entity("rpg:" + key, 0, 0, 8000), p = new Entity("minecraft:player", 0, 5, 1000), c = { boss, def, target: p, dim: boss.dimension, st: { next: 0 } }; boss.health.currentValue = 2000;
   E.tick(c); const b = E.state(boss); b.phase = phase; const use = {}; let run = 0, dry = 0, worst = 0, free = 0, wins = 0, n = -1, total = 0; const T = 2400;
