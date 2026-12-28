@@ -242,11 +242,11 @@ function groggy(c, b) {
   if (c.st) c.st.castId = (c.st.castId ?? 0) + 1;
   const cur = b.cur; b.cur = null; b.fixed = null;
   try { cur?.m.onBreak?.(c, b); c.spec?.onGroggy?.(c, b); } catch {}
-  try { boss.setProperty("rpg:attack_state", "idle"); } catch {}
+  try { boss.setProperty("rpg:attack_state", c.spec?.downAnim ?? "idle"); } catch {}      // (무너진 자세 클립이 있는 보스)
   lockBody(boss, true);
   sound(c.dim, boss.location, "random.anvil_land", 0.6, 1.4); shake(c.dim, boss.location, 0.5, 0.5);
   title(c.dim, boss.location, "", "§e§l자세 붕괴! §r§f지금 몰아치세요", 48, 30);
-  FX4.dust(c.dim, boss.location, "brown", 7);
+  if (!c.spec?.ownFx) FX4.dust(c.dim, boss.location, "brown", 7);
   for (let k = 0; k < POSTURE.groggy; k += 20) later(k, () => valid(boss) && b.mode === "groggy" && FX.orb(c.dim, { ...boss.location, y: boss.location.y + (c.spec?.height ?? 3.2) }, "pearl", 1.2, 20));
   try { boss.runCommand(`scriptevent bw:groggy ${POSTURE.groggy}`); } catch {}       // Bladework: 처형 가능
 }
@@ -266,13 +266,14 @@ function flinch(c, b, heavy, fromBehind) {
 }
 function phaseTurn(c, b, to) {
   const boss = c.boss, t = now();
-  b.phase = to; b.mode = "phase"; b.until = t + 40; b.invulnUntil = t + 40; b.q = []; b.cur = null; b.pending = 0;
+  const len = c.spec.phaseLen?.[to] ?? 40;                                        // 자기 변신 장면이 있는 보스는 그 길이만큼
+  b.phase = to; b.mode = "phase"; b.until = t + len; b.invulnUntil = t + len; b.q = []; b.cur = null; b.pending = 0;
   lockBody(boss, true);
   try { boss.setProperty("rpg:phase", Math.min(1, to - 1)); } catch {}
-  try { boss.setProperty("rpg:attack_state", "enrage"); } catch {}
+  try { boss.setProperty("rpg:attack_state", c.spec.phaseAnim?.[to] ?? "enrage"); } catch {}
   const line = to === 2 ? c.def.lines?.enrage : c.def.lines?.ult;
   title(c.dim, boss.location, to === 2 ? "§c§l— 2 페이즈 —" : "§4§l— 3 페이즈 —", line ? `${c.def.color}${c.def.name} §f「${line}」` : `${c.def.color}${c.def.name}`, 64, 40);
-  FX.wave(c.dim, boss.location, 10, "red", 14); shake(c.dim, boss.location, 0.7, 0.8, 48); sound(c.dim, boss.location, "mob.enderdragon.growl", 0.7, 1.6, 64);
+  if (!c.spec.ownFx) FX.wave(c.dim, boss.location, 10, "red", 14); shake(c.dim, boss.location, 0.7, 0.8, 48); sound(c.dim, boss.location, "mob.enderdragon.growl", 0.7, 1.6, 64);
   try { c.spec.onPhase?.(c, b, to); } catch (e) { console.warn(`[boss2] ${c.def.key} phase: ${e}`); }
   if (to === 3 && c.spec.moves.U) b.q = [{ m: "U" }];
 }
@@ -324,7 +325,7 @@ function brain(boss, b) {
   const c = { boss, def, spec, target, dim: boss.dimension, b };
   common(c, b);
   try { spec.tick?.(c, b); } catch (e) { console.warn(`[boss2] ${def.key} tick: ${e}`); }
-  if (b.mode === "groggy") { if (t >= b.until) { recover(c, b); b.mode = "idle"; b.next = t + POSTURE.getup; lockBody(boss, false); } return; }
+  if (b.mode === "groggy") { if (t >= b.until) { recover(c, b); b.mode = "idle"; b.next = t + POSTURE.getup; setAnim(boss, "idle"); lockBody(boss, false); } return; }
   if (b.mode === "flinch") { if (t >= b.until) { b.mode = "idle"; b.next = t + 4; lockBody(boss, false); } return; }
   if (b.mode === "phase") { if (t >= b.until) { b.mode = "idle"; b.next = t + 6; setAnim(boss, "idle"); lockBody(boss, false); } return; }
   if (b.cur) { tickMove(c, b); return; }

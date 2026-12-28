@@ -4,7 +4,7 @@ A bride of the burnt temple whose name was never called again: she and the great
 its twelve staves fall open on their joints, and what was a bell is a lotus, red within, and she is what stands in the middle of it.
 
     python3 tools/boss_hongryeon.py out_dir"""
-import math, os, sys
+import json, math, os, sys
 import numpy as np
 from PIL import Image
 import bosskit as K, titans as TT
@@ -155,20 +155,107 @@ def idle(open_=0):
         for q in range(4): c.wave(f"fin{q}_{sd}", (0, 0, 9), 2, p + q * 0.09); c.wave(f"fin{q}b_{sd}", (0, 0, 12), 2, p + 0.08 + q * 0.09)
     if open_: lotus(c, (0, 1, "l")); [c.wave(f"st{k}a", (2.6, 0, 0), 1, k / N) for k in range(N)]
     return c
-def toll():
+def toll(wait=0.0):
     """She throws both arms up, the bell swinging back under her - and brings her palms down on it."""
-    c = Clip(2.4); H = 1.0; g = ((-168, 24, 0), 26, (-24, 0), 0.05); hit = ((-6, -30, -10), 20, (-32, 26), 0.0)
+    late = lambda q: q + wait if q > 0.85 else q; c = Clip(2.4 + wait); key_ = c.key; c.key = lambda ch, *ks, **k: key_(ch, *[(late(a_), *r_) for a_, *r_ in ks], **k); H = 1.0; g = ((-168, 24, 0), 26, (-24, 0), 0.05); hit = ((-6, -30, -10), 20, (-32, 26), 0.0)
     c.key("body.p", (0, (0, 0, 0)), (0.75, (0, 3.6, 0.8), "o"), (0.92, (0, 3.8, 0.8)), (H, (0, -0.6, -0.8), "i"), (1.3, (0, 0.9, 0), "o"), (2.4, (0, 0, 0))); c.key("bell", (0, (0, 0, 0)), (0.8, (22, 0, 5), "io"), (H, (-9, 0, -4), "i"), (1.22, (13, 0, 9), "o"), (1.5, (-9, 0, -7)), (1.8, (6, 0, 4)), (2.1, (-2, 0, -2)), (2.4, (0, 0, 0)))
     c.key("spine", (0, (5, 0, 0)), (0.75, (-20, 0, 0), "o"), (H, (24, 0, 0), "i"), (1.45, (18, 0, 0)), (2.4, (5, 0, 0))); c.key("chest", (0, (0, 0, 0)), (0.8, (-16, 0, 0), "o"), (H + 0.03, (18, 0, 0), "i"), (1.5, (10, 0, 0)), (2.4, (0, 0, 0))); c.key("neck", (0, (9, 0, 5)), (0.75, (-10, 0, 0), "o"), (H + 0.05, (20, 0, 0), "i"), (1.35, (-22, 0, 6), "o"), (1.8, (-18, 0, 0)), (2.4, (9, 0, 5)))
     c.key("head", (0, (7, 0, 9)), (0.8, (-24, 0, 0), "o"), (H + 0.06, (22, 0, 0), "i"), (1.3, (-30, 0, 8), "o"), (1.85, (-24, 0, -4)), (2.4, (7, 0, 9))); c.key("jaw", (0, (0, 0, 0)), (0.9, (6, 0, 0)), (1.15, (6, 0, 0)), (1.32, (34, 0, 0), "o"), (1.85, (30, 0, 0)), (2.3, (0, 0, 0)))
     return arms(c, (0, (HANG, None), "io"), (0.75, (g, None), "o"), (0.9, (g, None), "io"), (H, (hit, None), "i"), (1.45, (hit, None), "io"), (2.4, (HANG, None), "io"))
-def bloom():
+def bloom(leaves=True):
     """It breaks. The rope goes, and the leaves fall open one after another on their joints; she rises out of the middle of them."""
     c = Clip(3.6); B = 1.45; r = np.random.default_rng(4); clutch = ((-128, 6, 30), 118, (10, 0), 0.7); wide = ((-10, -112, 0), 24, (-34, -10), 0.0); c.key("body.p", (0, (0, 0, 0)), (1.2, (0, -1.4, 0)), (B, (0, -1.8, 0), "i"), (1.9, (0, 5.2, 0), "o"), (2.9, (0, 2.6, 0)), (3.6, (0, 1.2, 0)))
     for ch, a in (("bell", 4.0), ("chest", 3.2), ("head", 4.4)):
         ks = [(0.0, (0, 0, 0), "l")] + [(0.35 + 0.09 * i, tuple(r.uniform(-a, a, 3) * (0.3 + 0.7 * i / 12)), "l") for i in range(13)] + [(1.75, (0, 0, 0), "o")]; c.key(ch, *ks)
     c.key("spine", (0, (5, 0, 0)), (1.2, (26, 0, 0)), (B, (32, 0, 0), "i"), (1.85, (-16, 0, 0), "o"), (2.9, (-9, 0, 0)), (3.6, (2, 0, 0))); c.key("neck", (0, (9, 0, 5)), (1.3, (24, 0, 0)), (1.85, (-22, 0, 0), "o"), (2.9, (-10, 0, 0)), (3.6, (7, 0, 3))); c.key("head", (1.3, (22, 0, 0)), (1.85, (-22, 0, 0), "o"), (2.8, (-10, 0, 0)), (3.6, (4, 0, 5))); c.key("jaw", (1.4, (0, 0, 0)), (1.7, (36, 0, 0), "o"), (2.7, (30, 0, 0)), (3.2, (0, 0, 0)))
-    arms(c, (0, (HANG, None), "io"), (0.9, (clutch, None), "io"), (B, (clutch, None), "io"), (1.85, (wide, None), "o"), (2.9, (wide, None), "io"), (3.6, (HANG, None), "io")); return lotus(c, (0, 0, "l"), (B, 0, "l"), (2.05, 1.12, "o"), (2.6, 1, "io"))
+    arms(c, (0, (HANG, None), "io"), (0.9, (clutch, None), "io"), (B, (clutch, None), "io"), (1.85, (wide, None), "o"), (2.9, (wide, None), "io"), (3.6, (HANG, None), "io")); return lotus(c, (0, 0, "l"), (B, 0, "l"), (2.05, 1.12, "o"), (2.6, 1, "io")) if leaves else c
+
+# ---------------------------------------------------------------- how she fights. The blow of every clip falls on the tick the script says (WU): what is before it is there to be read
+BACK = (HANG, None)
+def still(L, loop=False):
+    """What she carries herself like when she is about to: the same as at the end of every clip."""
+    c = Clip(L, loop); c.key("spine", (0, (5, 0, 0))); c.key("neck", (0, (9, 0, 5))); c.key("head", (0, (7, 0, 9))); return c
+def add(c, ch, *ks):
+    """Moves told from her own bearing: (t, turn, ease), nothing at either end."""
+    return c.key(ch, (0, (0, 0, 0)), *ks, *(() if ks[-1][0] >= c.L else ((c.L, (0, 0, 0)),)))
+def walk():
+    """The bell swings from side to side and she is carried after it, a tick late."""
+    c = still(1.6, True); c.wave("body.p", (0, 0.5, 0), 2); c.wave("body", (0, 5, 0), 1, (0, 0.1, 0)); c.wave("bell", (3, 0, 8), 1, (0.2, 0, 0)); c.key("body", (0, (9, 0, 0))); c.wave("spine", (0, 4, 5), 1, (0, 0.3, 0.42)); c.wave("chest", (2, 3, 3), 1, (0.1, 0.4, 0.5)); c.wave("head", (3, 0, 4), 1, (0, 0, 0.6)); arms(c, (0, (HANG, None), "io")); [c.wave(f"arm_{s}", (12, 0, 4), 1, p) for s, p in (("r", 0.1), ("l", 0.6))]; [c.wave(f"fore_{s}", (10, 0, 0), 1, p) for s, p in (("r", 0.25), ("l", 0.75))]; return c
+def sleeve(s, wu, L=1.5):
+    """One long swing of the arm: wound up behind the shoulder, held, let go through the whole of her; s: -1 her right."""
+    c = still(L); H = wu; tw = 46 * s; wind = ((-62, -104, 0), 62, (24, 0), 0.75); cut = ((-86, -8, 0), 6, (-28, 0), 0.0); past = ((-74, 46, 0), 22, (-10, 0), 0.0)
+    g = (lambda a: (HANG, a)) if s > 0 else (lambda a: (a, HANG))
+    arms(c, (0, BACK, "io"), (H * 0.62, g(wind), "o"), (H - 0.06, g(wind), "io"), (H + 0.08, g(cut), "i"), (H + 0.26, g(past), "o"), (H + 0.50, g(past), "io"), (L, BACK, "io"))
+    add(c, "body", (H * 0.62, (0, -tw * 0.5, 0), "o"), (H - 0.06, (0, -tw * 0.6, 0)), (H + 0.12, (10, tw * 0.7, 0), "i"), (H + 0.5, (6, tw * 0.8, 0), "o")); add(c, "spine", (H * 0.62, (-8, -tw * 0.7, 6 * s), "o"), (H - 0.06, (-10, -tw * 0.8, 7 * s)), (H + 0.10, (16, tw * 0.8, -5 * s), "i"), (H + 0.5, (12, tw * 0.7, 0), "o"))
+    add(c, "head", (H * 0.6, (4, tw * 0.8, -12 * s), "o"), (H - 0.05, (4, tw, -12 * s)), (H + 0.14, (8, -tw * 0.5, 6 * s), "i"), (H + 0.5, (0, -tw * 0.4, 0))); add(c, "bell", (H * 0.62, (0, 0, 11 * s), "o"), (H + 0.10, (-8, 0, -14 * s), "i"), (H + 0.4, (4, 0, 8 * s)), (H + 0.7, (0, 0, -4 * s))); add(c, "body.p", (H * 0.6, (0, 0.8, 1.5), "o"), (H + 0.10, (0, -0.6, -4), "i"), (H + 0.5, (0, 0, -3))); return c
+def held_toll(): return toll(0.9)
+def beckon():
+    """Both arms over her shoulder, as one who hauls a rope; she leans out of the way of it and flings them down the line."""
+    c = still(2.2); H = 1.1; pull = ((-150, -20, 0), 74, (20, 0), 0.9); fling = ((-84, 6, 0), 4, (-20, 0), 0.0); arms(c, (0, BACK, "io"), (0.45, (((-96, 8, 0), 10, (0, 0), 0.0), None), "o"), (0.95, (pull, None), "io"), (H, (fling, None), "i"), (1.5, (fling, None), "io"), (2.2, BACK, "io"))
+    add(c, "spine", (0.45, (14, 0, 0), "o"), (0.95, (-26, -14, 0)), (H + 0.02, (24, 8, 0), "i"), (1.5, (18, 6, 0))); add(c, "body", (0.45, (4, 0, 0)), (0.95, (-10, 0, 10)), (H, (12, 0, 8), "i"), (1.5, (8, 0, 4))); add(c, "neck", (0.95, (-18, 0, 0)), (H + 0.05, (6, 0, 0), "i"), (1.5, (0, 0, 0))); add(c, "bell", (0.95, (14, 0, 0)), (H + 0.1, (-14, 0, 0), "i"), (1.45, (8, 0, 0)), (1.75, (-4, 0, 0))); add(c, "jaw", (0.9, (0, 0, 0)), (H, (30, 0, 0), "i"), (1.5, (24, 0, 0)), (1.8, (0, 0, 0))); return c
+def scatter():
+    """The papers go up out of her sleeves; her hands stay up and call them down, one beat after another."""
+    c = still(3.0); up = ((-158, -26, 0), 14, (-20, 0), 0.0); lo = ((-138, -30, 0), 34, (14, 0), 0.5); q = [(0.35, (((-30, 22, 0), 88, (30, 0), 0.9), None), "o"), (0.6, (up, None), "o")]
+    for k in range(4): q += [(0.72 + 0.45 * k, (up, None), "io"), (0.86 + 0.45 * k, (lo, None), "i"), (1.05 + 0.45 * k, (up, None), "o")]
+    arms(c, (0, BACK, "io"), *q, (3.0, BACK, "io")); add(c, "spine", (0.35, (20, 0, 0)), (0.6, (-16, 0, 0), "o"), (2.4, (-14, 0, 0))); add(c, "neck", (0.35, (14, 0, 0)), (0.6, (-26, 0, -4), "o"), (2.4, (-24, 0, -4))); add(c, "body.p", (0.35, (0, -1, 0)), (0.6, (0, 2.6, 0), "o"), (2.4, (0, 2.2, 0))); add(c, "bell", (0.35, (6, 0, 0)), (0.7, (-9, 0, 5), "o"), (1.2, (6, 0, -5)), (1.7, (-5, 0, 5)), (2.2, (4, 0, -4))); return c
+def clutch():
+    """She opens her arms to someone she knows, and is on them; what she holds she draws to her brow."""
+    c = still(2.8); H = 1.2; wide = ((-58, -74, 0), 34, (-26, 0), 0.12); shut = ((-78, 26, 0), 46, (20, 0), 0.7); near = ((-96, 30, 0), 92, (26, 0), 0.95); arms(c, (0, BACK, "io"), (0.6, (wide, None), "o"), (H - 0.1, (wide, None), "io"), (H + 0.12, (shut, None), "i"), (1.7, (near, None), "io"), (2.3, (near, None), "io"), (2.8, BACK, "io"))
+    add(c, "body", (0.6, (-8, 0, 0)), (H - 0.1, (-14, 0, 0)), (H + 0.1, (26, 0, 0), "i"), (1.7, (10, 0, 0)), (2.3, (4, 0, 0))); add(c, "spine", (0.6, (-14, 0, 0)), (H - 0.1, (-18, 0, 0)), (H + 0.1, (26, 0, 0), "i"), (1.7, (10, 0, 0)), (2.3, (12, 0, 0))); add(c, "head", (0.7, (-6, 0, -26)), (H - 0.1, (-6, 0, -30)), (H + 0.1, (-26, 0, 0), "i"), (1.7, (22, 0, 10)), (2.3, (24, 0, 10))); add(c, "jaw", (H, (0, 0, 0)), (H + 0.1, (34, 0, 0), "i"), (1.6, (4, 0, 0)), (2.3, (0, 0, 0))); add(c, "bell", (H - 0.1, (14, 0, 0)), (H + 0.15, (-18, 0, 0), "i"), (1.7, (6, 0, 0)), (2.1, (-4, 0, 0))); return c
+def ram():
+    """The bell is swung back under her till its mouth looks at you, stands there longer than it should - and comes."""
+    c = still(2.4); H = 1.2; brace = ((-20, -58, 0), 24, (-34, 0), 0.1); arms(c, (0, BACK, "io"), (0.7, (brace, None), "o"), (H, (brace, None), "io"), (H + 0.12, (((28, -46, 0), 12, (-20, 0), 0.0), None), "i"), (1.8, (brace, None), "io"), (2.4, BACK, "io"))
+    add(c, "bell", (0.5, (-26, 0, 0)), (0.85, (48, 0, 0), "io"), (H - 0.06, (56, 0, 0)), (H + 0.14, (-52, 0, 0), "i"), (H + 0.38, (-60, 0, 0), "o"), (1.95, (18, 0, 0)), (2.2, (-7, 0, 0))); add(c, "body", (0.5, (8, 0, 0)), (0.85, (-20, 0, 0)), (H - 0.06, (-24, 0, 0)), (H + 0.14, (18, 0, 0), "i"), (1.7, (10, 0, 0))); add(c, "body.p", (0.85, (0, 1.6, 4)), (H - 0.06, (0, 2.0, 5)), (H + 0.12, (0, 1.4, -5), "i"), (1.7, (0, 0.4, -2)))
+    add(c, "spine", (0.85, (24, 0, 0)), (H, (28, 0, 0)), (H + 0.14, (-22, 0, 0), "i"), (1.8, (10, 0, 0))); add(c, "head", (0.85, (-8, 0, -14)), (H, (-8, 0, -14)), (H + 0.14, (-14, 0, 0), "i"), (1.8, (0, 0, 0))); return c
+def whirl():
+    """She winds herself like a top, and lets go: sleeves, ropes and papers all stand out."""
+    c = still(1.7); H = 0.55; wrap = ((-50, 50, 0), 96, (10, 0), 0.8); out = ((-20, -92, 0), 6, (-10, 0), 0.0); arms(c, (0, BACK, "io"), (0.4, (wrap, None), "o"), (H - 0.05, (wrap, None), "io"), (H + 0.12, (out, None), "o"), (1.05, (out, None), "io"), (1.7, BACK, "io"))
+    c.key("body", (0, (0, 0, 0)), (0.4, (0, -58, 0), "o"), (H - 0.05, (0, -64, 0)), (H + 0.20, (0, 180, 0), "i"), (1.05, (0, 360, 0), "o"), (1.7, (0, 360, 0))); add(c, "body.p", (0.4, (0, -1.6, 0)), (H + 0.15, (0, 2.0, 0), "o"), (1.05, (0, 1, 0))); add(c, "spine", (0.4, (12, -22, 0)), (H + 0.2, (-6, 14, 0), "i"), (1.05, (0, 0, 0))); return c
+def snap():
+    """(when it is open) The leaves shut over her like a bud. A breath. They burst."""
+    c = still(2.4); H = 1.3; hug = ((-70, 44, 0), 118, (20, 0), 0.9); wide = ((-24, -108, 0), 14, (-30, 0), 0.0); arms(c, (0, BACK, "io"), (0.55, (hug, None), "io"), (H, (hug, None), "io"), (H + 0.12, (wide, None), "o"), (1.8, (wide, None), "io"), (2.4, BACK, "io"))
+    [add(c, q, (0.55, (0, -8, 0)), (H - 0.1, (0, -10, 0)), (H + 0.1, (0, 1.5, 0), "o"), (1.8, (0, 0.6, 0))) for q in ("waist.p", "heart.p")]; add(c, "spine", (0.55, (28, 0, 0)), (H, (36, 0, 0)), (H + 0.12, (-20, 0, 0), "o"), (1.8, (-12, 0, 0))); add(c, "neck", (0.55, (24, 0, 0)), (H, (28, 0, 0)), (H + 0.12, (-24, 0, 0), "o"), (1.8, (-14, 0, 0))); add(c, "jaw", (H, (0, 0, 0)), (H + 0.12, (34, 0, 0), "o"), (1.7, (24, 0, 0)), (2.0, (0, 0, 0))); r = np.random.default_rng(2); c.key("bell", (0, (0, 0, 0)), (0.7, (0, 0, 0)), *[(0.75 + 0.07 * i, tuple(r.uniform(-1, 1, 3) * (1 + i * 0.5)), "l") for i in range(8)], (H + 0.05, (0, 0, 0)), (2.4, (0, 0, 0)))
+    return lotus(c, (0, 0, "l"), (0.5, -0.97, "io"), (H, -1.0, "l"), (H + 0.16, 0.16, "o"), (H + 0.45, 0, "io"))      # (told from the open leaves: -1 is shut)
+def call():
+    """The last of her: she rises to the mouth of the great bell, and with each toll of it is thrown."""
+    c = still(7.4); up = ((-164, -22, 0), 10, (-24, 0), 0.0); hit = ((-150, -60, 0), 40, (20, 0), 0.6); q = [(1.3, (up, None), "o")]; sp = [(1.3, (-18, 0, 0), "o")]; bp = [(1.3, (0, 9, 0), "io")]; hd = [(1.3, (-34, 0, 0), "o")]
+    for k, h in enumerate((1.8, 2.9, 4.0, 5.1)): g = 1 if k % 2 else -1; q += [(h - 0.1, (up, None), "io"), (h + 0.08, (hit, None), "i"), (h + 0.6, (up, None), "io")]; sp += [(h - 0.05, (-20, 0, 0), "io"), (h + 0.10, (16, 0, 14 * g), "i"), (h + 0.6, (-18, 0, 0), "io")]; hd += [(h - 0.05, (-34, 0, 0), "io"), (h + 0.12, (-6, 0, 24 * g), "i"), (h + 0.6, (-34, 0, 0), "io")]; bp += [(h, (0, 9.6, 0), "io"), (h + 0.12, (0, 7.2, 0), "i"), (h + 0.5, (0, 9, 0), "io")]
+    arms(c, (0, BACK, "io"), *q, (6.2, (((-10, -30, 0), 20, (-30, 0), 0.1), None), "io"), (7.4, BACK, "io")); add(c, "spine", *sp, (6.2, (34, 0, 0))); add(c, "head", *hd, (6.2, (24, 0, 0))); add(c, "body.p", *bp, (6.0, (0, -1, 0), "i"), (6.8, (0, -0.6, 0))); add(c, "jaw", (1.3, (22, 0, 0)), (5.6, (26, 0, 0)), (6.2, (4, 0, 0))); return c
+def loose(c, t0, t1):
+    """Her hair falls forward over her face, straight down."""
+    for i in range(11): [add(c, f"hair{i}_{j}", (t0, (0, 0, 0)), (t1, (a * 1.12, 0, 0), "i"), (t1 + 0.35, (a * 0.92, 0, 0)), (c.L, (a, 0, 0))) for j, a in enumerate((-46, -14, -8, -4, 4, 4))]
+def down():
+    """Her stance is gone: she hangs over the brink of the bell by the waist, and it rolls under her. (Held for as long as it lasts.)"""
+    c = still(4.0); limp = ((-104, -6, 0), 14, (24, 0), 0.2); arms(c, (0, BACK, "io"), (0.16, (((-40, -70, 0), 20, (-40, 0), 0.0), None), "o"), (0.55, (limp, None), "io"), (4.0, (limp, None), "io")); add(c, "spine", (0.14, (-28, 0, 10), "o"), (0.55, (62, 0, 8), "i"), (0.7, (54, 0, 8)), (4.0, (58, 0, 7))); add(c, "chest", (0.14, (-10, 0, 0)), (0.6, (26, 0, 0), "i"), (2.2, (20, 0, 0)), (4.0, (24, 0, 0))); add(c, "head", (0.14, (-24, 0, 20), "o"), (0.62, (30, 0, -12), "i"), (4.0, (26, 0, -12)))
+    add(c, "bell", (0.14, (-20, 0, -10), "o"), (0.55, (15, 0, 12), "i"), (1.2, (11, 0, 5)), (2.0, (14, 0, 11)), (3.0, (11, 0, 6)), (4.0, (13, 0, 9))); add(c, "body.p", (0.14, (0, 1.5, 3), "o"), (0.5, (0, -0.8, 0), "i"), (4.0, (0, -0.8, 0))); loose(c, 0.25, 0.7); return c
+def death():
+    """She looks up, as at someone calling; and folds, and the bell with nobody in it settles."""
+    c = still(3.0); out = ((-86, -12, 0), 10, (-10, 0), 0.0); limp = ((-60, 0, 0), 30, (30, 0), 0.4); arms(c, (0, BACK, "io"), (0.9, (out, HANG), "io"), (1.5, (out, HANG), "io"), (2.3, (limp, None), "i"), (3.0, (limp, None), "io")); add(c, "neck", (0.8, (-30, 0, 0)), (1.5, (-34, 0, 0)), (2.3, (20, 0, 0), "i"), (3.0, (24, 0, 0))); add(c, "spine", (0.8, (-10, 0, 0)), (1.5, (-12, 0, 0)), (2.4, (70, 0, 12), "i"), (3.0, (66, 0, 12))); [add(c, q, (1.5, (0, 0.8, 0)), (2.4, (0, -7, 0), "i"), (3.0, (0, -7, 0))) for q in ("waist.p", "heart.p")]; loose(c, 1.7, 2.5); add(c, "bell", (1.5, (0, 0, 0)), (2.2, (0, 0, 16), "io"), (2.5, (0, 0, -7)), (2.75, (0, 0, 3)), (3.0, (0, 0, 0))); return c
+def unfold():
+    c = Clip(3.6); return lotus(c, (0, 0, "l"), (1.45, 0, "l"), (2.05, 1.12, "o"), (2.6, 1, "io"))
+def breathe():
+    c = Clip(6.0, True); lotus(c, (0, 1, "l")); [c.wave(f"st{k}a", (2.6, 0, 0), 1, k / N) for k in range(N)]; return c
+# state of the body -> its clip; and the tick its blow falls on (arcania/add/bp/scripts/boss2_defs_05.js keeps the same)
+CLIPS = {"idle": idle, "walk": walk, "glide": walk, "strike": lambda: sleeve(-1, 0.75), "strike2": lambda: sleeve(1, 0.5), "slam": toll, "slam2": held_toll, "cast": scatter, "log": beckon, "reach": clutch, "ram": ram, "spin": whirl, "snap": snap, "roar": call, "enrage": lambda: bloom(False), "down": down, "death": death, "unfold": unfold, "breathe": breathe}
+HOLD = {"down", "death", "unfold", "roar", "reach", "enrage"}
+WU = {"strike": 15, "strike2": 10, "slam": 20, "slam2": 38, "log": 22, "reach": 24, "ram": 24, "spin": 11, "snap": 26}
+def write(rp, bp):
+    """In place of the old one, in the Line Age packs."""
+    save = lambda o, *p: json.dump(o, open(os.path.join(*p), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":")); load = lambda *p: json.load(open(os.path.join(*p), encoding="utf-8")); K_ = "db_temple"; R = model(); chains = [ch for ch in CHAINS]; an = {}
+    save(R.build("geometry.rpg." + K_, os.path.join(rp, "textures", "entity", "dboss", K_ + ".png"), (14, 9)), rp, "models", "entity", K_ + ".geo.json")
+    for n, f in CLIPS.items():
+        c = f(); c = c if n in ("unfold", "breathe") else c.sway(R, chains); j = c.json(1.8)
+        if n in HOLD: j["loop"] = "hold_on_last_frame"
+        an[f"animation.rpg.{K_}.{n}"] = j
+    save({"format_version": "1.8.0", "animations": an}, rp, "animations", K_ + ".animation.json"); e = load(rp, "entity", K_ + ".entity.json"); d = e["minecraft:client_entity"]["description"]; bar = d["animations"]["rpg_hpbar"]
+    d["animations"] = {**{n: f"animation.rpg.{K_}.{n}" for n in CLIPS}, "act": f"controller.animation.rpg.{K_}.act", "leaves": f"controller.animation.rpg.{K_}.leaves", "rpg_hpbar": bar}; s = d["scripts"]; s["animate"] = ["act", "leaves", "rpg_hpbar"]; ph = "query.property('rpg:phase')"
+    s["initialize"] = [x for x in s.get("initialize", [])] + [f"variable.broken = {ph} == 1 ? 9 : 0;"]; s["pre_animation"] = s.get("pre_animation", []) + [f"variable.broken = {ph} == 1 ? variable.broken + math.min(query.delta_time, 0.1) : 0;"]
+    d["render_controllers"] = [f"controller.render.rpg.{K_}"] + [x for x in d["render_controllers"] if x != "controller.render.rpg_dboss"]; save(e, rp, "entity", K_ + ".entity.json")
+    save({"format_version": "1.8.0", "render_controllers": {f"controller.render.rpg.{K_}": {"geometry": "Geometry.default", "materials": [{"*": "Material.default"}], "textures": ["Texture.default"], "part_visibility": [{"*": True}, {"p1_*": "variable.broken < 1.45"}, {"p2_*": "variable.broken >= 1.45"}]}}}, rp, "render_controllers", K_ + ".render_controllers.json")
+    P = "query.property('rpg:attack_state')"; acts = [n for n in CLIPS if n not in ("idle", "walk", "death", "unfold", "breathe")]; off = f"{P} == 'idle'"; st = {"idle": {"animations": ["idle"], "blend_transition": 0.22, "transitions": [{"dead": "!query.is_alive"}] + [{n: f"{P} == '{n}'"} for n in acts] + [{"walk": "query.modified_move_speed > 0.05"}]}, "walk": {"animations": ["walk"], "blend_transition": 0.22, "transitions": [{"dead": "!query.is_alive"}] + [{n: f"{P} == '{n}'"} for n in acts] + [{"idle": "query.modified_move_speed <= 0.05"}]}, "dead": {"animations": ["death"]}}
+    for n in acts: st[n] = {"animations": [n], "blend_transition": 0.12, "transitions": [{"dead": "!query.is_alive"}, {"idle": off}] + [{m: f"{P} == '{m}'"} for m in acts if m != n]}
+    save({"format_version": "1.10.0", "animation_controllers": {f"controller.animation.rpg.{K_}.act": {"initial_state": "idle", "states": st}, f"controller.animation.rpg.{K_}.leaves": {"initial_state": "shut", "states": {"shut": {"transitions": [{"open": "variable.broken > 3.4"}, {"opening": "variable.broken > 0"}]}, "opening": {"animations": ["unfold"], "transitions": [{"shut": "variable.broken <= 0"}, {"open": "variable.broken > 3.6"}], "blend_transition": 0.3}, "open": {"animations": ["breathe"], "transitions": [{"shut": "variable.broken <= 0"}]}}}}}, rp, "animation_controllers", K_ + ".animation_controllers.json")
+    b = load(bp, "entities", K_ + ".json"); q = b["minecraft:entity"]; q["description"]["properties"]["rpg:attack_state"]["values"] = ["idle"] + acts; q["components"]["minecraft:collision_box"] = {"width": 1.7, "height": 3.9}; save(b, bp, "entities", K_ + ".json"); return len(R.bones), R.count, len(CLIPS)
 if __name__ == "__main__":
     import geoview as G
     out = sys.argv[1]; R = model(); g = R.build("geometry.rpg.db_temple", out + "/hr.png", (14, 9))["minecraft:geometry"][0]; print(len(R.bones), "bones", R.count, "cubes", round(R.used, 2), "of the texture"); im = Image.open(out + "/hr.png")

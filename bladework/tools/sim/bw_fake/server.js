@@ -1,7 +1,8 @@
 // Minimal stand-in for the game API, enough to drive the combat scripts.
 const sig = () => { const subs = []; return { subscribe: f => subs.push(f), fire: e => subs.forEach(f => f(e)) }; };
-export class MolangVariableMap { setFloat(){} setColorRGBA(){} setVector3(){} }
+export class MolangVariableMap { _f = {}; setFloat(k, v) { this._f[k] = v; } setColorRGB(k, c) { this._f[k] = c; } setColorRGBA(k, c) { this._f[k] = c; } setVector3(k, v) { this._f[k] = v; } }
 export const EquipmentSlot = { Mainhand: "Mainhand", Offhand: "Offhand" };
+export const InputPermissionCategory = { Camera: 1, Movement: 2, Jump: 6 };
 export const EntityDamageCause = new Proxy({}, { get: (_, k) => k });
 export class ItemStack { constructor(typeId, amount) { this.typeId = typeId; this.amount = amount; } getComponent() { return undefined; } }
 const timers = []; const intervals = [];
