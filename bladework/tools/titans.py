@@ -71,7 +71,7 @@ class Rig:
             # Bedrock's box UV counts whole texels (it floors each size), so a cube with a fractional or sub-2 side would sample outside its
             # patch: those get a per-face UV instead, which maps any number of texels (never fewer than 2) onto a face of any size.
             c["box"] = self.density == 1 and all(v >= 2 and abs(v - round(v)) < 1e-6 for v in c["s"])
-            c["px"] = tuple(int(round(v)) if c["box"] else max(2, int(round(v * self.density))) for v in c["s"])
+            c["px"] = tuple(int(round(v)) if c["box"] else max(2, int(round(v * (c.get("den") or self.density)))) for v in c["s"])
         cx = cy = shelf = 0
         for k in sorted(range(len(items)), key=lambda k: -(items[k]["px"][1] + items[k]["px"][2])):          # packed in shelves, tallest first
             c = items[k]; sx, sy, sz = c["px"]; w, h = 2 * (sx + sz), sz + sy

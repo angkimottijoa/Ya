@@ -20,8 +20,12 @@ def hsh(w, h, s): return np.array([[_hash(x, y, s) for x in range(w)] for y in r
 @style
 def hair(w, h, f, base, seed, g):
     """Locks running down, each its own tone, a sheen across them, thinning to nothing at the tip."""
-    r = np.array([_hash(x, f, seed) for x in range(w)]); y = np.linspace(g[0], g[1], h)[:, None]; v = 0.72 + 0.55 * r[None] ** 2 + 0.30 * np.exp(-((y - 0.22) / 0.10) ** 2) * (r[None] > 0.35); c = np.asarray(base, float) * v[..., None] + A(6, 8, 16) * (v[..., None] - 0.7).clip(0) * 2
+    r = np.array([_hash(x, f, seed) for x in range(w)]); y = np.linspace(g[0], g[1], h)[:, None]; v = 0.72 + 0.55 * r[None] ** 2 + 0.30 * np.exp(-((y - 0.22) / 0.10) ** 2) * (r[None] > 0.35); c = np.asarray(base, float) * v[..., None] + A(6, 8, 16) * (v[..., None] - 0.7).clip(0) * 2; c = c * (0.74 if f >= 4 else 1)
     a = np.full((h, w), 255); a[(y > 0.86) & (np.array([[_hash(x, yy, seed) for x in range(w)] for yy in range(h)]) < (y - 0.86) * 5)] = 0; return c, a
+@style
+def sheer(w, h, f, base, seed, g):
+    """Fine cloth over a leg: the light down the middle of it, darker where it turns away."""
+    x = np.linspace(-1, 1, w)[None]; y = np.linspace(g[0], g[1], h)[:, None]; k = np.exp(-((x + 0.15) / 0.42) ** 2) * (0.85 + 0.15 * np.cos(y * 6)); return mix(np.asarray(base, float) * (0.80 * np.ones((h, w))[..., None]), np.asarray(base, float) * 1.12 + 26, k * 0.62), None
 @style
 def silk(w, h, f, base, seed, g):
     """Folds: soft light and dark running down, and darker toward the hem."""
@@ -45,8 +49,8 @@ def paper(w, h, f, base, seed, g):
 class Rig(TT.Rig):
     def __init__(s, name, tex, pal, density=2): super().__init__(name, tex, pal, density); s.dy = 0.0      # (dy: how much higher all that follows is set)
     def bone(s, n, parent, pivot, bind=(0, 0, 0)): return super().bone(n, parent, (pivot[0], pivot[1] + s.dy, pivot[2]), bind)
-    def cube(s, bone, origin, size, kind, rot=None, pivot=None, inflate=0.0, grad=None, art=None):
-        up = lambda p: (p[0], p[1] + s.dy, p[2]); super().cube(bone, up(origin), tuple(size), kind, None if rot is None else tuple(rot), None if pivot is None else up(pivot), inflate, grad); s.bones[bone]["cubes"][-1]["art"] = art
+    def cube(s, bone, origin, size, kind, rot=None, pivot=None, inflate=0.0, grad=None, art=None, den=None):
+        up = lambda p: (p[0], p[1] + s.dy, p[2]); super().cube(bone, up(origin), tuple(size), kind, None if rot is None else tuple(rot), None if pivot is None else up(pivot), inflate, grad); s.bones[bone]["cubes"][-1].update(art=art, den=den)      # (den: a picture finer than the rest, for a face)
     def build(s, ident, path, bounds=(12, 10)):
         old = TT.paint; n = [0]; items = [c for b in s.bones.values() for c in b["cubes"]]
         def paint(img, cx, cy, sx, sy, sz, kind, pal, rnd, ao=None, grad=None, res=1):
