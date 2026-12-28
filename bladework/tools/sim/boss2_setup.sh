@@ -10,7 +10,7 @@ cp "$HERE/boss2_fake/server.mjs" "$D/node_modules/@minecraft/server/index.mjs"
 rm -f "$D"/scripts/boss2*.js
 cp "$HERE/boss2_fake/bosses.mjs" "$D/scripts/bosses.js"
 cp "$ORIG/levels.js" "$D/scripts/"; cp "$ORIG/dboss_table.js" "$D/"
-if [ -n "$DEFS" ]; then cp "$ADD/boss2.js" "$ADD/boss2_kit.js" "$ADD/$DEFS" "$D/scripts/"; else cp "$ADD"/boss2*.js "$D/scripts/"; fi   # DEFS=boss2_defs_02.js: only that definition file
+if [ -n "$DEFS" ]; then cp "$ADD/boss2.js" "$ADD/boss2_kit.js" "$ADD/boss2_fx.js" "$ADD/$DEFS" "$D/scripts/"; else cp "$ADD"/boss2*.js "$D/scripts/"; fi   # DEFS=boss2_defs_02.js: only that definition file
 cp "$HERE/boss2_engine.mjs" "$HERE/boss2_smoke.mjs" "$D/"
 cd "$D"
 if [ $# -eq 0 ] && [ -z "$DEFS" ]; then node boss2_engine.mjs | grep -v "^ok" ; fi
