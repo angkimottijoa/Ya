@@ -146,7 +146,7 @@ defineBoss2("db_chaos_throne", {
   combos: { 1: [{ seq: choose, w: 1 }], 2: [{ seq: choose, w: 1 }], 3: [{ seq: choose, w: 1 }] },
   reactions: talk({ guard: (c, b) => (broken(b, 2) ? ["SPIN"] : ["SMASH"]), behind: ["STAMP"], flee: (c, b) => (broken(b, 1) ? ["NEAR"] : ["LANCE"]), far: ["NEAR"] }),
   tick(c, b) { if (b.vars.face === undefined) { heal(c, b); wear(c, b, 0); } },
-  onHurt(c, b, by, lvl) { if (holdUlt(b)) return 0; const id = b.cur?.id; if (id === "TURN" && b.mode === "act") { b.vars.crack = (b.vars.crack ?? 0) + (lvl >= 3 ? 3 : 1); sound(c.dim, c.boss.location, "random.anvil_land", 0.9 + 0.15 * b.vars.crack, 0.9, 32); return 1.2; } return id === "FACELESS" || id === "HOLLOW" || id === "REEL" ? 2 : 1; },
+  onHurt(c, b, by, dmg, lvl) { if (holdUlt(b)) return 0; const id = b.cur?.id; if (id === "TURN" && b.mode === "act") { b.vars.crack = (b.vars.crack ?? 0) + (lvl >= 3 ? 3 : 1); sound(c.dim, c.boss.location, "random.anvil_land", 0.9 + 0.15 * b.vars.crack, 0.9, 32); return 1.2; } return id === "FACELESS" || id === "HOLLOW" || id === "REEL" ? 2 : 1; },
   onDeath(c, b) { for (let i = 0; i < 3; i++) put(c, "hv_visage", { ...c.boss.location, y: c.boss.location.y - 1 + i }, 120 * i, 1.4); },
   onPhase(c, b, to) { const at = { ...c.boss.location }; heal(c, b); b.vars.n = 0; wear(c, b, nextFace(b)); later(to === 2 ? 29 : 20, () => { if (!valid(c.boss)) return; const g = ground(c.dim, at); put(c, `hv_burst_${C}`, g, b.yaw, 1.6); boom(c, g, 0.5, 2.2); sound(c.dim, g, "random.glass", 0.4, 2.4, 48); shake(c.dim, g, 0.9, 0.6, 48); }); },
 });
