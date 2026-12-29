@@ -86,6 +86,8 @@ function isTamed(e) {
   catch { return false; }
 }
 
+/** The add-on's own helpers: names and numbers in the air, people to talk to, a storage chest. Nothing strikes them. (the training dummy and the crates are struck) */
+const NOT_FOES = ["bw_effect", "rpg_fx", "rpg_npc", "npc", "rpg_vchest"];
 /**
  * Foes a blow reaches. `far` (the spear) is the generous version for long weapons: full nominal reach, more height difference, and thrusts that hit along a lane as well as inside their
  * cone - so a foe at the very end of the spear is hit even when the aim is a little off.
@@ -94,7 +96,7 @@ function findTargets(player, hit, far = false, aim = null) {
   const loc = player.location, dir = aim ?? facing(player);
   const cos = Math.cos((hit.arc / 2) * Math.PI / 180);
   let found;
-  try { found = player.dimension.getEntities({ location: loc, maxDistance: hit.range + 9, excludeFamilies: ["bw_effect"] }); } catch { return []; }
+  try { found = player.dimension.getEntities({ location: loc, maxDistance: hit.range + 9, excludeFamilies: NOT_FOES }); } catch { return []; }
   const pvp = pvpAllowed(), out = [];
   for (const e of found) {
     if (e.id === player.id || !alive(e) || !health(e)) continue;
@@ -118,7 +120,7 @@ function findTargets(player, hit, far = false, aim = null) {
 /** Foes around any point (the same rules as a sweep): what elemental effects may touch. */
 function foesNear(player, loc, radius) {
   let found;
-  try { found = player.dimension.getEntities({ location: loc, maxDistance: radius, excludeFamilies: ["bw_effect"] }); } catch { return []; }
+  try { found = player.dimension.getEntities({ location: loc, maxDistance: radius, excludeFamilies: NOT_FOES }); } catch { return []; }
   const pvp = pvpAllowed();
   return found.filter(e => e.id !== player.id && alive(e) && !!health(e) && (e.typeId !== "minecraft:player" || pvp) && !SWEEP_SAFE.has(e.typeId) && !isTamed(e)
     && Math.abs(e.location.y - loc.y) <= 3);
@@ -746,12 +748,11 @@ function v5Motion(player, st, cur, move, t) {
       const f = facing(player);
       if (!e) { knock(player, f, 1.3, 0); return; }                                            // no one there: a plain dash
       const from = { ...player.location }, c = e.location;
-      const D = flat({ x: c.x - from.x, z: c.z - from.z }) ?? f, far = 0.5 + p.beyond;
-      const spot = Math.abs(c.y - from.y) <= 2.5 && clearWay(player.dimension, from, c) ? safeSpot(player.dimension, { x: c.x, y: c.y, z: c.z }, { x: c.x + D.x * far, y: c.y, z: c.z + D.z * far }, 0.8) : null;
-      if (!spot || Math.hypot(c.x - from.x, c.z - from.z) > (p.reach ?? 3.4) + 1) { knock(player, D, 0.8, 0); return; }
-      try { player.teleport(spot, { keepVelocity: false, facingLocation: { x: c.x, y: c.y + 1.2, z: c.z } }); } catch { knock(player, D, 0.8, 0); return; }
+      // up to it in one step, and the view is left alone (it used to be set down behind the foe and turned about: on a screen that is the whole world swinging round)
+      const D = flat({ x: c.x - from.x, z: c.z - from.z }) ?? f, gap = Math.hypot(c.x - from.x, c.z - from.z) - 1.3;
+      if (gap > 0.3) safeKnock(player, D, Math.min(1.4, 0.25 + gap * 0.4), 0);
       cur.passed = e; st.target = e;
-      stream(player.dimension, from, spot);                                                    // a line of fire where they went
+      stream(player.dimension, from, { x: from.x + D.x * Math.max(0.5, gap), y: from.y, z: from.z + D.z * Math.max(0.5, gap) });      // a line of fire where they went
       sfx(player, "bw.el_swish", 0.8, 1.4);
       expose(e, p.open === true ? exposeTicks(e) : p.open, Math.max(0, (cur.dur ?? move.dur) - p.t));       // (it is held from this tick, so it cannot turn after them)       // its back is theirs once the move is over
     });

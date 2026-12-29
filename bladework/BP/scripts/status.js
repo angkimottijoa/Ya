@@ -39,7 +39,18 @@ function hold(entity, ticks) {
   else { effect(entity, "slowness", ticks, 255); effect(entity, "weakness", ticks, 255); }
 }
 
-export function stun(entity, ticks = STUN.TICKS) {
+/** Whether this can be stunned at all: a body with life in it. Not the add-on's own helpers (names and numbers in the air, a person to talk to, a chest), not what is dying already, not a giant or an Arcania boss (those only when their own stance breaks: `broken`). */
+const HELPERS = ["bw_effect", "rpg_fx", "rpg_npc", "npc", "rpg_vchest", "rpg_crate", "rpg_ore"];
+export function stunnable(e, broken = false) {
+  if (!alive(e) || TITANS.has(e.typeId) || (!broken && isRpgBoss(e))) return false;
+  if (isPlayer(e)) return true;
+  const hp = health(e); if (!hp || hp.currentValue <= 0) return false;
+  try { return !HELPERS.some(f => e.matches({ families: [f] })); } catch { return true; }
+}
+const breathing = e => { if (!alive(e)) return false; const hp = health(e); return !!hp && hp.currentValue > 0; };
+
+export function stun(entity, ticks = STUN.TICKS, broken = false) {
+  if (!stunnable(entity, broken)) return;
   const t = now();
   stunned.set(entity.id, { entity, until: t + ticks, pierced: false });
   recent.delete(entity.id);
@@ -55,7 +66,7 @@ export function stun(entity, ticks = STUN.TICKS) {
 /** Adds a blow (and the health it took) to the target's stagger meter. Returns true when this blow stunned it. */
 export function noteDamage(target, amount, extra = 0) {
   const t = now(), id = target.id;
-  if (!alive(target) || isStunned(id) || t < (immune.get(id) ?? -1) || TITANS.has(target.typeId) || isRpgBoss(target)) return false;
+  if (isStunned(id) || t < (immune.get(id) ?? -1) || !stunnable(target)) return false;
   const boss = UNSTOPPABLE.has(target.typeId), max = health(target)?.effectiveMax ?? 20;
   if (!isPlayer(target) && !boss && max < STUN.MOB_MIN_HEALTH) return false;
   const m = recent.get(id) ?? { v: 0, last: t };
@@ -73,7 +84,7 @@ export function stunnedTargetFor(player, pierced = false) {
   let best = null, bestD = 5.5;
   for (const s of stunned.values()) {
     const e = s.entity;
-    if (s.until <= t || s.pierced !== pierced || !alive(e) || e.id === player.id) continue;
+    if (s.until <= t || s.pierced !== pierced || !breathing(e) || e.id === player.id) continue;
     const dx = e.location.x - o.x, dz = e.location.z - o.z, d = Math.hypot(dx, dz);
     if (d > bestD || Math.abs(e.location.y - o.y) > 2.5) continue;
     if (d > 0.8 && (dx * f.x + dz * f.z) / d < 0.5) continue;
@@ -124,7 +135,7 @@ function heartLight(entity, t) {
 export function tickStatus() {
   const t = now();
   for (const [id, s] of stunned) {
-    if (alive(s.entity) && s.until > t) {
+    if (breathing(s.entity) && s.until > t) {                       // (what has died of it is not marked any longer: the light hung in the empty air)
       if (t % 3 === 0) heartLight(s.entity, t);
       continue;
     }

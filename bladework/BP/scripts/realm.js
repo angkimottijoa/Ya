@@ -34,13 +34,24 @@ class Realm {
   take(e, p, back, o) { mark(e, back); if (!put(e, p, o)) { mark(e, null); return false; } this.away.set(e.id, { e, back }); return true; }
   /** Whoever has strayed off the floor of it is set back upon it. */
   keep() { for (const { e } of this.away.values()) if (living(e)) { const l = e.location, d = Math.hypot(l.x - this.mid.x, l.z - this.mid.z); if (l.y < this.mid.y - 1.5 || l.y > this.mid.y + 30 || d > WIDE - 2) { const k = Math.min(1, 12 / (d || 1)); put(e, { x: this.mid.x + (l.x - this.mid.x) * k, y: this.mid.y, z: this.mid.z + (l.z - this.mid.z) * k }); } } }
-  /** All of them back, and what they dropped (to `spill`); then there is nothing there. Once only, whoever asks. */
+  /** What lies about up there (what was slain in it let it fall), set down at `to` - where whoever slew it can take it up. */
+  gather(to) {
+    for (const type of ["minecraft:item", "minecraft:xp_orb"]) try {
+      for (const e of this.dim.getEntities({ type, location: this.mid, maxDistance: 60 })) {
+        const l = e.location; if (l.y < this.q.y - 40 || Math.hypot(l.x - to.x, l.y - to.y, l.z - to.z) < 1.6) continue;
+        const p = { x: to.x, y: to.y + 0.4, z: to.z }; put(e, p); if (type !== "minecraft:item") continue;
+        let at = null; try { at = e.location; } catch { continue; }
+        if (Math.hypot(at.x - p.x, at.y - p.y, at.z - p.z) > 3) try { const it = e.getComponent("minecraft:item").itemStack; this.dim.spawnItem(it, p); e.remove(); } catch { /* it stays as it is */ }      // (one that would not be moved: another just like it, there)
+      }
+    } catch { /* */ }
+  }
+  /** All of them back, and what they dropped (to `spill`, a place or whoever is to have it); then there is nothing there. Once only, whoever asks. */
   home(spill, facing) {
     if (this.shut) return; this.shut = true;
     for (const { e, back } of this.away.values()) try { if (living(e)) put(e, back, facing && e.typeId === "minecraft:player" ? { facingLocation: facing } : undefined); mark(e, null); } catch { /* gone */ }
-    const loose = () => { for (const type of ["minecraft:item", "minecraft:xp_orb"]) try { for (const e of this.dim.getEntities({ type, location: this.mid, maxDistance: 40 })) if (e.location.y > this.q.y - 12) put(e, { x: spill.x, y: spill.y + 0.6, z: spill.z }); } catch { /* */ } };
-    loose(); after(12, loose);                                            // (what the last of them lets fall comes a little after)
-    const lift = n => { try { lay(this.dim, this.q, false); open.delete(this.id); note(); } catch { if (n < 8) after(20, () => lift(n + 1)); } }; after(14, () => lift(0));
+    const where = () => { try { if (spill.location) return living(spill) && spill.dimension.id === this.dim.id ? { ...spill.location } : null; } catch { return null; } return spill; }, last = where() ?? [...this.away.values()].find(o => { try { return o.e.typeId === "minecraft:player"; } catch { return false; } })?.back ?? { ...this.mid };
+    for (const n of [1, 6, 14, 26, 44]) after(n, () => this.gather(where() ?? last));      // (what the last of them lets fall comes a little after: the floor is kept till then)
+    const lift = n => { try { lay(this.dim, this.q, false); open.delete(this.id); note(); } catch { if (n < 8) after(20, () => lift(n + 1)); } }; after(48, () => lift(0));
   }
 }
 /** What a world shut in the middle of it left behind: its floor, and anybody on it. */

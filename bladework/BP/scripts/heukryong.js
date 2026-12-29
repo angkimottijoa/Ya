@@ -134,7 +134,7 @@ export function blackCollapse(player, st, h, base) {
   let reign = 0, crackAt = null, blows = 0, prey = null, fly = null, sat = 0; let struck = false; const STRIKES = 52, loosed = s => { const [a, y, b] = loose(s); return { x: rent.x + (r.x * a - f.x * b) * fit, y: rent.y + y * fit, z: rent.z + (r.z * a - f.z * b) * fit }; };
   const foes = () => [...taken, ...stays].filter(alive), here = () => (mid ? foes() : about());
   const beats = []; for (let t = FIRST, gap = 12; t < STILL; t += Math.max(2, Math.round(gap)), gap *= 0.80) beats.push(t);      // (each sooner after the last)
-  const end = () => { st.domain = null; W?.home(rent, null); D?.remove(); L?.remove(); drop(gate); drop(inner); drop(way); drop(tear); hush(player, false); };
+  const end = () => { st.domain = null; W?.home(player, null); D?.remove(); L?.remove(); drop(gate); drop(inner); drop(way); drop(tear); hush(player, false); };
   /** One of their blows, in there: it finds everything there is, however far; it carries them to whatever is out of reach; it mends them; and to every fourth the dragon answers. */
   const blow = cur => {
     if (!live() || cur.isSkill && cur.move.black) return; const F = foes(), l = player.location, late = Math.min(1, reign / REIGN), heavy = cur.move.heavy || cur.isSkill; blows++;
@@ -153,7 +153,8 @@ export function blackCollapse(player, st, h, base) {
   const rule = () => {
     const F = foes(), left = REIGN - reign; reign++;
     if (reign === 2) { st.domain = { blow }; st.artAt = 0; st.busyUntil = now() + 10; effect(player, "speed", REIGN, 1); effect(player, "jump_boost", REIGN, 1); effect(player, "haste", REIGN, 2); flash(st, "bw.skill.blackdragon_domain", now(), 60); for (const e of F) { effect(e, "slowness", REIGN, 2); if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, 26); } catch { /* gone */ } } }
-    if (W && reign % 5 === 0) W.keep(); if (reign % 60 === 0) motes(dim, "jb", "fall", mid, { n: 26, dur: 3, r: 15, h: 12, v: 0.8, size: 0.26, life: 4 });
+    if (W && reign % 5 === 0) W.keep(); if (W && reign % 10 === 0) W.gather(player.location);      // (what falls in there comes to the one it belongs to)
+    if (reign % 60 === 0) motes(dim, "jb", "fall", mid, { n: 26, dur: 3, r: 15, h: 12, v: 0.8, size: 0.26, life: 4 });
     if (F.length || stays.length) sat = 0; else if (++sat > 24 && left > 44) reign = REIGN - 44;                          // (none left: it does not wait)
     if (reign === 12) { const q = add(crackAt, nrm({ x: mid.x - crackAt.x, y: 0, z: mid.z - crackAt.z }), 0.5); L = new Stream(dim, "bw:black_dragon", { ...q, y: mid.y + 5 }, { size: 0.95, joints: 40, joint: 0.5625, dragon: true }); L.banks = 16; L.gape = 0.9; fly = { v: nrm({ x: mid.x - q.x, y: 0.5, z: mid.z - q.z }), s: 1.5, p: { ...q, y: mid.y + 5 } }; sfx(player, "bw.el_roar", 1, 0.42); shake(player, 0.9, 0.5); }
     if (L && fly) {
@@ -239,7 +240,7 @@ export function blackCollapse(player, st, h, base) {
     }
     if (k === HOME - 7) veil(player, LIGHT, 0.25, 0.2, 0.45);
     if (k === HOME) {                                                 // back; and the scar still open
-      W?.home(rent, heart); D?.remove(); D = null; drop(gate); drop(inner); drop(way); try { player.removeEffect("night_vision"); } catch { /* */ } sfx(player, "bw.swing", 1, 0.35);
+      W?.home(player, heart); D?.remove(); D = null; drop(gate); drop(inner); drop(way); try { player.removeEffect("night_vision"); } catch { /* */ } sfx(player, "bw.swing", 1, 0.35);
       for (const e of foes()) if (!UNSTOPPABLE.has(e.typeId)) try { stun(e, SHUTS - HOME - 14); } catch { /* gone */ }
     }
     if (k === HOME + 3) {                                             // and out of it, the dragon

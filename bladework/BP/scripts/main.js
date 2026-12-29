@@ -183,7 +183,7 @@ world.afterEvents.playerLeave.subscribe(ev => { dropState(ev.playerId); paceDrop
 
 system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   const player = ev.sourceEntity;
-  if (ev.id === "bw:groggy" && player && !isPlayer(player) && alive(player)) { stun(player, Math.max(20, Math.min(200, parseInt(ev.message) || 80))); return; }   // an Arcania boss's stance broke: open to an execution
+  if (ev.id === "bw:groggy" && player && !isPlayer(player) && alive(player)) { stun(player, Math.max(20, Math.min(200, parseInt(ev.message) || 80)), true); return; }   // an Arcania boss's stance broke: open to an execution
   if (!isPlayer(player)) return;
   if (ev.id === "bw:menu") openMenu(player);
   else if (ev.id === "bw:parry") onParryKey(player, getState(player), now());                       // a guard asked for from outside (nothing sends it now: sneaking is the key)
