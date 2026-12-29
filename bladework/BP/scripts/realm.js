@@ -50,7 +50,7 @@ class Realm {
     if (this.shut) return; this.shut = true;
     for (const { e, back } of this.away.values()) try { if (living(e)) put(e, back, facing && e.typeId === "minecraft:player" ? { facingLocation: facing } : undefined); mark(e, null); } catch { /* gone */ }
     const where = () => { try { if (spill.location) return living(spill) && spill.dimension.id === this.dim.id ? { ...spill.location } : null; } catch { return null; } return spill; }, last = where() ?? [...this.away.values()].find(o => { try { return o.e.typeId === "minecraft:player"; } catch { return false; } })?.back ?? { ...this.mid };
-    for (const n of [1, 6, 14, 26, 44]) after(n, () => this.gather(where() ?? last));      // (what the last of them lets fall comes a little after: the floor is kept till then)
+    this.gather(last); for (const n of [1, 6, 14, 26, 44]) after(n, () => this.gather(where() ?? last));      // (what the last of them lets fall comes a little after: the floor is kept till then)
     const lift = n => { try { lay(this.dim, this.q, false); open.delete(this.id); note(); } catch { if (n < 8) after(20, () => lift(n + 1)); } }; after(48, () => lift(0));
   }
 }
