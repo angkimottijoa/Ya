@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 54, 0]
-LABEL = "v6.54"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 55, 0]
+LABEL = "v6.55"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -1039,8 +1039,7 @@ def boss(name, en, ko, health, damage, speed, follow, xp, egg, skin, loot, beast
             "minecraft:movement": {"value": speed},
             "minecraft:knockback_resistance": {"value": 0.85 if beast else 0.55},
             "minecraft:follow_range": {"value": follow, "max": follow},
-            "minecraft:boss": {"should_darken_sky": False, "hud_range": 40},
-            "minecraft:nameable": {"always_show": False},
+            "minecraft:nameable": {"always_show": True},
             "minecraft:experience_reward": {"on_death": str(xp)},
             "minecraft:loot": {"table": f"loot_tables/entities/bw_{name}.json"},
             **({} if beast else {"minecraft:equipment": {"table": "loot_tables/entities/bw_duelist_gear.json"}}),
@@ -1093,8 +1092,7 @@ def titan(name, en, ko, rig, anims, health, box, egg, bounds, hide):
             "minecraft:fire_immune": True,
             "minecraft:damage_sensor": {"triggers": [{"cause": c, "deals_damage": "no"} for c in ("fall", "suffocation", "drowning", "lava", "fire", "fire_tick")]
                                         + [{"cause": "projectile", "damage_multiplier": 0.5}]},
-            "minecraft:boss": {"should_darken_sky": False, "hud_range": 48},
-            "minecraft:nameable": {"always_show": False, "allow_name_tag_renaming": False},
+            "minecraft:nameable": {"always_show": True, "allow_name_tag_renaming": False},
             "minecraft:persistent": {},
             "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": False, "is_pushable_by_piston": False}}}})
 
@@ -1176,8 +1174,8 @@ def knight(key, en, ko, health, xp, egg, loot, box, shade=None):
             "components": {
                 "minecraft:type_family": {"family": ["monster", "mob", "bw_duelist", "bw_rival"]}, "minecraft:collision_box": {"width": box[0], "height": box[1]}, "minecraft:health": {"value": 4 if ghost else health, "max": 4 if ghost else health},
                 "minecraft:attack": {"damage": 1}, "minecraft:movement": {"value": 0.3}, "minecraft:knockback_resistance": {"value": 0.7}, "minecraft:follow_range": {"value": 40, "max": 40},
-                **({} if ghost else {"minecraft:boss": {"should_darken_sky": False, "hud_range": 40}, "minecraft:experience_reward": {"on_death": str(xp)}, "minecraft:loot": {"table": f"loot_tables/entities/bw_{name}.json"}, "minecraft:persistent": {}}),
-                "minecraft:nameable": {"always_show": False}, "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": True, "is_pushable_by_piston": True}, "minecraft:jump.static": {}, "minecraft:can_climb": {},
+                **({} if ghost else {"minecraft:experience_reward": {"on_death": str(xp)}, "minecraft:loot": {"table": f"loot_tables/entities/bw_{name}.json"}, "minecraft:persistent": {}}),
+                "minecraft:nameable": {"always_show": not ghost}, "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": True, "is_pushable_by_piston": True}, "minecraft:jump.static": {}, "minecraft:can_climb": {},
                 "minecraft:variable_max_auto_step": {"base_value": 1.0625, "controlled_value": 1.0625, "jump_prevented_value": 0.5625}, "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": "no"}]},
                 "minecraft:navigation.walk": {"can_path_over_water": True, "can_open_doors": True, "avoid_damage_blocks": True}, "minecraft:movement.basic": {}, "minecraft:behavior.float": {"priority": 0}}}})
 knight("serion", "Serion, Knight of the Moon", "월광 기사 세리온", 420, 160, ("#c3cbdc", "#2a3a6c"), [("bw:qi_moon", 1, 1), ("minecraft:diamond", 4, 8), ("minecraft:netherite_scrap", 1, 2)], (0.8, 2.55))

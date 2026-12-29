@@ -9,6 +9,7 @@ echo '{"name":"@minecraft/server","type":"module","main":"index.mjs"}' > "$D/nod
 cp "$HERE/boss2_fake/server.mjs" "$D/node_modules/@minecraft/server/index.mjs"
 rm -f "$D"/scripts/boss2*.js
 cp "$HERE/boss2_fake/bosses.mjs" "$D/scripts/bosses.js"
+echo 'export const data = () => ({ lv: globalThis.__plv ?? 1 });' > "$D/scripts/player.js"   # (whose level: one no higher than the bosss own, unless a test says)
 cp "$ORIG/levels.js" "$D/scripts/"; cp "$ORIG/dboss_table.js" "$D/"
 if [ -n "$DEFS" ]; then cp "$ADD/boss2.js" "$ADD/boss2_kit.js" "$ADD/boss2_fx.js" "$ADD/$DEFS" "$D/scripts/"; else cp "$ADD"/boss2*.js "$D/scripts/"; fi   # DEFS=boss2_defs_02.js: only that definition file
 cp "$HERE/boss2_engine.mjs" "$HERE/boss2_smoke.mjs" "$D/"

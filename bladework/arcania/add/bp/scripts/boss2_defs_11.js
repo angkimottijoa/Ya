@@ -114,6 +114,8 @@ defineBoss2("elf_queen", {
 // ───────── 테라코타 거신 병사 (db_x_desert_13) — 「그의 돌진을 그의 병사들에게 돌려주어라」 ─────────
 // 〈줄 세우기〉: 창 자루로 땅을 찍으면 흙 병사 다섯이 한 줄로 일어나 아홉 초쯤 서서 세 번 함께 찌른다. 그 뒤 그는 옆으로 돌아 돌진한다
 //   줄을 사이에 두고 서 있으면 제 병사들을 들이받고 넘어진다(자세 40, 3초 무방비, 2배)
+// 흙 조각들은 서로 붙어 있지 않다. 〈주먹 날리기〉: 왼 주먹이 열여섯 블록을 날아갔다가 같은 길로 돌아온다
+// 〈흩어지기〉: 스스로 무너져 흙더미가 되고 불씨 같은 심장만 남는다. 1.5초 안에 심장을 두 대(강타 한 번) 치면 짜 맞추지 못한다(자세 25, 2배). 두면 네 머리 위에서 다시 짜인다
 // 2페이즈(60%): 겉흙이 떨어지고 속의 병사들이 드러난다. 찌르기가 세 번 이어지고, 줄이 둘 선다(너의 뒤에도)
 // 3페이즈(30%): 「흙의 진법」 — 네 쪽에서 빈자리 하나 있는 줄이 걸어온다. 빈자리에 서라. 마지막에 그가 땅을 찌른다
 const T = "fired", clay = (c, at, p = 0.7, v = 1.6) => sound(c.dim, at, "dig.stone", p, v, 40), drum = (c, at, p = 0.5, v = 2) => sound(c.dim, at, "note.bd", p, v, 48);
@@ -131,7 +133,7 @@ function march(c, b, live, yaw, off) {
 }
 defineBoss2("db_x_desert_13", {
   ...FORM, phaseAnim: { 3: "rank" }, radius: 1.3, height: 5.8, rest: [12, 9, 6],
-  hints: { RANK: "병사들의 줄을 사이에 두고 서면, 그가 제 병사를 들이받고 넘어집니다", U: "걸어오는 줄에 빈자리가 하나 있습니다" },
+  hints: { HEART: "흩어져 있는 동안 불타는 심장을 치면, 다시 짜이지 못합니다", RANK: "병사들의 줄을 사이에 두고 서면, 그가 제 병사를 들이받고 넘어집니다", U: "걸어오는 줄에 빈자리가 하나 있습니다" },
   moves: {
     ...steps(5),
     STAB1: W("창 한 번", "stab1", 14, { melee: true, link: 3, onAct(c, b, cur) { lunge(c, b, cur, 2.6, 3.8); }, hits: stab(T, 7.4, 1.6, 12) }),
@@ -144,6 +146,16 @@ defineBoss2("db_x_desert_13", {
       hits: [{ t: 0, len: 10, follow: true, shape: ["line", 3.6, 2.4], dmg: 18, kb: 1.6, up: 0.45 }] }),
     RANK: W("줄 세우기", "rank", 16, { link: 3, rec: 14, noTurn: true, onAct(c, b, cur) { const o = c.boss.location, g = gap(c), k = Math.max(2.6, Math.min(6, g * 0.65)); clearRanks(b); boom(c, o, 0.8, 1.4); drum(c, o, 0.5, 2.4); shake(c.dim, o, 0.5, 0.4, 32); rank(c, b, fwd(o, cur.dir, k), b.yaw); if (b.phase > 1) rank(c, b, fwd(o, cur.dir, g + 4), b.yaw + 180); for (const p of combatants(c.dim, o, 20)) hint(c, p, "RANK"); } }),
     STOMP: W("짓밟기", "stomp", 16, { strong: true, melee: true, noTurn: true, link: 5, rec: 20, hits: crater(T, 4.6, 14) }),
+    FIST: W("주먹 날리기", "fist", 14, { strong: true, act: 30, link: 5, rec: 14, noTurn: true, onWu: (c) => clay(c, c.boss.location, 1.1, 1.4), onAct(c, b, cur) {
+      const o = { ...c.boss.location }, d = cur.dir, far = 16, out = (t) => 1.6 + (far - 1.6) * (t <= 12 ? 1 - (1 - t / 12) ** 3 : t <= 17 ? 1 : 1 - Math.min(1, (t - 17) / 11) ** 3), struck = [new Set(), new Set()]; swish(c, o, 0.6); boom(c, o, 1.3, 1);
+      for (let t = 1; t <= 28; t++) later(t, () => { if (!alive(c, b, cur)) return; const a0 = Math.min(out(t - 1), out(t)) - 0.7, a1 = Math.max(out(t - 1), out(t)) + 0.7, back = t > 14 ? 1 : 0; if (t === 12) { const g = ground(c.dim, fwd(o, d, far)); boom(c, g, 1, 1.2); put(c, "hv_burst_fired", g, b.yaw, 0.7); } if (t === 18) swish(c, fwd(o, d, far), 0.9); if (t === 28) clay(c, o, 0.6, 2);
+        for (const p of combatants(c.dim, o, 20)) { if (struck[back].has(p.id)) continue; const x = p.location.x - o.x, z = p.location.z - o.z, a = x * d.x + z * d.z; if (a > a0 && a < a1 && Math.abs(x * d.z - z * d.x) < 1.5 && Math.abs(p.location.y - o.y) < 3.4) { struck[back].add(p.id); strike(c, b, p, back ? 9 : 14, { tell: "white", strong: true, kb: 1.2, up: 0.3, from: fwd(p.location, d, back ? 1 : -1) }); } } }); } }),
+    SCATTER: W("흩어지기", "scatter", 16, { tell: "green", strong: true, noTurn: true, act: 52, link: 6, rec: 18, onWu: (c, b) => { b.vars.heart = 0; clay(c, c.boss.location, 0.7, 2); for (const p of combatants(c.dim, c.boss.location, 14)) hint(c, p, "HEART"); }, onAct(c, b, cur) {
+      const o = { ...c.boss.location }, g = ground(c.dim, o); clay(c, o, 0.5, 2.4); sound(c.dim, o, "random.break", 0.6, 1.8, 40); put(c, "hv_burst_fired", g, b.yaw, 0.9);
+      for (let t = 4; t < 52; t += 4) later(t, () => { if (!alive(c, b, cur) || !b.vars.heart || t > 32) return; if (b.vars.heart >= 2) { put(c, "hv_burst_fired", ground(c.dim, o), b.yaw, 1.2); boom(c, o, 0.8, 1.8); shake(c.dim, o, 0.6, 0.4, 32); fall(c, b, "REEL", 25); } });
+      later(32, () => { if (alive(c, b, cur)) { drum(c, o, 0.6, 2); swish(c, o, 0.5); } });
+      later(39, () => { if (!alive(c, b, cur)) return; aim(c, b); const k = Math.max(0, Math.min(16, gap(c) - 0.6)), to = fwd(c.boss.location, dirOf(b.yaw), k); b.vars.fallAt = { ...to, y: ground(c.dim, c.target?.location ?? c.boss.location).y }; glide(c, b, b.vars.fallAt, 9, 1.2, null, () => b.cur === cur); });
+      later(50, () => { if (!alive(c, b, cur)) return; const q = ground(c.dim, c.boss.location); put(c, "hv_burst_fired", q, b.yaw, 1.4); put(c, "hv_crack_fired", q, b.yaw, 0.9); boom(c, q, 0.6, 2); shake(c.dim, q, 0.8, 0.5, 40); land(c, b, q, 4.4, 17, { tell: "red", kb: 1.4, up: 0.5 }); }); } }),
     TRIP: lies("제 병사에 걸렸다", "down", 68),
     REEL: lies("진이 무너졌다", "down", 72),
     U: { name: "흙의 진법", title: true, tip: "걸어오는 줄의 빈자리에 서세요", tell: "red", strong: true, noTurn: true, armor: true, anim: "roar", wu: 20, lead: 20, act: 128, rec: 14, onWu: (c, b) => { clearRanks(b); b.vars.gaps = []; drum(c, c.boss.location, 0.4, 2.6); }, onRec(c, b) { b.q = [{ m: "REEL" }]; b.until = now() + 2; },
@@ -154,13 +166,13 @@ defineBoss2("db_x_desert_13", {
       } },
   },
   combos: {
-    1: turns(2, ["RANK", "SIDE", "CHARGE"], [{ seq: ["STAB1", "STAB2", "SWEEP"], max: 8, w: 3 }, { seq: ["STAB1", "STAB2"], max: 8, w: 1.6 }, { seq: ["STOMP", "STAB1"], max: 5.5, w: 1.8 }, { seq: ["CHARGE"], min: 7, w: 1.8 }, { seq: ["NEAR", "STAB1", "SWEEP"], min: 7, w: 2 }]),
-    2: turns(2, ["RANK", "SIDE", "CHARGE"], [{ seq: ["TRIPLE", "SWEEP"], max: 8, w: 3 }, { seq: ["STAB1", "STAB2", "STOMP"], max: 8, w: 2 }, { seq: ["STOMP", "TRIPLE"], max: 5.5, w: 2 }, { seq: ["CHARGE", "SWEEP"], min: 7, w: 2 }, { seq: ["NEAR", "TRIPLE"], min: 7, w: 2 }]),
-    3: turns(2, ["RANK", "SIDE", "CHARGE"], [{ seq: ["TRIPLE", "SWEEP", "STOMP"], max: 8, w: 3 }, { seq: ["STAB1", "STAB2", "TRIPLE"], max: 8, w: 2.4 }, { seq: ["STOMP", "TRIPLE"], max: 5.5, w: 2 }, { seq: ["CHARGE", "CHARGE"], min: 7, w: 2 }, { seq: ["NEAR", "TRIPLE", "SWEEP"], min: 7, w: 2 }]),
+    1: turns(2, ["RANK", "SIDE", "CHARGE"], [{ seq: ["STAB1", "STAB2", "SWEEP"], max: 8, w: 3 }, { seq: ["STAB1", "STAB2"], max: 8, w: 1.6 }, { seq: ["STOMP", "STAB1"], max: 5.5, w: 1.8 }, { seq: ["CHARGE"], min: 7, w: 1.6 }, { seq: ["FIST"], min: 5, max: 18, w: 2.4 }, { seq: ["SCATTER"], w: 1.6 }, { seq: ["NEAR", "STAB1", "SWEEP"], min: 7, w: 2 }]),
+    2: turns(2, ["RANK", "SIDE", "CHARGE"], [{ seq: ["TRIPLE", "SWEEP"], max: 8, w: 3 }, { seq: ["STAB1", "STAB2", "STOMP"], max: 8, w: 2 }, { seq: ["STOMP", "TRIPLE"], max: 5.5, w: 2 }, { seq: ["FIST", "CHARGE"], min: 6, max: 18, w: 2.4 }, { seq: ["SWEEP", "SCATTER"], w: 2 }, { seq: ["NEAR", "TRIPLE"], min: 7, w: 2 }]),
+    3: turns(2, ["RANK", "SIDE", "CHARGE"], [{ seq: ["TRIPLE", "SWEEP", "STOMP"], max: 8, w: 3 }, { seq: ["STAB1", "STAB2", "TRIPLE"], max: 8, w: 2.4 }, { seq: ["STOMP", "TRIPLE"], max: 5.5, w: 2 }, { seq: ["CHARGE", "FIST"], min: 6, max: 18, w: 2 }, { seq: ["FIST", "SCATTER"], min: 4, w: 2.4 }, { seq: ["TRIPLE", "SCATTER"], max: 8, w: 1.6 }, { seq: ["NEAR", "TRIPLE", "SWEEP"], min: 7, w: 2 }]),
   },
-  reactions: talk({ guard: ["SWEEP"], behind: ["STOMP"], flee: ["CHARGE"], far: ["NEAR", "STAB1", "STAB2"] }),
+  reactions: talk({ guard: ["SWEEP"], behind: ["STOMP"], flee: ["CHARGE"], far: ["FIST"] }),
   tick(c, b) { sip(c, b, "STAB1", "CHARGE", 7); },
-  onHurt(c, b) { if (holdUlt(b)) return 0; const id = b.cur?.id; return id === "TRIP" || id === "REEL" ? 2 : 1; },
+  onHurt(c, b, by, dmg, lvl) { if (holdUlt(b)) return 0; const id = b.cur?.id; if (id === "SCATTER" && b.mode === "act" && now() - b.cur.act0 < 32) { b.vars.heart = (b.vars.heart ?? 0) + (lvl >= 3 ? 2 : 1); clay(c, c.boss.location, 1.5, 1.4); return 2; } return id === "TRIP" || id === "REEL" ? 2 : 1; },
   onGroggy(c, b) { clearRanks(b); }, onDeath(c, b) { clearRanks(b); },
   onPhase(c, b, to) { const at = { ...c.boss.location }; clearRanks(b); b.vars.turn = 1; if (to !== 2) return; [7, 12, 18, 23].forEach((t) => later(t, () => clay(c, at, 0.8, 1.4))); later(29, () => { if (!valid(c.boss)) return; const g = ground(c.dim, at); clay(c, g, 0.4, 2.6); sound(c.dim, g, "random.break", 0.5, 2.2, 48); put(c, "hv_burst_fired", g, b.yaw, 1.5); shake(c.dim, g, 0.8, 0.5, 40); }); },
 });

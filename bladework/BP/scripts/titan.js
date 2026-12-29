@@ -73,10 +73,11 @@ const rest = mob => { try { mob.playAnimation("animation.bw.none", { blendOutTim
 function face(mob, b, loc = mob.location) {
   try { mob.teleport(loc, { rotation: { x: 0, y: b.yaw }, keepVelocity: false }); } catch { /* unloaded */ }
 }
-/** The stance, shown where the boss bar is: the name and a row of pips. The King's crown shows it too (its thorns break off). */
+/** Over its head: the name, what is left of it, and its stance as a row of pips. The King's crown shows it too (its thorns break off). */
 function gauge(mob, b) {
   const n = 8, k = Math.max(0, Math.min(n, Math.ceil(b.stance / b.need * n)));
-  try { mob.nameTag = `${b.K.name}  ${"◆".repeat(k)}${"◇".repeat(n - k)}`; } catch { /* gone */ }
+  let hp = ""; try { const h = mob.getComponent("minecraft:health"), q = Math.max(0, Math.min(12, Math.ceil(h.currentValue / h.effectiveMax * 12))); hp = `\n§c${"▌".repeat(q)}§8${"▌".repeat(12 - q)}§r`; } catch { /* gone */ }
+  try { mob.nameTag = `${b.K.name}${hp}\n${"◆".repeat(k)}${"◇".repeat(n - k)}`; } catch { /* gone */ }
   if (b.K.key === "king") setProp(mob, "bw:crown", Math.max(0, Math.min(12, Math.ceil(b.stance / b.need * 12))));
 }
 function busy(mob, b, state, ticks, clip) {
@@ -101,7 +102,7 @@ function closeUp(players, ticks, frames) {
   for (const p of players) {
     if (!alive(p)) continue;
     const st = getState(p);
-    if ((st.cine ?? 0) >= 2) continue;
+    if ((st.cine ?? 0) >= 2 || (st.cam ?? 0) === 0) continue;      // (nor for who plays in first person)
     const key = now() + Math.random(); st.titanCam = key; st.camOn = true; st.cineUntil = now() + ticks + 1;
     for (const [at, eye, look, ease] of frames) later(at, () => {
       if (!alive(p) || st.titanCam !== key) return;

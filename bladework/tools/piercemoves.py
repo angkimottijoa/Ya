@@ -1,4 +1,7 @@
 """How the first of 관통 move (tools/pierce.py). A thrust is told by its point: `at` sets the wrist so that whatever is held goes where it is told to. Blows fall on the ticks of WU; arcania/add/bp/scripts/boss2_defs_11.js keeps the same."""
+import math
+import numpy as np
+from bosskit import A
 import heavymoves as HM, flurrymoves as FM, oathmoves as OM
 from heavymoves import P, UP, idle, walk, still_form
 from flurrymoves import shake_
@@ -47,6 +50,65 @@ def t_roar(B):
 def t_enrage(B):
     """He beats on his own chest till it breaks (1.45)."""
     ks = [(0, P())]; f = lambda s: P(by=(0, 8 * s, 0), bp=(0, -3.0, 0), sp=(12, 8 * s, 0), ch=(8, 6 * s, 0), hd=(-4, -8 * s, 0), jw=(14, 0, 0), ar=((-60, 40 if s < 0 else -30, 0), 118, (0, 0), 1.0), al=((-60, 40 if s > 0 else -30, 0), 118, (0, 0), 1.0), fr=(-7, 0, 0), fl=(7, 0, 0)); ks += [(0.35 + 0.27 * i, f((-1) ** i), "i") for i in range(5)]; o = P(bp=(0, 0.4, 1), sp=(-16, 0, 0), ch=(-16, 0, 0), nk=(-6, 0, 0), hd=(-20, 0, 0), jw=(40, 0, 0), ar=((-60, -80, 0), 20, (0, 0), 1.0), al=((-60, -80, 0), 20, (0, 0), 0.2), fr=(-8, 0, 0), fl=(8, 0, 0)); return B.seq(3.4, *ks, (1.54, o, "i"), (2.6, o), (3.4, P()))
+PARTS = ["hips", "spine", "chest", "neck", "head", "clav_r", "clav_l", "arm_r", "arm_l", "fore_r", "fore_l", "hand_r", "hand_l", "thigh_r", "thigh_l", "shin_r", "shin_l", "foot_r", "foot_l"]; NBITS = 12
+def t_fist(B, H):
+    """주먹 날리기. The left arm comes up level (H); what is below the elbow goes on without him - out by H + 0.6, a moment there, and home the way it went (H + 0.85 - H + 1.4)."""
+    a = P(by=(0, 0, 0), bp=(0, -2.4, 3.0), sp=(0, 0, 0), ch=(0, 0, 0), nk=(0, 0, 0), hd=(-4, 0, 0), ar=((-20, -40, 0), 40, (60, 0), 1.0), al=((-78, 0, 0), 60, (0, 0), 1.0), fr=(-9, 0, 0), fl=(8, 0, 0)); b = {**a, "bp": (0, -4.6, -2.6), "al": ((-78, 0, 0), 0, (0, 0), 1.0), "jw": (24, 0, 0), "fl": (13, 0, 0)}; L = H + 2.0
+    c = B.seq(L, (0, P()), (H * 0.6, a, "io"), (H - 0.06, a), (H, b, "i"), (H + 1.45, b), (H + 1.52, {**b, "bp": (0, -3.4, 2.0)}, "o"), (L, P())); c.key("fore_l.p", (0, Z), (H - 0.03, Z), (H + 0.6, (0, -196, 0), "o"), (H + 0.85, (0, -196, 0)), (H + 1.4, Z, "i"), (L, Z)); c.key("fore_l", (0, Z), (H, Z), (H + 0.6, (0, 720, 0), "o"), (H + 0.85, (0, 720, 0)), (H + 1.4, (0, 1440, 0), "i"), (L, (0, 1440, 0), "l")); return c
+SCAT = dict(go=0.8, heap=2.3, up=2.8, back=3.3)                     # (he lets go; the pieces get up; they are over the place; he is whole again, and lands)
+def t_scatter(B, H):
+    """흩어지기. He lets go of himself (H). A heap of pots and a burning heart (to 2.3); then all of it gets up, goes round, and comes together somewhere else (3.3)."""
+    a = P(bp=(0, 1.0, 0), sp=(-6, 0, 0), ch=(-10, 0, 0), hd=(-10, 0, 0), jw=(30, 0, 0), ar=((-60, -80, 0), 10, (0, 0), 1.0), al=((-60, -80, 0), 10, (0, 0), 0.2), fr=(-6, 0, 0), fl=(6, 0, 0)); hit = P(bp=(0, -4.6, 0), sp=(22, 0, 0), ch=(12, 0, 0), nk=(-12, 0, 0), hd=(-14, 0, 0), jw=(34, 0, 0), ar=((-30, -44, 0), 26, (20, 0), 1.0), al=((-30, -44, 0), 26, (0, 0), 0.6), fr=(-8, 0, 0), fl=(9, 0, 0)); return B.seq(4.3, (0, P()), (0.5, a, "io"), (H, a), (2.8, P()), (3.24, a), (3.3, hit, "i"), (3.6, hit), (4.3, P()))
+def loose(c, R, n):
+    """Fired clay, and no string through it: every piece of him hangs a hand's breadth from the next, and each keeps its own time. In 흩어지기, and when he falls, they let go altogether."""
+    from pierce import BITS
+    T = c.T; L = c.L; add = lambda ch, v: c.C.__setitem__(ch, c.C.get(ch, np.zeros((len(T), 3))) + v)
+    if n == "changed": return c
+    if n == "death" or n == "down": k = np.interp(T, [0, 0.35, 0.6], [1, 1, 0.0])
+    elif n == "scatter": k = np.interp(T, [0, 0.8, 0.9, 3.2, 3.3, 3.6], [1, 1.6, 0, 0, 0, 1])
+    else: k = np.ones(len(T))
+    bob = lambda amp, ph, times=1: np.sin(2 * np.pi * (T / L * times - ph))[:, None] * A(*amp); m = max(1, round(L / 4)) if c.loop else L / 4; K = k[:, None]
+    for i, (b, off, amp) in enumerate((("clav_r", (-1.6, 0.6, 0), (0.5, 0.5, 0)), ("clav_l", (1.6, 0.6, 0), (0.5, 0.5, 0)), ("fore_r", (0, -2.2, 0), (0.3, 0.5, 0.3)), ("fore_l", (0, -2.8, 0), (0.4, 0.8, 0.4)), ("hand_r", (0, -1.2, 0), (0, 0.3, 0)), ("hand_l", (0, -1.8, 0), (0.3, 0.6, 0.3)), ("chest", (0, 1.6, 0), (0, 0.5, 0)), ("neck", (0, 1.4, 0), (0, 0.4, 0)), ("head", (0, 2.4, 0), (0.4, 0.8, 0.3)))): add(b + ".p", K * (A(*off) * 1.8 + bob(amp, 0.13 * i, m) * 1.4))
+    for row in range(5): add(f"p1_m{row}f.p", K * (A(0, 0, -2.8) + bob((0, 0.3, 1.1), 0.1 * row, m))); add(f"p1_m{row}b.p", K * (A(0, 0, 1.8) + bob((0, 0.3, 1.0), 0.1 * row + 0.4, m)))
+    for s, q in (("r", -1), ("l", 1)): add(f"p1_shoulder_{s}.p", K * (A(3.0 * q, 3.0, 0) + bob((0.6 * q, 0.9, 0), 0.3, m)))
+    r = np.random.default_rng(5); hit = {"stomp": 0.8, "enrage": 1.45, "rank": 0.8, "charge": 1.0, "fist": 0.7}.get(n)
+    for i in range(NBITS):
+        x, y, z = BITS[i][:3]; p, q = i * 0.17, 1 + i % 2; v = K * bob((1.6, 3.0, 1.6), p, m); w = K * bob((16, 26, 12), p + 0.2, m)
+        if hit: u = np.clip((T - hit) / 0.9, 0, 1); s = np.sin(np.pi * u) * (1 - u) * 2; v = v + s[:, None] * A(x, 12, z) * 0.7; w = w + (360 * (1 - (1 - u) ** 3))[:, None] * A(0, 1, 0) * (T[-1] > hit + 0.9)
+        if n in ("death", "down"): f = np.clip((T - 0.3 - 0.03 * i) / 0.45, 0, 1) ** 2; by = c.C["body.p"][:, 1]; v = v + f[:, None] * A(0, 1, 0) * (3 - y - 0 * by)[:, None]; w = w + f[:, None] * A(70, 0, 40)
+        add(f"bit{i}.p", v); add(f"bit{i}", w)
+    return scatter_(c, R, r) if n == "scatter" else c
+def scatter_(c, R, r):
+    """Each piece on its own way through the world, worked back into the bones: down in a heap round the heart, up, about, and home."""
+    from coil3d import euler
+    from titans import flip
+    T = c.T; n = len(T); go, heap, up, back = (SCAT[k] for k in ("go", "heap", "up", "back")); names = PARTS + [f"bit{i}" for i in range(NBITS)] + ["spear", "heart"]; way = {}; size = {"chest": 9, "hips": 5, "spine": 5, "head": 7, "spear": 2.5, "clav_r": 5, "clav_l": 5}
+    for i, b in enumerate(names):
+        a = 2 * np.pi * (i * 0.618 % 1); d = r.uniform(12, 34); way[b] = (a, d, r.uniform(-1, 1, 3) * A(70, 160, 70), r.uniform(26, 40), r.uniform(14, 92), i * 0.012)
+    way["heart"] = (0, 0, A(0, 0, 0), 0, 44, 0); way["chest"] = (0.4, 9, A(64, 30, 0), 20, 40, 0); way["head"] = (3.3, 20, A(-20, 40, 50), 24, 70, 0.0); way["spear"] = (1.9, 30, A(0, 60, 0), 34, 60, 0)
+    poses = [c.pose(float(t)) for t in T]; F0 = [R.fk(p) for p in poses]; order = [b for b in R.bones if b in names]; out = {b: (np.zeros((n, 3)), np.zeros((n, 3))) for b in order}
+    from titans import _rot
+    for k, t in enumerate(T):
+        if t <= go or t >= back: continue
+        W = dict(); E = {}
+        def world(b):
+            if b in W: return W[b]
+            bb = R.bones[b]; p = flip(bb["pivot"]); M0 = F0[k][b]
+            if b in way:
+                a, d, tw, rd, hy, late = way[b]; P0 = (M0 @ np.append(p, 1))[:3]; u = min(1, max(0, t - go - late) / 0.5); f = u * u; s = size.get(b, 3); heapP = A(math.cos(a) * d, s * 0.5 + (32 + 1.5 * math.sin(7 * t) if b == "heart" else 0), math.sin(a) * d); bounce = 5 * math.sin(math.pi * min(1, max(0, t - go - late - 0.5) / 0.25)) * (b != "heart")
+                g = np.clip((t - heap - late) / (up - heap), 0, 1); g = g * g * (3 - 2 * g); h = np.clip((t - up - 0.1) / (back - up - 0.1), 0, 1) ** 2; th = a + 2 * np.pi * 1.0 * np.clip((t - heap) / (back - heap), 0, 1) ** 1.3; ring = A(math.cos(th) * rd, hy, math.sin(th) * rd)
+                Pw = P0 + (heapP - P0) * A(1 - (1 - u) ** 2, f, 1 - (1 - u) ** 2) + A(0, bounce, 0); Pw = Pw + (ring - Pw) * g; Pw = Pw + (P0 - Pw) * h; q = tw * (f * (1 - h)); Rw = _mat3(_rot(*q)) @ M0[:3, :3]
+                Mp = world(bb["parent"]); Ri = np.linalg.inv(Mp[:3, :3]); loc = Ri @ (Pw - Mp[:3, 3]) - p; ang = euler(Ri @ Rw @ np.eye(3), E.get(b)); E[b] = ang; out[b][0][k] = flip(loc) if True else loc; out[b][1][k] = ang; M = np.eye(4); M[:3, :3] = Rw; M[:3, 3] = Pw - Rw @ p; W[b] = M
+            else:
+                L = np.linalg.inv(F0[k][bb["parent"]]) @ M0 if bb["parent"] else M0; W[b] = (world(bb["parent"]) @ L) if bb["parent"] else M0
+            return W[b]
+        [world(b) for b in order]
+    on = (T > go) & (T < back)
+    for b in order:
+        P, Q = out[b]; Q = np.degrees(np.unwrap(np.radians(Q), axis=0)); o = c.C.get(b + ".p", np.zeros((n, 3))).copy(); o[on] = P[on]; c.C[b + ".p"] = o; q = c.C.get(b, np.zeros((n, 3))).copy(); q[on] = Q[on]; c.C[b] = q
+    return c
+def _mat3(M): return np.asarray(M)[:3, :3]
+LOOSE = {"db_x_desert_13": loose}
 # ---------------------------------------------------------------- 엘프 여왕  (the two arms were worked out so: the bow upright at the end of one, the string at the cheek with the other)
 BOWARM, NOCK, FULL = ((44.5, -120.7, 105.9), 0, (1.6, 0.4), 1.0), ((-47.6, -194.1, 82.1), 4, (83.7, -2.3), 1.0), ((-49.4, -143.7, 87.9), 109.8, (139.6, -11.4), 1.0)
 STAND = dict(by=(0, 64, 0), bp=(0, -1.6, 0.6), sp=(2, 8, 0), ch=(0, 8, 0), nk=(0, -36, 0), hd=(-2, -40, 0), al=BOWARM, fr=(-8, 0, 0), fl=(9, 0, 0))
@@ -83,12 +145,12 @@ def e_enrage(B):
 
 HOLD = {"death", "enrage", "down"}
 WU = {"db_lake": {"stab1": 13, "stab2": 8, "stab3": 16, "sweep": 14, "jet": 20, "geyser": 16, "leap": 20},
-      "db_x_desert_13": {"stab1": 14, "stab2": 9, "sweep": 15, "triple": 15, "charge": 20, "rank": 16, "stomp": 16},
+      "db_x_desert_13": {"stab1": 14, "stab2": 9, "sweep": 15, "triple": 15, "charge": 20, "rank": 16, "stomp": 16, "fist": 14, "scatter": 16},
       "elf_queen": {"shot1": 14, "shot2": 9, "draw": 38, "fan": 16, "whip": 12, "rootshot": 16}}
 def t(k, n): return WU[k][n] / 20
 K_, T_, E_ = "db_lake", "db_x_desert_13", "elf_queen"
 MOVES = {
     "db_lake": {"idle": lambda B: idle(B, 1.0), "walk": lambda B: walk(B, 1.1, 5.4, 2.4, 6.0, 12), "glide": lambda B: walk(B, 0.62, 7.0, 3.0, 5.0, 12), "stab1": lambda B: thrust(B, t(K_, "stab1"), both=False), "stab2": lambda B: thrust(B, t(K_, "stab2"), both=False, deep=0.8), "stab3": lambda B: thrust(B, t(K_, "stab3"), deep=1.2, hold=0.4), "sweep": lambda B: OM.k_cut(B, t(K_, "sweep"), "l"), "jet": lambda B: thrust(B, t(K_, "jet"), deep=1.0, hold=0.7, L=2.4), "geyser": lambda B: plant(B, t(K_, "geyser")), "leap": lambda B: HM.leap(B, t(K_, "leap")), "bow": w_bow, "spill": w_spill, "down": down, "death": HM.death, "roar": w_roar, "enrage": w_enrage, "changed": still_form},
-    "db_x_desert_13": {"idle": lambda B: idle(B, 0.5), "walk": lambda B: walk(B, 1.2, 8.0, 3.2, 1.6, 10), "glide": lambda B: walk(B, 0.72, 9.6, 3.6, 1.6, 10), "stab1": lambda B: thrust(B, t(T_, "stab1")), "stab2": lambda B: thrust(B, t(T_, "stab2"), deep=0.9), "sweep": lambda B: OM.k_cut(B, t(T_, "sweep")), "triple": lambda B: t_triple(B, t(T_, "triple")), "charge": lambda B: ram(B, t(T_, "charge"), 0.5), "rank": lambda B: plant(B, t(T_, "rank")), "stomp": lambda B: HM.stomp(B, t(T_, "stomp")), "down": down, "death": HM.death, "roar": t_roar, "enrage": t_enrage, "changed": still_form},
+    "db_x_desert_13": {"idle": lambda B: idle(B, 0.5), "walk": lambda B: walk(B, 1.2, 8.0, 3.2, 1.6, 10), "glide": lambda B: walk(B, 0.72, 9.6, 3.6, 1.6, 10), "stab1": lambda B: thrust(B, t(T_, "stab1")), "stab2": lambda B: thrust(B, t(T_, "stab2"), deep=0.9), "sweep": lambda B: OM.k_cut(B, t(T_, "sweep")), "triple": lambda B: t_triple(B, t(T_, "triple")), "charge": lambda B: ram(B, t(T_, "charge"), 0.5), "rank": lambda B: plant(B, t(T_, "rank")), "stomp": lambda B: HM.stomp(B, t(T_, "stomp")), "fist": lambda B: t_fist(B, t(T_, "fist")), "scatter": lambda B: t_scatter(B, t(T_, "scatter")), "down": down, "death": HM.death, "roar": t_roar, "enrage": t_enrage, "changed": still_form},
     "elf_queen": {"idle": lambda B: idle(B, 0.6), "walk": lambda B: walk(B, 1.1, 7.0, 2.2, 1.4, 6), "glide": lambda B: walk(B, 0.6, 9.0, 2.6, 1.4, 6), "shot1": lambda B: shot(B, t(E_, "shot1")), "shot2": lambda B: shot(B, t(E_, "shot2"), 0.36), "draw": lambda B: e_draw(B, t(E_, "draw")), "fan": lambda B: e_fan(B, t(E_, "fan")), "whip": lambda B: e_whip(B, t(E_, "whip")), "rootshot": lambda B: e_plant(B, t(E_, "rootshot")), "snap": e_snap, "down": down, "death": HM.death, "roar": e_roar, "enrage": e_enrage, "changed": still_form},
 }

@@ -1,0 +1,12 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "rpg:vchest",
+   "materials": { "default": "entity_alphatest" },
+   "textures": { "default": "textures/entity/rpg_vchest" },
+   "geometry": { "default": "geometry.rpg_vchest" },
+   "enable_attachables": false
+  }
+ }
+}

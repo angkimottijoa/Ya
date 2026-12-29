@@ -40,7 +40,7 @@ def build(out):
     s("sq", press(WOOD, 1), [3, 3, 3, 4]); s("sq_hot", press(RED, 1), [3, 3, 3, 4])
     s("chip", box(12, 12, (46, 30, 25), LINE, (34, 22, 18), shade(WOOD, 1.05)), 3)
     s("row", box(12, 12, PALE, SAND, None, TAN), 3); s("row_hot", box(12, 12, (255, 249, 234), GOLD, None, TAN), 3); o = box(12, 12, (253, 236, 184), GOLD, (255, 246, 214), (232, 198, 120)); s("row_on", o, 3)
-    s("cell", cell(30)); s("cell_hot", ring(cell(30), GOLD)); s("slot_hot", ring(cell(12), GOLD), 2); [s(f"cell_r{k}", cell(30, c)) for k, c in RARE.items()]; s("slot", cell(12), 2); [s(f"slot_r{k}", cell(12, c), 2) for k, c in RARE.items()]; s("cell_on", ring(ring(none(12, 12), (150, 52, 34)), (255, 232, 160), 1), 3)
+    s("cell", cell(30)); s("cell_hot", ring(cell(30), GOLD)); s("slot_hot", ring(cell(12), GOLD), 2); [s(f"cell_r{k}", cell(30, c)) for k, c in RARE.items()]; s("cell_r0", none(4, 4)); s("slot_r0", none(4, 4)); s("slot", cell(12), 2); [s(f"slot_r{k}", cell(12, c), 2) for k, c in RARE.items()]; s("cell_on", ring(ring(none(12, 12), (150, 52, 34)), (255, 232, 160), 1), 3)
     s("hot", cell(12, (60, 40, 32)), 2)
     # a picture on the album's page: white rim, wash of colour, two strips of tape
     s("stage", box(8, 8, TAN, None, None, None, cut=0)); o = box(20, 20, (246, 238, 218), None, cut=0); ring(o, (255, 252, 244)); ring(o, (255, 252, 244), 1); q = none(21, 21); fill(q, (120, 92, 62), 1, 21, 1, 21, .45); q[:20, :20] = o; s("photo", q, [3, 3, 4, 4])

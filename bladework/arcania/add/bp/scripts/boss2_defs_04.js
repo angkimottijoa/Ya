@@ -363,7 +363,6 @@ const burrow = (n) => ({
   },
   onAct(c, b, cur) {
     const boss = c.boss; let pos = { ...boss.location }; cur.ctx.at = pos;
-    try { boss.addEffect("invisibility", n * 3 + 9, { showParticles: false }); } catch {}
     for (let k = 0; k < n; k++) later(k * 3 + 1, () => {
       if (!valid(boss) || b.cur !== cur) return;
       const p = b.fixed && valid(b.fixed) ? b.fixed : c.target, to = p && valid(p) ? p.location : pos;
@@ -373,7 +372,6 @@ const burrow = (n) => ({
     });
     later(n * 3, () => { if (valid(boss) && b.cur === cur) shadow(c, cur.ctx.at, 3, 9, "gold"); });
   },
-  onBreak(c) { try { c.boss.removeEffect("invisibility"); } catch {} },
   hits: [{ t: n * 3 + 9, len: 3, at: "ctx", shape: ["circle", 3], dmg: 13, strong: true, kb: 1.3, up: 0.5, fx: (c, at) => { impact(c, at, 3, "gold", "dig.sand", 0.5); FX.smoke(c.dim, at, "sand", 6, 16); } }],
 });
 /** 모래 폭풍의 그늘: 기둥 셋의 바람 반대편(폭 2.5 · 길이 4) + 여왕 몸 뒤 */

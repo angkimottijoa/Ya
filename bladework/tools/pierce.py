@@ -12,7 +12,7 @@ from bosskit import A, Rig
 from bigbody import Body, blob, round_
 from flurry import aim
 PAL = {**OA.PAL, "kap": ((92, 122, 84), "skin"), "kapD": ((58, 84, 66), "skin"), "kapL": ((190, 188, 136), "skin"), "beak": ((196, 150, 74), "horn2"), "shell": ((94, 78, 54), "rock"), "shellD": ((62, 54, 44), "rock"), "lotus": ((78, 118, 70), "turf2"), "lotusL": ((122, 152, 88), "turf2"), "dish": ((206, 204, 190), "tomb"), "wat": ((58, 104, 140), "tomb"), "watD": ((36, 66, 104), "tomb"), "watL": ((132, 176, 190), "tomb"), "foam": ((232, 232, 218), "tomb"),
-       "clay": ((186, 108, 68), "tomb"), "clayD": ((138, 74, 50), "tomb"), "clayL": ((212, 146, 100), "tomb"), "pigB": ((84, 112, 122), "tomb"), "pigG": ((112, 124, 88), "tomb"), "pigR": ((142, 52, 42), "tomb"), "core": ((92, 44, 34), "tomb"),
+       "glowc": ((244, 150, 62), "tomb"), "glowh": ((255, 226, 150), "tomb"), "clay": ((186, 108, 68), "tomb"), "clayD": ((138, 74, 50), "tomb"), "clayL": ((212, 146, 100), "tomb"), "pigB": ((84, 112, 122), "tomb"), "pigG": ((112, 124, 88), "tomb"), "pigR": ((142, 52, 42), "tomb"), "core": ((92, 44, 34), "tomb"),
        "elf": ((214, 190, 164), "skin"), "wood": ((112, 86, 62), "bark"), "woodD": ((76, 58, 46), "bark"), "leaf": ((86, 118, 62), "pine2"), "leafL": ((134, 156, 80), "pine2"), "leafA": ((188, 132, 60), "pine2"), "gown": ((74, 98, 72), "silk"), "gownL": ((172, 178, 140), "silk"), "hairE": ((206, 184, 128), "hair"), "grey": ((142, 136, 130), "bark"), "greyD": ((98, 94, 94), "bark"), "rime": ((222, 230, 234), "tomb")}
 PAL = {k: (v[0], {"horn2": PAL["horn"][1], "turf2": "hide", "pine2": PAL["pine"][1]}.get(v[1], v[1])) for k, v in PAL.items()}
 def shaft(R, b, X, y, z0, z1, kind="oakD", w=1.1): round_(R, b, (X, y, (z0 + z1) / 2), w, abs(z1 - z0), kind, "z")
@@ -66,16 +66,17 @@ def soldier(R, b, x, y, z, s=1.0, k=0, rot=None, legs=True, spear=True):
     if legs: [q((1.9 * u, 0, 0), (3.0, 6.4, 3.4), "clayD") for u in (-1, 1)]; q((0, 5.6, 0), (8.0, 3.0, 5.4), base)
     q((0, 8, 0), (7.4, 8, 4.8), base); [q((0, 8.6 + 2.2 * j, -2.5), (6.4, 1.1, 0.7), ("pigB", "pigR", "pigG")[k % 3]) for j in range(3)]; [q((4.9 * u, 9 if u < 0 else 11, -1.4 if u < 0 else 0), (2.6, 7, 2.8), base) for u in (-1, 1)]; q((0, 16, 0), (4.6, 5, 4.6), "clayL"); q((0, 20.4, 0.4), (5.0, 1.6, 5.0), "clayD"); q((0.8, 21.6, 1.0), (2.2, 2.6, 2.2), "clayD"); [q((1.2 * u, 18.2, -2.4), (0.9, 0.7, 0.5), "dark") for u in (-1, 1)]; q((0, 16.8, -2.4), (2.0, 0.5, 0.5), "clayD")
     if spear: q((-5.0, 9.6, -7), (0.9, 0.9, 22), "oakD"); q((-5.0, 9.2, -19.6), (1.6, 1.6, 4), "brass")
+BITS = [(-25, 66, 6, 7, 6, ""), (24, 70, 8, 6, 7, ""), (-31, 42, 10, 8, 6, ""), (31, 36, 9, 7, 8, ""), (-20, 80, 9, 5, 5, ""), (18, 84, 4, 5, 4, ""), (0, 62, 19, 9, 8, ""), (-13, 48, 19, 6, 6, ""), (14, 40, 19, 6, 7, ""), (-27, 22, 8, 6, 5, ""), (28, 19, 6, 5, 5, ""), (0, 26, 20, 7, 6, "")]
 def general():
     R = Rig("terracotta", 1024, PAL, 2); B = TC; B.bones(R); ch = []; H = "head"
     blob(R, "hips", (0, 25.6, 0), (12.4, 7.4, 9), "core"); blob(R, "spine", (0, 32.4, 0), (11.4, 12, 8), "core"); blob(R, "chest", (0, 44.4, 0), (18.4, 15.4, 10.4), "core"); round_(R, "spine", (0, 30, 0), 7.4, 2.4, "clayD"); round_(R, "hips", (0, 27.4, 0), 7.8, 2.2, "pigR"); R.cube("hips", (-2.6, 25.4, -9.2), (5.2, 4.8, 1.8), "clayL")
-    C1 = R.bone("p1_mail", "chest", (0, 44, 0)); S1 = R.bone("p1_belly", "spine", (0, 32, 0))         # (scale upon scale, and every scale laced; it was painted once)
+    M1 = R.bone("p1_mail", "chest", (0, 44, 0)); S1 = R.bone("p1_belly", "spine", (0, 32, 0)); C1 = M1; [R.bone(f"p1_m{row}{f}", M1, (0, 50.6 - 3.1 * row, z)) for row in range(5) for f, z in (("f", -6), ("b", 6))]         # (scale upon scale, and every scale laced; it was painted once)
     for row in range(5):
         n = 6; y = 50.6 - 3.1 * row
         for i in range(n):
             x = (i - (n - 1) / 2) * 3.3
-            for z, q in ((-6.6, 1), (5.0, -1)): R.cube(C1, (x - 1.5, y - 3.0, z + 0.25 * row * -q), (3.0, 3.6, 1.6), ("clay", "clayL", "clay", "clayD")[(i * 3 + row * 5 + (q > 0)) % 4]); (i + row) % 2 or R.cube(C1, (x - 0.5, y - 1.0, z + 0.25 * row * -q - (0.4 if q > 0 else -1.2)), (1.0, 1.0, 0.8), "pigR")
-    [R.cube(C1, (9.2 * s - 1.2, 37, -5.6), (2.4, 14, 11), "clayD") for s in (-1, 1)]
+            for z, q in ((-6.6, 1), (5.0, -1)): C1 = f"p1_m{row}" + ("f" if q > 0 else "b"); R.cube(C1, (x - 1.5, y - 3.0, z + 0.25 * row * -q), (3.0, 3.6, 1.6), ("clay", "clayL", "clay", "clayD")[(i * 3 + row * 5 + (q > 0)) % 4]); (i + row) % 2 or R.cube(C1, (x - 0.5, y - 1.0, z + 0.25 * row * -q - (0.4 if q > 0 else -1.2)), (1.0, 1.0, 0.8), "pigR")
+    C1 = M1; [R.cube(C1, (9.2 * s - 1.2, 37, -5.6), (2.4, 14, 11), "clayD") for s in (-1, 1)]
     for row in range(3): [R.cube(S1, ((i - 2) * 2.9 - 1.35, 34.6 - 3.0 * row, -5.6), (2.7, 3.4, 1.6), ("clayL", "clay", "clayD")[(i + row) % 3]) for i in range(5)]
     blob(R, "chest", (0, 52.4, 0.6), (13.6, 4.6, 9.4), "pigB"); round_(R, "chest", (0, 54, -0.8), 5.4, 2.4, "pigR"); [R.cube("chest", (2.4 * s - 1, 45, -8.4), (2, 7, 1), "pigR", rot=(0, 0, 12 * s), pivot=(2.4 * s, 50, -8)) for s in (-1, 1)]; R.cube("chest", (-1.8, 49.0, -9.0), (3.6, 3.0, 1.6), "clayL")
     for i, x in enumerate((-7.4, -2.5, 2.5, 7.4)): ch.append([f"coat{i}_{j}" for j in range(3)]); R.tail(ch[-1], "hips", (x, 25.4, 4.4), (0.04 * x, -1, 0.08), (5.6, 5.4, 5.0), (5.6, 5.0), (1.6, 1.2), ("clayD", "clay")[i % 2])
@@ -97,6 +98,13 @@ def general():
     soldier(R, P, -3.8, 37.2, -5.6, 0.62, 0, (14, 10, 6), False, False); soldier(R, P, 3.8, 35.4, -5.4, 0.66, 1, (18, -8, -5), False, False); soldier(R, P, 0.4, 42.6, -5.0, 0.5, 2, (24, 0, 10), False, False)
     for i, (sd, X0, y0, z0, k, rt) in enumerate((("r", -14.6, 51, 0, 0.72, (-6, 10, 12)), ("l", 14.6, 50.4, 1, 0.78, (-8, -12, -14)))): q = R.bone(f"p2_crew{i}", f"clav_{sd}", (X0, y0, z0)); R.cube(q, (X0 - 5.4, y0 - 4, -5), (10.8, 5, 10), "clayD"); R.cube(q, (X0 - 4, y0 + 0.8, -3.8), (8, 0.6, 7.6), "void"); soldier(R, q, X0, y0 - 4.6, z0, k, i + 1, rt, False)
     q = R.bone("p2_back", "chest", (0, 46, 6)); [soldier(R, q, x, y, 6.0, 0.66, i, (-26, 180 + 14 * x / 4, 0), False, i == 1) for i, (x, y) in enumerate(((-5, 41), (0.5, 45), (5.4, 40)))]; q = R.bone("p2_crack", H, (0, 62, -3)); [R.cube(q, (x - 0.4, y - 1.8, -9.0), (0.9, 3.6, 0.8), "molten", rot=(0, 0, r), pivot=(x, y, -8.6)) for x, y, r in ((-3.4, 66, 24), (-2.2, 63, -30), (-3.0, 59.6, 18), (3.6, 60.4, -34))]
+    # and nothing of him is joined to anything: what comes loose hangs about him in the air
+    hb = R.bone("heart", "chest", (0, 44, 0)); blob(R, hb, (0, 44, 0), (8, 8, 8), "glowc"); blob(R, hb, (0, 44, 0), (9.4, 4, 4), "pigR"); blob(R, hb, (0, 44, 0), (4, 9.4, 4), "pigR"); blob(R, hb, (0, 44, 0), (4, 4, 9.4), "glowh"); r = np.random.default_rng(13)
+    for i, (x, y, z, w, h, k) in enumerate(BITS):
+        w, h = w * 1.3, h * 1.3
+        b = R.bone(f"bit{i}", "body", (x, y, z)); e = (float(r.uniform(-25, 25)), float(math.degrees(math.atan2(-x, -z))), float(r.uniform(-30, 30)))
+        if k == "head": soldier(R, b, x, y - 11, z, 0.62, i, (e[0], e[1], 0), False, False); continue
+        R.cube(b, (x - w / 2, y - h / 2, z - 0.9), (w, h, 1.8), ("clay", "clayL", "clayD")[i % 3], rot=e, pivot=(x, y, z)); R.cube(b, (x - w * 0.3, y + h * 0.2, z - 0.8), (w * 0.9, h * 0.55, 1.6), ("clayD", "clay", "clayL")[i % 3], rot=e, pivot=(x, y, z)); R.cube(b, (x - w * 0.36, y - h * 0.12, z - 1.5), (w * 0.72, 1.1, 1.0), ("pigB", "pigR", "pigG")[i % 3], rot=e, pivot=(x, y, z)); R.cube(b, (x - w * 0.36, y - h * 0.34, z - 1.4), (w * 0.72, 0.7, 0.8), "core", rot=e, pivot=(x, y, z))
     return R, ch
 
 # ================================================================ 엘프 여왕
@@ -139,8 +147,8 @@ ALL = {"db_lake": (kappa, KA, (2.4, 4.4), 1.22), "db_x_desert_13": (general, TC,
 MID = {"db_lake": 30, "db_x_desert_13": 38, "elf_queen": 34}
 P2ONLY = {"db_lake": ("geyser", "roar"), "db_x_desert_13": ("triple", "roar"), "elf_queen": ("rootshot", "roar")}
 def held(key, n): return {"db_lake": {"r": (["spear"], -3), "l": (["leafb"], -2)}, "db_x_desert_13": {"r": (["spear"], -3), "l": ([], 0)}, "elf_queen": {}}[key]
-from piercemoves import MOVES, HOLD, WU                                                  # noqa: E402
-def clips(key, chains, R, only=None): B = ALL[key][1]; return {n: B.done(f(B), R, chains, held(key, n), n in ("death",)) for n, f in MOVES[key].items() if only is None or n in only}
+from piercemoves import MOVES, HOLD, WU, LOOSE                                                  # noqa: E402
+def clips(key, chains, R, only=None): B = ALL[key][1]; return {n: LOOSE.get(key, lambda c, *_: c)(B.done(f(B), R, chains, held(key, n), n in ("death",)), R, n) for n, f in MOVES[key].items() if only is None or n in only}
 def write(rp, bp):
     o = {}
     for key, (make, B, box, sc) in ALL.items(): R, ch = make(); C = clips(key, ch, R); form = C.pop("changed"); o[key] = BB.write(rp, bp, key, R, C, HOLD, box, forms=form, scale=sc)

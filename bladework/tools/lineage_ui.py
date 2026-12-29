@@ -4,10 +4,10 @@ so every menu of the add-on - the player's, the shops', the maker's tools - goes
 import json, os, re, shutil
 import lineage_ui_art as art, lineage_ui_icons as icons
 T = "textures/ui/bwl/"; COLL = "form_buttons"
-RS = [f"[R{k}]" for k in range(1, 6)]
+RS = [f"[R{k}]" for k in range(0, 6)]
 QS = ["[Q0]", "[Q1]", "[Q2]", "[Q3]", "[Q4]", "[QF]", "[QE]", "[QG]"]
-WITH = {"[T]": ["[ON]"], "[C]": ["[SM]"], "[I]": ["[ON]", *RS, *QS], "[HI]": ["[I]", "[ON]", *RS], "[VP]": ["[I]", "[ON]"], "[S]": ["[P]", "[SM]"], "[AW]": ["[PRI]", "[DNG]"], "[AL]": ["[PRI]", "[DNG]"], "[AR]": ["[PRI]", "[DNG]"], "[FL]": ["[ON]"], "[FR]": ["[ON]"], "[FT]": ["[OK]"], "[FG]": ["[NO]"]}      # the marks that can stand before a line's words (each one is a sum to do for every label: only those that can be there)
-FLAGS = [f"[RPG:{m}]" for m in "GHLQDJKF"] + ["[GEAR_INFO]", "[HOME]", "[BT]", "[NEW]", "[SWP]", "[LONG]", "[NT]", "[NI]", "[PICK]", "[VC]", "[HUB]"]
+WITH = {"[T]": ["[ON]"], "[C]": ["[SM]"], "[I]": ["[ON]", *RS, *QS], "[HI]": ["[I]", "[ON]", *RS], "[S]": ["[P]", "[SM]"], "[AW]": ["[PRI]", "[DNG]"], "[AL]": ["[PRI]", "[DNG]"], "[AR]": ["[PRI]", "[DNG]"], "[FL]": ["[ON]"], "[FR]": ["[ON]"], "[FT]": ["[OK]"], "[FG]": ["[NO]"]}      # the marks that can stand before a line's words (each one is a sum to do for every label: only those that can be there)
+FLAGS = [f"[RPG:{m}]" for m in "GHLQDJKF"] + ["[GEAR_INFO]", "[HOME]", "[BT]", "[NEW]", "[SWP]", "[LONG]", "[NT]", "[NI]", "[PICK]", "[HUB]"]
 def minus(v, words):
     for w in words: v = f"({v} - '{w}')"
     return v
@@ -55,7 +55,7 @@ def settle(d):                                           # gives each label the 
     def walk(n, mark):
         if isinstance(n, dict):
             for b in n.get("bindings", []) if isinstance(n.get("bindings"), list) else []:
-                for m in ("[T]", "[C]", "[I]", "[S]", "[AW]", "[AL]", "[AR]", "[HI]", "[VP]", "[HN]", "[HL]", "[HX]", "[HS1]", "[HS2]", "[HS3]", "[HK]", "[HW]", "[HJ]", "[FL]", "[FR]", "[FC]", "[FV]", "[FK]", "[FW]", "[FB]", "[FM]", "[FA]", "[FG]", "[FT]", "[FP]"):
+                for m in ("[T]", "[C]", "[I]", "[S]", "[AW]", "[AL]", "[AR]", "[HI]", "[HN]", "[HL]", "[HX]", "[HS1]", "[HS2]", "[HS3]", "[HK]", "[HW]", "[HJ]", "[FL]", "[FR]", "[FC]", "[FV]", "[FK]", "[FW]", "[FB]", "[FM]", "[FA]", "[FG]", "[FT]", "[FP]"):
                     if isinstance(b, dict) and mark is None and f"(not ((#form_button_text - '{m}')" in b.get("source_property_name", ""): mark = m
             if "MARKS" in n.get("bindings", []): k = [mark, *WITH.get(mark, [])] if mark else []; n["bindings"] = [view(minus("#form_button_text", k), "#display") if b == "MARKS" else b for b in n["bindings"]]
             for v in list(n.values()): walk(v, mark)
@@ -77,12 +77,14 @@ def build_form():
     d["chip"] = entry("[C]", ["100%c + 3px", 16], [{"box": pic("chip", ["100%c + 8px", 16], "left_middle", layer=0, controls=[{"row": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%c", 16], **at("left_middle", 4), "layer": 2, "controls": [{"icon": icon(12)}, {"gap": {"type": "panel", "size": [3, 12]}}, {"name": {**label(["default", 10], .9, CREAM), "layer": 3}}]}}])}])
     d["row"] = entry("[I]", ["100%", 38], [{"in": panel(["100%", 36], [{"btn@common.button": button("row", "row_hot")}, lit("row_on"), {"icon": icon(16, "left_middle", 8)}, {"name": label(["100% - 34px", "default"], .9, max_size=["100% - 34px", 36], x=30)}])}])
     held = lambda n, kids: {"type": "panel", "size": full, "controls": [{"in": {**panel(["100% - 1px", n], kids, "center", max_size=[n, n]), "bindings": [TXT, view(f"({has('[I]')} and {hasnt('[VOID]')})")]}}]}
+    # (a cell's words begin "[I][R3]": the sixth letter is how rare it is, and names the picture - one, where five stood waiting in every cell)
+    code = lambda pre: [{"r": {"type": "image", "texture": "#texture", "size": full, **at("center"), "layer": 1, "keep_ratio": False, "bindings": [TXT, view("(('%.6s' * #form_button_text) - ('%.5s' * #form_button_text))", "#code"), view(f"('{T}{pre}_r' + #code)", "#texture")]}}]
     rare = lambda pre: [{f"r{k}": pic(f"{pre}_r{k}", full, bindings=when(f"[R{k}]"))} for k in range(1, 6)]
-    d["cell"] = held(30, [{"btn@common.button": button("cell", "cell_hot")}, *rare("cell"), {"icon": icon(20, "center", 0, -2)}, {"count": label(["100% + 2px", 9], .85, CREAM, "right", "bottom_middle", x=-1, y=-2, layer=8, shadow=True)}, {"on": pic("cell_on", ["100% + 2px", "100% + 2px"], layer=7, bindings=when("[ON]"))}])
-    d["mine"] = entry("[HI]", full, [{"in": panel(["100% - 1px", "100% - 1px"], [{"btn@common.button": button("slot", "slot_hot")}, *rare("slot"), {"icon": icon(16)}, {"count": label(["100% - 2px", 9], .85, CREAM, "right", "bottom_middle", y=0, layer=8, shadow=True)}, {"on": pic("cell_on", ["100% + 1px", "100% + 1px"], layer=7, bindings=when("[ON]"))}], "center")}])
+    d["cell"] = held(30, [{"btn@common.button": button("cell", "cell_hot")}, *code("cell"), {"icon": icon(20, "center", 0, -2)}, {"count": label(["100% + 2px", 9], .85, CREAM, "right", "bottom_middle", x=-1, y=-2, layer=8, shadow=True)}, {"on": pic("cell_on", ["100% + 2px", "100% + 2px"], layer=7, bindings=when("[ON]"))}])
+    d["mine"] = entry("[HI]", full, [{"in": panel(["100% - 1px", "100% - 1px"], [{"btn@common.button": button("slot", "slot_hot")}, *code("slot"), {"icon": icon(16)}, {"count": label(["100% - 2px", 9], .85, CREAM, "right", "bottom_middle", y=0, layer=8, shadow=True)}, {"on": pic("cell_on", ["100% + 1px", "100% + 1px"], layer=7, bindings=when("[ON]"))}], "center")}])
     d["tile"] = {"type": "panel", "size": full, "controls": [{"in": {**panel(["100% - 4px", "100% - 4px"], [{"btn@common.button": button("tile", "tile_hot")}, lit("tile_on"), {"stage": pic("tile_stage", ["100% - 4px", 38], "top_middle", 0, 2, layer=2, controls=[{"ph": photo(icon(24), size=(46, 32))}])}, {"name": label(["100% - 6px", "default"], .92, max_size=["100% - 6px", 20], al="center", a="center", y=20)}], "center"), "bindings": when("[I]")}}]}
     def face(rest, hot, down, col): return [{"b@common.button": button(rest, hot, down)}, {"t": label(["100% - 6px", "default"], 1.0, col, "center", "center", y=-1, max_size=["100% - 6px", 21])}]
-    for n in "wlr": m = f"[A{n.upper()}]"; d["act_" + n] = entry(m, ["100%", 25], [{"in": panel(["100%", 23], [{"plain": panel(full, [{"b@common.button": button("btn", "btn_hot", "btn_down")}], layer=0, bindings=[TXT, view(f"({hasnt('[PRI]')} and {hasnt('[DNG]')})")])}, {"first": panel(full, [{"b@common.button": button("pri", "pri_hot", "pri_down")}], layer=0, bindings=when("[PRI]"))}, {"danger": panel(full, [{"b@common.button": button("dng", "dng_hot", "pri_down")}], layer=0, bindings=when("[DNG]"))}, {"t": label(["100% - 6px", "default"], 1.0, CREAM, "center", "center", y=-1, max_size=["100% - 6px", 21])}])}])
+    for n in "wlr": m = f"[A{n.upper()}]"; d["act_" + n] = entry(m, ["100%", 25], [{"in": panel(["100%", 23], [{"b@common.button": {**button("btn", "btn_hot", "btn_down", layer=0), "controls": [{"default": pic("btn", full, layer=0)}, {"hover": pic("btn_hot", full, layer=3)}, {"pressed": pic("btn_down", full, layer=3)}]}}, {"first": pic("pri", full, layer=1, bindings=when("[PRI]"))}, {"danger": pic("dng", full, layer=1, bindings=when("[DNG]"))}, {"t": label(["100% - 6px", "default"], 1.0, CREAM, "center", "center", y=-1, max_size=["100% - 6px", 21])}])}])
     pictured = icon(1)["bindings"][:2] + [TXT, view(f"((not ((#texture = '') or (#texture = 'loading'))) and {hasnt('[P]')})")]
     doll = lambda size: {"me": {"type": "custom", "renderer": "live_player_renderer", "property_bag": {"#look_at_cursor": True}, "size": size, "layer": 6}}
     d["head"] = entry("[S]", full, [{"stage": panel(["100%", "100% - 21px"], [{"tan": pic("stage", full, layer=0)}, {"edge": pic("rule", ["100%", 1], "bottom_left", layer=1)}, {"ph": photo({**icon(1, layer=6), "size": ["100%y", "62%"], "bindings": pictured}, [{"doll": panel([24, "100% - 6px"], [doll([20, 34])], "center", bindings=when("[P]"), layer=3)}])}], "top_left")},
@@ -92,8 +94,8 @@ def build_form():
     d["close"] = entry("[CLOSE]", [26, 24], sq({"i": pic("i_x", [10, 10], y=-1, layer=6)})); d["back"] = entry("[BACK]", [26, 24], sq({"i": pic("i_back", [7, 8], y=-1, layer=6)}))
     d["set"] = entry("[HOME_SETTINGS]", [26, 24], sq({"i": icon(14, y=-1, layer=6)}))
     # -- the parts of the window
-    d["tabs"] = fixed("tab", ["100%", "100%c"], mark="[T]", **at("top_left")); d["rows"] = fixed("row", ["100%", "100%c"], mark="[I]", n=40, **at("top_left"))
-    d["cells"] = lattice("cell", 5, 8, 32, **at("top_left")); d["tiles"] = lattice("tile", 3, 5, 68, **at("top_left"))
+    d["tabs"] = fixed("tab", ["100%", "100%c"], mark="[T]", **at("top_left")); d["rows"] = fixed("row", ["100%", "100%c"], mark="[I]", n=30, **at("top_left"))
+    d["cells"] = lattice("cell", 5, 6, 32, **at("top_left")); d["tiles"] = lattice("tile", 3, 5, 68, **at("top_left"))
     # a sheet's words: one label under the other, each weight in its own size (they are stacked, so however long one gets the next begins below it)
     said = lambda m, scale, col, top, bot: {"type": "panel", "size": ["100%", f"100%c + {top + bot}px"], "bindings": when(m), "controls": [{"t": {**label(["100% - 4px", "default"], scale, col, a="top_left", x=2, y=top), "bindings": [TXT, view(f"(#form_button_text - '{m}')", "#display")]}}]}
     d["said"] = {"type": "stack_panel", "orientation": "vertical", "size": ["100%", "100%c"], "bindings": when("[W"), "controls": [{"key": said("[W1]", 1.2, WARN, 0, 5)}, {"part": said("[W2]", 1.05, INK, 5, 3)}, {"text": said("[W3]", .95, SOFT, 0, 5)},
@@ -125,17 +127,13 @@ def build_form():
     for k in (1, 2): d[f"hg{k}"] = one(f"[HG{k}]", ["33.3%", "100%"], [{"in": panel(["100% - 1px", "100% - 1px"], [{"btn@common.button": button("slot", "slot_hot")}, *rare("slot"), {"i": icon(16)}], "center", max_size=["100% - 1px", 27])}])
     d["hj"] = one("[HJ]", full, [{"p": pic("frame", full, layer=0)}, {"b@common.button": {**button("", ""), "layer": 7}}, {"i": icon(16, "center", 0, -15)}, {"t": label(["100% - 5px", 17], .78, CREAM, "center", "center", y=3)}, {"go": pic("pri", ["100% - 4px", 13], "bottom_middle", 0, -2, layer=2, controls=[{"t": words("스킬", .82, CREAM, size=["default", 9], **at("center", 0, -1))}])}])
     me = panel(["37%", BAGH], [{"f": pic("frame", full, layer=0)}, {"s": pic("stand", ["72%", 11], "bottom_middle", 0, -5, layer=2)}, doll(["36%y", "64%"])], "top_left", clips_children=True)
-    # the storage: its pages, its three rows and under them the bag's four, all one grid (a grid always counts from the first button of the form)
     d["hub"] = entry("[I]", full, [{"in": panel(["100% - 4px", "100% - 4px"], [{"btn@common.button": button("btn", "btn_hot", "btn_down")}, {"icon": icon(20, "center", 0, -8)}, {"name": label(["100% - 4px", 11], 1.0, CREAM, "center", "center", y=12)}], "center")}])
-    d["page"] = entry("[VP]", full, [{"in": panel(["100% - 1px", "100% - 3px"], [{"btn@common.button": button("tab", "tab_hot")}, lit("tab_on"), {"i": icon(12, y=-1)}, {"t": label(["100%", 11], 1.0, CREAM, "center", "center", y=-1)}], "center")}])
     line_ = lambda ref, a, c: fixed(ref, full, "horizontal", "[I]", c, a, [f"{100 / c:.4f}%", "100%"])
     pile = lambda refs, h, size, c=9, **k: {"type": "stack_panel", "orientation": "vertical", "size": size, "layer": 3, "controls": [{f"r{r}": {"type": "panel", "size": ["100%", h], "controls": [{"c": line_(ref, r * c, c)}]}} for r, ref in enumerate(refs)], **k}
     stats = [{"who": pic("frame", ["100% - 6px", 44], "top_middle", 0, 3, layer=2, controls=[{"l": fixed("hl", [35, 35], **at("left_middle", 3), layer=2)}, {"n": fixed("hn", ["100% - 44px", 17], **at("top_left", 41, 4), layer=2)}, {"x": fixed("hx", ["100% - 45px", 18], **at("top_left", 41, 22), layer=2)}])},
         {"cards": panel(["100% - 8px", 42], cards, "top_middle", 0, 50, 2)}, {"facts": panel(["100% - 8px", "100% - 98px"], [{"k": fixed("hk", ["55%", "100%c"], **at("top_left"))}, {"w": fixed("hw", ["45%", "100%c"], **at("top_right"))}], "top_middle", 0, 95, 2, clips_children=True)}]
     worn = [{"me": me}, {"worn": panel(["63% - 4px", BAGH], [ribbon("장비", 44), {"set": panel(["60%", "100% - 15px"], [{"f": pic("frame", full, layer=0)}, {"in": panel(["100% - 8px", "100% - 8px"], [{"a": fixed("hg1", ["100%", "50%"], "horizontal", **at("top_left"))}, {"b": fixed("hg2", ["100%", "50%"], "horizontal", **at("bottom_left"))}], "center", max_size=["100% - 8px", 96])}], "bottom_left")}, {"job": panel(["40% - 3px", "100% - 15px"], [{"j": fixed("hj", full, **at("top_left"))}], "bottom_right")}], "top_right")}, {"all": pile(["mine"] * 4, 22, ["100%", 88], **at("bottom_left"))}]
-    kept = [{"back": pic("frame", full, layer=0, clips_children=True, controls=[{"chest": pic("textures/ui/rpg/icons/bag", [56, 56], "top_middle", 0, "50% - 124px", layer=1)}])},      # (room above on a tablet; on a telephone the rows cover it)
-        {"rows": pic("paper", ["100% + 2px", "100% + 2px"], "bottom_middle", 0, 1, layer=2, max_size=["100% + 2px", 194], controls=[{"dark": pic("frame", ["100% + 2px", "50% + 1px"], "top_middle", 0, -1, layer=1)}, {"all": pile(["page"] + ["mine"] * 7, "12.5%", ["100% - 2px", "100% - 2px"], **at("center"))}])}]
-    carried = panel(["100% - 10px", "100% - 10px"], [{"worn": panel(full, worn, **seen(hasnt("[VC]", t)))}, {"kept": panel(full, kept, **seen(has("[VC]", t)))}], "center", layer=3)
+    carried = panel(["100% - 10px", "100% - 10px"], worn, "center", layer=3)
     # the window: a list and the sheet of what is chosen in it; for the bag, its places instead of the list, and what one is until a thing is chosen
     d["window"] = {"type": "panel", "size": full, "bindings": [TITLE, view(f"({has('[RPG:', t)} and {hasnt('[RPG:D]', t)} and {hasnt('[RPG:F]', t)})")], "controls": [ground, {"safe": safe([bar(), {"body": body([
         {"left": panel([LEFT, "100%"], [{"b": board(full, [left, {"veil": veil("[SWP]", ["100% - 8px", "100% - 8px"], "center", tex="veil_paper")}])}], **seen(hasnt("[HOME]", t)))},

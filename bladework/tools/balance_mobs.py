@@ -20,7 +20,7 @@ def mob_dmg(lv): h, t = body(lv); return round(line([(1, 5), (20, 4.4), (120, 4.
 ELITE_HP, ELITE_DMG = 1.9, 1.3
 SECS = [(10, 60), (25, 70), (35, 80), (42, 105), (55, 120), (75, 135), (95, 150), (120, 165)]
 LONG = {"baekho_boss": 175, "cheongryong": 175, "hyeonmu_boss": 175, "jujak_boss": 175, "hwangryong": 200, "heukryong": 300, "hundun": 165, "qiongqi": 165, "taowu": 165, "dochul": 165}
-def boss_hp(lv, key=""): return int(round(power(lv) * 2.45 * LONG.get(key, line(SECS, lv)) * .45 / 10) * 10)      # (45%: how much of a fight one can be striking)
+def boss_hp(lv, key=""): return int(round(power(lv) * 2.45 * .75 * LONG.get(key, line(SECS, lv)) * .45 / 10) * 10)      # (45%: how much of a fight one can be striking)
 
 def _table(js, name):
     s = open(js, encoding="utf-8").read(); return json.JSONDecoder().raw_decode(s[s.index(name + " = ") + len(name) + 3:])[0]

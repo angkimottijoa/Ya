@@ -3,7 +3,7 @@ import { world, system, ItemStack, EntityDamageCause } from "@minecraft/server";
 import { CFG } from "./config.js";
 import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
-import { now, alive, shake, paceTick, paceDrop, unplant } from "./util.js";
+import { homeView, now, alive, shake, paceTick, paceDrop, unplant } from "./util.js";
 import { onSwing, isInternal, HAS_BEFORE, startArt, clawHelp } from "./attack.js";
 import { tickStatus, STUN, stun } from "./status.js";
 import { interceptMobHit, startMobMove, isMobStrike, tickRpgMobs } from "./mobs.js";
@@ -158,7 +158,7 @@ world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   try { player.playAnimation("animation.bw.none", { blendOutTime: 0 }); } catch { /* not ready */ }      // (no clip of the last life plays on)
   unplant(player);                         // (an art's hold on their feet never outlives them)
   dropState(player.id);                    // fresh combat state on (re)spawn
-  try { player.camera.clear(); } catch { /* camera API unavailable */ }      // (a showpiece camera must never outlive a death)
+  homeView(player, getState(player));      // (a showpiece camera must never outlive a death; the view they chose does)
   if (ev.initialSpawn && rpgOn()) {        // with the Arcania RPG pack: its own weapons are the weapons; only the Codex (settings, move list)
     if (!player.getDynamicProperty("bw:init")) {
       player.setDynamicProperty("bw:init", true);
@@ -179,6 +179,13 @@ world.afterEvents.playerSpawn.subscribe(guarded("spawn", ev => {
   player.sendMessage({ translate: "bw.msg.welcome" });
 }));
 
+// Another world: the game lets go of the camera on the way there
+world.afterEvents.playerDimensionChange?.subscribe(ev => { for (const k of [2, 20]) after(k, () => { const p = ev.player; if (!alive(p)) return; const st = getState(p); if (now() >= (st.cineUntil ?? 0) && st.mode && st.cam) homeView(p, st); }); });
+
+// How much is left of a duelist: over its own head, once it has been struck (there is no bar at the top of the screen)
+const BAR = 12;
+world.afterEvents.entityHurt.subscribe(ev => { const e = ev.hurtEntity; try { if (!e?.typeId.startsWith("bw:") || !e.matches({ families: ["bw_duelist"] })) return; const h = e.getComponent("minecraft:health"), k = Math.max(0, Math.min(BAR, Math.ceil(h.currentValue / h.effectiveMax * BAR))); e.nameTag = `§c${"▌".repeat(k)}§8${"▌".repeat(BAR - k)}`; } catch { /* gone */ } });
+
 world.afterEvents.playerLeave.subscribe(ev => { dropState(ev.playerId); paceDrop(ev.playerId); lastKick.delete(ev.playerId); });
 
 system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
@@ -187,7 +194,7 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   if (!isPlayer(player)) return;
   if (ev.id === "bw:menu") openMenu(player);
   else if (ev.id === "bw:parry") onParryKey(player, getState(player), now());                       // a guard asked for from outside (nothing sends it now: sneaking is the key)
-  else if (ev.id === "bw:view") { const st = getState(player); st.camOn = false; st.dynOn = false; }      // Line Age has handed the view back after a scene or a talk: the chosen camera is set again
+  else if (ev.id === "bw:view") { const st = getState(player); if (now() >= (st.cineUntil ?? 0)) homeView(player, st); }      // Line Age hands the view back after a scene or a talk: straight to the one they chose
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).artAt = 0;
   else if (ev.id === "bw:lines") showLines(getState(player), now(), 60);            // overlay checks: 3 s of focus lines

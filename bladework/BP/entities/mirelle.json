@@ -100,10 +100,6 @@
     "value": 40,
     "max": 40
    },
-   "minecraft:boss": {
-    "should_darken_sky": false,
-    "hud_range": 40
-   },
    "minecraft:experience_reward": {
     "on_death": "130"
    },
@@ -112,7 +108,7 @@
    },
    "minecraft:persistent": {},
    "minecraft:nameable": {
-    "always_show": false
+    "always_show": true
    },
    "minecraft:physics": {},
    "minecraft:pushable": {

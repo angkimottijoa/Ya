@@ -36,12 +36,8 @@
     "value": 32,
     "max": 32
    },
-   "minecraft:boss": {
-    "should_darken_sky": false,
-    "hud_range": 40
-   },
    "minecraft:nameable": {
-    "always_show": false
+    "always_show": true
    },
    "minecraft:experience_reward": {
     "on_death": "50"

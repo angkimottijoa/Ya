@@ -120,7 +120,9 @@ try {
     ("scripts/hub_lure.js", "  const at = freeSpot(w); if (!at) return;\n", "  if (system.currentTick < (NOSPOT.get(w.id) ?? 0)) return;           // 렉: 둘레에 놓을 자리가 없던 비석은 1분 뒤에 다시\n  const at = freeSpot(w); if (at === null) NOSPOT.set(w.id, system.currentTick + 1200); if (!at) return;\n", 1),
 
     # ---- the view: after a scene or a talk it is handed back to the game's own (first person); Bladework, in its own pack, is told, and sets the third person the player chose again
-    ("scripts/cinema.js", "function clearRaw(p) { try {", "function clearRaw(p) { try { system.run(() => { try { p.runCommand(\"scriptevent bw:view 1\"); } catch {} }); } catch {} try {", 1),
+    # (never cleared here where Bladework runs: a clear shows as a flip through first person)
+    ("scripts/cinema.js", "function clearRaw(p) { try {", "function clearRaw(p) { if (globalThis.__bwBridge) { system.run(() => { try { p.runCommand(\"scriptevent bw:view 1\"); } catch {} }); return; } try {", 1),
+    ("scripts/cinema.js", "release(p, null, \"clear\"); return; } return rawClear.call(this); };", "release(p, null, \"clear\"); return; } if (p) return clearRaw(p); return rawClear.call(this); };", 1),
 
     # ---- the way (nav.js)
     # A place's way in is looked up once a place, not at every question.

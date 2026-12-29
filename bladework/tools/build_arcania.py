@@ -61,6 +61,11 @@ PATCHES = [
      '  "rpg:baekho_axe": 240, "rpg:cheongryong_sword": 240, "rpg:hyeonmu_shield": 240, "rpg:jujak_bow": 240,\n'
      '  "rpg:heukryong_sword": 260,\n'
      '});', 1),
+    # ── what bosses throw up, in our own pieces; none of them ever goes out of sight (bossfx.js) ──
+    ("scripts/bosses.js", 'import { FX_SHAPES, FX_TEX } from "./fx_table.js";', 'import { FX_SHAPES, FX_TEX } from "./fx_table.js";\nimport { draw as piece } from "./bossfx.js";', 1),
+    ("scripts/bosses.js", "  if (fxAlive >= (tele ? MAX_FX : MAX_FX - 35)) return null;", "  if (!tele) return piece(dim, shape, tex, at, opts);\n  if (fxAlive >= MAX_FX) return null;", 1),
+    ("scripts/bosses.js", '      try { c.boss.addEffect("invisibility", 12, { showParticles: false }); } catch {}\n', "", 1),
+    ("scripts/bosses.js", '      try { c.boss.addEffect("invisibility", 30, { showParticles: false }); } catch {}\n', "", 1),
     # ── boss engine v2 (add/bp/scripts/boss2.js) ──
     ("scripts/main.js", 'import "./bw_bridge.js"; // Bladework 연결 (공격력 · 액션바 알림 · 스킬 입력 끔)\n',
      'import "./bw_bridge.js"; // Bladework 연결 (공격력 · 액션바 알림 · 스킬 입력 끔)\n'
@@ -301,6 +306,16 @@ def legacy(lv):
     return 100
 
 
+def no_boss_bar(bp):
+    """The purple bar at the top of the screen (minecraft:boss) goes: each of them has its own over its head."""
+    n = 0
+    for f in os.listdir(os.path.join(bp, "entities")):
+        q = os.path.join(bp, "entities", f)
+        if '"minecraft:boss"' not in open(q, encoding="utf-8").read(): continue
+        d = json.load(open(q, encoding="utf-8")); e = d["minecraft:entity"]
+        for g in [e.get("components", {}), *e.get("component_groups", {}).values()]: g.pop("minecraft:boss", None)
+        json.dump(d, open(q, "w", encoding="utf-8"), ensure_ascii=False); n += 1
+    return n
 def main():
     tmp = tempfile.mkdtemp(prefix="bw_arc_")
     try:
@@ -320,6 +335,8 @@ def main():
         import boss_hongryeon, hongryeon_fx; print("the bride in the bell:", boss_hongryeon.write(rp, bp), hongryeon_fx.write(rp, bp, BW_RP, BW_BP))      # (bosses made anew: docs/arcania/boss_redesign.md)
         import heavies, colossi, heavy_fx; print("the coffin and the mountain king:", colossi.write(rp, bp)); print("the heavy three:", heavies.write(rp, bp), heavy_fx.write(rp, bp, BW_RP, BW_BP))
         import warlords, taowu, flurry, hound, oath, pierce, lancers, wardens, bulwarks; print("the four out of doors:", warlords.write(rp, bp), taowu.write(rp, bp), flurry.write(rp, bp), hound.write(rp, bp), oath.write(rp, bp), pierce.write(rp, bp), lancers.write(rp, bp), wardens.write(rp, bp), bulwarks.write(rp, bp))
+        import telegraph_art; print("marks on the ground:", telegraph_art.run(rp))      # (where a blow is about to fall: tools/telegraph_art.py)
+        print("bars at the top taken away:", no_boss_bar(bp))
         bump(rp, "RP")
         import optimize; print("lightened:", optimize.light(rp, pictures=False))      # (lag: tools/optimize.py)
         os.makedirs(DIST, exist_ok=True)

@@ -12,6 +12,7 @@ import { world, system, EntityDamageCause } from "@minecraft/server";
 import {
   FX, FX4, fx, teleCircle, ground, add, rotY, toward, yawOf, rand, dist2, later, valid, sound, EAST, title, shake, combatants, bossDefOf, bossAngry,
 } from "./bosses.js";
+import { data } from "./player.js";
 import { legacy } from "./levels.js";
 
 const SPEC = new Map();      // 보스 key → v2 정의
@@ -46,6 +47,14 @@ function old(c, p, base) {
   ST.get(c.boss.id)?.pct.set(p.id, { t: now(), pct });
   return rawDamage(pct, lv);
 }
+// ───────── 레벨 차이 (v6.55) ─────────
+/** How far a player has outgrown a boss: 0 if they have not */
+const above = (p, def) => { let l = 0; try { l = data(p).lv; } catch {} return Math.max(0, l - (def?.lv ?? 30)); };
+export const EASE = 0.8;                                                            // (every boss's blows, whatever the level)
+/** Its blows on them: 2% less for each level they stand above it, down to a quarter. */
+export const softer = (diff) => Math.max(0.25, 1 - 0.02 * diff);
+/** Their blows on it: 2% more for each, up to two and a half times. */
+export const harder = (diff) => Math.min(2.5, 1 + 0.02 * diff);
 const isWorld = (def) => ["divine", "calamity", "legendary"].includes(def.grade) && !String(def.key).startsWith("db_");
 
 function state(boss, def) {
@@ -366,6 +375,8 @@ function hurt(c, source, damage) {
   const giveBack = (x) => { try { if (hc.currentValue > 0) hc.setCurrentValue(Math.min(max, hc.currentValue + x)); } catch {} };
   if (t < b.invulnUntil) { giveBack(damage); return; }
   if (by?.typeId === "minecraft:player") {
+    const more = damage * (harder(above(by, c.def)) - 1);      // (never the last blow itself: that is always one of theirs)
+    if (more > 0 && hc.currentValue > 1) { try { hc.setCurrentValue(Math.max(1, hc.currentValue - more)); damage += more; } catch {} }
     const v = b.dmgBy.get(by.id) ?? { d: 0, t }; v.d = (t - v.t > 200 ? 0 : v.d) + damage; v.t = t; b.dmgBy.set(by.id, v);
     const n = Math.min(4, Math.max(1, b.dmgBy.size)); b.party = Math.max(b.party ?? 1, n);          // 오르기만 한다
     if (b.party > 1) giveBack(damage * (1 - 1 / (1 + 0.6 * (b.party - 1))));
@@ -391,7 +402,7 @@ function cap(boss, p, want, maxHp) {
   if (ex && t - ex.t <= 1) {                                                       // v2 기술: 표의 「최대 HP %」 그대로. 방어구는 기준(100 + 2·Lv)보다 좋으면 덜, 나쁘면 더 (±30%)
     b.pct.delete(p.id);
     let gear = 1; try { const d = globalThis.__rpgDef?.of(p)?.total ?? 0, ref = Math.min(320, 100 + 2 * (b.def?.lv ?? 30)); gear = 1.3 - 0.3 * Math.min(2, d / ref); } catch {}
-    want = maxHp * ex.pct / 100 * gear;
+    want = maxHp * ex.pct / 100 * gear * EASE * softer(above(p, b.def));
   }
   let out = Math.min(want, maxHp * 0.45);
   if (b && has(boss, "b2_ult")) { const k = `u:${p.id}`, v = b.vars[k] && t - b.vars[k].t < 400 ? b.vars[k] : { d: 0, t }; out = Math.max(0, Math.min(out, maxHp * 0.8 - v.d)); v.d += out; b.vars[k] = v; }

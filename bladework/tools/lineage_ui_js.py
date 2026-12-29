@@ -137,3 +137,65 @@ UI += [
     (MMAP, '    if (player.isSneaking && (world.sneakCounts || !world.sneakWas)) {', '    if (button !== "jump" && player.isSneaking && (world.sneakCounts || !world.sneakWas)) {', 1),
     (MMAP, ' m   Sneak + Use: ${state.goal?.id === target.id ? "stop guide" : "guide"}`', ' m`', 1),
 ]
+# ── v6.55: the storage is the game's own chest again (things are dragged to any cell of it); a number is chosen on a bar; a cell's rarity stands at a fixed place in its words
+V = "scripts/vchest.js"
+UI += [
+    (U, "`[I]${it.on ? \"[ON]\" : \"\"}${it.rarity ? `[R${it.rarity}]` : \"\"}${it.mark ?? \"\"}`", "`[I][R${it.rarity || 0}]${it.on ? \"[ON]\" : \"\"}${it.mark ?? \"\"}`", 1),
+    (M, '{ id: "vchest", name: "가상 상자", icon: "bag", open: (p) => openStore(p) }', '{ id: "vchest", name: "가상 상자", icon: "bag", open: (p) => globalThis.__rpgVChest?.open?.(p, () => openHome(p)) }', 1),
+    # nothing of the storage is drawn as a form any more: "상자에 넣기" puts the thing in at once
+    (M, """  const V = globalThis.__rpgVChest; if (!V) return openHome(p);
+""", """  const V = globalThis.__rpgVChest; if (!V) return openHome(p); if (put < 0) return V.open(p, () => openHome(p));
+""", 1),
+    (M, """  return openHome(p, null, { ...b, note });
+}
+globalThis.__rpgStore = openStore;
+""", """  notify(p, note?.no ? `§c${note.no}` : "§a상자에 넣었습니다"); V.closeOf(p); return openHome(p, "bag");
+}
+""", 1),
+    # how many: a bar to draw along (a form with fields) instead of "five at a time"
+    (M, "  const spend = (n) => () => {", """  const share = async () => {      // all four at once: a bar for each
+    const f = new ModalFormData().title(`능력치 올리기 · 남은 포인트 ${d.pts}`); for (const q of STATS) f.slider(`${q.name} §7(지금 ${stat(p, q.id)})§r`, 0, d.pts, 1, 0);
+    const r = await f.show(p); if (r.canceled) return openProfile(p, sel);
+    let cut = false, got = 0; STATS.forEach((q, k) => { const want = Math.max(0, Math.round(r.formValues[k]) || 0), n = Math.min(want, d.pts); if (n < want) cut = true; if (n > 0) { d.stat[q.id] += n; d.pts -= n; got += n; } });
+    if (got) { save(p); p.playSound("random.pop"); } if (cut) notify(p, "§e남은 포인트만큼만 올렸습니다");
+    return openProfile(p, sel);
+  };
+  const spend = (n) => () => {""", 1),
+    (M, """    scr.action(`${s.name} +1`, spend(1));
+    if (d.pts >= 5) scr.action(`${s.name} +5`, spend(5));""", """    scr.action(`${s.name} 올리기`, d.pts === 1 ? spend(1) : async () => { const n = await KIT.amount(p, `${s.name} 올리기`, `${s.name}에 줄 포인트`, d.pts, 1); return n ? spend(n)() : openProfile(p, sel); });
+    if (d.pts > 1) scr.action("한꺼번에 나누기", share);""", 1),
+    (M, "      scr.action(`5번 구매 (${e.price * 5}G)`, buy(5));", """      const most = Math.min(99, Math.floor(d.gold / Math.max(1, e.price)));
+      if (most > 1) scr.action("여러 개 구매", async () => { const k = await KIT.amount(p, "여러 개 구매", `몇 번 살까요 §7(한 번에 ${e.n}개 · ${e.price}G)§r`, most, 1); return k ? buy(k)() : re(selIdx); });""", 1),
+    (M, "      if (x.owned >= 10) scr.action(`10개 판매 (+${sellPrice(e) * 10}G)`, sell(10));", """      if (x.owned > 2) scr.action("여러 개 판매", async () => { const k = await KIT.amount(p, "여러 개 판매", `몇 개 팔까요 §7(하나 ${sellPrice(e)}G)§r`, x.owned, Math.ceil(x.owned / 2)); return k ? sell(k)() : re(selIdx); });""", 1),
+    ("scripts/pouch.js", """    for (const k of [1, 10, n].filter((v, i, a) => v <= n && a.indexOf(v) === i))
+      scr.action(`꺼내기 ×${k}${k === n ? " (전부)" : ""}`, () => { withdraw(p, sel, k); return open(p, back, count(p, sel) ? sel : null); });""", """    const out = (k) => { if (k) withdraw(p, sel, k); return open(p, back, count(p, sel) ? sel : null); };
+    if (n > 1) scr.action("원하는 만큼 꺼내기", async () => out(await KIT.amount(p, `${nameOf(sel)} 꺼내기`, "몇 개 꺼낼까요", n, Math.min(64, n))));
+    scr.action(n > 1 ? `전부 꺼내기 (${n}개)` : "꺼내기", () => out(n));""", 1),
+    ("scripts/pouch.js", 'import { Screen', 'import * as KIT from "./uikit.js";\nimport { Screen', 1),
+    # the maker's tools
+    ("scripts/admin.js", '  scr.action("경험치 +100", () => { addXp(t, 100); return re(); });', '  scr.action("경험치 주기", async () => { const k = await KIT.amount(p, "경험치 주기", "경험치 (×100)", 1000, 1); if (k) addXp(t, k * 100); return re(); });', 1),
+    ("scripts/admin.js", '  scr.action("골드 +1000", () => { addGold(t, 1000); return re(); });', '  scr.action("골드 주기", async () => { const k = await KIT.amount(p, "골드 주기", "골드 (×1000)", 1000, 1); if (k) addGold(t, k * 1000); return re(); });', 1),
+    # the chest itself: nobody sees it. Until it is opened it stays before its owner's eyes, wherever they turn, so that a touch anywhere opens it; once they step away it is put away and saved
+    (V, 'let seq = 0;\n', """let seq = 0;
+const PAGE = "rpg:vc_page", BEFORE = 1.7;
+/** the place before their eyes where the chest stands (its own height is two blocks) */
+function ahead(p) { const h = p.getHeadLocation(), v = p.getViewDirection(); return { x: h.x + v.x * BEFORE, y: h.y + v.y * BEFORE - 1, z: h.z + v.z * BEFORE }; }
+system.runInterval(() => {
+  const now = system.currentTick;
+  for (const s of [...SES.values()]) {
+    const p = online(s.opener); if (!p || !s.ent?.isValid) continue;
+    if (!s.openAt) { if (now - s.t0 > 400) { endSession(s, "열지 않음"); continue; } try { const at = ahead(p), l = s.ent.location; if (Math.hypot(at.x - l.x, at.y - l.y, at.z - l.z) > 0.15) s.ent.teleport(at); } catch {} continue; }
+    const l = p.location; if (now - s.openTick > 10 && Math.hypot(l.x - s.openAt.x, l.y - s.openAt.y, l.z - s.openAt.z) > 0.9) endSession(s, "닫음");      // (nobody walks with a chest open: a step means that it is shut)
+  }
+}, 2);
+""", 1),
+    (V, "// 쓰러지면 바로 저장", "try { world.afterEvents.entityHitEntity.subscribe(({ damagingEntity: p, hitEntity: e }) => { if (e?.typeId !== TYPE) return; const s = ENT_SES.get(e.id); if (s?.openAt && s.opener === p?.id) endSession(s, \"닫음\"); }); } catch {}      // (a blow at the empty air where it stands: they are done with it)\n// 쓰러지면 바로 저장", 1),
+    (V, "ent.nameTag = `§l가상 상자 §r§7${page}/${max}쪽${target ? ` §c[${ownerName}]` : \"\"}`;", "ent.nameTag = \"\"; ent.addEffect(\"invisibility\", 20000000, { showParticles: false });", 1),
+    (V, "  if (!quiet) notify(who, `§d가상 상자 ${page}쪽 §f— 눈앞에 나타난 상자를 누르세요 §7(멀어지면 자동 저장)`);", "  if (!target) try { who.setDynamicProperty(PAGE, page); } catch {}\n  if (!quiet) { const say = () => { if (SES.get(who.id) === s && !s.openAt) try { who.onScreenDisplay.setActionBar(`§f화면을 한 번 누르면 상자가 열립니다 §7${page}/${max}쪽 · 웅크리고 누르면 쪽 바꾸기`); } catch {} }; say(); for (const k of [30, 60, 90]) system.runTimeout(say, k); }", 1),
+    (V, "    if (!s || s.opener !== ev.player.id) { ev.cancel = true; system.run(() => { try { ev.player.onScreenDisplay.setActionBar(\"§c남의 가상 상자는 열 수 없습니다\"); } catch {} }); }", "    if (!s || s.opener !== ev.player.id) { ev.cancel = true; return; }      // (another's: as if there were nothing there)\n    const p = ev.player; if (p.isSneaking) { ev.cancel = true; system.run(() => open(p)); return; }\n    if (!s.openAt) { s.openAt = { ...p.location }; s.openTick = system.currentTick; }", 1),
+    (V, "  if (globalThis.__rpgStore && cfg().on) return globalThis.__rpgStore(p);      // (the storage stands in the bag's own window: menu.js openStore)\n", "", 1),
+    (V, '  const r = rec(p.id), have = pagesOf(p, r), s = SES.get(p.id);\n', '  if (p.dimension.id !== OVER) { notify(p, "§c가상 상자는 오버월드에서만 열 수 있습니다."); return; }\n  const r = rec(p.id), have = pagesOf(p, r), s = SES.get(p.id);\n  if (!s) { let k = 1; try { k = p.getDynamicProperty(PAGE) || 1; } catch {} return openPage(p, Math.max(1, Math.min(have, k))); }      // (the page that was open last, at once; the pages: open it again, or crouch and touch)\n', 1),
+    # the attack power shown in the window of one's things: the same number as in the game's own bag (invsheet.js)
+    (M, "shortGold(Math.round((safe(() => (loreInfo(held.typeId) ?? weaponInfo(held.typeId)).atk, 1) || 1) * heldEnhMul(p)))", "shortGold(safe(() => power(p), 1))", 1),
+    (M, 'import * as KIT from "./uikit.js";\n', 'import * as KIT from "./uikit.js";\nimport { power } from "./invsheet.js";\n', 1),
+]

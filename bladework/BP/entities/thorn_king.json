@@ -100,12 +100,8 @@
      }
     ]
    },
-   "minecraft:boss": {
-    "should_darken_sky": false,
-    "hud_range": 48
-   },
    "minecraft:nameable": {
-    "always_show": false,
+    "always_show": true,
     "allow_name_tag_renaming": false
    },
    "minecraft:persistent": {},

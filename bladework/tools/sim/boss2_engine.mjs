@@ -52,7 +52,7 @@ ok(E.tick(A.c) === true && A.boss.hasTag("rpg_b2"), "the old loop skips a v2 bos
 ok(names.length >= 4 && names.includes("P2") && names.includes("P2b"), "moves used in 45 s at 3 blocks: " + names.join(" "));
 ok(hits.length >= 6 && hits.every((h) => h.pct <= 45.01), `${hits.length} hits landed, none above 45% of max HP (largest ${Math.max(...hits.map((h) => h.pct))}%)`);
 const p2 = hits.find((h) => h.move === "P2"), p2b = hits.find((h) => h.move === "P2b");
-ok(p2 && Math.abs(p2.pct - 5 * 1.3) < 0.05 && p2b && Math.abs(p2b.pct - 7 * 1.3) < 0.05, `왕홀 톡톡 costs 5% / 7% x1.3 (no armour): ${p2?.pct}% / ${p2b?.pct}%`);
+ok(p2 && Math.abs(p2.pct - 5 * 1.3 * 0.8) < 0.05 && p2b && Math.abs(p2b.pct - 7 * 1.3 * 0.8) < 0.05, `왕홀 톡톡 costs 5% / 7% x1.3 (no armour) x0.8: ${p2?.pct}% / ${p2b?.pct}%`);
 ok(!A.boss.tags.has("b2_strike") && !A.boss.tags.has("bw_red"), "strike tags never stay on the boss");
 ok(log.some((l) => l.startsWith("bar §e")), "first time a move lands the tutorial line is shown once: " + log.filter((l) => l.startsWith("bar §e")).length + " lines");
 // wind-ups are never shorter than the table

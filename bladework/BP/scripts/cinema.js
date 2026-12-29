@@ -40,6 +40,7 @@ function shot(player, target, back, side, up, ease, type) {
  * goes home, and is handed back afterwards.
  */
 export function execCamera(player, st, target, hitTick, endTick) {
+  if ((st.cam ?? 0) === 0) return;                                    // (who plays in first person stays in it)
   if (!shot(player, target, 2.6, 1.05, 1.8, 0.15, "OutCubic")) return;
   st.camOn = true; st.cineUntil = system.currentTick + endTick;      // the dynamic camera stands aside meanwhile
   after(4, () => shot(player, target, 2.0, 0.95, 1.7, (hitTick - 6) / 20, "Linear"));     // slow creep through the wind-up
