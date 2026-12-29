@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 52, 0]
-LABEL = "v6.52"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 53, 0]
+LABEL = "v6.53"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -1138,6 +1138,51 @@ write(os.path.join(RP, "animations", "bw_ravener.animation.json"), {"format_vers
 import mob_moves; mob_moves.main()
 boss("ravener", "Ravener", "사완의 마수", 420, 9, 0.3, 40, 160, ("#3a284e", "#d63cff"), None,
      [("minecraft:netherite_scrap", 2, 3), ("minecraft:amethyst_shard", 8, 16), ("minecraft:diamond", 2, 5)], beast=("geometry.bw.ravener", (1.3, 2.9)))
+
+# The three knights who fight as a player does (bodies: tools/rivals.py; brain: BP/scripts/rivals.js; docs/rivals.md).
+import rivals as RIV
+def knight(key, en, ko, health, xp, egg, loot, box, shade=None):
+    """`shade`: another entity of the same body that is struck once and gone."""
+    R, ch = RIV.ALL[key](); write(os.path.join(RP, "models", "entity", f"bw_{key}.geo.json"), R.build(f"geometry.bw.{key}", os.path.join(RP, "textures", "entity", f"bw_{key}.png"), (6, 5)))
+    st, mv, P_ = RIV.STAND[key], "variable.mv", RIV.PS; sw = lambda a, w, ph: f"math.sin(query.life_time * {w} + {ph}) * {a}"
+    life = {}                                                       # what hangs on them: it breathes with the air and streams when they run
+    for i, c in enumerate(ch):
+        front = c[0].startswith("tab"); hair = c[0].startswith(("plume", "hair")); lift = 0 if front else (9 if hair else 13)
+        for j, n in enumerate(c): life[n] = {"rotation": [f"{sw(round(1.1 + 0.7 * j, 1), 95, i * 40 - j * 55)} + {mv} * ({-P_ * lift * (1.0 if j == 0 else 0.55)} + {sw(3 + j, 420, i * 70 - j * 60)})", 0, f"{sw(round(0.6 + 0.5 * j, 1), 70, i * 90 - j * 50)}"]}
+    life["tas_r"] = {"rotation": ["math.min(0, variable.bw_walk) * 0.8", 0, 0]}; life["tas_l"] = {"rotation": ["math.min(0, -variable.bw_walk) * 0.8", 0, 0]}
+    stand = json.loads(json.dumps(ANIMS[f"animation.bw.{st}.idle"])); walk = json.loads(json.dumps(ANIMS[f"animation.bw.{st}.walk"])); known = set(R.bones)
+    for a in (stand, walk): a["bones"] = {k: v for k, v in a["bones"].items() if k in known}
+    walk["bones"].update({"rightLeg": {"rotation": ["variable.bw_walk * 1.1 - 8", 0, 4]}, "leftLeg": {"rotation": ["-variable.bw_walk * 1.1 - 8", 0, -4]}, "rightShin": {"rotation": ["14 + math.max(0, variable.bw_walk) * 0.9", 0, 0]}, "leftShin": {"rotation": ["14 + math.max(0, -variable.bw_walk) * 0.9", 0, 0]}, "root": {"position": [0, "math.abs(variable.bw_walk) * 0.022 - 0.5", 0]}})
+    write(os.path.join(RP, "animations", f"bw_{key}.animation.json"), {"format_version": "1.8.0", "animations": {f"animation.bw.rival.{key}.stand": stand, f"animation.bw.rival.{key}.walk": walk, f"animation.bw.rival.{key}.life": {"loop": True, "bones": life}}})
+    for name, ghost in ((key, False),) + (((shade, True),) if shade else ()):
+        if not ghost:
+            LANG[f"entity.bw:{name}.name"] = (en, ko); LANG[f"item.spawn_egg.entity.bw:{name}.name"] = (f"Spawn {en}", f"{ko} 생성 알")
+            write(os.path.join(BP, "loot_tables", "entities", f"bw_{name}.json"), {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": item, "weight": 1, "functions": [{"function": "set_count", "count": {"min": lo, "max": hi}}]}]} for item, lo, hi in loot]})
+        else: LANG[f"entity.bw:{name}.name"] = (en, ko)
+        write(os.path.join(RP, "entity", f"bw_{name}.entity.json"), {"format_version": "1.10.0", "minecraft:client_entity": {"description": {
+            "identifier": f"bw:{name}", "materials": {"default": "entity_alphatest"}, "textures": {"default": f"textures/entity/bw_{key}"}, "geometry": {"default": f"geometry.bw.{key}"},
+            "scripts": {"scale": str(RIV.SCALE[key]), "initialize": ["variable.mv = 0;", "variable.bw_walk = 0;"],
+                "pre_animation": ["variable.mv = variable.mv + (math.clamp(query.modified_move_speed * 2.2, 0, 1) - variable.mv) * math.min(1, query.delta_time * 9);", "variable.bw_walk = math.cos(query.modified_distance_moved * 32) * variable.mv * 34;"],
+                "animate": [{"stand": "1 - variable.mv"}, {"walk": "variable.mv"}, "life", "look"]},
+            "animations": {"look": "animation.bw.duelist.look", "stand": f"animation.bw.rival.{key}.stand", "walk": f"animation.bw.rival.{key}.walk", "life": f"animation.bw.rival.{key}.life"},
+            "render_controllers": ["controller.render.bw.duelist"], **({} if ghost else {"spawn_egg": {"base_color": egg[0], "overlay_color": egg[1]}})}}})
+        idle = {"minecraft:behavior.random_stroll": {"priority": 6, "speed_multiplier": 0.6}, "minecraft:behavior.look_at_player": {"priority": 7, "look_distance": 16, "probability": 0.2}, "minecraft:behavior.random_look_around": {"priority": 8},
+                "minecraft:behavior.melee_attack": {"priority": 2, "speed_multiplier": 1.2, "track_target": True, "reach_multiplier": 1.4}, "minecraft:behavior.hurt_by_target": {"priority": 1},
+                "minecraft:behavior.nearest_attackable_target": {"priority": 2, "must_see": True, "reselect_targets": True, "entity_types": [{"filters": {"test": "is_family", "subject": "other", "value": "player"}, "max_dist": 32}]}}
+        write(os.path.join(BP, "entities", f"{name}.json"), {"format_version": "1.21.0", "minecraft:entity": {
+            "description": {"identifier": f"bw:{name}", "is_spawnable": not ghost, "is_summonable": True, "is_experimental": False},
+            "component_groups": {"bw:chase": idle, **({"bw:brief": {"minecraft:despawn": {"despawn_from_distance": {}}, "minecraft:timer": {"looping": False, "time": 14, "time_down_event": {"event": "bw:gone"}}}, "bw:gone": {"minecraft:instant_despawn": {}}} if ghost else {})},
+            "events": {"minecraft:entity_spawned": {"add": {"component_groups": ["bw:brief"] if ghost else ["bw:chase"]}}, "bw:chase": {"add": {"component_groups": ["bw:chase"]}}, "bw:duel": {"remove": {"component_groups": ["bw:chase"]}}, **({"bw:gone": {"add": {"component_groups": ["bw:gone"]}}} if ghost else {})},
+            "components": {
+                "minecraft:type_family": {"family": ["monster", "mob", "bw_duelist", "bw_rival"]}, "minecraft:collision_box": {"width": box[0], "height": box[1]}, "minecraft:health": {"value": 4 if ghost else health, "max": 4 if ghost else health},
+                "minecraft:attack": {"damage": 1}, "minecraft:movement": {"value": 0.3}, "minecraft:knockback_resistance": {"value": 0.7}, "minecraft:follow_range": {"value": 40, "max": 40},
+                **({} if ghost else {"minecraft:boss": {"should_darken_sky": False, "hud_range": 40}, "minecraft:experience_reward": {"on_death": str(xp)}, "minecraft:loot": {"table": f"loot_tables/entities/bw_{name}.json"}, "minecraft:persistent": {}}),
+                "minecraft:nameable": {"always_show": False}, "minecraft:physics": {}, "minecraft:pushable": {"is_pushable": True, "is_pushable_by_piston": True}, "minecraft:jump.static": {}, "minecraft:can_climb": {},
+                "minecraft:variable_max_auto_step": {"base_value": 1.0625, "controlled_value": 1.0625, "jump_prevented_value": 0.5625}, "minecraft:damage_sensor": {"triggers": [{"cause": "fall", "deals_damage": "no"}]},
+                "minecraft:navigation.walk": {"can_path_over_water": True, "can_open_doors": True, "avoid_damage_blocks": True}, "minecraft:movement.basic": {}, "minecraft:behavior.float": {"priority": 0}}}})
+knight("serion", "Serion, Knight of the Moon", "월광 기사 세리온", 420, 160, ("#c3cbdc", "#2a3a6c"), [("bw:qi_moon", 1, 1), ("minecraft:diamond", 4, 8), ("minecraft:netherite_scrap", 1, 2)], (0.8, 2.55))
+knight("mirelle", "Mirelle, Knight of Butterflies", "호접 기사 미렐", 340, 130, ("#4a3868", "#d6a84e"), [("bw:qi_butterfly_wing", 1, 1), ("minecraft:diamond", 3, 6), ("minecraft:amethyst_shard", 8, 16)], (0.7, 2.4), shade="mirelle_shade")
+knight("garrod", "Garrod, Knight of the Mountain", "화산 기사 가로드", 400, 160, ("#3a383e", "#ff8428"), [("bw:qi_magma", 1, 1), ("minecraft:diamond", 4, 8), ("minecraft:netherite_scrap", 1, 3)], (1.0, 2.8))
 
 # The water dragon of the Tide Spear's art: a model of about a thousand cuboids with a pixel-art texture (tools/dragon3d.py).
 # It is an effect, not a creature: it has no body to hit, no gravity and no mind - the script moves it along its path.

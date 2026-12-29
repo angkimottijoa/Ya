@@ -335,6 +335,51 @@ def mob_moves():
     anim("mob.stuck", [(0, S), (0.10, sunk), (0.40, sunk), (0.52, heave), (0.66, sunk), (0.85, heave), (1.0, sunk), (1.18, free), (1.32, free), (1.6, S)])
 mob_moves()
 
+def rival_moves():
+    """The three knights' own (BP/scripts/rivals.js), beyond what every player can do."""
+    S, H, D = STANCE["onehand"], STANCE["heavy"], STANCE["dagger"]
+    rdy = P(S, ra=[-20, 0, 44], rf=-84, it=[10, 0, 0], la=[-54, 20, -6], lf=-50, **torso(42, 2), **legs(0.0, 0.45), rp=[0, 0, 1.5])
+    anim("rival.ready", [(0, S), (0.16, rdy), (0.4, P(rdy, **torso(46, 1))), (0.8, rdy)])
+    ris = P(S, ra=[-196, 0, 14], rf=-58, la=[-150, 26, 0], lf=-60, **torso(16, -14), **legs(0.0, 0.25), rp=[0, 0, 1.5])
+    anim("rival.raise", [(0, S), (0.22, ris), (0.5, P(ris, ra=[-202, 0, 14], **torso(18, -17))), (0.9, ris)])
+    # the blade before the face, and down to the side
+    up = P(S, ra=[-74, -34, 0], rf=-96, it=[4, 0, 0], la=[-10, 0, -10], lf=-20, **torso(4, -2), **legs(-0.6, 0.0))
+    anim("rival.salute", [(0, S), (0.35, up), (0.85, P(up, **torso(2, 4))), (1.05, P(S, ra=[-28, 0, 62], rf=-8, it=[0, 0, 0], la=[-10, 0, -10], lf=-20, **torso(14, 6), **legs(-0.4, 0.0))), (1.25, P(S, ra=[-28, 0, 66], rf=-6, **torso(16, 6), **legs(-0.4, 0.0))), (1.5, S)])
+    # sunk low, all of it wound up behind him; and past you, the blade flung out where it went
+    low = P(S, ra=[44, 0, 26], rf=-62, it=[34, 0, 0], la=[-74, 30, 0], lf=-34, **torso(64, 26), **legs(0.5, 1.0), rp=[0, -0.4, 2])
+    anim("rival.low", [(0, S), (0.28, low), (0.7, P(low, **torso(68, 28), rp=[0, -0.6, 2.6])), (1.0, P(low, **torso(70, 28), rp=[0, -0.6, 2.8]))])
+    cut = P(S, ra=HS(-96, 4), rf=-4, la=[46, 0, -40], lf=-20, **torso(-30, 26), **legs(1.3, 0.75), rp=[0, 0, -6])
+    out = P(S, ra=HS(-140, 18), rf=-6, la=[40, 0, -50], lf=-20, **torso(-62, 22), **legs(1.4, 0.85), rp=[0, 0, -7])
+    anim("rival.draw", [(0, P(low, **torso(70, 28))), (0.12, P(low, ra=HS(10, 0), rf=-40, **torso(30, 26), **legs(1.1, 0.6))), (0.2, cut), (0.28, out), (0.72, P(out, **torso(-64, 24))), (1.0, S)])
+    # quite still: the blade level beside the helm, the other hand along it
+    st = P(S, ra=[-92, 0, 58], rf=-98, it=[78, 0, 0], la=[-84, 40, 0], lf=-46, **torso(38, 6), **legs(0.45, 0.85))
+    anim("rival.still", [(0, S), (0.2, st), (0.9, P(st, **torso(40, 8), **legs(0.45, 0.92))), (1.6, st)])
+    fly = P(S, ra=[-200, 0, 12], rf=-50, la=[-176, 0, -14], lf=-40, **torso(0, -22), ll=[-70, 0, 0], ls=96, rl=[-22, 8, 0], rs=88)
+    dive = P(S, ra=[-58, 0, 2], rf=-6, la=[30, 0, -30], lf=-30, **torso(-8, 46), **legs(1.0, 0.95))
+    # (up in 0.6 s, a moment there, down in 0.2)
+    anim("rival.leap", [(0, S), (0.12, P(S, ra=[20, 0, 20], rf=-70, **torso(20, 30), **legs(0.2, 1.0))), (0.4, fly), (1.25, P(fly, ra=[-212, 0, 12], **torso(0, -28))), (1.45, dive), (1.8, P(dive, **torso(-8, 48)))])
+    g = dict(grip=True); fl2 = P(H, ra=[-196, 0, 14], rf=-44, it=[0, 0, 0], **torso(0, -24), ll=[-76, 0, 0], ls=100, rl=[-30, 8, 0], rs=90, **g); dv2 = P(H, ra=[-52, 0, 4], rf=-8, it=[0, 0, 0], **torso(-4, 48), **legs(1.0, 1.0), **g)
+    anim("rival.fall", [(0, H), (0.12, P(H, ra=[10, 0, 24], rf=-80, **torso(24, 30), **legs(0.2, 1.0))), (0.36, fl2), (1.05, P(fl2, ra=[-206, 0, 14], **torso(0, -30))), (1.25, dv2), (1.65, P(dv2, **torso(-4, 50)))])
+    # the greatsword driven into the ground, and got out again
+    upq = P(H, ra=[-204, 0, 10], rf=-60, it=[0, 0, 0], **torso(12, -22), **legs(-0.1, 0.1), **g); dn = P(H, ra=[-46, 0, 2], rf=-4, it=[18, 0, 0], **torso(-8, 44), **legs(1.1, 0.8), **g); tug = P(dn, ra=[-54, 0, 2], rf=-18, **torso(-6, 34), **legs(1.0, 0.7), **g)
+    anim("rival.quake", [(0, P(H, ra=[-150, 0, 20], rf=-80, **torso(20, -8), **legs(0, 0.2))), (0.30, upq), (0.50, dn), (0.95, P(dn, **torso(-8, 46))), (1.10, tug), (1.22, dn), (1.38, tug), (1.5, H)])
+    # shoulder down
+    br = P(H, ra=[10, 0, 30], rf=-70, it=[-20, 0, 0], la=[-66, 34, -8], lf=-104, **torso(-34, 34), **legs(0.4, 0.9))
+    anim("rival.brace", [(0, H), (0.25, br), (0.45, P(br, **torso(-38, 38), rp=[0, 0, 2])), (0.7, br)])
+    def stride(s): return P(br, **torso(-36 + 4 * s, 40), ll=[-20 - 44 * s, -4, 0], ls=46 - 24 * s, rl=[-20 + 44 * s, 6, 0], rs=46 + 24 * s, rp=[0, 0.6, 0])
+    anim("rival.charge", [(0, stride(1))] + [(0.14 * i, stride(1 - 2 * (i % 2))) for i in range(1, 11)])
+    sh = P(H, ra=[16, 0, 34], rf=-60, la=[-92, 12, -20], lf=-18, **torso(-46, 24), **legs(1.0, 0.4), rp=[0, 0, -5])
+    anim("rival.shove", [(0, H), (0.12, P(H, ra=[0, 0, 34], rf=-90, la=[-50, 30, 0], lf=-120, **torso(30, 6), **legs(0, 0.5))), (0.25, sh), (0.42, P(sh, **torso(-50, 26))), (0.7, H)])
+    wd = P(D, ra=[-20, 0, 100], rf=-14, la=[-20, 0, -100], lf=-14, **torso(0, -18), **legs(-0.5, 0.1), rp=[0, 1, 0])
+    anim("rival.spread", [(0, D), (0.15, P(D, ra=[-70, 0, -30], rf=-90, la=[-70, 0, 30], lf=-90, **torso(0, 30), **legs(0.1, 0.9))), (0.35, wd), (0.6, P(wd, rp=[0, 1.4, 0])), (0.8, D)])
+    # a flask out of the belt, to the visor, the head back; then thrown away
+    dr = P(S, ra=[-12, 0, 24], rf=-30, la=[-112, 46, 0], lf=-112, **torso(-10, -10), **legs(-0.4, 0.0))
+    anim("rival.drink", [(0, S), (0.18, P(S, la=[10, 0, -14], lf=-60, **torso(-14, 8), **legs(-0.3, 0.1))), (0.42, dr), (0.7, P(dr, la=[-120, 46, 0], **torso(-10, -16))), (0.95, P(dr, **torso(-10, -12))), (1.2, P(dr, la=[-120, 46, 0], **torso(-10, -18))), (1.36, P(S, la=[-60, 0, -70], lf=-10, **torso(-20, 4), **legs(0, 0.1))), (1.5, S)])
+    # bent over the blade, breath after breath
+    t0 = P(S, ra=[-44, 0, 6], rf=-14, it=[30, 0, 0], la=[-40, 26, 0], lf=-56, **torso(-4, 40), **legs(0.3, 0.7)); t1 = P(t0, ra=[-50, 0, 8], rf=-20, la=[-46, 26, 0], **torso(-2, 31), **legs(0.3, 0.6))
+    anim("rival.tired", [(0, S), (0.15, t0)] + [(0.15 + 0.32 * i, t1 if i % 2 else t0) for i in range(1, 9)])
+rival_moves()
+
 def finishers(prefix, S, two=False):
     """Chest thrust on a stunned target, and the flurry of blows that follows, for one weapon class."""
     g = dict(grip=two)

@@ -14,6 +14,7 @@ import { CLASSES } from "./moves.js";
 import { tickMasters } from "./master.js";
 import { tickBeasts } from "./beast.js";
 import { tickTitans } from "./titan.js";
+import { tickRivals } from "./rivals.js";                       // (after titan.js: it adds to what that one sets for parries)
 import { tickElements } from "./elements.js";
 import { tickFeel } from "./feel.js";
 import { tickDefense, onJumpPress, onParryKey, judge, applyVerdict, hitReaction, onPlayerHurtLegacy } from "./defense.js";
@@ -38,6 +39,7 @@ system.runInterval(() => {
   guarded("masters", tickMasters)(t);
   guarded("beasts", tickBeasts)(t);
   guarded("titans", tickTitans)(t);
+  guarded("rivals", tickRivals)(t);
   guarded("rpg-mobs", tickRpgMobs)(t);
   guarded("elements", tickElements)(t);
   guarded("feel", tickFeel)(t);

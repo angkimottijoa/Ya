@@ -2,7 +2,7 @@
 // replaced by a move: a wind-up you can see, then a strike that only connects if you are still in reach and in front
 // of it - so mob attacks can be dodged, guarded and parried like a player's. They also flinch, stagger and slump.
 import { world } from "@minecraft/server";
-import { CFG } from "./config.js";
+import { CFG, RIVALS, SHADE } from "./config.js";
 import { isStunned, setMobStunHandler } from "./status.js";
 import { getState } from "./state.js";
 import { action, STYLE } from "./living.js";
@@ -13,10 +13,12 @@ import { RIGS, CLIP_TICKS, LINKS, THEMES, STRINGS, MOVE } from "./rpg_rigs.js";
 
 export const DUELIST = "bw:duelist", MASTER = "bw:blademaster", BEAST = "bw:ravener";
 /** Bosses whose own script chooses their moves (master.js, beast.js): their plain AI hits never land. */
-const BRAINED = new Set([MASTER, BEAST]);
+const BRAINED = new Set([MASTER, BEAST, SHADE, ...RIVALS]);
 /** Reaction animations for models that are not humanoid. */
 const REACT = { [BEAST]: { hit: "rv.hit", stagger: "rv.stagger", stun: "rv.stun", stuck: "rv.stuck", ready: "rv.ready",
   parry: "rv.parry", backstep: "rv.hop", step_right: "rv.hop", step_left: "rv.hop" } };
+for (const [id, k] of [["bw:serion", "onehand"], ["bw:mirelle", "dagger"], [SHADE, "dagger"], ["bw:garrod", "heavy"]])
+  REACT[id] = Object.fromEntries(["hit", "stagger", "stun", "parry", "backstep", "step_right", "step_left"].map(n => [n, `${k}.${n}`]));
 // Arcania field monsters: each rig has its own clips (tools/mob_moves.py) for every reaction
 const RIG_REACT = { hit: "flinch", stagger: "stagger", stun: "stun", stuck: "stuck", ready: "ready", parry: "parry",
   backstep: "dodge_back", step_right: "dodge_right", step_left: "dodge_left" };
@@ -30,6 +32,8 @@ const DUEL = {
   [MASTER]: { parry: () => CFG.MASTER_PARRY, dodge: () => CFG.MASTER_DODGE, parryCd: 28, dodgeCd: 32 },
   [BEAST]: { parry: () => CFG.BEAST_PARRY, dodge: () => CFG.BEAST_DODGE, parryCd: 50, dodgeCd: 60 },
 };
+/** For a brain of its own (rivals.js): how it parries and dodges - { parry(mob, player), dodge(mob, player), parryCd, dodgeCd, wait(), dodged(mob), parried(mob, player) }. */
+export const setDuel = (id, k) => { DUEL[id] = k; };
 // Arcania knights and guards turn a blow aside or slip it now and then (less than a duelling boss)
 const KNIGHTLY = /knight|guard|templar|soldier|guardian|seraph|armor|dragonkin/;
 for (const [id, [, set]] of Object.entries(RIGS))
@@ -44,9 +48,9 @@ const moving = mob => HUMANOID.has(mob.typeId) || !!rigOf(mob);
 export const HUMANOID = new Set([
   "minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:zombie_villager_v2", "minecraft:zombie_villager",
   "minecraft:zombie_pigman", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:skeleton", "minecraft:stray",
-  "minecraft:bogged", "minecraft:wither_skeleton", "minecraft:vindicator", "minecraft:enderman", DUELIST, MASTER, BEAST,
+  "minecraft:bogged", "minecraft:wither_skeleton", "minecraft:vindicator", "minecraft:enderman", DUELIST, MASTER, BEAST, SHADE, ...RIVALS,
 ]);
-const ARMED = new Set([DUELIST, MASTER, "minecraft:wither_skeleton", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:vindicator", "minecraft:zombie_pigman"]);
+const ARMED = new Set([DUELIST, MASTER, SHADE, ...RIVALS, "minecraft:wither_skeleton", "minecraft:piglin", "minecraft:piglin_brute", "minecraft:vindicator", "minecraft:zombie_pigman"]);
 
 // hit: tick the strike lands; total: length of the move; range in blocks; mult: share of the mob's normal damage
 const MOVES = {
@@ -169,7 +173,7 @@ export function startMobMove(mob, target, damage, move = null) {
   const sticks = (move.heavy || !!DUEL[mob.typeId]) && !move.noStuck;
   hits.forEach((hitTick, i) => {
     let aim = null, from = null;
-    after(pre + hitTick - CFG.AIM_LOCK, () => { if (live()) { aim = toTarget(); from = { ...mob.location }; } });       // from here the blow no longer follows
+    after(Math.max(1, pre + hitTick - (move.lock ?? CFG.AIM_LOCK)), () => { if (live()) { aim = toTarget(); from = { ...mob.location }; } });       // from here the blow no longer follows
     if (move.dust) after(pre + hitTick, () => { if (live()) groundDust(mob, move.dust); });
     after(pre + hitTick, () => {
       if (!live() || !alive(target) || isStunned(mob.id)) return;
@@ -185,13 +189,14 @@ export function startMobMove(mob, target, damage, move = null) {
       // so a rushing thrust still catches (and can be parried by) someone it has run through
       const o = move.line && from ? from : mob.location, ox = target.location.x - o.x, oz = target.location.z - o.z;
       const run = Math.max(0, (mob.location.x - o.x) * f.x + (mob.location.z - o.z) * f.z), along = ox * f.x + oz * f.z, off = Math.abs(ox * f.z - oz * f.x);
+      const strong = move.mults?.[i] ?? move.mult, wide = move.ranges?.[i] ?? move.range;      // (a move of several blows may give each its own)
       const shape = (reach, lane, cone, under) => level && !under &&
         (move.line ? along > -0.3 && along <= run + reach && off <= lane : d <= reach && (round || d < 0.9 || ahead / d >= cone));
       const baseCone = 1 - (1 - (move.cone ?? 0.3)) * K;
-      const plain = shape(move.range * K, (move.line ?? 0) * K, baseCone, false);
+      const plain = shape(wide * K, (move.line ?? 0) * K, baseCone, false);
       const kind = st && now() - st.dodgeAt < CFG.EVADE_TICKS ? st.dodgeKind : null;
       const reached = !kind ? plain : shape(
-        move.range * K * (kind === "back" ? CFG.EVADE_BACK : 1),
+        wide * K * (kind === "back" ? CFG.EVADE_BACK : 1),
         (move.line ?? 0) * K * (kind === "left" || kind === "right" ? CFG.EVADE_SIDE : 1),
         kind === "left" || kind === "right" ? baseCone + (1 - baseCone) * 0.55 : baseCone,
         kind === "forward" && !!move.high);
@@ -204,8 +209,9 @@ export function startMobMove(mob, target, damage, move = null) {
       }
       const through = dodged && now() < st.iframeUntil;                // it passes through the dodge (a skill's own invulnerability is not a dodge)
       if (!through) cur.landed = true;
+      move.before?.(damage * strong, i);
       striking = true; unblockable = !!move.unblockable; STRIKE.from = from;
-      try { target.applyDamage(damage * move.mult, { cause: "entityAttack", damagingEntity: mob }); }
+      try { target.applyDamage(damage * strong, { cause: "entityAttack", damagingEntity: mob }); }
       catch { /* target gone */ }
       finally { striking = false; unblockable = false; STRIKE.from = null; }
       if (through && last && !cur.landed && sticks) stuck(mob, CFG.STUCK_TICKS);
@@ -227,11 +233,12 @@ export function mobHit(mob, big, lockTicks = 0, from = null) {
   circling.delete(mob.id);
   if (!k || t >= k.again) {
     const boss = !isRpg(mob) && (!!DUEL[mob.typeId] || BRAINED.has(mob.typeId));
-    const lock = Math.max(lockTicks, boss ? CFG.BOSS_HIT_LOCK : CFG.MOB_HIT_LOCK);       // some weapons (the spear) hold a foe up longer
-    locked.set(mob.id, { until: t + lock, again: t + lock + (boss ? CFG.BOSS_LOCK_GAP : 0) });
+    const own = DUEL[mob.typeId]?.lock, lock = own ? own[0] : Math.max(lockTicks, boss ? CFG.BOSS_HIT_LOCK : CFG.MOB_HIT_LOCK);       // some weapons (the spear) hold a foe up longer
+    locked.set(mob.id, { until: t + lock, again: t + lock + (own ? own[1] : boss ? CFG.BOSS_LOCK_GAP : 0) });
     if (locked.size > 300) for (const [id, v] of locked) if (v.again < t) locked.delete(id);
   }
   const cur = active.get(mob.id);
+  if (k && DUEL[mob.typeId]?.lock && !big && t >= k.until && t < k.again) return;       // (one who fights as a player does was held up a moment ago: this time the blow goes through with it)
   if (cur && now() < cur.until && (big || !cur.move.heavy)) cur.cancelled = true;       // heavy blows are not interrupted by light hits
   if (cur && !cur.cancelled && now() < cur.until) return;                               // keep showing the wind-up
   if (big) mobAnim(mob, react(mob, "stagger", "onehand.stagger"), 18); else if (rigOf(mob)) {
@@ -283,16 +290,23 @@ export function duelistsReact(player, t) {
     const d = duelOf(e.id);
     const dx = e.location.x - player.location.x, dz = e.location.z - player.location.z, gap = Math.hypot(dx, dz) || 1;
     const k = DUEL[e.typeId];
-    if (!canDefend(e, t) || t - d.dodgeAt < k.dodgeCd || (dx * f.x + dz * f.z) / gap < 0.3 || Math.random() > k.dodge()) continue;
-    d.dodgeAt = t; d.dodgeUntil = t + 9;
-    const away = { x: dx / gap, z: dz / gap }, side = rightOf(away), roll = Math.random();
-    const dir = roll < 0.5 ? away : roll < 0.75 ? side : { x: -side.x, z: -side.z };
-    hurl(e, dir, 1.5, 0.18);
-    const how = roll < 0.5 ? "backstep" : roll < 0.75 ? "step_right" : "step_left";
-    mobAnim(e, react(e, how, "onehand." + how), 8);
-    sfx(e, "bw.swing", 0.7, 1.4);
+    if (!canDefend(e, t) || t - d.dodgeAt < k.dodgeCd || (dx * f.x + dz * f.z) / gap < 0.3 || Math.random() > k.dodge(e, player)) continue;
+    const go = () => {
+      if (!alive(e) || !canDefend(e, now())) return;
+      d.dodgeUntil = now() + 9; k.dodged?.(e);
+      const away = { x: dx / gap, z: dz / gap }, side = rightOf(away), roll = Math.random();
+      const dir = roll < 0.5 ? away : roll < 0.75 ? side : { x: -side.x, z: -side.z };
+      hurl(e, dir, 1.5, 0.18);
+      const how = roll < 0.5 ? "backstep" : roll < 0.75 ? "step_right" : "step_left";
+      mobAnim(e, react(e, how, "onehand." + how), 8);
+      sfx(e, "bw.swing", 0.7, 1.4);
+    };
+    d.dodgeAt = t; const late = k.wait?.(e) ?? 0;                          // (one who fights as a player does sees the blow a moment after it begins)
+    if (late > 0) after(late, go); else go();
   }
 }
+/** One who has been struck again and again breaks out of it: free of the last blow, and clear of the next for `n` ticks. */
+export function slip(mob, n) { locked.set(mob.id, { until: 0, again: now() + 40 }); const c = active.get(mob.id); if (c) c.cancelled = true; const d = duelOf(mob.id); d.dodgeAt = now(); d.dodgeUntil = now() + n; }
 /** True while a duelist's dodge carries it clear of a blow. */
 export const isMobDodging = mob => !!DUEL[mob.typeId] && (duel.get(mob.id)?.dodgeUntil ?? 0) > now();
 export const isFree = mob => free(mob, now());
@@ -303,7 +317,7 @@ export function duelistParry(mob, player, st) {
   if (!k) return false;
   const t = now(), d = duelOf(mob.id);
   const cut = CLASSES[classify(player)?.cls]?.parryCut ?? 1;            // a spear is hard to turn aside
-  if (!canDefend(mob, t) || t - d.parryAt < k.parryCd || Math.random() >= k.parry() * cut) return false;
+  if (!canDefend(mob, t) || t - d.parryAt < k.parryCd || Math.random() >= k.parry(mob, player) * cut) return false;
   const f = facing(mob), dx = player.location.x - mob.location.x, dz = player.location.z - mob.location.z, gap = Math.hypot(dx, dz) || 1;
   if ((dx * f.x + dz * f.z) / gap < 0.2) return false;                    // only what it can see coming
   d.parryAt = t;
@@ -317,6 +331,7 @@ export function duelistParry(mob, player, st) {
   if (w) action(player, st, STYLE[w.cls] + ".stagger", t);
   knock(player, { x: dx / gap, z: dz / gap }, 0.7, 0.1);
   if (mob.typeId === MASTER) onMasterParry?.(mob, player);
+  k.parried?.(mob, player);
   return true;
 }
 

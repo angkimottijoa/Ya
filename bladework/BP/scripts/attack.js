@@ -1,5 +1,5 @@
 import { world, EntityDamageCause, MolangVariableMap } from "@minecraft/server";
-import { CFG, UNSTOPPABLE, SWEEP_SAFE, REACH, TITANS } from "./config.js";
+import { CFG, UNSTOPPABLE, SWEEP_SAFE, REACH, TITANS, RIVALS } from "./config.js";
 import { efTrail } from "./eftrail.js";
 import { ELEMENTS, SWING, elementHit, elementSkill, elementArc, elementLine, elementDash, crackle, tideCurrent } from "./elements.js";
 import { CLASSES, SHIELD_BASH, kindOf } from "./moves.js";
@@ -63,7 +63,7 @@ function scriptDamage(player, target, amount, from = null, parryCut = 1, level =
   dealing = true; STRIKE.from = from; STRIKE.parryCut = parryCut;
   if (rpgOn()) {                                   // with the RPG pack: this hit is the whole damage (its listener skips tagged targets)
     markHit(target, level);
-    if (TITANS.has(target.typeId)) { const w = classify(player); if (w?.rpg && w.dmg > 0) amount *= TITAN_UNIT * (w.k ?? 1) / w.dmg; }   // a giant is built for Bladework-sized blows
+    if (TITANS.has(target.typeId) || RIVALS.has(target.typeId)) { const w = classify(player); if (w?.rpg && w.dmg > 0) amount *= TITAN_UNIT * (w.k ?? 1) / w.dmg; }   // a giant is built for Bladework-sized blows
     const c = rpgCrit();
     if (c > 1) { amount *= c; try { target.dimension.spawnParticle("minecraft:critical_hit_emitter", { ...target.location, y: target.location.y + 1 }); } catch { /* unloaded */ } }
   }

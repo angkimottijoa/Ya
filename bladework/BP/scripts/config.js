@@ -72,6 +72,8 @@ export const UNSTOPPABLE = new Set([
 ]);
 // The giants (titan.js): never stunned, never thrown; only their own stance breaks them.
 export const TITANS = new Set(["bw:thorn_king", "bw:coil_sovereign"]);
+// The three knights who fight as players do (rivals.js), and the shades of one of them.
+export const RIVALS = new Set(["bw:serion", "bw:mirelle", "bw:garrod"]), SHADE = "bw:mirelle_shade";
 // Where a blow at a big body should be measured to (set by titan.js): (entity, from) -> a point, or null for its middle.
 export const REACH = { fn: null };
 // Never hit by arc sweeps (only by a direct, deliberate hit).

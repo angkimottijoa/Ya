@@ -6,7 +6,7 @@ import geoview as G, rivals as H
 RP = H.RP
 def clips():
     out = {}
-    for f in ("bladework", "bw_rivals"):
+    for f in ("bladework", "bw_serion", "bw_mirelle", "bw_garrod"):
         p = os.path.join(RP, "animations", f + ".animation.json")
         if os.path.exists(p): out.update(json.load(open(p))["animations"])
     return out
@@ -33,4 +33,4 @@ class Man:
 def views(key, out):
     m = Man(key, out); C = clips(); idle = C.get(f"animation.bw.rival.{key}.stand") or C["animation.bw." + H.STAND[key] + ".idle"]; print(key, m.n, "bones", m.cubes, "cubes", round(m.R.used, 2))
     big = dict(size=(640, 760), scale=16); G.cells([m.shot(idle, 0, 25, **big), m.shot(idle, 0, 205, **big)], 2).save(f"{out}/{key}_big.png")
-    G.cells([m.shot(idle, 0, y) for y in (20, 60, 180)] + [m.shot(idle, 0, 25, scale=26, centre=(0, 30, 0))], 4).save(f"{out}/{key}_view.png")
+    G.cells([m.shot(idle, 0, y) for y in (20, 60, 180)] + [m.shot(idle, 0, 25, scale=30, centre=(0, 31, 0))], 4).save(f"{out}/{key}_view.png")
