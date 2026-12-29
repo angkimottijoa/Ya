@@ -88,7 +88,7 @@ def build():
             {"theirs": {"type": "panel", "size": FULL, "layer": 1, "bindings": [*ask, view(up)], "controls": [{f"own@{theirs}": {}}]}},
             {"new": {"type": "panel", "size": FULL, "layer": 1, "bindings": [*ask, view(f"(not {up})")], "controls": [{"ours@bwinv.ours": {}}, *extra,
                 *held()]}},
-            {"book": {**panel([44, 16], [book], "bottom_left", 3, -1, 30), **({"bindings": [wide, view("(not #is_creative_layout)")]} if own else {})}}]}
+            {"book": {**panel([44, 14], [book], "bottom_left", 3, 0, 30), **({"bindings": [wide, view("(not #is_creative_layout)")]} if own else {})}}]}
     d["classic"] = screen("crafting.recipe_inventory_screen_content", [{"all": panel(WIDE["size"], [{"on": panel([110, 18], [{"sw@crafting.creative_layout_toggle": {**at("right_middle")}}, {"t": text("전체 아이템", .85, CREAM, "right_middle", -30, 0)}], "top_right", -30, 4, bindings=[{"binding_name": "#is_creative_layout_button_visible", "binding_name_override": "#visible"}])}], "center", layer=20, max_size=WIDE["max_size"])}], True); d["pocket"] = screen("crafting_pocket.recipe_inventory_screen_content_pocket", [{"cursor@common.gamepad_cursor_button": {}}], False)
     return d
 def line_at(k, w, scale, col, x, y):                  # the k-th line, by its number

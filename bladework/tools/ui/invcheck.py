@@ -33,11 +33,11 @@ game = json.dumps([v for k, v in ns.items() if k != "bwinv"])
 for a in asked:
     if a not in game: bad.append("the game never says " + a)
 if "ui/bw_inv.json" not in load(f"{rp}/ui/_ui_defs.json")["ui_defs"]: bad.append("not listed")
-w, h = ns["bwinv"]["ours"]["size"]
+h = ns["bwinv"]["ours"]["size"][1]; most = ns["bwinv"]["ours"]["max_size"][0]      # (as wide as the screen lets it be: the page that says what a thing is takes what is left)
 for W, H in [(427, 240), (455, 341), (468, 216), (480, 270), (511, 236), (390, 293), (585, 270), (633, 292), (640, 360), (512, 384)]:
-    left = (W - w) / 2; low = (H - h) / 2
-    if low < 5 or left < 30: bad.append(f"too large for {W}x{H}")
-    if left < 53 and low < 31: bad.append(f"the recipe book's button on the window at {W}x{H}")
+    w = min(W - 6, most); left = (W - w) / 2; low = (H - h) / 2
+    if low < 5 or w - 324 < 60: bad.append(f"too large for {W}x{H}")
+    if left < 47 and low < 14 - 6: bad.append(f"the recipe book's button on what is in the window at {W}x{H}")
 def boxes(n, x=0, y=0): 
     for c in n["controls"]:
         for k, v in c.items():
