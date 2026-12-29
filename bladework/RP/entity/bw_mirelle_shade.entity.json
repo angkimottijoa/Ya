@@ -1,0 +1,47 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:mirelle_shade",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_mirelle"
+   },
+   "geometry": {
+    "default": "geometry.bw.mirelle"
+   },
+   "scripts": {
+    "scale": "1.1",
+    "initialize": [
+     "variable.mv = 0;",
+     "variable.bw_walk = 0;"
+    ],
+    "pre_animation": [
+     "variable.mv = variable.mv + (math.clamp(query.modified_move_speed * 2.2, 0, 1) - variable.mv) * math.min(1, query.delta_time * 9);",
+     "variable.bw_walk = math.cos(query.modified_distance_moved * 32) * variable.mv * 34;"
+    ],
+    "animate": [
+     {
+      "stand": "1 - variable.mv"
+     },
+     {
+      "walk": "variable.mv"
+     },
+     "life",
+     "look"
+    ]
+   },
+   "animations": {
+    "look": "animation.bw.duelist.look",
+    "stand": "animation.bw.rival.mirelle.stand",
+    "walk": "animation.bw.rival.mirelle.walk",
+    "life": "animation.bw.rival.mirelle.life"
+   },
+   "render_controllers": [
+    "controller.render.bw.duelist"
+   ]
+  }
+ }
+}

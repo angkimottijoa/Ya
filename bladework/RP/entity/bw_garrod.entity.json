@@ -1,0 +1,51 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:garrod",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_garrod"
+   },
+   "geometry": {
+    "default": "geometry.bw.garrod"
+   },
+   "scripts": {
+    "scale": "1.3",
+    "initialize": [
+     "variable.mv = 0;",
+     "variable.bw_walk = 0;"
+    ],
+    "pre_animation": [
+     "variable.mv = variable.mv + (math.clamp(query.modified_move_speed * 2.2, 0, 1) - variable.mv) * math.min(1, query.delta_time * 9);",
+     "variable.bw_walk = math.cos(query.modified_distance_moved * 32) * variable.mv * 34;"
+    ],
+    "animate": [
+     {
+      "stand": "1 - variable.mv"
+     },
+     {
+      "walk": "variable.mv"
+     },
+     "life",
+     "look"
+    ]
+   },
+   "animations": {
+    "look": "animation.bw.duelist.look",
+    "stand": "animation.bw.rival.garrod.stand",
+    "walk": "animation.bw.rival.garrod.walk",
+    "life": "animation.bw.rival.garrod.life"
+   },
+   "render_controllers": [
+    "controller.render.bw.duelist"
+   ],
+   "spawn_egg": {
+    "base_color": "#3a383e",
+    "overlay_color": "#ff8428"
+   }
+  }
+ }
+}

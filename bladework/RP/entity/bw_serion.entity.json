@@ -1,0 +1,51 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "bw:serion",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/bw_serion"
+   },
+   "geometry": {
+    "default": "geometry.bw.serion"
+   },
+   "scripts": {
+    "scale": "1.18",
+    "initialize": [
+     "variable.mv = 0;",
+     "variable.bw_walk = 0;"
+    ],
+    "pre_animation": [
+     "variable.mv = variable.mv + (math.clamp(query.modified_move_speed * 2.2, 0, 1) - variable.mv) * math.min(1, query.delta_time * 9);",
+     "variable.bw_walk = math.cos(query.modified_distance_moved * 32) * variable.mv * 34;"
+    ],
+    "animate": [
+     {
+      "stand": "1 - variable.mv"
+     },
+     {
+      "walk": "variable.mv"
+     },
+     "life",
+     "look"
+    ]
+   },
+   "animations": {
+    "look": "animation.bw.duelist.look",
+    "stand": "animation.bw.rival.serion.stand",
+    "walk": "animation.bw.rival.serion.walk",
+    "life": "animation.bw.rival.serion.life"
+   },
+   "render_controllers": [
+    "controller.render.bw.duelist"
+   ],
+   "spawn_egg": {
+    "base_color": "#c3cbdc",
+    "overlay_color": "#2a3a6c"
+   }
+  }
+ }
+}
