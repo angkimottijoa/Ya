@@ -12,9 +12,10 @@ export const LIFE = { hr_toll: 44, hr_burst: 44, hr_log: 48, hr_paper: 38, hr_si
   hv_wingbone: 280, hv_judge: 32, hv_shard: 44, hv_pour: 40, hv_visage: 32, hv_scenery: 218,
   hv_jet: 26, hv_geyser: 42, hv_wave: 58, hv_spill: 34, hv_rank: 188, hv_rankfall: 44, hv_march: 64, hv_arrow: 22, hv_bolt: 32, hv_roots: 52, hv_skyfall: 68,
   hv_spears: 52, hv_host: 54, hv_steed: 80, hv_hoof: 42, hv_moon: 44, hv_thicket: 52, hv_needles: 44, hv_needlefall: 58, hv_gust: 34,
-  hv_shoots: 52, hv_palisade: 78, hv_arm: 27, hv_chunk_grove: 12, hv_disc: 150, hv_wheel: 32, hv_bellow: 34 };      // 틱
-for (const m of ["earth", "coal", "clay", "crystal", "frost", "berg", "lava", "wood", "fury", "road", "loot", "marrow", "deck", "vow", "chaos", "mere", "fired", "root", "tide", "night", "thorn", "grove", "mail"]) Object.assign(LIFE, { [`hv_crack_${m}`]: 42, [`hv_burst_${m}`]: 42, [`hv_sweep_${m}_r`]: 28, [`hv_sweep_${m}_l`]: 28 });
-const MAX = 14, KEEP = new Set(["bw:hr_bell", "bw:hv_spire", "bw:hv_rock", "bw:hv_pillar", "bw:hv_bomb", "bw:hv_sack", "bw:hv_bone", "bw:hv_wingbone", "bw:hv_scenery", "bw:hv_rank", "bw:hv_wave", "bw:hv_march", "bw:hv_host", "bw:hv_moon", "bw:hv_palisade", "bw:hv_disc", "bw:hv_arm"]);
+  hv_shoots: 52, hv_palisade: 78, hv_arm: 27, hv_chunk_grove: 12, hv_disc: 150, hv_wheel: 32, hv_bellow: 34,
+  hv_cog: 44, hv_greatcog: 36, hv_steam: 34, hv_cogs: 48, hv_timbers: 48, hv_foam: 96, hv_chunk_foam: 12, hv_pincer: 40 };      // 틱
+for (const m of ["earth", "coal", "clay", "crystal", "frost", "berg", "lava", "wood", "fury", "road", "loot", "marrow", "deck", "vow", "chaos", "mere", "fired", "root", "tide", "night", "thorn", "grove", "mail", "works", "wreck"]) Object.assign(LIFE, { [`hv_crack_${m}`]: 42, [`hv_burst_${m}`]: 42, [`hv_sweep_${m}_r`]: 28, [`hv_sweep_${m}_l`]: 28 });
+const MAX = 14, KEEP = new Set(["bw:hr_bell", "bw:hv_spire", "bw:hv_rock", "bw:hv_pillar", "bw:hv_bomb", "bw:hv_sack", "bw:hv_bone", "bw:hv_wingbone", "bw:hv_scenery", "bw:hv_rank", "bw:hv_wave", "bw:hv_march", "bw:hv_host", "bw:hv_moon", "bw:hv_palisade", "bw:hv_disc", "bw:hv_arm", "bw:hv_cog", "bw:hv_greatcog", "bw:hv_pincer"]);
 export const up = [];
 export function put(c, name, at, yaw = 0, size = 1, pitch = 0) {
   let e; try { e = c.dim.spawnEntity(`bw:${name}`, at); } catch { return null; }

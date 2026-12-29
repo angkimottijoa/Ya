@@ -64,7 +64,7 @@ PATCHES = [
     # ── boss engine v2 (add/bp/scripts/boss2.js) ──
     ("scripts/main.js", 'import "./bw_bridge.js"; // Bladework 연결 (공격력 · 액션바 알림 · 스킬 입력 끔)\n',
      'import "./bw_bridge.js"; // Bladework 연결 (공격력 · 액션바 알림 · 스킬 입력 끔)\n'
-     'import "./boss2.js"; import "./boss2_defs.js"; import "./boss2_defs_02.js"; import "./boss2_defs_03.js"; import "./boss2_defs_04.js"; import "./boss2_defs_05.js"; import "./boss2_defs_06.js"; import "./boss2_defs_07.js"; import "./boss2_defs_08.js"; import "./boss2_defs_09.js"; import "./boss2_defs_10.js"; import "./boss2_defs_11.js"; import "./boss2_defs_12.js"; import "./boss2_defs_13.js"; // 보스 엔진 v2: 자세 · 멈칫 · 페이즈 · 고정 연계\n', 1),
+     'import "./boss2.js"; import "./boss2_defs.js"; import "./boss2_defs_02.js"; import "./boss2_defs_03.js"; import "./boss2_defs_04.js"; import "./boss2_defs_05.js"; import "./boss2_defs_06.js"; import "./boss2_defs_07.js"; import "./boss2_defs_08.js"; import "./boss2_defs_09.js"; import "./boss2_defs_10.js"; import "./boss2_defs_11.js"; import "./boss2_defs_12.js"; import "./boss2_defs_13.js"; import "./boss2_defs_14.js"; // 보스 엔진 v2: 자세 · 멈칫 · 페이즈 · 고정 연계\n', 1),
     # v2 bosses are driven by boss2's own 1-tick brain; old-table bosses stand still while groggy / flinching
     ("scripts/bosses.js", "        if (now < s.groggyUntil) continue;\n",
      "        if (globalThis.__boss2?.tick(c)) continue;\n        if (now < s.groggyUntil) continue;\n", 1),
@@ -319,7 +319,7 @@ def main():
         jt = joints.patch_rp(rp)
         import boss_hongryeon, hongryeon_fx; print("the bride in the bell:", boss_hongryeon.write(rp, bp), hongryeon_fx.write(rp, bp, BW_RP, BW_BP))      # (bosses made anew: docs/arcania/boss_redesign.md)
         import heavies, colossi, heavy_fx; print("the coffin and the mountain king:", colossi.write(rp, bp)); print("the heavy three:", heavies.write(rp, bp), heavy_fx.write(rp, bp, BW_RP, BW_BP))
-        import warlords, taowu, flurry, hound, oath, pierce, lancers, wardens; print("the four out of doors:", warlords.write(rp, bp), taowu.write(rp, bp), flurry.write(rp, bp), hound.write(rp, bp), oath.write(rp, bp), pierce.write(rp, bp), lancers.write(rp, bp), wardens.write(rp, bp))
+        import warlords, taowu, flurry, hound, oath, pierce, lancers, wardens, bulwarks; print("the four out of doors:", warlords.write(rp, bp), taowu.write(rp, bp), flurry.write(rp, bp), hound.write(rp, bp), oath.write(rp, bp), pierce.write(rp, bp), lancers.write(rp, bp), wardens.write(rp, bp), bulwarks.write(rp, bp))
         bump(rp, "RP")
         import optimize; print("lightened:", optimize.light(rp, pictures=False))      # (lag: tools/optimize.py)
         os.makedirs(DIST, exist_ok=True)
