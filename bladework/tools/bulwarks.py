@@ -12,7 +12,7 @@ from bigbody import Body, blob, round_
 from flurry import aim
 from rig import flip
 Z = (0, 0, 0)
-PAL = {**WD.PAL, "brz": ((158, 116, 68), "cast"), "brzD": ((106, 80, 56), "cast"), "room": ((190, 104, 48), "glow"), "stm": ((214, 210, 200), "mist"), "stmD": ((168, 168, 166), "mist"), "frt": ((236, 236, 222), "mist"), "frtD": ((172, 198, 200), "mist"), "brzL": ((190, 152, 90), "trim"), "cog": ((168, 130, 72), "trim"), "cogD": ((118, 92, 62), "trim"), "stl": ((132, 132, 138), "iron"), "hole": ((26, 22, 24), "soil"), "spr": ((176, 172, 166), "trim"), "dialc": ((176, 160, 122), "tomb"),
+PAL = {**WD.PAL, "brz": ((158, 116, 68), "cast"), "brzD": ((106, 80, 56), "cast"), "room": ((190, 104, 48), "glow"), "stm": ((236, 233, 224), "mist"), "stmD": ((212, 211, 206), "mist"), "frt": ((236, 236, 222), "mist"), "frtD": ((172, 198, 200), "mist"), "brzL": ((190, 152, 90), "trim"), "cog": ((168, 130, 72), "trim"), "cogD": ((118, 92, 62), "trim"), "stl": ((132, 132, 138), "iron"), "hole": ((26, 22, 24), "soil"), "spr": ((176, 172, 166), "trim"), "dialc": ((176, 160, 122), "tomb"),
        "csh": ((62, 82, 98), "hide"), "cshD": ((42, 56, 74), "hide"), "cshL": ((104, 122, 126), "hide"), "claw": ((132, 76, 62), "hide"), "clawD": ((84, 50, 54), "hide"), "clawL": ((178, 128, 100), "hide"), "tip": ((52, 42, 48), "bone"), "cbel": ((206, 188, 152), "hide"), "cbelD": ((168, 146, 116), "hide"),
        "hul": ((112, 88, 68), "bark"), "hulD": ((76, 60, 52), "bark"), "hulL": ((146, 122, 94), "bark"), "sailc": ((196, 184, 154), "silk"), "sailD": ((150, 138, 118), "silk"), "cor": ((160, 84, 76), "soil"), "corL": ((202, 146, 122), "soil"), "corP": ((118, 76, 98), "soil"), "chn": ((92, 92, 100), "iron"), "chnD": ((66, 66, 76), "iron")}
 @K.style
@@ -23,7 +23,7 @@ def cast(w, h, f, base, seed, g):
 @K.style
 def mist(w, h, f, base, seed, g):
     """Steam, froth: thick in the middle of it, and full of holes where it thins."""
-    y, x = np.mgrid[0:h, 0:w]; u, v = (x + 0.5) / w * 2 - 1, (y + 0.5) / h * 2 - 1; e = np.maximum(np.abs(u), np.abs(v)); n = K.hsh(w, h, seed); b = BB.blotch(w, h, seed); c = np.asarray(base, float) * (0.96 + 0.08 * b - 0.10 * (v > 0.2) + 0.05 * n)[..., None]; return c / K.FACE_LIT[f] * (0.80, 1.0, 0.92, 0.96, 1.06, 0.70)[f], np.where(np.hypot(u, v) + 0.45 * n > 1.18, 0, 255)
+    y, x = np.mgrid[0:h, 0:w]; u, v = (x + 0.5) / w * 2 - 1, (y + 0.5) / h * 2 - 1; e = np.maximum(np.abs(u), np.abs(v)); n = K.hsh(w, h, seed); b = BB.blotch(w, h, seed); c = np.asarray(base, float) * (0.97 + 0.05 * b - 0.05 * (v > 0.2) + 0.03 * n)[..., None]; return c / K.FACE_LIT[f] * (0.80, 1.0, 0.92, 0.96, 1.06, 0.70)[f], np.where(np.hypot(u, v) + 0.45 * n > 1.18, 0, 255)
 def cog(R, b, c, r, t, kind="cog", n=10, ax="z", hub="cogD", spokes=2, wide=0.2):
     """A wheel with teeth: rim, spokes, hub."""
     c = A(*c); i = "xyz".index(ax); o = [j for j in range(3) if j != i]; w = 2 * r * math.tan(math.pi / n) * 1.04
@@ -202,6 +202,7 @@ def crab():
     R.curve(n, tuple(p + [0, 0, -18]), aim(0, 0, -1), 2, 3.0, 3.2, 1.4, Z, "chn"); coral(R, n, tuple(p + [0, 1.4, -10]), (0.3, 1, 0), 0.9, "cor", r); return R, ch
 
 ALL = {"db_spare_bronze": (colossus, BRONZE, (2.9, 5.2), 1.18), "db_spare_crab": (crab, Crab(), (4.2, 4.4), 1.22)}
+sys.modules.setdefault("bulwarks", sys.modules[__name__])      # (run by itself, it is still one module: bulwarkmoves asks for feet)
 from bulwarkmoves import MOVES, HOLD, WU                                                  # noqa: E402
 def clips(key, chains, R, only=None):
     B = ALL[key][1]; o = {}
