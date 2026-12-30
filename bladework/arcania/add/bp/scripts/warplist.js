@@ -21,15 +21,20 @@ export function openList(p, o) {
   const name = (e) => e.name.replace(/ 비석$/, "").replace(`${e.region} `, ""), by = { num: (a, b) => a.num - b.num, dist: (a, b) => a.dist - b.dist || a.num - b.num, name: (a, b) => name(a).localeCompare(name(b), "ko") || a.num - b.num }[sort];
   const list = o.list.map((e) => ({ ...e, chief: chiefOf(e, all) })), total = {}; for (const w of all) { const c = chiefOf(w, all); total[c] = (total[c] ?? 0) + 1; }
   const own = (c) => list.filter((e) => e.chief === c), main = (c) => { const l = own(c).sort((a, b) => a.num - b.num); return l.find((e) => e.region === c && e.id !== o.fromId) ?? l.find((e) => e.id !== o.fromId) ?? l[0]; };
-  let groups = CHIEFS.map(([c]) => ({ c, l: own(c) })).filter((g) => g.l.length).map((g) => ({ ...g, main: main(g.c), dist: Math.min(...g.l.map((e) => e.dist)) })); const inOrder = groups;
-  if (sort !== "num") groups = [...groups].sort((a, b) => (sort === "dist" ? a.dist - b.dist : a.c.localeCompare(b.c, "ko")));
-  const at = list.find((e) => e.id === o.pick), tab = o.tab ?? (at ? at.chief : TOP), top = tab === TOP;
+  let groups = CHIEFS.map(([c]) => ({ c, l: own(c) })).map((g) => ({ ...g, main: main(g.c), dist: Math.min(...g.l.map((e) => e.dist)), seen: g.l.some((e) => e.region === g.c || !OF.has(e.region)) }));      // (seen: a stone of the chief place itself is lit. Till then it has no name, and a lock)
+  groups = [...groups].sort((a, b) => b.seen - a.seen); const inOrder = groups;
+  if (sort !== "num") groups = [...groups].sort((a, b) => b.seen - a.seen || (sort === "dist" || !a.seen ? (a.dist < b.dist ? -1 : a.dist > b.dist ? 1 : 0) : a.c.localeCompare(b.c, "ko")));
+  const at = list.find((e) => e.id === o.pick), tab = o.tab ?? (at ? at.chief : TOP), top = tab === TOP, dark = groups.find((g) => g.c === tab && !g.l.length);
   const scr = new Screen("H", "워프"); scr.back(null); scr.chip(ICON("nav"), `${list.length}/${all.length}`);
-  scr.tab(TOP, ICON("map"), () => again(TOP), top); for (const g of inOrder) scr.tab(`${g.c}\n${g.l.length}/${total[g.c]}`, ICON("nav"), () => again(g.c), tab === g.c); scr.tab(ALL, ICON("all"), () => again(ALL), tab === ALL);
+  scr.tab(TOP, ICON("map"), () => again(TOP), top); for (const g of inOrder) if (!g.seen) scr.tab(`???\n${g.l.length}/${total[g.c] ?? 0}`, ICON("lock"), () => again(g.c), tab === g.c); else scr.tab(`${wide(g.c) > 46 ? g.c.replaceAll(" ", "") : g.c}\n${g.l.length}/${total[g.c]}`, ICON("nav"), () => again(g.c), tab === g.c); scr.tab(ALL, ICON("all"), () => again(ALL), tab === ALL);
+  const k = SORTS.findIndex(([s]) => s === sort), next = SORTS[(k + 1) % SORTS.length], order = (to) => scr.action(`정렬: ${SORTS[k][1]}`, () => { try { p.setDynamicProperty(KEY, next[0]); } catch {} return again(tab, to); });
+  if (dark) {      // (nothing of it is lit: it can only be said that there is something)
+    scr.select("???", ICON("lock")); scr.body("§7아직 가 보지 못한 곳입니다"); scr.reopen = () => again(tab); return scr.show(p);
+  }
   let e;
   if (top) {
-    e = at ?? (groups.find((g) => g.main.id !== o.fromId) ?? groups[0]).main;
-    for (const g of groups) scr.item(`${g.c}\n${g.l.length}곳 · ${o.far(g.dist)}`, `textures/bwp/${g.main.id}`, () => again(g.c), { mark: "[PH]" });      // (a card opens what lies under it, its first stone chosen)
+    e = at ?? (groups.find((g) => g.seen && g.main.id !== o.fromId) ?? groups.find((g) => g.main)).main;
+    for (const g of groups) if (!g.seen) scr.item(`???\n${g.l.length ? `${g.l.length}곳 · ${o.far(g.dist)}` : "미발견"}`, ICON("lock"), () => again(g.c), { on: false }); else scr.item(`${g.c}\n${g.l.length}곳 · ${o.far(g.dist)}`, `textures/bwp/${g.main.id}`, () => again(g.c), { mark: "[PH]" });      // (a card opens what lies under it, its first stone chosen)
   } else {
     const l = (tab === ALL ? [...list] : own(tab)).sort((a, b) => (sort === "num" && tab !== ALL ? (a.region === tab ? 0 : 1) - (b.region === tab ? 0 : 1) : 0) || by(a, b)); e = l.find((x) => x.id === o.pick) ?? (tab === ALL || sort !== "num" ? null : main(tab)) ?? l.find((x) => x.id !== o.fromId) ?? l[0];
     for (const x of l) scr.item(card(x.num, name(x), x.id === o.fromId ? "지금 여기" : x.on ? o.far(x.dist) : "닫힘"), `textures/bwp/${x.id}`, () => again(tab, x.id), { on: x.id === e.id, mark: "[PH]" });
@@ -38,6 +43,6 @@ export function openList(p, o) {
   scr.select(`[PH]${e.name.replace(/ 비석$/, "")}`, `textures/bwp/${e.id}`);
   scr.body(`§7지역 §f${e.region}\n§7거리 §f${o.far(e.dist)}\n§7비용 §f${e.cost ? `${e.cost}G` : "없음"}${e.minLv ? `\n§7필요 레벨 §f${e.minLv}` : ""}${why ? `\n\n§c${why}` : "\n\n§7움직이거나 피해를 받으면 취소됩니다"}`);
   if (e.id !== o.fromId) { scr.action("워프하기", () => { o.warp(e.id); }); scr.action("길찾기", () => { o.nav(e.id); }); }
-  const k = SORTS.findIndex(([s]) => s === sort), next = SORTS[(k + 1) % SORTS.length]; scr.action(`정렬: ${SORTS[k][1]}`, () => { try { p.setDynamicProperty(KEY, next[0]); } catch {} return again(tab, top ? null : e.id); });
+  order(top ? null : e.id);
   scr.reopen = () => again(tab, top ? null : e.id); return scr.show(p);
 }
