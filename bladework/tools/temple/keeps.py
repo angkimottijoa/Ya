@@ -3,7 +3,7 @@ Each is a proper castle: a curtain wall, whose gate is held shut by the Heart of
 The higher the title the larger the ground, the more rings of wall, and above all the more land to till.  Attackers come from -z."""
 import sys, numpy as np, temple as T, school as C, palace as P, walk
 from temple import *
-PATH, SOIL, WHEAT, CARROT, POTATO, HAYS, PLAST, BEAM, PLANK, STRIPE, CASKS, HEARTH, BOOKS, SANDY, MARK, WHEART, MHEART, CORE, BEDW, SMITH, THATCH, LEAVES, GOODS, STAKE, RUG = range(130, 155)
+PATH, SOIL, WHEAT, CARROT, POTATO, HAYS, PLAST, BEAM, PLANK, STRIPE, CASKS, HEARTH, BOOKS, SANDY, MARK, WHEART, MHEART, CORE, BEDW, SMITH, SLIT, LEAVES, GOODS, STAKE, RUG = range(130, 155)
 UP = {(1, 0): SX, (-1, 0): Sx, (0, 1): SZ, (0, -1): Sz}
 # ------------------------------------------------------------------------------------------------ ground plans
 def field(poly, n, c):                                                                            # for every cell: how far inside the outline (minus = outside), and how far along it
@@ -43,7 +43,7 @@ class Castle:
             fill(y1 - 1, body, PLANK); return d, a
         fill(y0 + int(h * .55), (d < -t) & (d >= -t - 1.05), TRIM)
         for v0 in (4, int(h * .55) + 3):                                                          # arrow loops, splayed
-            for v in range(v0, min(v0 + 4, h - 4)): fill(y0 + v, (np.floor(a) % 12 == 7) & (d < -t + 1.3) & (d >= -t - .3), AIR); fill(y0 + v, (np.floor(a) % 12 == 7) & (d >= -t + 1.3) & (d < -t + 2.4), CORE if False else ROOF)
+            for v in range(v0, min(v0 + 4, h - 4)): fill(y0 + v, (np.floor(a) % 12 == 7) & (d < -t + 1.3) & (d >= -t - .3), AIR); fill(y0 + v, (np.floor(a) % 12 == 7) & (d >= -t + 1.3) & (d < -t + 2.4), SLIT)
         fill(y1 - 3, (d < -t) & (d >= -t - 1.05) & (np.floor(a) % 3 != 0), WALL, 0); fill(y1 - 2, (d < -t) & (d >= -t - 1.05), WALL); fill(y1 - 2, (d < -t - 1.05) & (d >= -t - 2.05) & (np.floor(a) % 3 != 0), TRIM, 0)
         head = (d <= t + .1) & (d >= -t - 2.05); fill(y1 - 1, head, TRIM); par = (d < -t - .7) & (d >= -t - 2.05); fill(y1, par, WALL); tooth = par & (np.floor(a) % 6 < 3.5)
         for v in (1, 2): fill(y1 + v, tooth, WALL)
@@ -69,7 +69,7 @@ class Castle:
         for y in range(y0 + 6, y1 - 6, 9):                                                        # loops, and lit windows under the crown
             for i in range(6):
                 th = i * np.pi / 3 + (y // 9 % 2) * np.pi / 6
-                for v in range(4): put(x + np.cos(th) * r, y + v, z + np.sin(th) * r, AIR); put(x + np.cos(th) * (r - 1), y + v, z + np.sin(th) * (r - 1), ROOF)
+                for v in range(4): put(x + np.cos(th) * r, y + v, z + np.sin(th) * r, AIR); put(x + np.cos(th) * (r - 1), y + v, z + np.sin(th) * (r - 1), SLIT)
         for i in range(8):
             th = (i + .5) * np.pi / 4
             for v in range(3): put(x + np.cos(th) * r * (1.2 if kind == 's' and i % 1 else 1), y1 - 4 + v, z + np.sin(th) * r, GLASS)
@@ -148,7 +148,12 @@ class Castle:
         [put(c + i * (inn - 1), y2 - 2, c + j * (inn - 1), LAMP, LANT) for i in (-1, 1) for j in (-1, 1)]
         h = 5 if s.rank < 3 else 7                                                                # the throne on its steps, at the far end of the hall
         for i in range(2): box(c - sp + 1 + i, c + sp - 1 - i, y2 + 1 + i, y2 + 1 + i, c + inn - 3 + i, c + inn, TRIM)
-        box(c - 1, c + 1, y2 + 3, y2 + 3, c + inn - 1, c + inn, RUG); box(c - 1, c + 1, y2 + 4, y2 + 2 + h, c + inn, c + inn, RUG); [box(c + q * 2, c + q * 2, y2 + 3, y2 + 3 + h, c + inn, c + inn, GOLD) for q in (-1, 1)]; box(c - 1, c + 1, y2, y2, c - inn + 1, c + inn - 4, RUG)
+        box(c - 1, c + 1, y2 + 3, y2 + 3, c + inn - 1, c + inn, RUG); box(c - 1, c + 1, y2 + 4, y2 + 2 + h, c + inn, c + inn, RUG); [box(c + q * 2, c + q * 2, y2 + 3, y2 + 3 + h, c + inn, c + inn, GOLD) for q in (-1, 1)]; box(c - 1, c + 1, y2, y2, c - inn + 1, c + inn - 4, RUG); [put(c + u, y2 - 1, c + w, TRIM, 0, (AIR,)) for u in (-1, 0, 1) for w in range(-inn + 1, inn - 3)]
+        for w in range(-inn, inn + 1):                                                            # beams across the ceiling, pilasters and hangings down the walls
+            if w % 4 == 0: box(c - inn, c + inn, y3 - 1, y3 - 1, c + w, c + w, BEAM)
+            for q in (-1, 1):
+                if r > 7 and w % 6 == 3 and abs(w) < inn - 2: box(c + q * inn, c + q * inn, y2 + 1, y3 - 2, c + w, c + w, TRIM); put(c + q * (inn - 1), y3 - 2, c + w, TRIM, SLABT); put(c + q * (inn - 1), y3 - 3, c + w, LAMP, LANT)
+                if r >= 14 and w % 6 == 3 and abs(w) < inn - 5: x = c + q * (inn - 5); box(x, x, y2 + 1, y3 - 2, c + w, c + w, TRIM); disk(x, c + w, 1, y2 + 1, y2 + 1, TRIM, 's'); disk(x, c + w, 1, y3 - 2, y3 - 2, TRIM, 's'); [put(x - q, y2 + hall // 2 - v, c + w, CLOTH if v else GOLD, PANZ) for v in range(4)]
         [put(c + i * inn * .55, y3 - 1 - v, c + j * inn * .5, CHAIN if v < 2 else LAMP, POST if v < 2 else LANT) for i in (-1, 1) for j in (-1, 1) for v in range(3)]; s.goals['throne'] = (c, y2 + 1, c)
         top = y3 + 1; e = r
         for k, (cut, hh) in enumerate(over):                                                      # blocks set back one above another
@@ -174,14 +179,14 @@ class Castle:
         for yy, (u, w) in ((y, (-1, 0)), (y2 + 1, (1, -1)), (y3 + 1, (1, -1))):                    # its doors: from the court, into the hall, on to the roof
             for i in np.arange(1.5, q + (2.5 if u < 0 else 6), .5):
                 l = np.hypot(u, w)
-                for v in range(3): [put(x + u / l * i + g * (-w / l), yy + v, z + w / l * i + g * (u / l), AIR, 0, (WALL, TRIM, PLINTH, GLASS, ROOF, IRON, BEAM, STAKE)) for g in ((-.5, 0, .5) if u > 0 else (0,))]
+                for v in range(3): [put(x + u / l * i + g * (-w / l), yy + v, z + w / l * i + g * (u / l), AIR, 0, (WALL, TRIM, PLINTH, GLASS, ROOF, SLIT, IRON, BEAM, STAKE)) for g in ((-.5, 0, .5) if u > 0 else (0,))]
                 [put(x + u / l * i + g * (-w / l), yy - 1, z + w / l * i + g * (u / l), FLOOR, 0) for g in ((-.5, 0, .5) if u > 0 else (0,))] if i > q - 1.6 and u > 0 else None
         s.goals['keep roof'] = (c - r + 2, y3 + 1, c + r - 2); g = np.maximum(*np.abs(np.mgrid[:s.n, :s.n] - c)); s.busy |= g < r + tr + 4; s.road |= (g < r + tr + 4); s.top = top
     def loops(s, x, z, r, y0, y1):
         for y in range(y0, y1, 8):
             for i in range(8):
                 th = i * np.pi / 4 + (y // 8 % 2) * np.pi / 8
-                for v in range(3): put(x + np.cos(th) * r, y + v, z + np.sin(th) * r, ROOF)
+                for v in range(3): put(x + np.cos(th) * r, y + v, z + np.sin(th) * r, SLIT)
     def turret(s, x, z, r, y, h): [disk(x, z, r - 3 + i, y - 3 + i, y - 3 + i, TRIM) for i in range(1, 3)]; disk(x, z, r, y, y + h, WALL); disk(x, z, r + 1, y + h, y + h, TRIM); [put(x + a * r, y + h - 3 - v, z + b * r, GLASS) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)) for v in range(3)]; spire(x, z, r, y + h + 1, int(r * 3.2) + 3, ROOF, 'o', 1.0)
     # ------------------------------------------------------------------------------------------------ the ward
     def way(s, pts, w):                                                                            # a paved way through points, from the middle of the castle
@@ -320,13 +325,13 @@ def names_of(s):
         GOLD: [('raw_gold_block' if k > 3 else 'cut_copper', 0, 0, 'iron_chain')], SEAM: ROOFS[k], FLOOR: [AN if k > 3 else CB, ('stone_bricks', 'n', .5, 1), ('gravel' if k < 3 else 'smooth_stone', 'r', 0, .2)], GLASS: ['yellow_stained_glass', ('orange_stained_glass', 'n', 0, .2)], WOOD: ['spruce_log'], LAMP: ['lantern'], PALE: ['white_wool'], CHAIN: ['iron_chain'], IRON: ['iron_bars'], CLOTH: ['red_wool'], WATER: ['water'], GLOW: ['ochre_froglight'],
         PATH: ['gravel', ('coarse_dirt', 'n', 0, .5), ('dirt', 'r', 0, .2)] if k < 3 else ['cobblestone', ('gravel', 'n', 0, .4), ('andesite', 'r', 0, .3)] if k < 5 else ['polished_andesite', ('stone_bricks', 'n', .5, 1), ('smooth_stone', 'r', 0, .15)], SOIL: ['farmland'], WHEAT: ['wheat'], CARROT: ['carrots'], POTATO: ['potatoes'], HAYS: ['hay_block'], PLAST: ['white_terracotta', ('calcite', 'n', .5, 1)] if k > 2 else ['packed_mud', ('mud_bricks', 'n', .55, 1)],
         BEAM: [('dark_oak_log' if k > 1 else 'spruce_log', 'dark_oak_stairs', 0, 'dark_oak_fence')], PLANK: [SPR], STRIPE: [('red_wool', 0, 0, 0)], CASKS: ['barrel'], HEARTH: ['furnace'], BOOKS: ['bookshelf'], SANDY: ['sand', ('coarse_dirt', 'n', .55, 1)], MARK: ['target'], WHEART: ['orange_stained_glass'], MHEART: ['red_stained_glass'], CORE: ['shroomlight'], BEDW: ['white_wool'], SMITH: ['smithing_table'], LEAVES: ['azalea_leaves', ('dark_oak_leaves', 'n', .5, 1)], GOODS: ['melon', ('pumpkin', 'r', 0, .5)],
-        STAKE: [('spruce_log', 0, 0, 'spruce_fence'), ('stripped_spruce_log', 'r', 0, .18)], RUG: ['red_wool']}
+        STAKE: [('spruce_log', 0, 0, 'spruce_fence'), ('stripped_spruce_log', 'r', 0, .18)], RUG: ['red_wool'], SLIT: ['polished_blackstone']}
     P.PAL[SEAM] = P.PAL[GOLD] if k == 7 else P.PAL[ROOF]; P.wear = lambda i, n: np.clip(1 - np.abs(i[1] - s.G) / 14., 0, 1) * .55 + n * .5; return P.resolve(T.M, T.H)
 def finish(s, out):
     for d, t, y1 in s.walks:
         if s.rank == 1: continue
         k = np.abs(d + .2) <= max(1, t - 1.2)
-        for v in range(3): q = k & np.isin(T.M[:, y1 + v], (WALL, TRIM, PLINTH, ROOF, GLASS, STAKE, BEAM)); T.M[:, y1 + v][q] = AIR; T.H[:, y1 + v][q] = 0
+        for v in range(3): q = k & np.isin(T.M[:, y1 + v], (WALL, TRIM, PLINTH, ROOF, SLIT, GLASS, STAKE, BEAM)); T.M[:, y1 + v][q] = AIR; T.H[:, y1 + v][q] = 0
         T.M[:, y1 - 1][k & (T.M[:, y1 - 1] == AIR)] = FLOOR
     s.trees(5 * s.rank); nm, g = s.save(f'{out}/keep{s.rank}.npz'); start = (s.c, s.G, s.gate_z); bars = [i for i, v in enumerate(nm) if v.startswith('iron_bars')]; f, w, ah = s.gates[0]; shut = walk.flood(nm, g, start); print(f'keep {s.rank}: grid {g.shape}, wall {2 * s.half} across, {s.fields} furrows, top {s.top - s.G}, {int((g > 0).sum())} blocks')
     c = tuple(int(round(v)) for v in s.goals['main heart']); near = [p for p in shut if abs(p[0] - s.c) < 14 and abs(p[2] - s.c) < 14 and s.rank > 1 or s.floor[p[0], p[2]] > s.G]; inside, _ = field(s.poly, s.n, s.c); leak = [p for p in shut if inside[p[0], p[2]] > 6 and p[1] < s.G + 30]; print('  shut gate:', 'held' if not leak else f'LEAK {len(leak)} e.g. {leak[0]}')
@@ -384,7 +389,7 @@ def five():
     for x, w in ((90, 2), (-90, 2), (0, 92), (68, -67), (-68, -67), (70, 71), (-70, 71)): s.tower(x, w, 5, s.G, 18, '8', tall=1.8)
     s.up((d, a), 90, -30, 15, 3); outer(s, -88, 4, 12, 7, 23, 3, 9); y = s.G + 6; s.raise_(i, y); e, b = s.wall(i, s.G, 20, 2, y)
     for x, w in i: s.tower(x, w, 6, s.G, 30, tall=1.9)
-    s.wallstair(e, b, 60, y, s.G + 20, 2); s.gate(48, 0, (1, 0), s.G, 3, 9, 5, 24, 0, 6); s.goals['wall walk'] = (s.c + 74, s.G + 15, s.c + 14)
+    s.wallstair(e, b, 60, y, s.G + 20, 2); s.gate(48, 0, (1, 0), s.G, 3, 9, 5, 24, 0, 6)
     s.keep(y, 13, 15, 13, [(3, 10), (3, 9)], 5, 1); s.way([(0, -88), (0, -57), (58, -57), (59, 0), (48, 0)], 3); s.way([(0, -57), (-57, -57), (-57, 0)], 2); s.pave()
     barracks(s.spot((-26, -52), 5, 17, (1, 0)), 5, 17); smithy(s.spot((-16, -58), 4, 9, (1, 0)), 1); notice(s.spot((14, -57), 3, 7, (-1, 0))); store(s.spot((36, -52), 5, 13), 5, 13, 7); stable(s.spot((59, -18), 7, 9, (-1, 0)), 7, 9); [stall(s.spot((16 + 6 * k, -41), 2, 5, (0, -1)), k) for k in range(4)]; yard(s.spot((-59, -8), 8, 13, (1, 0)), 8, 13); mill(s.spot((-60, 20), 5, 10, (1, 0))); well(s.spot((-44, -36), 2, 5))
     chapel(s.spot((-24, -8), 4, 17, y=y)); brewer(s.spot((20, 22), 4, 9, (0, -1), y)); waystone(s.spot((20, -22), 4, 9, (0, 1), y)); books(s.spot((-34, 34), 5, 13, None, y)); garden(s.spot((30, -30), 5, 11, None, y)); homes(s, 6, [(32, 32), (0, 36)], y); s.plots(1300, [(22, 78), (-22, 78)], 25); return s
@@ -395,7 +400,7 @@ def six():
     for x, w in i: s.tower(x, w, 7, s.G, 31, tall=2.0)
     for x, w in ((0, 58), (-58, 0)): s.tower(x, w, 5, s.G, 26, '8', tall=1.9)
     for x, w in j: s.tower(x, w, 4, y, 25, tall=2.2)
-    s.wallstair(e, b, 30, y, s.G + 20, 2); s.gate(58, 0, (1, 0), s.G, 3, 10, 6, 25, 0, 6); s.gate(0, -39, (0, -1), y, 3, 9, 4, 22, 0, 6); s.goals['wall walk'] = (s.c + 90, s.G + 16, s.c + 14)
+    s.wallstair(e, b, 30, y, s.G + 20, 2); s.gate(58, 0, (1, 0), s.G, 3, 10, 6, 25, 0, 6); s.gate(0, -39, (0, -1), y, 3, 9, 4, 22, 0, 6)
     s.keep(y2, 14, 16, 14, [(3, 11), (3, 10)], 5, 1); s.way([(0, z), (0, -69), (69, -68), (70, 0), (58, 0)], 4); s.way([(0, -69), (-68, -68), (-68, 0)], 2); s.way([(47, 0), (46, -30), (30, -46), (0, -46)], 2); s.pave()
     barracks(s.spot((-26, -72), 5, 17), 5, 17); smithy(s.spot((14, -70), 4, 9, (-1, 0)), 1); notice(s.spot((-13, -68), 3, 7, (1, 0))); store(s.spot((42, -62), 5, 15), 5, 15, 8); stable(s.spot((74, -14), 8, 9, (-1, 0)), 8, 9); [stall(s.spot((14 + 6 * k, -53), 2, 5, (0, -1)), k) for k in range(5)]; yard(s.spot((-72, -16), 9, 13, (1, 0)), 9, 13); ring(s.spot((-54, -38), 10, 23, (1, 0)), 10); mill(s.spot((72, 20), 5, 10, (-1, 0))); mill(s.spot((-72, 24), 5, 10, (1, 0))); well(s.spot((52, -30), 2, 5))
     chapel(s.spot((-38, -4), 4, 17, y=y)); books(s.spot((-32, 34), 5, 13, y=y)); brewer(s.spot((38, 22), 4, 9, (0, -1), y)); waystone(s.spot((36, -36), 4, 9, None, y)); garden(s.spot((-36, -36), 5, 11, None, y)); homes(s, 8, [(40, 40), (0, 50), (-50, 10)], y); homes(s, 12, [(-40, -78), (50, -80)]); s.plots(2500, [(0, 92), (40, 84), (-40, 84)], 29); return s
@@ -411,7 +416,7 @@ def seven():
     for q in (-1, 1): s.tower(q * 14, -172, 5, s.G, 17, tall=2.2)
     for k, (x, w) in enumerate(i): s.tower(x, w, 7, s.G, 36, tall=2.2)
     for x, w in j: s.tower(x, w, 5, y, 32, tall=2.5)
-    s.wallstair(e, b, 20, y, s.G + 23, 3); s.gate(74, 0, (1, 0), s.G, 4, 12, 7, 30, 0, 7); s.gate(-42, 0, (-1, 0), y, 3, 11, 5, 26, 0, 8); s.goals['wall walk'] = (s.c + 104, s.G + 18, s.c + 14)
+    s.wallstair(e, b, 20, y, s.G + 23, 3); s.gate(74, 0, (1, 0), s.G, 4, 12, 7, 30, 0, 7); s.gate(-42, 0, (-1, 0), y, 3, 11, 5, 26, 0, 8)
     s.keep(y2, 17, 20, 17, [(4, 14), (3, 12), (3, 10)], 6, 1); s.way([(0, -140), (0, -87), (46, -87), (89, -44), (90, 0), (74, 0)], 5); s.way([(0, -87), (-46, -86), (-88, -44), (-88, 0)], 3); s.way([(60, 0), (54, -24), (24, -52), (-24, -52), (-54, -24), (-56, 0), (-42, 0)], 3); s.pave()
     barracks(s.spot((-24, -90), 6, 19), 6, 19); barracks(s.spot((-50, -84), 5, 17), 5, 17); smithy(s.spot((13, -92), 4, 9, (-1, 0)), 1); notice(s.spot((-13, -92), 3, 7, (1, 0))); store(s.spot((46, -86), 6, 17), 6, 17, 8); stable(s.spot((94, -20), 9, 9, (-1, 0)), 9, 9); [stall(s.spot((14 + 7 * k, -69), 2, 5, (0, -1)), k) for k in range(7)]; [stall(s.spot((18 + 7 * k, -86), 2, 5, (0, 1)), k + 1) for k in range(4)]
     ring(s.spot((-78, -56), 13, 29, (1, 0)), 13); yard(s.spot((-94, -14), 10, 13, (1, 0)), 10, 13); mill(s.spot((94, 22), 5, 10, (-1, 0))); mill(s.spot((-94, 22), 5, 10, (1, 0))); mill(s.spot((40, 92), 5, 10, (0, -1))); well(s.spot((68, -50), 2, 5))
