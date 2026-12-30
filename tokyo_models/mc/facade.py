@@ -104,6 +104,8 @@ for _k in list(_orn)[len(_free):]: _c,_b,_s0,_sh=_orn[_k]; add(_k,_c,_b,_s0,_sh)
 _ntu={'purpur_block':('red_fence',(117,54,48),'mangrove_fence',{},'fence'),'diamond_block':('red_concrete',(142,33,33),'red_concrete',{},'cube'),'packed_ice':('fin_x',(168,90,50),'acacia_trapdoor',{'direction':0,'open_bit':True,'upside_down_bit':False},'hatch_e'),
       'purple_wool':('fin_z',(168,90,50),'acacia_trapdoor',{'direction':2,'open_bit':True,'upside_down_bit':False},'hatch_s'),'pink_wool':('bark',(96,76,46),'oak_wood',{'pillar_axis':'y'},'cube'),'jungle_planks':('jungle_leaves',(74,128,34),'jungle_leaves',LEAF,'cube')}
 B={(_ntu[k][0] if k in _ntu else k):((_ntu[k][2],_ntu[k][3],_ntu[k][4],_ntu[k][1]) if k in _ntu else v) for k,v in B.items()}
+for _o,_n,_h in (('cuh_w','half_pdeep_bottom','bottom'),('w_calcite_ensw','half_pdeep_top','top')):                # two keys no building uses give their numbers to these slabs
+    B={(_n if k==_o else k):((('polished_deepslate_slab',{'minecraft:vertical_half':_h},'slab_'+_h,(72,73,73))) if k==_o else v) for k,v in B.items()}
 KEYS=list(B); ID={k:i+1 for i,k in enumerate(KEYS)}; assert len(KEYS)<256
 # One layer, one colour: every glass plane of a tower uses a single colour. Lighter windows come from quartz behind the glass.
 GH=os.environ.get('GH','light_blue,gray,gray_concrete').split(','); GK=os.environ.get('GK','cyan,gray,gray_concrete').split(',')      # outer glass, inner glass, backing
@@ -625,7 +627,7 @@ def mcstructure(g):
         +_tag(9,'entities')+b'\x0a'+I(0)+_tag(10,'palette')+_tag(10,'default')+_tag(9,'block_palette')+b'\x0a'+I(max(len(used),1))+pal
         +_tag(10,'block_position_data')+E+E+E+E+E)
 SITES=('ntu','keio','ku')        # whole campuses with their ground
-VERSION=(1,25,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
+VERSION=(1,26,0)            # raise with every pack that is handed out: the game only replaces an installed pack by a higher version
 def humanities(zf,fn,at,mid,keio,ku,tk,tu,KX=32,KZ=231):
     """Keio and Korea University as one campus: the ground between them in strips that never lie over Keio, then both sites; as one function and in numbered pieces of 256 x 256"""
     X0,X1,Z0,Z1=KX,KX+keio.shape[0],KZ,KZ+keio.shape[2]; X,Y,Z=mid.shape; tiles=[]
@@ -645,7 +647,7 @@ def write_pack(parts,outp):
     """one behaviour pack holding every building: /function build_<name> each, /function build_tokyo for all, side by side;
     clear_<name> / clear_tokyo empty the same boxes first, because a new version leaves blocks alone where it has none"""
     u=lambda s:str(uuid.uuid5(uuid.NAMESPACE_URL,'tokyo_models/tokyo_towers'+s)); v='.'.join(map(str,VERSION)); allb=[]; allc=[]; x0=0; sites={}; at=lambda n:f'~{n or ""}'
-    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka) + Shibuya Scramble Square, 1 block = 1 m, + Tokyo Midtown Nihonbashi, 252 blocks high, + Mode Gakuen Cocoon Tower. Based on PLATEAU open data (MLIT Japan) and OpenStreetMap + Nagoya Station (JR Central Towers, JR Gate Tower, JP Tower) + Shibuya scramble crossing: streets and bare building masses with Hikarie, Scramble Square and Stream in place + Shibuya Stream + Takanawa Gateway City (THE LINKPILLAR 1, MoN Takanawa) + Jewel Changi Airport with the control tower (Singapore)','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
+    man={'format_version':2,'header':{'name':f'Tokyo Towers v{v}','description':'Tokyo Midtown Hibiya + Tokyu Kabukicho Tower + Shibuya Hikarie + Umeda Sky Building (Osaka) + Shibuya Scramble Square, 1 block = 1 m, + Tokyo Midtown Nihonbashi, 252 blocks high, + Mode Gakuen Cocoon Tower. Based on PLATEAU open data (MLIT Japan) and OpenStreetMap + Nagoya Station (JR Central Towers, JR Gate Tower, JP Tower) + Shibuya scramble crossing: streets and bare building masses with Hikarie, Scramble Square and Stream in place + Shibuya Stream + Takanawa Gateway City (THE LINKPILLAR 1, MoN Takanawa) + Jewel Changi Airport with the control tower (Singapore) + Nippon Television Tower (Shiodome, Tokyo)','uuid':u('h'),'version':VERSION,'min_engine_version':[1,26,70]},
          'modules':[{'type':'data','uuid':u('m'),'version':VERSION}]}
     icon=os.path.join(os.path.dirname(os.path.abspath(__file__)),'pack_icon.png')
     with zipfile.ZipFile(outp,'w',zipfile.ZIP_DEFLATED) as zf:
@@ -713,6 +715,8 @@ if __name__=='__main__':
             sys.modules['facade']=sys.modules['__main__']; from ntu import ntu; g=ntu(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='dji':
             sys.modules['facade']=sys.modules['__main__']; from dji import dji; g=dji(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
+        if name=='ntv':
+            sys.modules['facade']=sys.modules['__main__']; from ntv import ntv; g=ntv(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='jewel':
             sys.modules['facade']=sys.modules['__main__']; from jewel import jewel; g=jewel(); g=g[:,:np.flatnonzero(g.any((0,2))).max()+1]; np.save(sys.argv[3]+'_blocks.npy',g); print('size',g.shape,'blocks',int((g>0).sum())); sys.exit()
         if name=='hive':
