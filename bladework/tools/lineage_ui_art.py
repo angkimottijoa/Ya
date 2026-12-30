@@ -50,7 +50,10 @@ def build(out):
     s("stage", box(8, 8, TAN, None, None, None, cut=0)); o = box(20, 20, (246, 238, 218), None, cut=0); ring(o, (255, 252, 244)); ring(o, (255, 252, 244), 1); q = none(21, 21); fill(q, (120, 92, 62), 1, 21, 1, 21, .45); q[:20, :20] = o; s("photo", q, [3, 3, 4, 4])
     o = fill(none(5, 16), (222, 196, 134), a=.92); fill(o, (236, 216, 164), 0, 1, a=.92); s("tape", o); s("won", won()); s("wash", smudge(48, 34, (120, 150, 172), 3)); s("wash_warm", smudge(48, 34, (206, 140, 84), 8))
     for n, on in (("tile", 0), ("tile_hot", 1), ("tile_on", 2)): s(n, box(12, 12, (PALE, (255, 249, 234), (253, 236, 184))[on], (SAND, GOLD, GOLD)[on], None, (TAN, TAN, (232, 198, 120))[on]), 3)
-    s("tile_stage", flat(TAN))
+    s("tile_stage", flat(TAN)); q = none(21, 21); fill(q, (120, 92, 62), 1, 21, 1, 21, .45); w = none(20, 20); fill(w, (246, 238, 218)); ring(w, (255, 252, 244)); ring(w, (255, 252, 244), 1)      # a small picture's frame, whole: its shadow, rim, wash and tapes in one (they were four pictures on each of fifteen cards)
+    k = none(40, 50); fill(k, (120, 92, 62), 3, 38, 1, 50, .45); fill(k, (255, 252, 244), 2, 37, 0, 49); fill(k, (246, 238, 218), 4, 35, 2, 47); m = smudge(40, 28, (120, 150, 172), 3); k[6:34, 5:45] = np.where(m[..., 3:] > 0, m, k[6:34, 5:45])
+    for x in (7, 27): fill(k, (222, 196, 134), 0, 5, x, x + 16, .92); fill(k, (236, 216, 164), 0, 1, x, x + 16, .92)
+    s("tile_photo", k)
     # the bag's window
     o = box(16, 16, (56, 38, 31), LINE, cut=0); ring(o, GOLD, 1); ring(o, (40, 26, 21), 2); s("frame", o, 4)
     y, x = np.mgrid[0:12, 0:48]; r = np.hypot((x + .5) / 24 - 1, (y + .5) / 6 - 1); o = none(12, 48); o[r < 1] = (*(c / 255 for c in GOLD), 1); o[r < .84] = (*(c / 255 for c in (104, 72, 52)), 1); s("stand", o)

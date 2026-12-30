@@ -8,6 +8,7 @@ CW, CH = 1.15, 1.0785                                      # one block of the ma
 ROOM, FAR, TP = 400, 324, 192                              # the sheet that is pushed; a push of 0 leaves the tiles this many blocks left of the middle; blocks (dots) to a tile
 HEAD, FIELDS = 1077, 36                                    # the title: its head as before, then: push right (4), push down (4), the four tiles' names (7 each); then heads, pins, dots, the way
 PAINT = [
+    (MM, "    const state = getState(player);\n    const cfg = state.cfg;\n    if (state.layer && !state.world", "    if (globalThis.__rpgCovered?.(player.id)) return;      // (a window lies over it: nothing of it is seen, and each time it was drawn the window waited)\n    const state = getState(player);\n    const cfg = state.cfg;\n    if (state.layer && !state.world", 1),
     (MM, 'import { HEAD_GLYPHS,', 'import { TILES as PAINTED, BARE as PAINTED_BARE } from "../worldmap_data.js";\nimport { HEAD_GLYPHS,', 1),
     (MM, "function slideDigit(part) {", """// ───────── 그림 지도 (tools/minimap_paint.py) ─────────
 const PAINT_O = -3840, two = (n) => (n < 10 ? `0${n}` : `${n}`);

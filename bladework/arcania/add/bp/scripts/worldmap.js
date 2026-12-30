@@ -4,6 +4,7 @@ import { world, system } from "@minecraft/server";
 import { ActionFormData as Sheet } from "@minecraft/server-ui";
 import { TILES } from "./worldmap_data.js";
 import * as HUD from "./hud.js";
+import * as KIT from "./uikit.js";
 import * as Q from "./quests.js";
 import { data } from "./player.js";
 const O = -3840, SIZE = [768, 384, 192], N = [10, 20, 40], NX = 10, NZ = 10, U1 = 128, PINS = 28, OVER = "minecraft:overworld", T = "textures/bwm/", PHOTO = "textures/bwp/";
@@ -99,7 +100,7 @@ export async function openMap(p, opt = {}) {
   try {
     for (let first = true; ; first = false) {
       const { l, acts } = draw(p, s), f = new Sheet().title(`[RPG:M]${first ? "[NEW]" : ""}${opt.boss ? "보스 지도" : "지도"}`).body(""); for (const [t, i] of l) i ? f.button(t, i) : f.button(t);
-      let r; for (let k = 0; k < 4; k++) { r = await f.show(p); if (!r?.canceled || r.cancelationReason !== "UserBusy") break; await new Promise((ok) => system.runTimeout(ok, 2)); }
+      let r; for (let k = 0; k < 4; k++) { r = await KIT.shown(f, p, "[RPG:M]", (x) => x.selection === AT.close); if (!r?.canceled || r.cancelationReason !== "UserBusy") break; await new Promise((ok) => system.runTimeout(ok, 2)); }
       if (!r || r.canceled) return; const fn = acts.get(r.selection); if (!fn) continue;
       if (r.selection >= AT.act && r.selection < AT.you) { if (fn() === true) continue; return; }
       if (r.selection === AT.back) { end = s.back; return; } if (fn() !== true) return;

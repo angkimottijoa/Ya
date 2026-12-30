@@ -3,6 +3,7 @@
 //   - buttons: one plain colour, one line, what is in brackets only if it is a price or a number
 //   - close and back are never lines of the list: close = the X (always there), back = the arrow at the top left
 // (on paper: brown-black ink, a softer grey, and red ink for what is bad)
+import { system } from "@minecraft/server";
 import { ActionFormData as Sheet, ModalFormData as Fields } from "@minecraft/server-ui";
 const SOFT = { ...Object.fromEntries([..."fjhi019 3bst2aq5du6egp".replace(" ", "")].map((k) => [k, "j"])), 7: "8", 8: "8", 4: "m", c: "m", m: "m", n: "m", l: "" };
 const C = "(?:§.)*", COUNT = new RegExp(`(^|[가-힣A-Za-z」』)\\]])(${C}) *(?:· *)?(${C})(남은 *)?(${C})(\\d[\\d,]*) ?${C}/ ?${C}(\\d[\\d,]*)(곳|마리|번|쪽)?( *(?:모으기|처치|때리기))?(?![\\d/%.,:])`, "gm");
@@ -139,11 +140,11 @@ export const row = (t) => {
 // ───────── the places ─────────
 // A form is sent with every line in a place that is always the same (PLACE; tools/lineage_ui.py reads this very table), and the window draws each place once, as the one thing that can stand there.
 // (before, each list of the window went through all lines and built all of them, seen or not: some thirty thousand things for the bag, and a touch was answered after seconds)
-export const PLACE = { "[CLOSE]": [0, 1], "[BACK]": [1, 1], "[HOME_SETTINGS]": [2, 1], "[S]": [3, 1], "[C]": [4, 3], "[T]": [7, 16], "[AW]": [23, 12], "[AL]": [43, 5], "[AR]": [48, 5], "[W]": [53, 20], "[I]": [73, 36],
+export const PLACE = { "[CLOSE]": [0, 1], "[BACK]": [1, 1], "[HOME_SETTINGS]": [2, 1], "[S]": [3, 1], "[C]": [4, 3], "[T]": [7, 16], "[AW]": [23, 12], "[AL]": [43, 3], "[AR]": [48, 3], "[W]": [53, 12], "[I]": [73, 36],
   "[HG1]": [109, 3], "[HG2]": [112, 3], "[HJ]": [115, 1], "[HN]": [116, 1], "[HL]": [117, 1], "[HX]": [118, 1], "[HS1]": [119, 1], "[HS2]": [120, 1], "[HS3]": [121, 1], "[HK]": [122, 8], "[HW]": [130, 8],
-  "[RAW]": [1, 36], "[RAWW]": [60, 20],
+  "[RAW]": [1, 20], "[RAWW]": [60, 8],
   "[FL]": [73, 1], "[FR]": [74, 1], "[FC]": [75, 1], "[FV]": [76, 1], "[FP]": [77, 1], "[FK]": [78, 4], "[FW]": [82, 4], "[FB]": [86, 1], "[FM]": [87, 4], "[FA]": [91, 1], "[FG]": [92, 1], "[FT]": [93, 1] };
-export const PLACES = 145, PAGE = { G: 30, L: 30, Q: 30, K: 30, H: 15, J: 15, D: 12 };
+export const PLACES = 145, PAGE = { G: 30, L: 24, Q: 24, K: 24, H: 15, J: 15, D: 12 };
 const mark = (t) => /^(?:\[[A-Z_]+\d?\])+/.exec(typeof t === "string" ? t : t?.rawtext?.[0]?.text ?? "")?.[0] ?? "";
 /** lines -> { at: place -> number of the line (or -1, -2: the page before, after), out: [text, picture] by place } */
 export function lay(title, lines, page = null) {
@@ -154,7 +155,12 @@ export function lay(title, lines, page = null) {
     const key = m.startsWith("[A]") ? "[AW]" : /^\[[A-Z_]+\d?\]/.exec(m)?.[0], p = !own && key === "[BACK]" ? [0, 1] : PLACE[key]; if (!p) return;
     const n = used[key] ?? 0; if (n >= p[1]) { console.warn(`[Arcania] window: no place for ${key} ${plain(l[0])}`); return; } used[key] = n + 1; put(p[0] + n, l, i);
   });
-  const [w0, wn] = PLACE[own ? "[W]" : "[RAWW]"]; said.forEach((l, k) => { if (k < wn) out[w0 + k] = [...l]; else if (!mark(l[0]).startsWith("[WB]")) { const last = out[w0 + wn - 1], t = (v) => typeof v === "string" ? [{ text: v }] : v.rawtext, more = t(l[0]).map((x, j) => (j ? x : { text: String(x.text).replace(/^\[W\d\]/, "") })); last[0] = { rawtext: [...t(/^\[WB\]/.test(mark(last[0])) ? "[W3]" : last[0]), { text: "\n" }, ...more] }; last.length = 1; } });
+  const [w0, wn] = PLACE[own ? "[W]" : "[RAWW]"], bits = (v) => typeof v === "string" ? [{ text: v }] : v.rawtext;
+  while (said.length > wn) {      // (more words than places: two that stand together and weigh the same become one)
+    let k = -1; for (let i = said.length - 1; i > 0; i--) if (mark(said[i][0]) === mark(said[i - 1][0]) && !/^\[WB/.test(mark(said[i][0]))) { k = i; break; } if (k < 0) break;
+    const m = mark(said[k][0]), b = bits(said[k][0]); said.splice(k - 1, 2, [{ rawtext: [...bits(said[k - 1][0]), { text: "\n" }, { ...b[0], text: b[0].text.slice(m.length) }, ...b.slice(1)] }]);
+  }
+  said.forEach((l, k) => { if (k < wn) out[w0 + k] = [...l]; else if (!mark(l[0]).startsWith("[WB]")) { const last = out[w0 + wn - 1], t = (v) => typeof v === "string" ? [{ text: v }] : v.rawtext, more = t(l[0]).map((x, j) => (j ? x : { text: String(x.text).replace(/^\[W\d\]/, "") })); last[0] = { rawtext: [...t(/^\[WB\]/.test(mark(last[0])) ? "[W3]" : last[0]), { text: "\n" }, ...more] }; last.length = 1; } });
   // more things than places: page by page (the page with what is chosen first)
   const i0 = PLACE[own ? "[I]" : "[RAW]"][0], pre = own ? "[I][R0]§r" : "", cap = !own ? PLACE["[RAW]"][1] : title.includes("[HOME]") ? PLACE["[I]"][1] : PAGE[mode] ?? 40; let pages = 1, now = 0;
   if (things.length <= cap) things.forEach(([l, i], k) => put(i0 + k, l, i));
@@ -164,6 +170,18 @@ export function lay(title, lines, page = null) {
   }
   return { out, at, page: now };
 }
+// -- what lies under a window (tools/lineage_ui.py: ghost). Between two windows the game shows the world for a moment, and a window takes a while to be built: so the empty page is already on the screen, behind it
+const COVER = new Map(), page = (t) => /\[RPG:D\]/.test(t) ? "0" : !/\[RPG:[GHLQKJ]\]/.test(t) ? "3" : t.includes("[HOME]") && !t.includes("[HUB]") ? "2" : "1", tell = (p, k) => { try { p.onScreenDisplay.setTitle(`!gh${k}`); } catch {} };
+export const covered = (id) => COVER.has(id); globalThis.__rpgCovered = covered;
+export function cover(p, title) { const k = page(title), c = COVER.get(p.id); if (c?.k !== k) tell(p, k); COVER.set(p.id, { k, n: (c?.n ?? 0) + 1 }); }
+/** now: nothing comes after it; else, unless another window has come by then. (one title a tick reaches the screen, and others are sent too: so it is said more than once) */
+export function uncover(p, now) {
+  const id = p.id, n = COVER.get(id)?.n; if (!n) return;
+  const off = () => { if (COVER.get(id)?.n !== n) return; COVER.delete(id); for (const t of [0, 2, 5, 12, 40]) { const f = () => { if (!COVER.has(id)) tell(p, "0"); }; t ? system.runTimeout(f, t) : f(); } };
+  now ? off() : system.runTimeout(off, 5);
+}
+/** a form's own `show`, with the page under it. shut(answer): was it closed for good? */
+export async function shown(f, p, title, shut) { cover(p, title); let r, now = true; try { r = await f.show(p); now = !r || r.canceled || !!shut?.(r); return r; } finally { uncover(p, now); } }
 /** a form of the add-on's own windows: used as the game's ActionFormData is, the answer is the number of the line as it was given */
 // (words that begin with a figure, "2번 · 왕성 앞": the game's window counts with them instead of reading them, and draws nothing at all. A mark that is not seen goes before them)
 const word = (v) => typeof v === "string" ? v.replace(/^((?:\[[A-Z_:]+\d?\])*)(?=[\d+.\-])/, "$1§r") : v?.rawtext && typeof v.rawtext[0]?.text === "string" ? { ...v, rawtext: [{ ...v.rawtext[0], text: word(v.rawtext[0].text) }, ...v.rawtext.slice(1)] } : v;
@@ -174,7 +192,7 @@ export class Laid {
   async show(player) {
     for (let page = null, t = this.t; ;) {
       const q = lay(t, this.l, page), f = new Sheet().title(t).body(this.b); for (const l of q.out) f.button(...l);
-      const r = await f.show(player); if (!r || r.canceled) return r;
+      const r = await shown(f, player, t, (x) => /^\[CLOSE\]/.test(mark(q.out[x.selection]?.[0]))); if (!r || r.canceled) return r;
       const i = q.at.get(r.selection); if (i === -1 || i === -2) { page = q.page + (i === -1 ? -1 : 1); t = t.replace("[NEW]", ""); continue; }
       return i === undefined ? { canceled: true, cancelationReason: "UserClosed", selection: undefined } : { canceled: false, selection: i };
     }
