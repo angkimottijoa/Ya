@@ -185,6 +185,7 @@ def great_map(f):
     side = lambda x, l: [{f"k{s}": key(s, mark(t), "center", x, y)} for s, t, y in l]
     d["world_map"] = {"type": "panel", "size": ["100%", "100%"], "layer": 200, "bindings": w["bindings"], "controls": [{"behind": pic("textures/ui/Black", ["100% + 200px", "100% + 120px"], layer=0, alpha=.94)}, {"sheet": sheet}, *side(-177, [(1, "▲", -92), (3, "◀", -66), (4, "▶", -40), (2, "▼", -14)]), *side(177, [(5, "＋", -92), (6, "－", -66)])]}
     json.dump(d, open(f, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+def low(o, y): o.update({"offset": "$bw_foot", "$bw_foot|default": [0, y + 18], "variables": [*o.get("variables", []), {"requires": "$pocket_edition", "$bw_foot": [0, y + 20]}]})      # nearer the foot of the screen
 def lists(o):
     if isinstance(o, list): yield o
     for v in (o.values() if isinstance(o, dict) else o if isinstance(o, list) else ()): yield from lists(v)
@@ -194,31 +195,38 @@ def build(rp):                                              # rp: the unpacked r
     g = os.path.join(rp, "ui/_global_variables.json"); v = json.load(open(g)); v.update({"$title_text_color": INK}); json.dump(v, open(g, "w"), indent=1)      # (the names over the game's own bag and chests: brown ink on the paper)
     f = os.path.join(rp, "ui/server_form.json"); w = open(f, encoding="utf-8").read()
     if "rpg_form.modal" not in w: assert w.count('"@server_form.custom_form"') == 1; open(f, "w", encoding="utf-8").write(w.replace('"@server_form.custom_form"', '"@rpg_form.modal"'))
-    # on the screen while playing: the map's corner first, the bag's button at its foot on the left, the quest straight under it - on a telephone it ends above the jump button, on a tablet above the rows of buttons
+    # on the screen while playing: the map at the right edge and the quest straight under it, small; the menu's and the bag's buttons in the top left corner; the bars and the slots at the very foot
+    # (the game keeps everything here off the edges of a screen you touch - about 10 on a tablet, 20 on a telephone - so what is to touch the edge there is pushed that much further: $pocket_edition)
     h = os.path.join(rp, "ui/rpg_hud.json"); w = open(h, encoding="utf-8").read(); d = json.loads(re.sub(r"(?m)^\s*//.*$", "", w))
-    b = d["bag_button@common.button"]; assert b["size"] == [58, 58]; b.update({**at("top_right", -117, 44), "size": [46, 46]})
+    b = d["bag_button@common.button"]; assert b["size"] == [58, 58]; b.update({**at("top_left", 36, -1), "size": [46, 46]})
     word = lambda t: {"name": {"type": "label", "text": t, "localize": False, "shadow": True, "color": CREAM, "font_scale_factor": .7, "size": ["default", 8], **at("bottom_middle", 0, -7), "layer": 3}}
     face = b["controls"][0]["background"]; face["controls"][0]["icon"].update({"size": [18, 18], "offset": [0, -4]}); face["controls"].append(word("가방"))
     # the menu's button stood under the game's jump button on a telephone: beside the bag's, with a face of its own, so that it is there whatever lies in the ninth slot (it chooses that slot, and that opens the menu)
-    hs = os.path.join(rp, "ui/hud_screen.json"); m = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(hs, encoding="utf-8").read())); m["rpg_menu_slot_panel"].update({**at("top_right", -155, 46), "size": [42, 42]}); m["rpg_menu_slot_collection"]["size"] = [42, 42]
+    hs = os.path.join(rp, "ui/hud_screen.json"); m = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(hs, encoding="utf-8").read())); m["rpg_menu_slot_panel"].update({**at("top_left", 0, 1), "size": [42, 42]}); m["rpg_menu_slot_collection"]["size"] = [42, 42]
     g = m["rpg_menu_style_hotbar_item"]["controls"][0]["hotbar_item_wrapper"]["controls"][0]["gui_hotbar_grid_item"]; tap = next(c for c in g["controls"] if any(k.startswith("hotbar_slot_button@") for k in c)); next(iter(tap.values()))["size"] = [38, 40]
     g["controls"] = [tap, {"face": {**json.loads(json.dumps(face)), "layer": 1}}]; f2 = g["controls"][1]["face"]["controls"]; f2[0]["icon"]["texture"] = "textures/ui/rpg/hud/menu_glyph"; f2[1] = word("메뉴")
-    # the parry button: the eighth slot's, the same way, just left of the jump button and as high, so that the same thumb has both (narrower where the bars come close: the smallest telephones) (choosing that slot is the press: tools/build_arcania.py)
+    # the parry button: the eighth slot's, the same way, just above the jump button and a little to its right (the jump button stands higher and further in on a tablet: both are measured from the height of the screen), and half seen through (choosing that slot is the press: tools/build_arcania.py)
     p = json.loads(json.dumps({"i": m["rpg_menu_style_hotbar_item"], "c": m["rpg_menu_slot_collection"], "p": m["rpg_menu_slot_panel"]})); fp = p["i"]["controls"][0]["hotbar_item_wrapper"]["controls"][0]["gui_hotbar_grid_item"]["controls"]
-    next(iter(fp[0].values())).update({"$hotbar_select": "button.slot_8", "size": ["100%", "100%"]}); fp[1]["face"].update(size=["100%", "100%"]); fp[1]["face"]["controls"][0]["icon"].update({"texture": "textures/ui/rpg/hud/parry_glyph", "size": [20, 20]}); fp[1]["face"]["controls"][1] = word("패링")
+    next(iter(fp[0].values())).update({"$hotbar_select": "button.slot_8", "size": ["100%", "100%"]}); fp[1]["face"].update(size=["100%", "100%"]); fp[1]["face"]["controls"][0]["icon"].update({"texture": "textures/ui/rpg/hud/parry_glyph", "size": [20, 20]}); fp[1]["face"]["controls"][1] = word("패링"); fp[1]["face"].update(alpha=.42); fp[1]["face"]["controls"][0]["icon"].update(alpha=.7); fp[1]["face"]["controls"][1]["name"].update(alpha=.8)
     big = lambda o: [big(v) for v in (o.values() if isinstance(o, dict) else o)] and (isinstance(o, dict) and o.get("size") == [42, 42] and o.update(size=["100%", "100%"])) if isinstance(o, (dict, list)) else None; big(p)
     m["bw_parry_item"] = p["i"]; m["bw_parry_collection"] = {**p["c"], "controls": [{"slot_8@hud.bw_parry_item": {"collection_index": 7, "$hotbar_item_offset": [0, 0]}}]}; m["bw_parry_panel"] = {**p["p"], **at("bottom_right"), "offset": [0, 0], "size": ["100%", "100%"], "controls": [
-        {"room": {"type": "panel", **at("bottom_right"), "size": ["20.6%y + 25px", "100%"], "controls": [{"b": {"type": "panel", "anchor_from": "bottom_left", "anchor_to": "bottom_right", "offset": [0, "-65% + 105px"], "size": [40, 40], "controls": [{"c@hud.bw_parry_collection": {}}]}}]}}]}
+        {"room": {"type": "panel", **at("bottom_right"), "size": ["26.5%y - 23px", "100%"], "controls": [{"foot": {"type": "panel", **at("bottom_left"), "size": [40, "74.1% - 95px"], "min_size": [40, 68], "controls": [{"b": {"type": "panel", "anchor_from": "top_left", "anchor_to": "bottom_left", "size": [40, 40], "controls": [{"c@hud.bw_parry_collection": {}}]}}]}}]}}]}
     put = [i.insert(k + 1, {"bw_parry@hud.bw_parry_panel": {}}) for i in lists(d) for k, v in enumerate(list(i)) if isinstance(v, dict) and any(q.startswith("menu_slot@hud.rpg_menu_slot_panel") for q in v)]; assert len(put) == 1, put
+    assert m["rpg_detached_hotbar_panel"]["offset"] == [0, -48] and m["hud_actionbar_text"]["offset"] == [0, "50%-92px"]; low(m["rpg_detached_hotbar_panel"], -48); m["hud_actionbar_text"]["offset"] = [0, "50% - 74px"]
+    m["root_panel/chat_stack"] = {"offset": [88, 0]}      # (what is said, beside the two buttons and not under them)
     json.dump(m, open(hs, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    q = next(c[k] for c in d["root"]["controls"] for k in c if k.startswith("rpg_quest_panel")); assert q["offset"] == [-44, 97]
-    q.update({"offset": [-42, 84], "$rpg_qp_max|default": [170, "100% - 172px"], "variables": [{"requires": "$pocket_edition", "$rpg_qp_max": [150, "90% - 149px"], "$rpg_qp_w": "33%"}], "min_size": [80, 20]})
-    c = d["quest_popup"]["controls"][0]["content"]; c["offset"] = [0, 2]; c["controls"][0]["header"]["size"] = ["100%", 11]; c["controls"][1]["pad"]["size"] = ["100%", 1]; c["controls"][0]["header"]["controls"][0]["icon"]["size"] = [9, 9]; c["controls"][0]["header"]["controls"][1]["label"].update({"font_scale_factor": .9, "offset": [14, 0]})
+    q = next(c[k] for c in d["root"]["controls"] for k in c if k.startswith("rpg_quest_panel")); assert q["offset"] == [-44, 97]; sd = next(v for c in d["root"]["controls"] for k, v in c.items() if k.startswith("rpg_profile")); assert sd["offset"] == [2, "30%"]
+    q.update({"offset": "$rpg_qp_at", "$rpg_qp_at|default": [4, 78], "$rpg_qp_max|default": [112, "100% - 150px"], "$rpg_qp_w|default": 112, "variables": [{"requires": "$pocket_edition", "$rpg_qp_at": ["6.3% - 8.8%y + 7px", 77], "$rpg_qp_max": [104, "90% - 120px"], "$rpg_qp_w": 104}], "min_size": [80, 16]})
+    c = d["quest_popup"]["controls"][0]["content"]; c["offset"] = [0, 1]; c["controls"][0]["header"]["size"] = ["100%", 8]; c["controls"][1]["pad"]["size"] = ["100%", 1]; c["controls"][0]["header"]["controls"][0]["icon"]["size"] = [7, 7]; c["controls"][0]["header"]["controls"][1]["label"].update({"font_scale_factor": .7, "offset": [11, 0]})
+    b = c["controls"][2]["row"]["controls"][0]["body"]; b["$rpg_quest_fs|default"] = .7; b["variables"][0]["$rpg_quest_fs"] = .6
+    for k, y in (("status_bar", -35), ("mission_box", -74)): assert d[k]["offset"] == [0, y]; low(d[k], y)
     json.dump(d, open(h, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     art.hud(os.path.join(rp, "textures/ui"), icons)
     json.dump(build_form(), open(os.path.join(rp, "ui/rpg_form.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     f = os.path.join(rp, "ui/_ui_defs.json"); d = json.load(open(f)); d["ui_defs"] = [u for u in d["ui_defs"] if u != "ui/rpg_forge.json"]; json.dump(d, open(f, "w")); g = os.path.join(rp, "ui/rpg_forge.json"); os.path.exists(g) and os.remove(g)
     great_map(os.path.join(rp, "ui/mm_ui/world.json"))
+    f = os.path.join(rp, "ui/mm_ui/map.json"); d = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(f, encoding="utf-8").read())); t = d["root"]["controls"][0]["travel"]; assert t["size"] == ["100% - 129px", "100% - 143px"]
+    t.update({"size": "$bw_travel", "$bw_travel|default": ["100% - 107px", "100% - 143px"], "variables": [{"requires": "$pocket_edition", "$bw_travel": ["106.3% - 8.8%y - 97px", "100% - 143px"]}]}); json.dump(d, open(f, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))      # the map, to the right edge
     import lineage_inv; lineage_inv.write(rp)      # (the game's own inventory)
 if __name__ == "__main__":
     import sys; build(sys.argv[1])
