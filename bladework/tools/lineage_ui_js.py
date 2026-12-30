@@ -225,3 +225,9 @@ UI += [
     ('scripts/explore.js', 'notify(p, `§b길찾기: §f${label}`); return; }', 'notify(p, `§b길찾기: §f${label}`); globalThis.__rpgWarpAsk?.(p, null); return; }', 1),
     ('scripts/hub_lure.js', 'kind: "custom", id: `lure:${r.e.key}` }); } catch {} }]', 'kind: "custom", id: `lure:${r.e.key}` }); globalThis.__rpgWarpAsk?.(p, null); } catch {} }]', 1),
 ]
+# -- the great map: arcania/add/bp/scripts/worldmap.js (where nothing is painted, the old one)
+UI += [
+    (M, 'open: (p) => openWorldMap(p) },', 'open: (p) => (p.dimension.id === "minecraft:overworld" && globalThis.__rpgMap ? globalThis.__rpgMap.open(p, { back: () => openHome(p) }) : openWorldMap(p)) },', 1),
+    (M, 'function navEntries(p, tab) {', 'globalThis.__rpgNavEntries = (p, tab) => navEntries(p, tab);\nfunction navEntries(p, tab) {', 1),
+    ("scripts/pouch.js", 'import { openCodex } from "./codex.js";', 'import { openCodex } from "./codex.js"; import "./worldmap.js";', 1),
+]

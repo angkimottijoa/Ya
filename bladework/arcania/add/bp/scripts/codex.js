@@ -28,6 +28,7 @@ export function openCodex(p, back = null, page = null, sel = null) {
   const list = listOf(page), again = (pg, k) => openCodex(p, back, pg, k); sel = list.includes(sel) ? sel : list.find((k) => won[k] || met[k]?.m) ?? list[0];
   const scr = new Screen("H", "보스도감"); if (back) scr.back(back);
   for (const [id, name] of PAGES) { const l = listOf(id), c = l.filter((k) => won[k]).length; scr.tab(`${name}\n${c}/${l.length}`, ICON(c === l.length ? "check" : id === "god" ? "nstar" : "misc"), () => again(id, null), id === page); }
+  scr.tab("지도", ICON("map"), () => globalThis.__rpgMap.open(p, { boss: true, back: () => again(page, sel), home: back }));
   scr.chip(ICON("quest"), `토벌 ${n}/${total}`);
   for (const k of list) { const seen = won[k] || met[k]?.m; scr.item(card(k, seen), FACE(k, seen), () => again(page, k), { on: k === sel, mark: won[k] ? "[PT][WON]" : "[PT]" }); }
   const b = BOSSES[sel], seen = won[sel] || met[sel]?.m, [what, blows, answer] = SAID[sel], at = FAR.includes(sel) ? null : whereIs(p, sel), far = at ? Math.round(Math.hypot(at.x - p.location.x, at.z - p.location.z)) : 0;
@@ -36,9 +37,12 @@ export function openCodex(p, back = null, page = null, sel = null) {
   if (!seen) scr.body(`§f아직 만나지 못한 보스입니다\n\n§7레벨 §f${b.lv}\n${spot}\n\n§7한 번이라도 맞서면 모습과 상대하는 법이 적힙니다`);
   else scr.body(`§f${what}\n\n§e§l이렇게 이깁니다§r\n§f${answer}\n\n§e§l알려진 기술§r\n§f${blows}\n\n§e§l기록§r\n§7토벌 §f${won[sel] ? `${won[sel]}번` : "아직 없음"}${met[sel]?.b ? `\n§7가장 빠른 토벌 §f${clock(met[sel].b)}` : ""}\n\n§e§l정보§r\n§7레벨 §f${b.lv}\n${spot}`);
   if (at && globalThis.__rpgNav?.set) scr.action("§a길찾기", () => { try { globalThis.__rpgNav.set(p, { pos: { x: at.x, y: at.y, z: at.z }, label: at.label, kind: "custom", id: `boss:${sel}` }); p.sendMessage(`§a길찾기 §f${at.label}`); } catch {} });
+  if (at) scr.action("지도에서 보기", () => globalThis.__rpgMap.open(p, { boss: true, sel, back: () => again(page, sel), home: back }));
   scr.reopen = () => again(page, sel); return scr.show(p);
 }
-globalThis.__rpgBossBook = { open: openCodex, log, whereIs };
+/** every boss that has a place, for their map */
+export function places(p) { const won = slain(p), met = log(p); return Object.keys(BOSSES).filter((k) => SAID[k] && !FAR.includes(k)).map((k) => ({ key: k, name: BOSSES[k].name, lv: BOSSES[k].lv, won: Number(won[k]) || (won[k] ? 1 : 0), seen: !!(won[k] || met[k]?.m), at: whereIs(p, k) })).filter((k) => k.at); }
+globalThis.__rpgBossBook = { open: openCodex, log, whereIs, places };
 // ── who has met whom: everybody who struck it, or was struck by it, has a part in it
 const fights = new Map();      // the boss's id → {key, players: Map(player id → the tick they began)}
 function meet(p, e, k) {
