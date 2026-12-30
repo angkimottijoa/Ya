@@ -118,7 +118,7 @@ UI += [
     (M, '  { id: "profile", name: "내 정보"', '  { id: "bag", name: "아이템 정보", icon: "armor", open: (p) => openHome(p, "bag") },\n  { id: "profile", name: "내 정보"', 1),
     (M, 'const scr = new Screen("L", box ? `가상 상자 ${box.page}번 (${n}/27)` : "인벤토리"); let kept = false;', 'const hub = !box && pick === null, scr = new Screen("L", box ? `가상 상자 ${box.page}번 (${n}/27)` : hub ? "메뉴" : "아이템 정보"); let kept = false;', 1),
     (M, 'scr.uiMarker = `[HOME][BT]${box ? "[VC][PICK]" : sel ? "[PICK]" : ""}`;', 'scr.uiMarker = `[HOME][BT]${box ? "[VC][PICK]" : sel ? "[PICK]" : hub ? "[HUB]" : ""}`;', 1),
-    (M, '  for (let k = 0; k < 36; k++) {\n    const i = k < 27', '  if (hub) { for (const s of SECTIONS) if (s.id !== "home") scr.item(s.name, ICON(s.icon), () => s.open(p)); if (isAdmin(p)) scr.item("제작자 도구", ICON("admin"), () => openAdmin(p)); chips(scr, p, true); }\n  else for (let k = 0; k < 36; k++) {\n    const i = k < 27', 1),
+    (M, '  for (let k = 0; k < 36; k++) {\n    const i = k < 27', '  if (hub) { for (const s of SECTIONS) if (s.id !== "home" && s.id !== "settings") scr.item(s.name, ICON(s.icon), () => s.open(p)); if (isAdmin(p)) scr.item("제작자 도구", ICON("admin"), () => openAdmin(p)); chips(scr, p, true); }\n  else for (let k = 0; k < 36; k++) {\n    const i = k < 27', 1),
     (M, 'return openHome(p, it ? `i${i}` : null); }, sel', 'return openHome(p, it ? `i${i}` : "bag"); }, sel', 1),
     (M, '  chrome(scr, p, box ? "vchest" : "home");', '  if (!hub) chrome(scr, p, box ? "vchest" : "bag");', 1),
     (M, "  else scr.tabs.splice(3, 0, { text: \"정리하기\"", "  else if (!hub) scr.tabs.splice(4, 0, { text: \"정리하기\"", 1),
@@ -234,6 +234,8 @@ UI += [
 # -- the storage stands in the menu again (arcania/add/bp/scripts/storebox.js); the game's own chest is a button there
 UI += [
     (M, 'open: (p) => globalThis.__rpgVChest?.open?.(p, () => openHome(p)) },', 'open: (p) => openBox(p, { fixed, iconOf, rarity, name: (it) => itemName(it) }, () => openHome(p)) },', 1),
-    (M, 'import * as CH from "./chat.js";', 'import { openBox } from "./storebox.js";\nimport * as CH from "./chat.js";', 1),
+    (M, 'import * as CH from "./chat.js";', 'import { openBox } from "./storebox.js";\nimport { openTrade } from "./trade.js";\nimport * as CH from "./chat.js";', 1),
+    (M, '  { id: "chat", name: "채팅",', '  { id: "trade", name: "거래", icon: "gold", open: (p) => openTrade(p, { fixed }, () => openHome(p)) },\n  { id: "chat", name: "채팅",', 1),
+    ("scripts/lorefmt.js", '/^rpg:(menu|skill(', '/^rpg:(menu|cheque_\\d|skill(', 1),      # (a cheque's words are its own: trade.js)
     (V, "    if (!s.openAt) { if (now - s.t0 > 400)", "    if (s.form) continue;      // (looked at through the menu)\n    if (!s.openAt) { if (now - s.t0 > 400)", 1),
 ]

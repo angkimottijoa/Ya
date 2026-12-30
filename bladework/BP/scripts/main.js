@@ -108,6 +108,7 @@ world.afterEvents.entityHurt.subscribe(guarded("hurt", ev => {
 world.afterEvents.playerSwingStart?.subscribe(guarded("swing", ev => {
   const source = ev.swingSource === undefined ? "attack" : String(ev.swingSource).toLowerCase();
   if (!alive(ev.player)) return;
+  if (rpgOn() && !source.includes("drop") && ev.heldItemStack?.typeId.startsWith("rpg:cheque_")) { ev.player.runCommand("scriptevent rpg:cheque"); return; }      // (a cheque in the hand is cashed by any touch: Arcania's trade.js)
   if (source === "attack" || source === "mine") onSwing(ev.player);
   else if (!farAttack(ev.player)) lightKick(ev.player);
 }));
