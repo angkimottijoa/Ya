@@ -3,7 +3,7 @@ import sys, os, ctypes, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 SIDE = {'smooth_stone_slab': 'smooth_stone', 'quartz_block': 'quartz_block', 'lantern': None, 'iron_chain': None, 'gold_block': 'gold_block'}
-FLAT = {'light_gray_stained_glass': (112, 134, 134), 'yellow_stained_glass': (226, 178, 74), 'light_gray_stained_glass_pane': (150, 168, 164), 'yellow_stained_glass_pane': (226, 178, 74), 'orange_stained_glass_pane': (206, 116, 44), 'light_blue_stained_glass_pane': (120, 170, 196), 'end_rod': (250, 238, 200), 'lantern': (255, 196, 110), 'iron_chain': (62, 66, 80), 'iron_bars': (92, 94, 98), 'water': (52, 92, 120)}
+FLAT = {'lime_stained_glass_pane': (156, 190, 140), 'green_stained_glass_pane': (84, 150, 118), 'cyan_stained_glass_pane': (66, 112, 130), 'purple_stained_glass_pane': (98, 82, 128), 'light_gray_stained_glass': (112, 134, 134), 'yellow_stained_glass': (226, 178, 74), 'light_gray_stained_glass_pane': (150, 168, 164), 'yellow_stained_glass_pane': (226, 178, 74), 'orange_stained_glass_pane': (206, 116, 44), 'light_blue_stained_glass_pane': (120, 170, 196), 'end_rod': (250, 238, 200), 'lantern': (255, 196, 110), 'iron_chain': (62, 66, 80), 'iron_bars': (92, 94, 98), 'water': (52, 92, 120)}
 def base(n):
     b = n.split('|')[0]
     for a, c in (('_stairs', ''), ('_slab', ''), ('_wall', ''), ('_fence', '')):
@@ -42,7 +42,7 @@ def load(npz, tex):
     inf.append([0] * 7)
     for n in names[1:]:
         b, bs = base(n), shape(n); kind = 2 if 'glass' in b or b == 'ice' else 3 if b == 'water' else 1 if b.endswith('leaves') or b in ('iron_bars', 'vine', 'web', 'pointed_dripstone') else 0
-        inf.append([kind, len(bx), len(bs), t(b), t(b, True), {'lantern': 15, 'end_rod': 12, 'ochre_froglight': 15, 'lava': 13, 'glowstone': 15, 'sea_lantern': 14, 'shroomlight': 14, 'verdant_froglight': 14, 'pearlescent_froglight': 14, 'magma_block': 5, 'crying_obsidian': 7}.get(b, 0), int(bs == [(0, 0, 0, 1, 1, 1)])]); bx += bs
+        inf.append([kind, len(bx), len(bs), t(b), t(b, True), {'lantern': 15, 'end_rod': 12, 'ochre_froglight': 15, 'lava': 13, 'lime_stained_glass_pane': 8, 'green_stained_glass_pane': 7, 'cyan_stained_glass_pane': 6, 'purple_stained_glass_pane': 4, 'glowstone': 15, 'sea_lantern': 14, 'shroomlight': 14, 'verdant_froglight': 14, 'pearlescent_froglight': 14, 'magma_block': 5, 'crying_obsidian': 7}.get(b, 0), int(bs == [(0, 0, 0, 1, 1, 1)])]); bx += bs
     return names, g, np.stack(T), np.array(inf, np.int32), np.array(bx, np.float32)
 #            sun direction        sun colour        sky top          horizon          below            haze
 DAY = [(-.62, .52, -.50), (3.0, 2.35, 1.6), (.07, .15, .33), (.62, .56, .48), (.16, .18, .23), .00035]
@@ -52,7 +52,9 @@ IN = [(-.60, .50, -.55), (4.5, 3.4, 2.2), (.22, .32, .50), (.80, .72, .60), (.36
 EVE = [(-.84, .20, -.50), (.92, .52, .32), (.030, .052, .13), (.33, .25, .26), (.035, .042, .075), .00026]
 CAVE = [(-.45, .80, -.40), (1.6, 1.45, 1.35), (.09, .10, .14), (.17, .17, .20), (.09, .09, .11), .0011]
 DEEP = [(-.45, .80, -.40), (1.7, 1.6, 1.5), (.07, .075, .085), (.10, .10, .11), (.06, .06, .07), .0014]
+NIGHT = [(-.60, .62, -.50), (.62, .60, .66), (.012, .016, .034), (.026, .034, .060), (.016, .020, .036), .0005]
 VIEWS = {
+ 'aurora1': ((0, 178, -62), (122, 108, 122), 58, NIGHT, 3.4), 'aurora2': ((122, 131, 50), (121, 114, 112), 96, NIGHT, 4.2), 'aurora3': ((144, 94, 102), (104, 118, 134), 98, NIGHT, 4.2), 'aurora4': ((168, 116, 150), (112, 88, 112), 90, NIGHT, 4.2), 'aurora5': ((78, 72, 78), (128, 108, 126), 90, NIGHT, 3.4),
  'pyramid1': ((-14, 100, -46), (102, 58, 150), 58, DUSK, 1.0), 'pyramid2': ((300, 150, 20), (100, 45, 150), 52, DAY, .95), 'pyramid3': ((100, 36, 155), (100, 40, 187), 92, CAVE, 2.6), 'pyramid4': ((96, 15, 147), (102, 20, 188), 94, CAVE, 2.8),
  'clockwork1': ((88, 178, 30), (88, 26, 116), 50, CAVE, 2.6), 'clockwork2': ((88, 50, 58), (90, 32, 112), 92, CAVE, 2.9), 'clockwork3': ((70, 28, 104), (110, 52, 124), 96, CAVE, 3.2), 'clockwork4': ((126, 29, 77), (84, 38, 62), 90, CAVE, 3.2),
  'fleet1': ((95, 34, 66), (98, 42, 130), 94, DEEP, 2.7), 'fleet2': ((98, 50, 176), (92, 30, 100), 88, DEEP, 2.7), 'fleet3': ((86, 29, 188), (97, 35, 236), 92, DEEP, 2.7), 'fleet4': ((95, 215, 20), (95, 24, 150), 48, DEEP, 2.6),

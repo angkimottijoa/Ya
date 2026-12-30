@@ -2,7 +2,7 @@
 Every den has: the way in, two or three rooms whose device teaches the one thing that beats its boss, and the boss's own floor (30 across or more, flat, no snags)."""
 import sys, numpy as np, temple as T, school as C
 from temple import *
-RAW, LAVA, ICE, WEB, BONE, SAND, PILLAR, HANG, RAIL, HOT, COOL, STEP, MOSS, DARK, SAIL, DAIS = range(60, 76)
+RAW, LAVA, ICE, WEB, BONE, SAND, PILLAR, HANG, RAIL, HOT, COOL, STEP, MOSS, DARK, SAIL, DAIS, AU1, AU2, AU3, AU4, SHARD, FROST = range(60, 82)
 st = C.st
 class Den:
     def __init__(s, x, y, z, seed):
@@ -42,7 +42,7 @@ class Den:
             if not k.any(): continue
             for i, e in enumerate(p):
                 if i == 0: give(k, *(e if isinstance(e, tuple) else (e,)))
-                else: b, src, lo, hi = e; v = r if src == 'r' else s.n if src == 'n' else np.arange(s.d[1])[None, :, None] + s.f * 5 + r * 2 if src == 'y' else s.n * .8 + s.f * .15 + r * .05; give(k & (T.H == 0) & (v >= lo) & (v < hi), b)
+                else: b, src, lo, hi = e; v = r if src == 'r' else s.n if src == 'n' else np.arange(s.d[1])[None, :, None] + s.f * 5 + r * 2 if src == 'y' else np.broadcast_to((np.arange(s.d[1])[None, :, None] / 58. + s.n * .22 + s.f * .05) % 1, s.d) if src == 'b' else s.n * .8 + s.f * .15 + r * .05; give(k & (T.H == 0) & (v >= lo) & (v < hi), b)
         left = np.unique(T.M[(T.M != AIR) & (out == 0)]); assert not len(left), f'no block for {left}'
         np.savez_compressed(path, names=np.array(names), grid=out, start=np.array(s.start), goals=np.array(list(s.goals)), at=np.array(list(s.goals.values()))); print(path.split('/')[-1], s.d, len(names), 'blocks')
 METAL = {LAMP: ['lantern'], CHAIN: ['iron_chain'], IRON: ['iron_bars'], WATER: ['water'], LAVA: ['lava'], WEB: ['web'], BONE: ['bone_block'], AIR: ['air']}
@@ -325,6 +325,62 @@ def spider():                                                                   
     for i in range(90): a, y = r.uniform(0, 6.28), r.integers(B + 4, 175); d = next((d for d in range(20, 60) if not (0 <= int(c + np.cos(a) * d) < 150 and M[int(c + np.cos(a) * d), y, int(c + np.sin(a) * d)] == AIR)), None); [put(c + np.cos(a) * d + u, y + v, c + np.sin(a) * d + w, GLOW, 0, (ROCK,)) for u, v, w in ((0, 0, 0), (0, 1, 0), (0, 0, 1))] if d else None
     M[:, 186:] = AIR; s.start = (c + 30, 178, c + 0); s.goals = {'halfway': (int(c + 30 * np.cos(75 * .062)), 104, int(c + 30 * np.sin(75 * .062))), 'the nest': (c, B, c + 6)}
     s.pal = {**METAL, ROCK: ['deepslate', ('tuff', 'n', .56, 1), ('cobbled_deepslate', 'n', 0, .30)], FLOOR: ['cobbled_deepslate', ('deepslate', 'n', .55, 1)], STEP: ['cobbled_deepslate', ('tuff', 'r', 0, .2)], HOT: ['purple_terracotta'], PALE: ['white_wool', ('light_gray_wool', 'm', .5, 1)], GLOW: ['verdant_froglight'], C.LOG: ['dark_oak_log']}; return s
-DENS = dict(pyramid=pyramid, clockwork=clockwork, fleet=fleet, forge=forge, sunken=sunken, spider=spider)
+def aurora():                                                                                    # Lord of the abyss: he draws all things in; where the lights touch the ground a leap carries far
+    s = Den(244, 224, 244, 71); M = T.M; r = s.r; cx, cy, cz, R = 122, 110, 122, 82; G = cy - 20
+    x, y, z = np.ogrid[0:244, 0:224, 0:244]; dx, dy, dz = x - cx, y - cy, z - cz; q = np.sqrt(dx * dx + dy * dy + dz * dz).astype(np.float32); big = noise(s.d, (30, 26, 30), 72); mid = noise(s.d, (13, 11, 13), 73)
+    hill = np.clip(-dy / 70., 0, 1) ** .8 * (6 + 34 * np.clip(big - .28, 0, 1) * (.5 + mid)) + 5 + 7 * mid; ridge = 1 - np.abs(noise(s.d, (24, 24, 24), 74) * 2 - 1)      # hills stand on the inside of the shell, crust is torn above
+    face = np.clip((dy * .55 - dz * .75 - dx * .35) / R, 0, 1); torn = (ridge > .95 - .26 * np.clip((dy + 20) / 90., 0, 1) - face * .42) & (q > R - 26)
+    out = R + (big - .5) * 9 + (mid - .5) * 4; M[(q > out) | (q < out - hill) | torn] = AIR; rock = M == ROCK
+    k = np.zeros_like(rock); k[:, :-1] = rock[:, :-1] & ~rock[:, 1:]; M[k & (q < out - 3) & (dy < 40)] = SOD; M[rock & (q > out - 3.5)] = WALL                                            # what grows within, and the banded crust without
+    W = cy - 58; k = (np.broadcast_to(y <= W, M.shape)) & (M == AIR) & (q < R - 4); M[k] = WATER; b = np.zeros_like(k); b[:, 1:] = k[:, 1:] & (M[:, :-1] != WATER); pts = np.argwhere(b); [put(a[0], a[1] - 1, a[2], GLOW) for a in pts[r.choice(len(pts), min(110, len(pts)), False)]]
+    for v in range(cy - R + 8, G):                                                                # the stem that holds up the middle ground
+        t = (v - (cy - R)) / (G - cy + R); rr = 10 + 9 * (1 - t) ** 3 + 22 * max(0, (t - .72) / .28) ** 1.7; x0, x1, z0, z1, ax, az = region(cx, cz, rr + 4); w = np.hypot(ax, az) < rr + (s.n[x0:x1, v, z0:z1] - .5) * 9 * (t < .985) + 2.2 * np.sin(np.arctan2(az, ax) * 9 + v * .05); M[x0:x1, v, z0:z1][w] = PILLAR
+    disk(cx, cz, 32, G - 1, G - 1, FLOOR); disk(cx, cz, 32, G - 1, G - 1, TRIM, 'o', 30.4)               # the boss's floor
+    for a, m in ((27, DAIS), (18, TRIM), (9, DAIS)): disk(cx, cz, a, G - 1, G - 1, m, 'o', a - 1.3)
+    for i in range(12): th = np.pi / 6 * i; e = 26 if i % 3 == 0 else 17; line((cx + np.cos(th) * 9, G - 1, cz + np.sin(th) * 9), (cx + np.cos(th) * e, G - 1, cz + np.sin(th) * e), TRIM); put(cx + np.cos(th) * (e + 1), G - 1, cz + np.sin(th) * (e + 1), GLOW)
+    def crystal(a, b, base, L, lean, rad_=1.6, m=SHARD):                                          # a leaning six-sided spike
+        for v in np.arange(0, L, .5): t = v / L; disk(a + lean[0] * v, b + lean[1] * v, max(0, rad_ * min(1, (1 - t) * 2.6)), base + v, base + v, m, '8')
+    for i in range(9):
+        th = 2 * np.pi * i / 9 + .15
+        if abs(((th - 2.05 + np.pi) % (2 * np.pi)) - np.pi) < .3: continue
+        crystal(cx + np.cos(th) * 31, cz + np.sin(th) * 31, G - 3, 11 + i * 5 % 9, (np.cos(th) * .28, np.sin(th) * .28), 2); crystal(cx + np.cos(th + .09) * 33, cz + np.sin(th + .09) * 33, G - 4, 7, (np.cos(th + .5) * .4, np.sin(th + .5) * .4), 1.3)
+    def isle(a, b, top, rr):                                                                     # a clod of ground adrift
+        for v in range(int(rr * 1.5) + 2): x0, x1, z0, z1, ax, az = region(a, b, rr); w = np.hypot(ax, az) < rr * (1 - v / (rr * 1.6 + 2)) ** .75 + (s.f[x0:x1, int(top) - v, z0:z1] - .5) * (2 if v else .6); M[x0:x1, int(top) - v, z0:z1][w] = PILLAR if v > 1 else FLOOR if v == 0 else SOD
+    a0, a1, n = -np.pi / 2, 2.05 + 0, 150; y0 = cy + 14; way = []
+    for i in range(n + 1): t = i / n; th = a0 + (a1 - a0) * t; rr = 74 - 41 * t ** 1.1; way.append((cx + np.cos(th) * rr, y0 + (G - 1 - y0) * min(1, t * 1.02), cz + np.sin(th) * rr))
+    for i, (a, v, b) in enumerate(way):                                                           # the way round and down
+        f = int(round(v)); disk(a, b, 3.6, f + 1, f + 6, AIR); disk(a, b, 3.1, f, f, STEP); disk(a, b, 2.2, f - 1, f - 1, PILLAR); disk(a, b, 1.2 + (i % 11 == 5), f - 3 - (i % 11 == 5) * 3, f - 2, PILLAR)
+    marks = [way[int(n * t)] for t in (.02, .32, .60, .86)]
+    for j, (a, v, b) in enumerate(marks):                                                         # three springs of light on the way
+        f = int(round(v)); g = np.array([a - cx, b - cz]); g /= np.linalg.norm(g); o = 0 if j == 0 else 7; A, B = a + g[0] * o, b + g[1] * o; isle(A, B, f, 9); [disk(A, B, 8, f + 1, f + 6, AIR)]
+        if j == 0: s.start = (int(A), f, int(B)); box(A - 7, A - 5, f + 1, f + 13, B - 7, B - 5, TRIM); box(A + 5, A + 7, f + 1, f + 13, B - 7, B - 5, TRIM); [[put(A + u, f + 13 + int(5 * np.sqrt(1 - (u / 8.) ** 2)) + w, B - 6, TRIM) for w in (0, 1)] for u in range(-7, 8)]; put(A - 6, f + 14, B - 6, GLOW); put(A + 6, f + 14, B - 6, GLOW); continue
+        A += g[0] * 3; B += g[1] * 3; disk(A, B, 3, f + 1, f + 1, TRIM, '8'); disk(A, B, 1, f + 2, f + 2, GLOW); [crystal(A + np.cos(e) * 3, B + np.sin(e) * 3, f + 1, 8, (-np.cos(e) * .16, -np.sin(e) * .16), 1) for e in (.5, 2.6, 4.7)]; s.goals[f'spring {j}'] = (int(a), f + 1, int(b))
+    for i in range(13): th = r.uniform(0, 6.28); rr = r.uniform(44, 62); v = r.uniform(cy - 34, cy + 40); (isle(cx + np.cos(th) * rr, cz + np.sin(th) * rr, v, r.uniform(2.5, 5.5)) if min(np.hypot(np.hypot(cx + np.cos(th) * rr - p[0], cz + np.sin(th) * rr - p[2]), (v - p[1]) * .8) for p in way) > 15 else None)
+    for b in range(int(s.start[2]) - 3, int(s.start[2]) + 46):                                     # a clear view in from the gate
+        t = (b - s.start[2]) / 46.; rr = 10 + 26 * max(0, t); f = int(s.start[1]); X, Y = np.ogrid[0:244, 0:224]; w = (np.hypot(X - cx, (Y - f - 6 + 4 * t) * 1.2) < rr) & (Y > f + 1 - 16 * max(0, t - .3)); s_ = M[:, :, b]; s_[w & np.isin(s_, (ROCK, SOD, WALL)) | w & np.isin(s_, (PILLAR, FLOOR)) & (Y > f + 2)] = AIR
+    h = np.array([cx, cy + 40, cz], float)                                                         # the heart: a cracked little moon
+    x0, x1, z0, z1, ax, az = region(cx, cz, 13)
+    for v in range(-12, 13):
+        d = np.sqrt(ax ** 2 + az ** 2 + v * v); cr = np.abs(mid[x0:x1, int(h[1]) + v, z0:z1] - .5) < .035 + .02 * (v < 0); s_ = M[x0:x1, int(h[1]) + v, z0:z1]; s_[d < 11] = FROST; s_[(d < 11) & cr] = AIR; s_[d < 8.2] = GLOW
+    for i in range(16): u = r.normal(size=3); u /= np.linalg.norm(u); p = h + u * r.uniform(15, 21); disk(p[0], p[2], r.uniform(.6, 1.9), p[1], p[1] + 1, FROST)
+    def curtain(rb, amp, wv, ph, base, tall, span, seed):                                          # a hanging fold of light, green at the hem and violet above
+        g = np.random.default_rng(seed); st_ = np.convolve(g.random(2000), np.ones(5) / 5, mode='same')
+        for i, th in enumerate(np.arange(span[0], span[1], .0085)):
+            rr = rb + amp * np.sin(wv * th + ph) + amp * .35 * np.sin(wv * 2.7 * th + ph * 2); a, b = cx + np.cos(th) * rr, cz + np.sin(th) * rr; edge = min(1, (th - span[0]) * 3, (span[1] - th) * 3); hh = tall * (.45 + .9 * st_[i % 2000]) * edge; f = base + 7 * np.sin(1.7 * th + ph)
+            ray = .5 * np.sin(th * 61 + ph) + .5 * np.sin(th * 143 + 2 * ph) + (st_[(i * 3) % 2000] - .5) * 2; pn = PANX if abs(np.sin(th)) > .7 else PANZ                                          # rays: bright threads with dark between
+            if abs((th + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi) < .62: continue                             # parted before the gate, so the whole place is seen on entering
+            for v in range(int(hh)):
+                t = v / tall + g.normal(0, .035) - ray * .05
+                if ray < -.55 + t * .9 and v > 1 or g.random() < (t - .35) * 1.1: continue
+                put(a, f + v, b, AU1 if t < .07 else AU2 if t < .40 else AU3 if t < .66 else AU4, pn, (AIR,))
+    curtain(56, 9, 4, .4, cy + 8, 58, (-.9, 2.5), 1); curtain(48, 8, 5, 2.1, cy + 16, 50, (2.4, 5.1), 2); curtain(52, 10, 3, 1.0, cy - 4, 40, (.2, 2.0), 5); curtain(68, 6, 6, 1.2, cy + 2, 34, (3.3, 5.9), 3); curtain(38, 5, 5, .2, cy + 30, 24, (.4, 2.9), 4)
+    k = np.argwhere((M[:, :-3] == SOD) & (M[:, 1:-2] == AIR) & (M[:, 3:] == AIR)); k = k[(np.hypot(k[:, 0] - cx, k[:, 2] - cz) > 36) & (k[:, 1] < cy + 8)]
+    for i in r.choice(len(k), min(150, len(k)), False):                                             # glass groves on the hills
+        a, v, b = k[i]; L = r.integers(5, 15); u = r.normal(0, .16, 2)
+        if min(np.hypot(np.hypot(a - p[0], b - p[2]), max(0, p[1] - v - L)) for p in way[::4]) < 7: continue
+        crystal(a, b, v, L, u, r.uniform(.6, 1.9)); crystal(a + 1, b + 1, v, L * .55, -u * 1.8, .8); put(a - 1, v + 1, b, GLOW, 0, (AIR,)) if i % 3 == 0 else None
+    n_ = np.array([.32, .93, -.16]); n_ /= np.linalg.norm(n_); d = dx * n_[0] + dy * n_[1] + dz * n_[2]; e = np.sqrt(np.maximum(0, q * q - d * d)); w = (np.abs(d) < 1.1) & (e > 93) & (e < 119) & ~((e > 103) & (e < 106)) & (s.f + (mid - .5) * .8 > .52); M[w & (M == AIR)] = FROST          # its ring of ice and stone
+    put(0, 0, 0, AIR); s.goals.update({'middle ground': (cx, G, cz + 6)}); s.pal = {**METAL, ROCK: ['tuff', ('deepslate', 'n', .55, 1), ('cyan_terracotta', 'n', 0, .33)], WALL: ['cyan_terracotta', ('light_blue_terracotta', 'b', 0, .34), ('calcite', 'b', .44, .50), ('blue_terracotta', 'b', .62, .74), ('tuff', 'b', .74, 1)], SOD: ['light_blue_terracotta', ('calcite', 'n', .55, 1), ('cyan_terracotta', 'n', 0, .32)], PILLAR: ['deepslate', ('tuff', 'n', .55, 1), ('light_blue_terracotta', 'n', 0, .24)], FLOOR: ['polished_deepslate', ('deepslate_tiles', 'n', .55, 1)], STEP: ['polished_tuff', ('tuff_bricks', 'r', 0, .3)], TRIM: ['calcite', ('polished_diorite', 'r', 0, .3)], DAIS: ['cyan_terracotta'], GLOW: ['pearlescent_froglight'], SHARD: ['calcite', ('light_blue_terracotta', 'm', .46, .66), ('amethyst_block', 'm', .66, 1)], FROST: ['calcite', ('packed_ice', 'm', .6, 1), ('tuff', 'm', 0, .36)], AU1: ['lime_stained_glass_pane'], AU2: ['green_stained_glass_pane'], AU3: ['cyan_stained_glass_pane'], AU4: ['purple_stained_glass_pane']}; return s
+DENS = dict(pyramid=pyramid, clockwork=clockwork, fleet=fleet, forge=forge, sunken=sunken, spider=spider, aurora=aurora)
 if __name__ == '__main__':
     for n in sys.argv[2:] or DENS: DENS[n]().save(f'{sys.argv[1]}/{n}.npz')

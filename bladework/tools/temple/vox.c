@@ -43,7 +43,7 @@ static V shade(V o,V d,unsigned*sd,int ao){V col={0,0,0}; float tr=1; V tint={1,
     float nl=dot(n,SUN); V L={0,0,0}; if(nl>0){Hit s; V jd=nrm(add(SUN,v3((rnd(sd)-.5f)*.012f,(rnd(sd)-.5f)*.012f,(rnd(sd)-.5f)*.012f))); if(!trace(q,jd,0,900,0,&s))L=mul(SUNC,nl);}
     V A={0,0,0}; for(int i=0;i<ao;i++){float u=rnd(sd)*6.2831853f,w=rnd(sd),r=sqrtf(w); V a=fabsf(n.y)>.5f?v3(1,0,0):v3(0,1,0); V b1=fabsf(n.y)>.5f?v3(0,0,1):(fabsf(n.x)>.5f?v3(0,0,1):v3(1,0,0)); V dd=nrm(add(add(mul(a,cosf(u)*r),mul(b1,sinf(u)*r)),mul(n,sqrtf(1-w)))); Hit s;
       if(trace(q,dd,0,28,0,&s)){V bc={s.r,s.g,s.b}; float sl=dot(s.n,SUN)>0?.30f:.10f; A=add(A,mul(bc,sl*(1-s.t/28*.3f)*.55f));} else {V sk=sky(dd); A=add(A,mm(sk,dd.y<0?v3(.55f,.55f,.55f):v3(1,1,1)));} }
-    if(ao)A=mul(A,1.f/ao); float l=lamp(add(p,mul(n,.5f)))/15.f; l=l*l*1.5f; V lit=add(add(L,A),add(v3(.020f,.021f,.026f),mul(LAMPC,l))); if(glow){float e=glow==13?1.7f:glow<9?1.1f:glow*.22f; lit=v3(e,e*.90f,e*.75f);}
+    if(ao)A=mul(A,1.f/ao); float l=lamp(add(p,mul(n,.5f)))/15.f; l=l*l*1.5f; V lit=add(add(L,A),add(v3(.020f,.021f,.026f),mul(LAMPC,l))); if(glow){float e=glow==13?1.7f:glow<9&&glow>5&&INF[h.id*7]==2||glow==4?glow*.085f:glow<9?1.1f:glow*.22f; lit=v3(e,e*.90f,e*.75f);}
     V c=mm(alb,lit); float fog=1-expf(-h.t*HAZE); c=mix(c,sky(nrm(v3(d.x,d.y*.35f+.03f,d.z))),fog);
     if(kind>=2){float a=kind==3?.72f:.5f; col=add(col,mul(mm(c,tint),tr*a)); tr*=1-a; tint=mm(tint,add(v3(.35f,.35f,.35f),mul(alb,1.1f))); t0=h.t+.02f; continue;}
     col=add(col,mul(mm(c,tint),tr)); break;} return col;}
