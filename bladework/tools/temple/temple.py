@@ -8,10 +8,10 @@ AIR, ROCK, SOD, WALL, TRIM, PLINTH, ROOF, GOLD, FLOOR, GLASS, WOOD, LAMP, PALE, 
 CUBE, SLAB, SLABT, SX, Sx, SZ, Sz, TX, Tx, TZ, Tz, POST, PANX, PANZ, LANT, LINK = range(16)      # S? stair: the high side faces +x -x +z -z; T? the same upside down
 M = np.zeros((X, Y, Z), np.uint8); H = np.zeros((X, Y, Z), np.uint8)
 def noise(shape, step, seed):                                                                     # smooth noise 0..1
-    r = np.random.default_rng(seed); g = r.random([int(np.ceil(n / s)) + 2 for n, s in zip(shape, step)]); 
+    r = np.random.default_rng(seed); g = r.random([int(np.ceil(n / s)) + 2 for n, s in zip(shape, step)]).astype(np.float32)
     for a, (n, s) in enumerate(zip(shape, step)):
-        t = np.arange(n) / s; i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f); f = f.reshape([-1 if k == a else 1 for k in range(g.ndim)]); g = np.take(g, i, a) * (1 - f) + np.take(g, i + 1, a) * f
-    return g
+        t = np.arange(n) / s; i = t.astype(int); f = t - i; f = f * f * (3 - 2 * f); f = f.reshape([-1 if k == a else 1 for k in range(g.ndim)]).astype(np.float32); g = np.take(g, i, a) * (1 - f) + np.take(g, i + 1, a) * f
+    return g.astype(np.float32)
 def put(x, y, z, m, h=0, only=None):
     x, y, z = int(round(x)), int(round(y)), int(round(z + DZ))
     if 0 <= x < X and 0 <= y < Y and 0 <= z < Z and (only is None or M[x, y, z] in only): M[x, y, z] = m; H[x, y, z] = h
@@ -377,9 +377,8 @@ def build():
     for f, d in ((island, 0), (way, 0), (court, 0), (houses, 10), (church, 14), (hall, 14), (hours, 14), (gate, 0), (stairs, 0), (mirror, 0), (ruin, 0), (smooth, 0)): DZ = d; f()
     M[:, 0] = AIR; H[M == AIR] = 0; return M, H
 # ---------------------------------------------------------------------------------------------- materials -> blocks of the game
-def resolve(M, H):
-    """-> (names, grid of numbers into names). Colours run from dark at the foot to pale at the top, broken up by noise and by damp."""
-    r = np.random.default_rng(3).random(M.shape).astype(np.float32); n = noise(M.shape, (11, 9, 11), 31).astype(np.float32); y = np.arange(Y, dtype=np.float32)[None, :, None]; names = ['air']; out = np.zeros(M.shape, np.uint16)
+def giver(M, H):                                                                                  # give(where, block, its stairs, its slab, its wall): writes the block that fits each shape
+    names = ['air']; out = np.zeros(M.shape, np.uint16)
     def give(k, full, stairs=None, slab=None, post=None):
         for h in np.unique(H[k]):
             q = k & (H == h); s = full
@@ -388,9 +387,14 @@ def resolve(M, H):
             elif h == POST: s = f'{post or full}|post'
             elif h in (PANX, PANZ): s = f'{full}|{"x" if h == PANX else "z"}'
             elif h in (LANT, LINK): s = f'{full}|{"hang" if h == LANT else "y"}'
+            elif 20 <= h < 24: s = f'{full}|v{"EWSN"[h - 20]}'                                       # flat against the wall on that side
             if s not in names: names.append(s)
             out[q] = names.index(s)
-    st = lambda b: (b, b.replace('bricks', 'brick').replace('tiles', 'tile') + '_stairs', b.replace('bricks', 'brick').replace('tiles', 'tile') + '_slab', b.replace('bricks', 'brick').replace('tiles', 'tile') + '_wall')
+    return names, out, give
+st = lambda b: (b, *(b.replace('bricks', 'brick').replace('tiles', 'tile') + e for e in ('_stairs', '_slab', '_wall')))
+def resolve(M, H):
+    """-> (names, grid of numbers into names). Colours run from dark at the foot to pale at the top, broken up by noise and by damp."""
+    r = np.random.default_rng(3).random(M.shape).astype(np.float32); n = noise(M.shape, (11, 9, 11), 31).astype(np.float32); y = np.arange(Y, dtype=np.float32)[None, :, None]; names, out, give = giver(M, H)
     t = (y - G) / 150 + (n - .5) * .42 + (r - .5) * .20                                                 # height, softened
     w = M == WALL
     for lo, hi, b in ((-9, .02, 'tuff_bricks'), (.02, .26, 'stone_bricks'), (.26, .50, 'polished_andesite'), (.50, .74, 'andesite'), (.74, 9, 'polished_diorite')):

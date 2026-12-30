@@ -15,7 +15,7 @@ static const u16*G; static int X,Y,Z; static const u8*TEX; static const int*INF;
 typedef struct {float t; V n; int id; V p; float r,g,b,a;} Hit;
 static int texel(int id,V p,V n,float*rgba){const int*f=INF+id*7; int t; float u,v;
   if(fabsf(n.y)>.5f){t=f[4];u=p.x;v=p.z;} else if(fabsf(n.x)>.5f){t=f[3];u=n.x<0?p.z:1-p.z;v=1-p.y;} else {t=f[3];u=n.z>0?p.x:1-p.x;v=1-p.y;}
-  int a=(int)(u*16),b=(int)(v*16); a=a<0?0:a>15?15:a; b=b<0?0:b>15?15:b; const u8*q=TEX+(((size_t)t*16+b)*16+a)*4; for(int i=0;i<3;i++){float c=q[i]/255.f; rgba[i]=c*c*(.7f*c+.3f);} rgba[3]=q[3]/255.f; return q[3]>100;}
+  int a=(int)(u*16),b=(int)(v*16); a=a<0?0:a>15?15:a; b=b<0?0:b>15?15:b; const u8*q=TEX+(((size_t)t*16+b)*16+a)*4; for(int i=0;i<3;i++){float c=q[i]/255.f; rgba[i]=powf(c,2.2f);} rgba[3]=q[3]/255.f; return q[3]>100;}
 static int trace(V o,V d,float tmin,float tmax,int glass,Hit*h){
   float inv[3]={1/(fabsf(d.x)<1e-7f?1e-7f:d.x),1/(fabsf(d.y)<1e-7f?1e-7f:d.y),1/(fabsf(d.z)<1e-7f?1e-7f:d.z)}, O[3]={o.x,o.y,o.z}, S[3]={X,Y,Z};
   float t0=tmin,t1=tmax; for(int i=0;i<3;i++){float a=(0-O[i])*inv[i],b=(S[i]-O[i])*inv[i]; if(a>b){float q=a;a=b;b=q;} if(a>t0)t0=a; if(b<t1)t1=b;} if(t0>=t1)return 0;
