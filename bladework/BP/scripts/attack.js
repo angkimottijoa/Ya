@@ -299,7 +299,7 @@ function resolve(player, st, cur, hit, index) {
     } else if (winged) targets = targets.slice(0, 8);                                              // (a wing strikes all that is before it)
     else if (!cur.isSkill && hit.arc < 360) targets = targets.slice(0, cls.strikes ?? 2);   // weapons cleave a limited number of foes
   }
-  const boost = t < st.buffUntil ? CFG.JUST_DODGE_BOOST : 1;
+  const boost = t < st.buffUntil ? st.buffMul : 1, counter = boost > 1 ? st.counter ?? 1 : 0;      // (right after a parry or a just dodge)
   let sweet = false, parried = false, struck = null;
   if (winged && targets.length) stoke(player);
   for (const e of targets) {
@@ -333,7 +333,8 @@ function resolve(player, st, cur, hit, index) {
       top = Math.max(top, tier);
     }
     const dmg = (cur.isSkill ? artPower(cur.w, cur.artKind) : cur.w.dmg) * hit.mult * boost * trait * bonus, before = health(e)?.currentValue;
-    scriptDamage(player, e, dmg, cur.from, cls.parryCut ?? 1, cur.exec ? 4 : Math.max(tier, cur.isSkill ? 3 : cur.move.heavy ? 2 : 1));
+    scriptDamage(player, e, dmg, cur.from, cls.parryCut ?? 1, cur.exec ? 4 : Math.max(tier, cur.isSkill ? 3 : cur.move.heavy ? 2 : 1, counter + (counter ? 2 : 0)));      // (a counter weighs as a heavy blow, a perfect one as the heaviest)
+    if (counter && struck === null) counterHit(player, st, e, counter, t);
     if (lit) ignition(player, st, cur, alive(e) ? e : null, spot, dim0, lit, full, t);
     if (v5) struck ??= e;
     if (!alive(e)) continue;
@@ -363,7 +364,7 @@ function resolve(player, st, cur, hit, index) {
     impact(player, st, top, t);
     if (sweet) sfx(player, "bw.clash", 0.6, 1.5);
     st.lastCombat = t;
-    if (boost > 1) st.buffUntil = 0;
+    if (boost > 1) { st.buffUntil = 0; st.counter = 0; }
     if (CFG.WEAR && !cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
     return;
   }
@@ -374,8 +375,14 @@ function resolve(player, st, cur, hit, index) {
   else shake(player, cur.move.heavy || cur.isSkill ? 0.9 : 0.5, 0.15, "rotational");
   if (!cur.exec) effect(player, "slowness", 2, 3);                                 // hit-stop on the attacker: barely a beat (the thrust has its own, longer one)
   st.lastCombat = t;
-  if (boost > 1) st.buffUntil = 0;
+  if (boost > 1) { st.buffUntil = 0; st.counter = 0; }
   if (CFG.WEAR && !cur.worn && cur.w.item) { cur.worn = true; wear(player, cur.w.item); }
+}
+
+/** The counter lands: a hard bell and a bright cut across the foe. */
+function counterHit(player, st, e, n, t) {
+  flash(st, "bw.msg.counter", t, 20); sfx(player, "bw.clash", 0.9, n > 1 ? 0.6 : 0.8); shake(player, n > 1 ? 0.8 : 0.5, 0.15);
+  try { const l = e.location; starburst(e.dimension, { x: l.x, y: l.y + 1.3, z: l.z }, n > 1 ? 3.4 : 2.6, [1, 0.8, 0.35]); } catch { /* gone */ }
 }
 
 const unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };

@@ -1,7 +1,7 @@
 import { EntityDamageCause as C } from "@minecraft/server";
-import { CFG, UNSTOPPABLE, PARRY_RATE } from "./config.js";
+import { CFG, UNSTOPPABLE, PARRY_TICKS } from "./config.js";
 import { CLASSES, kindOf } from "./moves.js";
-import { flash } from "./state.js";
+import { flash, refundArt } from "./state.js";
 import { action, STYLE } from "./living.js";
 import { HAS_BEFORE, startDescent, fallBar } from "./attack.js";
 import { HUMANOID, stuck, isUnblockable } from "./mobs.js";
@@ -155,18 +155,27 @@ function contactPoint(player, look) {
   return { x: l.x + look.x * 0.9, y: l.y + 1.25, z: l.z + look.z * 0.9 };
 }
 
+/** How long after the guard went up a blow is still parried: the weapon and the one who struck decide it, never luck. */
+function parryWindow(st, w) {
+  const n = (PARRY_TICKS[kindOf(w.cls)] ?? CFG.PARRY_WINDOW) + (w.shield ? 3 : 0);          // (a shield makes the parry easier to time)
+  return st.guardSpam ? 2 : Math.max(2, Math.round(n * (STRIKE.parryCut < 1 ? 0.35 + 0.5 * STRIKE.parryCut : 1)));      // (great blades and spears are harder to turn)
+}
 function parried(player, st, w, src, to, look, t) {
-  st.guardStart = t - CFG.PARRY_WINDOW + 3;       // a short grace so a flurry can be deflected in rhythm
+  const perfect = t - st.guardStart <= CFG.PERFECT + 1;            // (+1: the verdict is carried out a tick after it fell)
+  st.guardStart = t - parryWindow(st, w) + 3;       // a short grace so a flurry can be deflected in rhythm
+  st.guardSpam = false; st.guardRaised = -999;      // (a parry that worked was no mashing: the next press is a full one)
   st.guardHeld = st.guardStart;
-  flash(st, "bw.msg.parry", t);
-  if (CLASSES[w.cls].riposte) st.buffUntil = t + 30;       // long blade: the blow after a parry hits harder
-  sfx(player, "bw.clash", 1, 1.15 + Math.random() * 0.1);
+  flash(st, perfect ? "bw.msg.perfect" : "bw.msg.parry", t);
+  st.buffUntil = t + CFG.COUNTER; st.buffMul = (perfect ? CFG.PERFECT_BOOST : CFG.COUNTER_BOOST) + (CLASSES[w.cls].riposte ? 0.25 : 0); st.counter = perfect ? 2 : 1;      // the blow after it is the counter (the long blade's is heavier still)
+  refundArt(st, t, perfect ? CFG.REFUND.perfect : CFG.REFUND.parry); st.busyUntil = Math.min(st.busyUntil, t + 1);      // (and it may be struck at once)
+  sfx(player, "bw.clash", 1, perfect ? 1.45 : 1.15 + Math.random() * 0.1);
+  if (perfect) { sfx(player, "bw.clash", 0.8, 0.7); const l = player.location; ring(player.dimension, { x: l.x + look.x * 0.9, y: l.y + 1.25, z: l.z + look.z * 0.9 }, look, 1.6, 0.25, [1, 0.88, 0.5]); shake(player, 0.3, 0.12); }
   action(player, st, STYLE[w.cls] + ".parry", t);
   shake(player, 0.1, 0.1);
   clash(player.dimension, contactPoint(player, look));
   const foe = src.damagingEntity;
   if (alive(foe)) STRIKE.onParry?.(foe, player, w);
-  if (alive(foe) && foe.typeId.startsWith("rpg:")) { try { foe.addTag("bw_parried"); } catch { /* gone */ } if (isRpgBoss(foe)) return; }   // (its engine takes the stance damage and the recoil)            // (a giant is not turned aside: it loses stance instead)
+  if (alive(foe) && foe.typeId.startsWith("rpg:")) { try { foe.addTag("bw_parried"); if (perfect) foe.addTag("bw_perfect"); } catch { /* gone */ } if (isRpgBoss(foe)) return; }   // (its engine takes the stance damage and the recoil)            // (a giant is not turned aside: it loses stance instead)
   if (src.cause === C.entityAttack && alive(foe) && !UNSTOPPABLE.has(foe.typeId)) {
     effect(foe, "slowness", 30, 6);
     if (foe.typeId !== "minecraft:player") effect(foe, "weakness", 30, 20);
@@ -182,7 +191,7 @@ function blocked(player, st, w, look, t) {
 /** A hit was evaded right after the dodge began: nearby foes slow down and the next move hits harder. */
 export function justDodge(player, st, t, foe = null) {
   if (!alive(player) || st.justDone) return;
-  st.justDone = true; st.buffUntil = t + 60;
+  st.justDone = true; st.buffUntil = t + 60; st.buffMul = CFG.JUST_DODGE_BOOST; st.counter = 1; refundArt(st, t, CFG.REFUND.just);
   st.evadeDone = true; st.dodgeUntil = Math.min(st.dodgeUntil, t + CFG.DODGE_REFUND);
   flash(st, "bw.msg.just", t, 30);
   sfx(player, "random.orb", 0.8, 0.6); sfx(player, "beacon.activate", 0.5, 1.8);
@@ -221,8 +230,7 @@ export function judge(player, st, w, src, damage, t) {
   const tell = rpgTell(src.damagingEntity);
   if (tell === "red") return null;                  // an Arcania boss's red blow: no guard, no parry - only the dodge
   if (!BLOCKABLE.has(src.cause) || !frontal(player, src, w.shield).front) return null;
-  if (t - st.guardStart <= (st.guardSpam ? 2 : CFG.PARRY_WINDOW) + (w.shield ? 3 : 0)          // (a shield makes the parry easier to time)
-      && tell !== "green" && Math.random() < (PARRY_RATE[kindOf(w.cls)] ?? PARRY_RATE.default) * STRIKE.parryCut) return "parry";             // heavier blades turn blows aside more surely
+  if (t - st.guardStart <= parryWindow(st, w) && tell !== "green") return "parry";
   if (tell === "green") return null;                // breath: cannot be turned aside; the guard only halves it (the engine does)
   return isUnblockable() ? null : "block";        // a guard-breaker goes through a held guard - only the timed parry turns it
 }

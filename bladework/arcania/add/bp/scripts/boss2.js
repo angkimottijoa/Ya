@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════════
 // 보스 엔진 v2 (Bladework 통합 · docs/arcania_overhaul.md 1장 · 4.0 · 7.2)
-//   모든 보스 공통(옛 표 기술을 쓰는 보스도): 자세 → 그로기(80틱, Bladework 처형 가능) · 맞으면 멈칫(15/21틱, 누적 50 뒤 30 면역)
+//   모든 보스 공통(옛 표 기술을 쓰는 보스도): 자세 → 그로기(80틱, Bladework 처형 가능) · 강타에만 멈칫(18틱, 그 뒤 70틱 + 레벨만큼 면역)
 //     · 받아치기당하면 자세 피해 · 60%/30% 페이즈 · 여럿이면 받는 피해 나눔 · 시전 바 없음(섬광 + 소리로 예고)
 //   v2 정의(defineBoss2)가 있는 보스: 무작위 기술 대신 「예비 → 판정 → 회수」 기술과 거리 · 페이즈별 고정 연계, 플레이어 행동 반응, 보스별 기믹
 //   Bladework 와는 태그로 이야기함:
@@ -25,8 +25,12 @@ const dirOf = (yaw) => { const r = yaw * Math.PI / 180; return { x: -Math.sin(r)
 const angDiff = (a, b) => ((a - b + 540) % 360) - 180;
 
 // ───────── 수치 (7.2) ─────────
-export const POSTURE = { dungeon: 120, world: 180, light: 4, mid: 5, heavy: 9, burst: 16, plain: 4, parryWeak: 12, parryStrong: 22, regenDelay: 160, regen: 6, groggy: 80, getup: 14 };
-export const LOCK = { light: 15, heavy: 21, max: 50, immune: 30 };
+export const POSTURE = { dungeon: 120, world: 180, light: 4, mid: 5, heavy: 9, burst: 16, plain: 4, parryWeak: 12, parryStrong: 22, perfect: 1.6, regenDelay: 160, regen: 6, groggy: 80, getup: 14 };
+/** Only a heavy blow, a skill or a counter breaks into what a boss is about to do, and not twice in a row: hitting it over and over does not hold it.
+ *  A light one makes it start, no more, and only while it stands idle. */
+export const LOCK = { light: 6, heavy: 18, max: 24, immune: 70 };
+/** Ticks between the glint on its weapon and the blow: press the parry (or dodge) when it shines. */
+export const GLINT = 8;
 const REST = [14, 10, 8];
 /** 표의 「최대 HP %」 → applyDamage 에 넣을 값. RPG 방어 계산(×1.1 × (1 − DR))을 거쳐 기준 방어구에서 그 % 가 됨 */
 export function rawDamage(pct, lv) {
@@ -50,11 +54,12 @@ function old(c, p, base) {
 // ───────── 레벨 차이 (v6.55) ─────────
 /** How far a player has outgrown a boss: 0 if they have not */
 const above = (p, def) => { let l = 0; try { l = data(p).lv; } catch {} return Math.max(0, l - (def?.lv ?? 30)); };
-export const EASE = 0.8;                                                            // (every boss's blows, whatever the level)
-/** Its blows on them: 2% less for each level they stand above it, down to a quarter. */
-export const softer = (diff) => Math.max(0.25, 1 - 0.02 * diff);
-/** Their blows on it: 2% more for each, up to two and a half times. */
-export const harder = (diff) => Math.min(2.5, 1 + 0.02 * diff);
+/** Its blows, by its own level: the early ones forgive, the late ones do not. */
+export const ease = (lv) => 0.84 + 0.0026 * Math.min(120, lv ?? 30);
+/** Its blows on them: 1.6% less for each level they stand above it, down to two fifths. */
+export const softer = (diff) => Math.max(0.4, 1 - 0.016 * diff);
+/** Their blows on it: 1.5% more for each, up to twice. */
+export const harder = (diff) => Math.min(2, 1 + 0.015 * diff);
 const isWorld = (def) => ["divine", "calamity", "legendary"].includes(def.grade) && !String(def.key).startsWith("db_");
 
 function state(boss, def) {
@@ -84,6 +89,12 @@ function flash(boss, kind, size = 2.4) {
   const l = boss.location, d = dirOf(ST.get(boss.id)?.yaw ?? 0), at = { x: l.x + d.x * 0.8, y: l.y + 2.2, z: l.z + d.z * 0.8 };
   if (T.fx === "green" || T.fx === "purple") FX.burst(boss.dimension, { ...at, y: l.y }, T.fx, size * 1.2, 8); else FX.spark(boss.dimension, at, T.fx, size, 8);
   sound(boss.dimension, l, T.snd[0], T.snd[1], T.snd[2], 40);
+}
+/** The glint: small, bright, with a clear ring of its own */
+function glint(boss, kind) {
+  const l = boss.location, d = dirOf(ST.get(boss.id)?.yaw ?? 0);
+  FX.spark(boss.dimension, { x: l.x + d.x, y: l.y + 2, z: l.z + d.z }, kind === "white" ? "gold" : kind === "red" ? "red" : "white", 1.5, 6);
+  sound(boss.dimension, l, "note.bell", kind === "red" ? 0.8 : 1.7, 1, 32);
 }
 /** 옛 표 기술(castBar 자리): 시전 바 글자 대신 섬광 하나 */
 function tellOld(c, ticks, color) { try { flash(c.boss, color === "§4" ? "red" : "white", color === "§4" ? 3.4 : 2.4); } catch {} }
@@ -170,7 +181,11 @@ function startMove(c, b, id, extra = 0) {
   b.mode = "wu"; b.hitOnce.clear();
   lockBody(c.boss, true);
   if (c.target) b.fixed = c.target;                                          // 예비 중엔 표적이 바뀌지 않음
-  if (m.tell && m.tell !== "none") flash(c.boss, m.tell, m.strong ? 3.2 : 2.4);
+  if (m.tell && m.tell !== "none") {      // what kind of blow it is, at once; when it falls, by the glint: always GLINT ticks before
+    const late = wu > GLINT + 3 && m.tell === "white", first = wu + Math.min(...(m.hits?.length ? m.hits.map((h) => h.t ?? 0) : [0]));
+    if (!late || m.strong) flash(c.boss, m.tell, m.strong ? 3.2 : 2.4);
+    if (first > GLINT + 3 && m.tell !== "green") later(first - GLINT, () => { if (valid(c.boss) && b.cur?.m === m && (b.mode === "wu" || b.mode === "act")) glint(c.boss, m.tell); });
+  }
   if (m.title) title(c.dim, c.boss.location, `${c.def.color}§l${m.name}`, m.tip ? `§7${m.tip}` : "", 48, 30);
   const lead = Math.min(wu, m.lead ?? 8);                                     // 몸 클립은 판정 lead 틱 전에 튼다 (지금 클립은 예비가 짧음)
   later(Math.max(1, wu - lead), () => { if (valid(c.boss) && b.cur?.m === m && b.mode !== "groggy") setAnim(c.boss, m.anim ?? "strike"); });
@@ -180,17 +195,20 @@ function endMove(c, b, parried = false) {
   const m = b.cur?.m; b.cur = null; b.fixed = null;
   setAnim(c.boss, "idle"); lockBody(c.boss, false);
   const t = now();
-  if (b.q.length && !parried) { b.mode = "idle"; b.next = t + 1; return; }
+  const lv = c.def.lv ?? 30, keen = Math.min(1, lv / 100);
+  if (b.q.length && !parried) { b.mode = "idle"; b.next = t + 1 + (b.phase > 1 && (c.spec?.moves[b.q[0].m]?.tell ?? "none") !== "none" && Math.random() < 0.25 + 0.2 * keen ? 3 + Math.floor(Math.random() * 6) : 0); return; }      // (from the second phase its beat breaks: the glint, not the count, tells)
   b.q = [];
-  const rest = (c.spec?.rest ?? REST)[b.phase - 1] ?? 10;
-  b.mode = "idle"; b.next = t + rest + (c.spec?.tutorial ? 4 : 0) + (parried ? 16 : 0);
+  const rest = ((c.spec?.rest ?? REST)[b.phase - 1] ?? 10) * (1 - 0.3 * keen);
+  // now and then it does not stop where it used to: one more string, never two, and never after a heavy blow (that is the opening it owes)
+  const on = !parried && !b.pressed && !m?.strong && !c.spec?.tutorial && !b.pending && t - (b.restAt ?? t) < 80 && Math.random() < [0, 0.18, 0.3][b.phase - 1] + 0.15 * keen;
+  b.pressed = on; if (!on) b.restAt = t; b.mode = "idle"; b.next = t + (on ? 2 : Math.round(rest) + (c.spec?.tutorial ? 4 : 0) + (parried ? 16 : 0));
   try { m?.onEnd?.(c, b); } catch {}
 }
 function tickMove(c, b) {
   const cur = b.cur, m = cur.m, t = now(), boss = c.boss, target = b.fixed && valid(b.fixed) ? b.fixed : c.target;
   if (b.mode === "wu") {
     const lockAt = m.feint ? 3 : 5;
-    if (t < cur.wuEnd - lockAt && !m.noTurn) face(boss, b, target, 10);
+    if (t < cur.wuEnd - lockAt && !m.noTurn) face(boss, b, target, 10 * (c.spec.turn ?? 1));
     if (t < cur.wuEnd) return;
     // 헛공격 금지: 근접인데 표적이 몸 반경 + 5.5 밖이면 버리고 쫓아감
     if (m.melee && target && dist2(target.location, boss.location) > (c.spec.radius ?? 1.2) + 5.5) { b.q = []; endMove(c, b); return; }
@@ -262,15 +280,16 @@ function groggy(c, b) {
 }
 function flinch(c, b, heavy, fromBehind) {
   const t = now();
+  if (!heavy && (b.cur || b.q.length)) return;                                     // 가벼운 타는 하려던 것을 끊지 못한다
   if (t < b.immuneUntil || b.mode === "groggy" || b.mode === "phase" || b.mode === "act") return;
   if (b.mode === "wu" && (b.cur?.m.strong || b.cur?.m.armor)) return;
   if (!SPEC.has(c.def.key)) { try { if ((c.boss.getProperty("rpg:attack_state") ?? "idle") !== "idle") return; } catch {} }   // 옛 표 보스: 기술 중엔 끊기지 않음              // 강공격 · 필살 예비는 끊기지 않음
   if (b.mode === "flinch" && fromBehind) return;                                 // 뒤에서 맞은 타는 잠금을 늘리지 않음
   if (b.mode !== "flinch") b.lockFrom = t;
   if (b.cur) { b.cur = null; b.fixed = null; b.q = []; try { c.boss.setProperty("rpg:attack_state", "idle"); } catch {} }
-  const cap = b.lockFrom + LOCK.max;                                               // 이어 맞아도 50틱까지, 그 뒤 30틱은 멈칫 없음
+  const cap = b.lockFrom + LOCK.max;                                               // 이어 맞아도 24틱까지, 그 뒤 한동안 멈칫 없음
   b.until = Math.min(cap, Math.max(b.mode === "flinch" ? b.until : 0, t + (heavy ? LOCK.heavy : LOCK.light)));
-  if (b.until >= cap) b.immuneUntil = cap + LOCK.immune;
+  b.immuneUntil = Math.max(b.immuneUntil, heavy ? b.until + LOCK.immune + Math.min(60, (c.def.lv ?? 30) >> 1) : b.until + 30);
   b.mode = "flinch";
   lockBody(c.boss, true);
 }
@@ -289,16 +308,18 @@ function phaseTurn(c, b, to) {
 }
 
 // ───────── 틱 ─────────
+let sky = null; export const setSky = (fn) => { sky = fn; };
 /** bosses.js 엔진 고리(2틱)에서 화난 보스마다 부름. v2 보스면 true (옛 기술 고르기를 건너뜀). 옛 보스는 그로기 · 멈칫 동안만 true */
 function tick(c) {
   const b = state(c.boss, c.def), t = now();
-  b.target = c.target; b.def = c.def; b.live = t;
+  b.target = c.target; b.def = c.def; b.live = t; b.old = c;
   if (SPEC.has(c.def.key)) {
     if (b.phase > 1 && b.mode === "idle" && !b.pending) { const h = hpOf(c.boss); if (h && h.currentValue >= h.effectiveMax * 0.98) { b.phase = 1; b.ultSeen = false; b.posture = b.postureMax; b.vars = {}; try { c.boss.setProperty("rpg:phase", 0); } catch {} } }      // 진정하고 다 나은 보스는 처음 모습부터
     return true;
   }
-  // 옛 표 보스: 공통 규칙만
+  // 옛 표 보스(하늘의 넷): 공통 규칙 + 내려앉기(boss2_sky.js)
   common(c, b);
+  if (sky?.(c, b)) return true;
   if (b.mode === "groggy" || b.mode === "flinch") {
     if (t >= b.until) { if (b.mode === "groggy") recover(c, b); b.mode = "idle"; lockBody(c.boss, false); c.st.next = Math.max(c.st.next, t + 10); }
     else { c.st.next = Math.max(c.st.next, b.until + 6); return true; }
@@ -312,7 +333,8 @@ function common(c, b) {
     tag(boss, "bw_parried", false);
     const strong = !!b.cur?.m.strong;
     let own = false; try { own = c.spec?.onParry?.(c, b) === true; } catch {}        // true: 그 보스가 알아서 다 했다
-    if (!own) posture(c, b, strong ? POSTURE.parryStrong : POSTURE.parryWeak);
+    const perfect = has(boss, "bw_perfect"); tag(boss, "bw_perfect", false);
+    if (!own) posture(c, b, (strong ? POSTURE.parryStrong : POSTURE.parryWeak) * (perfect ? POSTURE.perfect : 1));
     if (own) {} else if (b.mode !== "groggy" && b.cur && !strong && b.cur.m.tell === "white") { FX.spark(c.dim, { ...boss.location, y: boss.location.y + 2 }, "gold", 2, 8); endMove(c, b, true); }
     else if (b.mode !== "groggy" && !SPEC.has(c.def.key)) c.st.next = Math.max(c.st.next, t + 16);
   }
@@ -345,7 +367,7 @@ function brain(boss, b) {
   // 쉬는 중: 페이즈 경계에서 멈췄으면 전환
   if (b.pending) { phaseTurn(c, b, b.pending); return; }
   if (!target) return;
-  face(boss, b, target, 14);
+  face(boss, b, target, 14 * (spec.turn ?? 1));
   if (t < b.next) return;
   if (!b.q.length) {
     if (b.phase === 3 && spec.moves.U && t >= b.ultCd) b.q = [{ m: "U" }];
@@ -383,6 +405,7 @@ function hurt(c, source, damage) {
     const lvl = has(boss, "bw_h4") ? 4 : has(boss, "bw_h3") ? 3 : has(boss, "bw_h2") ? 2 : has(boss, "bw_hit") ? 1 : 0;
     const spec = SPEC.get(c.def.key);
     let mul = 1; try { mul = spec?.onHurt?.({ ...c, spec, b }, b, by, damage, lvl) ?? 1; } catch (e) { console.warn(`[boss2] ${c.def.key} hurt: ${e}`); }
+    if (b.land && t >= b.land.down) mul *= 1.5;                                    // 땅에 내려앉은 동안
     posture(c, b, [POSTURE.plain, POSTURE.light, POSTURE.mid, POSTURE.heavy, POSTURE.burst][lvl] * mul);
     const behind = Math.abs(angDiff(yawOf(toward(boss.location, by.location)), b.yaw)) > 120;
     if (b.mode !== "groggy") flinch(c, b, lvl >= 3, behind);
@@ -402,7 +425,7 @@ function cap(boss, p, want, maxHp) {
   if (ex && t - ex.t <= 1) {                                                       // v2 기술: 표의 「최대 HP %」 그대로. 방어구는 기준(100 + 2·Lv)보다 좋으면 덜, 나쁘면 더 (±30%)
     b.pct.delete(p.id);
     let gear = 1; try { const d = globalThis.__rpgDef?.of(p)?.total ?? 0, ref = Math.min(320, 100 + 2 * (b.def?.lv ?? 30)); gear = 1.3 - 0.3 * Math.min(2, d / ref); } catch {}
-    want = maxHp * ex.pct / 100 * gear * EASE * softer(above(p, b.def));
+    want = maxHp * ex.pct / 100 * gear * ease(b.def?.lv) * softer(above(p, b.def));
   }
   let out = Math.min(want, maxHp * 0.45);
   if (b && has(boss, "b2_ult")) { const k = `u:${p.id}`, v = b.vars[k] && t - b.vars[k].t < 400 ? b.vars[k] : { d: 0, t }; out = Math.max(0, Math.min(out, maxHp * 0.8 - v.d)); v.d += out; b.vars[k] = v; }
@@ -412,5 +435,17 @@ function cap(boss, p, want, maxHp) {
 export function defineBoss2(key, spec) { SPEC.set(key, spec); }
 export const b2Specs = () => SPEC;
 export { hint, state as b2Init, strike, hitShape, inShape, flash, glide, face, posture, groggy, dirOf, angDiff, setAnim, lockBody, hpOf, tag, has, startMove, endMove };
+// ───────── 물약: 눈앞에서 마시면 덤벼든다 (Lv20부터) ─────────
+world.afterEvents.itemCompleteUse?.subscribe(({ itemStack, source }) => {
+  try {
+    if (source?.typeId !== "minecraft:player" || !globalThis.__rpgPotions?.POTIONS?.[itemStack?.typeId]) return;
+    const t = now();
+    for (const [, b] of ST) {
+      if (t - (b.live ?? -99) > 4 || !SPEC.has(b.key) || (b.def?.lv ?? 0) < 20 || b.vars.hp || b.mode !== "idle" || b.cur || b.pending || t < (b.sipAt ?? 0)) continue;      // (b.vars.hp: 스스로 살피는 보스)
+      if (b.target?.id !== source.id || b.target.dimension.id !== source.dimension.id) continue;
+      b.sipAt = t + 240; b.next = Math.min(b.next, t + 2);
+    }
+  } catch {}
+});
 globalThis.__boss2 = { tick, hurt, cap, old, tell: tellOld, has: (key) => SPEC.has(key), state: (boss) => ST.get(boss.id) };
 world.afterEvents.entityDie?.subscribe(({ deadEntity }) => { try { const b = ST.get(deadEntity.id); if (b) { const spec = SPEC.get(b.key); spec?.onDeath?.({ boss: deadEntity, def: b.def, spec, dim: deadEntity.dimension, b }, b); ST.delete(deadEntity.id); } } catch {} });

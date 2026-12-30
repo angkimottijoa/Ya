@@ -13,7 +13,7 @@ export function getState(player) {
       mode: readProp(player, "bw:mode", true), hud: readProp(player, "bw:hud", 1),
       dodge: Number(readProp(player, "bw:dodgeInput", 1)), cam: Number(readProp(player, "bw:cam", 0)),
       just: readProp(player, "bw:just", true), free: readProp(player, "bw:free", false), fx: Number(readProp(player, "bw:fx", 2)), cine: Number(readProp(player, "bw:cine", 0)), late: readProp(player, "bw:late", true), ember: Number(readProp(player, "bw:ember", 0)), shk: Number(readProp(player, "bw:shk", 0)), stroke: Number(readProp(player, "bw:stroke", 0)), eft: Number(readProp(player, "bw:eft", 0)),
-      stunUntil: 0, hitLockUntil: 0, buffUntil: 0, dodgeAt: -999, justDone: true, dodgeUntil: 0,
+      stunUntil: 0, hitLockUntil: 0, buffUntil: 0, buffMul: 1.5, dodgeAt: -999, justDone: true, dodgeUntil: 0,
       veil: false, sentVeil: null, sentLines: null, linesUntil: 0,
       living: null, animUntil: 0, livingAt: 0, camOn: false, lastJump: -999, jumping: false,
     };
@@ -40,4 +40,6 @@ export function flash(st, key, tick, ticks = 24) {
 
 /** The arts ask for no energy: they are only a while apart (moves.js cool, ticks). free: the Codex option that lets every art be used at once. */
 export const artReady = (st, t) => !!st.free || t >= (st.artAt ?? 0);
+/** A blow answered in time brings the next art nearer. */
+export const refundArt = (st, t, ticks) => { if ((st.artAt ?? 0) > t) st.artAt = Math.max(t, st.artAt - ticks); };
 export const spendArt = (st, cls, t) => { if (!st.free) st.artAt = t + (cls.cool ?? 160); };

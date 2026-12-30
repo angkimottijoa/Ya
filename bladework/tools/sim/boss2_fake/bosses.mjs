@@ -20,5 +20,7 @@ export const titles = [];
 export const title = (d, at, big, small) => { titles.push(`${big} / ${small}`); };
 export const shake = () => {};
 export const combatants = (d, at, range) => dim.getPlayers({ location: at, maxDistance: range });
-export const teleCircle = () => {};
+export const teleCircle = (c, at, r, cast, color, on) => { if (on) later(cast, () => on(ground(c.dim, at))); };
 export const bossDefOf = () => null, bossAngry = () => true;
+export const lerpMove = (e, to, ticks) => { for (let i = 1; i <= ticks; i++) later(i, () => { if (!valid(e)) return; const l = e.location, k = 1 / (ticks - i + 1); e.teleport({ x: l.x + (to.x - l.x) * k, y: l.y + (to.y - l.y) * k, z: l.z + (to.z - l.z) * k }); }); };
+export const hurt = (c, p, base) => { const n = globalThis.__boss2.old(c, p, base) ?? base; c.boss.addTag("b2_strike"); p.applyDamage(n, { cause: "entityAttack", damagingEntity: c.boss }); c.boss.removeTag("b2_strike"); };

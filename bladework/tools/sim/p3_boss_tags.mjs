@@ -21,15 +21,18 @@ ok(blow(["b2_strike"]) === false, "an announced strike lands on a player who is 
 const key = () => system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p });     // (hotbar slot 8, the parry button)
 key(); tick(8);
 ok(st.guarding && p.hasTag("bw_guard"), "holding the guard publishes bw_guard");
-const rnd = Math.random; Math.random = () => 0.999;     // (no lucky parry)
+const rnd = Math.random; Math.random = () => 0.999;     // (luck has no say in it)
 ok(blow(["b2_strike"]) === true, "a white strike is stopped by the guard");
 ok(blow(["b2_strike", "bw_red"]) === false, "a red strike goes through the guard");
 ok(blow(["b2_strike", "bw_green"]) === false, "a green breath goes through the guard (halved by the engine)");
-Math.random = () => 0;                                                                  // (every parry roll succeeds)
+st.artAt = system.currentTick + 100;
 boss.removeTag("bw_parried");
 st.guardStart = system.currentTick; tick(1);                                             // (guard raised just now: inside the parry window)
 const c1 = blow(["b2_strike"]); tick(1);
-ok(c1 === true && boss.hasTag("bw_parried"), "a parried white strike tells the engine (bw_parried)");
+ok(c1 === true && boss.hasTag("bw_parried"), "a parried white strike tells the engine (bw_parried), whatever the dice say");
+ok(boss.hasTag("bw_perfect") && st.buffMul >= 2 && st.buffUntil > system.currentTick + 20 && st.artAt <= system.currentTick + 41, `…at the last moment it is perfect: a ${st.buffMul}x counter, the art ${100 - (st.artAt - system.currentTick)} ticks nearer`);
+boss.removeTag("bw_perfect"); boss.removeTag("bw_parried"); st.guardStart = system.currentTick - 5; st.guardSpam = false; ok(blow(["b2_strike"]) === true, "five ticks early:"); tick(1); ok(boss.hasTag("bw_parried") && !boss.hasTag("bw_perfect") && st.buffMul < 2, "…still a parry, no longer a perfect one");
+boss.removeTag("bw_parried"); st.guardStart = system.currentTick - 9; blow(["b2_strike"]); tick(1); ok(!boss.hasTag("bw_parried"), "nine ticks early it is only a guard");
 boss.removeTag("bw_parried"); st.guardStart = system.currentTick;
 ok(blow(["b2_strike", "bw_red"]) === false && !boss.hasTag("bw_parried"), "a red strike cannot be parried");
 ok(blow(["b2_strike", "bw_green"]) === false && !boss.hasTag("bw_parried"), "a green breath cannot be parried");

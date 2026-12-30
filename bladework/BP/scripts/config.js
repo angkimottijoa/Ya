@@ -19,14 +19,18 @@ export const CFG = {
   BLOCK_COST: 0.5,            // stamina per point of damage stopped by a guard
   KEY_GUARD: 14,              // the parry button: how long one press holds the guard up
   KEY_VOLLEY: 60,             // ... and how long it arms the bow's volley
-  PARRY_WINDOW: 5,            // ticks after guard start that count as a parry
+  PARRY_WINDOW: 6,            // ticks after guard start that count as a parry (PARRY_TICKS: less for the light blades)
+  PERFECT: 3,                 // ...and so soon before the blow, a perfect one
+  COUNTER: 32,                // ticks after a parry in which the next blow is the counter
+  COUNTER_BOOST: 1.5, PERFECT_BOOST: 2,
+  REFUND: { parry: 30, perfect: 60, just: 40 },      // ticks the arts come back sooner for answering a blow in time
   GUARD_RESIST: 3,            // resistance amplifier while guarding (3 = 80% reduction)
   GUARD_FACTOR: 0.2,          // share of damage that still gets through that amplifier
   GUARD_COST: 0.8,            // stamina per point of blocked damage
   GUARD_COST_FLAT: 1,
   GUARD_BREAK_TICKS: 50,
   COMBO_WINDOW: 14,           // ticks after a move ends in which the chain continues
-  INPUT_BUFFER: 5,            // an attack pressed this close to the end of a move is queued
+  INPUT_BUFFER: 8,            // an attack pressed this close to the end of a move is queued
   AIM_ASSIST: 0.3,            // how far lunges bend towards the nearest foe ahead (0 = none, 1 = fully)
   JUST_DODGE_WINDOW: 5,       // ticks after a dodge starts in which an evaded hit counts as a "just dodge"
   PARRY_SPAM: 12,             // a guard raised again this soon after the last one only parries for 2 ticks
@@ -61,9 +65,9 @@ export const CFG = {
   HUD_INTERVAL: 2,
 };
 
-// How often a correctly timed parry actually comes off, by weapon class. A parry that does not come off is still a
-// guard (the blow is blocked, not turned aside) - except against a guard-breaker, which then lands.
-export const PARRY_RATE = { default: 0.8, spear: 0.55, dagger: 0.35 };
+// A parry is a matter of timing alone. The light blades have a shorter while for it than PARRY_WINDOW; a miss is still a guard
+// (the blow is blocked, not turned aside) - except against a guard-breaker, which then lands.
+export const PARRY_TICKS = { spear: 5, dagger: 4 };
 
 // Mobs that ignore stagger and launch effects.
 export const UNSTOPPABLE = new Set([

@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 61, 0]
-LABEL = "v6.61"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 62, 0]
+LABEL = "v6.62"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -336,13 +336,15 @@ LANG.update({
  "bw.ui.free": ("Free arts (no wait between arts): %s", "궁극기 무제한 (대기 시간 없음): %s"),
  "bw.ui.just": ("Just dodge (slow foes on a last-moment dodge): %s", "저스트 회피 (직전 회피 시 적 둔화): %s"),
  "bw.msg.just": ("§e§lJUST DODGE!", "§e§l저스트 회피!"),
+ "bw.msg.perfect": ("§6§lPERFECT!", "§6§l완벽한 패링!"),
+ "bw.msg.counter": ("§c§lCOUNTER", "§c§l반격"),
  "bw.msg.stun": ("§4§lSTUNNED", "§4§l기절"), "bw.msg.stun.sub": ("§cYou cannot attack", "§c공격할 수 없습니다"),
  "bw.ui.fx": ("Slash effect: %s", "베기 이펙트: %s"),
  "bw.ui.fx0": ("Picture", "그림"), "bw.ui.fx1": ("Particles", "파티클"), "bw.ui.fx2": ("Both", "혼용"),
  "bw.class.bow": ("Bow", "활"),
  "bw.skill.bow": ("Arrow Storm", "화살 폭풍"), "bw.skill.shield": ("Shield Bash", "방패 밀치기"),
  "bw.skilldesc.bow": ("Sneak and loose a full draw: four more arrows fan out beside it.", "웅크린 채 끝까지 당겨 쏘면 화살 4발이 부채꼴로 함께 나갑니다."),
- "bw.trait.sword": ("Balance - the blow after a parry hits 1.5x.", "균형 - 패링 직후의 일격이 1.5배."),
+ "bw.trait.sword": ("Balance - its counter after a parry hits harder than any other weapon's.", "균형 - 패링 뒤의 반격이 다른 무기보다 강함."),
  "bw.trait.spear": ("Reach - hits near the tip (3.4+ blocks) deal 1.3x.", "간격 - 창끝(3.4블록 이상)으로 맞히면 1.3배."),
  "bw.trait.dagger": ("Speed - hits from behind deal 1.6x; dodges recover faster.", "속도 - 등 뒤에서 맞히면 1.6배, 회피 재사용이 빠름."),
  "bw.trait.bow": ("Range - arrows stagger; a shot after a just dodge hits harder.", "원거리 - 화살이 경직을 채우고, 저스트 회피 직후의 화살은 더 강함."),
@@ -357,8 +359,8 @@ LANG.update({
  "bw.ui.m.skill": ("§lWeapon art§r (sneak + attack, every %s s):", "§l무기 기술§r (웅크리기 + 공격, %s초마다):"),
  "bw.ui.g1": ("§l§6Attacks§r\nKeep attacking to chain a combo. Each weapon class has its own chain, timing, reach and arc. Swings hit every enemy inside the arc, even if you miss the crosshair.",
               "§l§6공격§r\n연속으로 공격하면 콤보가 이어집니다. 무기 종류마다 연계, 타이밍, 사거리, 범위가 다릅니다. 조준점이 빗나가도 범위 안의 모든 적이 맞습니다."),
- "bw.ui.g2": ("§l§6Guard & Parry§r\nPress the parry button just before the hit lands: the attacker is staggered. A little too early, and the blow is only blocked. (Without Line Age: sneak.)",
-             "§l§6가드 & 패링§r\n공격이 닿기 직전에 화면의 패링 버튼을 누르면 패링: 공격자가 경직됩니다. 조금 일찍 누르면 막기만 합니다. (라인 에이지 없이 쓸 때는 웅크리기)"),
+ "bw.ui.g2": ("§l§6Guard & Parry§r\nPress the parry button just before the hit lands: the attacker is staggered, your next blow is a 1.5x counter and your arts come back sooner. At the very last moment it is perfect: a 2x counter. Too early, and the blow is only blocked. (Without Line Age: sneak.)",
+             "§l§6가드 & 패링§r\n공격이 닿기 직전에 화면의 패링 버튼을 누르면 패링: 공격자가 경직되고, 다음 일격이 1.5배 반격이 되며, 기술 대기가 줄어듭니다. 아슬아슬할수록 좋습니다. 완벽한 패링이면 반격이 2배입니다. 일찍 누르면 막기만 합니다. (라인 에이지 없이 쓸 때는 웅크리기)"),
  "bw.ui.g3": ("§l§6Dodge§r\nDouble-tap jump to dodge: roll forward, step sideways or hop back depending on where you are moving. You are invulnerable for a moment.",
               "§l§6회피§r\n점프를 빠르게 두 번 누르면 회피합니다. 이동 방향에 따라 앞구르기, 좌우 스텝, 백스텝이 나갑니다. 잠깐 동안 무적입니다."),
  "bw.ui.g4": ("§l§6Weapon Arts§r\nSneak and attack to unleash the weapon's art. Wait a few seconds before the next one.",

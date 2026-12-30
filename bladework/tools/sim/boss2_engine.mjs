@@ -52,7 +52,7 @@ ok(E.tick(A.c) === true && A.boss.hasTag("rpg_b2"), "the old loop skips a v2 bos
 ok(names.length >= 4 && names.includes("P2") && names.includes("P2b"), "moves used in 45 s at 3 blocks: " + names.join(" "));
 ok(hits.length >= 6 && hits.every((h) => h.pct <= 45.01), `${hits.length} hits landed, none above 45% of max HP (largest ${Math.max(...hits.map((h) => h.pct))}%)`);
 const p2 = hits.find((h) => h.move === "P2"), p2b = hits.find((h) => h.move === "P2b");
-ok(p2 && Math.abs(p2.pct - 5 * 1.3 * 0.8) < 0.05 && p2b && Math.abs(p2b.pct - 7 * 1.3 * 0.8) < 0.05, `왕홀 톡톡 costs 5% / 7% x1.3 (no armour) x0.8: ${p2?.pct}% / ${p2b?.pct}%`);
+ok(p2 && Math.abs(p2.pct - 5 * 1.3 * B2.ease(10)) < 0.05 && p2b && Math.abs(p2b.pct - 7 * 1.3 * B2.ease(10)) < 0.05, `왕홀 톡톡 costs 5% / 7% x1.3 (no armour) x its level's ease: ${p2?.pct}% / ${p2b?.pct}%`);
 ok(!A.boss.tags.has("b2_strike") && !A.boss.tags.has("bw_red"), "strike tags never stay on the boss");
 ok(log.some((l) => l.startsWith("bar §e")), "first time a move lands the tutorial line is shown once: " + log.filter((l) => l.startsWith("bar §e")).length + " lines");
 // wind-ups are never shorter than the table
@@ -68,12 +68,13 @@ run(A, 4); ok(A.boss.nameTag.endsWith("무너짐"), "the name tag shows the brok
 let n = 4; run(A, 120, () => { if (b.mode === "groggy") n++; });
 ok(n >= 78 && n <= 82 && Math.abs(b.postureMax - 138) < 0.01 && b.posture === b.postureMax && A.boss.nameTag === "", `groggy for ${n} ticks, then stance max 120 -> ${b.postureMax}`);
 
-// 4. flinch: light hits every 5 ticks lock at most 50 ticks, then 30 ticks free of flinching
+// 4. flinch: light hits do not hold a boss, whatever it is doing; a heavy one breaks a wind-up, but not twice in a row
 A = arena(); run(A, 45); b = E.state(A.boss); b.posture = 1e6; b.mode = "idle"; b.cur = null; b.q = []; b.next = system.currentTick + 2;
-const trace = []; run(A, 110, (t) => { if (t % 5 === 0 && b.mode !== "act") hit(A, 1, 1); trace.push(b.mode === "flinch" ? 1 : 0); });
-const first = trace.indexOf(1), firstEnd = trace.indexOf(0, first), locked = firstEnd - first;
-ok(first >= 0 && locked >= 45 && locked <= 51, `chained light hits hold the boss ${locked} ticks (cap 50)`);
-ok(trace.slice(firstEnd, firstEnd + 28).every((x) => x === 0), "then 30 ticks in which hits do not flinch it");
+const trace = []; let broke = 0, landed = 0; hits.length = 0; run(A, 300, (t) => { b.posture = 1e6; const cur = b.cur; if (t % 5 === 0) { hit(A, 1, 1); if (cur && !b.cur) broke++; } trace.push(b.mode === "flinch" ? 1 : 0); }); landed = hits.length;
+const share = trace.reduce((a, x) => a + x, 0) / trace.length;
+ok(share < 0.2 && broke === 0 && landed >= 3, `struck four times a second for 15 s it is held ${Math.round(share * 100)}% of the time, loses no move, and lands ${landed} blows of its own`);
+let cuts = 0, tries = 0, lastCut = -999, gapMin = 999; run(A, 600, (t) => { b.posture = 1e6; if (b.mode === "wu" && !b.cur.m.strong && !b.cur.m.armor) { const n0 = b.cur; tries++; hit(A, 1, 3); if (b.cur !== n0) { cuts++; gapMin = Math.min(gapMin, t - lastCut); lastCut = t; } } });
+ok(cuts >= 2 && gapMin >= 80, `heavy blows broke ${cuts} wind-ups in 30 s, never within ${gapMin} ticks of each other`);
 
 // 5. phases: health holds at 60%, 40 invulnerable ticks, the half appears; 30% -> ultimate, red and unguardable
 A = arena(); run(A, 10); b = E.state(A.boss); const max = A.boss.health.effectiveMax; b.posture = 1e6;
