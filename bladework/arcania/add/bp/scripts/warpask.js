@@ -4,7 +4,8 @@ import { ActionFormData } from "./forms.js";
 import { notify } from "./player.js";
 const last = new Map(), far = (d) => d >= 1000 ? `${(d / 1000).toFixed(1)}km` : `${Math.round(d)}m`, OVER = "minecraft:overworld";
 const N = globalThis.__rpgNav;      // (nav.js has been read before this)
-if (N?.set && !N.__asked) { const set = N.set; N.__asked = true; N.set = (p, goal) => { const r = set(p, goal); if (r && goal?.pos && (goal.dim ?? OVER) === OVER) last.set(p.id, { pos: goal.pos, t: system.currentTick }); return r; }; }
+if (N?.set && !N.__asked) { const set = N.set; N.__asked = true; N.set = (p, goal) => { const r = set(p, goal); if (/^ws:/.test(goal?.id ?? "")) last.delete(p.id);      // (the way to a stone itself: one is at the stones already, nothing is asked)
+  else if (r && goal?.pos && (goal.dim ?? OVER) === OVER) last.set(p.id, { pos: goal.pos, t: system.currentTick }); return r; }; }
 /** the stone to go by: the nearest to the place among those the player has, if it spares a good part of the walk */
 export function stoneFor(p, to) {
   const W = globalThis.__rpgWaystone; if (!W?.entries || p.dimension.id !== OVER) return null;
