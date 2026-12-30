@@ -6,7 +6,7 @@ import sys, numpy as np, temple as T, school as C
 from temple import *
 QA, QY, C0 = 326, 372, 326; FX, FZ, FC = 652, 772, (326, 446)                                        # an eighth's grid, and the whole with the middle's place in it
 L0, L1, L2 = 64, 92, 120
-IV, COL, LAT, INB, ING, DOM, RIB, HEDGE, CYP, TILE, PLA, STA, WARM, BASE, PAVE, BED = range(100, 116); KEEP = 255
+IV, COL, LAT, INB, ING, DOM, RIB, HEDGE, CYP, TILE, PLA, STA, WARM, BASE, PAVE, BED, WALK, BLOOM, PINK, BARK = range(100, 120); KEEP = 255
 def og(a, v, w, h):                                                                               # an ogee arch: round at the shoulder, drawn to a point
     a = np.abs(a); s = h - 1.55 * w; t = np.clip((v - s) / np.maximum(h - s, .1), 0, 1); return (v <= h) & (v >= 0) & (a <= w * .5 * (1 + np.cos(np.pi * t ** 1.12)) + .02)
 class Sten:
@@ -238,14 +238,45 @@ def eighth():
         if u % 8 == 4: put(u, L2 + 26, 0, LAMP, LANT); [put(u, L2 + v, 0, CHAIN, LINK) for v in range(27, 34)]
         box(u, u, L2 - 1, L2 - 1, 0, 9, PAVE); box(u, u, L2 - 1, L2 - 1, 0, 2, INB); put(u, L2 - 1, 3, ING)
     gardens(m, h); return m, h
+def steps_from(k, n):                                                                             # how many cells away from the marked ones (square steps)
+    d = np.full(k.shape, n, np.int16); d[k] = 0; k = k.copy()
+    for i in range(1, n): q = k.copy(); q[1:] |= k[:-1]; q[:-1] |= k[1:]; q2 = q.copy(); q2[:, 1:] |= q[:, :-1]; q2[:, :-1] |= q[:, 1:]; q2 &= True; d[q2 & ~k] = i; k = q2
+    return d
 def gardens(m, h):
-    a, b = np.mgrid[:QA, :QA]; g = star([(A - 9, p, q - 9) for A, p, q in R2]) & ~star([(A + 6, p, q + 6) for A, p, q in R3]) & (b > 16); u, v = a % 24, b % 24; c = np.hypot(u - 11.5, v - 11.5); path = (u < 2) | (v < 2); f = m[:, L1 - 1]; o = m[:, L1]; free = g & (o == AIR)
-    f[free & ~path] = BED; f[free & (c < 5)] = WATER; f[free & (np.abs(c - 5.6) < .8)] = TRIM; hd = free & ~path & (((np.abs(u - 11.5) + np.abs(v - 11.5)).round() % 5 == 1) & (c > 6.5) | (u == 2) | (u == 23) | (v == 2) | (v == 23)) & ~((np.abs(u - 12) < 2) | (np.abs(v - 12) < 2)); o[hd] = HEDGE
-    for x in range(12, QA, 24):
-        for z in range(12, QA, 24):
-            if x + 11 < QA and z + 11 < QA and free[x, z] and free[x + 9, z + 9] and free[x - 9, z - 9]: box(x, x, L1 - 1, L1 + 1, z, z, TRIM); disk(x, z, 2, L1 + 2, L1 + 2, TRIM, 'o', None, SLAB); put(x, L1 + 3, z, GOLD, POST); [cypress(x + s * 8, L1, z + t * 8, 11) for s in (-1, 1) for t in (-1, 1)]
-    p = star([(A - 26, x, y - 26) for A, x, y in R3]) & ~star([(A + 9, x, y + 9) for A, x, y in K1]) & (b > 13); f = m[:, L2 - 1]; free = p & (m[:, L2] == AIR); f[free & ((a // 4 + b // 4) % 2 == 0)] = TRIM; q = np.abs(a - 84) + 0; k = free & (np.abs(a - 82) < 5) & (b < 60) & (b > 16); f[k] = WATER
-def cypress(x, y, z, H): [disk(x, z, (1.6 if H > 9 else 1.1) * np.sin(np.pi * min(1, .25 + .8 * (1 - i / H))) ** .7, y + i, y + i, CYP) for i in range(1, H)]; put(x, y, z, WOOD); put(x, y + H, z, CYP)
+    """the garden goes round the palace in bands, following its plan: a walk under each wall, clipped hedges and flowers, lawn with blossom trees, and in the middle a canal that never breaks"""
+    a, b = np.mgrid[:QA, :QA]; own = star([(A - 9, p, q - 9) for A, p, q in R2]) & ~star(R3); di = steps_from(star(R3), 60); do = steps_from(~star([(A - 9, p, q - 9) for A, p, q in R2]), 60); blk = (m[:, L1:L1 + 3] != AIR).any(1); blk |= blk.T; near = steps_from(blk & own, 9)
+    f, o, up = m[:, L1 - 1], m[:, L1], h[:, L1]; g = own & ~blk; d = np.minimum(di, do); c = np.abs(di - do); cross = (b % 32 >= 14) & (b % 32 <= 17) & (a > b + 14) | (np.abs(a - b) <= 2); f[g] = WALK
+    bed = g & (b > 19) & (near > 4) & (d > 5) & (c > 11) & ~cross; f[bed] = BED; rim = bed & (steps_from(~bed, 3) == 1); o[rim] = HEDGE; fl = bed & (d >= 7) & (d <= 9) & ~rim; o[fl] = BLOOM
+    water = g & (c <= 4) & (b > 17) & (near > 3); edge = g & (steps_from(water, 3) == 1) & ~water; f[water] = WATER; f[edge] = TRIM; f[water & cross & (c <= 4)] = TRIM                      # the canal and its little crossings
+    q = np.argwhere(bed & (d > 11) & (c > 14)); taken = []
+    for x, z in sorted(map(tuple, q), key=lambda p: (abs(d[p] - 18) // 2, p[1] % 11, p[0])):          # trees stand in rows, with room for their crowns
+        if near[x, z] > 7 and x >= z - 4 and all(max(abs(x - u), abs(z - v)) > 10 for u, v in taken) and not cross[max(0, x - 3):x + 4, max(0, z - 3):z + 4].any(): taken.append((x, z)); blossom(x, L1, z, 5 + (x * 7 + z * 3) % 3)
+    for x, z in ((163, 48), (124, 124)):                                                          # great basins, only where there is room for the whole of them
+        big = x == z; R = 15 if big else 13; x0, x1, z0, z1, dx, dz = region(x, z, R + 1); w = np.hypot(dx, dz); s = np.s_[x0:x1, z0:z1]
+        for e in range(0, 14): t = m[x0:x1, L1 + e, z0:z1]; k = (w <= R + .3) & np.isin(t, (HEDGE, BLOOM, BED, PINK, BARK)); t[k] = AIR
+        f[s][w <= R + .3] = WALK; f[s][(w <= R + .3) & (w > R - .8)] = TRIM; f[s][np.abs(w - R + 3) < .5] = INB
+        for t in range(16): u, v = np.cos(t * np.pi / 8), np.sin(t * np.pi / 8); [put(x + u * e, L1 - 1, z + v * e, INB) for e in range(10, R - 2)]
+        f[s][w <= 8.3] = WATER; k = (w <= 9.4) & (w > 8.3); o[s][k] = TRIM; up[s][k] = SLAB
+        if big:
+            disk(x, z, 4.4, L1 - 1, L1, TRIM, '8'); kiosk(x, z, L1 + 2, 3.4, 8, 1); [put(x + u * 7, L1 + e, z + v * 7, AIR if e else TRIM) for u, v in ((1, 0), (0, 1), (-1, 0), (0, -1)) for e in (0,)]
+        else:
+            for r_, y in ((4.4, 1), (2.8, 4), (1.4, 7)): disk(x, z, .8 if y < 7 else 0, L1 - 1, L1 + y, TRIM); disk(x, z, r_, L1 + y, L1 + y, TRIM, 'o', None, SLABT); disk(x, z, r_ - .8, L1 + y + 1, L1 + y + 1, WATER) if r_ < 0 else disk(x, z, r_, L1 + y + 1, L1 + y + 1, TRIM, 'o', r_ - 1, SLAB)
+            disk(x, z, 0, L1 + 1, L1 + 9, TRIM); put(x, L1 + 10, z, GOLD, POST)
+    for x in range(20, QA, 1):                                                                     # lanterns along the canal walk
+        for z in range(22, x + 1, 1):
+            if c[x, z] == 10 and z % 16 == 8 and g[x, z] and o[x, z] == AIR and near[x, z] > 3 and not cross[x, z]: [put(x, L1 + e, z, TRIM, POST) for e in range(3)]; put(x, L1 + 3, z, LAMP)
+    p = star([(A - 26, x, y - 26) for A, x, y in R3]) & ~star([(A + 9, x, y + 9) for A, x, y in K1]) & (b > 13); f = m[:, L2 - 1]; free = p & (m[:, L2] == AIR); f[free & ((a // 4 + b // 4) % 2 == 0)] = TRIM; k = free & (np.abs(a - 82) < 5) & (b < 60) & (b > 16); f[k] = WATER
+def blossom(x, y, z, H):                                                                          # a round-headed tree in flower
+    g = np.random.default_rng(x * 997 + z); put(x, y - 1, z, BED); [put(x, y + i, z, BARK) for i in range(H)]; R = 3.6 + g.random() * .8
+    for u in range(-6, 7):
+        for v in range(-3, 5):
+            for w in range(-6, 7):
+                q = np.sqrt(u * u + (v * (1.35 if v > 0 else 1.9)) ** 2 + w * w) + g.random() * .9
+                if q < R and not (u == w == 0 and v < 0): put(x + u, y + H + 1 + v, z + w, PINK, 0, (AIR,))
+    for u, w in ((1, 0), (-1, 0), (0, 1), (0, -1)): put(x + u, y + H - 1, z + w, BARK, POST, (AIR,)) if g.random() < .6 else None
+def cypress(x, y, z, H):                                                                          # slim, and tapering at both ends
+    for i in range(1, H + 1): t = i / H; put(x, y + i, z, CYP); [put(x + u, y + i, z + w, CYP) for u, w in ((1, 0), (-1, 0), (0, 1), (0, -1))] if .1 < t < .82 else None; [put(x + u, y + i, z + w, CYP) for u in (-1, 1) for w in (-1, 1) if (i + u + w) % 2] if .22 < t < .5 else None
+    put(x, y, z, BARK)
 def whole():
     m, h = eighth(); a, b = np.ogrid[:QA, :QA]; up = np.broadcast_to((b > a)[:, None, :], m.shape); mt = m.transpose(2, 1, 0); ht = LUT[0, 1][h].transpose(2, 1, 0); m = np.where(up, mt, m); h = np.where(up, ht, h)
     M, H = np.zeros((FX, QY, FZ), np.uint8), np.zeros((FX, QY, FZ), np.uint8); cx, cz = FC; fx = np.arange(64, dtype=np.uint8); fx[[SX, Sx, TX, Tx]] = [Sx, SX, Tx, TX]; fz = np.arange(64, dtype=np.uint8); fz[[SZ, Sz, TZ, Tz]] = [Sz, SZ, Tz, TZ]
@@ -310,8 +341,8 @@ def smp(i, step, seed, shape):                                                  
     return r
 Q3 = ('quartz_bricks', 'quartz_stairs', 'quartz_slab', 'diorite_wall'); PD = ('polished_diorite', 'polished_diorite_stairs', 'polished_diorite_slab', 'diorite_wall')
 PAL = {IV: [('quartz_bricks', 'quartz_stairs', 'quartz_slab', 'diorite_wall'), ('calcite', 'n', .56, 1), ('polished_diorite', 'r', 0, .10), ('polished_andesite', 'w', .62, 1), ('stone_bricks', 'w', .80, 1)], TRIM: [('polished_diorite', 'polished_diorite_stairs', 'polished_diorite_slab', 'diorite_wall'), ('calcite', 'r', 0, .25)], COL: [('quartz_pillar', 0, 0, 'diorite_wall')], LAT: ['calcite'], INB: ['cyan_terracotta', ('deepslate_tiles', 'r', 0, .2)], ING: ['exposed_cut_copper'],
-       DOM: ['deepslate_tiles', ('polished_deepslate', 'r', 0, .2)], RIB: ['raw_gold_block'], GOLD: [('gold_block', 0, 0, 'end_rod')], HEDGE: ['dark_oak_leaves'], CYP: ['spruce_leaves', ('dark_oak_leaves', 'r', 0, .4)], TILE: ['terracotta', ('brown_terracotta', 'r', 0, .3), ('gray_terracotta', 'n', .60, 1)], PLA: ['white_terracotta', ('calcite', 'n', .5, 1), ('sandstone', 'n', 0, .28)],
-       STA: [('polished_andesite', 0, 0, 'andesite_wall')], WARM: ['yellow_stained_glass_pane', ('orange_stained_glass_pane', 'n', 0, .22)], BASE: ['stone_bricks', ('polished_andesite', 'n', .5, 1), ('mossy_stone_bricks', 'n', 0, .2)], PAVE: [('polished_andesite', 'polished_andesite_stairs', 'polished_andesite_slab', 0), ('smooth_stone', 'n', .5, 1), ('polished_diorite', 'r', 0, .12)], BED: ['moss_block'], ROCK: ['stone', ('andesite', 'n', .55, 1), ('tuff', 'n', 0, .32), ('cobblestone', 'r', 0, .15)], SOD: ['moss_block', ('mossy_cobblestone', 'r', 0, .2)],
+       DOM: ['deepslate_tiles', ('polished_deepslate', 'r', 0, .2)], RIB: ['raw_gold_block'], GOLD: [('gold_block', 0, 0, 'end_rod')], HEDGE: ['azalea_leaves'], CYP: ['spruce_leaves', ('dark_oak_leaves', 'r', 0, .4)], TILE: ['terracotta', ('brown_terracotta', 'r', 0, .3), ('gray_terracotta', 'n', .60, 1)], PLA: ['white_terracotta', ('calcite', 'n', .5, 1), ('sandstone', 'n', 0, .28)],
+       STA: [('polished_andesite', 0, 0, 'andesite_wall')], WARM: ['yellow_stained_glass_pane', ('orange_stained_glass_pane', 'n', 0, .22)], BASE: ['stone_bricks', ('polished_andesite', 'n', .5, 1), ('mossy_stone_bricks', 'n', 0, .2)], PAVE: [('polished_andesite', 'polished_andesite_stairs', 'polished_andesite_slab', 0), ('smooth_stone', 'n', .5, 1), ('polished_diorite', 'r', 0, .12)], BED: ['moss_block'], WALK: [('smooth_stone', 'polished_andesite_stairs', 'polished_andesite_slab', 0), ('polished_diorite', 'r', 0, .25)], BLOOM: ['azalea_leaves', ('cherry_leaves', 'r', 0, .30), ('azalea_leaves_flowers', 'r', .30, .75)], PINK: ['cherry_leaves'], BARK: [('spruce_log', 0, 0, 'spruce_fence')], ROCK: ['stone', ('andesite', 'n', .55, 1), ('tuff', 'n', 0, .32), ('cobblestone', 'r', 0, .15)], SOD: ['moss_block', ('mossy_cobblestone', 'r', 0, .2)],
        LAMP: ['lantern'], CHAIN: ['iron_chain'], WATER: ['water'], WOOD: ['spruce_log'], GLOW: ['ochre_froglight'], PALE: [PD]}
 def wear(i, n): y = i[1]; d = np.minimum(np.minimum(np.abs(y - L0 - 1 + 6), np.where(y >= L1, y - L1, 99)), np.where(y >= L2, y - L2, 99)); return np.clip(1 - d / 16., 0, 1) * .55 + n * .5
 def resolve(M, H):
