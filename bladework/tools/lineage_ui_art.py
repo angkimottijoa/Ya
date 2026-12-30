@@ -18,6 +18,10 @@ def box(w, h, c, line=None, top=None, low=None, lip=1, cut=1, a=1.0):      # a p
     if cut: o[[0, 0, -1, -1], [0, -1, 0, -1]] = 0
     return o
 def ring(o, c, d=0): h, w = o.shape[:2]; fill(o, c, d, d + 1, d, w - d); fill(o, c, h - d - 1, h - d, d, w - d); fill(o, c, d, h - d, d, d + 1); fill(o, c, d, h - d, w - d - 1, w - d); return o
+def won():                                                # the seal set on what has been put down
+    o = box(13, 13, RED, shade(RED, .5), shade(RED, 1.25), shade(RED, .75))
+    for x, y in ((3, 6), (4, 7), (5, 8), (6, 7), (7, 6), (8, 5), (9, 4)): fill(o, PALE, y - 1, y + 1, x, x + 1)
+    return o
 def smudge(w, h, c, seed):                                # watercolour behind a picture: three flat washes, their edges uneven
     y, x = np.mgrid[0:h, 0:w]; r = np.hypot((x + .5) / w * 2 - 1, (y + .5) / h * 2 - 1) + (noise(h, w, 6, 7, seed) - .5) * .75; o = none(h, w)
     for k, (lim, m) in enumerate(((.86, .16), (.68, .30), (.46, .42))): o[r < lim] = (*(v / 255 for v in mix((246, 238, 218), c, m)), 1)
@@ -44,7 +48,7 @@ def build(out):
     s("hot", cell(12, (60, 40, 32)), 2)
     # a picture on the album's page: white rim, wash of colour, two strips of tape
     s("stage", box(8, 8, TAN, None, None, None, cut=0)); o = box(20, 20, (246, 238, 218), None, cut=0); ring(o, (255, 252, 244)); ring(o, (255, 252, 244), 1); q = none(21, 21); fill(q, (120, 92, 62), 1, 21, 1, 21, .45); q[:20, :20] = o; s("photo", q, [3, 3, 4, 4])
-    o = fill(none(5, 16), (222, 196, 134), a=.92); fill(o, (236, 216, 164), 0, 1, a=.92); s("tape", o); s("wash", smudge(48, 34, (120, 150, 172), 3)); s("wash_warm", smudge(48, 34, (206, 140, 84), 8))
+    o = fill(none(5, 16), (222, 196, 134), a=.92); fill(o, (236, 216, 164), 0, 1, a=.92); s("tape", o); s("won", won()); s("wash", smudge(48, 34, (120, 150, 172), 3)); s("wash_warm", smudge(48, 34, (206, 140, 84), 8))
     for n, on in (("tile", 0), ("tile_hot", 1), ("tile_on", 2)): s(n, box(12, 12, (PALE, (255, 249, 234), (253, 236, 184))[on], (SAND, GOLD, GOLD)[on], None, (TAN, TAN, (232, 198, 120))[on]), 3)
     s("tile_stage", flat(TAN))
     # the bag's window
@@ -69,39 +73,43 @@ def glass(w, h, a=.42, line=.62, cut=1, c=NIGHT, t=THREAD):
         for q in range(cut + 1 - k): o[[k, k, -1 - k, -1 - k], [q, -1 - q, q, -1 - q], 3] = 0
     for y, x in ((1, 1), (1, -2), (-2, 1), (-2, -2)): o[y, x] = (*(v / 255 for v in t), line)
     return o
+COAL = (15, 13, 15)
 def bars():
-    """Health, mana and the level's badge, a picture for every hundredth: (name, picture). 250 x 32, each dot twice."""
-    big = lambda o: np.repeat(np.repeat(o, 2, 0), 2, 1); yy, xx = np.mgrid[0:32, 0:250]; X0, X1 = 30, 247; ROW = ((3, 15), (18, 30)); f = none(32, 250)
-    for a, b in ROW: f[a - 1:b + 1, X0 - 3:X1 + 3] = glass(X1 - X0 + 6, b - a + 2, .55, .6)
-    d = np.abs(xx - 14) + np.abs(yy - 15.5); f[d <= 15.5] = (*(v / 255 for v in (12, 11, 11)), .6); f[d <= 14.5] = (*(v / 255 for v in THREAD), .75); f[d <= 13.5] = (*(v / 255 for v in NIGHT), .72); yield "frame", big(f)
-    ramp = {"h": (0, (196, 62, 52)), "m": (1, (70, 120, 168)), "t": (0, (226, 196, 150))}
-    for n, (r, c) in ramp.items():
-        y0, y1 = ROW[r][0] + 1, ROW[r][1] - 1
+    """Health, mana, the way to the next level and the level itself: one plate that stands on the row of slots and is as wide as it. A picture for every hundredth, a dot to a unit: 208 x 23 (lineage_ui.py HP)."""
+    X0, X1 = 26, 207; ROW = {"h": (1, 11), "m": (12, 19), "x": (20, 22)}; f = none(23, 208); full = lambda c: (*(v / 255 for v in c), 1)
+    f[:, X0 - 1:X1 + 1] = (*(v / 255 for v in COAL), .92); f[0, [X0 - 1, X1]] = 0
+    for y0, y1 in ROW.values(): f[y0:y1, X0:X1] = (.13, .115, .125, .72); f[y0, X0:X1] = (.05, .045, .05, .8)
+    f[:, 2:X0 - 1] = (*(v / 255 for v in COAL), .92); f[1:22, 3:X0 - 1] = (.17, .145, .15, .82); f[1, 3:X0 - 1] = (.30, .26, .25, .85); f[21, 3:X0 - 1] = (.09, .08, .085, .9); f[[0, 22, 0, 22], [2, 2, 3, 3]] = 0; f[[1, 21], 2] = 0; f[[1, 21], 3] = (*(v / 255 for v in COAL), .92); yield "frame", f
+    LOOK = {"h": ((226, 104, 92), (190, 48, 50), (176, 40, 46), (156, 32, 42), (120, 24, 36)), "m": ((122, 168, 210), (64, 112, 168), (56, 100, 156), (46, 84, 138), (34, 62, 108)), "x": ((250, 214, 124), (214, 160, 62))}
+    for n in "hmtx":
+        y0, y1 = ROW["h" if n == "t" else n]
         for k in range(101):
-            o = none(32, 250); x = X0 + round((X1 - X0) * k / 100)
-            if x > X0:
-                fill(o, c, y0, y1, X0, x, .95 if n != "t" else .6)
-                if n != "t": fill(o, shade(c, 1.32), y0, y0 + 1, X0, x); fill(o, shade(c, 1.12), y0 + 1, y0 + 3, X0, x); fill(o, shade(c, .74), y1 - 2, y1, X0, x); fill(o, shade(c, 1.5), y0, y1, x - 1, x)
-            yield f"{n}{k:03}", big(o)
-    turn = (np.arctan2(xx - 14, 15.5 - yy) / (2 * np.pi)) % 1; rim = (d <= 13.5) & (d > 11.5)
-    for k in range(101): o = none(32, 250); o[rim & (turn < k / 100 + (k == 100))] = (*(v / 255 for v in GOLD), 1); yield f"x{k:03}", big(o)
-    for n, r, c, a in (("low", 0, (255, 92, 72), .8), ("hit", 0, (255, 214, 190), .8), ("heal", 1, (170, 226, 180), .8)):
-        o = none(32, 250); y0, y1 = ROW[r]; e = none(y1 - y0 + 2, X1 - X0 + 6); ring(e, c, 1); e[..., 3] *= a; o[y0 - 1:y1 + 1, X0 - 3:X1 + 3] = e; yield n, big(o)
+            o = none(23, 208); x = X0 + round((X1 - X0) * k / 100); H = y1 - y0
+            for y in range(H) if x > X0 else ():
+                c = (226, 176, 150) if n == "t" else LOOK[n][y] if n == "x" else LOOK[n][0] if y == 0 else LOOK[n][4] if y == H - 1 else LOOK[n][1 + min(2, (y - 1) * 3 // (H - 2))]; o[y0 + y, X0:x] = (*(v / 255 for v in c), .7 if n == "t" else 1)
+            if n in "hm" and x > X0 + 1: o[y0:y1, x - 1] = full(shade(LOOK[n][0], 1.08))
+            yield f"{n}{k:03}", o
+    for n, r, c, a in (("low", "h", (255, 96, 76), .9), ("hit", "h", (255, 226, 206), .9), ("heal", "m", (180, 232, 190), .9)):
+        y0, y1 = ROW[r]; o = none(23, 208); e = none(y1 - y0 + 2, X1 - X0 + 2); ring(e, c); e[..., 3] *= a; o[y0 - 1:y1 + 1, X0 - 1:X1 + 1] = e; yield n, o
+def well():
+    """One slot of the row (they stand 26 apart, so neighbours share a line): a hollow in the plate, not a frame."""
+    o = none(28, 28); o[1:27, 1:28] = (*(v / 255 for v in COAL), .92); o[2:26, 2:27] = (.15, .135, .145, .66); o[2, 2:27] = (.05, .045, .05, .8); o[3, 2:27] = (.10, .09, .10, .72); o[25, 2:27] = (.30, .27, .27, .7); return o
+def held_slot():
+    """The one in the hand: gold, with a dark line round it."""
+    o = none(28, 28); ring(o, COAL); ring(o, (246, 206, 112), 1); ring(o, (196, 136, 48), 2); o[1, 1:27] = (1, .93, .70, 1); o[3:25, 3:25] = (1, .84, .46, .13); o[[0, 0, -1, -1], [0, -1, 0, -1]] = 0; return o
 def map_ring():
-    """The small map's rim: a thin dark band between two cream lines, a mark at each quarter between the four letters."""
+    """The small map's rim: a dark band with one thread of gold inside it, a mark at each quarter between the four letters."""
     h, w = 114, 121; yy, xx = np.mgrid[0:h, 0:w]; r = np.hypot(xx - (w - 1) / 2, yy - (h - 1) / 2); o = none(h, w); R = 55.6; put = lambda m, c, a: o.__setitem__(m, (*(v / 255 for v in c), a))
-    put((r <= R) & (r > R - 7), NIGHT, .62); put((r <= R) & (r > R - 1), (12, 11, 11), .75); put((r <= R - 1) & (r > R - 2.2), THREAD, .85); put((r <= R - 6) & (r > R - 7.2), THREAD, .7)
-    for a in (45, 135, 225, 315): put(np.abs(xx - (w - 1) / 2 - (R - 4) * np.sin(np.radians(a))) + np.abs(yy - (h - 1) / 2 + (R - 4) * np.cos(np.radians(a))) <= 2.6, GOLD, 1)
+    put((r <= R) & (r > R - 7), COAL, .9); put((r <= R - 1) & (r > R - 5), (40, 35, 37), .9); put((r <= R - 5) & (r > R - 6), GOLD, .8)
+    for a in (45, 135, 225, 315): put(np.abs(xx - (w - 1) / 2 - (R - 3.4) * np.sin(np.radians(a))) + np.abs(yy - (h - 1) / 2 + (R - 3.4) * np.cos(np.radians(a))) <= 2.2, (246, 206, 112), 1)
     return o
 def map_square():
     o = none(114, 121); s = glass(112, 112, 0, .85); s[8:-8, 8:-8, 3] = 0; b = np.zeros((112, 112), bool); b[2:-2, 2:-2] = 1; b[7:-7, 7:-7] = 0; s[b] = (*(v / 255 for v in NIGHT), .62); o[1:113, 4:116] = s; return o
 def hud(ui, icons):                                       # on the screen while playing: slots, buttons, the bars of health and mana, the small map's rim
     def on(n, o): b = none(n, n); k = (n - o.shape[0]) // 2; b[k:k + o.shape[0], k:k + o.shape[1]] = o; return b
-    slot = glass(25, 25, .46, .34)
-    for n in ("rpg/hud/diamond_slot_idle", *[f"hotbar_{k}" for k in range(9)]): write(ui, n, on(28, slot))
-    o = ring(ring(none(28, 28), GOLD, 1), (255, 236, 176), 2)
-    for n in ("rpg/hud/diamond_slot_selected", "selected_hotbar_slot"): write(ui, n, o)
-    for n, a, l in (("idle", .4, .62), ("hover", .55, .85), ("pressed", .72, 1)): write(ui, "rpg/hud/diamond_button_" + n, on(42, glass(34, 34, a, l, 2)))
+    for n in ("rpg/hud/diamond_slot_idle", *[f"hotbar_{k}" for k in range(9)]): write(ui, n, well())
+    for n in ("rpg/hud/diamond_slot_selected", "selected_hotbar_slot"): write(ui, n, held_slot())
+    for n, a, l in (("idle", .5, .30), ("hover", .62, .6), ("pressed", .76, .9)): write(ui, "rpg/hud/diamond_button_" + n, on(42, glass(34, 34, a, l, 2)))
     for n, k in (("bag", "bag"), ("menu", "settings"), ("parry", "armor")): write(ui, f"rpg/hud/{n}_glyph", np.asarray(icons.dots(icons.SET[k]().im), float) / 255)
     for n, o in bars(): write(ui, "rpg/hp/" + n, o)
     mm = os.path.join(ui, "../minimap"); write(mm, "frame_rw", map_ring()); write(mm, "frame_sw", map_square())      # (w: the one everybody has)

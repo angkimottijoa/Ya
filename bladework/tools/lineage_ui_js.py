@@ -206,3 +206,12 @@ UI += [("scripts/main.js", "const hotbarChangeSignal = world.afterEvents.playerH
        ("scripts/main.js", "    } else if (current === HIDDEN_SLOT) {\n      p.selectedSlotIndex = lastSlot.get(p.id) ?? 0;\n", "    } else if (current === HIDDEN_SLOT) {\n      p.selectedSlotIndex = lastSlot.get(p.id) ?? 0; parryKey(p);\n", 1)]
 UI += [("scripts/hud.js", "const QHINT = \"\\n§8▶ 퀘스트 도구로 자세히\";", "const QHINT = \"\";", 1)]      # (the quest stands small under the map: no line to spare for this)
 UI += [("scripts/hud.js", "`[LVV]§bLv.${data(p).lv}`", "`[LVV]${data(p).lv}`", 1)]      # (the badge is small: the number alone)
+# -- the boss book: arcania/add/bp/scripts/codex.js
+UI += [
+    (M, '  { id: "profile", name: "내 정보"', '  { id: "boss", name: "보스도감", icon: "boss", open: (p) => globalThis.__rpgBossBook?.open?.(p, () => openHome(p)) },\n  { id: "profile", name: "내 정보"', 1),
+    ("scripts/pouch.js", 'import { Screen', 'import { openCodex } from "./codex.js";\nimport { Screen', 1),
+    ("scripts/pouch.js", 'if (Object.keys(cx).length) scr.action("§6보스 도감", () => codexScreen(p, () => open(p, back, sel)));', 'scr.action("보스도감", () => openCodex(p, () => open(p, back, sel)));', 1),
+    ("scripts/pouch.js", "\\n§7보스 도감 §6${Object.keys(cx).length}§7/${codexTotal()}", "", 1),
+    ("scripts/pouch.js", "§6[보스 도감] §f${BOSSES[key].name} §7등록 §8(${Object.keys(c).length}/${codexTotal()})", "§6[보스도감] §f${BOSSES[key].name} §7토벌 §8${Object.keys(c).length}/${codexTotal()}", 1),
+    ("scripts/pouch.js", "export const codexTotal = () => Object.keys(BOSSES).length;", 'export const codexTotal = () => Object.keys(BOSSES).filter((k) => !["hwangryong", "heukryong"].includes(k)).length;', 1),
+]
