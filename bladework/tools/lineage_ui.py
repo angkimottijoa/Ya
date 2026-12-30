@@ -192,6 +192,7 @@ def lists(o):
     for v in (o.values() if isinstance(o, dict) else o if isinstance(o, list) else ()): yield from lists(v)
 def build(rp):                                              # rp: the unpacked resource pack of Line Age
     shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "arcania/add/rp/textures/bwb"), os.path.join(rp, "textures/bwb"), dirs_exist_ok=True)      # (the blocks, standing: tools/blockicons.py)
+    shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "arcania/add/rp/textures/bwc"), os.path.join(rp, "textures/bwc"), dirs_exist_ok=True)      # (the bosses' portraits: tools/portraits.py)
     out = os.path.join(rp, T); os.path.isdir(out) and shutil.rmtree(out); art.build(out); icons.build(rp); art.vanilla(os.path.join(rp, "textures/ui"), icons)
     g = os.path.join(rp, "ui/_global_variables.json"); v = json.load(open(g)); v.update({"$title_text_color": INK}); json.dump(v, open(g, "w"), indent=1)      # (the names over the game's own bag and chests: brown ink on the paper)
     f = os.path.join(rp, "ui/server_form.json"); w = open(f, encoding="utf-8").read()
