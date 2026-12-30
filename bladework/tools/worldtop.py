@@ -6,13 +6,14 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bedrockworld import block, entries, section, varint
 SKIP = ("air", "barrier", "light_block", "structure_void", "short_grass", "tall_grass", "trip_wire", "cave_air")
+FAR = 300                                                 # chunks: strays lie thirty million blocks away
 def one(path):
     b = open(path, "rb").read(); f = b[-48:]; i = 0; _, i = varint(f, i); _, i = varint(f, i); o, i = varint(f, i); n, i = varint(f, i); names = {"air": 0}; chunks = {}
     for _, h in entries(block(b, o, n)):
         a, j = varint(h, 0); c, _ = varint(h, j)
         for key, v in entries(block(b, a, c)):
             u = key[:-8]
-            if len(u) == 10 and u[8] == 0x2f and key[-8] and len(v) > 40: chunks.setdefault(u[:8], {})[struct.unpack("b", u[9:])[0]] = bytes(v)
+            if len(u) == 10 and u[8] == 0x2f and key[-8] and len(v) > 40 and all(-FAR <= q < FAR for q in struct.unpack("<ii", u[:8])): chunks.setdefault(u[:8], {})[struct.unpack("b", u[9:])[0]] = bytes(v)
     K, T, H, B, D = [], [], [], [], []; none = np.zeros(4096, bool); wet = np.zeros(4096, bool); known = 0
     for k, s in chunks.items():
         t = np.zeros((16, 16), "uint16"); h = np.full((16, 16), -99, "int16"); bd = np.zeros((16, 16), "uint16"); bh = np.full((16, 16), -99, "int16")
