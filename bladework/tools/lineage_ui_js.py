@@ -205,7 +205,7 @@ UI += [("scripts/main.js", "const hotbarChangeSignal = world.afterEvents.playerH
        ("scripts/main.js", "    } else if (newSlotSelected === HIDDEN_SLOT) {\n      p.selectedSlotIndex = Number.isInteger(previousSlotSelected) && previousSlotSelected >= 0 && previousSlotSelected < HIDDEN_SLOT ? previousSlotSelected : (lastSlot.get(p.id) ?? 0);\n", "    } else if (newSlotSelected === HIDDEN_SLOT) {\n      p.selectedSlotIndex = Number.isInteger(previousSlotSelected) && previousSlotSelected >= 0 && previousSlotSelected < HIDDEN_SLOT ? previousSlotSelected : (lastSlot.get(p.id) ?? 0); parryKey(p);\n", 1),
        ("scripts/main.js", "    } else if (current === HIDDEN_SLOT) {\n      p.selectedSlotIndex = lastSlot.get(p.id) ?? 0;\n", "    } else if (current === HIDDEN_SLOT) {\n      p.selectedSlotIndex = lastSlot.get(p.id) ?? 0; parryKey(p);\n", 1)]
 UI += [("scripts/hud.js", "const QHINT = \"\\n§8▶ 퀘스트 도구로 자세히\";", "const QHINT = \"\";", 1)]      # (the quest stands small under the map: no line to spare for this)
-UI += [("scripts/hud.js", "`[LVV]§bLv.${data(p).lv}`", "`[LVV]${data(p).lv}`", 1)]      # (the badge is small: the number alone)
+UI += [("scripts/hud.js", "`[LVV]§bLv.${data(p).lv}`", "`[LVV]§r${data(p).lv}`", 1)]      # (the badge is small: the number alone. Words that are nothing but a figure are counted with and not drawn: so a mark goes before it)
 # -- the boss book: arcania/add/bp/scripts/codex.js
 UI += [
     (M, '  { id: "profile", name: "내 정보"', '  { id: "boss", name: "보스도감", icon: "boss", open: (p) => globalThis.__rpgBossBook?.open?.(p, () => openHome(p)) },\n  { id: "profile", name: "내 정보"', 1),
