@@ -20,7 +20,7 @@ export function whereIs(p, k) {
 const pageOf = (k) => GODS.has(k) ? "god" : PAGES.find(([, , a, b]) => BOSSES[k].lv >= a && BOSSES[k].lv <= b)?.[0];
 const listOf = (page) => Object.keys(BOSSES).filter((k) => SAID[k] && pageOf(k) === page).sort((a, b) => BOSSES[a].lv - BOSSES[b].lv);
 /** a card has two lines: a long name takes both, and its last two words are enough */
-const card = (k, seen) => { const n = seen ? BOSSES[k].name : "???", w = n.split(" "); return n.length <= 7 ? `${n}\n§7Lv.${BOSSES[k].lv}` : n.length > 11 && w.length > 2 ? w.slice(-2).join(" ") : n; };
+const card = (k, seen) => { const n = seen ? BOSSES[k].name : "???", w = n.split(" "); return n.length <= 6 ? `${n}\n§7Lv.${BOSSES[k].lv}` : n.length > 9 && w.length > 2 ? w.slice(-2).join(" ") : n; };
 const clock = (s) => s >= 60 ? `${Math.floor(s / 60)}분 ${Math.round(s % 60)}초` : `${Math.round(s)}초`;
 export function openCodex(p, back = null, page = null, sel = null) {
   const won = slain(p), met = log(p), total = Object.keys(BOSSES).filter((k) => SAID[k] && !FAR.includes(k)).length, n = Object.keys(won).filter((k) => SAID[k] && !FAR.includes(k)).length;
