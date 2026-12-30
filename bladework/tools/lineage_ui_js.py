@@ -231,3 +231,9 @@ UI += [
     (M, 'function navEntries(p, tab) {', 'globalThis.__rpgNavEntries = (p, tab) => navEntries(p, tab);\nfunction navEntries(p, tab) {', 1),
     ("scripts/pouch.js", 'import { openCodex } from "./codex.js";', 'import { openCodex } from "./codex.js"; import "./worldmap.js";', 1),
 ]
+# -- the storage stands in the menu again (arcania/add/bp/scripts/storebox.js); the game's own chest is a button there
+UI += [
+    (M, 'open: (p) => globalThis.__rpgVChest?.open?.(p, () => openHome(p)) },', 'open: (p) => openBox(p, { fixed, iconOf, rarity, name: (it) => itemName(it) }, () => openHome(p)) },', 1),
+    (M, 'import * as CH from "./chat.js";', 'import { openBox } from "./storebox.js";\nimport * as CH from "./chat.js";', 1),
+    (V, "    if (!s.openAt) { if (now - s.t0 > 400)", "    if (s.form) continue;      // (looked at through the menu)\n    if (!s.openAt) { if (now - s.t0 > 400)", 1),
+]

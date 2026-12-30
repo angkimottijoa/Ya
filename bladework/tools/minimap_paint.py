@@ -5,8 +5,8 @@ In caves, in other dimensions, turned round with the player or drawn nearer than
 import json, os, re
 MM = "scripts/minimap/main.js"
 CW, CH = 1.15, 1.0785                                      # one block of the map on the screen (as wide as the letters that stand for dots and ways)
-ROOM, FAR, TP = 400, 324, 192                              # the sheet that is pushed; a push of 0 leaves the tiles this many blocks left of the middle; blocks (dots) to a tile
-HEAD, FIELDS = 1077, 36                                    # the title: its head as before, then: push right (4), push down (4), the four tiles' names (7 each); then heads, pins, dots, the way
+ROOM, FAR, TP = 700, 224, 192                              # the sheet that is pushed; a push of 0 leaves the tiles this many blocks left of the middle; blocks (dots) to a tile
+HEAD, FIELDS = 1077, 46                                    # the title: its head as before, then: the four tiles' names (7 each), tenths of a block right and down (1 each), whole blocks right (A-H) and down (I-P), each power of two a letter or "-"; then heads, pins, dots, the way
 PAINT = [
     (MM, "    const state = getState(player);\n    const cfg = state.cfg;\n    if (state.layer && !state.world", "    if (globalThis.__rpgCovered?.(player.id)) return;      // (a window lies over it: nothing of it is seen, and each time it was drawn the window waited)\n    const state = getState(player);\n    const cfg = state.cfg;\n    if (state.layer && !state.world", 1),
     (MM, 'import { HEAD_GLYPHS,', 'import { TILES as PAINTED, BARE as PAINTED_BARE } from "../worldmap_data.js";\nimport { HEAD_GLYPHS,', 1),
@@ -14,12 +14,14 @@ PAINT = [
 const PAINT_O = -3840, two = (n) => (n < 10 ? `0${n}` : `${n}`);
 const paintsOver = (state, layer) => !state.world && layer === surfaceLayers[0] && !state.cfg.rotate && state.cfg.zoom <= 1 && PANEL_THEMES[state.cfg.themes[state.cfg.themed && state.underwater ? 3 : 0]] === "w";
 function paintTile(lv, x, z) { const k = `${two(x)}_${two(z)}`; return x < 0 || z < 0 || !PAINTED[lv].has(k) ? "9_00_00" : `${PAINTED_BARE[lv].has(k) ? 6 + lv : lv}_${k}`; }
-/** how far the tiles are pushed (tenths of a block on the map, 1000 and up: always four figures), and which they are */
+/** which tiles, and how far they are pushed: tenths by a figure, whole blocks by letters that are there or not */
 function paintFields(zoom, originX, originZ, slideX, slideY) {
     const lv = zoom < 1 ? 1 : 2, B = 192 / zoom, left = originX - 32 / zoom, top = originZ - 32 / zoom;
     const tx = Math.floor((left - PAINT_O) / B), tz = Math.floor((top - PAINT_O) / B);
-    const px = Math.round((PAINT_O + tx * B - left) * zoom * 10) + 2920 + slideX, pz = Math.round((PAINT_O + tz * B - top) * zoom * 10) + 2920 + slideY;
-    return `${px}${pz}${paintTile(lv, tx, tz)}${paintTile(lv, tx + 1, tz)}${paintTile(lv, tx, tz + 1)}${paintTile(lv, tx + 1, tz + 1)}`;
+    const px = Math.round((PAINT_O + tx * B - left) * zoom * 10) + 1920 + slideX, pz = Math.round((PAINT_O + tz * B - top) * zoom * 10) + 1920 + slideY;
+    let s = `${paintTile(lv, tx, tz)}${paintTile(lv, tx + 1, tz)}${paintTile(lv, tx, tz + 1)}${paintTile(lv, tx + 1, tz + 1)}${px % 10}${pz % 10}`;
+    for (const [v, w] of [[Math.floor(px / 10), "ABCDEFGH"], [Math.floor(pz / 10), "IJKLMNOP"]]) for (let k = 0; k < 8; k++) s += v >> k & 1 ? w[k] : "-";
+    return s;
 }
 /** dots and the way, put where the heads and pins leave room (one letter a block) */
 function paintOver(state, rows, size, originX, originZ) {
@@ -70,13 +72,17 @@ own = lambda src, to: {"binding_type": "view", "source_property_name": src, "tar
 part = lambda a, b: f"(('%.{b}s' * #mm_text) - ('%.{a}s' * #mm_text))"
 # A picture cannot be cut round. So the round map is five strips laid one over the other, their corners all under its rim (outer edge 38.0, inner 32.6): (half height, from the middle; half width)
 R0, R1 = 32.6, 38.0
+SEA = [.262, .352, .383]
 STRIPS = [("m", 0, 19.3, 32.6), ("u", -23.3, 4.0, 26.2), ("d", 23.3, 4.0, 26.2), ("t", -29.95, 2.65, 17.8), ("b", 29.95, 2.65, 17.8)]
 def strip(shape, dy, h, w):
-    at = lambda a, b=None: {"anchor_from": a, "anchor_to": b or a}; sea = {"type": "image", "size": ["100%", "100%"], "layer": 128, "texture": "textures/bwm/9_00_00", "keep_ratio": False}
+    # (no multiplying by a fraction written out: v6.59 did that, and on a tablet the tiles were not where they belonged. Whole blocks are empty rooms that are there or not; what is less than a block goes the way the letters' own sheet does, by a $step)
+    at = lambda a, b=None: {"anchor_from": a, "anchor_to": b or a}; sea = {"type": "image", "size": ["100%", "100%"], "layer": 128, "texture": "textures/ui/White", "color": SEA, "keep_ratio": False}
+    read = lambda a, b, to: view(part(HEAD + a, HEAD + b), to); room = lambda i, ch, size: {"type": "panel", "size": [round(v, 3) for v in size], "bindings": [view(f"({part(HEAD + 30 + i, HEAD + 31 + i)} = '{ch}')", "#visible")]}
     def tile(k):
-        a = HEAD + 8 + 7 * k; return {"type": "image", "size": [round(TP * CW + .25, 2), round(TP * CH + .25, 2)], **at("top_left"), "offset": [round((k & 1) * TP * CW, 2), round((k >> 1) * TP * CH, 2)], "layer": 130, "keep_ratio": False, "texture": "#texture", "allow_debug_missing_texture": False, "bindings": [view(part(a, a + 7), "#tile"), own("('textures/bwm/' + #tile)", "#texture")]}
-    push = {"type": "panel", "size": ["100%", "100%"], **at("top_left"), "use_anchored_offset": True, "property_bag": {"#anchored_offset_value_x": 0.5, "#anchored_offset_value_y": 0.5, "#size_binding_x": 1.0, "#size_binding_y": 1.0},
-            "bindings": [view(part(HEAD, HEAD + 4), "#push_x"), view(part(HEAD + 4, HEAD + 8), "#push_y"), own(f"(#push_x * {CW / 10 / ROOM:.8f})", "#anchored_offset_value_x"), own(f"(#push_y * {CH / 10 / ROOM:.8f})", "#anchored_offset_value_y")], "controls": [{f"t{k}": tile(k)} for k in range(4)]}
+        return {"type": "image", "size": [round(TP * CW + .25, 2), round(TP * CH + .25, 2)], **at("top_left"), "offset": [round((k & 1) * TP * CW, 2), round((k >> 1) * TP * CH, 2)], "layer": 130, "keep_ratio": False, "texture": "#texture", "allow_debug_missing_texture": False, "bindings": [read(7 * k, 7 * k + 7, "#tile"), own("('textures/bwm/' + #tile)", "#texture")]}
+    sheet = {"type": "stack_panel", "orientation": "vertical", "size": ["100%", "100%"], **at("top_left"), "controls": [*[{f"y{k}": room(8 + k, ch, (1, CH * (1 << k)))} for k, ch in enumerate("IJKLMNOP")], {"row": {"type": "stack_panel", "orientation": "horizontal", "size": ["100%", round(2 * TP * CH, 2)], "controls": [*[{f"x{k}": room(k, ch, (CW * (1 << k), 1))} for k, ch in enumerate("ABCDEFGH")], {"tiles": {"type": "panel", "size": [round(2 * TP * CW, 2), round(2 * TP * CH, 2)], "controls": [{f"t{k}": tile(k)} for k in range(4)]}}]}}]}
+    push = {"type": "panel", "size": ["100%", "100%"], **at("top_left"), "$step_x": round(CW / 10 / ROOM, 8), "$step_y": round(CH / 10 / ROOM, 8), "use_anchored_offset": True, "property_bag": {"#anchored_offset_value_x": 0.0, "#anchored_offset_value_y": 0.0, "#size_binding_x": 1.0, "#size_binding_y": 1.0},
+            "bindings": [read(28, 29, "#slide_x"), read(29, 30, "#slide_y"), own("(#slide_x * $step_x)", "#anchored_offset_value_x"), own("(#slide_y * $step_y)", "#anchored_offset_value_y")], "controls": [{"sheet": sheet}]}
     return {"type": "panel", "size": [w * 2, h * 2], "offset": [0, dy], "clips_children": True, "bindings": [view(f"(({part(6, 7)} + {part(14, 15)}) = 'p{shape}')", "#visible")],
             "controls": [{"sea": sea}, {"room": {"type": "panel", "size": [ROOM, ROOM], **at("center", "top_left"), "offset": [round(-FAR * CW, 2), round(-FAR * CH - dy, 2)], "controls": [{"push": push}]}}]}
 def screen(rp):

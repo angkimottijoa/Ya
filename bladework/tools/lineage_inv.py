@@ -19,11 +19,11 @@ SIDE = ["100% - 324px", BODY]; WIDE = dict(size=["100% - 6px", H], max_size=[424
 def told(colls, x=318, size=SIDE):                       # what the chosen thing is, in a page of its own right beside the bag. One leaf a cell, all shut but the chosen one's
     from_ = lambda c, name, to=None: {"binding_name": name, "binding_type": "collection", "binding_collection_name": c, **({"binding_name_override": to} if to else {})}; out = []
     for coll, idx in colls:
-        leaf = lambda i: {"type": "panel", "size": FULL, **at("top_left"), "collection_index": i, "layer": 0, "bindings": [from_(coll, "#is_selected_slot", "#visible")], "controls": [{"page": pic("frame", FULL, layer=0, clips_children=True, controls=[
+        leaf = lambda i: {"type": "panel", "size": FULL, "collection_index": i, "layer": 0, "visible": False, "bindings": [from_(coll, "#is_selected_slot", "#visible")], "controls": [{"page": pic("frame", FULL, layer=0, clips_children=True, controls=[
             {"stage": pic("tile", [24, 24], "top_left", 6, 5, layer=1)}, {"it@common.item_renderer": {"$item_collection_name": coll, "size": [18, 18], **at("top_left", 9, 8), "layer": 3}}, {"cap": text("아이템 설명", .85, OCHRE, "top_left", 36, 13)}, {"rule": pic("chip", ["100% - 14px", 1], "top_left", 7, 31, layer=1)},
             {"words": {"type": "label", "text": "#told", "localize": False, "shadow": False, "color": CREAM, "font_scale_factor": .85, "line_padding": 1, "size": ["100% - 14px", "default"], **at("top_left", 7, 35), "layer": 3,
                 "bindings": [{"binding_type": "collection_details", "binding_collection_name": coll}, {**from_(coll, "#hover_text", "#told"), "binding_condition": "visible"}]}}])}]}
-        out.append({coll: {"type": "panel", "size": FULL, "layer": 0, "collection_name": coll, "controls": [{f"i{i}": leaf(i)} for i in idx]}})
+        out += [{f"{coll}{i}": {"type": "stack_panel", "orientation": "vertical", "size": FULL, "layer": 0, "collection_name": coll, "controls": [{"leaf": leaf(i)}]}} for i in idx]      # (each in a stack of its own: a plain panel does not hand the number of the cell on, and no leaf ever opened)
     idle = {"idle": pic("frame", FULL, layer=0, controls=[{"cap": text("아이템 설명", .85, OCHRE, "top_middle", 0, 8)}, {"rule": pic("chip", ["100% - 14px", 1], "top_middle", 0, 22, layer=1)}, {"t": text("아이템을 누르면", .8, SAND_, "center", 0, 0)}, {"t2": text("여기에 나옵니다", .8, SAND_, "center", 0, 11)}])}
     return panel(size, [idle, {"leaves": panel(FULL, out, layer=4)}], "top_left", x, 30, 8)
 def held():                                              # (what every screen of the game with cells in it has: what is being carried, and the tips)

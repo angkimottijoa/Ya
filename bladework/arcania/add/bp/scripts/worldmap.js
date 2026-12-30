@@ -7,7 +7,7 @@ import * as HUD from "./hud.js";
 import * as KIT from "./uikit.js";
 import * as Q from "./quests.js";
 import { data } from "./player.js";
-const O = -3840, SIZE = [768, 384, 192], N = [10, 20, 40], NX = 10, NZ = 10, U1 = 128, PINS = 28, OVER = "minecraft:overworld", T = "textures/bwm/", PHOTO = "textures/bwp/";
+const O = -3840, SIZE = [768, 384, 192], N = [10, 20, 40], NX = 10, NZ = 10, U1 = 128, PINS = 22, OVER = "minecraft:overworld", T = "textures/bwm/", PHOTO = "textures/bwp/";
 export const AT = { close: 0, back: 1, tabs: 3, plus: 8, minus: 9, me: 10, face: 15, name: 16, sub: 17, act: 18, you: 20, pins: 21, tiles: 49, clouds: 149, ends: 249, all: 269 };
 const far = (d) => d >= 1000 ? `${(d / 1000).toFixed(1)}km` : `${Math.round(d)}m`, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // ── where one has been: 80 x 80 squares of 96 blocks, six to a letter
@@ -52,10 +52,10 @@ function marksOf(p, s) {
   const g = globalThis.__rpgNav?.get?.(p)?.goal; if (g?.pos && (g.dim ?? OVER) === OVER && !out.some((m) => Math.hypot(m.x - g.pos.x, m.z - g.pos.z) < 6 && m.rank <= 3)) put("goal", "now", g.label ?? "목적지", "길찾기 중", `${T}p_goal`, g.pos, { rank: 0, go: false });
   return out;
 }
-const two = (n) => String(n).padStart(2, "0"), spot = (x, y) => `${Math.round(clamp(x, 0, 1270)) + 1000}${Math.round(clamp(y, 0, 1270)) + 1000}`;      // (always four figures each: the window reads them by their place)
+const two = (n) => String(n).padStart(2, "0"), spot = (x, y) => { let t = ""; x = Math.round(clamp(x, 0, 1270) / 10); y = Math.round(clamp(y, 0, 1270) / 10); for (let k = 0; k < 7; k++) { if (x >> k & 1) t += `<${"abcdefg"[k]}>`; if (y >> k & 1) t += `<${"ijklmno"[k]}>`; } return t; };      // (tens to the right and down, each power of two a sign of its own: the window knows only whether a sign is there. It can not multiply by a fraction: v6.59 did, and on a tablet no mark was seen)
 /** the form for what is looked at now -> { lines: [text, picture] by place, acts: place -> what a tap does (true: look again) } */
 export function draw(p, s) {
-  const B = SIZE[s.lv], b = read(p), lo = 5, hi = N[s.lv] - 5, cx = clamp(s.sel ? Math.floor((s.x - O) / B + .23) : Math.round((s.x - O) / B), lo, hi), cz = clamp(s.sel ? Math.ceil((s.z - O) / B - .23) : Math.round((s.z - O) / B), lo, hi), x0 = cx - NX / 2, z0 = cz - NZ / 2, U = U1 / B, px = (x) => (x - O) * U - x0 * U1, pz = (z) => (z - O) * U - z0 * U1, EDGE = U1 * NX - 14;      // (what is chosen: a little up and to the right, clear of its card)
+  const B = SIZE[s.lv], b = read(p), lo = 2, hi = N[s.lv] - 2, cx = clamp(s.sel ? Math.floor((s.x - O) / B + .23) : Math.round((s.x - O) / B), lo, hi), cz = clamp(s.sel ? Math.ceil((s.z - O) / B - .23) : Math.round((s.z - O) / B), lo, hi), x0 = cx - NX / 2, z0 = cz - NZ / 2, U = U1 / B, px = (x) => (x - O) * U - x0 * U1, pz = (z) => (z - O) * U - z0 * U1, EDGE = U1 * NX - 14;      // (what is chosen: a little up and to the right, clear of its card)
   const l = Array.from({ length: AT.all }, () => ["[-]"]), acts = new Map(), put = (at, text, pic, fn) => { l[at] = pic ? [text, pic] : [text]; if (fn) acts.set(at, fn); };
   const eye = new Map(), corner = (i, j) => { const k = i * 64 + j; let v = eye.get(k); if (v === undefined) eye.set(k, v = seen(b, s.lv, i, j)); return v; };
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
@@ -71,7 +71,7 @@ export function draw(p, s) {
   } if (groups.length <= PINS || near0 > 90) break; }
   const mid = (g) => g.all[0] === pick || g.all[0].kind === "goal" ? -1 : Math.hypot(g.u - 640, g.v - 640);
   groups.sort((a, c) => mid(a) - mid(c)).slice(0, PINS).forEach((g, k) => {
-    const m = g.all[0], many = g.all.length > 1 && s.lv < 2 && m !== pick; put(AT.pins + k, `[P]${spot(g.u - 12, g.v - 12)}${m === pick ? "[ON]" : ""}`, many ? `${T}p_n${Math.min(10, g.all.length)}` : m.pic, () => {
+    const m = g.all[0], many = g.all.length > 1 && s.lv < 2 && m !== pick; put(AT.pins + k, `[P]${m === pick ? "[ON]" : ""}${spot(g.u - 12, g.v - 12)}`, many ? `${T}p_n${Math.min(10, g.all.length)}` : m.pic, () => {
       if (many) { s.x = g.all.reduce((a, q) => a + q.x, 0) / g.all.length; s.z = g.all.reduce((a, q) => a + q.z, 0) / g.all.length; s.lv++; s.sel = null; return true; }
       const i = g.all.findIndex((q) => q.id === s.sel), t = g.all[(i + 1) % g.all.length]; s.sel = t.id; s.x = t.x; s.z = t.z; return true;      // (several on one spot: a tap goes on to the next)
     });
