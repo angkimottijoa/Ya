@@ -2,7 +2,7 @@
 Every den has: the way in, two or three rooms whose device teaches the one thing that beats its boss, and the boss's own floor (30 across or more, flat, no snags)."""
 import sys, numpy as np, temple as T, school as C
 from temple import *
-RAW, LAVA, ICE, WEB, BONE, SAND, PILLAR, HANG, RAIL, HOT, COOL, STEP, MOSS, DARK, SAIL, DAIS, AU1, AU2, AU3, AU4, SHARD, FROST = range(60, 82)
+RAW, LAVA, ICE, WEB, BONE, SAND, PILLAR, HANG, RAIL, HOT, COOL, STEP, MOSS, DARK, SAIL, DAIS, AU1, AU2, AU3, AU4, SHARD, FROST, CRACK, HAY, HOARD, CAP, STEM, CASK, RAG = range(60, 89)
 st = C.st
 class Den:
     def __init__(s, x, y, z, seed):
@@ -381,6 +381,168 @@ def aurora():                                                                   
         crystal(a, b, v, L, u, r.uniform(.6, 1.9)); crystal(a + 1, b + 1, v, L * .55, -u * 1.8, .8); put(a - 1, v + 1, b, GLOW, 0, (AIR,)) if i % 3 == 0 else None
     n_ = np.array([.32, .93, -.16]); n_ /= np.linalg.norm(n_); d = dx * n_[0] + dy * n_[1] + dz * n_[2]; e = np.sqrt(np.maximum(0, q * q - d * d)); w = (np.abs(d) < 1.1) & (e > 93) & (e < 119) & ~((e > 103) & (e < 106)) & (s.f + (mid - .5) * .8 > .52); M[w & (M == AIR)] = FROST          # its ring of ice and stone
     put(0, 0, 0, AIR); s.goals.update({'middle ground': (cx, G, cz + 6)}); s.pal = {**METAL, ROCK: ['tuff', ('deepslate', 'n', .55, 1), ('cyan_terracotta', 'n', 0, .33)], WALL: ['cyan_terracotta', ('light_blue_terracotta', 'b', 0, .34), ('calcite', 'b', .44, .50), ('blue_terracotta', 'b', .62, .74), ('tuff', 'b', .74, 1)], SOD: ['light_blue_terracotta', ('calcite', 'n', .55, 1), ('cyan_terracotta', 'n', 0, .32)], PILLAR: ['deepslate', ('tuff', 'n', .55, 1), ('light_blue_terracotta', 'n', 0, .24)], FLOOR: ['polished_deepslate', ('deepslate_tiles', 'n', .55, 1)], STEP: ['polished_tuff', ('tuff_bricks', 'r', 0, .3)], TRIM: ['calcite', ('polished_diorite', 'r', 0, .3)], DAIS: ['cyan_terracotta'], GLOW: ['pearlescent_froglight'], SHARD: ['calcite', ('light_blue_terracotta', 'm', .46, .66), ('amethyst_block', 'm', .66, 1)], FROST: ['calcite', ('packed_ice', 'm', .6, 1), ('tuff', 'm', 0, .36)], AU1: ['lime_stained_glass_pane'], AU2: ['green_stained_glass_pane'], AU3: ['cyan_stained_glass_pane'], AU4: ['purple_stained_glass_pane']}; return s
-DENS = dict(pyramid=pyramid, clockwork=clockwork, fleet=fleet, forge=forge, sunken=sunken, spider=spider, aurora=aurora)
+def warren():                                                                                    # Goblin king: a nest of burrows on six levels, with the prison in the midst; you wake in one of its cells
+    s = Den(232, 132, 232, 81); M = T.M; r = s.r; HX, HZ, HB = 112, 96, 57; PX, P0, P1, PF = 180, 52, 136, 57; BX, BZ, BF = 116, 118, 13; way = np.zeros(s.d, bool)
+    def far_from(p, m=0):                                                                         # keeps burrows out of the great rooms
+        x, y, z = p; return np.hypot(x - HX, z - HZ) > 31 + m and not (abs(x - PX) < 28 + m and P0 - 8 - m < z < P1 + 8 + m and PF - 7 < y < PF + 40) and not (y < 54 and np.hypot(np.hypot(x - BX, z - BZ), (y - BF) * .9) < 43 + m)
+    def frame(p, d, f, w, lit):                                                                   # pit props: two posts and a beam
+        n = np.array([-d[2], d[0]]) / (np.hypot(d[0], d[2]) + 1e-6); a, b = p[0] + n[0] * w, p[2] + n[1] * w; e, g = p[0] - n[0] * w, p[2] - n[1] * w
+        for u, v in ((a, b), (e, g)): [put(u, f + i, v, C.LOG) for i in range(-1, 5)]
+        line((a, f + 5, b), (e, f + 5, g), C.LOG); put(p[0], f + 4, p[2], LAMP, LANT) if lit else None
+    def burrow(p, q, w=2.5, wind=1., lit=True):                                                    # a winding hole from one place to another
+        p, q = np.array(p, float), np.array(q, float); L = np.hypot(*(q - p)[[0, 2]]); n = np.array([-(q - p)[2], 0, (q - p)[0]]) / max(L, 1)
+        for _ in range(14):
+            a, b = r.normal(0, .17, 2) * wind; t = np.linspace(0, 1, int(L * 1.25) + 3)[:, None]; way_ = p + (q - p) * t + n * L * (a * np.sin(np.pi * t) + b * np.sin(2 * np.pi * t)); way_[:, 1] += np.sin(np.pi * t[:, 0]) ** 2 * r.uniform(-.06, .06) * L
+            if all(far_from(v) for v in way_ if min(np.hypot(*(v - p)[[0, 2]]), np.hypot(*(v - q)[[0, 2]])) > 6) and way_[:, [0, 2]].min() > 8 and way_[:, [0, 2]].max() < 223: break
+        else: return False
+        o = None
+        for i, v in enumerate(way_):
+            f = int(round(v[1])); ww = w + .55 * np.sin(i * .31 + p[0]); s.hollow(v[0], f + 1.7, v[2], ww, 3.1, ww, .42, f); disk(v[0], v[2], 1.6, f, f + 3, AIR); disk(v[0], v[2], 1.7, f - 1, f - 1, STEP, 'o'); o = f
+        for i in range(7, len(way_) - 6, 13): d = way_[i + 1] - way_[i - 1]; frame(way_[i], d, int(round(way_[i][1])), 2.3, lit and i % 2 == 1 or i % 39 == 7)
+        return True
+    # ---- the great shaft, holed like a cheese
+    for y in range(HB, 118): t = (y - HB) / 61.; w = 26 + 3.5 * np.sin(y * .13) - 14 * max(0, t - .72) / .28; s.hollow(HX + 2 * np.sin(y * .07), y, HZ + 2 * np.cos(y * .06), w, 3, w, .36, None if y > HB else HB)
+    x0, x1, z0, z1, ax, az = region(HX, HZ, 34); k = M[x0:x1, HB, z0:z1] == AIR; M[x0:x1, HB - 1, z0:z1][k] = MOSS; k = np.hypot(ax - 9, az + 8) + (s.f[x0:x1, 5, z0:z1] - .5) * 4 < 8; M[x0:x1, HB - 1, z0:z1][k] = WATER; M[x0:x1, HB - 2, z0:z1][k] = MOSS
+    nodes, mouth = [], []
+    for j, y in enumerate((57, 69, 80, 90, 101)):
+        for i in range(6 if j else 4):
+            a = 2 * np.pi * i / (6 if j else 4) + j * .52 + .25; u, v = np.cos(a), np.sin(a); s.hollow(HX + u * 30, y + 2, HZ + v * 30, 5, 3.6, 5, .3, y); p = (HX + u * 34, y, HZ + v * 34)
+            for q in np.arange(21, 34, .5): disk(HX + u * q, HZ + v * q, 2.6 if q > 22 else 1.8, y, y + 3, AIR); disk(HX + u * q, HZ + v * q, 2.8 if q > 22 else 1.8, y - 1, y - 1, STEP); disk(HX + u * q, HZ + v * q, 1.6, y - 2 - int(max(0, q - 23) * .5), y - 2, ROCK)
+            mouth.append((p, a, y)); d = (u, 0, v); frame((HX + u * 27, y, HZ + v * 27), d, y, 2.6, True)
+    def bridge(p, q, sag=2.6):                                                                    # planks on ropes, hung in a bow
+        p, q = np.array(p, float), np.array(q, float); L = np.hypot(*(q - p)[[0, 2]]); n = np.array([-(q - p)[2], (q - p)[0]]) / L
+        for i, t in enumerate(np.linspace(0, 1, int(L * 2) + 1)):
+            v = p + (q - p) * t; f = int(round(v[1] - sag * 4 * t * (1 - t))) - 1; k_ = r.random() < .06 and .1 < t < .9
+            for w in (-1, -.5, 0, .5, 1): put(v[0] + n[0] * w, f, v[2] + n[1] * w, WOOD if not (k_ and w > 0) else AIR); [put(v[0] + n[0] * w, f + h, v[2] + n[1] * w, AIR) for h in (1, 2, 3)]
+            for w in (-1.9, 1.9): put(v[0] + n[0] * w, f + 1, v[2] + n[1] * w, C.LOG, POST, (AIR,)); (put(v[0] + n[0] * w, f + 2, v[2] + n[1] * w, LAMP, 0, (AIR,)) if i % 26 == 13 and w > 0 else None)
+    at = lambda m, q=21: (HX + np.cos(m[1]) * q, m[2], HZ + np.sin(m[1]) * q); G_ = [[m for m in mouth if m[2] == y] for y in (57, 69, 80, 90, 101)]
+    tied = [(m, G_[0][0]) for m in G_[0]]
+    for j, g in enumerate(G_[1:]):
+        for a, b in ((0, 3),) + (((1, 2), (4, 5)) if j % 2 else ((3, 4), (1, 5))): bridge(at(g[a]), at(g[b]), 2.4); tied.append((g[a], g[b]))
+    for a, b in ((G_[0][1], G_[1][1]), (G_[1][4], G_[2][4]), (G_[2][1], G_[3][1]), (G_[3][5], G_[4][5]), (G_[1][2], G_[2][2]), (G_[3][2], G_[4][2])):                    # ladders of ledges round the wall, from level to level
+        tied.append((a, b)); n = 26; d = ((b[1] - a[1] + np.pi) % (2 * np.pi)) - np.pi
+        for i in range(n + 1):
+            t = i / n; an = a[1] + d * t; f = int(round(a[2] + (b[2] - a[2]) * t))
+            for q in (21.5, 22.5, 23.5, 24.5): u, v = HX + np.cos(an) * q, HZ + np.sin(an) * q; [put(u + e, f - 1, v + g, WOOD) for e in (0, .6) for g in (0, .6)]; [put(u + e, f + h, v + g, AIR) for e in (0, .6) for g in (0, .6) for h in (0, 1, 2)]
+            if i % 6 == 3: [put(HX + np.cos(an) * 22, h, HZ + np.sin(an) * 22, C.LOG, 0, (AIR,)) for h in range(f - 7, f - 1)]
+    # ---- the rooms
+    for y in (28, 42, 60, 74, 88, 102):
+        for _ in range(900):
+            p = (r.uniform(17, 215), y + r.integers(-3, 4), r.uniform(17, 215))
+            if far_from(p, 9) and all(np.hypot(p[0] - q[0], p[2] - q[2]) > 30 or abs(p[1] - q[1]) > 11 and np.hypot(p[0] - q[0], p[2] - q[2]) > 12 for q in nodes): nodes.append(p)
+    n0 = len(nodes); size = [(r.uniform(6, 11), r.uniform(4.5, 7), r.uniform(6, 11)) for _ in nodes]
+    for (x, y, z), (a, b, e) in zip(nodes, size): s.hollow(x, y + b * .45, z, a, b, e, .34, y)
+    gate = [(PX, PF, 41), (PX, PF, 147)]; hole = (PX + 31, PF, 97); s.hollow(PX + 31, PF + 2, 97, 5, 3.6, 6, .3, PF); allp = nodes + [m[0] for m in mouth] + gate + [hole]; N = len(allp); s.rooms = nodes
+    near = sorted((np.hypot(allp[a][0] - allp[b][0], allp[a][2] - allp[b][2]) + abs(allp[a][1] - allp[b][1]) * .8, a, b) for a in range(N) for b in range(a) if not (n0 <= a < n0 + len(mouth) and n0 <= b < n0 + len(mouth)) and abs(allp[a][1] - allp[b][1]) < .62 * np.hypot(allp[a][0] - allp[b][0], allp[a][2] - allp[b][2]))
+    root = list(range(N)); deg = [0] * N
+    def find(a):
+        while root[a] != a: a = root[a]
+        return a
+    for a, b in tied: root[find(n0 + mouth.index(a))] = find(n0 + mouth.index(b))                     # what bridges and ledges join already
+    cnt = 0
+    for d, a, b in near:
+        if d > 78: break
+        fresh = find(a) != find(b); extra = d < 46 and deg[a] < 3 and deg[b] < 3 and r.random() < .55 and N - 1 not in (a, b)
+        if (fresh or extra) and burrow(allp[a], allp[b], r.uniform(2.1, 3.0)): root[find(a)] = find(b); deg[a] += 1; deg[b] += 1; cnt += 1
+    for a in range(n0):                                                                           # no room hangs on one thread
+        for d, u, v in near:
+            if deg[a] > 1 or d > 60: break
+            if a in (u, v) and N - 1 not in (u, v) and burrow(allp[u], allp[v], 2.4): deg[u] += 1; deg[v] += 1; cnt += 1
+    blind = 0
+    for i in r.permutation(n0)[:26]:                                                              # and holes that lead nowhere
+        a = r.uniform(0, 6.28); L = r.uniform(15, 26); p = nodes[i]; q = (p[0] + np.cos(a) * L, p[1] + r.integers(-5, 6), p[2] + np.sin(a) * L)
+        if 12 < q[0] < 220 and 12 < q[2] < 220 and far_from(q, 2) and burrow(p, q, 1.9, 1, False): blind += 1; s.hollow(q[0], q[1] + 1.5, q[2], 3.4, 3, 3.4, .3, q[1])
+    k = np.zeros_like(M, bool); k[:, :-1] = np.isin(M[:, :-1], (ROCK,)) & (M[:, 1:] == AIR); k &= s.n > .5; M[k] = MOSS                                   # soft earth on the floors
+    # ---- what the rooms are for
+    def shroom(x, y, z, h, w, m=CAP):
+        [put(x, y + i, z, STEM) for i in range(h)]; disk(x, z, w, y + h, y + h, m, 'o'); disk(x, z, w - 1, y + h + 1, y + h + 1, m, 'o'); disk(x, z, w, y + h - 1, y + h - 1, m, 'o', w - 1.2); put(x + 1, y + h - 1, z, GLOW)
+    def cask(x, y, z): [put(x + e, y, z + g, CASK, 0, (AIR,)) for e in (0, 1) for g in (0, 1)]; put(x, y + 1, z, CASK, 0, (AIR,))
+    def heap(x, y, z, e, m): [disk(x, z, e * (1 - v / (e * .7 + 1)) ** .8 + r.uniform(-.3, .3), y + v, y + v, m) for v in range(int(e * .7) + 1)]
+    kinds = {}
+    for i, ((x, y, z), (a, b, e)) in enumerate(zip(nodes, size)):
+        kind = i % 6; kinds.setdefault(kind, []).append((x, y, z)); ring = lambda q, n, o=.3: [(x + np.cos(o + 2 * np.pi * j / n) * a * q, z + np.sin(o + 2 * np.pi * j / n) * e * q) for j in range(n)]; free = lambda u, v: M[int(u), int(y), int(v)] == AIR and M[int(u), int(y) - 1, int(v)] != AIR
+        if kind == 0: [shroom(u, y, v, int(r.integers(2, 5)), r.uniform(1, 2.1)) for j, (u, v) in enumerate(ring(.72, 6)) if free(u, v)]
+        elif kind == 1: [cask(u, y, v) for u, v in ring(.75, 7) if free(u, v)]
+        elif kind == 2: [(box(u - 1, u, y, y, v - 1, v + 1, HAY), put(u, y, v + 1, RAG)) for u, v in ring(.68, 5) if free(u, v)]
+        elif kind == 3: [heap(u, y, v, r.uniform(1.2, 2.6), BONE) for u, v in ring(.7, 4) if free(u, v)]
+        elif kind == 4: [heap(u, y, v, r.uniform(1.2, 2.4), CRACK) for u, v in ring(.72, 5) if free(u, v)]; [put(x + j, y, z, IRON, PANZ, (AIR,)) for j in ()]
+        else: disk(x, z, 2, y - 1, y - 1, HOT); [put(x + u, y, z + v, CRACK, SLAB) for u, v in ((-3, 0), (3, 0), (0, -3), (0, 3), (2, 2), (-2, 2), (2, -2), (-2, -2))]
+        h = next((v for v in range(int(y) + 2, int(y) + 16) if M[int(x), v, int(z)] != AIR), 0)
+        if h > y + 5: [put(x, v, z, CHAIN, LINK) for v in range(int(y) + 5, h)]; put(x, y + 4, z, LAMP, LANT)
+    # ---- the prison
+    s.hollow(PX, PF + 15, (P0 + P1) / 2, 12, 21, 47, .24, PF); box(PX - 12, PX + 12, PF, PF + 27, P0, P1, AIR); box(PX - 22, PX + 22, PF - 1, PF - 1, P0, P1, FLOOR); cells = []
+    for q in (-1, 1):
+        X_ = lambda a, b: (min(PX + q * a, PX + q * b), max(PX + q * a, PX + q * b))
+        box(*X_(13, 22), PF, PF + 28, P0, P1, WALL)
+        for t in range(3):
+            F = PF + 9 * t
+            if t: box(*X_(9, 13), F - 1, F - 1, P0, P1, FLOOR); [put(PX + q * 9, F, z, IRON, PANZ) for z in range(P0, P1 + 1)]; [(put(PX + q * 9, F + v, z, TRIM) for v in (0, 1)) for z in ()]
+            for i, z in enumerate(range(P0 + 2, P1 - 6, 8)):
+                box(*X_(13, 20), F, F + 4, z, z + 6, AIR); [put(PX + q * 13, F + v, z + w, IRON, PANZ) for v in range(5) for w in range(7)]; box(*X_(14, 20), F - 1, F - 1, z, z + 6, MOSS if (i * 7 + t) % 5 == 0 else FLOOR); [box(*X_(13, 13), F, F + 5, w, w, TRIM) for w in (z - 1, z + 7)]; box(*X_(13, 13), F + 5, F + 5, z, z + 6, C.LOG)
+                own = q == 1 and t == 0 and i == 5; opened = (i * 5 + t * 3 + (q > 0)) % 7 in (0, 3) and not own
+                if opened: box(*X_(13, 13), F, F + 2, z + 2, z + 4, AIR); [put(PX + q * 12 - 0, F + v, z + 1, IRON, PANX) for v in range(3)] if t == 0 else None
+                box(*X_(18, 20), F, F, z, z + 1, HAY); put(PX + q * 19, F, z + 1, RAG); [put(PX + q * 20, F + v, z + 4, CHAIN, LINK) for v in (2, 3, 4)]
+                if (i + t) % 3 == 0: put(PX + q * 17, F, z + 5, BONE); put(PX + q * 18, F, z + 5, BONE, SLAB)
+                if (i * 3 + t + (q > 0)) % 4 == 0 or own: put(PX + q * 16, F + 4, z + 3, LAMP, LANT)
+                if own: s.start = (PX + 16, F, z + 3); box(*X_(20, 31), F, F + 2, z + 2, z + 4, AIR); box(*X_(20, 31), F - 1, F - 1, z + 2, z + 4, MOSS); heap(PX + 18, F, z + 6, 1.6, CRACK)
+                cells.append(z)
+        for z in range(P0 + 1, P1, 8):                                                             # piers and brackets
+            box(*X_(12, 12), PF, PF + 27, z, z, TRIM); [put(PX + q * 11, PF + 9 * t - 2, z, TRIM) for t in (1, 2)]; [put(PX + q * 10, PF + 9 * t - 2, z, TRIM) for t in (1, 2)]; [(put(PX + q * 10, PF + 9 * t - 3, z, LAMP, LANT) if t < 3 else put(PX + q * 11, PF + 25, z, LAMP, LANT)) for t in (1, 2, 3) if (z // 8 + t) % 2 == 0]; put(PX + q * 11, PF + 26, z, TRIM)
+            box(*X_(12, 12), PF + 9, PF + 11, z, z, AIR); box(*X_(12, 12), PF + 18, PF + 20, z, z, AIR)
+    for t, q, z in ((0, -1, P0 + 14), (1, 1, P1 - 14)):                                             # stairs from tier to tier
+        d = 1 if q < 0 else -1
+        for i in range(9):
+            for w in (6, 7, 8): box(PX + q * w, PX + q * w, PF + 9 * t + (0 if t == 0 else i - 1), PF + 9 * t + i - 1, z + d * i, z + d * i, FLOOR); put(PX + q * w, PF + 9 * t + i, z + d * i, FLOOR, SZ if d > 0 else Sz); [put(PX + q * w, PF + 9 * t + i + v, z + d * i, AIR) for v in (1, 2, 3)]
+        e = z + d * 9; box(min(PX + q * 6, PX + q * 9), max(PX + q * 6, PX + q * 9), PF + 9 * t + 8, PF + 9 * t + 8, e if d > 0 else e - 2, e + 2 if d > 0 else e, FLOOR); box(PX + q * 9, PX + q * 9, PF + 9 * t + 9, PF + 9 * t + 9, e if d > 0 else e - 2, e + 2 if d > 0 else e, AIR)
+        if t: box(min(PX + q * 6, PX + q * 9), max(PX + q * 6, PX + q * 9), PF + 8, PF + 8, z + 1, z + 4, FLOOR); box(PX + q * 9, PX + q * 9, PF + 9, PF + 9, z + 1, z + 3, AIR)
+    for t, z in ((1, 92), (2, 72), (2, 108)):                                                      # ways across
+        F = PF + 9 * t; box(PX - 9, PX + 9, F - 1, F - 1, z - 1, z + 1, WOOD); box(PX - 9, PX + 9, F, F, z - 1, z + 1, AIR); [put(PX + u, F, z + w, C.LOG, POST) for u in range(-8, 9) for w in (-2, 2)]; [put(PX + u, F - 1, z + w, C.LOG) for u in range(-8, 9) for w in (-2, 2)]
+    for u, z, h in ((-3, 64, 13), (4, 82, 7), (-4, 102, 16), (3, 122, 11)):                           # hanging cages
+        f = PF + h; box(PX + u - 2, PX + u + 2, f, f, z - 2, z + 2, WOOD); box(PX + u - 2, PX + u + 2, f + 5, f + 5, z - 2, z + 2, C.LOG)
+        for v in range(1, 5): [put(PX + u + a, f + v, z + b, IRON, PANZ if abs(a) == 2 else PANX) for a in range(-2, 3) for b in range(-2, 3) if max(abs(a), abs(b)) == 2]
+        [put(PX + u, v, z, CHAIN, LINK, (AIR,)) for v in range(f + 6, PF + 42)]; put(PX + u, f + 1, z, BONE); put(PX + u, f + 4, z, LAMP, LANT) if h % 2 else None
+    box(PX - 3, PX + 3, PF, PF, 90, 96, CRACK); box(PX - 2, PX + 2, PF + 1, PF + 1, 91, 95, WOOD); cask(PX - 2, PF + 2, 91); put(PX + 2, PF + 2, 95, LAMP); put(PX + 1, PF + 2, 92, HOARD); s.goals['warden'] = (PX, PF, 86)      # the warden's stand, with the key
+    for z, d in ((P0 - 1, -1), (P1 + 1, 1)):                                                       # its two gates
+        for i in range(11): s.hollow(PX, PF + 3, z + d * i, 5, 6, 3, .2, PF); disk(PX, z + d * i, 3.6, PF - 1, PF - 1, FLOOR); disk(PX, z + d * i, 3, PF, PF + 4, AIR)
+        for u in range(-8, 9): [put(PX + u, PF + v, z, TRIM if not inside_arch(np.float64(u), np.float64(v), 3.6, 7) else AIR) for v in range(-1, 12)]
+        for u in range(-3, 4): [put(PX + u, PF + v, z, IRON, PANX) for v in (4, 5, 6) if inside_arch(np.float64(u), np.float64(v), 3.6, 7)]
+    # ---- down to the king's hall
+    s.hollow(BX, BF + 9, BZ, 37, 25, 37, .2, BF); disk(BX, BZ, 31, BF, BF + 14, AIR); disk(BX, BZ, 33, BF - 1, BF - 1, FLOOR)
+    for a, m in ((30, TRIM), (20, HOT), (10, TRIM)): disk(BX, BZ, a, BF - 1, BF - 1, m, 'o', a - 1.4)
+    for i in range(12): th = 2 * np.pi * i / 12; [disk(BX + np.cos(th) * q, BZ + np.sin(th) * q, .6, BF - 1, BF - 1, TRIM) for q in np.arange(10, 20, .5)]
+    down = [(HX - 8, HB, HZ - 4), (HX - 20, HB, HZ - 6), (74, 50, 82), (56, 40, 100), (54, 30, 128), (66, 21, 156), (92, BF + 1, 168), (BX, BF, 164), (BX, BF, BZ + 30)]
+    for p, q in zip(down, down[1:]):
+        p, q = np.array(p, float), np.array(q, float); L = int(np.hypot(*(q - p)[[0, 2]]) * 1.3) + 1
+        for i in range(L + 1): v = p + (q - p) * i / L; f = int(round(v[1])); s.hollow(v[0], f + 2.4, v[2], 4.2, 4.8, 4.2, .36, f); disk(v[0], v[2], 2.8, f, f + 4, AIR); disk(v[0], v[2], 3, f - 1, f - 1, STEP); (frame(v, q - p, f, 3.6, True) if i % 14 == 7 else None)
+    for v in range(0, 12): [put(BX + u, BF + v, 153, IRON if inside_arch(np.float64(u), np.float64(v), 3, 8) and v > 3 else AIR if inside_arch(np.float64(u), np.float64(v), 3, 8) else CRACK if (u * 3 + v) % 5 == 0 else WALL, PANX if inside_arch(np.float64(u), np.float64(v), 3, 8) and v > 3 else 0) for u in range(-6, 7)]
+    for i in range(8):                                                                            # timbered columns, his spoils heaped between
+        th = 2 * np.pi * (i + .5) / 8; u, v = BX + np.cos(th) * 34, BZ + np.sin(th) * 34; disk(u, v, 2.2, BF, BF + 24, WALL); disk(u, v, 3, BF, BF + 1, TRIM); disk(u, v, 2.8, BF + 9, BF + 9, C.LOG); disk(u, v, 2.8, BF + 17, BF + 17, C.LOG); put(u - np.cos(th) * 3, BF + 8, v - np.sin(th) * 3, LAMP); put(u - np.cos(th) * 3, BF + 9, v - np.sin(th) * 3, C.LOG)
+        th += np.pi / 8; u, v = BX + np.cos(th) * 35, BZ + np.sin(th) * 35
+        if abs(((th - np.pi / 2 + np.pi) % (2 * np.pi)) - np.pi) > .5: heap(u, BF, v, r.uniform(4, 6.5), HOARD if i % 2 else CASK); heap(u + 3, BF, v + 2, 3, HOARD)
+    z = BZ - 27                                                                                   # a throne built of the gates he stole
+    for i in range(5): box(BX - 13 + i * 1.5, BX + 13 - i * 1.5, BF + i, BF + i, z - 10, z - i, WALL if i % 2 else TRIM)
+    box(BX - 2, BX + 2, BF, BF + 4, z - 5, z, RAG); [box(BX - 2, BX + 2, BF + i, BF + i, z - i, z - i, RAG) for i in range(5)]; [box(BX - 2, BX + 2, BF + i + 1, BF + 4, z - i, z - i, AIR) for i in range(4)]
+    for u0, h, w, d in ((0, 27, 6, 9), (-9, 20, 4, 8), (9, 22, 4, 8)):                               # three portcullises on end
+        for a in range(-w, w + 1): [put(BX + u0 + a, BF + 5 + v, z - d, C.LOG if abs(a) == w or v % 9 == 0 or not inside_arch(np.float64(a), np.float64(v), w - 1, h - 1) else IRON, 0 if abs(a) == w or v % 9 == 0 or not inside_arch(np.float64(a), np.float64(v), w - 1, h - 1) else PANX) for v in range(h) if inside_arch(np.float64(a), np.float64(v), w, h)]
+    box(BX - 4, BX + 4, BF + 5, BF + 7, z - 8, z - 5, WOOD); box(BX - 5, BX - 4, BF + 5, BF + 10, z - 8, z - 5, C.LOG); box(BX + 4, BX + 5, BF + 5, BF + 10, z - 8, z - 5, C.LOG); box(BX - 3, BX + 3, BF + 7, BF + 7, z - 7, z - 5, RAG)
+    for a in (-5, 5): box(BX + a - 1, BX + a + 1, BF + 11, BF + 11, z - 7, z - 5, HOARD); put(BX + a, BF + 12, z - 6, LAMP)
+    for a in (-11, 11): disk(BX + a, z + 1, 1.6, BF, BF + 6, C.LOG); disk(BX + a, z + 1, 2.4, BF + 7, BF + 7, TRIM); disk(BX + a, z + 1, 1.5, BF + 8, BF + 8, GLOW)
+    for a in (-7, 7, -13, 13): [put(BX + a, v, z - 6, CHAIN, LINK, (AIR,)) for v in range(BF + 17, BF + 40)]; put(BX + a, BF + 16, z - 6, LAMP, LANT)
+    for a in range(-6, 7): put(BX + a, BF + 32 - abs(a) // 2 + (3 if a % 3 == 0 else 0), z - 9, HOARD); box(BX + a, BX + a, BF + 30 - abs(a) // 2, BF + 32 - abs(a) // 2, z - 9, z - 9, HOARD)      # and the crown over it
+    for a, g in ((-10, 3), (10, 2), (-15, 6), (16, 7)): heap(BX + a, BF, z + g, 3.6, HOARD)
+    for i in range(3): u, v = BX + (-13, 0, 13)[i], BZ + (-4, 6, -4)[i]; [put(u, y_, v, CHAIN, LINK, (AIR,)) for y_ in range(BF + 17, BF + 40)]; disk(u, v, 3, BF + 16, BF + 16, C.LOG, 'o', 1.6); [put(u + np.cos(a) * 3, BF + 17, v + np.sin(a) * 3, LAMP) for a in np.arange(0, 6.2, 1.05)]; line((u - 3, BF + 16, v), (u + 3, BF + 16, v), C.LOG); line((u, BF + 16, v - 3), (u, BF + 16, v + 3), C.LOG)
+    # ---- roots, webs, great mushrooms in the shaft
+    k = np.argwhere(np.isin(M[:, 2:], (ROCK, MOSS)) & (M[:, 1:-1] == AIR) & (M[:, :-2] == AIR))
+    for i in r.choice(len(k), 2600, False):
+        x, y, z = k[i]; y += 1; L = int(r.integers(1, 6)); q = [M[x, y - j, z] == AIR for j in range(L + 4) if y - j > 0]
+        if all(q): [put(x, y - j, z, HANG, POST) for j in range(L)]
+    for a, d, h, w in ((1.2, 17, 13, 6), (2.6, 19, 9, 4.5), (4.4, 15, 17, 7), (5.5, 20, 7, 4), (.3, 20, 10, 5)): u, v = HX + np.cos(a) * d, HZ + np.sin(a) * d; [disk(u, v, 1, HB + j, HB + j, STEM) for j in range(h)]; [disk(u, v, w * np.cos(j / 4.5 * 1.45), HB + h + j, HB + h + j, CAP) for j in range(4)]; disk(u, v, w, HB + h - 1, HB + h - 1, CAP, 'o', w - 1.4); [put(u + np.cos(b) * w * .55, HB + h - 1, v + np.sin(b) * w * .55, GLOW) for b in (0, 2.1, 4.2)]
+    s.scatter(STEM, 0, 60, (MOSS,)); far = [p for p in kinds[4] + kinds[1] + kinds[3]]; far.sort(key=lambda p: -np.hypot(p[0] - HX, p[2] - HZ)); keys = []
+    for p in far:
+        if len(keys) < 3 and all(np.hypot(p[0] - q[0], p[2] - q[2]) > 90 for q in keys): keys.append(p); disk(p[0], p[2], 1.4, p[1], p[1], TRIM); put(p[0], p[1] + 1, p[2], HOARD)
+    s.goals.update({f'key {i + 1}': (int(p[0]), int(p[1]), int(p[2])) for i, p in enumerate(keys)}); s.goals.update({'shaft': (HX - 6, HB, HZ), 'top of shaft': tuple(int(v) for v in G_[4][0][0]), 'third tier': (PX - 11, PF + 18, 100), 'king': (BX, BF, BZ)}); s.goals.update({f'room {i}': (int(p[0]), int(p[1]), int(p[2])) for i, p in enumerate(nodes)})
+    print(n0, 'rooms', cnt, 'burrows', blind, 'blind', len(set(map(find, range(N)))), 'parts')
+    s.pal = {**METAL, ROCK: ['packed_mud', ('dirt', 'm', .46, .56), ('coarse_dirt', 'm', .56, 1), ('tuff', 'n', 0, .26)], MOSS: ['coarse_dirt', ('rooted_dirt', 'n', .6, 1), ('packed_mud', 'r', 0, .2)], STEP: ['rooted_dirt', ('coarse_dirt', 'r', 0, .35), ('gravel', 'r', .92, 1)], FLOOR: ['cobbled_deepslate', ('deepslate_tiles', 'n', .5, 1), ('gravel', 'r', 0, .04)], WALL: ['stone_bricks', ('cracked_stone_bricks', 'r', 0, .22), ('mossy_stone_bricks', 'n', .64, 1), ('mud_bricks', 'n', 0, .28)], TRIM: ['polished_deepslate'], CRACK: ['cobblestone', ('mossy_cobblestone', 'r', 0, .4)], C.LOG: [('stripped_spruce_log', 'spruce_stairs', 'spruce_slab', 'spruce_fence')], WOOD: ['spruce_planks', ('dark_oak_planks', 'r', 0, .25)], HAY: ['hay_block'], RAG: ['red_terracotta'], HOARD: ['gold_block', ('raw_gold_block', 'r', 0, .55)], CAP: ['brown_mushroom_block'], STEM: ['mushroom_stem'], CASK: ['barrel'], GLOW: ['shroomlight'], HOT: ['red_terracotta', ('magma_block', 'r', 0, .12)], HANG: [('dark_oak_planks', 'dark_oak_stairs', 'dark_oak_slab', 'dark_oak_fence')]}; return s
+DENS = dict(pyramid=pyramid, clockwork=clockwork, fleet=fleet, forge=forge, sunken=sunken, spider=spider, aurora=aurora, warren=warren)
 if __name__ == '__main__':
     for n in sys.argv[2:] or DENS: DENS[n]().save(f'{sys.argv[1]}/{n}.npz')
