@@ -40,7 +40,7 @@ class Expr:                                   # the arithmetic of "source_proper
         while s.pk() in ("*", "/"):
             o = s.nx(); w = s.un()
             if isinstance(v, str) and v.startswith("%."): v = str(w).encode()[:int(re.findall(r"\d+", v)[0])].decode(errors="ignore")
-            else: v = v * w if o == "*" else v / w
+            else: v, w = (float(q or 0) if isinstance(q, str) else q for q in (v, w)); v = v * w if o == "*" else v / w
         return v
     def un(s):
         t = s.nx()
@@ -238,7 +238,10 @@ class View:
         for k in ks:
             kw, kh = s.measure(k, w, h); fr = s.A[k.V("anchor_from", "center")]; to = s.A[k.V("anchor_to", "center")]; o = s.off(k, w, h)
             s.place(k, x + w * fr[0] - kw * to[0] + o[0], y + h * fr[1] - kh * to[1] + o[1], kw, kh, layer, clip, alpha, out)
-    def off(s, n, w, h): o = n.V("offset", [0, 0]) or [0, 0]; return s.dim(o[0], 0, w, h, n), s.dim(o[1], 1, w, h, n)
+    def off(s, n, w, h):
+        o = n.V("offset", [0, 0]) or [0, 0]; x, y = s.dim(o[0], 0, w, h, n), s.dim(o[1], 1, w, h, n)
+        if n.V("use_anchored_offset"): x += float(n.env.get("#anchored_offset_value_x", 0) or 0) * w; y += float(n.env.get("#anchored_offset_value_y", 0) or 0) * h      # (a share of what it stands in)
+        return x, y
     def nine(s, im, meta, w, h):
         z = s.z; ns = meta.get("nineslice_size"); W, H = max(1, round(w * z)), max(1, round(h * z))
         if not ns: return im.resize((W, H), Image.NEAREST)

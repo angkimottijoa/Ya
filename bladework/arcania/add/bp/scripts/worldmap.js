@@ -1,5 +1,5 @@
 // The great map: the whole land painted (tools/maptiles.py), under clouds where one has not been. A tap on a mark shows what it is, with the ways to go there.
-// Each of its lines stands in a fixed place of the form (AT; tools/lineage_ui.py draws them): the ground is one sheet of 10 x 10 tiles of 128 that a finger draws about by itself, and a mark finds its spot on it by its text (<a>.. how far right, <i>.. how far down, in fives).
+// Each of its lines stands in a fixed place of the form (AT; tools/lineage_ui.py draws them): the ground is one sheet of 10 x 10 tiles of 128 that a finger draws about by itself, and a mark finds its spot on it by the figures in its text (1000 and how far right, 1000 and how far down).
 import { world, system } from "@minecraft/server";
 import { ActionFormData as Sheet } from "@minecraft/server-ui";
 import { TILES } from "./worldmap_data.js";
@@ -51,7 +51,7 @@ function marksOf(p, s) {
   const g = globalThis.__rpgNav?.get?.(p)?.goal; if (g?.pos && (g.dim ?? OVER) === OVER && !out.some((m) => Math.hypot(m.x - g.pos.x, m.z - g.pos.z) < 6 && m.rank <= 3)) put("goal", "now", g.label ?? "목적지", "길찾기 중", `${T}p_goal`, g.pos, { rank: 0, go: false });
   return out;
 }
-const bits = (x, y) => { let s = ""; x = Math.round(x / 5); y = Math.round(y / 5); for (let k = 0; k < 8; k++) if (x >> k & 1) s += `<${"abcdefgh"[k]}>`; for (let k = 0; k < 8; k++) if (y >> k & 1) s += `<${"ijklmnop"[k]}>`; return s; };
+const two = (n) => String(n).padStart(2, "0"), spot = (x, y) => `${Math.round(clamp(x, 0, 1270)) + 1000}${Math.round(clamp(y, 0, 1270)) + 1000}`;      // (always four figures each: the window reads them by their place)
 /** the form for what is looked at now -> { lines: [text, picture] by place, acts: place -> what a tap does (true: look again) } */
 export function draw(p, s) {
   const B = SIZE[s.lv], b = read(p), lo = 5, hi = N[s.lv] - 5, cx = clamp(s.sel ? Math.floor((s.x - O) / B + .23) : Math.round((s.x - O) / B), lo, hi), cz = clamp(s.sel ? Math.ceil((s.z - O) / B - .23) : Math.round((s.z - O) / B), lo, hi), x0 = cx - NX / 2, z0 = cz - NZ / 2, U = U1 / B, px = (x) => (x - O) * U - x0 * U1, pz = (z) => (z - O) * U - z0 * U1, EDGE = U1 * NX - 14;      // (what is chosen: a little up and to the right, clear of its card)
@@ -59,7 +59,7 @@ export function draw(p, s) {
   const eye = new Map(), corner = (i, j) => { const k = i * 64 + j; let v = eye.get(k); if (v === undefined) eye.set(k, v = seen(b, s.lv, i, j)); return v; };
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const X = x0 + i, Z = z0 + j, n = j * NX + i, m = (corner(X, Z) ? 0 : 1) | (corner(X + 1, Z) ? 0 : 2) | (corner(X, Z + 1) ? 0 : 4) | (corner(X + 1, Z + 1) ? 0 : 8);
-    if (m !== 15 && TILES[s.lv].has(`${X}_${Z}`)) put(AT.tiles + n, "[T]", `${T}${s.lv}_${X}_${Z}`); if (m) put(AT.clouds + n, "[T]", `${T}f${m}_${(X + 10) % 10}_${(Z + 8) % 8}`);
+    const at = `${two(X)}_${two(Z)}`; put(AT.tiles + n, "[T]", m !== 15 && TILES[s.lv].has(at) ? `${T}${s.lv}_${at}` : `${T}9_00_00`); put(AT.clouds + n, "[T]", m ? `${T}f${m}_${(X + 10) % 10}_${(Z + 8) % 8}` : `${T}f0`);
   }
   // the marks: those too near one another stand as one
   const list = marksOf(p, s), pick = list.find((m) => m.id === s.sel) ?? null; if (!pick) s.sel = null; let groups = [];
@@ -70,12 +70,12 @@ export function draw(p, s) {
   } if (groups.length <= PINS || near0 > 90) break; }
   const mid = (g) => g.all[0] === pick || g.all[0].kind === "goal" ? -1 : Math.hypot(g.u - 640, g.v - 640);
   groups.sort((a, c) => mid(a) - mid(c)).slice(0, PINS).forEach((g, k) => {
-    const m = g.all[0], many = g.all.length > 1 && s.lv < 2 && m !== pick; put(AT.pins + k, `[P]${m === pick ? "[ON]" : ""}${bits(g.u - 12, g.v - 12)}`, many ? `${T}p_n${Math.min(10, g.all.length)}` : m.pic, () => {
+    const m = g.all[0], many = g.all.length > 1 && s.lv < 2 && m !== pick; put(AT.pins + k, `[P]${spot(g.u - 12, g.v - 12)}${m === pick ? "[ON]" : ""}`, many ? `${T}p_n${Math.min(10, g.all.length)}` : m.pic, () => {
       if (many) { s.x = g.all.reduce((a, q) => a + q.x, 0) / g.all.length; s.z = g.all.reduce((a, q) => a + q.z, 0) / g.all.length; s.lv++; s.sel = null; return true; }
       const i = g.all.findIndex((q) => q.id === s.sel), t = g.all[(i + 1) % g.all.length]; s.sel = t.id; s.x = t.x; s.z = t.z; return true;      // (several on one spot: a tap goes on to the next)
     });
   });
-  if (p.dimension.id === OVER) { const u = px(p.location.x), v = pz(p.location.z); if (u > 14 && v > 14 && u < EDGE && v < EDGE) put(AT.you, `[P]${bits(u - 12, v - 12)}`, `${T}p_me${Math.round((((p.getRotation().y + 180) % 360 + 360) % 360) / 22.5) % 16}`); }
+  if (p.dimension.id === OVER) { const u = px(p.location.x), v = pz(p.location.z); if (u > 14 && v > 14 && u < EDGE && v < EDGE) put(AT.you, `[P]${spot(u - 12, v - 12)}`, `${T}p_me${Math.round((((p.getRotation().y + 180) % 360 + 360) % 360) / 22.5) % 16}`); }
   // what stands around it
   put(AT.close, "[CLOSE]", null, () => false); if (s.back) put(AT.back, "[BACK]", null, () => { s.back(); return false; });
   (s.boss ? BTABS : TABS).forEach(([id, name], k) => put(AT.tabs + k, `[M]${s.on.has(id) ? "[ON]" : ""}${name}`, T + (s.boss ? (id === "won" ? "p_flag" : "p_quest") : `p_${id}`), () => { s.on.has(id) ? s.on.delete(id) : s.on.add(id); return true; }));

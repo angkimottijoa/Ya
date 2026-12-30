@@ -2,7 +2,7 @@
 so every menu of the add-on - the player's, the shops', the maker's tools - goes through ONE window here instead of the seven that were all built each time a form opened.
   Always in the same place: the bar on top (back at its left, the purses and X at its right), under it the sheets: tabs and the list on the left one, what is chosen on the right one with its buttons at the bottom."""
 import json, os, re, shutil
-import lineage_ui_art as art, lineage_ui_icons as icons
+import lineage_ui_art as art, lineage_ui_icons as icons, minimap_paint
 T = "textures/ui/bwl/"; COLL = "form_buttons"
 RS = [f"[R{k}]" for k in range(0, 6)]
 QS = ["[Q0]", "[Q1]", "[Q2]", "[Q3]", "[Q4]", "[QF]", "[QE]", "[QG]"]
@@ -32,8 +32,27 @@ def icon(sz, a="center", x=0, y=0, layer=5):
 def button(rest, hot, down=None, layer=2, **k):              # only its ground changes with the finger: the words and the picture stand once, beside it (three times over is what made windows slow to open)
     blank = {"type": "panel", "size": ["100%", "100%"]}; g = lambda t: pic(t, ["100%", "100%"], layer=0) if t else dict(blank)
     return {"$pressed_button_name": "button.form_button_click", "prevent_touch_input": True, "size": ["100%", "100%"], "focus_enabled": True, "sound_name": "random.click", "sound_volume": .5, "layer": layer,
-            "bindings": [{"binding_type": "collection_details", "binding_collection_name": COLL}], "controls": [{"default": g(rest)}, {"hover": g(hot)}, {"pressed": g(down or hot)}], **k}
-def entry(mark, size, kids, **k): return {"type": "panel", "size": size, "bindings": when(mark), "controls": kids, **k}
+            "bindings": [{"binding_type": "collection_details", "binding_collection_name": COLL}], **({} if down else {"pressed_control": "hover"}), "controls": [{"default": g(rest)}, {"hover": g(hot)}, *([{"pressed": g(down)}] if down else [])], **k}
+def loose(size, kids):                                   # {"in": a panel a little smaller than what holds it}: what is in it stands without it, a control less for every line of every list
+    if len(kids) != 1 or list(kids[0]) != ["in"]: return kids
+    b = kids[0]["in"]; a = b["anchor_from"]; mid = a == "center"; cut = []
+    if set(b) - {"type", "size", "anchor_from", "anchor_to", "offset", "layer", "controls"} or b["offset"] != [0, 0] or a not in ("center", "top_left"): return kids
+    for out, i in zip(size, b["size"]):
+        m = re.fullmatch(r"100% - (\d+)px", str(i)); g = int(m[1]) if m else 0 if i == "100%" else out - i if isinstance(out, (int, float)) and isinstance(i, (int, float)) else None
+        if g is None: return kids
+        cut.append(g)
+    def less(v, g):
+        if not g or not isinstance(v, str) or "%" not in v or v.endswith("%c"): return v
+        m = re.fullmatch(r"100%(?: ([+-]) (\d+)px)?", v); assert m, v
+        n = (int(m[2]) * (1 if m[1] == "+" else -1) if m[1] else 0) - g; return "100%" if not n else f"100% {'+' if n > 0 else '-'} {abs(n)}px"
+    done = []
+    for c in b["controls"]:
+        for k, v in c.items():
+            v = dict(v); h = v.get("anchor_from", "center"); v["size"] = [less(q, g) for q, g in zip(v["size"], cut)]
+            if "max_size" in v: v["max_size"] = [less(q, g) for q, g in zip(v["max_size"], cut)]
+            o = v.get("offset", [0, 0]); far = [2 if "right" in h else 0 if "left" in h else 1, 2 if "bottom" in h else 0 if "top" in h else 1]; v.update({"anchor_from": h, "anchor_to": v.get("anchor_to", h), "offset": [q + g * ((1 - n) / 2 if mid else -n / 2) for q, g, n in zip(o, cut, far)]}); done.append({k: v})
+    return done
+def entry(mark, size, kids, **k): return {"type": "panel", "size": size, "bindings": when(mark), "controls": loose(size, kids), **k}
 def each(ref, size, orient="vertical", **k):
     return {"type": "stack_panel", "orientation": orient, "size": size, "collection_name": COLL, "factory": {"name": "buttons", "control_ids": {"button": "@rpg_form." + ref}}, "bindings": [{"binding_name": "#form_button_contents", "binding_name_override": "#collection_length"}], **k}
 def places():                                            # the table the scripts lay a form out by (uikit.js PLACE)
@@ -150,7 +169,7 @@ def build_form():
         {"says": {**fixed("say", ["44%", "100%c"], mark="[I]", n=5, **at("bottom_right", -4, "-33% - 14px"), layer=4), "bindings": short, "anims": slide("in_say", [10, "-33% - 14px"], [-4, "-33% - 14px"], .18)}}, {"many": panel(["44%", "67% - 46px"], [{"s_saylist@common.scrolling_panel": scroll("saylist")}], "bottom_right", -4, "-33% - 14px", 4, bindings=long)}])}]}
     # -- any other form of the add-on (its title has no [RPG:): one sheet
     d["told"] = {"type": "panel", "size": ["100%", "100%c + 4px"], "bindings": when("[W"), "controls": [{f"t{k}": {**label(["100% - 4px", "default"], sc, col, a="top_left", x=2, y=0), "bindings": [TXT, view(f"(#form_button_text - '[W{k}]')", "#display"), view(has(f"[W{k}]"))]}} for k, sc, col in ((1, 1.2, WARN), (2, 1.05, INK), (3, .95, SOFT))]}
-    d["line"] = {"type": "panel", "size": ["100%", 32], "bindings": [TXT, view(f"({hasnt('[-]')} and not (#form_button_text = ''))")], "controls": [{"in": panel(["100%", 30], [{"b@common.button": button("row", "row_hot", "row_on")}, {"icon": icon(16, "left_middle", 7)}, {"name": label(["100% - 36px", "default"], .95, x=28, max_size=["100% - 36px", 29])}])}]}
+    d["line"] = {"type": "panel", "size": ["100%", 32], "bindings": [TXT, view(f"({hasnt('[-]')} and not (#form_button_text = ''))")], "controls": loose(["100%", 32], [{"in": panel(["100%", 30], [{"b@common.button": button("row", "row_hot", "row_on")}, {"icon": icon(16, "left_middle", 7)}, {"name": label(["100% - 36px", "default"], .95, x=28, max_size=["100% - 36px", 29])}])}])}
     d["column"] = {"type": "stack_panel", "orientation": "vertical", "size": ["100%", "100%c"], **at("top_left"), "controls": [{"p": fixed("told", ["100%", "100%c"], mark="[RAWW]")}, {"gap": {"type": "panel", "size": ["100%", 4]}}, {"all": fixed("line", ["100%", "100%c"], mark="[RAW]")}]}
     d["other"] = {"type": "panel", "size": full, "bindings": [TITLE, view(hasnt("[RPG:", t))], "controls": [ground, {"win": {"type": "panel", "size": ["80%", "100% - 10px"], "max_size": [340, 340], **at("center"), "layer": 1, "anims": slide("in_win", [0, 8], [0, 0]), "controls": [{"bar": pic("bar", ["100%", 26], "top_left", layer=3, controls=[{"lit": pic("bar_lit", ["70%", 23], "top_left", 1, 1, layer=1)},
         {"title": {**words("#title_text", 1.25, CREAM), **at("left_middle", 32, 0), "bindings": [TITLE]}}, {"mark": pic("textures/ui/rpg/icons/map", [16, 16], "left_middle", 8, -1, layer=2)}, {"back": fixed("back", [26, 24], mark="[CLOSE]", **at("left_middle", 2, -1), layer=6)}, {"x@rpg_form.exit": {**at("right_middle", -2, -1), "layer": 6}}])}, {"page": board(["100%", "100% - 29px"], [{"s_column@common.scrolling_panel": scroll("column", ("100% - 14px", "100% - 12px"), "top_left", 7, 6, 3)}], "bottom_left")}]}}]}
@@ -178,10 +197,12 @@ def land(t):                                             # the great map: arcani
     one = lambda ref, i, size, a="top_left", x=0, y=0, layer=2: {"type": "stack_panel", "orientation": "vertical", "size": size, **at(a, x, y), "layer": layer, "collection_name": COLL, "controls": [{f"p@rpg_form.{ref}": {"collection_index": i, "size": full}}]}
     raw = lambda size, scale, col, al="left", a="top_left", x=0, y=0, cut=(), **k: {**label(size, scale, col, al, a, x, y, **k), "bindings": [TXT, view(minus("#form_button_text", cut), "#display")]}
     tap = lambda a="u_d", b="u_dh", c="u_r": {"btn@common.button": button(B + a, B + b, B + c)}; shut = lambda: {"shut@common.button": {"$pressed_button_name": "button.bw_none", "prevent_touch_input": True, "size": full, "layer": 0}}
-    d = {"m_tile": {"type": "panel", "size": [128, 128], "controls": [{"i": {**icon(128), "keep_ratio": False}}]}}
+    d = {"m_tile": {**icon(128, "top_left"), "keep_ratio": False, "bindings": icon(128)["bindings"][:2]}}      # (always there: a tile that is not seen would let the rest of its row move up. So each has a picture, open sea or a clear sky)
     sheet = lambda i0, layer: {"type": "stack_panel", "orientation": "vertical", "size": [1280, 1280], **at("center"), "layer": layer, "controls": [{f"r{r}": {"type": "stack_panel", "orientation": "horizontal", "size": [1280, 128], "collection_name": COLL, "controls": [{f"c{c}@rpg_form.m_tile": {"collection_index": i0 + r * 10 + c}} for c in range(10)]}} for r in range(10)]}
-    room = lambda m, size: {"type": "panel", "size": size, "bindings": when(m)}
-    spot = lambda face: {"type": "stack_panel", "orientation": "vertical", "size": [1280, 1280], "bindings": when("[P]"), "controls": [*[{f"y{k}": room(f"<{m}>", [5, 5 << k])} for k, m in enumerate("ijklmnop")], {"row": {"type": "stack_panel", "orientation": "horizontal", "size": [1280, 30], "controls": [*[{f"x{k}": room(f"<{m}>", [5 << k, 5])} for k, m in enumerate("abcdefgh")], {"here": panel([24, 30], face)}]}}]}
+    fig = lambda a, b: f"((('%.{b}s' * #form_button_text) - ('%.{a}s' * #form_button_text)) * {1 / 1280:.8f})"      # ("[P]10641230": how far right and down on the sheet, 1000 and more)
+    spot = lambda kids: {"type": "panel", "size": [1280, 1280], "bindings": when("[P]"), "controls": [{"go": put(kids)}]}
+    put = lambda kids: {"type": "panel", "size": [1280, 1280], **at("top_left"), "use_anchored_offset": True, "property_bag": {"#anchored_offset_value_x": 0.0, "#anchored_offset_value_y": 0.0, "#size_binding_x": 1.0, "#size_binding_y": 1.0},
+        "bindings": [TXT, view(f"({fig(3, 7)} - {1000 / 1280})", "#anchored_offset_value_x"), view(f"({fig(7, 11)} - {1000 / 1280})", "#anchored_offset_value_y")], "controls": [{"here": panel([24, 30], kids)}]}
     d["m_pin"] = spot([{"btn@common.button": button("", "")}, {"ring": flat("p_sel", [30, 30], "top_middle", 0, -3, 2, bindings=when("[ON]"))}, {"i": {**icon(24, "top_left"), "size": [24, 30], "keep_ratio": False}}]); d["m_you"] = spot([{"i": {**icon(24, "top_left"), "keep_ratio": False}}])
     pin = lambda ref, i, layer: {"type": "stack_panel", "orientation": "vertical", "size": [1280, 1280], **at("center"), "layer": layer, "collection_name": COLL, "controls": [{f"p@rpg_form.{ref}": {"collection_index": i}}]}
     d["m_tab"] = {"type": "panel", "size": full, "bindings": [TXT, some], "controls": [{"off": panel(full, [tap()], bindings=unless("[ON]"))}, {"on": panel(full, [tap("u_b", "u_dh")], bindings=when("[ON]"))}, {"u": flat("u_g", ["100%", 1], "bottom_middle", layer=4, bindings=when("[ON]"))}, {"i": icon(12, "top_middle", 0, 1)}, {"t": raw(["100%", 8], .75, CREAM, "center", "bottom_middle", 0, -2, ("[M]", "[ON]"))}]}
@@ -265,6 +286,7 @@ def build(rp):                                              # rp: the unpacked r
     json.dump(build_form(), open(os.path.join(rp, "ui/rpg_form.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     f = os.path.join(rp, "ui/_ui_defs.json"); d = json.load(open(f)); d["ui_defs"] = [u for u in d["ui_defs"] if u != "ui/rpg_forge.json"]; json.dump(d, open(f, "w")); g = os.path.join(rp, "ui/rpg_forge.json"); os.path.exists(g) and os.remove(g)
     great_map(os.path.join(rp, "ui/mm_ui/world.json"))
+    minimap_paint.screen(rp)      # (the small map: painted as the great one)
     f = os.path.join(rp, "ui/mm_ui/map.json"); d = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(f, encoding="utf-8").read())); t = d["root"]["controls"][0]["travel"]; assert t["size"] == ["100% - 129px", "100% - 143px"]
     t.update({"size": "$bw_travel", "$bw_travel|default": ["100% - 107px", "100% - 143px"], "variables": [{"requires": "$pocket_edition", "$bw_travel": ["106.3% - 8.8%y - 97px", "100% - 143px"]}]}); json.dump(d, open(f, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))      # the map, to the right edge
     import lineage_inv; lineage_inv.write(rp)      # (the game's own inventory)

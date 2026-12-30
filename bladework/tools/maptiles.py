@@ -1,5 +1,6 @@
 """The great map's pictures: python3 tools/maptiles.py <top.npz of worldtop.py> <resource pack>
   arcania/add/rp/textures/bwm/<level>_<x>_<z>.png   the map cut in tiles of 192 dots (0: 768 blocks a tile, 1: 384, 2: 192), from (-3840, -3840)
+  .../bwm/<8|7>_<x>_<z>.png   tiles of level 2 and 1 again, without the regions' names, where there are any (for the small map on the screen);   9_00_00.png   open sea
   .../bwm/f<1-15>_<x>_<z>.png   the clouds over what one has not seen: by the corners of the tile that are hidden, and its place in a sheet of 10 x 8 tiles;   .../bwm/p_*.png   what is marked on it
   arcania/add/bp/scripts/worldmap_data.js: which tiles there are (the rest is open sea)"""
 import json, math, os, shutil, sys
@@ -17,19 +18,20 @@ def world(path):                                          # the world on a sheet
         west, east = o[x0 - w:x0, z0:z1][::-1], o[x1:x1 + w, z0:z1][::-1]; r = np.random.default_rng(5); wave = np.asarray(Image.fromarray((r.random(12) * 90 - 45).astype("float32")[None]).resize((z1 - z0, 1), Image.BICUBIC))[0]; m = np.arange(w)[:, None] < w / 2 + wave[None] + r.integers(-3, 4, (w, z1 - z0)); o[x0:x1, z0:z1] = np.where(m, west, east); q[n] = o
     return {**q, "x0": O, "z0": O, "names": z["names"]}
 def cut(args):
-    lv, path, rp = args; k = KS[lv]; im, _ = paint(world(path), rp, k); d = ImageDraw.Draw(im); f = ImageFont.truetype(FONT, 16); W = json.load(open(os.path.join(HERE, "tools/waystones.json"), encoding="utf-8")); used = []
+    lv, path, rp = args; k = KS[lv]; im, _ = paint(world(path), rp, k); bare = np.asarray(im).copy(); d = ImageDraw.Draw(im); f = ImageFont.truetype(FONT, 16); W = json.load(open(os.path.join(HERE, "tools/waystones.json"), encoding="utf-8")); used = []
     for n in TOWNS:
         p = [w["pos"] for w in W if w["region"] == n]; x, y = (np.mean([a[0] for a in p]) - O) / k, (np.min([a[2] for a in p]) - O) / k - (22, 34, 60)[lv] if lv else (np.mean([a[2] for a in p]) - O) / k - 22; w = len(n) * 8 + 8; b = (x - w, y - 11, x + w, y + 11)
         if any(b[0] < u[2] and b[2] > u[0] and b[1] < u[3] and b[3] > u[1] for u in used): continue
         used.append(b); d.text((round(x), round(y)), n, font=f, fill=(240, 230, 208), anchor="mm", stroke_width=2, stroke_fill=(44, 36, 32))
-    sea = None; got = []; n = im.size[0] // TP; a = np.asarray(im); seen = {}
+    sea = None; got, clean = [], []; n = im.size[0] // TP; a = np.asarray(im); seen = {}
     for x in range(n):
         for z in range(n):
             t = a[z * TP:z * TP + TP, x * TP:x * TP + TP]
             if t.std((0, 1)).max() < 2.6: sea = t if sea is None else sea; continue
-            Image.fromarray(t).quantize(64 if lv else 112, method=Image.MEDIANCUT, dither=Image.NONE).save(f"{OUT}/{lv}_{x}_{z}.png", optimize=True); got.append(f"{x}_{z}")
-    if lv == 0: Image.fromarray(sea).quantize(16).save(f"{OUT}/sea.png", optimize=True)
-    return lv, got
+            put = lambda t, n: Image.fromarray(t).quantize(64 if lv else 112, method=Image.MEDIANCUT, dither=Image.NONE).save(f"{OUT}/{n}_{x:02}_{z:02}.png", optimize=True); put(t, lv); got.append(f"{x:02}_{z:02}"); u = bare[z * TP:z * TP + TP, x * TP:x * TP + TP]
+            if lv and (u != t).any(): put(u, 6 + lv); clean.append(f"{x:02}_{z:02}")
+    if lv == 0: Image.fromarray(sea).quantize(16).save(f"{OUT}/sea.png", optimize=True); shutil.copy(f"{OUT}/sea.png", f"{OUT}/9_00_00.png"); Image.new("RGBA", (8, 8)).save(f"{OUT}/f0.png")
+    return lv, got, clean
 CW, CH = 10, 8                                            # the clouds repeat only after so many tiles: wider than any screen
 def clouds():                                             # (height 0-1, light) of a sheet of clouds that closes on itself
     r = np.random.default_rng(23); W, H = CW * T, CH * T; X, Y = np.meshgrid(np.arange(W, dtype=float), np.arange(H, dtype=float))
@@ -88,6 +90,6 @@ def tall():
         if n.startswith("p_") and not n.startswith(("p_me", "p_sel")): i = Image.open(f"{OUT}/{n}"); o = Image.new("RGBA", (24, 30)); o.paste(i, (0, 0)); o.save(f"{OUT}/{n}")
 if __name__ == "__main__":
     shutil.rmtree(OUT, ignore_errors=True); os.makedirs(OUT); marks(); tall()
-    with ProcessPoolExecutor(3) as ex: j = ex.submit(mist); G = dict(ex.map(cut, [(l, *sys.argv[1:3]) for l in (2, 1, 0)])); j.result()
-    open(os.path.join(HERE, "arcania/add/bp/scripts/worldmap_data.js"), "w").write("// made by tools/maptiles.py: the tiles of the great map that are more than open sea, by level\nexport const TILES = [" + ", ".join(f'new Set("{" ".join(G[l])}".split(" "))' for l in (0, 1, 2)) + "];\n")
+    with ProcessPoolExecutor(3) as ex: j = ex.submit(mist); G = {l: (g, c) for l, g, c in ex.map(cut, [(l, *sys.argv[1:3]) for l in (2, 1, 0)])}; j.result()
+    open(os.path.join(HERE, "arcania/add/bp/scripts/worldmap_data.js"), "w").write("// made by tools/maptiles.py: the tiles of the great map that are more than open sea, by level\nexport const TILES = [" + ", ".join(f'new Set("{" ".join(G[l][0])}".split(" "))' for l in (0, 1, 2)) + "];\n// (those that carry a region's name have a second picture without it)\nexport const BARE = {" + ", ".join(f'{l}: new Set("{" ".join(G[l][1])}".split(" "))' for l in (1, 2)) + "};\n")
     print({l: len(g) for l, g in G.items()}, sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT)) // 1024, "KB", len(os.listdir(OUT)))

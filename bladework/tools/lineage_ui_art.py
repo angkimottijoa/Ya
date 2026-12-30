@@ -100,8 +100,8 @@ def held_slot():
 def map_ring():
     """The small map's rim: a dark band with one thread of gold inside it, a mark at each quarter between the four letters."""
     h, w = 114, 121; yy, xx = np.mgrid[0:h, 0:w]; r = np.hypot(xx - (w - 1) / 2, yy - (h - 1) / 2); o = none(h, w); R = 55.6; put = lambda m, c, a: o.__setitem__(m, (*(v / 255 for v in c), a))
-    put((r <= R) & (r > R - 7), COAL, .9); put((r <= R - 1) & (r > R - 5), (40, 35, 37), .9); put((r <= R - 5) & (r > R - 6), GOLD, .8)
-    for a in (45, 135, 225, 315): put(np.abs(xx - (w - 1) / 2 - (R - 3.4) * np.sin(np.radians(a))) + np.abs(yy - (h - 1) / 2 + (R - 3.4) * np.cos(np.radians(a))) <= 2.2, (246, 206, 112), 1)
+    put((r <= R) & (r > R - 8), COAL, 1); put((r <= R - 1) & (r > R - 6), (40, 35, 37), 1); put((r <= R - 6) & (r > R - 7), GOLD, .9)      # (shut: the painted map's corners end under it, minimap_paint.py)
+    for a in (45, 135, 225, 315): put(np.abs(xx - (w - 1) / 2 - (R - 3.8) * np.sin(np.radians(a))) + np.abs(yy - (h - 1) / 2 + (R - 3.8) * np.cos(np.radians(a))) <= 2.2, (246, 206, 112), 1)
     return o
 def map_square():
     o = none(114, 121); s = glass(112, 112, 0, .85); s[8:-8, 8:-8, 3] = 0; b = np.zeros((112, 112), bool); b[2:-2, 2:-2] = 1; b[7:-7, 7:-7] = 0; s[b] = (*(v / 255 for v in NIGHT), .62); o[1:113, 4:116] = s; return o

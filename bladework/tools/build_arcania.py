@@ -153,8 +153,9 @@ PATCHES = [
 from lineage_light import LIGHT
 from lineage_tick import TICK
 from lineage_ui_js import UI
+from minimap_paint import PAINT
 from lineage_arts import tell
-PATCHES += LIGHT + TICK + UI      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
+PATCHES += LIGHT + TICK + UI + PAINT      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
 
 
 def unpack(mcpack, dest):
