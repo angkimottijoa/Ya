@@ -12,7 +12,7 @@ world.scoreboard.addObjective("bw_rpg_pow");
 const p = new Player(0, 0); world.afterEvents.playerSpawn.fire({ player: p, initialSpawn: true }); tick(3);
 p.held = new ItemStack("rpg:hyeonmu_shield", 1); tick(3);
 const st = getState(p); st.mode = st.mode || 1; st.artAt = 0;
-const swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" }), key = () => system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p });
+const swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" }), key = () => (p.isSneaking = true, system.runTimeout(() => { p.isSneaking = false; }, 3));
 const by = id => (dimension.spawns ?? []).filter(e => e.typeId === "bw:" + id), reset = () => { log.length = 0; dimension.spawns = []; st.busyUntil = 0; st.hitLockUntil = 0; st.artAt = 0; };
 const walk = n => { for (let k = 0; k < n; k++) { p.location = { ...p.location, x: p.location.x + 0.2 }; tick(1); } };
 ok(classify(p)?.cls === "tortoise", "the shield's class: " + classify(p)?.cls);

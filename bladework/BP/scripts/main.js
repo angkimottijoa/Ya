@@ -193,7 +193,7 @@ system.afterEvents.scriptEventReceive.subscribe(guarded("scriptevent", ev => {
   if (ev.id === "bw:groggy" && player && !isPlayer(player) && alive(player)) { stun(player, Math.max(20, Math.min(200, parseInt(ev.message) || 80)), true); return; }   // an Arcania boss's stance broke: open to an execution
   if (!isPlayer(player)) return;
   if (ev.id === "bw:menu") openMenu(player);
-  else if (ev.id === "bw:parry") onParryKey(player, getState(player), now());                       // a guard asked for from outside (nothing sends it now: sneaking is the key)
+  else if (ev.id === "bw:parry") onParryKey(player, getState(player), now());                       // the parry button (Line Age hands on hotbar slot 8)
   else if (ev.id === "bw:view") { const st = getState(player); if (now() >= (st.cineUntil ?? 0)) homeView(player, st); }      // Line Age hands the view back after a scene or a talk: straight to the one they chose
   else if (ev.id === "bw:toggle") toggleMode(player);
   else if (ev.id === "bw:gauge") getState(player).artAt = 0;

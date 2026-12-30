@@ -2,7 +2,7 @@
 (The game's own touch buttons are measured from a player's telephone and tablet: distances from the edges.)"""
 import json, re, sys
 from PIL import Image, ImageDraw
-rp = sys.argv[1]; load = lambda f: json.loads(re.sub(r"(?m)^\s*//.*$", "", open(f"{rp}/ui/{f}", encoding="utf-8").read())); H = load("rpg_hud.json")
+rp = sys.argv[1]; load = lambda f: json.loads(re.sub(r"(?m)^\s*//.*$", "", open(f"{rp}/ui/{f}", encoding="utf-8").read())); H = load("rpg_hud.json"); PB = load("hud_screen.json")["bw_parry_panel"]
 R = {k.split("@")[0]: v for c in H["root"]["controls"] for k, v in c.items()}
 def dim(v, whole):
     if isinstance(v, (int, float)): return v
@@ -17,8 +17,8 @@ for kind, sizes in SIZES.items():
         h = min(need, dim(mh, Hh)); box = put("top_right", q["offset"], w, h, W, Hh); b = H["bag_button@common.button"]; bag = put(b["anchor_from"], b["offset"], *b["size"], W, Hh); bag = [bag[0] + 6, bag[1] + 6, bag[2] - 6, bag[3] - 6]
         t = R["rpg_target_bar"]; P = {"map": [W - 119, 4, W - 42, 80], "bag": bag, "quest": box, "target": put("top_middle", t["offset"], *t["size"], W, Hh), "bars": [W / 2 - 115 + 0, Hh - 72, W / 2 + 115, Hh - 43], "slots": [W / 2 - 90, Hh - 56 + 12, W / 2 + 90, Hh - 31]}
         if touch: low = 86 if kind == "phone" else 103; P["jump"] = [W - 70, Hh - low, W - 32, Hh - low + 35]
-        P["menu"] = [W - 193, 50, W - 159, 84]; said = []
-        for a in ("bag", "quest", "menu"):
+        P["menu"] = [W - 193, 50, W - 159, 84]; P["parry"] = put(PB["anchor_from"], PB["offset"], *PB["size"], W, Hh); said = []
+        for a in ("bag", "quest", "menu", "parry"):
             r = P[a]
             if r[0] < 0 or r[1] < 0 or r[2] > W or r[3] > Hh: said.append(f"{a} leaves the screen")
             for c in P:

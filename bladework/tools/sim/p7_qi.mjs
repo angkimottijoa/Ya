@@ -27,7 +27,7 @@ for (const [id, w] of items) {
   for (let k = 0; k < 5; k++) { st.busyUntil = 0; st.hitLockUntil = 0; const t0 = system.currentTick; swing(); tick(20); blows.push({ anim: st.cur?.move?.anim ?? "", t0, at: { ...p.location } }); }
   tick(40);
   // its weapon skill (parry button + attack): staged - the qi gathered in, broken round the swordsman, let go
-  pics.length && (pics.skill = pics.length); st.busyUntil = 0; st.hitLockUntil = 0; st.free = true; const struck = hp0 - foe.hp; foe.kill(); tick(2); system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(1);
+  pics.length && (pics.skill = pics.length); st.busyUntil = 0; st.hitLockUntil = 0; st.free = true; const struck = hp0 - foe.hp; foe.kill(); tick(2); (p.isSneaking = true, system.runTimeout(() => { p.isSneaking = false; }, 3)); tick(1);
   const t0 = system.currentTick; swing(); const anim = st.cur?.move?.anim ?? "", was = st.cur?.isSkill; tick(70); st.free = false; blows.push({ anim, t0, at: { ...p.location }, skill: true });
     const drawn = pics.slice(pics.skill ?? 0), off = drawn.filter(x => /^bw:qp_/.test(x.id)).length; tally.push([w.qi, anim, !!was, drawn.length, off]);
     ok(was && drawn.length > 20, `${id} skill ${anim}: ${drawn.length} drawn, ${off} thrown off`); most = Math.max(most, ...[...new Set(drawn.map(x => x.t))].map(t => drawn.filter(x => x.t >= t && x.t < t + 20).length));

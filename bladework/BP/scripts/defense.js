@@ -87,24 +87,25 @@ export function onJumpPress(player, st, w, t) {
 }
 
 /**
- * The controls are the old ones, with Arcania or without: sneaking raises the guard (parry at its start), sneak + attack is the
- * weapon's art, sneaking twice its sneak-twice art, sneak + jump its fall. /scriptevent bw:parry still works as one short press.
+ * The parry button (with Arcania: hotbar slot 8, a button of its own on the screen): it raises the guard for a moment, a parry at
+ * its start, and does nothing else. Sneaking is for the arts alone: sneak + attack, sneaking twice, sneak + jump.
+ * Without Arcania there is no such button, and sneaking raises the guard as well.
  */
 export function onParryKey(player, st, t) {
   if (t - st.keyAt <= 2) return;                                        // (the same press, reported twice)
-  st.keyAt = t; st.keyEdge = true; st.keyUntil = st.artKeyUntil = t + CFG.KEY_GUARD;
+  st.keyAt = t; st.keyEdge = true; st.keyUntil = t + CFG.KEY_GUARD;
 }
 /** Is the art modifier held (press + attack)? */
-export const artKey = (player, st, t = now()) => player.isSneaking || t <= st.artKeyUntil;
+export const artKey = player => player.isSneaking;
 /** An attack uses the press up: the guard comes down with the swing. */
-export function spendKey(st) { st.keyUntil = st.artKeyUntil = 0; }
+export function spendKey(st) { st.keyUntil = 0; }
 
 /** Per-tick upkeep: tap detection that needs polling, guard state, stamina regeneration. */
 export function tickDefense(player, st, w, t, pollJump) {
   const pressed = st.keyEdge;
   st.keyEdge = false;
-  const sneaking = player.isSneaking || t < st.keyUntil, art = !!(w && CLASSES[w.cls]?.art);      // (the Azure Dragon Spear, the Vermilion Bird and the White Tiger's Axe have sneak-twice arts)
-  if ((pressed || sneaking && !st.sneaking) && (st.dodge === 2 || art)) {
+  const sneaking = player.isSneaking, art = !!(w && CLASSES[w.cls]?.art);      // (the Azure Dragon Spear, the Vermilion Bird and the White Tiger's Axe have sneak-twice arts)
+  if (sneaking && !st.sneaking && (st.dodge === 2 || art)) {
     if (t - st.lastTap <= (art ? CFG.ART_TAP : CFG.DOUBLE_TAP)) {
       st.lastTap = -999;
       if (art) st.artAsked = t;                                        // sneaking twice is its art, not a dodge
@@ -127,7 +128,7 @@ export function tickDefense(player, st, w, t, pollJump) {
     if (jumping && !st.jumping) onJumpPress(player, st, w, t);
     st.jumping = jumping;
   }
-  const guarding = sneaking && !!w && CLASSES[w.cls].guard && t >= st.iframeUntil && t >= st.stunUntil;
+  const guarding = (t < st.keyUntil || sneaking && !rpgOn()) && !!w && CLASSES[w.cls].guard && t >= st.iframeUntil && t >= st.stunUntil;
   if (guarding && !st.guarding) st.guardHeld = t;
   if (guarding && (!st.guarding || pressed)) {               // (a new press while the guard is up is a new parry)
     st.guardSpam = t - (st.guardRaised ?? -999) < CFG.PARRY_SPAM;      // mashing the guard does not parry everything
@@ -229,7 +230,6 @@ export function applyVerdict(player, st, w, verdict, src, damage, t) {
   if (!alive(player) || (!w && verdict !== "just")) return;
   const { to, look } = frontal(player, src);
   st.lastCombat = t;
-  if (verdict === "parry" || verdict === "block") st.artKeyUntil = 0;      // the answer to a parry is a plain blow, not the art
   if (verdict === "just") justDodge(player, st, t, src.damagingEntity);
   else if (verdict === "evade") evaded(player, st, t);
   else if (verdict === "parry") parried(player, st, w, src, to, look, t);

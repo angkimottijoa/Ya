@@ -8,7 +8,7 @@ const warns = []; console.warn = (...a) => { warns.push(a.join(" ")); };
 world.scoreboard.addObjective("bw_rpg_pow"); const p = new Player(0, 0); world.afterEvents.playerSpawn.fire({ player: p, initialSpawn: true }); tick(3); p.held = new ItemStack("rpg:heukryong_sword", 1); tick(3);
 const st = getState(p); st.mode = st.mode || 1; st.artAt = 0;
 dimension.getBlock = q => ({ isAir: q.y >= 0, isLiquid: false, typeId: "x", location: q });
-const swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" }), key = () => system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p });
+const swing = () => world.afterEvents.playerSwingStart.fire({ player: p, swingSource: "attack" }), key = () => (p.isSneaking = true, system.runTimeout(() => { p.isSneaking = false; }, 3));
 const jump = () => { if (world.afterEvents.playerButtonInput?.fire) world.afterEvents.playerButtonInput.fire({ player: p, button: "Jump", newButtonState: "Pressed" }); else { p.isJumping = true; tick(2); p.isJumping = false; } };
 const by = id => (dimension.spawns ?? []).filter(e => e.typeId === "bw:" + id), reset = () => { log.length = 0; dimension.spawns = []; st.busyUntil = st.hitLockUntil = st.descentUntil = 0; st.artAt = 0; };
 const left = () => dimension.spawns.filter(e => e.isValid && e.typeId.startsWith("bw:")).map(e => e.typeId);

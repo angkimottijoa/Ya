@@ -199,3 +199,8 @@ system.runInterval(() => {
     (M, "shortGold(Math.round((safe(() => (loreInfo(held.typeId) ?? weaponInfo(held.typeId)).atk, 1) || 1) * heldEnhMul(p)))", "shortGold(safe(() => power(p), 1))", 1),
     (M, 'import * as KIT from "./uikit.js";\n', 'import * as KIT from "./uikit.js";\nimport { power } from "./invsheet.js";\n', 1),
 ]
+
+# v6.56: the parry button. The eighth slot is off the screen and nothing may lie in it: choosing it is the press, and the hand goes straight back to what it held
+UI += [("scripts/main.js", "const hotbarChangeSignal = world.afterEvents.playerHotbarSelectedSlotChange;\n", "const parryKey = (p) => { try { if (globalThis.__bwBridge) p.runCommand(\"scriptevent bw:parry\"); } catch {} };      // (8번 칸 = 패링 버튼)\nconst hotbarChangeSignal = world.afterEvents.playerHotbarSelectedSlotChange;\n", 1),
+       ("scripts/main.js", "    } else if (newSlotSelected === HIDDEN_SLOT) {\n      p.selectedSlotIndex = Number.isInteger(previousSlotSelected) && previousSlotSelected >= 0 && previousSlotSelected < HIDDEN_SLOT ? previousSlotSelected : (lastSlot.get(p.id) ?? 0);\n", "    } else if (newSlotSelected === HIDDEN_SLOT) {\n      p.selectedSlotIndex = Number.isInteger(previousSlotSelected) && previousSlotSelected >= 0 && previousSlotSelected < HIDDEN_SLOT ? previousSlotSelected : (lastSlot.get(p.id) ?? 0); parryKey(p);\n", 1),
+       ("scripts/main.js", "    } else if (current === HIDDEN_SLOT) {\n      p.selectedSlotIndex = lastSlot.get(p.id) ?? 0;\n", "    } else if (current === HIDDEN_SLOT) {\n      p.selectedSlotIndex = lastSlot.get(p.id) ?? 0; parryKey(p);\n", 1)]

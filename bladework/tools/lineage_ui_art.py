@@ -68,7 +68,7 @@ def hud(ui, icons):                                       # on the screen while 
     o = ring(ring(none(28, 28), GOLD, 1), (255, 236, 176), 2)
     for n in ("rpg/hud/diamond_slot_selected", "selected_hotbar_slot"): write(ui, n, o)
     for n, c, up in (("idle", WOOD, 1), ("hover", shade(WOOD, 1.22), 1), ("pressed", RED, 0)): write(ui, "rpg/hud/diamond_button_" + n, on(42, box(34, 34, c, LINE, shade(c, 1.26), shade(c, .66), 2)))
-    for n, k in (("bag", "bag"), ("menu", "settings")): write(ui, f"rpg/hud/{n}_glyph", np.asarray(icons.dots(icons.SET[k]().im), float) / 255)
+    for n, k in (("bag", "bag"), ("menu", "settings"), ("parry", "armor")): write(ui, f"rpg/hud/{n}_glyph", np.asarray(icons.dots(icons.SET[k]().im), float) / 255)
 def vanilla(ui, icons):                                   # the game's own bag, chests, furnaces: only their pictures change, never a line of how they work - so nothing of them can be lost
     s = lambda n, o, ns=None: write(ui, n, o, ns)
     for n in ("dialog_background_opaque", "dialog_background_opaque_overlap_bottom", "recipe_back_panel", "background_panel"): s(n, _board(), 4)

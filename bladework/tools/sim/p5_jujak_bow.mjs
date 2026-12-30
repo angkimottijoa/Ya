@@ -18,7 +18,7 @@ ok(w?.cls === "ember" && w.el === "ember" && w.rpg && near(w.dmg, 240 * w.k), "t
 ok(CLASSES[w.cls].art?.jujak === true, "its sneak-twice art is the Vermilion Bird");
 const foe = new Entity("minecraft:zombie", 0, 3, 200);
 const st = getState(p); st.mode = st.mode || 1; st.artAt = 0; st.hitLockUntil = 0; st.busyUntil = 0;
-system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(5); system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(1);
+(p.isSneaking = true, system.runTimeout(() => { p.isSneaking = false; }, 3)); tick(5); (p.isSneaking = true, system.runTimeout(() => { p.isSneaking = false; }, 3)); tick(1);
 tick(62);
 ok(blazing(p.id), "sneaking twice sets the Vermilion Bird burning");
 // every attack is a blow of the wings, and they grow hot; at the end they go back, and through

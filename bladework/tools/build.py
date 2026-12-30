@@ -8,8 +8,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BP, RP, DIST = (os.path.join(ROOT, d) for d in ("BP", "RP", "dist"))
-VERSION = [6, 55, 0]
-LABEL = "v6.55"            # the version players see (pack names, Codex title, file name)
+VERSION = [6, 56, 0]
+LABEL = "v6.56"            # the version players see (pack names, Codex title, file name)
 NS = uuid.UUID("5b1a6e0c-3d55-4c53-9f0e-b1adeb1ade00")
 uid = lambda s: str(uuid.uuid5(NS, s))
 
@@ -357,8 +357,8 @@ LANG.update({
  "bw.ui.m.skill": ("§lWeapon art§r (sneak + attack, every %s s):", "§l무기 기술§r (웅크리기 + 공격, %s초마다):"),
  "bw.ui.g1": ("§l§6Attacks§r\nKeep attacking to chain a combo. Each weapon class has its own chain, timing, reach and arc. Swings hit every enemy inside the arc, even if you miss the crosshair.",
               "§l§6공격§r\n연속으로 공격하면 콤보가 이어집니다. 무기 종류마다 연계, 타이밍, 사거리, 범위가 다릅니다. 조준점이 빗나가도 범위 안의 모든 적이 맞습니다."),
- "bw.ui.g2": ("§l§6Guard & Parry§r\nHold sneak to guard against attacks from the front. Sneak just before the hit lands to parry: the attacker is staggered.",
-              "§l§6가드 & 패링§r\n웅크리고 있으면 정면 공격을 막습니다. 공격이 닿기 직전에 웅크리면 패링: 공격자가 경직됩니다."),
+ "bw.ui.g2": ("§l§6Guard & Parry§r\nPress the parry button just before the hit lands: the attacker is staggered. A little too early, and the blow is only blocked. (Without Line Age: sneak.)",
+             "§l§6가드 & 패링§r\n공격이 닿기 직전에 화면의 패링 버튼을 누르면 패링: 공격자가 경직됩니다. 조금 일찍 누르면 막기만 합니다. (라인 에이지 없이 쓸 때는 웅크리기)"),
  "bw.ui.g3": ("§l§6Dodge§r\nDouble-tap jump to dodge: roll forward, step sideways or hop back depending on where you are moving. You are invulnerable for a moment.",
               "§l§6회피§r\n점프를 빠르게 두 번 누르면 회피합니다. 이동 방향에 따라 앞구르기, 좌우 스텝, 백스텝이 나갑니다. 잠깐 동안 무적입니다."),
  "bw.ui.g4": ("§l§6Weapon Arts§r\nSneak and attack to unleash the weapon's art. Wait a few seconds before the next one.",

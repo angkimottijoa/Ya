@@ -185,6 +185,9 @@ def great_map(f):
     side = lambda x, l: [{f"k{s}": key(s, mark(t), "center", x, y)} for s, t, y in l]
     d["world_map"] = {"type": "panel", "size": ["100%", "100%"], "layer": 200, "bindings": w["bindings"], "controls": [{"behind": pic("textures/ui/Black", ["100% + 200px", "100% + 120px"], layer=0, alpha=.94)}, {"sheet": sheet}, *side(-177, [(1, "▲", -92), (3, "◀", -66), (4, "▶", -40), (2, "▼", -14)]), *side(177, [(5, "＋", -92), (6, "－", -66)])]}
     json.dump(d, open(f, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+def lists(o):
+    if isinstance(o, list): yield o
+    for v in (o.values() if isinstance(o, dict) else o if isinstance(o, list) else ()): yield from lists(v)
 def build(rp):                                              # rp: the unpacked resource pack of Line Age
     shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "arcania/add/rp/textures/bwb"), os.path.join(rp, "textures/bwb"), dirs_exist_ok=True)      # (the blocks, standing: tools/blockicons.py)
     out = os.path.join(rp, T); os.path.isdir(out) and shutil.rmtree(out); art.build(out); icons.build(rp); art.vanilla(os.path.join(rp, "textures/ui"), icons)
@@ -200,6 +203,12 @@ def build(rp):                                              # rp: the unpacked r
     hs = os.path.join(rp, "ui/hud_screen.json"); m = json.loads(re.sub(r"(?m)^\s*//.*$", "", open(hs, encoding="utf-8").read())); m["rpg_menu_slot_panel"].update({**at("top_right", -155, 46), "size": [42, 42]}); m["rpg_menu_slot_collection"]["size"] = [42, 42]
     g = m["rpg_menu_style_hotbar_item"]["controls"][0]["hotbar_item_wrapper"]["controls"][0]["gui_hotbar_grid_item"]; tap = next(c for c in g["controls"] if any(k.startswith("hotbar_slot_button@") for k in c)); next(iter(tap.values()))["size"] = [38, 40]
     g["controls"] = [tap, {"face": {**json.loads(json.dumps(face)), "layer": 1}}]; f2 = g["controls"][1]["face"]["controls"]; f2[0]["icon"]["texture"] = "textures/ui/rpg/hud/menu_glyph"; f2[1] = word("메뉴")
+    # the parry button: the eighth slot's, the same way, under the jump button: beside it the bars and the quest are in the way on a telephone (choosing that slot is the press: tools/build_arcania.py)
+    p = json.loads(json.dumps({"i": m["rpg_menu_style_hotbar_item"], "c": m["rpg_menu_slot_collection"], "p": m["rpg_menu_slot_panel"]})); fp = p["i"]["controls"][0]["hotbar_item_wrapper"]["controls"][0]["gui_hotbar_grid_item"]["controls"]
+    next(iter(fp[0].values())).update({"$hotbar_select": "button.slot_8", "size": [44, 44]}); fp[1]["face"].update(size=[44, 44]); fp[1]["face"]["controls"][0]["icon"].update({"texture": "textures/ui/rpg/hud/parry_glyph", "size": [20, 20]}); fp[1]["face"]["controls"][1] = word("패링")
+    big = lambda o: [big(v) for v in (o.values() if isinstance(o, dict) else o)] and (isinstance(o, dict) and o.get("size") == [42, 42] and o.update(size=[44, 44])) if isinstance(o, (dict, list)) else None; big(p)
+    m["bw_parry_item"] = p["i"]; m["bw_parry_collection"] = {**p["c"], "controls": [{"slot_8@hud.bw_parry_item": {"collection_index": 7, "$hotbar_item_offset": [0, 0]}}]}; m["bw_parry_panel"] = {**p["p"], **at("bottom_right", -29, -3), "size": [44, 44], "controls": [{"c@hud.bw_parry_collection": {}}]}
+    put = [i.insert(k + 1, {"bw_parry@hud.bw_parry_panel": {}}) for i in lists(d) for k, v in enumerate(list(i)) if isinstance(v, dict) and any(q.startswith("menu_slot@hud.rpg_menu_slot_panel") for q in v)]; assert len(put) == 1, put
     json.dump(m, open(hs, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     q = next(c[k] for c in d["root"]["controls"] for k in c if k.startswith("rpg_quest_panel")); assert q["offset"] == [-44, 97]
     q.update({"offset": [-42, 84], "$rpg_qp_max|default": [170, "100% - 172px"], "variables": [{"requires": "$pocket_edition", "$rpg_qp_max": [150, "90% - 149px"], "$rpg_qp_w": "33%"}], "min_size": [80, 20]})

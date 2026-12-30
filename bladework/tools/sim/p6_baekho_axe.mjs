@@ -31,14 +31,14 @@ ok(foes.some(f => f.hp < 5000), "and the blows land");
 // 습격: sneak + attack
 tick(20); log.length = 0; dimension.spawns = []; drawn = []; st.busyUntil = 0; st.hitLockUntil = 0; st.artAt = 0;
 const hp0 = foes.map(f => f.hp);
-system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(1); swing(); tick(70);
+(p.isSneaking = true, system.runTimeout(() => { p.isSneaking = false; }, 3)); tick(1); swing(); tick(70);
 const tps = log.filter(l => l === `move #${p.id}`).length;
 ok(tps >= 3, "습격 puts the wielder behind each foe in turn: " + tps);
 ok(cuts().length >= 6, "raking each with a claw: " + cuts().length);
 ok(foes.every((f, i) => f.hp < hp0[i]), "and every foe is struck");
 // 천붕: sneak twice
 tick(20); log.length = 0; dimension.spawns = []; drawn = []; st.busyUntil = 0; st.hitLockUntil = 0; st.artAt = 0;
-system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(5); system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "", sourceEntity: p }); tick(1);
+(p.isSneaking = true, system.runTimeout(() => { p.isSneaking = false; }, 3)); tick(5); (p.isSneaking = true, system.runTimeout(() => { p.isSneaking = false; }, 3)); tick(1);
 tick(24);
 const by = id => dimension.spawns.filter(e => e.typeId === "bw:" + id);
 const tiger = by("tiger_art")[0];

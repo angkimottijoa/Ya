@@ -8,7 +8,7 @@ export function getState(player) {
     st = {
       stamina: CFG.STAMINA_MAX, artAt: 0, lastUse: -999,
       combo: 0, comboUntil: 0, busyUntil: 0, attackTick: -1, buffered: false, cur: null,
-      sneaking: false, lastTap: -999, guarding: false, guardStart: 0, guardHeld: 0, keyAt: -999, keyEdge: false, keyUntil: 0, artKeyUntil: 0, brokenUntil: 0, iframeUntil: 0,
+      sneaking: false, lastTap: -999, guarding: false, guardStart: 0, guardHeld: 0, keyAt: -999, keyEdge: false, keyUntil: 0, brokenUntil: 0, iframeUntil: 0,
       lastHp: undefined, flash: null, flashUntil: 0, hudWasShown: false,
       mode: readProp(player, "bw:mode", true), hud: readProp(player, "bw:hud", 1),
       dodge: Number(readProp(player, "bw:dodgeInput", 1)), cam: Number(readProp(player, "bw:cam", 0)),
