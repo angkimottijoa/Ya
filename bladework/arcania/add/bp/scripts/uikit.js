@@ -165,10 +165,12 @@ export function lay(title, lines, page = null) {
   return { out, at, page: now };
 }
 /** a form of the add-on's own windows: used as the game's ActionFormData is, the answer is the number of the line as it was given */
+// (words that begin with a figure, "2번 · 왕성 앞": the game's window counts with them instead of reading them, and draws nothing at all. A mark that is not seen goes before them)
+const word = (v) => typeof v === "string" ? v.replace(/^((?:\[[A-Z_:]+\d?\])*)(?=[\d+.\-])/, "$1§r") : v?.rawtext && typeof v.rawtext[0]?.text === "string" ? { ...v, rawtext: [{ ...v.rawtext[0], text: word(v.rawtext[0].text) }, ...v.rawtext.slice(1)] } : v;
 export class Laid {
   constructor() { this.t = ""; this.b = ""; this.l = []; }
-  title(t) { this.t = t; return this; } body(b) { this.b = b ?? ""; return this; } header() { return this; } label() { return this; } divider() { return this; }
-  button(text, icon) { this.l.push(icon ? [text, icon] : [text]); return this; }
+  title(t) { this.t = word(t); return this; } body(b) { this.b = b ?? ""; return this; } header() { return this; } label() { return this; } divider() { return this; }
+  button(text, icon) { text = word(text); this.l.push(icon ? [text, icon] : [text]); return this; }
   async show(player) {
     for (let page = null, t = this.t; ;) {
       const q = lay(t, this.l, page), f = new Sheet().title(t).body(this.b); for (const l of q.out) f.button(...l);
