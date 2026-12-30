@@ -3,19 +3,19 @@ import sys, os, ctypes, numpy as np
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 SIDE = {'smooth_stone_slab': 'smooth_stone', 'quartz_block': 'quartz_block', 'lantern': None, 'iron_chain': None, 'gold_block': 'gold_block'}
-FLAT = {'lime_stained_glass_pane': (156, 190, 140), 'green_stained_glass_pane': (84, 150, 118), 'cyan_stained_glass_pane': (66, 112, 130), 'purple_stained_glass_pane': (98, 82, 128), 'light_gray_stained_glass': (112, 134, 134), 'yellow_stained_glass': (226, 178, 74), 'light_gray_stained_glass_pane': (150, 168, 164), 'yellow_stained_glass_pane': (226, 178, 74), 'orange_stained_glass_pane': (206, 116, 44), 'light_blue_stained_glass_pane': (120, 170, 196), 'end_rod': (250, 238, 200), 'lantern': (255, 196, 110), 'iron_chain': (62, 66, 80), 'iron_bars': (92, 94, 98), 'water': (52, 92, 120)}
+FLAT = {'red_stained_glass': (196, 30, 38), 'orange_stained_glass': (226, 122, 40), 'lime_stained_glass_pane': (156, 190, 140), 'green_stained_glass_pane': (84, 150, 118), 'cyan_stained_glass_pane': (66, 112, 130), 'purple_stained_glass_pane': (98, 82, 128), 'light_gray_stained_glass': (112, 134, 134), 'yellow_stained_glass': (226, 178, 74), 'light_gray_stained_glass_pane': (150, 168, 164), 'yellow_stained_glass_pane': (226, 178, 74), 'orange_stained_glass_pane': (206, 116, 44), 'light_blue_stained_glass_pane': (120, 170, 196), 'end_rod': (250, 238, 200), 'lantern': (255, 196, 110), 'iron_chain': (62, 66, 80), 'iron_bars': (92, 94, 98), 'water': (52, 92, 120)}
 def base(n):
     b = n.split('|')[0]
     for a, c in (('_stairs', ''), ('_slab', ''), ('_wall', ''), ('_fence', '')):
         if b.endswith(a) and b != 'mangrove_roots':
-            b = b[:-len(a)]; return {'quartz': 'quartz_block', 'smooth_quartz': 'quartz_block', 'stone_brick': 'stone_bricks', 'brick': 'bricks', 'mud_brick': 'mud_bricks', 'dark_oak': 'dark_oak_planks', 'spruce': 'spruce_planks', 'tuff_brick': 'tuff_bricks', 'deepslate_brick': 'deepslate_bricks', 'deepslate_tile': 'deepslate_tiles', 'prismarine': 'prismarine'}.get(b, b)
+            b = b[:-len(a)]; return {'quartz': 'quartz_block', 'smooth_quartz': 'quartz_block', 'stone_brick': 'stone_bricks', 'brick': 'bricks', 'nether_brick': 'nether_bricks', 'mud_brick': 'mud_bricks', 'dark_oak': 'dark_oak_planks', 'spruce': 'spruce_planks', 'tuff_brick': 'tuff_bricks', 'deepslate_brick': 'deepslate_bricks', 'deepslate_tile': 'deepslate_tiles', 'prismarine': 'prismarine'}.get(b, b)
     return b
 def shape(n):
     b, s = (n.split('|') + [''])[:2]; c = [(0, 0, 0, 1, 1, 1)]
     if s in ('top', 'bottom'): return [(0, .5, 0, 1, 1, 1)] if s == 'top' else [(0, 0, 0, 1, .5, 1)]
     if 'stairs' in b:
         d, u = s[0], len(s) > 1; back = {'E': (.5, 0, 1, 1), 'W': (0, 0, .5, 1), 'S': (0, .5, 1, 1), 'N': (0, 0, 1, .5)}[d]; lo, hi = ((.5, 1), (0, .5)) if u else ((0, .5), (.5, 1)); return [(0, lo[0], 0, 1, lo[1], 1), (back[0], hi[0], back[1], back[2], hi[1], back[3])]
-    if b in ('web', 'vine') and not s: return [(0, 0, .5, 1, 1, .501), (.5, 0, 0, .501, 1, 1)]
+    if b in ('web', 'vine', 'wheat', 'carrots', 'potatoes') and not s: return [(0, 0, .5, 1, 1, .501), (.5, 0, 0, .501, 1, 1)]
     if b == 'end_rod': return [(.44, 0, .44, .56, 1, .56)]
     if s == 'post' and 'fence' in b: return [(.375, 0, .375, .625, 1, .625)]
     if s == 'post': return [(.25, 0, .25, .75, 1, .75)]
@@ -42,7 +42,7 @@ def load(npz, tex):
         idx[k] = len(T); T.append(a); return idx[k]
     inf.append([0] * 7)
     for n in names[1:]:
-        b, bs = base(n), shape(n); kind = 2 if 'glass' in b or b == 'ice' else 3 if b == 'water' else 1 if b.endswith('leaves') or b in ('iron_bars', 'vine', 'web', 'pointed_dripstone') else 0
+        b, bs = base(n), shape(n); kind = 2 if 'glass' in b or b == 'ice' else 3 if b == 'water' else 1 if b.endswith('leaves') or b in ('iron_bars', 'vine', 'web', 'pointed_dripstone', 'wheat', 'carrots', 'potatoes') else 0
         inf.append([kind, len(bx), len(bs), t(b), t(b, True), {'lantern': 15, 'end_rod': 12, 'ochre_froglight': 15, 'lava': 13, 'lime_stained_glass_pane': 8, 'green_stained_glass_pane': 7, 'cyan_stained_glass_pane': 6, 'purple_stained_glass_pane': 4, 'glowstone': 15, 'sea_lantern': 14, 'shroomlight': 14, 'verdant_froglight': 14, 'pearlescent_froglight': 14, 'magma_block': 5, 'crying_obsidian': 7}.get(b, 0), int(bs == [(0, 0, 0, 1, 1, 1)])]); bx += bs
     return names, g, np.stack(T), np.array(inf, np.int32), np.array(bx, np.float32)
 #            sun direction        sun colour        sky top          horizon          below            haze
@@ -57,6 +57,13 @@ NIGHT = [(-.60, .62, -.50), (.62, .60, .66), (.012, .016, .034), (.026, .034, .0
 EARTH = [(-.45, .75, -.45), (1.5, 1.3, 1.1), (.05, .045, .05), (.12, .105, .10), (.075, .062, .055), .0007]
 NOON = [(-.66, .46, -.52), (1.75, 1.30, .88), (.085, .135, .25), (.50, .44, .40), (.085, .095, .135), .00035]
 VIEWS = {
+ 'k1': ((-26, 107, -40), (53, 51, 49), 46, NOON, 1.0), 'k1f': ((55, 53, 5), (53, 58, 53), 78, NOON, 1.05), 'k1b': ((132, 115, 132), (53, 48, 53), 46, NOON, 1.0), 'k1t': ((53, 200, 33), (53, 46, 49), 42, NOON, 1.0),
+ 'k2': ((-32, 120, -48), (64, 52, 60), 46, NOON, 1.0), 'k2f': ((66, 54, 6), (64, 60, 64), 78, NOON, 1.05), 'k2b': ((160, 129, 160), (64, 49, 64), 46, NOON, 1.0), 'k2t': ((64, 232, 44), (64, 46, 60), 42, NOON, 1.0),
+ 'k3': ((-40, 138, -60), (80, 54, 76), 46, NOON, 1.0), 'k3f': ((82, 55, 12), (80, 62, 80), 78, NOON, 1.05), 'k3b': ((200, 150, 200), (80, 49, 80), 46, NOON, 1.0), 'k3t': ((80, 278, 60), (80, 46, 76), 42, NOON, 1.0),
+ 'k4': ((-48, 156, -72), (96, 56, 92), 46, NOON, 1.0), 'k4f': ((98, 56, 12), (96, 65, 96), 78, NOON, 1.05), 'k4b': ((240, 171, 240), (96, 50, 96), 46, NOON, 1.0), 'k4t': ((96, 324, 76), (96, 46, 92), 42, NOON, 1.0),
+ 'k5': ((-64, 193, -96), (128, 59, 124), 46, NOON, 1.0), 'k5f': ((130, 57, 12), (128, 68, 128), 78, NOON, 1.05), 'k5b': ((320, 212, 320), (128, 51, 128), 46, NOON, 1.0), 'k5t': ((128, 417, 108), (128, 46, 124), 42, NOON, 1.0),
+ 'k6': ((-79, 228, -118), (158, 62, 154), 46, NOON, 1.0), 'k6f': ((160, 58, 14), (158, 71, 158), 78, NOON, 1.05), 'k6b': ((395, 251, 395), (158, 52, 158), 46, NOON, 1.0), 'k6t': ((158, 504, 138), (158, 46, 154), 42, NOON, 1.0),
+ 'k7': ((-92, 258, -138), (184, 66, 180), 46, NOON, 1.0), 'k7f': ((186, 59, 12), (184, 76, 184), 78, NOON, 1.05), 'k7b': ((460, 285, 460), (184, 54, 184), 46, NOON, 1.0), 'k7t': ((184, 580, 164), (184, 46, 180), 42, NOON, 1.0),
  'g_top': ((420, 200, 230), (424, 92, 300), 70, NOON, 1.1), 'g_eye': ((376, 96, 250), (420, 96, 320), 88, NOON, 1.2), 'g_long': ((348, 112, 252), (440, 90, 300), 80, NOON, 1.1), 'g_all': ((326, 260, 130), (326, 92, 290), 72, NOON, 1.0),
  'p_dome': ((326, 124, 446), (326, 200, 452), 104, IN, .9), 'p_near': ((226, 236, 300), (326, 206, 446), 66, NOON, 1.0), 'p_whole': ((36, 250, -110), (318, 138, 400), 58, NOON, 1.0), 'p_front': ((326, 74, 104), (326, 116, 200), 84, NOON, 1.05), 'p_above': ((452, 330, 136), (326, 150, 430), 64, NOON, 1.0), 'p_wall': ((400, 90, 96), (330, 96, 190), 70, NOON, 1.0), 'p_garden': ((390, 118, 262), (330, 160, 420), 78, NOON, 1.0), 'p_court': ((344, 126, 366), (308, 160, 400), 100, NOON, 1.5), 'p_hall': ((326, 126, 414), (326, 142, 446), 98, IN, .75), 'p_town': ((334, 68, 166), (322, 104, 250), 92, NOON, 1.1),
  'warren8': ((56.3, 63, 204.2), (40.3, 62, 208.2), 92, EARTH, 3.4), 'warren9': ((39.2, 63.9, 121.2), (46.2, 63, 108.0), 92, EARTH, 3.4), 
