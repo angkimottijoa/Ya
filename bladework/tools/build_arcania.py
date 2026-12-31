@@ -155,7 +155,22 @@ from lineage_tick import TICK
 from lineage_ui_js import UI
 from minimap_paint import PAINT
 from lineage_arts import tell
-PATCHES += LIGHT + TICK + UI + PAINT      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
+FIEF = [      # the seven new castles (fief.js) take over from the old sky islands, which stay where they are and can still be visited
+    ("scripts/castle.js", 'import { lineOf } from "./classlock.js";\n', 'import { lineOf } from "./classlock.js";\nimport * as FIEF from "./fief.js";\n', 1),
+    ("scripts/castle.js", 'export function onRank(p, rankTier) {', 'export function onRank(p, rankTier) {\n  return FIEF.onRank(p, rankTier);', 1),
+    ("scripts/castle.js", 'export async function openGateList(p, fromCastle = null) {', 'export async function openGateList(p, fromCastle = null) {\n  return FIEF.openGateList(p, fromCastle);', 1),
+    ("scripts/castle.js", 'export function goal(p) {', 'export function goal(p) {\n  return FIEF.goal(p);', 1),
+    ("scripts/castle.js", 'export function preview(p, tier) {', 'export function preview(p, tier) {\n  return FIEF.preview(p, tier);', 1),
+    ("scripts/castle.js", 'export function of(p) {', 'export function of(p) {\n  return FIEF.of(p);', 1),
+    ("scripts/castle.js", 'export function goHome(p) {', 'export function goHome(p) {\n  return FIEF.goHome(p);', 1),
+    ("scripts/castle.js", 'export async function openMenu(p) {', 'export async function openMenu(p) {\n  return FIEF.openMenu(p);', 1),
+    ("scripts/castle.js", "export const tierOf = (p) => {", "export const tierOf = (p) => { return FIEF.tierOf(p);", 1),
+    ("scripts/castle.js", "pos: W(k, CASTLE_SITES[k].ret) });\n  return out;", "pos: W(k, CASTLE_SITES[k].ret) });\n  out.push(...FIEF.rings());\n  return out;", 1),
+    ("scripts/castle.js", "system.runInterval(step, STEP_TICKS);", "FIEF.setOld({ siteOfPlayer: (p) => { load(); return Object.keys(ST.sites).find((k) => ST.sites[k].owner === p.id) ?? null; }, rec, builtSites, goTo });\nsystem.runInterval(step, STEP_TICKS);", 1),
+    ("scripts/admin_castle.js", "const C = () => globalThis.__rpgCastle;\n", 'import { openFiefAdmin } from "./admin_fief.js";\nconst C = () => globalThis.__rpgCastle;\n', 1),
+    ("scripts/admin_castle.js", "globalThis.__rpgCastleAdmin = { open: openCastleAdmin,", "globalThis.__rpgCastleAdmin = { open: (p, back) => openFiefAdmin(p, back, () => openCastleAdmin(p, back)),", 1),
+]
+PATCHES += LIGHT + TICK + UI + PAINT + FIEF      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
 
 
 def unpack(mcpack, dest):

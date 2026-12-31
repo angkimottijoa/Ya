@@ -235,7 +235,7 @@ UI += [
 UI += [
     (M, 'open: (p) => globalThis.__rpgVChest?.open?.(p, () => openHome(p)) },', 'open: (p) => openBox(p, { fixed, iconOf, rarity, name: (it) => itemName(it) }, () => openHome(p)) },', 1),
     (M, 'import * as CH from "./chat.js";', 'import { openBox } from "./storebox.js";\nimport { openTrade } from "./trade.js";\nimport * as CH from "./chat.js";', 1),
-    (M, '  { id: "chat", name: "채팅",', '  { id: "trade", name: "거래", icon: "gold", open: (p) => openTrade(p, { fixed }, () => openHome(p)) },\n  { id: "chat", name: "채팅",', 1),
+    (M, '  { id: "chat", name: "채팅",', '  { id: "trade", name: "거래", icon: "gold", open: (p) => openTrade(p, { fixed }, () => openHome(p)) },\n  { id: "fief", name: "내 영지", icon: "home", open: (p) => globalThis.__rpgCastle?.openMenu?.(p) },\n  { id: "chat", name: "채팅",', 1),
     ("scripts/lorefmt.js", '/^rpg:(menu|skill(', '/^rpg:(menu|cheque_\\d|skill(', 1),      # (a cheque's words are its own: trade.js)
     (V, "    if (!s.openAt) { if (now - s.t0 > 400)", "    if (s.form) continue;      // (looked at through the menu)\n    if (!s.openAt) { if (now - s.t0 > 400)", 1),
 ]

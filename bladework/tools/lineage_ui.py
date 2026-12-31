@@ -162,7 +162,7 @@ def build_form():
     d["window"] = {"type": "panel", "size": full, "bindings": [TITLE, view(f"({has('[RPG:', t)} and {hasnt('[RPG:D]', t)} and {hasnt('[RPG:F]', t)} and {hasnt('[RPG:M]', t)})")], "controls": [ground, {"safe": safe([bar(), {"body": body([
         {"left": panel([LEFT, "100%"], [{"b": board(full, [left, fresh])}], **seen(hasnt("[HOME]", t)))},
         {"bag": panel([LEFT, "100%"], [{"nav": board([80, "100%"], [])}, {"all": board(["100% - 83px", "100%"], [{"in": carried}, fresh], "top_right")}], **seen(f"({has('[HOME]', t)} and {hasnt('[HUB]', t)})"))},
-        {"hub": panel([LEFT, "100%"], [{"b": board(full, [{"all": {**pile(["hub"] * 4, "25%", ["100% - 10px", "100% - 10px"], 3), **at("center")}}, fresh])}], **seen(has("[HUB]", t)))},
+        {"hub": panel([LEFT, "100%"], [{"b": board(full, [{"all": {**pile(["hub"] * 4, "25%", ["100% - 10px", "100% - 10px"], 4), **at("center")}}, fresh])}], **seen(has("[HUB]", t)))},
         {"stats": panel([RIGHT, "100%"], [{"b": board(full, [*stats, fresh])}], "top_right", **seen(f"({has('[HOME]', t)} and {hasnt('[PICK]', t)})"))},
         {"right": panel([RIGHT, "100%"], [{"b": board(full, [*right, fresh])}], "top_right", **seen(f"({hasnt('[HOME]', t)} or {has('[PICK]', t)})"))},
         {"sections": {"type": "panel", "size": [78, "100% - 10px"], **at("top_left", 5, 5), "layer": 8, **seen(hasnt("[NT]", t)), "controls": [{"tabs@common.scrolling_panel": scroll("tabs", (74, "100%"), "top_left")}]}}])}])}]}

@@ -1,0 +1,21 @@
+// the pack is switched off in mid-building; the cellar is full; every territory's stones exist, with the states we give them
+import * as M from "@minecraft/server"; import fs from "node:fs"; import { fork } from "node:child_process";
+const { ticks, player, dim, props, world, areas, BlockPermutation: BP } = M; const C = [8064, 200, -2048], K = "dom_knight"; let bad = 0; const ok = (c, t) => { if (!c) { bad++; console.log("  BAD", t); } };
+await import("./castle.js"); const F = await import("./fief.js?1"); const f0 = await import("./fief.js"); const { MATS, TIERS } = await import("./fief_data.js");
+const st = () => JSON.parse(props.get("rpg:fief")).sites[K], done = () => !st().job; const p = player("lord", "swordmaster"); const cell = (u, y, q) => dim.getBlock({ x: C[0] + u, y: C[1] + y, z: C[2] + q });
+f0.onRank(p, 5); ticks(9000, done); const whole = M.V.slice(); ok(st().tier === 2, "built once"); M.V.fill(0); props.delete("rpg:fief");
+// again, but a fresh copy of the script takes over at each third of the way
+let cur = await import("./fief.js?a"); f0.admin.pause(true); const s = { sites: { [K]: { owner: "lord", ownerName: "lord", tier: 0, allow: 2, job: { to: 2, from: 0, ph: 0, i: 0 } } } }; props.set("rpg:fief", JSON.stringify(s));
+let hops = 0; for (const v of ["b", "c", "d", "e"]) { cur = await import("./fief.js?" + v); for (let i = 0; i < 9 + 7 * hops && !done(); i++) M.system.currentTick++, cur.step(); hops++; if (!done()) cur.admin.pause(true), props.set("rpg:fief", JSON.stringify({ ...JSON.parse(props.get("rpg:fief")), paused: false })); }
+cur = await import("./fief.js?z"); for (let i = 0; i < 9000 && !done(); i++) M.system.currentTick++, cur.step(); ok(st().tier === 2, "built after being cut off " + JSON.stringify(st())); let d = 0; for (let i = 0; i < whole.length; i++) if (whole[i] !== M.V[i]) d++; ok(!d, `${d} cells differ after being cut off`); console.log("cut off", hops, "times");
+// a full cellar
+areas.set("test", [-1e9, -1e9, 1e9, 1e9, 0]); for (const u of [-3, 3]) for (const y of [-8, -7]) for (let q = 0; q < 7; q++) cell(u, y, q).getComponent("minecraft:inventory").container.a.fill(new M.ItemStack("minecraft:bone", 64)); for (const b of M.boxes.values()) b.a = b.a.map((v) => v && new M.ItemStack(v.typeId, v.amount));
+const g = [-20, 0, -20]; cell(...g).setPermutation(BP.resolve("minecraft:chest")); cell(...g).getComponent("minecraft:inventory").container.setItem(0, new M.ItemStack("minecraft:emerald", 5)); cur.onRank(p, 6); const pl = (c) => { const m = JSON.parse(props.get("rpg:fief")); return m; };
+world.afterEvents.playerPlaceBlock.fire({ player: p, block: cell(...g) }); cur.begin(K, 3); for (let i = 0; i < 3000; i++) M.system.currentTick++, cur.step(); ok(/가득/.test(st().err ?? "") && cell(...g).typeId === "minecraft:chest" && cell(...g).getComponent("minecraft:inventory").container.a[0]?.amount === 5, "a full cellar must stop the work and keep the chest: " + JSON.stringify(st()));
+cell(3, -8, 3).getComponent("minecraft:inventory").container.a.fill(undefined); for (let i = 0; i < 9000 && !done(); i++) M.system.currentTick++, cur.step(); ok(st().tier === 3 && !st().err, "goes on once there is room " + JSON.stringify(st())); ok(cell(3, -8, 3).getComponent("minecraft:inventory").container.a.some((v) => v?.typeId === "minecraft:emerald" && v.amount === 5), "emeralds lost");
+for (const f of process.env.DTS.split(",")) {      // names and states, both game versions
+  const t = fs.readFileSync(f, "utf8"), has = new Set([...t.matchAll(/= "(minecraft:[a-z_0-9]+)"/g)].map((m) => m[1])), type = new Map([...t.matchAll(/'(minecraft:[a-z_0-9]+)': ([A-Za-z]+);/g)].map((m) => [m[1], m[2]])), body = new Map([...t.matchAll(/export type ([A-Za-z]+States) = Pick<BlockStateSuperset, ([^>]*)>/g)].map((m) => [m[1], m[2]])); let n = 0;
+  for (const [site, L] of Object.entries(cur.LOOK)) for (const [id, s] of MATS) { const w = "minecraft:" + (L[id] ?? id); if (!has.has(w) && !/iron_chain/.test(w)) ok(false, `${site}: no ${w}`); const b = body.get(type.get(w)) ?? ""; for (const k of Object.keys(s)) { n++; if (!/iron_chain/.test(w) && !b.includes(`'${k}'`)) ok(false, `${w} has no state ${k}`); } }
+  console.log(f.match(/vd([^/]+)/)[1], "names", has.size, "states checked", n, "types", type.size);
+}
+console.log(bad ? bad + " BAD" : "all good");
