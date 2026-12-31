@@ -1,6 +1,7 @@
 // 영지 · 플레이어 성 — 영주(1)부터 군주(7)까지 작위마다 성 한 채. 밭은 늘 같은 자리에 있고 단계마다 바깥으로만 넓어진다.
 //   기준점 = 밭 앞줄 한가운데 (u 동쪽 · y 땅 위 · q 본성 반대쪽). 성은 이 점을 두고 바뀌므로 심어 둔 작물은 그대로 남는다.
 //   키우기: 헐기(직접 놓은 블록 · 상자 속 물건은 밭 지하 창고로) → 쌓기(아래에서 위로) → 물 · 흙 · 등불. 64칸 타일마다 저장해서 중간에 꺼도 이어진다.
+//   밭 옆 목장도 같은 자리에서 넓어지고, 안의 동물은 공사 중에도 그대로 있다.
 //   농사는 밭에서만. 예전 하늘 섬(castle.js)은 그대로 남고 관문에서 계속 갈 수 있다.
 import { world, system, BlockPermutation, BlockVolume, BlockTypes, ItemStack } from "@minecraft/server";
 import { ActionFormData } from "./forms.js";
@@ -8,12 +9,14 @@ import { CASTLE_SITES, GATES } from "./castle_data.js";
 import { data as pdata, isAdmin, notify, msg } from "./player.js";
 import { lineOf } from "./classlock.js";
 import { MATS, TIERS } from "./fief_data.js";
+import * as BIZ from "./fief_biz.js";
 import P1 from "./fief_plan_1.js"; import P2 from "./fief_plan_2.js"; import P3 from "./fief_plan_3.js"; import P4 from "./fief_plan_4.js"; import P5 from "./fief_plan_5.js"; import P6 from "./fief_plan_6.js"; import P7 from "./fief_plan_7.js";
 
+const V1 = [null,[[-61,-44,-85],[61,43,37],[2,5]],[[-64,-45,-83],[64,44,45],[4,13]],[[-80,-45,-104],[80,50,56],[14,13]],[[-96,-45,-121],[96,63,71],[14,27]],[[-128,-45,-185],[128,75,71],[34,27]],[[-168,-45,-238],[168,87,98],[44,41]],[[-202,-45,-292],[202,117,112],[64,55]]];          // v6.63 의 성 크기 [lo, hi, 밭]: 그때 지은 성을 한 번 새로 지을 때만 쓴다
 const PLAN = [null, P1, P2, P3, P4, P5, P6, P7];
 export const NAMES = ["빈 땅", "영주의 목책성", "남작의 돌성", "자작의 해자성", "백작의 쌍탑성", "후작의 이중성", "공작의 삼중성", "군주의 왕성"];
 const TITLE = ["", "영주", "남작", "자작", "백작", "후작", "공작", "군주"];
-const KEY = "rpg:fief", OVER = "minecraft:overworld", Y0 = 200, MS = 8, HOME_CD = 300, CAP = 12000, PER = 6000;
+const KEY = "rpg:fief", OVER = "minecraft:overworld", Y0 = 200, MS = 8, HOME_CD = 300, CAP = 12000, PER = 6000, VER = 2;
 const ANCHOR = Object.fromEntries(Object.keys(CASTLE_SITES).map((k, i) => [k, [8064 + (i % 4) * 704, Y0, i < 4 ? -2048 : 2048]]));
 
 // ───────── 영지마다 다른 돌 · 깃발 ─────────
@@ -93,11 +96,16 @@ export function onRank(p, rankTier) {
 
 // ───────── 자리 ─────────
 const inBox = (l, b) => l[0] >= b[0] && l[0] <= b[3] && l[1] >= b[1] && l[1] <= b[4] && l[2] >= b[2] && l[2] <= b[5];
-const CELLAR = [-4, -10, -3, 4, -3, 7], SHAFT = [0, -8, -2, 0, -1, -2], STRIP = [-3, -2, -3, 3, 3, -1], STAND = [1, 0, -2];
+const roomBox = ([i, j]) => [8 * i - 3, -9, 8 * j, 8 * i + 3, -4, 8 * j + 6], ROOM0 = [[0, 0]];            // 밭 지하 창고의 방. 첫 방은 늘 그대로이고 단계마다 옆으로 방이 늘어난다
+const ENTRY = [-1, -10, -3, 1, -2, -1], STRIP = [-3, -2, -3, 3, 3, -1], STAND = [1, 0, -2];
 const TOP = 119;
-const fieldBox = (t, m = 0) => { const [w, D] = TIERS[t].field; return [-w - m, -2 - (m ? 1 : 0), -m, w + m, TOP, D - 1 + m]; };
-export function isSoil(t, l) { if (!t) return false; const [w, D] = TIERS[t].field, [u, y, q] = l; if (y !== -1 || Math.abs(u) > w || q < 0 || q >= D) return false; const v = (((u + 5) % 10) + 10) % 10 - 5; return v !== -5 && v !== 0 && q % 14 !== 13; }
-function span(k) { const r = rec(k), a = [r.tier, r.job?.to ?? 0].filter(Boolean); if (!a.length) return null; const lo = [0, 1, 2].map((i) => Math.min(...a.map((t) => TIERS[t].lo[i]))), hi = [0, 1, 2].map((i) => Math.max(...a.map((t) => TIERS[t].hi[i]))); return [lo, hi]; }
+const fieldBox = (t, m = 0) => { const [L, R, D] = TIERS[t].field; return [-L - m, -2 - (m ? 1 : 0), -m, R + m, TOP, D - 1 + m]; };
+const penBox = (t, m = 0) => { const [P, B] = TIERS[t].pen; return m ? [6, -3, -1, P + 1, TOP, B + 1] : [8, -2, 1, P - 1, TOP, B - 1]; };          // m: 울타리와 그 둘레까지, 아니면 울타리 안쪽만
+/** 공사하는 동안 그대로 두는 곳 · 새 도면이 덮지 않는 곳 */
+const holdOf = (j) => !j.from ? [] : j.old ? [STRIP, ENTRY, roomBox([0, 0])] : [fieldBox(j.from, 1), penBox(j.from, 1), STRIP, ENTRY, ...TIERS[j.from].rooms.map(roomBox)];
+const ownOf = (j) => !j.from ? [] : j.old ? [ENTRY, roomBox([0, 0])] : [fieldBox(j.from), penBox(j.from), ENTRY, ...TIERS[j.from].rooms.map(roomBox)];
+export function isSoil(t, l) { if (!t) return false; const [L, R, D] = TIERS[t].field, [u, y, q] = l; if (y !== -1 || u < -L || u > R || q < 0 || q >= D) return false; const v = (((u + 5) % 10) + 10) % 10 - 5; return v !== -5 && v !== 0 && q % 14 !== 13; }
+function span(k) { const r = rec(k), a = [r.tier, r.job?.to ?? 0].filter(Boolean); if (!a.length) return null; const s = a.map((t) => [TIERS[t].lo, TIERS[t].hi]); if (r.job?.old) s.push(V1[r.job.from]); const lo = [0, 1, 2].map((i) => Math.min(...s.map((v) => v[0][i]))), hi = [0, 1, 2].map((i) => Math.max(...s.map((v) => v[1][i]))); return [lo, hi]; }
 /** 이 자리가 어느 영지 안인가 → { k, r, l: 기준점에서 잰 칸 } */
 export function at(L) {
   if (Math.abs(L.x) < 5000 && Math.abs(L.z) < 5000) return null;
@@ -118,7 +126,7 @@ function minus(b, keeps, i = 0) {                 // 상자에서 남겨 둘 상
   }
   return [b];
 }
-export function begin(k, to) { const r = rec(k); if (r.job) return false; r.job = { to, from: r.tier, ph: 0, i: 0 }; delete r.err; save(); return true; }
+export function begin(k, to) { const r = rec(k); if (r.job) return false; r.job = { to, from: r.tier, ph: 0, i: 0 }; r.v = VER; delete r.err; save(); return true; }
 const tilesOf = (lo, hi) => { const out = []; for (let a = Math.floor(lo[0] / 64); a <= Math.floor(hi[0] / 64); a++) for (let b = Math.floor(lo[2] / 64); b <= Math.floor(hi[2] / 64); b++) out.push([a, b]); return out; };
 const nearFirst = (a) => a.map((v, i) => [Math.hypot(v[0] + .5, v[1] + .5), i, v]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((v) => v[2]);
 const plans = new Map();
@@ -139,18 +147,29 @@ function* ready(k, a, b) {
     yield "tick";
   }
 }
-/** 지하 창고 통들에 넣기. 남으면 false */
+/** 지하 창고의 통 자리 */
+function barrels(k) { const r = rec(k), rooms = r.job?.old || !(r.job?.from ?? r.tier) ? ROOM0 : TIERS[r.job?.from ?? r.tier].rooms, out = []; for (const [i, j] of rooms) for (const u of [-3, 3]) for (const y of [-8, -7]) for (let q = 0; q < 7; q++) if (q !== 3 || !j) out.push([8 * i + u, y, 8 * j + q]); return out; }
+const cellarBox = (k) => { const b = barrels(k); return [Math.min(...b.map((v) => v[0])), -9, 0, Math.max(...b.map((v) => v[0])), -4, Math.max(...b.map((v) => v[2]))]; };
+const spot = new Map();                           // 마지막으로 넣은 통부터 찾는다
+/** 지하 창고 통들에 넣기. 남으면 그만큼 돌려준다 */
 function stash(k, stack) {
-  let left = stack;
-  for (const u of [-3, 3]) for (const y of [-8, -7]) for (let q = 0; q < 7; q++) { let c = null; try { c = dim().getBlock(W(k, [u, y, q]))?.getComponent("minecraft:inventory")?.container; } catch {} if (!c) continue; left = c.addItem(left); if (!left) return null; }
-  return left;
+  let left = stack; const b = barrels(k), s = spot.get(k) ?? 0;
+  for (let n = 0; n < b.length; n++) { const i = (s + n) % b.length; let c = null; try { c = dim().getBlock(W(k, b[i]))?.getComponent("minecraft:inventory")?.container; } catch {} if (!c) continue; left = c.addItem(left); if (!left) { spot.set(k, i); return null; } }
+  spot.set(k, 0); return left;
 }
 const AIR = "minecraft:air";
+function* pour(k, box) { for (let i = 0; i < box.size; i++) { let it = box.getItem(i); while (it) { const left = stash(k, it); box.setItem(i, left ?? undefined); it = left; if (left) yield* full(k); } } }
+/** 헐 자리의 통 · 화로에 넣어 둔 물건도 지하 창고로 */
+function* salvage(k, q) {
+  let a = []; try { a = [...dim().getBlocks(new BlockVolume(W(k, q), W(k, q.slice(3))), { includeTypes: STORES }).getBlockLocationIterator()]; } catch {}
+  for (const L of a) { let box; try { box = dim().getBlock(L)?.getComponent("minecraft:inventory")?.container; } catch {} if (box) yield* pour(k, box); }
+}
+const STORES = ["barrel", "chest", "trapped_chest", "furnace", "lit_furnace", "blast_furnace", "smoker", "hopper", "dispenser", "dropper"].map((v) => `minecraft:${v}`);
 function* pickUp(k, code) {                       // 직접 놓은 블록 하나를 창고로
   const m = madeOf(k), l = unpack(code); let b; try { b = dim().getBlock(W(k, l)); } catch {} if (!b) return;
   if (b.typeId !== AIR && !b.isLiquid) {
     const box = b.getComponent("minecraft:inventory")?.container;
-    if (box) for (let i = 0; i < box.size; i++) { let it = box.getItem(i); while (it) { const left = stash(k, it); box.setItem(i, left ?? undefined); it = left; if (left) { yield* full(k); } } }
+    if (box) yield* pour(k, box);
     let it; try { it = b.getItemStack(1, true); } catch {} if (!it) try { it = new ItemStack(b.typeId, 1); } catch {}
     while (it) { it = stash(k, it); if (it) yield* full(k); }
     b.setType(AIR);
@@ -160,38 +179,60 @@ function* pickUp(k, code) {                       // 직접 놓은 블록 하나
 function* full(k) { const r = rec(k); r.err = "지하 창고가 가득 찼습니다. 비우면 공사가 이어집니다"; save(); for (let i = 0; i < 60; i++) yield "tick"; delete r.err; }
 function* clearTile(k, a, b, job) {
   yield* ready(k, a, b); const r = rec(k), c = base(k), s = span(k), t = job.from; const x0 = Math.max(a * 64, s[0][0]), x1 = Math.min(a * 64 + 63, s[1][0]), z0 = Math.max(b * 64, s[0][2]), z1 = Math.min(b * 64 + 63, s[1][2]);
-  const keeps = t ? [fieldBox(t, 1), STRIP, CELLAR, SHAFT] : [];
+  const keeps = holdOf(job);
   if (t) {
-    const own = [fieldBox(t), CELLAR, SHAFT];
+    const own = ownOf(job);
+    if (job.old) yield* reap(k, x0, x1, z0, z1, V1[t][2]);
     for (const code of [...madeOf(k)]) { const l = unpack(code); if (l[0] < x0 || l[0] > x1 || l[2] < z0 || l[2] > z1 || own.some((q) => inBox(l, q))) continue; yield* pickUp(k, code); yield; }
-    try { for (const e of dim().getEntities({ location: { x: c[0] + x0, y: c[1] - 60, z: c[2] + z0 }, volume: { x: x1 - x0, y: 178, z: z1 - z0 }, excludeTypes: ["minecraft:player", "rpg:npc"] })) { const L = e.location, l = [Math.floor(L.x) - c[0], Math.floor(L.y) - c[1], Math.floor(L.z) - c[2]]; if (!keeps.some((q) => inBox(l, q))) e.teleport(W(k, STAND, .5)); } } catch {}
+    try { for (const e of dim().getEntities({ location: { x: c[0] + x0, y: c[1] - 60, z: c[2] + z0 }, volume: { x: x1 - x0, y: 178, z: z1 - z0 }, excludeTypes: ["minecraft:player", "rpg:npc"] })) { const L = e.location, l = [Math.floor(L.x) - c[0], Math.floor(L.y) - c[1], Math.floor(L.z) - c[2]]; if (!keeps.some((q) => inBox(l, q))) e.teleport(job.old ? W(k, STAND, .5) : W(k, [11, 0, 3], .5)); } } catch {}
   }
   for (let y = TOP; y >= s[0][1] - 1; y -= 8) for (const q of minus([x0, Math.max(y - 7, s[0][1] - 1), z0, x1, y, z1], keeps)) {
     const v = new BlockVolume(W(k, q), W(k, q.slice(3))); let any = true; try { any = dim().containsBlock(v, { excludeTypes: [AIR] }); } catch {}
-    if (any) dim().fillBlocks(v, AIR); yield;
+    if (any) { if (t) yield* salvage(k, q); dim().fillBlocks(v, AIR); } yield;
   }
+}
+const YIELD = { wheat: ["wheat", 1], carrots: ["carrot", 3], potatoes: ["potato", 3], beetroot: ["beetroot", 1] };
+function* reap(k, x0, x1, z0, z1, [w, D]) {       // 자리가 바뀌는 옛 밭의 작물은 거두어 지하 창고로
+  const n = {}; let c = 0;
+  for (let u = Math.max(x0, -w); u <= Math.min(x1, w); u++) for (let q = Math.max(z0, 0); q <= Math.min(z1, D - 1); q++) { const b = dim().getBlock(W(k, [u, 0, q])), y = b && YIELD[b.typeId.slice(10)]; if (y) { n[y[0]] = (n[y[0]] ?? 0) + y[1]; b.setType(AIR); if (y[0] === "wheat") n.wheat_seeds = (n.wheat_seeds ?? 0) + 1; } if (++c % 8 === 0) yield; }
+  for (let [id, m] of Object.entries(n)) for (; m > 0; m -= 64) { let it = new ItemStack(`minecraft:${id}`, Math.min(64, m)); while (it) { it = stash(k, it); if (it) yield* full(k); } }
+}
+function* seam(k, job) {                          // 넓어진 목장 안에 남은 옛 울타리 걷기
+  if (!job.from || job.old || job.from >= job.to) return; const [P, B] = TIERS[job.from].pen, [P2, B2] = TIERS[job.to].pen;
+  for (const [a, b] of [[-1, 0], [0, 0], [0, 1], [1, 0], [1, 1]]) if (a * 64 <= P && b * 64 <= B && a >= 0) yield* ready(k, a, b);
+  const gone = [[7, 1, B, 7, 1, B]]; if (P2 > P) gone.push([P, 0, 1, P, 1, B]); if (B2 > B) gone.push([8, 0, B, P, 1, B]); if (P2 > P) gone.push([P, 1, 0, P, 1, 0]);
+  for (const g of gone) for (let x = g[0]; x <= g[3]; x++) for (let y = g[1]; y <= g[4]; y++) for (let q = g[2]; q <= g[5]; q++) { const L = W(k, [x, y, q]); let b = null; for (let i = 0; !b && i < 200; i++) { try { b = dim().getBlock(L); } catch {} if (!b) { openArea(k, Math.floor(x / 64), Math.floor(q / 64)); yield "tick"; } } if (b && /(fence|lantern)$/.test(b.typeId)) b.setType(AIR); yield; }
 }
 const two = (s, i) => N64[s.charCodeAt(i)] * 64 + N64[s.charCodeAt(i + 1)];
 function* lay(k, tile, part, job) {
   const s = tile[part + 2]; if (!s) return; const [a, b] = tile; yield* ready(k, a, b);
-  const P = permsOf(k), c = base(k), d = dim(), low = TIERS[job.to].lo[1], ox = c[0] + a * 64, oz = c[2] + b * 64, keeps = job.from ? [fieldBox(job.from), CELLAR, SHAFT] : [];
-  const reach = keeps.length && keeps.some((q) => q[0] <= a * 64 + 63 && q[3] >= a * 64 && q[2] <= b * 64 + 63 && q[5] >= b * 64);
+  const keeps = ownOf(job).filter((q) => q[0] <= a * 64 + 63 && q[3] >= a * 64 && q[2] <= b * 64 + 63 && q[5] >= b * 64);
+  yield* draw(k, s, a * 64, TIERS[job.to].lo[1], b * 64, keeps);
+}
+function* draw(k, s, ax, low, az, keeps) {        // 도면 글자를 블록으로 (ax, low, az: 도면의 0,0,0 자리)
+  const P = permsOf(k), c = base(k), d = dim(), ox = c[0] + ax, oz = c[2] + az, reach = keeps.length > 0;
   let y = 0, i = 0;
   while (i < s.length) {
     if (s[i] === "!") { y = low + two(s, i + 1); i += 3; continue; }
     const p = P[two(s, i + 1)]; let n = two(s, i + 3); i += 5;
     for (; n > 0; n--, i += 2) {
       const x = N64[s.charCodeAt(i)], z = N64[s.charCodeAt(i + 1)];
-      if (reach) { const l = [a * 64 + x, y, b * 64 + z]; if (keeps.some((q) => inBox(l, q))) continue; }
+      if (reach) { const l = [ax + x, y, az + z]; if (keeps.some((q) => inBox(l, q))) continue; }
       d.setBlockPermutation({ x: ox + x, y: c[1] + y, z: oz + z }, p); yield;
     }
     n = two(s, i); i += 2;
     for (; n > 0; n--, i += 5) {
-      const x = N64[s.charCodeAt(i)], z = N64[s.charCodeAt(i + 1)], e = N64[s.charCodeAt(i + 2)], f = N64[s.charCodeAt(i + 3)], h = N64[s.charCodeAt(i + 4)], q = [a * 64 + x, y, b * 64 + z, a * 64 + x + e - 1, y + h - 1, b * 64 + z + f - 1];
+      const x = N64[s.charCodeAt(i)], z = N64[s.charCodeAt(i + 1)], e = N64[s.charCodeAt(i + 2)], f = N64[s.charCodeAt(i + 3)], h = N64[s.charCodeAt(i + 4)], q = [ax + x, y, az + z, ax + x + e - 1, y + h - 1, az + z + f - 1];
       for (const v of reach ? minus(q, keeps) : [q]) { d.fillBlocks(new BlockVolume(W(k, v), W(k, v.slice(3))), p); yield; }
     }
   }
 }
+function* readyBox(k, b) {                        // 작은 자리 하나를 불러오기
+  const c = base(k), at4 = [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]]; cmd("tickingarea remove rpgfief"); cmd(`tickingarea add ${c[0] + b[0]} 0 ${c[2] + b[2]} ${c[0] + b[3]} 0 ${c[2] + b[5]} rpgfief true`); area = "";
+  for (;;) { if (at4.every(([x, z]) => { try { return dim().getBlock(W(k, [x, b[1], z])); } catch { return false; } })) return; yield "tick"; }
+}
+BIZ.bind({ rec, save, dim, W, at, siteOfPlayer, readyBox, salvage, draw, barrels, cellarBox, fill: (k, b, id) => dim().fillBlocks(new BlockVolume(W(k, b), W(k, b.slice(3))), id), openMenu: (p) => openMenu(p) });
+function* chores(k) { const r = rec(k), v = r.todo[0]; try { yield* BIZ.work(k, v); } finally { closeAreas(); } r.todo.shift(); save(); }          // 건물 짓기 같은 자잘한 일
 const stages = (k, job) => { const s = span(k), p = planOf(job.to); return [nearFirst(tilesOf(s[0], s[1])), p, p.filter((t) => t[3])]; };
 export function progress(k) { const j = rec(k).job; if (!j) return 1; const s = stages(k, j), n = s.map((v) => v.length); return (n.slice(0, j.ph).reduce((x, y) => x + y, 0) + j.i) / (n[0] + n[1] + n[2]); }
 function* build(k) {
@@ -207,7 +248,8 @@ function* build(k) {
     }
     job.ph++; job.i = 0; save();
   }
-  r.tier = job.to; r.job = null; save();
+  yield* seam(k, job); herd(k, job);
+  r.tier = job.to; r.job = null; r.v = VER; BIZ.again(r); save();
   settle(k); closeAreas();
   const o = r.owner && online(r.owner);
   if (o) { try { o.onScreenDisplay.setTitle(`§6§l${NAMES[r.tier]}`, { subtitle: `§f${CASTLE_SITES[k].name} §7· 밭 ${TIERS[r.tier].soil.toLocaleString("en-US")}칸`, fadeInDuration: 10, stayDuration: 80, fadeOutDuration: 20 }); o.playSound("ui.toast.challenge_complete"); msg(o, "§6[영지] §f성을 다 지었습니다. §7메뉴 › 내 영지 › 성으로 귀환"); } catch {} }
@@ -216,6 +258,8 @@ const STAFF = {
   steward: ["capital_scribe", "성 집사", "steward"], guard_a: ["capital_guard_1", "성문 경비병", null], guard_b: ["capital_guard_2", "성문 경비병", null], guard_c: ["capital_guard_3", "본성 경비병", null], guard_d: ["capital_guard_4", "본성 경비병", null],
   merchant: ["castle_village_shop", "성 상인", null], smith: ["coast_town_smith_f", "성 대장장이", null], artifact_smith: ["east_city_smith_monk", "유물 대장장이", null], herald: ["capital_knight_1", "전령관", null],
 };
+const HERD = [[], ["cow", "cow", "chicken", "chicken"], ["sheep", "sheep"], ["pig", "pig"], ["cow", "sheep"], ["horse", "horse"], ["pig", "chicken"], ["horse", "cow"]];
+function herd(k, job) { for (let t = job.old ? 1 : job.from + 1; t <= job.to; t++) for (const id of HERD[t]) try { dim().spawnEntity(`minecraft:${id}`, W(k, [10 + (t % 3), 0, 3], .5)); } catch {} }          // 새로 넓어진 만큼 가축도
 function settle(k) {                              // 사람 · 비석을 새 자리로
   const r = rec(k), T = TIERS[r.tier], Wn = globalThis.__rpgWorldNpc, WS = globalThis.__rpgWaystone;
   if (Wn) for (const [role, l] of Object.entries(T.staff)) {
@@ -231,17 +275,20 @@ function settle(k) {                              // 사람 · 비석을 새 자
 }
 let run = null, on = null, tick = 0;
 const paused = () => !!load().paused;
+function renew() {                                // v6.63 에서 지은 성은 새 도면으로 한 번 다시 짓는다
+  for (const r of Object.values(load().sites)) if ((r.v ?? 1) < VER && (r.tier || r.job)) { const from = r.job?.from ?? r.tier, to = r.job?.to ?? r.tier; r.job = { to, from, ph: 0, i: 0, ...(from ? { old: 1 } : {}) }; r.v = VER; save(); }
+}
 export function step() {
   tick++;
   if (!run) {
-    if (tick % 20 || paused()) return;
-    const k = Object.keys(load().sites).find((v) => ST.sites[v].job); if (!k) return; on = k; run = build(k);
+    if (tick % 20 || paused()) return; renew();
+    const ks = Object.keys(load().sites), k = ks.find((v) => ST.sites[v].job) ?? ks.find((v) => ST.sites[v].tier && ST.sites[v].todo?.length); if (!k) return; on = k; run = ST.sites[k].job ? build(k) : chores(k);
   }
   if (paused()) return;
   if (tick % 10 === 0) watch(on);
   const t0 = Date.now();
   try { for (let n = 0; ; n++) { const v = run.next(); if (v.done) { run = null; on = null; return; } if (v.value === "tick" || ((n & 15) === 15 && Date.now() - t0 >= MS)) return; } }
-  catch (e) { const r = rec(on); r.err = String(e?.message ?? e).slice(0, 80); save(); run = null; on = null; }
+  catch (e) { const r = rec(on); if (!r.job) { r.todo?.shift(); save(); run = null; on = null; return; } r.err = String(e?.message ?? e).slice(0, 80); save(); run = null; on = null; }
 }
 function watch(k) {                               // 공사 중: 영지 안 사람은 밭에서 구경
   const r = rec(k), j = r.job; if (!j) return; const pc = Math.floor(progress(k) * 100);
@@ -249,7 +296,7 @@ function watch(k) {                               // 공사 중: 영지 안 사�
     let h; try { if (p.dimension.id !== OVER) continue; h = at(p.location); } catch { continue; } if (h?.k !== k) continue;
     try { p.onScreenDisplay.setActionBar(r.err ? `§c${r.err}` : `§6${NAMES[j.to]} §f짓는 중 §e${pc}%`); } catch {}
     if (!j.from || isCreative(p)) continue;
-    if (![[fieldBox(j.from, 1), 0], [STRIP, 0], [CELLAR, 0], [SHAFT, 0]].some(([b]) => inBox([h.l[0], Math.max(h.l[1], -9), h.l[2]], [b[0], b[1], b[2], b[3], TOP, b[5]]))) try { p.teleport(W(k, STAND, .5), { dimension: dim() }); } catch {}
+    if (!holdOf(j).some((b) => inBox([h.l[0], Math.max(h.l[1], -9), h.l[2]], [b[0], b[1], b[2], b[3], TOP, b[5]]))) try { p.teleport(W(k, STAND, .5), { dimension: dim() }); } catch {}
   }
 }
 const isCreative = (p) => { try { return /creative|spectator/i.test(String(p.getGameMode())); } catch { return false; } };
@@ -257,17 +304,18 @@ system.runInterval(step, 1);
 
 // ───────── 밭과 보호 ─────────
 const bar = (p, t) => system.run(() => { try { p.onScreenDisplay.setActionBar(t); } catch {} });
-const isOwner = (p, h) => h.r.owner === p.id || isAdmin(p);
+const desk = new Map(), isOwner = (p, h) => h.r.owner === p.id || isAdmin(p);
 const SEED = /^minecraft:(wheat_seeds|beetroot_seeds|melon_seeds|pumpkin_seeds|torchflower_seeds|pitcher_pod|carrot|potato|nether_wart|sugar_cane|bamboo|cactus|cocoa_beans|sweet_berries|glow_berries|kelp|chorus_flower|brown_mushroom|red_mushroom)$/;
 const CROP = /^minecraft:(wheat|beetroot|melon_stem|pumpkin_stem|torchflower_crop|pitcher_crop|carrots|potatoes|nether_wart|reeds|bamboo|bamboo_sapling|cactus|cocoa|sweet_berry_bush|cave_vines|kelp|chorus_flower|chorus_plant|brown_mushroom|red_mushroom|farmland)$/;
 const LAND = /(dirt|grass|sand|gravel|mycelium|podzol|moss|mud|farmland|soul|log|clay|end_stone|cactus|reeds|bamboo)/, TILL = /(dirt|grass|podzol|mycelium)/;
 const BOXY = /(chest|barrel|shulker|furnace|smoker|hopper|dropper|dispenser|brewing_stand|crafter)/;
 const heartNear = (t, l) => t && [TIERS[t].heart, TIERS[t].wallHeart].some((h) => Math.abs(l[0] - h[0]) <= 7 && Math.abs(l[2] - h[2]) <= 9 && l[1] >= h[1] && l[1] <= h[1] + 14);
-export function mayFarm(h, l) { return isSoil(h.r.tier, l) && !h.r.job || (h.r.job?.from ? isSoil(h.r.job.from, l) : false); }
+export function mayFarm(h, l) { return isSoil(h.r.tier, l) && !h.r.job || (h.r.job?.from ? !h.r.job.old && isSoil(h.r.job.from, l) : false); }
 function denied(p, L) {                           // 부수기 · 놓기를 막을 까닭 (없으면 null)
   const h = at(L); if (!h) return null;
   if (!isOwner(p, h)) return `§c${h.r.ownerName ?? "영주"} 의 영지입니다`;
-  if (h.r.job && !(h.r.job.from && inBox(h.l, fieldBox(h.r.job.from)))) return "§7공사가 끝나면 손댈 수 있습니다";
+  if (h.r.job && !(h.r.job.from && ownOf(h.r.job).some((b) => inBox(h.l, b)))) return "§7공사가 끝나면 손댈 수 있습니다";
+  if (!h.r.job && BIZ.lotAt(h.r.tier, h.l) >= 0) return "§7건물 터입니다. 앞의 책상에서 짓고 허뭅니다";
   if (heartNear(h.r.tier, h.l)) return "§7성의 심장 둘레는 손댈 수 없습니다";
   return null;
 }
@@ -278,6 +326,7 @@ const OFF = { Up: [0, 1, 0], Down: [0, -1, 0], North: [0, 0, -1], South: [0, 0, 
 sub(world.beforeEvents, "playerInteractWithBlock", (ev) => {
   const p = ev.player, L = ev.block.location, h = at(L); if (!h) return;
   const id = ev.itemStack?.typeId ?? "", b = ev.block.typeId, no = (t) => { ev.cancel = true; bar(p, t); };
+  if (b === "minecraft:lectern" && !h.r.job) { const i = BIZ.lotAt(h.r.tier, h.l); if (i >= 0) { ev.cancel = true; if (system.currentTick < (desk.get(p.id) ?? 0)) return; desk.set(p.id, system.currentTick + 10); if (h.r.owner === p.id) system.run(() => BIZ.openLot(p, h.k, i)); else bar(p, `§f${h.r.ownerName ?? "영주"} 의 ${h.r.biz?.[i] ? `${BIZ.KINDS[h.r.biz[i].k].name} Lv.${h.r.biz[i].lv}` : "빈 터"}`); return; } }
   const box = b.startsWith("minecraft:") && BOXY.test(b), o = OFF[ev.blockFace] ?? OFF.Up;
   if (!isOwner(p, h)) { if (box || /(_hoe|_shovel|_axe|bucket|bone_meal|flint_and_steel|fire_charge|shears)$/.test(id) || SEED.test(id) && LAND.test(b)) no(`§c${h.r.ownerName ?? "영주"} 의 영지입니다`); else if (id && isBlock(id)) no(`§c${h.r.ownerName ?? "영주"} 의 영지입니다`); return; }
   if (/_hoe$/.test(id) && TILL.test(b) && !mayFarm(h, h.l)) return no("§e농사는 밭에서만 지을 수 있습니다");
@@ -287,6 +336,7 @@ sub(world.beforeEvents, "playerInteractWithBlock", (ev) => {
     if (madeOf(h.k).size >= CAP) no(`§7직접 놓을 수 있는 블록은 ${CAP.toLocaleString("en-US")}개까지입니다`);
   }
 });
+sub(world.beforeEvents, "playerInteractWithEntity", (ev) => { const e = ev.target; if (!/^minecraft:(cow|sheep|pig|chicken|horse|donkey|mule|goat|rabbit|mooshroom|llama)$/.test(e?.typeId ?? "")) return; const h = at(e.location); if (h && !isOwner(ev.player, h)) { ev.cancel = true; bar(ev.player, `§c${h.r.ownerName ?? "영주"} 의 가축입니다`); } });
 const blk = new Map(); const isBlock = (id) => { let v = blk.get(id); if (v === undefined) { try { v = !!BlockTypes.get(id); } catch { v = false; } blk.set(id, v); } return v; };
 sub(world.afterEvents, "playerPlaceBlock", (ev) => {
   const h = at(ev.block.location), p = ev.player; if (!h) return; const id = ev.block.typeId;
@@ -330,21 +380,22 @@ export function goHome(p) {
 }
 
 // ───────── 메뉴 ─────────
-const soil = (t) => TIERS[t].soil.toLocaleString("en-US");
+const shed = (t) => TIERS[t].rooms.reduce((n, v) => n + (v[1] ? 24 : 28), 0), soil = (t) => TIERS[t].soil.toLocaleString("en-US");
 export async function openMenu(p) {
   const k = siteOfPlayer(p), f = new ActionFormData().title("§6내 영지"), acts = [], add = (t, fn) => { f.button(t); acts.push(fn); }, r = k && rec(k), mine = r?.owner === p.id;
   if (!k) f.body("§7직업(정체)을 고르면 고향 영지가 정해집니다.");
   else if (!mine) f.body(`§e${CASTLE_SITES[k].name}\n${ownerOf(k) && ownerOf(k)[0] !== p.id ? `§7지금 영주: §f${ownerOf(k)[1]}` : "§7영주 작위에 오르면 첫 성이 생깁니다."}`);
-  else f.body([`§e${CASTLE_SITES[k].name}`, r.tier ? `§f${NAMES[r.tier]} §7· 밭 ${soil(r.tier)}칸` : "", r.job ? `§b${NAMES[r.job.to]} 짓는 중 ${Math.floor(progress(k) * 100)}%` : "", r.err ? `§c${r.err}` : ""].filter(Boolean).join("\n"));
+  else f.body([`§e${CASTLE_SITES[k].name}`, r.tier ? `§f${NAMES[r.tier]} §7· 밭 ${soil(r.tier)}칸` : "", r.job ? `§b${NAMES[r.job.to]} 짓는 중 ${Math.floor(progress(k) * 100)}%` : "", mine && r.tier && !r.job ? BIZ.summary(r) : "", r.err ? `§c${r.err}` : ""].filter(Boolean).join("\n"));
   if (mine && r.tier) add(`§a성으로 귀환\n§7${homeLeft(p) ? `${homeLeft(p)}초 뒤` : "바로 이동"}`, () => goHome(p));
+  if (mine && r.tier && !r.job) add("§e건물\n§7상점 · 은행 · 식료품점 · 가축상", () => BIZ.openAll(p, k));
   if (mine && r.tier && !r.job && r.allow > r.tier) add(`§6성 키우기\n§7${NAMES[r.allow]} · 밭 ${soil(r.allow)}칸`, () => grow(p, k));
-  add("§e작위별 성", async () => { await new ActionFormData().title("작위별 성").body(NAMES.slice(1).map((n, i) => `${mine && i + 1 <= r.tier ? "§a■" : "§8□"} §f${n} §7· 밭 ${soil(i + 1)}칸`).join("\n")).button("뒤로").show(p); return openMenu(p); });
+  add("§e작위별 성", async () => { await new ActionFormData().title("작위별 성").body(NAMES.slice(1).map((n, i) => `${mine && i + 1 <= r.tier ? "§a■" : "§8□"} §f${n} §7· 밭 ${soil(i + 1)}칸 · 건물 터 ${TIERS[i + 1].lots.length}`).join("\n")).button("뒤로").show(p); return openMenu(p); });
   add("§b영지 관문", () => openGateList(p, null)); add("닫기", () => {});
   const v = await f.show(p); if (!v.canceled) return acts[v.selection]?.();
 }
 async function grow(p, k) {
   const r = rec(k), n = r.allow;
-  const v = await new ActionFormData().title("성 키우기").body(`§e${NAMES[r.tier]} §7→ §e${NAMES[n]}\n§f밭 ${soil(r.tier)}칸 §7→ §a${soil(n)}칸\n\n§f밭과 심은 작물은 그대로 남습니다.\n§f직접 놓은 블록과 상자 속 물건은 밭 지하 창고로 옮깁니다.\n§7다 짓는 데 몇 분 걸립니다.`).button("§a짓기").button("나중에").show(p);
+  const v = await new ActionFormData().title("성 키우기").body(`§e${NAMES[r.tier]} §7→ §e${NAMES[n]}\n§f밭 ${soil(r.tier)}칸 §7→ §a${soil(n)}칸\n§f건물 터 ${TIERS[r.tier].lots.length} §7→ §a${TIERS[n].lots.length}  §f지하 창고 ${shed(r.tier)} §7→ §a${shed(n)}통\n\n§f밭의 작물과 목장의 동물, 창고 속 물건, 지은 건물은 그대로 남습니다.\n§f직접 놓은 블록과 상자 속 물건은 밭 지하 창고로 옮깁니다.\n§7다 짓는 데 몇 분 걸립니다.`).button("§a짓기").button("나중에").show(p);
   if (v.canceled || v.selection !== 0 || r.job || r.allow !== n || r.tier >= n) return;
   begin(k, n); msg(p, `§6[영지] §f${NAMES[n]} 을 짓기 시작했습니다. §7밭에서 구경할 수 있습니다.`);
 }
