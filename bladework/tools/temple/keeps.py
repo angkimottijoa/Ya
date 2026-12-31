@@ -13,11 +13,11 @@ def field(poly, n, c):                                                          
         if az != bz: k = ((az > z) != (bz > z)) & (x < (bx - ax) * (z - az) / (bz - az) + ax); ins ^= k
     return np.where(ins, best, -best), along
 def ngon(r, k, turn=.5, sx=1., sz=1.): return [(r * sx * np.sin(2 * np.pi * (i + turn) / k), -r * sz * np.cos(2 * np.pi * (i + turn) / k)) for i in range(k)]
-FIELD = {1: (2, 2, 5), 2: (14, 4, 13), 3: (34, 4, 27), 4: (44, 4, 41), 5: (74, 4, 55), 6: (104, 4, 83), 7: (134, 4, 111)}      # how far to the left, to the right, and back from the fixed spot. Each lies wholly within the next, cell upon cell
+FIELD = {1: (2, 2, 5), 2: (13, 4, 14), 3: (31, 4, 27), 4: (40, 4, 41), 5: (67, 4, 54), 6: (103, 4, 81), 7: (130, 4, 108)}      # how far to the left, to the right, and back from the fixed spot. Each lies wholly within the next, cell upon cell
 PEN = {1: (14, 7), 2: (20, 12), 3: (28, 20), 4: (34, 28), 5: (46, 40), 6: (58, 54), 7: (72, 70)}                          # the ranch beside it: from the fence at 7 to its right fence, and its back fence; it too only grows
 SHEDS = ((3, 21, 3), (4, 21, 13), (5, 36, 4), (5, 36, 22), (6, 48, 8), (6, 22, 42), (7, 61, 12), (7, 50, 58), (7, 24, 58))        # roofs for the beasts: from which castle on, and where
 AXIS = {k: (PEN[k][0] - FIELD[k][0]) // 2 for k in FIELD}                                          # where the middle of the castle lies
-def plot(u, q): v = (u + 5) % 10 - 5; return 0 if v == -5 or q % 14 == 13 else 1 if v == 0 else 2         # 0 path, 1 water, 2 soil: the same rule for all, so a field only ever grows
+def plot(u, q): return 1 if u % 9 == 0 and q % 9 == 4 else 2                               # 1 water, 2 soil: one spring wets the nine by nine round it, nothing is wasted on ditches or paths; the same rule for all, so a field only ever grows
 def back(p, f): return [(x, z * f if z > 0 else z) for x, z in p]
 def rear(p, new): k = [i for i, (x, z) in enumerate(p) if z > 25]; return p[:k[0]] + new + [(-x, z) for x, z in new[::-1]] + p[k[-1] + 1:]      # another back to the same front: wide enough for the farm
 class Castle:
@@ -223,9 +223,9 @@ class Castle:
         box(a, b, s.G - 3, s.G - 1, Z - 3, Z + d, SOD); box(a, b, s.G, s.G + 8, Z - 3, Z + d, AIR); s.floor[a:b + 1, Z - 3:Z + d + 1] = s.G; s.busy[a - 1:b + 2, Z - 4:Z + d + 2] = True
         for u in range(-L - 1, R + 2):
             for q in range(-3, D + 1):
-                k = plot(u, q) if -L <= u <= R and 0 <= q < D else 0; x, z = X + u, Z + q; put(x, s.G - 1, z, (PATH, WATER, SOIL)[k]); (put(x, s.G - 2, z, PLINTH), put(x, s.G, z, (WHEAT, CARROT, POTATO)[((u + 5) // 10 + q // 14) % 3])) if k else None; put(x, s.G, z, AIR) if k == 1 else None; s.fields += k == 2
+                k = plot(u, q) if -L <= u <= R and 0 <= q < D else 0; x, z = X + u, Z + q; put(x, s.G - 1, z, (PATH, WATER, SOIL)[k]); (put(x, s.G - 2, z, GLOW if k == 1 else PLINTH), put(x, s.G, z, (WHEAT, CARROT, POTATO)[((u + 4) // 9 + q // 9) % 3])) if k else None; put(x, s.G, z, AIR) if k == 1 else None; s.fields += k == 2
         for u in range(R + 2, P + 2): [put(X + u, s.G - 1, Z + q, PATH) for q in (-3, -2, -1)]
-        for u in range(-L // 10 * 10 - 5, R + 2, 10): [(put(X + u, s.G, Z + q, BEAM, POST), put(X + u, s.G + 1, Z + q, LAMP)) for q in range(-1, D + 1, 14) if u >= -L - 1 and s.rank > 1]
+        for u in range(-5 - L // 9 * 9, R + 2, 9): (put(X + u, s.G, Z - 1, BEAM, POST), put(X + u, s.G + 1, Z - 1, LAMP)) if u >= -L - 1 and s.rank > 1 else None
         for u in range(7, P + 1):
             for q in range(B + 1):
                 e = u in (7, P) or q in (0, B); (put(X + u, s.G, Z + q, BEAM, POST)) if e and not (q == 0 and u in (10, 11)) else None

@@ -104,7 +104,7 @@ const penBox = (t, m = 0) => { const [P, B] = TIERS[t].pen; return m ? [6, -3, -
 /** 공사하는 동안 그대로 두는 곳 · 새 도면이 덮지 않는 곳 */
 const holdOf = (j) => !j.from ? [] : j.old ? [STRIP, ENTRY, roomBox([0, 0])] : [fieldBox(j.from, 1), penBox(j.from, 1), STRIP, ENTRY, ...TIERS[j.from].rooms.map(roomBox)];
 const ownOf = (j) => !j.from ? [] : j.old ? [ENTRY, roomBox([0, 0])] : [fieldBox(j.from), penBox(j.from), ENTRY, ...TIERS[j.from].rooms.map(roomBox)];
-export function isSoil(t, l) { if (!t) return false; const [L, R, D] = TIERS[t].field, [u, y, q] = l; if (y !== -1 || u < -L || u > R || q < 0 || q >= D) return false; const v = (((u + 5) % 10) + 10) % 10 - 5; return v !== -5 && v !== 0 && q % 14 !== 13; }
+export function isSoil(t, l) { if (!t) return false; const [L, R, D] = TIERS[t].field, [u, y, q] = l; if (y !== -1 || u < -L || u > R || q < 0 || q >= D) return false; return u % 9 !== 0 || q % 9 !== 4; }
 function span(k) { const r = rec(k), a = [r.tier, r.job?.to ?? 0].filter(Boolean); if (!a.length) return null; const s = a.map((t) => [TIERS[t].lo, TIERS[t].hi]); if (r.job?.old) s.push(V1[r.job.from]); const lo = [0, 1, 2].map((i) => Math.min(...s.map((v) => v[0][i]))), hi = [0, 1, 2].map((i) => Math.max(...s.map((v) => v[1][i]))); return [lo, hi]; }
 /** 이 자리가 어느 영지 안인가 → { k, r, l: 기준점에서 잰 칸 } */
 export function at(L) {
