@@ -364,6 +364,7 @@ def main():
         import heavies, colossi, heavy_fx; print("the coffin and the mountain king:", colossi.write(rp, bp)); print("the heavy three:", heavies.write(rp, bp), heavy_fx.write(rp, bp, BW_RP, BW_BP))
         import warlords, taowu, flurry, hound, oath, pierce, lancers, wardens, bulwarks; print("the four out of doors:", warlords.write(rp, bp), taowu.write(rp, bp), flurry.write(rp, bp), hound.write(rp, bp), oath.write(rp, bp), pierce.write(rp, bp), lancers.write(rp, bp), wardens.write(rp, bp), bulwarks.write(rp, bp))
         garrison.rp(rp)
+        import fieldmobs; print("the plain mobs, made anew:", fieldmobs.write(rp))      # (tools/fieldkit.py, field_*.py)
         import telegraph_art; print("marks on the ground:", telegraph_art.run(rp))      # (where a blow is about to fall: tools/telegraph_art.py)
         print("bars at the top taken away:", no_boss_bar(bp))
         bump(rp, "RP")

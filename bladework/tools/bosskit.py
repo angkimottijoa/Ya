@@ -13,6 +13,7 @@ import beastmove as BM
 TT.GLOWS |= {"glow", "hot", "core"}
 A = lambda *v: np.array(v, float)
 STYLES = {}
+NO_EDGE = {"hair", "paper", "skin", "sheer"}      # (stuffs that show no dark line where one piece runs into another)
 def style(f): STYLES[f.__name__] = f; return f
 def mix(a, b, k): return np.asarray(a, float) * (1 - np.asarray(k)[..., None]) + np.asarray(b, float) * np.asarray(k)[..., None]
 def hsh(w, h, s): return np.array([[_hash(x, y, s) for x in range(w)] for y in range(h)])
@@ -59,7 +60,7 @@ class Rig(TT.Rig):
             seed = rnd.randrange(1 << 20); g = grad or (0, 1)
             for f, (fx, fy, fw, fh) in enumerate(patches(sx, sy, sz)):
                 c, a = f_(fw, fh, f, base, seed, g if f < 4 else (g[0], g[0] + 0.01)); c = c * FACE_LIT[f]
-                if ao is not None and st not in ("hair", "paper", "skin", "sheer"):
+                if ao is not None and st not in NO_EDGE:
                     for o_, sl in zip(ao[f], ((slice(None), slice(0, 1)), (slice(None), slice(-1, None)), (slice(0, 1), slice(None)), (slice(-1, None), slice(None)))):
                         if o_ and min(fw, fh) >= 3: c[sl] = c[sl] * 0.72
                 q = np.dstack([c.clip(0, 255), np.full((fh, fw), 255) if a is None else a]).astype(np.uint8); img.paste(Image.fromarray(q, "RGBA"), (cx + fx, cy + fy))
