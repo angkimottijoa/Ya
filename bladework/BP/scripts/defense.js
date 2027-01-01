@@ -7,7 +7,7 @@ import { HAS_BEFORE, startDescent, fallBar } from "./attack.js";
 import { HUMANOID, stuck, isUnblockable } from "./mobs.js";
 import { expose } from "./feel.js";
 import { rpgOn, rpgTell, isRpgBoss } from "./rpg.js";
-import { now, alive, flat, facing, rightOf, knock, sfx, effect, shake, health, clash, ring, STRIKE } from "./util.js";
+import { now, alive, flat, facing, rightOf, knock, sfx, effect, shake, health, kept, unkeep, clash, ring, STRIKE } from "./util.js";
 
 const BLOCKABLE = new Set([C.entityAttack, C.projectile, C.entityExplosion, C.blockExplosion]);
 // What a dodge's invulnerable frames let pass: blows and blasts. Falls, fire, lava and the void still hurt mid-dodge.
@@ -67,7 +67,8 @@ export function dodge(player, st, w, t) {
 }
 
 const FALL = { BEFORE: 7, AFTER: 5, KEEP: 24 };      // ticks: sneaking let go this long before the jump, or begun this long after it, still counts; a call that cannot start yet is kept this long
-const DOWN = p => { try { if (p.isSneaking) return true; } catch { /* */ } try { return String(p.inputInfo?.getButtonState("Sneak")).toLowerCase() === "pressed"; } catch { return false; } };
+const DOWN = p => { try { if (p.isSneaking) return true; } catch { /* */ } return BUTTON(p); };
+const BUTTON = p => { try { return String(p.inputInfo?.getButtonState("Sneak")).toLowerCase() === "pressed"; } catch { return false; } };
 /** The sneak + jump art is called: it starts now, or as soon as the wielder is free (tickDefense tries again). True when the press was its. */
 function callFall(player, st, w, t) {
   if (!CLASSES[w?.cls]?.descent) return false;
@@ -114,7 +115,7 @@ export function tickDefense(player, st, w, t, pollJump) {
     else st.lastTap = t;
   }
   const was = st.sneaking; st.sneaking = sneaking;
-  if (DOWN(player)) st.sneakSeen = t;
+  if (sneaking || BUTTON(player)) st.sneakSeen = t;
   if (sneaking && !was && w && t - (st.jumpAt ?? -999) <= FALL.AFTER && t >= (st.descentUntil ?? 0)) callFall(player, st, w, t);      // (jump first, sneaking a moment after: the same call)
   else if (st.fallAsked !== undefined) { if (!w || t - st.fallAsked > FALL.KEEP) st.fallAsked = undefined; else callFall(player, st, w, t); }
   if (st.grazed) { st.grazed = false; evaded(player, st, t); }       // a blow only missed because of the dodge: that counts
@@ -137,8 +138,8 @@ export function tickDefense(player, st, w, t, pollJump) {
   if (guarding !== st.guarding && rpgOn()) { try { if (guarding) player.addTag("bw_guard"); else player.removeTag("bw_guard"); } catch { /* not ready */ } }   // (Arcania bosses answer a held guard)
   st.guarding = guarding;
   if (guarding && !HAS_BEFORE) effect(player, "resistance", 3, CFG.GUARD_RESIST);
-  const hc = health(player);
-  if (hc) st.lastHp = hc.currentValue;
+  const hc = kept(player, "minecraft:health");
+  if (hc) try { st.lastHp = hc.currentValue; } catch { unkeep(player, "minecraft:health"); }
 }
 
 function frontal(player, src, wide = false) {

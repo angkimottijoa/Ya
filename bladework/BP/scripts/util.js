@@ -6,17 +6,27 @@ import { motes } from "./motes.js";
  * the mobs found last time are reused (the dead dropped). Returns Map id -> { mob, player, d } (d: flat distance to the
  * nearest player at the last scan).
  */
-const FOUND = new Map();
-export function foundNear(key, t, every, range, filter) {
+const FOUND = new Map(), HERE = new Map(), TYPES = new Map();       // HERE: key -> the mobs of that kind in the loaded world; TYPES: key -> their types
+let lookAt = 0;
+/** Lag: who of these stand in the loaded world is known from their coming (entitySpawn, entityLoad); the game is asked again only now and then, in case one was missed. */
+function here(key, t) {
+  let h = HERE.get(key); if (h && t < h.next) return h.map;
+  const map = h?.map ?? new Map(); HERE.set(key, h = { map, next: t + 400 + (lookAt = (lookAt + 37) % 150) });
+  const dims = new Map(); for (const p of world.getAllPlayers()) try { dims.set(p.dimension.id, p.dimension); } catch { /* leaving */ }
+  for (const d of dims.values()) for (const type of TYPES.get(key) ?? []) try { for (const e of d.getEntities({ type })) map.set(e.id, e); } catch { /* unloaded */ }
+  return map;
+}
+export function foundNear(key, t, every, range) {
   let f = FOUND.get(key);
-  if (f && t - f.t < every) { for (const [id, v] of f.map) if (!alive(v.mob)) f.map.delete(id); return f.map; }
-  const map = new Map();
-  for (const player of world.getAllPlayers()) {
-    let near; try { near = player.dimension.getEntities({ location: player.location, maxDistance: range, ...filter }); } catch { continue; }
-    for (const mob of near) {
-      if (!alive(mob)) continue;
-      const d = Math.hypot(player.location.x - mob.location.x, player.location.z - mob.location.z), cur = map.get(mob.id);
-      if (!cur || d < cur.d) map.set(mob.id, { mob, player, d });
+  if (f && t - f.t < every) { if (f.map.size) for (const [id, v] of f.map) if (!alive(v.mob)) f.map.delete(id); return f.map; }
+  const map = new Map(), known = here(key, t);
+  if (known.size) {
+    const ps = []; for (const player of world.getAllPlayers()) try { ps.push([player, player.dimension.id, player.location]); } catch { /* leaving */ }
+    for (const [id, mob] of known) {
+      if (!alive(mob)) { known.delete(id); continue; }
+      const l = mob.location, dim = mob.dimension.id; let best = null, bd = Infinity;
+      for (const [player, pd, q] of ps) { if (pd !== dim || Math.hypot(q.x - l.x, q.y - l.y, q.z - l.z) > range) continue; const d = Math.hypot(q.x - l.x, q.z - l.z); if (d < bd) { bd = d; best = player; } }
+      if (best) map.set(id, { mob, player: best, d: bd });
     }
   }
   FOUND.set(key, f = { t, map });
@@ -33,8 +43,9 @@ export function nearestPlayer(mob, range) {
 /** A mob of that kind just appeared: the next call scans again. */
 export const rescan = key => FOUND.delete(key);
 const KIND_OF = new Map();                     // entity type -> scan key
-export function rescanOn(key, ...types) { for (const t of types) KIND_OF.set(t, key); }
-world.afterEvents.entitySpawn?.subscribe(ev => { try { const k = KIND_OF.get(ev.entity?.typeId); if (k) FOUND.delete(k); } catch { /* gone */ } });
+export function rescanOn(key, ...types) { TYPES.set(key, types); for (const t of types) KIND_OF.set(t, key); }
+const came = ev => { try { const e = ev.entity, k = KIND_OF.get(e?.typeId); if (!k) return; FOUND.delete(k); const h = HERE.get(k); if (h) h.map.set(e.id, e); } catch { /* gone */ } };
+world.afterEvents.entitySpawn?.subscribe(came); world.afterEvents.entityLoad?.subscribe(came);
 /** Whether any mob of that kind was near a player at the last scan (cheap: no engine query). */
 export const anyFound = key => (FOUND.get(key)?.map.size ?? 0) > 0;
 export const now = () => system.currentTick;
@@ -96,6 +107,16 @@ export function shake(player, intensity, seconds, kind = "positional") {
 export function health(entity) {
   try { return entity.getComponent("minecraft:health"); } catch { return undefined; }
 }
+/** Lag: a player's component, fetched anew twice a second (whoever finds that the one kept no longer answers says so: unkeep). */
+const KEPT = new Map();
+export function kept(player, name) {
+  const t = system.currentTick, key = player.id + name, k = KEPT.get(key);
+  if (k && t - k.t < 10 && t >= k.t) return k.c;
+  let c; try { c = player.getComponent(name); } catch { return undefined; }
+  if (KEPT.size > 200) KEPT.clear();
+  if (c) KEPT.set(key, { t, c }); return c;
+}
+export const unkeep = (player, name) => KEPT.delete(player.id + name);
 export const after = (ticks, fn) => system.runTimeout(fn, Math.max(1, ticks));
 
 /**

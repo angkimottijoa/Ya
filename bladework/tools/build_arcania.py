@@ -152,6 +152,7 @@ PATCHES = [
 ]
 from lineage_light import LIGHT
 from lineage_tick import TICK
+from lineage_half import HALF, quiet, trail
 from lineage_ui_js import UI
 from minimap_paint import PAINT
 from lineage_arts import tell
@@ -181,7 +182,7 @@ SIEGE = [      # fief_siege.js: two sides who may strike each other, and a garri
     ("scripts/dmgfx.js", '  if (e.typeId === "rpg:training_dummy") return; //', '  if (e.typeId === "rpg:training_dummy" || e.typeId === "rpg:castle_heart") return; //', 1),
     ("scripts/dmgfx.js", 'if (t === "minecraft:player" || t === "rpg:training_dummy" || isHelper(e)) return;', 'if (t === "minecraft:player" || t === "rpg:training_dummy" || t === "rpg:castle_heart" || isHelper(e)) return;', 1),
 ]
-PATCHES += LIGHT + TICK + UI + PAINT + FIEF + SIEGE      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
+PATCHES += LIGHT + TICK + UI + PAINT + FIEF + SIEGE + HALF      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
 
 
 def unpack(mcpack, dest):
@@ -352,7 +353,7 @@ def main():
         patch_bp(bp)
         import balance_mobs; hp = balance_mobs.apply(bp)      # (health and blows of monsters and bosses: tools/balance_mobs.py)
         bump(bp, "BP")
-        import garrison; garrison.bp(bp)            # (the knights and the hearts of the castles: tools/garrison.py)
+        quiet(bp); import garrison; garrison.bp(bp)            # (the knights and the hearts of the castles: tools/garrison.py)
         merge_player(rp)
         merge_hud(rp)
         import rexdot; rexdot.write(rp)             # (Rex's Masterworks, their own pictures given a body: tools/rexdot.py)
@@ -363,7 +364,7 @@ def main():
         import boss_hongryeon, hongryeon_fx; print("the bride in the bell:", boss_hongryeon.write(rp, bp), hongryeon_fx.write(rp, bp, BW_RP, BW_BP))      # (bosses made anew: docs/arcania/boss_redesign.md)
         import heavies, colossi, heavy_fx; print("the coffin and the mountain king:", colossi.write(rp, bp)); print("the heavy three:", heavies.write(rp, bp), heavy_fx.write(rp, bp, BW_RP, BW_BP))
         import warlords, taowu, flurry, hound, oath, pierce, lancers, wardens, bulwarks; print("the four out of doors:", warlords.write(rp, bp), taowu.write(rp, bp), flurry.write(rp, bp), hound.write(rp, bp), oath.write(rp, bp), pierce.write(rp, bp), lancers.write(rp, bp), wardens.write(rp, bp), bulwarks.write(rp, bp))
-        garrison.rp(rp)
+        garrison.rp(rp); trail(rp)
         import fieldmobs; print("the plain mobs, made anew:", fieldmobs.write(rp))      # (tools/fieldkit.py, field_*.py)
         import telegraph_art; print("marks on the ground:", telegraph_art.run(rp))      # (where a blow is about to fall: tools/telegraph_art.py)
         print("bars at the top taken away:", no_boss_bar(bp))

@@ -38,8 +38,8 @@ export function release(player, st) {
 }
 
 export function tickLiving(player, st, w, t) {
-  let busy = false;
-  try { busy = player.isSwimming || player.isGliding || player.isSleeping || !!player.getComponent("minecraft:riding"); } catch { /* keep false */ }
+  let busy = st.posing ?? false;                                          // (lag: looked at every third tick: a pose let go a tenth of a second later)
+  if (st.posing === undefined || t % 3 === 0) try { busy = st.posing = player.isSwimming || player.isGliding || player.isSleeping || !!player.getComponent("minecraft:riding"); } catch { /* keep false */ }
   const idleFist = w?.cls === "fist" && t - (st.lastCombat ?? -999) > 200;
   const plain = !!w && CLASSES[w.cls].noStance && t >= st.animUntil;      // the bow keeps the game's own poses (dodges still animate)
   if (!w || busy || idleFist || plain) { if (st.living || (st.animUntil && (t >= st.animUntil || (!w && t >= (st.stunUntil ?? 0))))) release(player, st); return; }
@@ -48,6 +48,7 @@ export function tickLiving(player, st, w, t) {
   if (st.guarding) state = "guard";
   else {
     let v = { x: 0, z: 0 };
+    if (t % 2 && st.living) return;                                         // (standing, walking, running: every other tick)
     try { v = player.getVelocity(); } catch { /* keep zero */ }
     if (Math.hypot(v.x, v.z) > 0.04) state = player.isSprinting ? "run" : "walk";
   }

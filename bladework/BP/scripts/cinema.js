@@ -61,7 +61,7 @@ export function execCamera(player, st, target, hitTick, endTick) {
 // in which the hand read as empty, threw the view back into first person.)
 export function tickDynamicCamera(player, st, w, t) {
   let blocked = false;
-  try { blocked = player.isSleeping; } catch { /* keep false */ }
+  if (st.cam === 2 && st.mode && (t % 3 === 0 || st.abed)) try { blocked = st.abed = player.isSleeping; } catch { /* keep false */ }
   if (t < (st.cineUntil ?? 0)) { st.dynOn = false; return; }                 // a showpiece camera is running
   if (st.cam !== 2 || !st.mode || blocked) {
     if (st.dynOn) { st.dynOn = false; if (st.cam !== 1 || !st.mode) try { player.camera.clear(); } catch { /* unavailable */ } }

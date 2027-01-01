@@ -2,6 +2,7 @@ import { system, EquipmentSlot } from "@minecraft/server";
 import { CUSTOM_WEAPONS } from "./generated_weapons.js";
 import { rpgOn, RPG_WEAPONS, rpgPower } from "./rpg.js";
 import { balanceOf } from "./balance.js";
+import { kept, unkeep } from "./util.js";
 
 // Only the Steel Blade uses the combat system for now; set true to include vanilla swords, axes and so on.
 const ALL_WEAPONS = false;
@@ -20,7 +21,8 @@ function vanilla(id) {
 }
 
 export function heldItem(player) {
-  try { return player.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Mainhand); }
+  try { return kept(player, "minecraft:equippable")?.getEquipment(EquipmentSlot.Mainhand); } catch { /* an old handle */ }
+  try { unkeep(player, "minecraft:equippable"); return player.getComponent("minecraft:equippable")?.getEquipment(EquipmentSlot.Mainhand); }
   catch { return undefined; }
 }
 

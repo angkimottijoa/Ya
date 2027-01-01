@@ -231,3 +231,27 @@ def gauze(w, h, f, base, seed, g):
 def scute(w, h, f, base, seed, g):
     """Horn in plates: rings inside each, a dark seam between."""
     n = max(1, round(w / 8)); m = max(1, round(h / 8)); y, x = np.mgrid[0:h, 0:w]; u = (x * n / w) % 1; t = (y * m / h) % 1; d = np.maximum(np.abs(u - 0.5), np.abs(t - 0.5)) * 2; v = 1.16 - 0.34 * d + 0.07 * (np.floor(d * 5) % 2) + 0.05 * hsh(w, h, seed); v = np.where(d > 0.90, 0.62, v); return cool(val(base, v), v), None
+@style
+def flame(w, h, f, base, seed, g):
+    """Fire as it is carved on a print: pale at the root, its own colour above, dark and broken at the tip."""
+    y = np.linspace(g[1], g[0], h)[:, None]; x = np.linspace(-1, 1, w)[None]; n = hsh(w, h, seed); k = np.clip(y + 0.12 * (n - 0.5) + 0.10 * np.abs(x), 0, 1); b = A(*base); c = np.where((k < 0.30)[..., None], b * 0.45 + A(140, 138, 124), np.where((k < 0.68)[..., None], b, b * 0.62)); a = np.full((h, w), 255); a[(k > 0.90) & (n < 0.5)] = 0; return c, a
+@style
+def charm(w, h, f, base, seed, g):
+    """A strip of paper with a painted figure that is no letter of any tongue: a loop, a fork, dots."""
+    c = A(*base) * (0.94 + 0.08 * hsh(w, h, seed))[..., None]
+    if f in (1, 3) and w >= 4 and h >= 7:
+        r = A(146, 52, 42); m = w // 2; c[1, 1:w - 1] = r; c[2:h - 2, m] = r; c[h - 3, max(1, m - 1)] = r; c[h // 2, 1:w - 1] = r; c[h // 2 + 1, 1] = r; c[h // 2 + 1, w - 2] = r; c[3, 1] = r; c[4, w - 2] = r
+    return c, None
+def hollow(skin, hole=(30, 28, 40), glow=None, mouth=True, eye=0.44, drip=False):
+    """A dead face: pits for eyes, a pit for a mouth."""
+    def art(f, w, h):
+        x = np.linspace(-1, 1, w)[None]; y = np.linspace(0, 1, h)[:, None]; v = 1.05 - 0.20 * x ** 2 - 0.26 * y + 0.05 * hsh(w, h, 3); c = cool(val(skin, v), v) * K.FACE_LIT[f]
+        if f != 1: return c
+        r = int(eye * h); m = (w - 1) / 2
+        for s in (-1, 1):
+            q = int(round(m + s * w * 0.23)); c[r - 1:r + 3, max(0, q - 1):q + 2] = hole; c[r - 2, max(0, q - 1):q + 2] *= 0.7; c[r + 3:r + 5, q] = A(*hole) * 0.5 + c[r + 3, q] * 0.5
+            if drip: c[r + 3:min(h, r + 8), q] = A(*hole) * 0.8 + 10
+            if glow is not None: c[r:r + 2, q] = glow
+        if mouth: a = int(h * 0.74); c[a:a + 3, int(w * 0.36):int(math.ceil(w * 0.64))] = hole; c[a - 1, int(w * 0.36):int(math.ceil(w * 0.64))] *= 0.74
+        return c
+    return art
