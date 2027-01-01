@@ -204,7 +204,7 @@ def write(rp, makers, src=None):
     """makers: key -> a function giving a Body. src: where the old ones are read, if not where the new ones go."""
     src = src or rp; out = {}
     for key, fn in makers.items():
-        R = fn().done(); gp = f"{src}/models/entity/m_{key}.geo.json"; old = json.load(open(gp))["minecraft:geometry"][0]; d = old["description"]; names = {b["name"] for b in old["bones"]}; lost = names - set(R.bones)
+        import fieldcute; R = fieldcute.touch(key, fn()).done(); gp = f"{src}/models/entity/m_{key}.geo.json"; old = json.load(open(gp))["minecraft:geometry"][0]; d = old["description"]; names = {b["name"] for b in old["bones"]}; lost = names - set(R.bones)
         for n in sorted(lost): R.bone(n, "body", R.bones["body"]["pivot"]) if not any(b["name"] == n and b.get("cubes") for b in old["bones"]) else None
         R.lost = {n for n in lost if n not in R.bones}; png = f"{rp}/textures/entity/mobs/m_{key}.png"; os.makedirs(os.path.dirname(png), exist_ok=True); os.makedirs(f"{rp}/models/entity", exist_ok=True); os.makedirs(f"{rp}/entity", exist_ok=True)
         g = R.build(d["identifier"], png); G = g["minecraft:geometry"][0]; im = Image.open(png); a = np.asarray(im)[..., 3]; h = 32; used = np.nonzero(a.any(1))[0].max() + 1; wd = np.nonzero(a.any(0))[0].max() + 1
@@ -240,7 +240,9 @@ def charm(w, h, f, base, seed, g):
     """A strip of paper with a painted figure that is no letter of any tongue: a loop, a fork, dots."""
     c = A(*base) * (0.94 + 0.08 * hsh(w, h, seed))[..., None]
     if f in (1, 3) and w >= 4 and h >= 7:
-        r = A(146, 52, 42); m = w // 2; c[1, 1:w - 1] = r; c[2:h - 2, m] = r; c[h - 3, max(1, m - 1)] = r; c[h // 2, 1:w - 1] = r; c[h // 2 + 1, 1] = r; c[h // 2 + 1, w - 2] = r; c[3, 1] = r; c[4, w - 2] = r
+        r = A(146, 52, 42); m = (w - 1) / 2; o = min(w * 0.40, 2.6); yy, xx = np.mgrid[0:h, 0:w]                                 # two eyes in rings, one over the other, and a row of drops between
+        for cy in (1 + o, h - 2 - o) if h > 4.5 * o + 2 else (h / 2 - 0.5,): d = np.abs(xx - m) + np.abs(yy - cy); c[np.abs(d - o) < 0.55] = r; c[int(round(cy)), int(round(m))] = r
+        if h > 4.5 * o + 4: c[h // 2, ::2] = r
     return c, None
 def hollow(skin, hole=(30, 28, 40), glow=None, mouth=True, eye=0.44, drip=False):
     """A dead face: pits for eyes, a pit for a mouth."""
