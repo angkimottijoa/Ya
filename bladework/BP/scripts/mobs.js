@@ -11,6 +11,8 @@ import { CLASSES } from "./moves.js";
 import { now, alive, flat, facing, rightOf, knock, hurl, sfx, effect, after, starburst, clash, strokeArc, ring, streak, embers, STRIKE } from "./util.js";
 import { RIGS, CLIP_TICKS, LINKS, THEMES, STRINGS, MOVE } from "./rpg_rigs.js";
 
+for (const [id, as] of [["rpg:m_castle_guard", "rpg:m_cursed_armor"], ["rpg:m_castle_captain", "rpg:m_dark_knight"]]) RIGS[id] = RIGS[as];      // the garrison of a castle (tools/garrison.py)
+
 export const DUELIST = "bw:duelist", MASTER = "bw:blademaster", BEAST = "bw:ravener";
 /** Bosses whose own script chooses their moves (master.js, beast.js): their plain AI hits never land. */
 const BRAINED = new Set([MASTER, BEAST, SHADE, ...RIVALS]);

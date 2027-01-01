@@ -4,7 +4,7 @@ import { CFG } from "./config.js";
 import { classify } from "./weapons.js";
 import { getState, dropState } from "./state.js";
 import { homeView, now, alive, shake, paceTick, paceDrop, unplant } from "./util.js";
-import { onSwing, isInternal, HAS_BEFORE, startArt, clawHelp } from "./attack.js";
+import { onSwing, isInternal, HAS_BEFORE, startArt, clawHelp, mayStrike } from "./attack.js";
 import { tickStatus, STUN, stun } from "./status.js";
 import { interceptMobHit, startMobMove, isMobStrike, tickRpgMobs } from "./mobs.js";
 import { tickDynamicCamera } from "./cinema.js";
@@ -74,6 +74,7 @@ world.beforeEvents?.entityHurt?.subscribe(guarded("before-hurt", ev => {
       return;
     }
   }
+  if (isPlayer(hurt) && isPlayer(src.damagingEntity) && hurt.id !== src.damagingEntity.id && !mayStrike(src.damagingEntity, hurt)) { ev.cancel = true; return; }
   if (isPlayer(hurt)) {
     const st = getState(hurt), w = classify(hurt);
     const verdict = judge(hurt, st, w, src, ev.damage, t);

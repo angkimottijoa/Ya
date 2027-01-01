@@ -10,6 +10,7 @@ import { data as pdata, isAdmin, notify, msg } from "./player.js";
 import { lineOf } from "./classlock.js";
 import { MATS, TIERS } from "./fief_data.js";
 import * as BIZ from "./fief_biz.js";
+import * as WAR from "./fief_siege.js";
 import P1 from "./fief_plan_1.js"; import P2 from "./fief_plan_2.js"; import P3 from "./fief_plan_3.js"; import P4 from "./fief_plan_4.js"; import P5 from "./fief_plan_5.js"; import P6 from "./fief_plan_6.js"; import P7 from "./fief_plan_7.js";
 
 const V1 = [null,[[-61,-44,-85],[61,43,37],[2,5]],[[-64,-45,-83],[64,44,45],[4,13]],[[-80,-45,-104],[80,50,56],[14,13]],[[-96,-45,-121],[96,63,71],[14,27]],[[-128,-45,-185],[128,75,71],[34,27]],[[-168,-45,-238],[168,87,98],[44,41]],[[-202,-45,-292],[202,117,112],[64,55]]];          // v6.63 의 성 크기 [lo, hi, 밭]: 그때 지은 성을 한 번 새로 지을 때만 쓴다
@@ -126,7 +127,7 @@ function minus(b, keeps, i = 0) {                 // 상자에서 남겨 둘 상
   }
   return [b];
 }
-export function begin(k, to) { const r = rec(k); if (r.job) return false; r.job = { to, from: r.tier, ph: 0, i: 0 }; r.v = VER; delete r.err; save(); return true; }
+export function begin(k, to) { const r = rec(k); if (r.job || WAR.busy(k) || r.mend) return false; r.job = { to, from: r.tier, ph: 0, i: 0 }; r.v = VER; delete r.err; save(); return true; }
 const tilesOf = (lo, hi) => { const out = []; for (let a = Math.floor(lo[0] / 64); a <= Math.floor(hi[0] / 64); a++) for (let b = Math.floor(lo[2] / 64); b <= Math.floor(hi[2] / 64); b++) out.push([a, b]); return out; };
 const nearFirst = (a) => a.map((v, i) => [Math.hypot(v[0] + .5, v[1] + .5), i, v]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map((v) => v[2]);
 const plans = new Map();
@@ -232,6 +233,7 @@ function* readyBox(k, b) {                        // 작은 자리 하나를 불
   for (;;) { if (at4.every(([x, z]) => { try { return dim().getBlock(W(k, [x, b[1], z])); } catch { return false; } })) return; yield "tick"; }
 }
 BIZ.bind({ rec, save, dim, W, at, siteOfPlayer, readyBox, salvage, draw, barrels, cellarBox, fill: (k, b, id) => dim().fillBlocks(new BlockVolume(W(k, b), W(k, b.slice(3))), id), openMenu: (p) => openMenu(p) });
+WAR.bind({ load, rec, save, dim, W, at, siteOfPlayer, openMenu: (p) => openMenu(p) });
 function* chores(k) { const r = rec(k), v = r.todo[0]; try { yield* BIZ.work(k, v); } finally { closeAreas(); } r.todo.shift(); save(); }          // 건물 짓기 같은 자잘한 일
 const stages = (k, job) => { const s = span(k), p = planOf(job.to); return [nearFirst(tilesOf(s[0], s[1])), p, p.filter((t) => t[3])]; };
 export function progress(k) { const j = rec(k).job; if (!j) return 1; const s = stages(k, j), n = s.map((v) => v.length); return (n.slice(0, j.ph).reduce((x, y) => x + y, 0) + j.i) / (n[0] + n[1] + n[2]); }
@@ -388,7 +390,8 @@ export async function openMenu(p) {
   else f.body([`§e${CASTLE_SITES[k].name}`, r.tier ? `§f${NAMES[r.tier]} §7· 밭 ${soil(r.tier)}칸` : "", r.job ? `§b${NAMES[r.job.to]} 짓는 중 ${Math.floor(progress(k) * 100)}%` : "", mine && r.tier && !r.job ? BIZ.summary(r) : "", r.err ? `§c${r.err}` : ""].filter(Boolean).join("\n"));
   if (mine && r.tier) add(`§a성으로 귀환\n§7${homeLeft(p) ? `${homeLeft(p)}초 뒤` : "바로 이동"}`, () => goHome(p));
   if (mine && r.tier && !r.job) add("§e건물\n§7상점 · 은행 · 식료품점 · 가축상", () => BIZ.openAll(p, k));
-  if (mine && r.tier && !r.job && r.allow > r.tier) add(`§6성 키우기\n§7${NAMES[r.allow]} · 밭 ${soil(r.allow)}칸`, () => grow(p, k));
+  if (mine && r.tier && !r.job && r.allow > r.tier && !WAR.busy(k)) add(`§6성 키우기\n§7${NAMES[r.allow]} · 밭 ${soil(r.allow)}칸`, () => grow(p, k));
+  if (k) add(`§c공성전\n§7${WAR.current() ? "싸우는 중" : "모의 공성 · 성 공격"}`, () => WAR.open(p));
   add("§e작위별 성", async () => { await new ActionFormData().title("작위별 성").body(NAMES.slice(1).map((n, i) => `${mine && i + 1 <= r.tier ? "§a■" : "§8□"} §f${n} §7· 밭 ${soil(i + 1)}칸 · 건물 터 ${TIERS[i + 1].lots.length}`).join("\n")).button("뒤로").show(p); return openMenu(p); });
   add("§b영지 관문", () => openGateList(p, null)); add("닫기", () => {});
   const v = await f.show(p); if (!v.canceled) return acts[v.selection]?.();
@@ -397,7 +400,7 @@ async function grow(p, k) {
   const r = rec(k), n = r.allow;
   const v = await new ActionFormData().title("성 키우기").body(`§e${NAMES[r.tier]} §7→ §e${NAMES[n]}\n§f밭 ${soil(r.tier)}칸 §7→ §a${soil(n)}칸\n§f건물 터 ${TIERS[r.tier].lots.length} §7→ §a${TIERS[n].lots.length}  §f지하 창고 ${shed(r.tier)} §7→ §a${shed(n)}통\n\n§f밭의 작물과 목장의 동물, 창고 속 물건, 지은 건물은 그대로 남습니다.\n§f직접 놓은 블록과 상자 속 물건은 밭 지하 창고로 옮깁니다.\n§7다 짓는 데 몇 분 걸립니다.`).button("§a짓기").button("나중에").show(p);
   if (v.canceled || v.selection !== 0 || r.job || r.allow !== n || r.tier >= n) return;
-  begin(k, n); msg(p, `§6[영지] §f${NAMES[n]} 을 짓기 시작했습니다. §7밭에서 구경할 수 있습니다.`);
+  if (!begin(k, n)) return msg(p, "§7[영지] 공성전이 끝나고 심장이 아물면 지을 수 있습니다."); msg(p, `§6[영지] §f${NAMES[n]} 을 짓기 시작했습니다. §7밭에서 구경할 수 있습니다.`);
 }
 
 // ───────── 다른 모듈이 쓰는 것 ─────────

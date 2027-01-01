@@ -170,7 +170,18 @@ FIEF = [      # the seven new castles (fief.js) take over from the old sky islan
     ("scripts/admin_castle.js", "const C = () => globalThis.__rpgCastle;\n", 'import { openFiefAdmin } from "./admin_fief.js";\nconst C = () => globalThis.__rpgCastle;\n', 1),
     ("scripts/admin_castle.js", "globalThis.__rpgCastleAdmin = { open: openCastleAdmin,", "globalThis.__rpgCastleAdmin = { open: (p, back) => openFiefAdmin(p, back, () => openCastleAdmin(p, back)),", 1),
 ]
-PATCHES += LIGHT + TICK + UI + PAINT + FIEF      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
+SIEGE = [      # fief_siege.js: two sides who may strike each other, and a garrison that fights only for one of them (tools/garrison.py)
+    ("scripts/world_rules.js", "export const pvpSkillOn = () => !!all().pvpSkill || !!all().pvp;", "const warring = (p) => globalThis.__rpgSiege?.fights(p.id);\nexport const pvpSkillOn = () => !!all().pvpSkill || !!all().pvp;", 1),
+    ("scripts/world_rules.js", "    if (src.id === target.id || !pvpSkillOn()) return false;", "    const war = globalThis.__rpgSiege?.side(src.id, target.id); if (war && src.id !== target.id) return war > 0;\n    if (src.id === target.id || !pvpSkillOn()) return false;", 1),
+    ("scripts/world_rules.js", "export const pvpScan = () => pvpSkillOn() && contextOk && !!CUR;", "export const pvpScan = () => contextOk && !!CUR && (pvpSkillOn() || !!warring(CUR));", 1),
+    ("scripts/mobs.js", "const MOB = Object.fromEntries(MOB_TABLE.map((m) => [m.key, m]));", "const MOB = Object.fromEntries(MOB_TABLE.map((m) => [m.key, m]));\nMOB.castle_guard = { ...MOB.cursed_armor, key: \"castle_guard\", name: \"성 수비병\", dungeon: null, elite: false }; MOB.castle_captain = { ...MOB.dark_knight, key: \"castle_captain\", name: \"수비대장\", dungeon: null, elite: true, skill: \"slam\" };", 1),
+    ("scripts/mobs.js", "function setMood(e, ev) { try { e.triggerEvent(ev); } catch {} }", "function setMood(e, ev) { try { e.triggerEvent(ev !== \"rpg:angry\" && e.hasTag(\"siege_guard\") ? \"rpg:angry\" : ev); } catch {} }", 1),
+    ("scripts/mobs.js", "world.afterEvents.entitySpawn.subscribe(({ entity }) => {\n  if (!isMob(entity)) return;", "globalThis.__rpgSetupMob = (e, lv) => { const m = MOB[keyOf(e)]; if (m) setupMob(e, m, { lv }); };\nworld.afterEvents.entitySpawn.subscribe(({ entity }) => {\n  if (!isMob(entity)) return;", 1),
+    ("scripts/bosses.js", "if (test(p)) { hurt(c, p, base, opt); hit.push(p); }", "if (test(p) && !globalThis.__rpgSiege?.spares(c.boss, p)) { hurt(c, p, base, opt); hit.push(p); }", 1),
+    ("scripts/dmgfx.js", '  if (e.typeId === "rpg:training_dummy") return; //', '  if (e.typeId === "rpg:training_dummy" || e.typeId === "rpg:castle_heart") return; //', 1),
+    ("scripts/dmgfx.js", 'if (t === "minecraft:player" || t === "rpg:training_dummy" || isHelper(e)) return;', 'if (t === "minecraft:player" || t === "rpg:training_dummy" || t === "rpg:castle_heart" || isHelper(e)) return;', 1),
+]
+PATCHES += LIGHT + TICK + UI + PAINT + FIEF + SIEGE      # (what the add-on does itself, done with less: the dungeons; what runs every tick)
 
 
 def unpack(mcpack, dest):
@@ -341,6 +352,7 @@ def main():
         patch_bp(bp)
         import balance_mobs; hp = balance_mobs.apply(bp)      # (health and blows of monsters and bosses: tools/balance_mobs.py)
         bump(bp, "BP")
+        import garrison; garrison.bp(bp)            # (the knights and the hearts of the castles: tools/garrison.py)
         merge_player(rp)
         merge_hud(rp)
         import rexdot; rexdot.write(rp)             # (Rex's Masterworks, their own pictures given a body: tools/rexdot.py)
@@ -351,6 +363,7 @@ def main():
         import boss_hongryeon, hongryeon_fx; print("the bride in the bell:", boss_hongryeon.write(rp, bp), hongryeon_fx.write(rp, bp, BW_RP, BW_BP))      # (bosses made anew: docs/arcania/boss_redesign.md)
         import heavies, colossi, heavy_fx; print("the coffin and the mountain king:", colossi.write(rp, bp)); print("the heavy three:", heavies.write(rp, bp), heavy_fx.write(rp, bp, BW_RP, BW_BP))
         import warlords, taowu, flurry, hound, oath, pierce, lancers, wardens, bulwarks; print("the four out of doors:", warlords.write(rp, bp), taowu.write(rp, bp), flurry.write(rp, bp), hound.write(rp, bp), oath.write(rp, bp), pierce.write(rp, bp), lancers.write(rp, bp), wardens.write(rp, bp), bulwarks.write(rp, bp))
+        garrison.rp(rp)
         import telegraph_art; print("marks on the ground:", telegraph_art.run(rp))      # (where a blow is about to fall: tools/telegraph_art.py)
         print("bars at the top taken away:", no_boss_bar(bp))
         bump(rp, "RP")

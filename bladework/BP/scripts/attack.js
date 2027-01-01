@@ -81,6 +81,9 @@ function scriptDamage(player, target, amount, from = null, parryCut = 1, level =
 function pvpAllowed() {
   try { return world.gameRules.pvp !== false; } catch { return true; }
 }
+const TEAM = p => { try { return p.hasTag("siege_att") ? 1 : p.hasTag("siege_def") ? 2 : p.hasTag("siege_none") ? 3 : 0; } catch { return 0; } };
+/** In a siege only the two sides may strike each other (the tags are fief_siege.js's); without one, the world's own rule holds. */
+export const mayStrike = (a, b) => { const x = TEAM(a), y = TEAM(b); return !x && !y || x + y === 3 && x !== 3 && y !== 3; };
 function isTamed(e) {
   try { return !!e.getComponent("minecraft:is_tamed") || !!e.getComponent("minecraft:tameable")?.isTamed; }
   catch { return false; }
@@ -100,7 +103,7 @@ function findTargets(player, hit, far = false, aim = null) {
   const pvp = pvpAllowed(), out = [];
   for (const e of found) {
     if (e.id === player.id || !alive(e) || !health(e)) continue;
-    if (e.typeId === "minecraft:player" && !pvp) continue;
+    if (e.typeId === "minecraft:player" && !(pvp && mayStrike(player, e))) continue;
     if (SWEEP_SAFE.has(e.typeId) || isTamed(e)) continue;
     const at = REACH.fn?.(e, loc) ?? e.location;             // (a giant is struck at its nearest edge or exposed part, not its middle)
     const dx = at.x - loc.x, dz = at.z - loc.z, dy = e.location.y - loc.y;
@@ -122,7 +125,7 @@ function foesNear(player, loc, radius) {
   let found;
   try { found = player.dimension.getEntities({ location: loc, maxDistance: radius, excludeFamilies: NOT_FOES }); } catch { return []; }
   const pvp = pvpAllowed();
-  return found.filter(e => e.id !== player.id && alive(e) && !!health(e) && (e.typeId !== "minecraft:player" || pvp) && !SWEEP_SAFE.has(e.typeId) && !isTamed(e)
+  return found.filter(e => e.id !== player.id && alive(e) && !!health(e) && (e.typeId !== "minecraft:player" || pvp && mayStrike(player, e)) && !SWEEP_SAFE.has(e.typeId) && !isTamed(e)
     && Math.abs(e.location.y - loc.y) <= 3);
 }
 /** For effects started outside a move (the White Tiger's claw marks): deal damage as the player's own blow, find foes near a point. */

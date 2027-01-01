@@ -23,7 +23,7 @@ def rear(p, new): k = [i for i, (x, z) in enumerate(p) if z > 25]; return p[:k[0
 class Castle:
     def __init__(s, rank, half, top, seed):
         s.rank = rank; s.n = n = 2 * half + 1; s.c = c = half; s.G = 46; s.r = np.random.default_rng(seed); C.use(np.zeros((n, s.G + top, n), np.uint8), np.zeros((n, s.G + top, n), np.uint8), s.G); T.CX = c; T.DZ = 0
-        s.busy = np.zeros((n, n), bool); s.floor = np.full((n, n), s.G); s.road = np.zeros((n, n), bool); s.goals = {}; s.fields = 0; s.lots = []; s.gates = []; s.walks = []
+        s.busy = np.zeros((n, n), bool); s.floor = np.full((n, n), s.G); s.road = np.zeros((n, n), bool); s.goals = {}; s.fields = 0; s.lots = []; s.hearts = []; s.gates = []; s.walks = []
     # ------------------------------------------------------------------------------------------------ earth
     def island(s, poly, out, front=24):
         d, _ = field(poly, s.n, s.c); n = s.n; x, z = np.mgrid[:n, :n]; f = np.clip((s.c - z) / 30., 0, 1) * np.clip(1 - np.abs(x - s.c) / 26., 0, 1); a, b, e = (noise((n, n), (q, q), 40 + i) for i, q in enumerate((17, 7, 3))); d = d + out + f * front + (a - .5) * 9 + (b - .5) * 4; k = d > 0; s.land = d
@@ -130,7 +130,7 @@ class Castle:
                     a, _, c = f.at(u, 0, d); s.busy[int(a) - 1:int(a) + 2, int(c) - 1:int(c) + 2] = True
         inn = f.at(0, 0, -D - 3 - rise); return (inn[0] - s.c, inn[2] - s.c), f
     def heart(s, x, y, z, e, m):                                                                  # a hovering crystal on a stepped foot, with four splinters round it
-        x, z = int(round(x)), int(round(z)); hh = e * 1.75; cy = y + 2 + int(np.ceil(hh)); lift = 1 if e < 3 else 2; disk(x, z, e * .7, y, y, TRIM, '8'); disk(x, z, 0, y + 1, y + 1, GOLD, 's')
+        x, z = int(round(x)), int(round(z)); hh = e * 1.75; cy = y + 2 + int(np.ceil(hh)); s.hearts.append((m == WHEART, x, y, z, e, cy + int(hh) + 3)); lift = 1 if e < 3 else 2; disk(x, z, e * .7, y, y, TRIM, '8'); disk(x, z, 0, y + 1, y + 1, GOLD, 's')
         if e > 3: disk(x, z, e + 3, y - 1, y - 1, GOLD, '8', e + 2); disk(x, z, e + 1, y - 1, y - 1, RUG, '8')
         a, b, c = np.mgrid[-e - 1:e + 2, -int(hh) - 2:int(hh) + 3, -e - 1:e + 2]; k = np.maximum(np.maximum(np.abs(a), np.abs(c)), (np.abs(a) + np.abs(c)) * .75) / (e + .1) + np.abs(b) / (hh + .3)
         for p in np.argwhere(k <= 1): u, v, w = p - (e + 1, int(hh) + 2, e + 1); q = k[tuple(p)]; put(x + u, cy + v, z + w, CORE if q < .42 or e < 3 and u == w == 0 and abs(v) < hh - 1 else m)
@@ -362,7 +362,7 @@ def finish(s, out):
     s.trees(5 * s.rank); nm, g = s.save(f'{out}/keep{s.rank}.npz'); s.gate_z = int(np.argmax(g[s.c, s.G - 1] > 0)) + 4; start = (s.c, s.G, s.gate_z); bars = [i for i, v in enumerate(nm) if v.startswith('iron_bars')]; f, w, ah = s.gates[0]; shut = walk.flood(nm, g, start); print(f'keep {s.rank}: grid {g.shape}, wall {2 * s.half} across, {s.fields} furrows, {len(s.lots)} lots, top {s.top - s.G}, {int((g > 0).sum())} blocks')
     c = tuple(int(round(v)) for v in s.goals['main heart']); near = [p for p in shut if abs(p[0] - s.c) < 14 and abs(p[2] - s.c) < 14 and s.rank > 1 or s.floor[p[0], p[2]] > s.G]; inside, _ = field(s.poly, s.n, s.c); leak = [p for p in shut if inside[p[0], p[2]] > 6 and p[1] < s.G + 30]; print('  shut gate:', 'held' if not leak else f'LEAK {len(leak)} e.g. {leak[0]}')
     import json; cells = [tuple(int(round(q)) for q in f.at(u, v, -2)) for v in range(ah + 1) for u in range(-w, w + 1) if inside_arch(u, v, w, ah)]
-    np.savez_compressed(f'{out}/keep{s.rank}.npz', names=np.array(nm), grid=g, z0=s.z0, x0=s.x0, G=s.G, bars=np.array(cells), gate=np.array([s.c, s.G, s.gate_z]), lots=np.array(s.lots), goals=json.dumps({k: [float(q) for q in v] for k, v in s.goals.items()}))
+    np.savez_compressed(f'{out}/keep{s.rank}.npz', names=np.array(nm), grid=g, z0=s.z0, x0=s.x0, G=s.G, bars=np.array(cells), gate=np.array([s.c, s.G, s.gate_z]), lots=np.array(s.lots), hearts=np.array(s.hearts, int), goals=json.dumps({k: [float(q) for q in v] for k, v in s.goals.items()}))
     for p in cells: g[p] = 0
     print('  past the heart:', 'open' if tuple(int(round(q)) for q in s.goals['main heart']) in (lambda t: {tuple(q) for q in t})(walk.flood(nm, g, start)) else 'BLOCKED')
     hx, _, hz = f.at(0, 0, 2); e = 5; box_ = g[int(hx) - w:int(hx) + w + 1, s.G:s.G + ah, int(hz) - e:int(hz) + e + 1]; box_[np.isin(box_, [i for i, v in enumerate(nm) if v.split('|')[0] in ('orange_stained_glass', 'shroomlight')])] = 0
