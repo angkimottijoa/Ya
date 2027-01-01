@@ -1,7 +1,7 @@
 // permissive stand-in that counts every engine call by calling site
 export const COUNT = new Map(), TIME = new Map(); export const ctl = { on: false };
 const site = () => { const l = (new Error().stack ?? "").split("\n"); for (const s of l.slice(3)) { const m = s.match(/\/(la|bw)\/([\w/.-]+\.js):(\d+)/); if (m && m[2] !== "perf.js" && m[2] !== "world_rules.js") return m[1] + "/" + m[2] + ":" + m[3]; } return "?"; };
-const hit = (what) => { if (!ctl.on) return; const k = what + " @ " + site(); COUNT.set(k, (COUNT.get(k) ?? 0) + 1); };
+const hit = (what) => { if (!ctl.on || ctl.light) return; const k = what + " @ " + site(); COUNT.set(k, (COUNT.get(k) ?? 0) + 1); };
 const wrap = (C, name) => { for (const k of Object.getOwnPropertyNames(C.prototype)) { if (k === "constructor" || k[0] === "_") continue; const d = Object.getOwnPropertyDescriptor(C.prototype, k); if (typeof d.value === "function") { const f = d.value; C.prototype[k] = function (...a) { hit(name + "." + k); return f.apply(this, a); }; } else if (d.get) { const g = d.get, s = d.set; Object.defineProperty(C.prototype, k, { configurable: true, enumerable: true, get() { hit(name + ".get " + k); return g.call(this); }, set: s ? function (v) { hit(name + ".set " + k); s.call(this, v); } : undefined }); } } };
 const sig = () => { const subs = []; return { subs, subscribe(f) { subs.push(f); return f; }, unsubscribe() {}, fire(e) { for (const f of subs) run(f, "event", e); } }; };
 const signals = () => new Proxy({}, { get(t, k) { if (typeof k !== "string") return undefined; return t[k] ??= sig(); } });

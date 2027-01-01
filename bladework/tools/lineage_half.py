@@ -82,10 +82,103 @@ globalThis.__rpgNear = (p, loc = p.location) => {
     (NAV, "function groundY(dim, x, yi, z) {\n", "let lastDrop = 0;\nfunction groundY(dim, x, yi, z) {\n", 1),
     (NAV, "  groundCache.set(k, out);", "  lastDrop = Math.max(-4, Math.min(0, out - y));\n  groundCache.set(k, out);", 1),
 ]
+# ───────── What makes a single moment heavy (the ping leaps when one tick takes as long as thirty) ─────────
+DR, EX = "scripts/drops.js", "scripts/explore.js"
+SPIKE = [
+    # 1. Eighty things repeat every 10, 20 or 40 ticks, and all were counted from the same tick: every second they came down together. Each is now given the tick on which least else falls (same pace, other foot).
+    (PF, "return () => (ON ? slow() : fn()); }; system.runInterval = (fn, ...rest) => orig(timed(`${siteOf()} 반복${rest[0] ?? 1}`, fn), ...rest); }", """return () => (ON ? slow() : fn()); };
+    // 렉: 같은 주기끼리 한 틱에 몰리지 않게 시작을 어긋나게 둠 (시작할 때 등록한 것만)
+    const LOAD = new Array(120).fill(0), HEAVY = { "mobs.js": 4, "dmgfx.js": 3, "npc.js": 3, "hud.js": 3, "pouch.js": 2, "waystone.js": 2, "explore.js": 2, "worldnpcs.js": 2, "portalwarp.js": 2 }, LATE = new Map();
+    let early = true; try { system.run(() => { early = false; }); } catch { early = false; }
+    const oClear = system.clearRun.bind(system); try { system.clearRun = (id) => { const h = LATE.get(id); if (h) { h.off = true; LATE.delete(id); if (h.id !== undefined) return oClear(h.id); } return oClear(id); }; } catch { early = false; }
+    system.runInterval = (fn, ...rest) => {
+      const site = siteOf(), n = rest[0] ?? 1, f = timed(`${site} 반복${n}`, fn);
+      if (!early || !(n >= 4)) return orig(f, ...rest);
+      const w = HEAVY[String(site).split(":")[0]] ?? 1, N = Math.min(n, 120); let best = 0, low = Infinity;
+      for (let o = 0; o < N; o++) { let v = 0; for (let k = o; k < 120; k += N) v = Math.max(v, LOAD[k]); if (v < low) { low = v; best = o; } }
+      for (let k = best; k < 120; k += N) LOAD[k] += w;
+      if (!best) return orig(f, ...rest);
+      const h = { off: false, id: undefined }, id = system.runTimeout(() => { if (!h.off) h.id = orig(f, ...rest); }, best); LATE.set(id, h); return id;
+    }; }""", 1),
+    # 2. A place for a mob: the reads round a broad body were not counted against what one tick may read. Whether another stands there is asked before the blocks.
+    (MOB, "    if (hN > 2 && !bodyClear(dim, x, y, z, hN)) return 0;                  // 키 큰 몹: 머리 위도\n", "    if (avoid && crowdedAt(avoid, x + 0.5, y, z + 0.5, myW, myH)) return -1;\n    FS_BUDGET -= hN - 2;\n    if (hN > 2 && !bodyClear(dim, x, y, z, hN)) return 0;                  // 키 큰 몹: 머리 위도\n", 1),
+    (MOB, "for (let k = 0; k < Math.min(hN, 3); k++) if (!isPass(dim.getBlock({ x: x + dx, y: y + k, z: z + dz }))) return 0; } catch { return 0; } }\n    if (avoid && crowdedAt(avoid, x + 0.5, y, z + 0.5, myW, myH)) return -1;\n", "for (let k = 0; k < Math.min(hN, 3); k++) { FS_BUDGET--; if (!isPass(dim.getBlock({ x: x + dx, y: y + k, z: z + dz }))) return 0; } } catch { return 0; } }\n", 1),
+    (MOB, "return spGap > 62 ? 60 : 150; }", "return spGap > 62 ? 50 : 100; }", 1),
+    #    Mobs called home: two searches a tick at most over all camps; who stood too close together is moved one every three ticks.
+    (MOB, "      if (!to) {  ", "      if (!to && (HOMES.t !== system.currentTick ? (HOMES.t = system.currentTick, HOMES.n = 1) : ++HOMES.n) > 1) continue;      // 렉: 자리 찾기는 한 틱에 한 마리 (다음 차례에)\n      if (!to) {  ", 1),
+    (MOB, "const keepB = FS_BUDGET; FS_BUDGET = 300;", "const keepB = FS_BUDGET; FS_BUDGET = 120;", 1),
+    (MOB, "const DS_Q = [], DS_SEEN = new Set();", "const DS_Q = [], DS_SEEN = new Set(); var HOMES;\nHOMES = { t: -1, n: 0 };", 1),
+    (MOB, "for (let n = 0; n < 2 && DS_Q.length; n++) { try { destackOne(DS_Q.shift()); } catch {} } }, 1);", "if (DS_Q.length && !spQ.length || DS_Q.length > 40) { try { destackOne(DS_Q.shift()); } catch {} } }, 2);", 1),
+    (MOB, "FS_BUDGET = Math.min(FS_BUDGET, 300);\n  let q = null;\n  try {\n    const avoid", "FS_BUDGET = Math.min(FS_BUDGET, 120);\n  let q = null;\n  try {\n    const avoid", 1),
+    # 3. The first stretch of a way: three places to join the road were walked through block by block in one tick. One each turn.
+    (NAV, "function startSearch(p, s, goal) {\n  const from = p.location;\n", "function startSearch(p, s, goal) {\n  const P0 = s.prep; if (P0 && P0.key === keyOf(goal.pos)) return joinRoad(p, s, goal, P0);\n  s.prep = null; const from = p.location;\n", 1),
+    (NAV, """  // 시작 구간 국소 검사: 벽 너머 노드는 뒤로
+  const dim = p.dimension; let checked = 0;
+  for (const c of srcs) {
+    if (checked >= 3) break;
+    const g = graph(); checked++;
+    if (!lineWalkable(dim, from, { x: g.X[c.i] + 0.5, y: g.Y[c.i], z: g.Z[c.i] + 0.5 })) c.c += 40;
+  }
+""", """  return joinRoad(p, s, goal, s.prep = { key: keyOf(goal.pos), srcs, from: { x: from.x, y: from.y, z: from.z }, n: 0 });
+}
+// 렉: 시작 구간 국소 검사(벽 너머 노드는 뒤로)는 차례마다 한 곳씩
+function joinRoad(p, s, goal, q) {
+  const { srcs, from } = q, c = srcs[q.n], g = graph();
+  if (c && q.n < 3) { q.n++; if (!lineWalkable(p.dimension, from, { x: g.X[c.i] + 0.5, y: g.Y[c.i], z: g.Z[c.i] + 0.5 })) c.c += 40; if (q.n < 3 && srcs[q.n]) { s.again = true; return; } }
+  s.prep = null; s.again = false;
+""", 1),
+    (NAV, "s.needReroute = false; startSearch(p, s, goal); s.cool = now + 20;", "s.needReroute = false; startSearch(p, s, goal); s.cool = s.prep ? now : now + 20; if (s.prep) s.needReroute = true;", 1),
+    #    The search for the way itself: three thousandths of a second every eighth tick, and what came with the last of them (the road drawn out) on top. A little every tick instead: sooner done, and never much at once.
+    (NAV, "if (deadline && (budget & 255) === 0 && Date.now() > deadline) return false;", "if (deadline && (budget & 63) === 0 && Date.now() >= deadline) return false;", 1),
+    (NAV, "const NAV_MS = 3; ", "const NAV_MS = 2; ", 1),
+    (NAV, "  const ps = world.getAllPlayers();\n  for (let i = 0; i < ps.length; i++) {\n    if ((now + i) % TICK !== 0) continue;", "  const ps = world.getAllPlayers();\n  if (busy) { for (const s of ST.values()) if (s.search && !s.search.done) { s.search.step(900, searchDeadline); break; } }\n  for (let i = 0; i < ps.length; i++) {\n    if ((now + i) % TICK !== 0) continue;", 1),
+    (NAV, "    else if (s.search.step(searchBudget, searchDeadline)) {", "    else if (s.search.done) {", 1),
+    (NAV, "  G = { n, m, X, Y, Z, off, to, cost, flag, cells };", "  for (let i = 0; i < 2; i++) { yield; POOL.push({ gs: new Float32Array(n), par: new Int32Array(n), mark: new Uint32Array(n), cl: new Uint32Array(n), gen: 0, owner: null, since: 0 }); }\n  yield;\n  G = { n, m, X, Y, Z, off, to, cost, flag, cells };", 1),
+    #    Mobs on their way home (calmed down, or strayed) all asked at once who stands there. One a tick.
+    (MOB, "{ const to = safeHome(e, home); if (to) { FX.smoke(e.dimension, e.location, \"grey\", 2, 10); e.teleport(to); e.clearVelocity?.(); } } } catch {} }", "GO_HOME.set(e.id, [e, home]); } catch {} }", 1),
+    (MOB, "  const to = safeHome(e, h); if (!to) return;                                 // V12.356: 집에 다른 몹이 서 있으면 옆 빈 자리로 (같은 칸에 겹치지 않게)\n  try { FX.smoke(e.dimension, el, \"grey\", 2, 10); e.teleport(to); e.clearVelocity?.(); } catch {}\n}", "  GO_HOME.set(e.id, [e, h]);\n}\n// 렉: 집으로 가는 몹은 한 틱에 한 마리씩\nsystem.runInterval(() => {\n  for (const [id, [e, h]] of GO_HOME) {\n    GO_HOME.delete(id); if (ANGRY.has(id)) continue;\n    try { const to = safeHome(e, h); if (to) { FX.smoke(e.dimension, e.location, \"grey\", 2, 10); e.teleport(to); e.clearVelocity?.(); } } catch {}\n    break;\n  }\n}, 1);", 1),
+    (MOB, "const IDLE_LEASH = 6;", "const IDLE_LEASH = 6, GO_HOME = new Map();", 1),
+    (MOB, "FS_BUDGET = Math.min(keep, 300);", "FS_BUDGET = Math.min(keep, 120);", 1),
+    #    A notice board by the waystone: forty-five places, each read by itself though they stand over one another.
+    ("scripts/hub_lure.js", "  for (const [dx, dz] of C) for (const dy of [0, 1, -1]) {\n    const x = w.x + dx", "  const seen = new Map(), at = (x, y, z) => { const k = `${x},${y},${z}`; let b = seen.get(k); if (b === undefined) seen.set(k, b = dim().getBlock({ x, y, z }) ?? null); return b; };\n  for (const [dx, dz] of C) for (const dy of [0, 1, -1]) {\n    const x = w.x + dx", 1),
+    ("scripts/hub_lure.js", "const a = dim().getBlock({ x, y, z }), b = dim().getBlock({ x, y: y + 1, z }), f = dim().getBlock({ x, y: y - 1, z });\n      if (!a || !b || !f) return undefined;                        // 청크가", "const a = at(x, y, z), b = at(x, y + 1, z), f = at(x, y - 1, z);\n      if (!a || !b || !f) return undefined;                        // 청크가", 1),
+    #    A wave of mobs looks for its places round one point, each mob by itself and over the same blocks. What was read stays known for two seconds, for all who look.
+    (MOB, "const isPass = (b) => !!b && !b.isLiquid && (b.isAir || PASS_RE.test(b.typeId));\n", """const PASS_T = new Map(), passT = (t) => { let v = PASS_T.get(t); if (v === undefined) PASS_T.set(t, v = PASS_RE.test(t)); return v; };
+const isPass = (b) => !!b && !b.isLiquid && (b.isAir || passT(b.typeId));
+// 렉: 읽은 블록은 2초 동안 기억 (같은 자리 둘레를 몹마다 다시 읽던 것)
+class Seen { constructor(b) { this.b = b; this.isAir = b.isAir; this.isLiquid = b.isLiquid; } get typeId() { return this.t ??= this.b.typeId; } get location() { return this.b.location; } }
+const BLK = new Map(); let blkT = -1;
+function gb(dim, l) {
+  const t = system.currentTick; if (t - blkT > 40 || t < blkT || BLK.size > 8000) { BLK.clear(); blkT = t; }
+  const k = ((Math.floor(l.x) + 0x100000) * 0x200000 + (Math.floor(l.z) + 0x100000)) * 512 + (Math.floor(l.y) + 128) + (dim.id === "minecraft:overworld" ? 0 : dim.id === "minecraft:nether" ? 0.25 : 0.5);
+  let b = BLK.get(k); if (b === undefined) { const r = dim.getBlock(l); if (!r) return r; BLK.set(k, b = new Seen(r)); } return b;
+}
+for (const n of ["playerPlaceBlock", "playerBreakBlock", "explosion"]) try { world.afterEvents[n]?.subscribe(() => { BLK.clear(); }); } catch {}
+globalThis.__rpgBlk = gb;
+""", 1),
+    ("scripts/qengine.js", "col.push(d.getBlock({ x, y, z })); reads++;", "col.push((globalThis.__rpgBlk ?? RAW)(d, { x, y, z })); reads++;", 1),
+    ("scripts/qengine.js", "const a0 = d.getBlock({ x: x + nx, y, z: z + nz }), a1 = d.getBlock({ x: x + nx, y: y + 1, z: z + nz }); reads += 2;", "const B = globalThis.__rpgBlk ?? RAW, a0 = B(d, { x: x + nx, y, z: z + nz }), a1 = B(d, { x: x + nx, y: y + 1, z: z + nz }); reads += 2;", 1),
+    ("scripts/qengine.js", "export function scanSpot(", "const RAW = (d, l) => d.getBlock(l);\nexport function scanSpot(", 1),
+    (MOB, "FS_BUDGET = Math.min(FS_BUDGET, 1500);", "FS_BUDGET = Math.min(FS_BUDGET, 600);", 1),
+    #    What happens by the road brings its mobs one after another, not all in one tick.
+    (EX, "for (let i = 0; i < nMobs; i++) spawnMob(ev, pick(pool), at);", "for (let i = 0; i < nMobs; i++) i ? system.runTimeout(() => { if (ACTIVE.has(ev.uid)) spawnMob(ev, pick(pool), at); }, i * 2) : spawnMob(ev, pick(pool), at);", 2),
+    # 4. What lies on the ground and belongs to somebody: each thing asked each player where he is, ten times a second. Asked once for all, five times a second.
+    (DR, "export function tickDrops(players, now = Date.now()) {\n", "export function tickDrops(players, now = Date.now()) {\n  const P = []; for (const p of players) try { P.push([p, p.id, p.location, p.dimension.id]); } catch {}\n", 1),
+    (DR, "    if (!d.ghost && !d.e?.isValid) { drops.delete(k); continue; }   // 주웠거나 사라짐\n    let pos = d.loc;\n    if (!d.ghost) try { pos = d.e.location; d.loc = { ...pos }; } catch {}\n", "    let pos = d.loc;\n    if (!d.ghost) try { pos = d.e.location; d.loc = { x: pos.x, y: pos.y, z: pos.z }; } catch { drops.delete(k); continue; }   // 주웠거나 사라짐\n", 1),
+    (DR, "    for (const p of players) {\n      let same = true; try { same = p.dimension.id === d.dim.id; } catch {}\n      if (!same) continue;\n      const r = dist(p.location, pos);\n      if (p.id === d.owner)", "    const did = d.did ??= d.dim.id;\n    for (const [p, pid, pl, pd] of P) {\n      if (pd !== did) continue;\n      const r = dist(pl, pos);\n      if (pid === d.owner)", 1),
+    (DR, "    tickDrops(ps);\n  }, 2);", "    tickDrops(ps);\n  }, 4);", 1),
+    (EX, "      const a = D.getBlock({ x, y: yy, z }), b = D.getBlock({ x, y: yy + 1, z }), c = D.getBlock({ x, y: yy - 1, z });\n", "      const b = up ?? D.getBlock({ x, y: yy + 1, z }), a = mid ?? D.getBlock({ x, y: yy, z }), c = D.getBlock({ x, y: yy - 1, z }); up = a; mid = c;\n", 1),
+    (EX, "  const D = dim();\n  for (let dy = 8; dy >= -16; dy--) {", "  const D = dim(); let up, mid;\n  for (let dy = 8; dy >= -16; dy--) {", 1),
+]
+HALF += SPIKE
+def remember(bp):
+    """The searches for a mob's place (mobs.js, from bodyClear to findSpotRaw) read blocks through gb()."""
+    f = os.path.join(bp, "scripts", "mobs.js"); t = open(f, encoding="utf-8").read(); a = t.index("const bodyClear ="); b = t.index("function findSpotRaw("); m = t[a:b]; assert m.count("dim.getBlock(") > 8
+    open(f, "w", encoding="utf-8").write(t[:a] + m.replace("dim.getBlock(", "gb(dim, ") + t[b:])
 def quiet(bp):
     """Plain mobs that stand about looked for a player three blocks off by themselves, each with its own eyes, ten times as often as needed: the add-on already tells them (mobs.js: whoever comes within three
     blocks angers them, twice a second). Angry ones look for their foe once a second, not twice: whom they chase they keep."""
-    n = 0
+    remember(bp); n = 0
     for f in glob.glob(os.path.join(bp, "entities", "**", "m_*.json"), recursive=True):
         j = json.load(open(f, encoding="utf-8-sig")); G = j["minecraft:entity"].get("component_groups", {}); K = "minecraft:behavior.nearest_attackable_target"
         c = G.get("rpg:calm", {}).get(K)
