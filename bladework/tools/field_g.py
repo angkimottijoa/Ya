@@ -174,7 +174,7 @@ def holy_unicorn():
     for s in L_R: eyeball(R, h, tuple(c + A(2.0 * s, 0.4, -1.6)), 1.3, lid="furD", out=s); R.lock(h, tuple(c + A(1.5 * s, 2.0, 0.6)), (0.3 * s, 1, -0.1), 2.6, 1.3, 0.5, "fur", n=2)
     for i in range(6): y, z = 29.4 - 2.3 * i, -10.0 + 1.05 * i; [R.curve(h, (0.6 * s, y, z), aim(0.7 * s, 0.1, 0.7), 4, 2.0, 2.0, 0.8, (24, 0, -8 * s), "mane" if (i + (s > 0)) % 2 else "maneL", 0.8, 0.5) for s in L_R]
     [R.lock(h, tuple(c + A(x, 2.2, -1.2)), (0.3 * x, 0.1, -1), 3.0, 1.3, 0.5, "mane", (30, 0, 0), 2, 0.7) for x in (-0.9, 0.9)]; R.leg("f", "fur", "fur", None, 2.1, 3.2, hoof="hoof"); R.leg("b", "fur", "fur", None, 2.1, 3.6, hoof="hoof"); [R.soft(f"leg_{n}{q}_jt", ({"f": 2.8, "b": 2.7}[n] * s, 2.9, {"f": -6.0, "b": 7.4}[n]), (3.0, 1.9, 3.2), "maneL") for n in "fb" for q, s in SD]; [R.curve("tail", (0.5 * x, 18.0, 9.2), aim(0.2 * x, 0.3, 1), 6, 2.6, 2.0, 0.8, (22, 0, 0), "mane" if x else "maneL", 1.2, 0.6) for x in (-1, 0, 1)]
-    R.soft(b, (0, 20.0, 1.4), (7.4, 1.0, 7.6), "blu"); [R.box(b, (3.8 * s, 17.2, 1.4), (0.7, 6.0, 7.0), "blu", (0, 0, 4 * s)) for s in L_R]; [R.box(b, (4.0 * s, 14.2, 1.4), (0.8, 0.9, 7.2), "trim", (0, 0, 4 * s)) for s in L_R]; R.soft(b, (0, 16.0, -8.6), (6.6, 1.4, 1.6), "trim"); R.box(b, (0, 15.2, -9.4), (1.7, 1.7, 0.6), "li", (0, 0, 45)); return R
+    R.soft(b, (0, 20.0, 1.4), (7.4, 1.0, 7.6), "blu"); [R.box(b, (3.8 * s, 17.2, 1.4), (0.7, 6.0, 7.0), "blu", (0, 0, 4 * s)) for s in L_R]; [R.box(b, (4.0 * s, 14.2, 1.4), (0.8, 0.9, 7.2), "trim", (0, 0, 4 * s)) for s in L_R]; R.soft(b, (0, 16.0, -8.6), (6.6, 1.4, 1.6), "trim"); R.box(b, (0, 15.2, -9.4), (1.7, 1.7, 0.6), "li", (0, 0, 45)); R.fit = 1.1; return R
 @mob
 def seraph_guard():
     """Six wings. Two for flying; the others are for the look of the thing."""

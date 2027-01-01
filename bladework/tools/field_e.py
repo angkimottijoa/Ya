@@ -255,7 +255,7 @@ def ancient_snake():
     for s in L_R: [R.box(h, (2.8 * s + 1.0 * s * i, 10.6 - 2.3 * i * 0.5 - 0.6 * i, -12.6), (3.6, 7.6 - 1.4 * i, 1.0), "hoo" if i == 0 else "gold" if i == 2 else "sk", (4, 10 * s, 10 * s + 6 * s * i)) for i in range(3)]; R.box(h, (3.4 * s, 10.4, -13.4), (1.4, 2.6, 0.4), "red", (4, 10 * s, 10 * s))
     R.soft(h, (0, 14.0, -14.4), (5.4, 3.6, 5.0), "sk"); R.soft(h, (0, 13.6, -18.0), (4.6, 2.6, 4.4), "sk", (6, 0, 0)); R.box(h, (0, 15.5, -16.4), (2.4, 0.7, 6.0), "gold", (6, 0, 0)); R.box(h, (0, 16.2, -14.4), (1.6, 1.6, 1.0), "red", (0, 0, 45)); R.bone("jaw", h, (0, 12.4, -15)); R.box("jaw", (0, 11.6, -18.0), (4.0, 1.0, 5.4), "bel", (8, 0, 0)); R.box("jaw", (0, 12.1, -18.0), (3.2, 0.3, 4.8), "gum", (8, 0, 0)); [R.spar("jaw", (0.1 * s, 12.0, -20.0), aim(0.25 * s, 0.05, -1), 2.8, 0.35, "ton") for s in L_R]
     for s in L_R: eyeball(R, h, (2.4 * s, 14.8, -16.4), 1.5, lid="gold", out=s); R.curve(h, (1.5 * s, 12.6, -19.4), aim(0, -1, 0.15), 2, 1.3, 0.6, 0.25, (10, 0, 0), "tooth"); R.curve(h, (1.6 * s, 15.8, -13.0), aim(0.5 * s, 0.7, 1), 3, 1.9, 1.3, 0.4, (-10, 0, 0), "gold")
-    return R
+    R.fit = 1.6; return R
 @mob
 def man_eater():
     """It is not hungry any more. It is a matter of habit."""

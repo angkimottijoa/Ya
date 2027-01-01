@@ -136,5 +136,5 @@ TOUCH = {
 }
 def touch(key, R):
     t = TOUCH.get(key)
-    if t: [R.pal.setdefault(k, v) for k, v in PAL.items()]; f, b, w, kw = t; p = spot(R, b, *w); f(R, b, p, **kw)
+    if t: [R.pal.setdefault(k, v) for k, v in PAL.items()]; f, b, w, kw = t; p = spot(R, b, *w); f(R, "body" if b in ("arm_l", "arm_r") and "body" in R.bones and f in (chick, mouse, snail, butterfly, ladybird) else b, p, **kw)      # what sits on a shoulder stays upright when the arm goes up
     return R
