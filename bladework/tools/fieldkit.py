@@ -112,6 +112,7 @@ BASE = {"eyeD": ((22, 18, 20), "flesh2"), "iris": ((196, 148, 52), "lit"), "toot
 
 class Body(K.Rig):
     """The common part: a picture no larger than it has to be, and the old bones that bear nothing."""
+    fit = 1.0
     need = ("tail", "wing_l", "wing_r")
     def __init__(s, pal): super().__init__("m", 512, {**BASE, **pal}, D); s.bone("root", None, (0, 0, 0)); s.ref = None
     def box(s, b, c, size, kind, rot=None, pivot=None, art=None, grad=None, den=None): s.cube(b, tuple(A(*c) - A(*size) / 2), size, kind, rot=rot, pivot=(c if pivot is None else pivot) if rot else None, art=art, grad=grad, den=den)
@@ -200,19 +201,27 @@ def turned(R, pose=None):
             m = R.cube_mat(M[n], c); o, s = A(*c["o"]), A(*c["s"])
             for i in range(8): top = max(top, (m @ np.append(K.TT.flip(o + s * A(i & 1, i >> 1 & 1, i >> 2 & 1)), 1))[1])
     return top
+FIT = set()                                                                                # those set to the old one's height, whatever they are built at
 def write(rp, makers, src=None):
     """makers: key -> a function giving a Body. src: where the old ones are read, if not where the new ones go."""
     src = src or rp; out = {}
     for key, fn in makers.items():
-        import fieldcute; R = fieldcute.touch(key, fn()).done(); gp = f"{src}/models/entity/m_{key}.geo.json"; old = json.load(open(gp))["minecraft:geometry"][0]; d = old["description"]; names = {b["name"] for b in old["bones"]}; lost = names - set(R.bones)
-        for n in sorted(lost): R.bone(n, "body", R.bones["body"]["pivot"]) if not any(b["name"] == n and b.get("cubes") for b in old["bones"]) else None
+        import fieldcute; R = fn(); gp = f"{src}/models/entity/m_{key}.geo.json"; ep = f"{src}/entity/m_{key}.entity.json"; e = json.load(open(ep)); E_ = e["minecraft:client_entity"]["description"]; sc = E_["scripts"]; top0 = turned(R)
+        if not os.path.exists(gp): gp = f"{src}/models/entity/{E_['geometry']['default'].split('.')[-1]}.geo.json"                                      # (it wore another's model till now)
+        R = fieldcute.touch(key, R).done(); old = json.load(open(gp))["minecraft:geometry"][0]; d = {**old["description"], "identifier": f"geometry.rpg.m_{key}"}; E_["geometry"]["default"] = d["identifier"]
+        if key in FIT: sc["scale"] = "%.3f" % (float(str(sc.get("scale", 1))) * max([c["origin"][1] + c["size"][1] for b in old["bones"] for c in b.get("cubes", [])]) * R.fit / top0)      # as tall in the world as it was
+        names = {b["name"] for b in old["bones"]}; lost = names - set(R.bones)
+        up = "body" if "body" in R.bones else next(iter(R.bones))
+        for n in sorted(lost): R.bone(n, up, R.bones[up]["pivot"]) if key in FIT or not any(b["name"] == n and b.get("cubes") for b in old["bones"]) else None
         R.lost = {n for n in lost if n not in R.bones}; png = f"{rp}/textures/entity/mobs/m_{key}.png"; os.makedirs(os.path.dirname(png), exist_ok=True); os.makedirs(f"{rp}/models/entity", exist_ok=True); os.makedirs(f"{rp}/entity", exist_ok=True)
         g = R.build(d["identifier"], png); G = g["minecraft:geometry"][0]; im = Image.open(png); a = np.asarray(im)[..., 3]; h = 32; used = np.nonzero(a.any(1))[0].max() + 1; wd = np.nonzero(a.any(0))[0].max() + 1
         while h < used: h *= 2
         im.crop((0, 0, 512, h)).save(png, optimize=True); G["description"].update({k: v for k, v in d.items() if k.startswith("visible")}, texture_width=512, texture_height=h); json.dump(g, open(f"{rp}/models/entity/m_{key}.geo.json", "w"), separators=(",", ":"))
-        ep = f"{src}/entity/m_{key}.entity.json"; e = json.load(open(ep)); sc = e["minecraft:client_entity"]["description"]["scripts"]; top = turned(R); S_ = float(str(sc.get("scale", 1)))
+        top = turned(R); S_ = float(str(sc.get("scale", 1)))
         import re
-        sc["initialize"] = [re.sub(r"rpg_hpy = [\d.]+", "rpg_hpy = %.2f" % (top + 4 / S_), x) for x in sc["initialize"]]; json.dump(e, open(f"{rp}/entity/m_{key}.entity.json", "w"), ensure_ascii=False, indent=1)
+        sc["initialize"] = [re.sub(r"rpg_hpy = [\d.]+", "rpg_hpy = %.2f" % (top + 4 / S_), x) for x in sc["initialize"]]
+        if isinstance(R, Man) and key in FIT: sc["initialize"] = [re.sub(r"(v\.jt_arm_[lr]_x) = [-\d.]+; (v\.jt_arm_[lr]_y) = [-\d.]+; (v\.jt_arm_[lr]_z) = [-\d.]+", r"\1 = -1; \2 = 0; \3 = 0", x) for x in sc["initialize"]]      # the elbow's axis, for an arm that hangs
+        json.dump(e, open(f"{rp}/entity/m_{key}.entity.json", "w"), ensure_ascii=False, indent=1)
         out[key] = (R.count, h, round(top, 1), sorted(R.lost))
     return out
 def sheet(rp, keys, path, old=None, size=330, cols=6, yaw=30, pitch=10):
@@ -223,6 +232,10 @@ def sheet(rp, keys, path, old=None, size=330, cols=6, yaw=30, pitch=10):
         if old: ims.append(V.label(V.of(old, GO, EO["rpg:m_" + k], size=(size, size), yaw=yaw, pitch=pitch), ""))
         ims.append(V.label(V.of(rp, G, E["rpg:m_" + k], size=(size, size), yaw=yaw, pitch=pitch), k))
     V.cells(ims, cols).save(path)
+@style
+def leafy(w, h, f, base, seed, g):
+    """Foliage: leaf over leaf, dark between, the tips lit."""
+    y, x = np.mgrid[0:h, 0:w]; r = y // 2; xx = x + (r % 2) * 2; n = np.array([[K._hash(a // 3, b, seed) for a, b in zip(p, q)] for p, q in zip(xx, r)]); v = 0.72 + 0.46 * n + 0.10 * (y % 2 == 0) - 0.14 * (xx % 3 == 2) + 0.06 * BB.blotch(w, h, seed); return cool(val(base, v), v), None
 @style
 def gauze(w, h, f, base, seed, g):
     """A fly's wing: dark veins, and between them more air than wing."""
