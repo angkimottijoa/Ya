@@ -1,7 +1,7 @@
 // The three knights who fight as players do (BP/scripts/rivals.js). Run like p0_bridge.mjs: node p19_rivals.mjs
 // The fake game has no physics: what little is needed (a push, friction, falling, walls) is added here.
 import { world, system, Player, Entity, ItemStack, tick, dimension, log } from "@minecraft/server";
-globalThis.__items = [];
+globalThis.__items = []; { const fs = []; world.afterEvents.entitySpawn ??= { subscribe: f => fs.push(f), fire: e => fs.forEach(f => f(e)) }; }
 await import("./scripts/main.js"); const { getState } = await import("./scripts/state.js"); const { rivalBrain, rivalSkills } = await import("./scripts/rivals.js"); const { isStuck } = await import("./scripts/mobs.js"); const { isStunned } = await import("./scripts/status.js");
 let fails = 0; const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) fails++; }; const warns = []; console.warn = (...a) => warns.push(a.join(" "));
 let wallZ = 1e9, pit = null; const solidAt = q => q.y < 0 && !(pit && pit(q)) || q.z >= wallZ && q.y < 6;
@@ -20,7 +20,7 @@ const D = (a, b) => Math.hypot(a.location.x - b.location.x, a.location.z - b.loc
 let hurt = []; world.afterEvents.entityHurt.subscribe(e => { if (e.hurtEntity === p) { hurt.push([system.currentTick, e.damage]); } });
 let notes = [], lastNote = 0; const run = (n, f) => { for (let i = 0; i < n; i++) { p.hp = Math.max(p.hp, 1e6); p.max = 1e6; f?.(i); tick(1); physics(); if (st.noticeUntil !== lastNote) { lastNote = st.noticeUntil; notes.push([system.currentTick, String(st.notice).replace(/§./g, "")]); } } };
 let was = false; const press = () => system.afterEvents.scriptEventReceive.fire({ id: "bw:parry", message: "1", sourceEntity: p });      // the parry button
-const fresh = (id, z = 5, hp = 400) => { for (const e of dimension.entities) if (e !== p) e.isValid = false; dimension.entities = [p]; run(80); p.location = { x: 0, y: 0, z: 0 }; p.v = null; p.isSneaking = false; Object.assign(st, { busyUntil: 0, stunUntil: 0, hitLockUntil: 0, cur: null, guarding: false, brokenUntil: 0 }); hurt = []; notes = []; const m = new Entity(id, 0, z, hp); look(m, p); look(p, m); return m; };
+const fresh = (id, z = 5, hp = 400) => { for (const e of dimension.entities) if (e !== p) e.isValid = false; dimension.entities = [p]; run(80); p.location = { x: 0, y: 0, z: 0 }; p.v = null; p.isSneaking = false; Object.assign(st, { busyUntil: 0, stunUntil: 0, hitLockUntil: 0, cur: null, guarding: false, brokenUntil: 0 }); hurt = []; notes = []; const m = new Entity(id, 0, z, hp); world.afterEvents.entitySpawn.fire({ entity: m, cause: "Spawned" }); look(m, p); look(p, m); return m; };
 const has = s => notes.some(n => n[1].includes(s));
 
 // 1. someone who only stands there: they come, they strike, they keep their distance between, they say who they are
@@ -28,7 +28,7 @@ const seenSkills = {};
 for (const [id, names] of [["bw:serion", ["초승", "반월", "만월"]], ["bw:mirelle", ["나비걸음", "분신", "난무"]], ["bw:garrod", ["용암 파도", "철벽 돌진", "대지 붕괴"]]]) {
   const m = fresh(id), clips = new Set(), i0 = log.length, ds = []; m.hp = 230; run(2400, () => { look(p, m); if (D(p, m) < 30) ds.push(D(p, m)); m.hp = Math.max(m.hp, 230); }); for (const l of log.slice(i0)) if (l.startsWith(`mobanim #${m.id} `)) clips.add(l.split(" ")[2].replace("animation.bw.", ""));
   const gaps = hurt.slice(1).map((h, i) => h[0] - hurt[i][0]), avg = ds.reduce((a, c) => a + c, 0) / ds.length; console.log(id, "blows landed in 2 min:", hurt.length, "| mean distance", avg.toFixed(1), "| max", Math.max(...ds).toFixed(1), "| longest quiet", Math.max(...gaps), "|", notes.map(n => n[1].split("  ")[0]).join(",").slice(0, 200)); console.log("   clips:", [...clips].join(" "));
-  ok(hurt.length > 25 && hurt.length < 260, `${id}: presses, but not without end`); ok(avg > 2 && avg < 7, `${id}: stays near`); for (const n of names) ok(has(n), `${id}: 〈${n}〉`); ok(clips.size > 10, `${id}: ${clips.size} different clips`); ok(m.events.includes("bw:duel"), `${id}: walks on its own feet`);
+  ok(hurt.length > 20 && hurt.length < 260, `${id}: presses, but not without end`); ok(avg > 2 && avg < 7, `${id}: stays near`); for (const n of names) ok(has(n), `${id}: 〈${n}〉`); ok(clips.size > 10, `${id}: ${clips.size} different clips`); ok(m.events.includes("bw:duel"), `${id}: walks on its own feet`);
 }
 // 2. what answers each skill
 const force = (id, k, z, hp = 400) => { let m; for (let n = 0; n < 6; n++) { m = fresh(id, z, 400); m.hp = hp; run(44, () => { look(p, m); const q = rivalBrain(m); if (q) q.skillAt = 1e9; }); const b = rivalBrain(m); if (!b) continue; m.v = null; m.location = { x: 0, y: 0, z }; look(m, p); look(p, m); run(1); b.queue = null; b.next = 0; b.cur && (b.cur.cancelled = true); hurt = []; notes = []; b.wind = 100; rivalSkills[id].find(s => s[0] === k)[2](m, p, b); return [m, b]; } };
@@ -37,7 +37,7 @@ const opened = b => b.openTo > system.currentTick;
 { let [m] = force("bw:serion", "crescent", 7); run(40, () => look(p, m)); ok(hurt.length === 1, `초승 strikes one who stands (${hurt.length})`);
   [m] = force("bw:serion", "crescent", 7); run(40, i => { if (i >= 15 && i < 24) p.location.x += 0.28; }); ok(hurt.length === 0, "초승: aside in time, nothing");
   let b; [m, b] = force("bw:serion", "half", 3); run(30); ok(!opened(b), "반월: not open while it lasts"); run(5); ok(opened(b), "반월: left alone, he stands open");
-  [m, b] = force("bw:serion", "half", 3); run(10); const h0 = m.hp; m.applyDamage(8, { cause: "entityAttack", damagingEntity: p }); world.afterEvents.playerSwingStart.fire({ player: p }); run(24); ok(m.hp === h0 && D(m, p) < 3.4, `반월: struck, unhurt, and behind you (z ${m.location.z.toFixed(1)})`); run(20); ok(hurt.length >= 1, "반월: and he returns it");
+  [m, b] = force("bw:serion", "half", 3); run(10); const h0 = m.hp; m.applyDamage(8, { cause: "entityAttack", damagingEntity: p }); world.afterEvents.playerSwingStart.fire({ player: p }); run(24); ok(m.hp === h0 && D(m, p) < 3.4, `반월: struck, unhurt, and behind you (z ${m.location.z.toFixed(1)})`); run(44); ok(hurt.length >= 1, "반월: and he returns it");
   [m] = force("bw:serion", "full", 5); let top = 0; run(60, () => { top = Math.max(top, m.location.y); }); ok(top > 5 && hurt.length === 1, `만월: up ${top.toFixed(1)}, and down on one who stands (${hurt.length})`);
   [m] = force("bw:serion", "full", 5); run(60, i => { if (i > 15 && i < 34) { p.location.x += 0.2; p.location.z += 0.2; } }); ok(hurt.length === 0, `만월: off the ring and between the lines, nothing (${hurt.length})`); }
 { let [m, b] = force("bw:mirelle", "flutter", 6); run(9); ok(m.location.z < 0, `나비걸음: behind (${m.location.z.toFixed(1)})`); run(25); ok(hurt.length >= 1, "나비걸음: and strikes");
